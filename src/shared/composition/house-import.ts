@@ -280,7 +280,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
         layout: {
           type: 'column',
           padding: {
-            top: { type: 'token', name: 'l' }, leading: { type: 'token', name: 'l' },
+            top: { type: 'token', name: 'xl' }, leading: { type: 'token', name: 'l' },
             bottom: { type: 'token', name: 'l' }, trailing: { type: 'token', name: 'l' },
           },
           spacing: { type: 'token', name: 'l' },

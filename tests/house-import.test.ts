@@ -130,7 +130,15 @@ describe('importing house-config layout into the draft', () => {
     const modal = result.document.modals.find(item => item.id === 'lights-den') as any;
     expect(modal).toMatchObject({
       title: 'Den Lights',
-      layout: { maxWidth: { type: 'points', value: 720 } },
+      layout: {
+        padding: {
+          top: { type: 'token', name: 'xl' },
+          leading: { type: 'token', name: 'l' },
+          bottom: { type: 'token', name: 'l' },
+          trailing: { type: 'token', name: 'l' },
+        },
+        maxWidth: { type: 'points', value: 720 },
+      },
       presentation: { type: 'sheet', height: { type: 'full' } },
     });
     const section = modal.components[0];
