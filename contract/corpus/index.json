@@ -14877,13 +14877,118 @@
     {
       "file": "reject/pending-surface-ground-weather-atmosphere.json",
       "outcome": "reject",
-      "note": "A modal-root Weather atmosphere uses the existing home-weather model and waits for the surface-ground target capability.",
+      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.",
       "issue": {
         "code": "unsupported_capability",
         "pointer": "/capabilities/14",
         "capability": "sh.surface-ground@1"
       },
       "pending": true
+    },
+    {
+      "file": "reject/surface-ground-weather-appearance.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-weather-adaptive.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-weather-fullscreen.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-weather-missing.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses a missing source binding.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/layout/ground/sourceId"
+      }
+    },
+    {
+      "file": "reject/surface-ground-weather-wrong-model.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses a wrong-model source binding.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "binding_type",
+        "pointer": "/document/modals/0/layout/ground/sourceId"
+      }
+    },
+    {
+      "file": "reject/surface-ground-weather-on-page.json",
+      "outcome": "reject",
+      "note": "An ordinary page cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-weather-on-level.json",
+      "outcome": "reject",
+      "note": "A sheet level cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_variant",
+        "pointer": "/document/levels/0/layout/ground"
+      }
     }
   ]
 }

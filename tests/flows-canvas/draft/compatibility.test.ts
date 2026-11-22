@@ -31,6 +31,6 @@ it('keeps acceptance, diagnostics, manifests and output bytes identical to main 
       decode: result(() => decodeCompositionPublication(bytes)),
     }];
   });
-  expect(cases).toHaveLength(1813);
-  expect(createHash('sha256').update(JSON.stringify(cases)).digest('hex')).toBe('09b6eccf39888225ccafc39d45e79dfd9c03767bc85375b03423ce28212a8589');
+  expect(cases).toHaveLength(1820);
+  expect(createHash('sha256').update(JSON.stringify(cases)).digest('hex')).toBe('de054e4ed6c21e72d574dd82c28fc4ca51bedb8f1271c0030b57269d51f2589d');
 }, 30_000);

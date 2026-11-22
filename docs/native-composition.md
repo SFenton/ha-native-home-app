@@ -253,9 +253,11 @@ The required `layout.ground` stays `"host"` unless a root in `modals[]` opts
 into `{ "type": "scene", "preset": "weather-atmosphere@1", "sourceId": ... }`.
 That scene negotiates `sh.surface-ground@1`, names an existing
 `home-weather@1` source, and requires a dark, non-adaptive, non-full-screen
-presentation. Pages and levels remain host-grounded. The Studio preview draws a
-static weather/sun sky and keeps a safe dark fallback; the native renderer owns
-the actual moving atmosphere layers.
+presentation. Pages and levels remain host-grounded, even when pushed inside
+the sheet. The Studio preview uses the native scene palette as a static
+gradient and uses its neutral scene for missing or unrecognized weather state;
+the native renderer owns the moving atmosphere layers. Sheet settings mark
+Weather ground as needing a newer app until the capability ships.
 Fixed native policy constants are visible but read-only.
 New schema-supported fields appear without a second editor representation.
 Climate sources use `model: climate@1` with explicit `inputs.entityId` and

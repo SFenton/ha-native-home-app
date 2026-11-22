@@ -20,15 +20,44 @@ modal.presentation.appearance = 'dark';
 modal.presentation.adaptive = false;
 modal.presentation.fullScreen = false;
 envelope.capabilities = compileCompositionDocument(envelope.document, { tileInkDefault: false }).capabilities;
-const placed = placeCase(
-  'pending-surface-ground-weather-atmosphere',
-  'A modal-root Weather atmosphere uses the existing home-weather model and waits for the surface-ground target capability.',
-  'accept',
-  shippedIssue(shippedCapabilities(root), envelope.capabilities),
-  undefined,
-);
-writeFileSync(path.join(root, placed.file), `${JSON.stringify(envelope)}\n`);
+const refusal = shippedIssue(shippedCapabilities(root), envelope.capabilities);
+const family = 'surface-ground-';
+const entries = [];
+function write(name: string, note: string, publication: typeof envelope, issue?: { code: string; pointer: string }) {
+  const placed = placeCase(`${family}${name}`, note, issue ? 'reject' : 'accept', refusal, issue);
+  writeFileSync(path.join(root, placed.file), `${JSON.stringify(publication)}\n`);
+  return placed.entry;
+}
+entries.push(write('weather-atmosphere',
+  'A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.',
+  envelope));
+const ground = '/document/modals/0/layout/ground';
+for (const [field, value] of [['appearance', 'system'], ['adaptive', true], ['fullScreen', true]] as const) {
+  const bad = structuredClone(envelope);
+  bad.document.modals[0].presentation[field] = value;
+  entries.push(write(`weather-${field.toLowerCase()}`, `The sheet atmosphere refuses the incompatible presentation field ${field}.`,
+    bad, { code: 'invalid_combination', pointer: ground }));
+}
+for (const [name, source, code] of [
+  ['missing', 'source-absent', 'invalid_reference'],
+  ['wrong-model', 'source-entity', 'binding_type'],
+] as const) {
+  const bad = structuredClone(envelope);
+  bad.document.modals[0].layout.ground.sourceId = source;
+  entries.push(write(`weather-${name}`, `The sheet atmosphere refuses a ${name} source binding.`,
+    bad, { code, pointer: `${ground}/sourceId` }));
+}
+const page = structuredClone(envelope);
+page.document.pages[0].layout.ground = modal.layout.ground;
+entries.push(write('weather-on-page', 'An ordinary page cannot author a Weather scene as its ground.',
+  page, { code: 'unknown_variant', pointer: '/document/pages/0/layout/ground' }));
+const level = structuredClone(envelope);
+const { presentation: _presentation, ...surface } = structuredClone(modal);
+level.document.levels = [{ ...surface, id: 'level-weather', components: [] }];
+entries.push(write('weather-on-level', 'A sheet level cannot author a Weather scene as its ground.',
+  level, { code: 'unknown_variant', pointer: '/document/levels/0/layout/ground' }));
+
 const index = JSON.parse(readFileSync(indexPath, 'utf8'));
-index.cases = index.cases.filter((item: { file: string }) => !/^reject\/pending-surface-ground-/.test(item.file));
-index.cases.push(placed.entry);
+index.cases = index.cases.filter((item: { file: string }) => !/^(?:accept|reject)\/(?:pending-)?surface-ground-/.test(item.file));
+index.cases.push(...entries);
 writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);

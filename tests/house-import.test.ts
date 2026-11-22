@@ -217,21 +217,46 @@ describe('importing house-config layout into the draft', () => {
     });
   });
 
-  it.each(['existing page', 'new room page', 'configured bed'])('keeps the light card unlinked when its sheet names a %s', kind => {
+  it.each(['existing page', 'existing level', 'new room page', 'configured bed'])('keeps the light card unlinked when its sheet names a %s', kind => {
     const authored = draft();
     const config = lightHouse();
     const card = config.rooms.pages[0].overviewCards[0];
     if (kind === 'existing page') card.sheet = authored.pages[0].id;
+    if (kind === 'existing level') {
+      const { icon, layout, toolbar } = importHouseLayout(draft(), config).document.modals[0];
+      const { ground: _ground, ...levelLayout } = layout;
+      authored.levels = [{ id: card.sheet, title: 'Authored Level', icon, layout: { ...levelLayout, ground: 'host' }, toolbar, parameters: {}, components: [] }];
+      expect(() => compileCompositionDocument(authored)).not.toThrow();
+    }
     if (kind === 'new room page') card.sheet = 'room-den';
     const bedroom = { beds: kind === 'configured bed' ? [{ id: card.sheet }] : [] };
     const result = importHouseLayout(authored, { ...config, bedroom });
     expect(result.added).toEqual(['room-den']);
     expect(result.document.modals).toEqual(authored.modals);
+    expect(result.document.levels).toEqual(authored.levels);
     expect(JSON.stringify(result.document.pages.find(page => page.id === 'room-den'))).not.toContain('"action"');
     expect(result.dropped).toContainEqual({
       path: 'rooms.pages[0].overviewCards[0].sheet',
       reason: expect.stringMatching(kind === 'configured bed' ? /bed takes precedence/ : /already used/),
     });
+  });
+
+  it.each(['kitchen', 'room-kitchen', 'page-kitchen'])('keeps both rooms when a light sheet claims the later room alias %s', sheet => {
+    const config = lightHouse();
+    config.rooms.pages[0].overviewCards[0].sheet = sheet;
+    const kitchen = { id: 'kitchen', title: 'Kitchen', overviewCards: [
+      { ...config.rooms.pages[0].overviewCards[0], entityId: 'light.demo_kitchen', sheet: '' },
+    ], sections: [] };
+    const result = importHouseLayout(draft(), { rooms: { ...config.rooms, pages: [...config.rooms.pages, kitchen] } });
+    expect(result.added).toEqual(['room-den', 'room-kitchen']);
+    expect(result.document.pages.find(page => page.id === 'room-kitchen')?.title).toBe('Kitchen');
+    expect(result.document.modals.some(modal => modal.id === sheet)).toBe(false);
+    expect(JSON.stringify(result.document.pages.find(page => page.id === 'room-den'))).not.toContain('"action"');
+    expect(result.dropped).toContainEqual({
+      path: 'rooms.pages[0].overviewCards[0].sheet',
+      reason: expect.stringMatching(/already used/),
+    });
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
   });
 
   it('never overwrites what the draft already authors', () => {

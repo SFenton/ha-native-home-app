@@ -1802,6 +1802,13 @@
     "accept/tile-ink-default-room-overview-tile.json": "d27c1ae54949b6edea8c3df202ea220e87a1683374bb299030328fbc8cb5d00b",
     "accept/tile-ink-default-action-tile.json": "e45e6f812ed622f82731cd2bdf3b54757c88eddb7f9bf0c46b738a17dde69ddf",
     "reject/pending-surface-ground-weather-atmosphere.json": "caaf4578e7959e186f0697a8f8855a8ad0afa067c81eddfbaa93728b87792f5e",
+    "reject/surface-ground-weather-appearance.json": "e40b5855ac932f9f729abbaf67967bb608f7f680173d000653023091fa284680",
+    "reject/surface-ground-weather-adaptive.json": "f5ae4d90436b2e0041e3d0faec36efef264cfec8c5a09597d643ce743a122b91",
+    "reject/surface-ground-weather-fullscreen.json": "ffe379849a6604321531b298ade13b29d2520867ded04f33a0c4b019a44a8792",
+    "reject/surface-ground-weather-missing.json": "15ad95c736c3c90422aedef26377171b2e5021655f4a74a264dc616ac3353b22",
+    "reject/surface-ground-weather-wrong-model.json": "61497f0c4f302581ea9a6986030ee2123f3a828ffbd4bac3da38fc6b8bfe2903",
+    "reject/surface-ground-weather-on-page.json": "cff530ad0b12a9857656c1231a396721ad43d8175218c3312e87ab031cf8fe4c",
+    "reject/surface-ground-weather-on-level.json": "510d70f7e41442c349a65f630bb118a6e879f81312cdb2d5addb5dfaed0084d1",
     "large-flow": "00f0722da9ddef2e47835b5417ce7a4376784a3085aa214f6ae4e24d088f5313",
     "large-flow-edited": "6ecb627136617a1d435bdf9f4d5a73064846d68332e98de6afd4a711d8e62cd7"
   }

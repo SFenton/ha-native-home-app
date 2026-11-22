@@ -44,7 +44,8 @@ whole-room control. The room card receives a `present` action to the sheet.
 Unsupported, ambiguous or incomplete references remain explicit dropped fields.
 They do not create a link to a guessed group, an invented entity or a partially
 authored sheet. If the sheet id is already used by a page, sheet or sheet level,
-the existing surface stays untouched and the room imports with an unlinked card.
+or reserved as a configured room's `id`, `room-<id>` or `page-<id>`, the room
+imports with an unlinked card. Existing surfaces stay untouched.
 
 Unknown `/api/*` and `/native/api/*` paths answer `404`. The schema-1 routes
 (`api/draft`, `api/validate`, `api/export`, `api/schema`, `api/data/:id`,

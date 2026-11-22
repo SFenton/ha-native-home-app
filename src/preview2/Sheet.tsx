@@ -50,7 +50,7 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
   const [animate] = useState(ctx.mode === 'use');
   const { presentation } = modal;
   const surface = page ?? modal;
-  const atmosphere = weatherAtmosphere(modal.layout.ground, ctx.sources, ctx.house, ctx.overlay);
+  const atmosphere = page ? undefined : weatherAtmosphere(modal.layout.ground, ctx.sources, ctx.house, ctx.overlay);
   const backTitle = backTo ? `Back to ${backTo}` : 'Back';
   return <div className="sh-sheet-layer" data-top={top ? '' : undefined} inert={!top || undefined} data-placement={frame.placement}
     style={{ '--sheet-w': frame.width === undefined ? undefined : `${frame.width}px`, '--sheet-h': frame.height === undefined ? undefined : `${frame.height}px`,

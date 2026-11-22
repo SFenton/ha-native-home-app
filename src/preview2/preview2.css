@@ -214,13 +214,17 @@
   @media (prefers-color-scheme: dark) { .sh-sheet { --sheet-ground: #1C1C1E; --sheet-cell: #2C2C2E; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --tile-bg: #2C2C2E; --module: #2C2C2E; --sep: rgba(255, 255, 255, .14); --action: #409CFF; color-scheme: dark; } }
   /* The Studio's Appearance setting is Light: a `system` sheet stays light under a dark browser (the media rule above would darken it). */
   .sh-sheet[data-appearance=light] { --sheet-ground: #F2F2F7; --sheet-cell: #fff; --ink: #000; --ink-2: rgba(60, 60, 67, .76); --ink-3: rgba(60, 60, 67, .6); --tile-bg: #fff; --module: #fff; --sep: rgba(60, 60, 67, .29); --action: #0066CC; color-scheme: light; }
-  /* Studio-only static Weather atmosphere: native draws the moving cloud, sun and precipitation layers. Invalid or loading data keeps the safe dark ground. */
-  .sh-sheet[data-atmosphere=day-clear] { background: radial-gradient(ellipse at 78% 4%, rgba(255, 236, 161, .92) 0 8%, rgba(255, 225, 130, .24) 20%, transparent 43%), linear-gradient(155deg, #3f9fdf 0%, #67b7e7 48%, #245f9c 100%); }
-  .sh-sheet[data-atmosphere=day-cloudy] { background: radial-gradient(ellipse at 60% 2%, rgba(232, 243, 250, .52), transparent 38%), linear-gradient(160deg, #5f86a4, #7e9fb6 48%, #3d5c76); }
-  .sh-sheet[data-atmosphere=day-rain] { background: linear-gradient(145deg, #42667d, #66849a 45%, #243d53); }
-  .sh-sheet[data-atmosphere=night-clear] { background: radial-gradient(ellipse at 76% 5%, rgba(205, 222, 255, .38) 0 5%, rgba(120, 151, 211, .12) 18%, transparent 42%), linear-gradient(160deg, #17375f, #1c3554 48%, #101f35); }
-  .sh-sheet[data-atmosphere=night-cloudy] { background: radial-gradient(ellipse at 48% 8%, rgba(156, 179, 201, .22), transparent 38%), linear-gradient(160deg, #30485d, #243c52 52%, #142636); }
-  .sh-sheet[data-atmosphere=night-rain] { background: linear-gradient(150deg, #2d4558, #243c50 48%, #111f2d); }
+  /* Static sRGB stops from native WeatherAtmosphereStyle; native alone draws the decoration. */
+  .sh-sheet[data-atmosphere=sunny] { background: linear-gradient(in srgb, rgb(13% 40% 78%), rgb(5% 17% 40%)); }
+  .sh-sheet[data-atmosphere=night] { background: linear-gradient(in srgb, rgb(7% 9% 27%), rgb(2% 3% 10%)); }
+  .sh-sheet[data-atmosphere=clouds] { background: linear-gradient(in srgb, rgb(28% 36% 46%), rgb(11% 15% 22%)); }
+  .sh-sheet[data-atmosphere=fog] { background: linear-gradient(in srgb, rgb(34% 39% 44%), rgb(15% 18% 22%)); }
+  .sh-sheet[data-atmosphere=rain] { background: linear-gradient(in srgb, rgb(20% 28% 40%), rgb(7% 11% 19%)); }
+  .sh-sheet[data-atmosphere=storm] { background: linear-gradient(in srgb, rgb(19% 16% 33%), rgb(6% 5% 13%)); }
+  .sh-sheet[data-atmosphere=snow] { background: linear-gradient(in srgb, rgb(30% 40% 52%), rgb(12% 18% 28%)); }
+  .sh-sheet[data-atmosphere=wind] { background: linear-gradient(in srgb, rgb(14% 40% 46%), rgb(5% 16% 20%)); }
+  .sh-sheet[data-atmosphere=exceptional] { background: linear-gradient(in srgb, rgb(45% 25% 12%), rgb(17% 9% 5%)); }
+  .sh-sheet[data-atmosphere=neutral] { background: linear-gradient(in srgb, rgb(22% 30% 42%), rgb(8% 11% 18%)); }
   /* A state tile with a fill keeps its white ink on a light sheet (a lowered door tile): the sheet's ink rule would blacken it. */
   .sh-sheet .sh-state-tile[class*=sh-fill-ink-] .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-] .sh-tile-glyph { color: #fff; }
   .sh-sheet-layer[data-placement=bottom] { justify-content: center; } .sh-sheet-layer[data-placement=bottom] .sh-sheet { width: var(--sheet-w, 100%); }

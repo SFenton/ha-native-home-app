@@ -122,21 +122,30 @@ describe('modal Weather atmosphere ground', () => {
 describe('static Weather atmosphere preview', () => {
   const sources = [weatherSource()];
 
-  it('does not change the host ground and falls back safely without state', () => {
+  it('keeps the host ground and uses the native neutral scene while weather is missing', () => {
     expect(weatherAtmosphere('host', sources, houseFrom({ states: [] }), emptyOverlay)).toBeUndefined();
-    expect(weatherAtmosphere(scene, sources, houseFrom({ states: [] }), emptyOverlay)).toBe('fallback');
+    expect(weatherAtmosphere(scene, [], houseFrom({ states: [] }), emptyOverlay)).toBeUndefined();
+    expect(weatherAtmosphere(scene, sources, houseFrom({ states: [] }), emptyOverlay)).toBe('neutral');
   });
 
-  it('uses the weather and sun model for a static day or night sky', () => {
-    const day = houseFrom({ states: [
-      { entityId: 'weather.demo_home', state: 'sunny', name: 'Home' },
-      { entityId: 'sun.demo_sun', state: 'above_horizon', name: 'Sun' },
+  it.each([
+    ['sunny', 'above_horizon', 'sunny'],
+    ['sunny', 'below_horizon', 'night'],
+    ['sunny', 'unknown', 'sunny'],
+    ['clear-night', 'above_horizon', 'night'],
+    ['partlycloudy', 'below_horizon', 'clouds'],
+    ['rainy', 'below_horizon', 'rain'],
+    ['fog', 'above_horizon', 'fog'],
+    ['hail', 'below_horizon', 'storm'],
+    ['snowy-rainy', 'below_horizon', 'snow'],
+    ['windy-variant', 'above_horizon', 'wind'],
+    ['exceptional', 'above_horizon', 'exceptional'],
+    ['new-condition', 'above_horizon', 'neutral'],
+  ])('draws %s at %s as %s, like native', (condition, sun, expected) => {
+    const house = houseFrom({ states: [
+      { entityId: 'weather.demo_home', state: condition, name: 'Home' },
+      { entityId: 'sun.demo_sun', state: sun, name: 'Sun' },
     ] });
-    expect(weatherAtmosphere(scene, sources, day, emptyOverlay)).toBe('day-clear');
-    const night = houseFrom({ states: [
-      { entityId: 'weather.demo_home', state: 'rainy', name: 'Home' },
-      { entityId: 'sun.demo_sun', state: 'below_horizon', name: 'Sun' },
-    ] });
-    expect(weatherAtmosphere(scene, sources, night, emptyOverlay)).toBe('night-rain');
+    expect(weatherAtmosphere(scene, sources, house, emptyOverlay)).toBe(expected);
   });
 });

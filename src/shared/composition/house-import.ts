@@ -135,9 +135,12 @@ function importChores(result: HouseImportResult, chores: J) {
 
 // MARK: Rooms
 
+const roomAliases = (id: string) => [id, `room-${id}`, `page-${id}`];
+const validRoomId = (id: unknown): id is string => typeof id === 'string' && identifier.test(`room-${id}`);
+
 /** Whether the draft already authors this room: a page, source, navigation item or node carries its id. */
 function authorsRoom(document: CompositionDocument, roomId: string): boolean {
-  const names = new Set([roomId, `room-${roomId}`, `page-${roomId}`]);
+  const names = new Set(roomAliases(roomId));
   const seen = (value: unknown): boolean => {
     if (Array.isArray(value)) return value.some(seen);
     if (!isRecord(value)) return false;
@@ -149,23 +152,22 @@ function authorsRoom(document: CompositionDocument, roomId: string): boolean {
 function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<string>) {
   const items = list(rooms.items);
   const lightGroups = list(rooms.lightGroups);
+  const pages = list(rooms.pages);
+  const reservedRoomIds = new Set(pages.flatMap(({ id }) => validRoomId(id) ? roomAliases(id) : []));
   if (list(rooms.quickLinks).length > 0) result.dropped.push({ path: 'rooms.quickLinks', reason: 'Quick links are authored as navigation tiles on a page.' });
   if (isRecord(rooms.grid) && Object.keys(rooms.grid).length > 0) result.dropped.push({ path: 'rooms.grid', reason: 'The grid is authored as a room-navigation grid.' });
-  list(rooms.pages).forEach((room, index) => {
+  pages.forEach((room, index) => {
     const path = `rooms.pages[${index}]`;
     for (const key of Object.keys(room)) {
       if (!['id', 'title', 'overviewCards', 'sections'].includes(key)) result.dropped.push({ path: `${path}.${key}`, reason: 'Not part of a room page the publication can express.' });
     }
     const roomId = room.id;
-    if (typeof roomId !== 'string' || !identifier.test(`room-${roomId}`)) {
+    if (!validRoomId(roomId)) {
       result.dropped.push({ path: `${path}.id`, reason: 'The id cannot name a publication page.' }); return;
     }
     if (authorsRoom(result.document, roomId)) { result.kept.push(`room-${roomId}`); return; }
     const pageId = `room-${roomId}`;
-    const surfaceIds = new Set([
-      pageId,
-      ...[...result.document.pages, ...result.document.modals, ...(result.document.levels ?? [])].map(surface => surface.id),
-    ]);
+    const surfaceIds = new Set([...result.document.pages, ...result.document.modals, ...(result.document.levels ?? [])].map(surface => surface.id));
     const notes: HouseImportNote[] = [];
     const sources: J[] = [];
     const modals: J[] = [];
@@ -204,7 +206,9 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
       }
       if (card.kind !== 'light') return unsupported('This detail sheet is not part of the supported generic light-group composition; the card is not linked.');
       if (bedIds.has(card.sheet)) return unsupported('A configured bed takes precedence over the native light-group route; the card is not linked.');
-      if (surfaceIds.has(card.sheet)) return unsupported('The detail sheet id is already used by a publication surface; the card is not linked.');
+      if (surfaceIds.has(card.sheet) || reservedRoomIds.has(card.sheet)) {
+        return unsupported('The detail sheet id is already used or reserved for a publication surface; the card is not linked.');
+      }
       if (list(card.modalItems).length > 0) return unsupported('Items take precedence over the native light-group route; the card is not linked.');
       if (card.control !== undefined || card.action !== undefined || card.semantics !== undefined) {
         return unsupported('The card has device-specific or custom sheet dispatch; the card is not linked.');

@@ -17,7 +17,7 @@ import { FoldSidesRow } from '../layout/FoldSides';
 import { SwitchRow } from './SwitchRow';
 import { HideOnThisPage } from './HideOnThisPage';
 import { WideWindow } from './WideWindow';
-import { withoutHiddenItems } from './chromeRules';
+import { newerAppCaption, withoutHiddenItems } from './chromeRules';
 import { SegmentRow } from '../SegmentRow';
 import { sourceName } from '../dialogs/sources';
 
@@ -92,11 +92,13 @@ export default function SurfaceSettings({ ws, kind, path, onGo }: { ws: Workspac
   const overrides: Record<string, RowOverride> = { ...deep, toolbar, ...(kind === 'page' ? {} : {
     'layout.ground': ({ path: at }) => {
       const ground = modalGround;
+      const waiting = newerAppCaption('sh.surface-ground@1');
       return <>
         <SegmentRow label="Ground" path={at.join('/')} value={typeof ground === 'object' ? 'scene' : 'host'} choices={[
           { value: 'host', label: 'App ground' },
           { value: 'scene', label: 'Weather', unavailable: weatherSources.length ? undefined : 'Add a Weather source first.' },
         ]} onPick={setGround}/>
+        {waiting && <p className="w2-caption" data-needs-newer-app>{waiting}</p>}
         {typeof ground === 'object' && <>
           <SelectField label="Weather source" value={ground.sourceId} options={[{ value: '', label: 'Choose a Weather source' }, ...weatherSources.map(source => ({ value: source.id, label: sourceName(source) }))]}
             onChange={sourceId => set([...at, 'sourceId'], sourceId)}/>
