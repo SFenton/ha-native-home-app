@@ -14873,6 +14873,17 @@
       "file": "accept/tile-ink-default-action-tile.json",
       "outcome": "accept",
       "note": "A power action tile with the neutral family: its glyph and state line draw the primary ink when off."
+    },
+    {
+      "file": "reject/pending-surface-ground-weather-atmosphere.json",
+      "outcome": "reject",
+      "note": "A modal-root Weather atmosphere uses the existing home-weather model and waits for the surface-ground target capability.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true
     }
   ]
 }

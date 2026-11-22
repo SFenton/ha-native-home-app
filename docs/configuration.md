@@ -35,7 +35,7 @@ rejection leaves the room absent and appears in the dropped-field report.
 The importer recognizes a room light sheet only where the native room dispatch
 is exact and unambiguous: one `rooms.lightGroups` entry has the exact room title,
 its group entity equals the light card's entity, the member list is complete,
-and no item-modal, personalized title or device-specific card dispatch takes
+and no configured bed, item-modal, personalized title or device-specific card dispatch takes
 precedence. The generated sheet uses `home-light@1` and `light-group-tile`
 controls, retaining configured member order. As in the compiled app, only a
 group with multiple members and a `light` group entity gets a separate
@@ -43,8 +43,8 @@ whole-room control. The room card receives a `present` action to the sheet.
 
 Unsupported, ambiguous or incomplete references remain explicit dropped fields.
 They do not create a link to a guessed group, an invented entity or a partially
-authored sheet. A sheet-id collision with an authored surface rolls the whole
-room transaction back rather than overwriting it.
+authored sheet. If the sheet id is already used by a page, sheet or sheet level,
+the existing surface stays untouched and the room imports with an unlinked card.
 
 Unknown `/api/*` and `/native/api/*` paths answer `404`. The schema-1 routes
 (`api/draft`, `api/validate`, `api/export`, `api/schema`, `api/data/:id`,

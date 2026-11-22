@@ -1922,6 +1922,16 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         for (const late of lateSpans(expanded.pages[index].components)) add('invalid_combination', `${p}/components/${late}/layout/foldSide`);
       }
       if (kind === 'page') pageChrome(surface as CompositionDocument['pages'][number], index);
+      if (kind === 'modal') {
+        const modal = surface as CompositionDocument['modals'][number];
+        if (typeof modal.layout.ground === 'object') {
+          require('surface-ground');
+          const at = `${p}/layout/ground`;
+          if (modal.presentation.appearance !== 'dark' || modal.presentation.adaptive === true || modal.presentation.fullScreen === true)
+            add('invalid_combination', at);
+          homeRefs.push({ id: modal.layout.ground.sourceId, model: 'home-weather@1', path: `${at}/sourceId` });
+        }
+      }
       onPage = kind === 'page';
       components(surface.components, `${p}/components`);
       onPage = false;

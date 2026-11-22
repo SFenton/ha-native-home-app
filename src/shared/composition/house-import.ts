@@ -55,7 +55,9 @@ const solidRgb = (color: J) => ({ type: 'solid-rgb', red: channel(color.red), gr
 export function importHouseLayout(draft: CompositionDocument, houseConfig: Record<string, unknown>): HouseImportResult {
   const result: HouseImportResult = { document: structuredClone(draft), added: [], kept: [], dropped: [] };
   importChores(result, isRecord(houseConfig.chores) ? houseConfig.chores : {});
-  importRooms(result, isRecord(houseConfig.rooms) ? houseConfig.rooms : {});
+  const bedroom = isRecord(houseConfig.bedroom) ? houseConfig.bedroom : {};
+  const bedIds = new Set(list(bedroom.beds).flatMap(bed => typeof bed.id === 'string' ? [bed.id] : []));
+  importRooms(result, isRecord(houseConfig.rooms) ? houseConfig.rooms : {}, bedIds);
   return result;
 }
 
@@ -144,7 +146,7 @@ function authorsRoom(document: CompositionDocument, roomId: string): boolean {
   return seen(document.pages) || seen(document.modals) || seen(document.dataSources);
 }
 
-function importRooms(result: HouseImportResult, rooms: J) {
+function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<string>) {
   const items = list(rooms.items);
   const lightGroups = list(rooms.lightGroups);
   if (list(rooms.quickLinks).length > 0) result.dropped.push({ path: 'rooms.quickLinks', reason: 'Quick links are authored as navigation tiles on a page.' });
@@ -159,6 +161,11 @@ function importRooms(result: HouseImportResult, rooms: J) {
       result.dropped.push({ path: `${path}.id`, reason: 'The id cannot name a publication page.' }); return;
     }
     if (authorsRoom(result.document, roomId)) { result.kept.push(`room-${roomId}`); return; }
+    const pageId = `room-${roomId}`;
+    const surfaceIds = new Set([
+      pageId,
+      ...[...result.document.pages, ...result.document.modals, ...(result.document.levels ?? [])].map(surface => surface.id),
+    ]);
     const notes: HouseImportNote[] = [];
     const sources: J[] = [];
     const modals: J[] = [];
@@ -196,6 +203,8 @@ function importRooms(result: HouseImportResult, rooms: J) {
         return unsupported('The detail sheet id cannot name a publication surface; the card is not linked.');
       }
       if (card.kind !== 'light') return unsupported('This detail sheet is not part of the supported generic light-group composition; the card is not linked.');
+      if (bedIds.has(card.sheet)) return unsupported('A configured bed takes precedence over the native light-group route; the card is not linked.');
+      if (surfaceIds.has(card.sheet)) return unsupported('The detail sheet id is already used by a publication surface; the card is not linked.');
       if (list(card.modalItems).length > 0) return unsupported('Items take precedence over the native light-group route; the card is not linked.');
       if (card.control !== undefined || card.action !== undefined || card.semantics !== undefined) {
         return unsupported('The card has device-specific or custom sheet dispatch; the card is not linked.');
@@ -350,7 +359,6 @@ function importRooms(result: HouseImportResult, rooms: J) {
         layout: { span: 1 }, props: { arrangement: 'grid', leadJoinsAtRegularWidth: false }, children });
     });
     if (sections.length === 0) { result.dropped.push({ path, reason: 'The room has no card the publication can express; the page was not imported.' }); return; }
-    const pageId = `room-${roomId}`;
     const added = attempt(result, path, document => {
       document.dataSources.push(...(sources as unknown as CompositionDocument['dataSources']));
       document.modals.push(...(modals as unknown as CompositionDocument['modals']));

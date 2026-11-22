@@ -249,6 +249,13 @@ measurement, motion and Duo height rules. It does not claim custom first-frame
 premeasurement. Fit-memory scope belongs to the native session and geometry, not
 an author-supplied global key. Grids can select `tile-dynamic-type@1`
 (`sh.grid-dynamic-type@1`) for the production subheadline-scaled minimum.
+The required `layout.ground` stays `"host"` unless a root in `modals[]` opts
+into `{ "type": "scene", "preset": "weather-atmosphere@1", "sourceId": ... }`.
+That scene negotiates `sh.surface-ground@1`, names an existing
+`home-weather@1` source, and requires a dark, non-adaptive, non-full-screen
+presentation. Pages and levels remain host-grounded. The Studio preview draws a
+static weather/sun sky and keeps a safe dark fallback; the native renderer owns
+the actual moving atmosphere layers.
 Fixed native policy constants are visible but read-only.
 New schema-supported fields appear without a second editor representation.
 Climate sources use `model: climate@1` with explicit `inputs.entityId` and
@@ -1129,7 +1136,7 @@ Refusal-only events are buffered until the Checker finishes. If malformed fields
 - **Data Flow additions.** Two request kinds: `entities` (1 to 64 literal entity ids and up to 8 named attributes; rows are
   `{ entityId, state, ...attributes }`; no `refresh`, the flow runs when an observed entity changes) and `none` (no data; `value` is an operand over
   the parameters, the viewer and the clock). A document holds up to 128 flows.
-- **Pending.** `sh.avatar@1`, `sh.badge-nodes@1`, `sh.badge-spoken@1`, `sh.component-values@1`, `sh.dial-control@1`, `sh.dial-text-place@1` and `sh.shell-profile@1`, and the four global-chrome ids `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1` (see [global chrome](#global-chrome-sheet-levels-page-hides-wide-open-and-tab-bar-visibility-lane-gc-studio-schema)) remain in `contract/corpus/capabilities.pending.json`. The twenty style, data, surface, tile and operand ids promoted at `ios/v2611.18.09`, plus `sh.tile-ink-default@1` (native `ServerUIIngestedCapabilities.tileContract`), and `sh.flow-average@1`, `sh.text-keep@1` and `sh.state-style-glyph-tint@1` (ios/v2611.19.09) and `sh.fold-sides@1` (promoted with the app build that lists it), are shipped in `capabilities.json`. An id is
+- **Pending.** `sh.avatar@1`, `sh.badge-nodes@1`, `sh.badge-spoken@1`, `sh.component-values@1`, `sh.dial-control@1`, `sh.dial-text-place@1`, `sh.shell-profile@1` and `sh.surface-ground@1`, and the four global-chrome ids `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1` (see [global chrome](#global-chrome-sheet-levels-page-hides-wide-open-and-tab-bar-visibility-lane-gc-studio-schema)) remain in `contract/corpus/capabilities.pending.json`. The twenty style, data, surface, tile and operand ids promoted at `ios/v2611.18.09`, plus `sh.tile-ink-default@1` (native `ServerUIIngestedCapabilities.tileContract`), and `sh.flow-average@1`, `sh.text-keep@1` and `sh.state-style-glyph-tint@1` (ios/v2611.19.09) and `sh.fold-sides@1` (promoted with the app build that lists it), are shipped in `capabilities.json`. An id is
   mutable until a publication that uses it has been served, so changes fold into `@1`; after that, a change of meaning is `@2` beside `@1`.
 
 ### Generic parts (lane TC3)

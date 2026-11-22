@@ -11,6 +11,9 @@ Full
 Width on iPad
 Form
 Page
+Ground
+App ground
+Weather
 Appearance
 System
 Dark

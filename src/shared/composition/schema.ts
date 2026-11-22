@@ -922,6 +922,12 @@ const surface = {
   }),
   components: z.array(compositionNodeSchema).max(100),
 };
+const surfaceGround = z.union([
+  z.literal('host'),
+  object({
+    type: z.literal('scene'), preset: z.literal('weather-atmosphere@1'), sourceId: id,
+  }),
+]);
 /** A page's column, with the switch that lays its sections out in two sides while the Duo is partly folded (`sh.fold-sides@1`). A sheet has no such switch. */
 const pageLayout = object({
   type: z.literal('column'), padding: insets, spacing: space, maxWidth: width,
@@ -946,6 +952,10 @@ const page = object({ ...surface, layout: pageLayout, hides: pageHides.optional(
 const level = object({ ...surface });
 const modal = object({
   ...surface,
+  layout: object({
+    type: z.literal('column'), padding: insets, spacing: space, maxWidth: width,
+    scroll: z.literal('content-fit@1'), chrome: z.literal('canonical-page@1'), ground: surfaceGround,
+  }),
   presentation: object({
     type: z.literal('sheet'), width: z.enum(['form', 'page']),
     adaptive: z.boolean().optional(),
