@@ -11,6 +11,7 @@ import { DIAL_CONTROL_MAX_STEPS, DIAL_CONTROL_MAX_TICKS, snapToStep } from './di
 type Obj = Record<string, Json>;
 const literal = (value: Json): Obj => ({ type: 'literal', value });
 const solid = (red: number, green: number, blue: number): Obj => ({ type: 'solid-rgb', red, green, blue });
+const rgba = (red: number, green: number, blue: number, alpha: number): Obj => ({ type: 'rgba', red, green, blue, alpha });
 const isObject = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The words of the Start From row, and what each starts. */
@@ -38,6 +39,8 @@ const pair = (light: Obj, dark: Obj): Obj => ({ type: 'solid-appearance', light,
 export const stopperInks = [pair(solid(0, 60, 150), solid(255, 200, 60)), pair(solid(120, 30, 0), solid(140, 255, 200))] as const;
 /** The thermostat's trails (heat orange, cool teal), the shipped colours. */
 export const heatInk = solid(205, 84, 1), coolInk = solid(44, 142, 152);
+const neutralInk = { type: 'system-ink', role: 'secondary' };
+const transparentHeatInk = rgba(205, 84, 1, 0);
 
 /** What a new node needs from the document: its id, title and layout. */
 export interface DialBase { id: string; title: string; layout: Obj }
@@ -231,6 +234,65 @@ export function fromThermostat(node: { id: string; title: string; layout: Obj; p
   const [low, high] = props.stoppers as Obj[];
   return { ...made, props: { ...props, size: view.size, stoppers: [{ ...low, ink: heatInk, trailInk: heatInk, label: literal('Heat to') }, { ...high, ink: coolInk, trailInk: coolInk, label: literal('Cool to') }],
     center: { ...(props.center as Obj), value: { shows: 'low', fractionDigits: 0, unit: view.unit } } } };
+}
+
+/** Makes an explicitly opted-in dial that keeps the thermostat provider, not a raw service action. */
+export function authoredThermostat(node: { id: string; title: string; layout: Obj; props: Obj; visibleWhen?: Json; whenUnknown?: Json }): Obj {
+  const { sourceId, unit } = thermostatView(node);
+  const { action: _action, ...dial } = fromThermostat(node);
+  const props = dial.props as Obj;
+  const [low, high] = props.stoppers as Obj[];
+  const read = (key: string, as: string): Obj => ({
+    type: 'read', from: { type: 'source', sourceId, path: [key] }, as, missing: 'unavailable',
+  });
+  const isRange = { type: 'compare', op: 'eq', left: read('dialRange', 'boolean'), right: literal(true) };
+  const thermal = (action: string): Obj => ({
+    type: 'compare', op: 'eq', left: read('dialThermal', 'string'), right: literal(action),
+  });
+  const isHeating = thermal('heat'), isCooling = thermal('cool');
+  const actionInk = {
+    type: 'conditional',
+    cases: [{ when: isHeating, then: heatInk }, { when: isCooling, then: coolInk }],
+    otherwise: neutralInk,
+  };
+  const singleOrHeatInk = {
+    type: 'conditional',
+    cases: [{ when: isRange, then: heatInk }, { when: isHeating, then: heatInk }, { when: isCooling, then: coolInk }],
+    otherwise: neutralInk,
+  };
+  const rangeTrailInk = {
+    type: 'conditional', cases: [{ when: isRange, then: heatInk }], otherwise: transparentHeatInk,
+  };
+  const name = `${node.title} thermostat`;
+  return {
+    ...dial,
+    ...(node.visibleWhen !== undefined ? { visibleWhen: node.visibleWhen } : {}),
+    ...(node.whenUnknown !== undefined ? { whenUnknown: node.whenUnknown } : {}),
+    a11y: { label: name.length <= 240 ? literal(name) : {
+      type: 'expr', value: { type: 'format', pattern: '{title} thermostat', args: { title: literal(node.title) } },
+    } },
+    props: {
+      ...props, temperatureCommand: { sourceId },
+      stoppers: [
+        { ...low, value: read('dialSetpoint', 'number'), ink: singleOrHeatInk, trailInk: rangeTrailInk, label: { type: 'expr', value: {
+          type: 'choose', cases: [{ when: isRange, then: literal('Heat to') }], otherwise: literal('Set to'),
+        } } },
+        { ...high, value: read('dialHigh', 'number') },
+      ],
+      reading: { value: read('dialReading', 'number'), ink: actionInk },
+      center: {
+        top: read('dialAction', 'string'), value: { shows: 'reading', fractionDigits: 1, unit },
+        caption: {
+          type: 'stopper-values',
+          icon: { type: 'sf-symbol', name: 'thermometer.medium', rendering: 'canonical', unavailable: 'fallback' },
+          context: { current: 'currently {value}', unknownCurrent: 'current temperature unknown', setpoints: 'set to {value}' },
+        },
+      },
+      dimmedWhen: { type: 'compare', op: 'eq', left: read('dialDimmed', 'boolean'), right: literal(true) },
+      unavailableText: node.props.unavailableText,
+      failureText: node.props.errorText,
+    },
+  };
 }
 
 /**

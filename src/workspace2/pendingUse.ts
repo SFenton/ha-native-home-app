@@ -2,8 +2,13 @@ import { capabilitiesOf } from '../composition-editor';
 import type { CompositionDocument } from '../shared/composition/schema';
 import { pendingCompositionCapabilities } from '../shared/composition/pending';
 
-/** The Studio's words for a pending capability, where it has one an author would know; any other id is named by its own words. No pending id has one now. */
-const pendingNames: Record<string, string> = {};
+/** The Studio's words for a pending capability, where it has one an author would know; any other id is named by its own words. */
+const pendingNames: Record<string, string> = {
+  'sh.dial-caption-context@1': 'Formatted dial caption',
+  'sh.dial-temperature-command@1': 'Authored thermostat dial',
+  'sh.form-presentation@1': 'Form presentation',
+  'sh.weather-mode-scope@1': 'Weather mode reset',
+};
 
 const used = new WeakMap<object, string[]>();
 /** The pending capability ids a document declares: features the shipped app does not list yet. A publication that declares one is refused by the app until it updates. */

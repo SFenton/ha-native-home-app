@@ -47,6 +47,28 @@ authored sheet. If the sheet id is already used by a page, sheet or sheet level,
 or reserved as a configured room's `id`, `room-<id>` or `page-<id>`, the room
 imports with an unlinked card. Existing surfaces stay untouched.
 
+Visible room sections with the legacy `layout: { appLaunch: { remoteId } }`
+shape are imported even though they carry no cards. The importer validates the
+exact, uniquely named entry in `media.remotes`, its app-section metadata and its
+app view with the canonical remote app schema and semantic checks, then authors
+a plain section and a leading four-column tile grid. Unrelated devices, cards,
+buttons and resolver configuration remain owned by the already installed legacy
+provider and are not decoded as a newly authored Studio provider. Authored
+`media-remote-config@1` publication still uses the complete strict provider
+schema. Each representable app title binds to one reused `media-remote@1` source
+as a `remote-control` app atom. The provider remains the authority for commands,
+artwork and live state; the atoms carry only the exact provider key, provider
+artwork mode and white-background flag. Titles that cannot be represented as
+keys are individual dropped fields rather than renamed or copied as raw
+services.
+
+A missing, malformed or ambiguous provider keeps the section header and an
+empty grid, with an explicit drop note; this matches the native no-remote
+fallback. Only a newly imported room page whose visible app-launch section has
+a valid provider receives the room scroll's 12pt (`m`) bottom inset. Existing
+rooms and ordinary room layouts keep their authored padding, and hidden app
+sections remain hidden.
+
 Unknown `/api/*` and `/native/api/*` paths answer `404`. The schema-1 routes
 (`api/draft`, `api/validate`, `api/export`, `api/schema`, `api/data/:id`,
 `api/read-endpoints`, `api/actions/execute`, `api/feedback`, `api/cameras/*`,

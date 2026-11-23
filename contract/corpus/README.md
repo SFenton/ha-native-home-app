@@ -17,6 +17,10 @@ Both repositories carry this directory byte for byte; change it in one and copy 
   `ServerUICompositionPublication.supportedCapabilities`. The Studio asserts its own list equals this file; the app asserts
   its Swift list equals it. Adding or renaming a capability on one side fails the other side's test until the file and
   both lists agree.
+- The `sheet-subtitle-*` files cover `sh.sheet-subtitle@1`: the optional root presentation slot accepts a literal, typed
+  read or expression, rejects a missing capability, invalid source or value type, and returns to an old envelope with
+  no id when removed. The accepted read uses a direct Humidifier `stateText` projection with `Unavailable` fallback and
+  is written by `scripts/generate-sheet-subtitle-corpus.ts`.
 - `accept/fixture-*.json` are the shared test fixtures, byte-identical to `tests/fixtures/*.json`. The other accept
   files were captured from documents the Studio test suite compiles, chosen so the accepted files together name every
   capability, plus hand-authored provider documents (`device-*`), `family-modal-handoff` and the `collection-pull-to-refresh-*` pair.
@@ -62,6 +66,12 @@ and records that refusal as its `issue`, so the app's test already passes with n
 `reject/pending-<family>-*.json`; a case the Studio refuses for its own reason also records `studioIssue`, the Studio's first issue (the app
 reads `file`, `outcome`, `issue` and ignores the other keys). The Studio test holds both: the shipped list gives `issue`, the Studio gives
 `studioIssue` (or none). Every pending capability must appear in a case the Studio compiles.
+The `weather-mode-scope-*` cases are written by
+`scripts/generate-weather-mode-scope-corpus.ts`; they cover the modal-presentation
+literal and structural refusals outside that contract.
+The `form-presentation-*` cases are written by
+`scripts/generate-form-presentation-corpus.ts`; they cover the generic form
+presentation shape, UTF-8 limit and semantic focus/Return refusals.
 
 **Promotion.** Once the app ships a capability, a case that declares no other pending id is an ordinary case: a compiled one is
 `accept/<family>-*.json` (the `pending-` prefix dropped), a refused one stays `reject/<family>-*.json` with `issue` set to what was `studioIssue`
@@ -155,7 +165,9 @@ A chart that reads a `source` series names a records flow (WG-S2) or sits in a r
 The `dial-` and `arc-track-` files (and their `pending-` twins) cover the weather-gen gauge parts WG-S4 (`sh.dial@1`, `sh.arc-track@1`): the `dial` node (a sweep, ticks, letters, a flag, a lit-tick or needle pointer, text in the middle) and the `arc-track` node (a curve, a horizon, a marker at progress). They are written by `scripts/wgdial-corpus.ts` through the same generator; do not edit them by hand.
 Every refusal records the Studio's first issue by hand. The evaluation cases are two new subject kinds, both written from the native code and tests: `dial` (`{ op: "layout", input, pick }` answers each picked part of the layout, as `ticks.0`, `lit`, `needle`, `labels`, under its own path; `share`, `normalize`, `delta`, `next`) and `arc` (`{ op: "layout", input, pick }`, `progress`, `point`), answered by
 `src/shared/composition/dial-math.ts` and `arc-track-math.ts` through `tests/dial-corpus.ts`.
-The `dialctl-` and `dial-text-place-` files (and their `pending-` twins) cover the dial control lane SD1/SD2 (`sh.dial-control@1`, `sh.dial-text-place@1`): the `dial-control` node (one or two stoppers on a fixed 270 degree ring, the rule between them, limits, and one call or one per stopper with `control` naming a stopper) and the display dial's `textAt`. They are written by `scripts/dialctl-corpus.ts` through the same generator; do not edit them by hand. The family is `dialctl` so the older `dial-` family does not claim its files.
+The `dialctl-` and `dial-text-place-` files (and their `pending-` twins) cover the dial control lane SD1/SD2 (`sh.dial-control@1`, `sh.dial-text-place@1`): the `dial-control` node (one or two stoppers on a fixed 270 degree ring, the rule between them, limits, and one call or one per stopper with `control` naming a stopper) and the display dial's `textAt`. `sh.dial-system-ink@1` is dial-only and permits `{ "type": "system-ink", "role": "secondary" }` in stopper rim, trail and reading slots, including conditional branches; exact inks and other ink grammars are unchanged. They are written by `scripts/dialctl-corpus.ts` through the same generator; do not edit them by hand. The family is `dialctl` so the older `dial-` family does not claim its files.
+The typed-temperature cases in that family cover `sh.dial-temperature-command@1`: direct, ordered climate inputs and a typed release that cannot coexist with raw actions.
+The caption cases cover the optional `sh.dial-caption-context@1` formatted stopper caption, with and without a symbol or spoken context, and refuse unsupported tokens and competing spoken values.
 Evaluation: the subject kind `dialctl` (`{ op, input, ... }` with `op` `state`, `bounds`, `move`, `adjust`, `nearest`, `snap`, `ticks`, `tick-count` or `angle`; a stopper with no value has `value: null`, a gap or a limit side that is authored and cannot be read is `null`, one not authored is absent), answered by `dial-control-math.ts` through `tests/dial-corpus.ts`; `dial` `layout` cases may pick `textCenterY` and pass `textAt`; operand cases for `control` set `env.controlValue` (the one value being sent) or `env.controlValues` (each stopper's, by id).
 
 The `count-operand-` files cover the `count` operand under the shipped `sh.count@1`: how many of up to 32 entries' conditions hold, each entry with an optional `viewer` filter of `person.*` entities. The compiled cases are a sentence over the count, a node that hides at zero, numeric tests, an attribute and an `all` test, a viewer filter, a sum of two counts and the 32-entry maximum; the refused ones are no entries, 33 entries, the 64-node budget, a missing `of` or `test`, a test that is not a condition, an undeclared source, unknown fields on the count, an entry and a viewer, a viewer that is not a `person.*`, an empty viewer list, a count compared as text, a test nested past six levels and a count inside a Data Flow. The evaluation cases (`count-operand-*`) pin zero, one, many and all, the states `unavailable` and `unknown` as text, an entity with no state, loading, entries that cannot be answered (skipped; the whole count is `loading` or `unavailable` only when every entry in play is), the viewer filter (listed, not listed, no person entity, viewer not known yet, filtered out and never read), a sum, a rule over the count and a flow. They are written by `scripts/count-corpus.ts` through `generate-expression-corpus.ts`; do not edit them by hand.

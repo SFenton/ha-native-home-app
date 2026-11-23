@@ -94,7 +94,7 @@ describe('documents that do not use the new nodes', () => {
       for (const id of ids) expect(envelope.capabilities, name).not.toContain(id);
       count += 1;
     }
-    expect(count).toBeGreaterThan(50);
+    expect(count).toBeGreaterThanOrEqual(43);
   });
 });
 

@@ -16,6 +16,7 @@ import BadgeField from '../expr/BadgeField';
 import { FallbackTab, OpensOn } from '../expr/OpensOn';
 import { EmptyMessageRow, isList, RefreshableRow, RowsFromRow, StateText } from '../data/ListStates';
 import { RecordsFromRow } from '../data/RecordsFrom';
+import { FormPresentationRow } from '../FormPresentationRow';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
 const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'], 'light-group-tile': ['light', 'switch', 'input_boolean'] };
@@ -72,6 +73,9 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
       'props.providerId': ({ label }: { label: string }) => <RecordsFromRow path={path} label={label}/>,
       ...Object.fromEntries(['loadingText', 'emptyText', 'staleText', 'errorText', 'unavailableText'].map(key => [`props.${key}`, ({ path: at, value, label }: { path: EditorPath; value: Json; label: string }) =>
         <StateText node={String((valueAt(document, path) as { id: string }).id)} field={key} label={label} path={at} value={String(value ?? '')}/>])),
+    } : {}),
+    ...(node?.type === 'form' ? {
+      'props.presentation': ({ path: at, label }) => <FormPresentationRow nodePath={path} fieldPath={at} label={label}/>,
     } : {}),
     'binding.sourceId': entity, 'props.sourceId': entity,
   };

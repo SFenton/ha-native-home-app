@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
@@ -58,6 +58,10 @@ entries.push(write('weather-on-level', 'A sheet level cannot author a Weather sc
   level, { code: 'unknown_variant', pointer: '/document/levels/0/layout/ground' }));
 
 const index = JSON.parse(readFileSync(indexPath, 'utf8'));
+const next = new Set(entries.map(entry => entry.file));
+for (const { file } of index.cases) {
+  if (/^reject\/pending-surface-ground-/.test(file) && !next.has(file)) unlinkSync(path.join(root, file));
+}
 index.cases = index.cases.filter((item: { file: string }) => !/^(?:accept|reject)\/(?:pending-)?surface-ground-/.test(item.file));
 index.cases.push(...entries);
 writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);

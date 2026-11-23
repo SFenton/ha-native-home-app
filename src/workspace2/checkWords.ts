@@ -179,6 +179,8 @@ export function wordsFor(document: CompositionDocument, issue: CompositionIssue,
     case 'invalid_combination':
       // `layout/foldSide` (`sh.fold-sides@1`): Across the Top after a section that takes a side, or a side on a component that is not at the top of a page.
       if (issue.pointer.endsWith('/layout/foldSide')) return value === 'span' ? 'Partly Folded: Across the Top has to come before the first section that takes a side. Move it up, or choose a side.' : 'Partly Folded: only a page’s top-level sections take a side. Choose Automatic.';
+      if (issue.pointer.endsWith('/props/presentation/initialFocus')) return 'Initial Focus must name a text field authored on this form. Choose one of its text fields.';
+      if (issue.pointer.endsWith('/props/presentation/submitOnReturn')) return 'Save on Return uses normal saving, so it needs Initial Focus and Selection only off. Set both, or turn Save on Return off.';
       if (typeof value === 'string' && entityId.test(value)) {
         // The entity a source's own model reads: say which kinds it takes.
         const source = path[0] === 'dataSources' && path[2] === 'inputs' && path[3] === 'entityId' ? document.dataSources[Number(path[1])] : undefined;

@@ -169,6 +169,7 @@
   .sh-chip-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; text-align: left; } .sh-chip-text strong { color: var(--ink); } .sh-chip-text span { font-size: 13px; } .sh-chip-text span:empty { display: none; }
   .sh-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-radius: 18px; background: var(--module); }
   .sh-pill span { color: var(--ink-2); font-size: 13px; }
+  .sh-pill > .sh-tone-neutral { color: var(--ink-2); }
   .sh-tone-ok, .sh-tone-success { color: var(--ok); } .sh-tone-warning { color: var(--warn); } .sh-tone-danger { color: var(--danger); } .sh-tone-active { color: var(--action); } .sh-tone-unavailable { color: var(--ink-3); }
   .sh-info { padding: 14px 16px; border-radius: 22px; background: var(--module); font-size: 15px; } .sh-info.sh-tone-success { color: var(--ink); box-shadow: inset 3px 0 0 var(--ok); }
   .sh-text { color: var(--ink); } .sh-text-headline { font-weight: 600; } .sh-text-caption1 { font-size: 12px; color: var(--ink-2); } .sh-text-subheadline { font-size: 15px; color: var(--ink-2); }
@@ -242,7 +243,10 @@
   .sh-sheet-layer[data-top] .sh-dim { animation: sh-fade .3s ease-out both; }
   .sh-grabber { flex: none; align-self: center; width: 36px; height: 5px; margin-top: 5px; border-radius: 3px; background: rgba(128, 128, 128, .5); }
   .sh-sheet-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 6px 16px; }
-  .sh-sheet-title { flex: 1; text-align: center; font: 600 17px/1.2 var(--sh-font); order: 1; } .sh-sheet-bar .sh-bar-side { min-width: 44px; } .sh-sheet-bar .sh-trailing { order: 2; justify-content: flex-end; }
+  .sh-sheet-heading { flex: 1; min-width: 0; text-align: center; order: 1; }
+  .sh-sheet-title { font: 600 17px/1.2 var(--sh-font); }
+  .sh-sheet-subtitle { margin-top: 1px; color: var(--ink-2); font: 500 12px/1.2 var(--sh-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-sheet-bar .sh-bar-side { min-width: 44px; } .sh-sheet-bar .sh-trailing { order: 2; justify-content: flex-end; }
   .sh-sheet .sh-circle { background: rgba(118, 118, 128, .24); border: 0; box-shadow: none; backdrop-filter: none; color: var(--ink); }
   .sh-sheet .sh-scroll { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; padding-top: 4px; mask-image: none; -webkit-mask-image: none; }
   .sh-sheet .sh-text, .sh-sheet .sh-tile, .sh-sheet .sh-chip, .sh-sheet .sh-row, .sh-sheet .sh-control { color: var(--ink); }
@@ -400,8 +404,20 @@
   .sh-wx-high { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 104px; padding: 14px; border-radius: 22px; background: var(--module); } .sh-wx-high-name { font-size: 13px; font-weight: 600; color: rgba(235, 235, 245, .6); } .sh-wx-high i { width: 56%; height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .18); }
   .sh-room-grid .sh-tile { min-height: 150px; } .sh-anchored { justify-content: space-between; } .sh-two-lines { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .sh-device { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 22px; background: var(--module); } .sh-device-title { font-size: 17px; font-weight: 600; } .sh-device-footnote { font-size: 13px; color: var(--ink-3); }
+  .sh-device-section-heading { margin: 0; padding-top: 0; }
+  .sh-device-dial-support { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; text-align: center; }
+  .sh-device-dial-support strong { font-size: 15px; line-height: 1.25; }
+  .sh-device-dial-support span { color: var(--ink-2); font-size: 13px; line-height: 1.3; }
+  .sh-device-power { align-items: center; }
+  .sh-device-power-capsule { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: min(140px, 100%); min-height: 44px; max-width: 100%; padding: 8px 20px; border: 0; border-radius: 999px; background: rgba(118, 118, 128, .24); color: var(--ink); font: inherit; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  .sh-device-power-capsule:disabled { opacity: .5; }
   .sh-device .sh-segments { display: flex; } .sh-device .sh-segments > [role=radio] { flex: 1; min-height: 32px; display: grid; place-items: center; padding: 0 8px; font-size: 13px; font-weight: 500; } .sh-weekdays { gap: 0; }
   .sh-device .sh-primary-button { min-height: 44px; } .sh-switch[role=switch][aria-checked=false] { display: block; }
+  .sh-bed-target { display: grid; gap: 12px; } .sh-bed-scope { gap: 10px; } .sh-bed-scope h2, .sh-bed-scope p { margin: 0; }
+  .sh-bed-scope p { color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+  .sh-bed-scope [role=group] { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+  .sh-bed-scope button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--action); color: #fff; font: inherit; font-weight: 600; }
+  .sh-bed-scope button:last-child { grid-column: 1 / -1; background: transparent; color: var(--ink-2); }
   .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: grid; place-items: center; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .sh-dial-value { font: 200 44px/1 -apple-system, "SF Pro Display", system-ui, sans-serif; } .sh-dial-title { font-size: 13px; color: var(--ink-3); }
   .sh-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(118, 118, 128, .24); font-weight: 600; width: 100%; }

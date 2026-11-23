@@ -6,6 +6,7 @@ Thermostat
 Thermostat
 Thermostat
 climate.demo_hall
+Convert to Authored Dial
 Range
 Lowest
 Highest

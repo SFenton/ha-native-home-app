@@ -3,11 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument, INK_DEFAULT_CAPABILITY } from '../src/shared/composition/compiler';
 import { evaluateOperand, type Environment } from '../src/shared/composition/evaluator';
-import { tokenProblem } from '../src/shared/composition/dial-control';
+import { DIAL_CAPTION_CONTEXT_CAPABILITY, DIAL_SYSTEM_INK_CAPABILITY, tokenProblem } from '../src/shared/composition/dial-control';
 import { layoutDial } from '../src/shared/composition/dial-math';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { isHiddenNode } from '../src/preview2/model';
+import { decodeCompositionPublication } from '../server/composition';
 
 /**
  * `sh.dial-control@1` and `sh.dial-text-place@1`: what declares each, that a document without them compiles as it did, the structural rules, the `control`
@@ -46,13 +47,25 @@ const issue = (components: J[]) => {
 };
 const at = (rest: string) => `/document/pages/2/components/0${rest}`;
 const ids = ['sh.dial-control@1', 'sh.dial-text-place@1'];
+const systemInk = { type: 'system-ink', role: 'secondary' };
 
 describe('the two dial ids', () => {
-  it('are pending and sorted, and the Studio supports them', () => {
-    for (const id of ids) expect(pendingCompositionCapabilities).toContain(id);
-    expect(JSON.parse(readFileSync(path.join(corpus, 'capabilities.pending.json'), 'utf8'))).toEqual([...pendingCompositionCapabilities]);
-    expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
-    expect(JSON.parse(readFileSync(path.join(corpus, 'capabilities.json'), 'utf8'))).not.toContain('sh.dial-control@1');
+  it('requires a formatted caption capability without changing the original stopper caption', () => {
+    const center = { value: { shows: 'low', fractionDigits: 1, unit: '°C' } };
+    expect(compile([dialControl({ center: { ...center, caption: 'stoppers' } })])).not.toContain(DIAL_CAPTION_CONTEXT_CAPABILITY);
+    const draft = JSON.parse(readFileSync(path.join(corpus, 'accept/dialctl-caption-single.json'), 'utf8')) as J;
+    expect(compileCompositionDocument(draft.document).capabilities).toContain(DIAL_CAPTION_CONTEXT_CAPABILITY);
+    draft.capabilities = draft.capabilities.filter((item: string) => item !== DIAL_CAPTION_CONTEXT_CAPABILITY);
+    expect(() => decodeCompositionPublication(new TextEncoder().encode(JSON.stringify(draft)))).toThrow(expect.objectContaining({
+      issues: [expect.objectContaining({ code: 'capability_manifest_mismatch', pointer: '/capabilities' })],
+    }));
+  });
+  it('keeps display text placement pending without gating dial controls', () => {
+    const shipped = JSON.parse(readFileSync(path.join(corpus, 'capabilities.json'), 'utf8'));
+    expect(shipped).toContain('sh.dial-control@1');
+    expect(shipped).toContain(DIAL_SYSTEM_INK_CAPABILITY);
+    expect(shipped).not.toContain('sh.dial-text-place@1');
+    expect(pendingCompositionCapabilities.filter(id => id.startsWith('sh.dial-'))).toEqual(['sh.dial-text-place@1']);
   });
   it('are declared by what uses them and only then', () => {
     const wanted = (list: string[]) => list.filter(id => ids.includes(id));
@@ -72,6 +85,38 @@ describe('the two dial ids', () => {
     expect(compile([dialControl({ stoppers: [stopper('low', 68, { ink: ruled }), stopper('high', 75)] })])).toContain('sh.rules@1');
     expect(compile([dialControl()])).not.toContain('sh.rules@1');
   });
+  it('requires the dial system ink id for a direct role or a conditional branch, but not for an authored literal payload', () => {
+    const first = dialControl({ stoppers: [stopper('low', 68, { ink: systemInk }), stopper('high', 75)] });
+    const ruled = dialControl({ stoppers: [stopper('low', 68, { ink: {
+      type: 'conditional',
+      cases: [{ when: { type: 'compare', op: 'above', left: lit(2), right: lit(1) }, then: solid(4, 5, 6) }],
+      otherwise: systemInk,
+    } }), stopper('high', 75)] });
+    const literalPayload = dialControl({}, { action: call({ target: control('low'), metadata: lit(systemInk) }) });
+    expect(compile([first])).toContain(DIAL_SYSTEM_INK_CAPABILITY);
+    expect(compile([ruled])).toEqual(expect.arrayContaining([DIAL_SYSTEM_INK_CAPABILITY, 'sh.rules@1']));
+    expect(compile([dialControl()])).not.toContain(DIAL_SYSTEM_INK_CAPABILITY);
+    expect(compile([literalPayload])).not.toContain(DIAL_SYSTEM_INK_CAPABILITY);
+  });
+  it('refuses unknown roles and does not open another ink grammar', () => {
+    const invalidRole = {
+      type: 'conditional',
+      cases: [{ when: { type: 'compare', op: 'above', left: lit(2), right: lit(1) }, then: { type: 'system-ink', role: 'primary' } }],
+      otherwise: systemInk,
+    };
+    expect(issue([dialControl({ stoppers: [stopper('low', 68, { ink: invalidRole }), stopper('high', 75)] })]))
+      .toMatchObject({ code: 'unknown_variant', pointer: at('/props/stoppers/0/ink') });
+    const text = node('t', 'text', { props: {
+      value: lit('Text'), style: 'body', unavailableText: 'Unavailable', ink: systemInk,
+    } });
+    expect(issue([text])).toMatchObject({ pointer: at('/props/ink/type') });
+  });
+  it('scopes Increase Contrast rendering to the dial preview token', () => {
+    const css = readFileSync(path.resolve(__dirname, '../src/preview2/nodes/dial-control.css'), 'utf8');
+    expect(css).toContain('--dc-system-ink-secondary: light-dark(rgb(0 0 0 / .72)');
+    expect(css).toContain('@media (prefers-contrast: more)');
+    expect(css).toContain('rgb(0 0 0 / .92)');
+  });
   it('leave a document that uses neither as it was, apart from the shipped tile ink default', () => {
     const names = readdirSync(path.join(corpus, 'accept')).filter(name => name.endsWith('.json') && !/^(pending-)?(dialctl|dial-text-place)-/.test(name));
     let count = 0;
@@ -84,15 +129,6 @@ describe('the two dial ids', () => {
       count += 1;
     }
     expect(count).toBeGreaterThan(100);
-  });
-  it('are exercised by a pending case each, which the Studio compiles', () => {
-    for (const id of ids) {
-      const hits = readdirSync(path.join(corpus, 'reject')).filter(name => name.startsWith('pending-')).filter(name => {
-        const envelope = JSON.parse(readFileSync(path.join(corpus, 'reject', name), 'utf8')) as { capabilities: string[] };
-        return envelope.capabilities.includes(id);
-      });
-      expect(hits.length, id).toBeGreaterThan(3);
-    }
   });
 });
 

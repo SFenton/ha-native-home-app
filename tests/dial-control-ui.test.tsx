@@ -5,7 +5,8 @@ import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { buildDocumentIndex } from '../src/preview2/model';
 import type { CompositionDocument } from '../src/shared/composition/schema';
-import { newClimateSource, newDialControl, newThermostat } from '../src/shared/composition/dial-control-edit';
+import { authoredThermostat, newClimateSource, newDialControl, newThermostat } from '../src/shared/composition/dial-control-edit';
+import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import PropertiesPanel from '../src/workspace2/PropertiesPanel';
 import type { Workspace2 } from '../src/workspace2/useWorkspace2';
 import { copyOf, voiceIssues } from './support/copy';
@@ -60,6 +61,51 @@ const drag = (id: string, to: number) => {
 };
 
 describe('the simulator’s dial', () => {
+  it('paints converted thermostat targets from the global action without changing its command or source', () => {
+    const thermostat = newThermostat(base, 'demo-thermostat');
+    const source = newClimateSource('demo-thermostat', 'climate.demo_home') as J;
+    source.inputs.actionEntityId = 'climate.demo_global';
+    source.inputs.effectiveAway = { modeEntityId: 'sensor.demo_mode', ecoEntityId: 'climate.demo_eco', fallbackEntityId: 'binary_sensor.demo_away' };
+    const document = documentWith(authoredThermostat(thermostat as never), [source]);
+    const heat = 'rgb(205 84 1)', cool = 'rgb(44 142 152)';
+    const neutral = 'var(--dc-system-ink-secondary)';
+    const transparentHeat = 'rgb(205 84 1 / 0)';
+    const paint = (element: Element | null, property: 'stroke' | 'fill') =>
+      element ? (element as SVGElement).style.getPropertyValue(property) : undefined;
+    const render = (away: boolean, action: string) => draw(document, 'use', houseFrom({ states: [
+      { entityId: 'climate.demo_home', name: 'Home', state: 'heat_cool', targetTempLow: 68, targetTempHigh: 75, currentTemperature: 72 },
+      { entityId: 'climate.demo_eco', name: 'Eco', state: 'heat', temperature: 64, currentTemperature: 66.5 },
+      { entityId: 'climate.demo_global', name: 'Global', state: action },
+      { entityId: 'sensor.demo_mode', name: 'Mode', state: away ? 'Away' : 'Home' },
+      { entityId: 'binary_sensor.demo_away', name: 'Away', state: away ? 'on' : 'off' },
+    ] }));
+
+    for (const [action, rim] of [['idle', neutral], ['heat', heat], ['cool', cool]]) {
+      const { container, calls, unmount } = render(true, action);
+      const control = screen.getByRole('slider', { name: 'Set to' });
+      expect(control.getAttribute('aria-valuenow')).toBe('64');
+      expect(control.getAttribute('aria-disabled')).toBe('true');
+      const readout = screen.getByRole('img', { name: /Study humidity thermostat, .+, currently 66\.5°F, set to 64\.0°F/ });
+      expect(readout.querySelector('.sh-dc-caption')?.textContent).toBe('64.0°F');
+      expect(readout.querySelector('[data-icon="thermometer.medium"]')?.getAttribute('aria-hidden')).toBe('true');
+      expect(paint(container.querySelector('.sh-dc-knob'), 'stroke')).toBe(rim);
+      expect(paint(container.querySelector('.sh-dc-trail'), 'stroke')).toBe(transparentHeat);
+      expect(paint(container.querySelector('.sh-dc-reading'), 'fill')).toBe(rim);
+      fireEvent.keyDown(control, { key: 'ArrowUp' });
+      expect(control.getAttribute('aria-valuenow')).toBe('64');
+      expect(calls).toEqual([]);
+      unmount();
+    }
+
+    const { container, unmount } = render(false, 'idle');
+    const readout = screen.getByRole('img', { name: 'Study humidity thermostat, Idle, currently 72°F, set to 68.0 · 75.0' });
+    expect(readout.querySelector('.sh-dc-caption')?.textContent).toBe('68.0 · 75.0');
+    expect(readout.querySelector('[data-icon="thermometer.medium"]')).toBeTruthy();
+    expect([...container.querySelectorAll('.sh-dc-knob')].map(element => paint(element, 'stroke'))).toEqual([heat, cool]);
+    expect([...container.querySelectorAll('.sh-dc-trail')].map(element => paint(element, 'stroke'))).toEqual([heat, cool]);
+    expect(paint(container.querySelector('.sh-dc-reading'), 'fill')).toBe(neutral);
+    unmount();
+  });
   it('names the dial and each stopper, with their values, for a screen reader', () => {
     draw(documentWith(dialNode('range')), 'edit');
     expect(screen.getByRole('group', { name: 'Study humidity' })).toBeTruthy();
@@ -71,6 +117,24 @@ describe('the simulator’s dial', () => {
   it('a spoken value uses {value}', () => {
     draw(documentWith(dialNode('one', node => { node.props.stoppers[0].spokenValue = '{value} percent'; })), 'edit');
     expect(screen.getByRole('slider', { name: 'Target' }).getAttribute('aria-valuetext')).toBe('50 percent');
+  });
+  it('formats a generic caption from the drag, cancellation and released preview', () => {
+    draw(documentWith(dialNode('one', node => {
+      node.props.center = {
+        value: { shows: 'target', fractionDigits: 1, unit: '%' },
+        caption: { type: 'stopper-values', context: { current: 'now {value}', unknownCurrent: 'not known', setpoints: 'target {value}' } },
+      };
+    })));
+    const readout = () => screen.getByRole('img').getAttribute('aria-label');
+    expect(readout()).toBe('Study humidity, now 50%, target 50.0%');
+    fireEvent.pointerDown(stopper('target'), { pointerId: 1, ...at(50) });
+    fireEvent.pointerMove(stopper('target'), { pointerId: 1, ...at(62) });
+    expect(readout()).toBe('Study humidity, now 62%, target 62.0%');
+    expect(screen.getByText('62.0%')).toBeTruthy();
+    fireEvent.pointerCancel(stopper('target'), { pointerId: 1 });
+    expect(readout()).toBe('Study humidity, now 50%, target 50.0%');
+    drag('target', 65);
+    expect(readout()).toBe('Study humidity, now 65%, target 65.0%');
   });
   it('is inert in Edit and draggable in Use', () => {
     const { calls, unmount } = draw(documentWith(dialNode('one')), 'edit');
@@ -177,6 +241,14 @@ const choose = async (name: string, option: string) => {
 };
 
 describe('the inspector', () => {
+  it('shows an authored system role as a role, without replacing it with RGB', () => {
+    const start = documentWith(dialNode('one', node => { node.props.stoppers[0].ink = { type: 'system-ink', role: 'secondary' }; }));
+    const { node } = inspector(start);
+    fireEvent.click(screen.getByRole('button', { name: /Target/ }));
+    expect(screen.getByText('System Secondary')).toBeTruthy();
+    expect(screen.getByText('Appearance and Increase Contrast')).toBeTruthy();
+    expect(node().props.stoppers[0].ink).toEqual({ type: 'system-ink', role: 'secondary' });
+  });
   it('reads Start From, Range, Stoppers and the rest in the Studio’s words, with no Between Stoppers for one stopper', () => {
     const { container } = inspector(documentWith(dialNode('one')));
     for (const title of ['Start From', 'Range', 'Stoppers', 'When Released', 'Reading, Bands, Ticks', 'Middle', 'States']) expect(screen.getByRole('region', { name: title })).toBeTruthy();
@@ -238,6 +310,20 @@ describe('the inspector', () => {
     expect(node().props.range).toEqual({ min: 45, max: 90, step: 0.5 });
     await choose('Preset', 'Thermostat');
     expect(node()).toEqual(thermostat);
+  });
+  it('explicitly converts a thermostat without changing its source or offering a raw action', () => {
+    const source = newClimateSource('climate-room-two', 'climate.demo_room_two');
+    const { node, seen } = inspector(documentWith(newThermostat(base, 'climate-room-two'), [source]));
+    fireEvent.click(screen.getByRole('button', { name: 'Convert to Authored Dial' }));
+    expect(node().type).toBe('dial-control');
+    expect(node().props.temperatureCommand).toEqual({ sourceId: 'climate-room-two' });
+    expect(node().props.stoppers.map((item: J) => item.value.from.path)).toEqual([['dialSetpoint'], ['dialHigh']]);
+    expect(node().action).toBeUndefined();
+    expect(screen.queryByRole('button', { name: 'Sends' })).toBeNull();
+    expect(seen.document.dataSources.find(item => item.id === 'climate-room-two')).toEqual(source);
+    expect(screen.getByRole('combobox', { name: 'Caption' }).textContent).toContain('Formatted Stopper Values');
+    expect(screen.queryByRole('button', { name: 'Add Spoken value' })).toBeNull();
+    expect(compileCompositionDocument(seen.document).capabilities).toEqual(expect.arrayContaining(['sh.dial-temperature-command@1', 'sh.dial-caption-context@1']));
   });
   it('asks again when the source was rewritten while the node was a Range', async () => {
     const roomOne = newClimateSource('climate-room-one', 'climate.demo_room_one');

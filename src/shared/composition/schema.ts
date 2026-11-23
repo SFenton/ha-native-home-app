@@ -29,6 +29,15 @@ export { badgeSchema };
 const object = z.strictObject;
 const id = identifierSchema;
 const title = text(240);
+/** A nonblank string bounded by the authored UTF-8 byte limit, with the generated editor's character guard as an additional conservative limit. */
+const textUtf8 = (maximum: number) => text(maximum).superRefine((value, context) => {
+  if (new TextEncoder().encode(value).byteLength <= maximum) return;
+  context.addIssue({
+    code: 'custom',
+    message: `At most ${maximum} UTF-8 bytes`,
+    params: { shCode: 'limit_exceeded' },
+  });
+});
 const integer = (minimum: number, maximum: number) => z.number().int().min(minimum).max(maximum);
 const empty = object({});
 const space = z.discriminatedUnion('type', [
@@ -435,6 +444,8 @@ const collection = object({
     loadingText: title, emptyText: title,
     /** Offers pull-to-refresh on the page. Off unless the document opts in; adds no capability beyond `sh.collection@1`. */
     pullToRefresh: z.boolean().optional(),
+    /** Opt in to UIKit's environment-responsive inset-grouped list geometry (`sh.collection-list-appearance@1`). */
+    listAppearance: z.literal('inset-grouped').optional(),
     bedroomLinks: z.array(object({ side: z.enum(['left', 'right']), label: title, action: navigationAction })).min(1).max(2).optional() }),
   selection: navigationAction.optional(),
 });
@@ -443,7 +454,16 @@ const recordForm = object({
   props: object({ providerId: id, saveLabel: label, selectionOnly: z.boolean(),
     fields: z.array(object({ key: id, label, control: z.enum([
       'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'scan-camera', 'schedule-date-time',
-    ]) })).min(1).max(32) }),
+    ]) })).min(1).max(32),
+    /** Native-owned presentation of provider-authored form copy (`sh.form-presentation@1`); an omitted object preserves the existing renderer. */
+    presentation: object({
+      initialFocus: id.optional(),
+      sectionHeader: title.optional(),
+      sectionFooter: textUtf8(500).optional(),
+      subtitle: title.optional(),
+      submitOnReturn: z.literal(true).optional(),
+    }).refine(value => Object.keys(value).length > 0, 'Add at least one presentation setting').optional(),
+  }),
   success: compositionActionSchema.optional(),
 });
 const recipePart = object({
@@ -960,6 +980,10 @@ const modal = object({
     type: z.literal('sheet'), width: z.enum(['form', 'page']),
     adaptive: z.boolean().optional(),
     fullScreen: z.boolean().optional(),
+    /** Start Weather panels at their authored modes for a fresh presentation, then share one mode per source across its sheet levels. */
+    weatherModeScope: z.literal('presentation').optional(),
+    /** Text in the system navigation subtitle on the modal root; pushed levels do not inherit it. */
+    subtitle: textValue(240, true).optional(),
     height: z.discriminatedUnion('type', [
       object({ type: z.literal('full') }),
       object({ type: z.literal('fitted'), follows: z.enum(['root', 'top-page']), firstOpen: z.literal('canonical@1') }),

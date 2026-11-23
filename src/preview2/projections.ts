@@ -1,4 +1,5 @@
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
+import { deviceModels } from '../shared/composition/room-devices';
 import { initialLocalValue, type LocalValue } from '../shared/composition/shell';
 import type { NativeCurrentUser, NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
@@ -265,6 +266,8 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
       }, sources);
       if (source.kind === 'ha-entity') return readEntity(house, overlay, projection, path);
       if (projection.phase === 'loading' && path[0] !== 'phase') return loading;
+      if (projection.phase === 'unavailable' && path.length === 1 && path[0] === 'stateText'
+        && deviceModels.some(model => model === source.model)) return unavailable;
       const field = path.length === 1 ? projection.fields[path[0]] : undefined;
       return field === undefined ? projection.phase === 'loading' ? loading : unavailable : value(field);
     },

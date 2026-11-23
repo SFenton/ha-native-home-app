@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import CompositionFields from '../src/CompositionFields';
 import { compositionEditorSchema, fieldVariants, nodeDefinition } from '../src/composition-editor';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
@@ -11,6 +11,9 @@ import {
 } from '../src/shared/composition/room-devices';
 import { createCompositionDocument, createCompositionPage, compositionSymbol } from '../src/shared/composition/workspace';
 import type { CompositionDocument } from '../src/shared/composition/schema';
+import Preview2, { previewWindows } from '../src/preview2/Preview2';
+import { projectDevice } from '../src/preview2/device-state';
+import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 
 afterEach(cleanup);
 const labels = {
@@ -78,6 +81,62 @@ const issues = (document: unknown) => {
   }
 };
 
+describe('Humidifier Info preview', () => {
+  it('replaces loading with independent sensor values and authored unavailable text', () => {
+    const authored = document('humidifier-info');
+    const model = authored.dataSources[0];
+    if (model.kind !== 'model' || model.model !== 'humidifier@1') throw new Error('Expected humidifier');
+    const temperature = atom('humidifier-info');
+    temperature.id = 'info-temperature';
+    temperature.title = 'Temperature';
+    temperature.props.info = 'temperature';
+    authored.pages[0].components.push(temperature);
+    const house = (state: string) => houseFrom({ states: [
+      { entityId: model.inputs.powerEntityId, name: 'Power', state: 'unavailable' },
+      { entityId: model.inputs.currentHumidityEntityId, name: 'Humidity', state: '44.4' },
+      { entityId: model.inputs.currentTemperatureEntityId, name: 'Temperature', state, unit: '°F' },
+    ] });
+    const preview = (value: ReturnType<typeof houseFrom>) =>
+      <Preview2 document={authored} mode="edit" surface={{ kind: 'page', id: authored.pages[0].id }}
+        onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+        house={value} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>;
+    const view = render(preview({}));
+    const reading = (title: string) => within(screen.getByRole('group', { name: title }));
+    expect(reading('Temperature').getByText(labels.loading)).toBeTruthy();
+    view.rerender(preview(house('71.6')));
+    expect(reading('Temperature').getByText('72°F')).toBeTruthy();
+    expect(reading('My humidifier-info').getByText('44%')).toBeTruthy();
+    view.rerender(preview(house('sensor warming up')));
+    expect(reading('Temperature').getByText(labels.unavailable)).toBeTruthy();
+    expect(reading('My humidifier-info').getByText('44%')).toBeTruthy();
+  });
+
+  it('projects fault precedence, saved mist and a rounded-up timer independently', () => {
+    const model = source('humidifier@1');
+    if (model.model !== 'humidifier@1') throw new Error('Expected humidifier');
+    const input = model.inputs;
+    const states = new Map([
+      [input.powerEntityId, 'off'], [input.humidifyingEntityId, 'on'],
+      [input.tankRemovedEntityId, 'on'], [input.waterLowEntityId, 'off'],
+      [input.modeEntityId, 'unexpected mode'], [input.mistLevelEntityId, '6'],
+      [input.timerRemainingEntityId, '3601'],
+    ]);
+    const shown = () => projectDevice(model, new Map([[model.id, model]]), entityId => {
+      const state = entityId === undefined ? undefined : states.get(entityId);
+      return entityId === undefined || state === undefined ? undefined : { entityId, name: entityId, state };
+    }, true)?.fields.info;
+    expect(shown()).toMatchObject({
+      output: { text: 'Tank Removed', tone: 'danger' },
+      water: { text: 'Low', tone: 'warning' },
+      mode: null,
+      mist: { text: 'Saved 6' },
+      timer: { text: '1h 1m' },
+    });
+    states.delete(input.humidifyingEntityId);
+    expect(shown()).toMatchObject({ output: null, tank: { text: 'Removed' }, mist: { text: 'Saved 6' } });
+  });
+});
+
 describe('room-device contract', () => {
   it.each(deviceControlKinds)('compiles atomic %s with exact narrow closure and authored copy', kind => {
     const result = compileCompositionDocument(document(kind));
@@ -88,6 +147,41 @@ describe('room-device contract', () => {
     ].sort();
     expect(legacyManifest(result.capabilities)).toEqual(capabilities);
     expect(result.document.pages[0].components[0]).toEqual(atom(kind));
+  });
+
+  it('accepts only the matching presentation style and derives the one capability', () => {
+    for (const [kind, type] of [['humidifier-target', 'section-heading'], ['humidifier-power', 'capsule']] as const) {
+      const authored = document(kind), node = authored.pages[0].components[0];
+      if (node.type !== 'room-device-control') throw new Error('Expected room device atom');
+      node.props.presentation = { type };
+      const result = compileCompositionDocument(authored);
+      expect(result.capabilities).toContain('sh.room-device-presentation@1');
+      expect(result.document.pages[0].components[0]).toEqual(node);
+    }
+  });
+
+  it('rejects presentation on the wrong atom and every sizing, action or unknown-style escape', () => {
+    for (const [kind, type] of [['humidifier-power', 'section-heading'], ['humidifier-target', 'capsule']] as const) {
+      const authored = document(kind), node = authored.pages[0].components[0];
+      if (node.type !== 'room-device-control') throw new Error('Expected room device atom');
+      node.props.presentation = { type };
+      expect(issues(authored)).toContainEqual({
+        code: 'invalid_combination', pointer: '/document/pages/0/components/0/props/presentation/type',
+      });
+    }
+    const unknown = document('humidifier-power'), unknownNode = unknown.pages[0].components[0];
+    if (unknownNode.type !== 'room-device-control') throw new Error('Expected room device atom');
+    Reflect.set(unknownNode.props, 'presentation', { type: 'wrong' });
+    expect(issues(unknown)).toContainEqual({
+      code: 'unknown_variant', pointer: '/document/pages/0/components/0/props/presentation/type',
+    });
+    for (const [field, value] of [['minWidth', 140], ['action', { type: 'set-local' }]] as const) {
+      const authored = document('humidifier-power'), node = authored.pages[0].components[0];
+      if (node.type !== 'room-device-control') throw new Error('Expected room device atom');
+      node.props.presentation = { type: 'capsule' };
+      Reflect.set(node.props.presentation, field, value);
+      expect(issues(authored).some(issue => issue.code === 'unknown_field')).toBe(true);
+    }
   });
 
   it('rejects wrong or omitted targets, raw service escape hatches, wrong model bindings and duplicate choices', () => {
@@ -169,5 +263,20 @@ describe('structured device authoring', () => {
     expect(node?.type === 'room-device-control' && node.props.options[0].actionLabel).toBe('My timed action');
     expect(screen.getByLabelText('High Target').tagName).toBe('INPUT');
     expect(screen.getByRole('button', { name: 'Add options item' })).toBeDefined();
+  });
+
+  it('authors the presentation object as a closed style selector', () => {
+    const initial = document('humidifier-power');
+    const original = initial.pages[0].components[0];
+    if (original.type !== 'room-device-control') throw new Error('Expected room device atom');
+    original.props.presentation = { type: 'section-heading' };
+    let updated: CompositionDocument | undefined;
+    const schema = fieldVariants(nodeDefinition()!).find(field => field.properties?.type?.const === 'room-device-control')!;
+    render(<CompositionFields schema={schema} value={initial.pages[0].components[0]} path={['pages', 0, 'components', 0]}
+      label="Device atom" document={initial} onChange={next => { updated = next; }} onError={message => { throw new Error(message); }}/>);
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'capsule' } });
+    const node = updated?.pages[0].components[0];
+    expect(node?.type === 'room-device-control' && node.props.presentation).toEqual({ type: 'capsule' });
+    expect(compileCompositionDocument(updated!).capabilities).toContain('sh.room-device-presentation@1');
   });
 });

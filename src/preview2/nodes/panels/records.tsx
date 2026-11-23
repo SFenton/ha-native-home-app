@@ -42,7 +42,7 @@ export function RowCollectionNode({ node }: { node: NodeOf<'row-collection'> }) 
 
 /** `collection`: the template's shape (rows, inventory, recipe cards or a carousel) in placeholders, with its bedroom links; a `todo` one draws its provider's lists once the house has arrived. */
 export function CollectionNode({ node }: { node: NodeOf<'collection'> }) {
-  const { template, bedroomLinks, providerId, emptyText } = node.props;
+  const { template, bedroomLinks, providerId, emptyText, listAppearance } = node.props;
   const { sources, house } = useRender();
   const todo = template === 'todo' && house.states ? todoSource(sources, providerId) : undefined;
   const body = todo ? <TodoSections nodeId={node.id} source={todo} emptyText={emptyText}/>
@@ -53,7 +53,7 @@ export function CollectionNode({ node }: { node: NodeOf<'collection'> }) {
       : <div className="sh-section-module-list"><div className="sh-section-body">{[0, 1, 2, 3].map(i => template === 'todo'
         ? <div key={i} className="sh-row sh-skel-row" aria-hidden="true"><i className="sh-skel sh-skel-ring"/><span className="sh-row-copy"><Bar width="60%"/><Bar width="25%"/></span></div>
         : <SkeletonRow key={i} chevron/>)}</div></div>;
-  return <div className="sh-collection" role="group" aria-label={node.title}>{body}
+  return <div className="sh-collection" role="group" aria-label={node.title} data-list-appearance={listAppearance}>{body}
     {bedroomLinks && <div className="sh-bedroom-links">{bedroomLinks.map(link => <span key={link.side} className="sh-secondary-button">{link.label}</span>)}</div>}</div>;
 }
 

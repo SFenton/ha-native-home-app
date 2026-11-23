@@ -142,6 +142,11 @@ on the main actor through the existing EntityStore/HassConnection path. `apply`
 with nil rows retains last-good data for loading, stale, failed and unavailable
 phases; a successful empty result is an explicit empty array in the ready phase.
 
+An authored `pinned-actions` bar with only `create` items can omit
+`searchProviderId`. It negotiates `sh.pinned-create-actions@1` and does not
+show Search. In a column route, the shared Add uses the active detail page's
+authored action. Compact pages keep their own Add.
+
 `ServerUIDraft` is a native adapter boundary only: immutable owner/record identity,
 typed values, dirty baseline, pinned save ticket, pending mutation/discard
 protection, and failure retention. The adapter must supply its real save closure
@@ -249,6 +254,7 @@ measurement, motion and Duo height rules. It does not claim custom first-frame
 premeasurement. Fit-memory scope belongs to the native session and geometry, not
 an author-supplied global key. Grids can select `tile-dynamic-type@1`
 (`sh.grid-dynamic-type@1`) for the production subheadline-scaled minimum.
+Preview scales that grid minimum with its simulated text size; `tile@1` stays fixed.
 The required `layout.ground` stays `"host"` unless a root in `modals[]` opts
 into `{ "type": "scene", "preset": "weather-atmosphere@1", "sourceId": ... }`.
 That scene negotiates `sh.surface-ground@1`, names an existing
@@ -256,9 +262,36 @@ That scene negotiates `sh.surface-ground@1`, names an existing
 presentation. Pages and levels remain host-grounded, even when pushed inside
 the sheet. The Studio preview uses the native scene palette as a static
 gradient and uses its neutral scene for missing or unrecognized weather state;
-the native renderer owns the moving atmosphere layers. Sheet settings mark
-Weather ground as needing a newer app until the capability ships.
+the native renderer owns the moving atmosphere layers. A target without the
+capability refuses the publication rather than drawing a substitute.
 Fixed native policy constants are visible but read-only.
+
+`modals[].presentation.subtitle` is an optional text slot for the sheet root
+(`sh.sheet-subtitle@1`). It accepts a literal, a typed string read, or a string
+expression. Pushed levels have no copy of the subtitle; Back resolves it
+against the current state without drawing or remembering unseen updates.
+The sheet keeps the same binding's last shown text while loading, and `whenUnavailable: "keep"`
+keeps its last answer rather than its fallback. Changing or removing the
+binding, or dismissing the sheet, forgets that text. UIKit displays the slot
+in the system navigation bar on iOS 26 or later, without adding body text.
+This does not bypass the native app's guards on replacing a publication.
+
+An optional `presentation.weatherModeScope: "presentation"` is authored only on
+`modals[]`. It declares the `sh.weather-mode-scope@1` capability.
+With it, a newly presented sheet starts each Weather panel from that panel's
+own `initialMode`, then keeps one mode selection per Weather source across the
+sheet root and every level that shares the source. Back, local adaptive
+movement and a canceled dismissal do not reset that selection. A completed
+dismissal ends the scope, and the next presentation starts it again from each
+panel's authored mode. Omission preserves
+the existing source-level selection and declares no new capability. The scope
+is valid for fitted and full sheets, with or without adaptive presentation;
+other values and locations are structural errors. Sheet settings expose it as
+**Reset forecast mode on each open** with the standard pending-app notice.
+The Studio browser preview still has only static skeleton forecast data: it
+does not model mode selection, forecast values, Back, dismissal or native
+adaptive movement, and no interaction or forecast value is fabricated.
+
 New schema-supported fields appear without a second editor representation.
 Climate sources use `model: climate@1` with explicit `inputs.entityId` and
 `rangeCommitEntityIds`, plus optional `actionEntityId`, `sensorEntityId`,
@@ -421,7 +454,16 @@ Rules the corpus pins down:
 
 - **Bedroom configuration** (`bedroom-config@1`) carries entity IDs only. `tonightScript`, `outsideScheduleScript`,
   `scheduleSetTopic`, `hotFlashBrokerScript` and `householdAwayScript` are rejected as unknown fields; the app resolves
-  scripts and topics from the house document by role.
+  scripts and topics from the house document by role. `bed-target` shares the dial with other numeric controls.
+  It displays a signed level on a neutral ring with a thermal handle and a current-temperature caption when available.
+  It uses its authored scope copy; Studio previews the choices without issuing a bed command.
+  The app's bedroom controller decides which edits and choices are allowed.
+- **Humidifier atoms** keep their `humidifier@1` source and `room-device-control` wire. The preview projects the source's
+  individual entities into the same numeric dial face used by authored controls: modal mist 0–9, compact relative humidity
+  40–80% in 5% steps, with the canonical reading marker and comfort/high bands. Edit mode is inert; Use follows power,
+  mode, fault and per-entity availability, and the preview sends no Home Assistant action. Native revalidates the same typed
+  source at release and sends one domain intent. Info readouts use the entities required by each field: a missing power
+  state does not hide a working humidity or temperature sensor. The atom supplies the loading and unavailable copy.
 - **Remote commands** (`media-remote-config@1`) may call any domain, service or script. Only the shape is checked
   (`src/shared/composition/service-vocabulary.ts`, mirroring the app's `ServerUIServiceVocabulary.allows`): a target must
   start with the called domain and a `script` call has no target. The per-slot service tables and the publish-time
@@ -458,6 +500,11 @@ Rules the corpus pins down:
   `additional` confirmation, and data fields named like secrets. They show in the validation panel and beside the call.
 - **Object keys** that are equal after Unicode NFC normalisation are duplicates, in the streaming parser and in the bounds walk.
 - **`collection.props.pullToRefresh`** is an optional boolean, off unless true, and adds no capability beyond `sh.collection@1`.
+- **`collection.props.listAppearance`** is `inset-grouped` or omitted. The opt-in
+  `sh.collection-list-appearance@1` is valid only for `todo` and `inventory`
+  scrollers. Native uses UIKit's `UICollectionLayoutListConfiguration` system
+  margins for compact and regular windows, plus the existing authored page
+  insets; omission preserves the plain list byte for byte.
 - **Home nodes** (status chip, room tile, weather panel, climate control) accept `present` actions with `ifPresented: "reject"` only.
 - **State styles** (`sh.state-style@1`, `src/shared/composition/state-styles.ts`). A document may carry
   `stateStyles: { type: "state-styles@1", styles: [...] }` (at most 32) and a page may carry `state-tile` nodes. The capability is
@@ -738,6 +785,40 @@ Read `stateText` or `phase` as a string from the source in a text node or tile
 subtitle. A missing, unavailable, malformed or unsafe count produces the
 authored unavailable text; zero produces `zeroText`. This capability does not
 provide lists, row mutations, forms, attachment pickers or a tab badge.
+
+### Form presentation (`sh.form-presentation@1`)
+
+An optional `form.props.presentation` restores provider-supplied form copy as a
+compiled presentation without adding a domain-specific renderer. The object is
+strict and nonempty; an empty object is `invalid_value` at
+`/document/.../props/presentation`. It accepts `initialFocus` (an authored field
+key), `sectionHeader` and `subtitle` (the existing nonblank 240-character title
+shape), `sectionFooter` (nonblank and at most 500 UTF-8 bytes; over the byte
+limit is `limit_exceeded` at `sectionFooter`), and `submitOnReturn: true`.
+`submitOnReturn` runs the form's normal save and is never a second save action.
+Its literal-only contract makes false a structural error.
+
+`initialFocus` must name an authored field whose `control` is `text`; absence or
+a non-text field is `invalid_combination` at
+`.../props/presentation/initialFocus`. Save on Return requires that field and
+`selectionOnly: false`; an invalid prerequisite is `invalid_combination` at
+`.../props/presentation/submitOnReturn`. Omitting `presentation` changes neither
+the form behavior nor the capability manifest.
+
+Provider group cardinality is a contract condition, not a provider-specific
+special case. A provider may be used with presentation only when it returns a
+single group. If several groups expose the same authored field or section copy,
+the native runtime must not guess which one receives focus, a header, or a
+footer. Studio records the condition in the authoring caption; it does not
+invent provider groups or validate live/imported provider output.
+
+The canonical authoring path is the form's Inspector: **Behavior → Presentation**,
+then the **Presentation** disclosure. Opening it does not change the document.
+Initial Focus selects one of the form's authored text fields; clearing it also
+turns off Save on Return. Remove Presentation or remove the final setting to
+omit the presentation and its capability. The Studio preview remains the existing
+structural form placeholder and does not fake provider data, focus, keyboard or
+Return behavior.
 
 ### Alarm navigation (`sh.alarm-mode@1`)
 
@@ -1138,7 +1219,8 @@ Refusal-only events are buffered until the Checker finishes. If malformed fields
 - **Data Flow additions.** Two request kinds: `entities` (1 to 64 literal entity ids and up to 8 named attributes; rows are
   `{ entityId, state, ...attributes }`; no `refresh`, the flow runs when an observed entity changes) and `none` (no data; `value` is an operand over
   the parameters, the viewer and the clock). A document holds up to 128 flows.
-- **Pending.** `sh.avatar@1`, `sh.badge-nodes@1`, `sh.badge-spoken@1`, `sh.component-values@1`, `sh.dial-control@1`, `sh.dial-text-place@1`, `sh.shell-profile@1` and `sh.surface-ground@1`, and the four global-chrome ids `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1` (see [global chrome](#global-chrome-sheet-levels-page-hides-wide-open-and-tab-bar-visibility-lane-gc-studio-schema)) remain in `contract/corpus/capabilities.pending.json`. The twenty style, data, surface, tile and operand ids promoted at `ios/v2611.18.09`, plus `sh.tile-ink-default@1` (native `ServerUIIngestedCapabilities.tileContract`), and `sh.flow-average@1`, `sh.text-keep@1` and `sh.state-style-glyph-tint@1` (ios/v2611.19.09) and `sh.fold-sides@1` (promoted with the app build that lists it), are shipped in `capabilities.json`. An id is
+- **Pending.** `sh.avatar@1`, `sh.badge-nodes@1`, `sh.badge-spoken@1`, `sh.component-values@1`, `sh.dial-text-place@1`, `sh.shell-profile@1`, and the four global-chrome ids `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1` (see [global chrome](#global-chrome-sheet-levels-page-hides-wide-open-and-tab-bar-visibility-lane-gc-studio-schema)) remain in `contract/corpus/capabilities.pending.json`. The native
+  capability list is `contract/corpus/capabilities.json`. An id is
   mutable until a publication that uses it has been served, so changes fold into `@1`; after that, a change of meaning is `@2` beside `@1`.
 
 ### Generic parts (lane TC3)
@@ -1563,22 +1645,26 @@ The closed publication schema refuses a draft that holds the three keys.
 
 ### Dial control and the dial's text place (lanes SD1, SD2)
 
-Two pending ids. **`sh.dial-control@1`** is the `dial-control` node and the `stopper` field of the `control` operand inside it; **`sh.dial-text-place@1`** is the `textAt` field of the display `dial`. Neither is in
-`capabilities.json` until the app ships it, and a document that uses neither declares neither (`tests/dial-control.test.ts`). The Studio has no editor or simulator dial for the control yet (lane SD3): the preview hides the node
-(`hiddenNodeTypes`) and Add does not offer it. The thermostat's own kind (`climate-control` kind `dial`, `sh.climate-dial@1`) is unchanged and is not an alias of this node.
+**`sh.dial-control@1`** is the `dial-control` node and the `stopper` field of the `control` operand inside it; **`sh.dial-text-place@1`** is the `textAt` field of the display `dial`.
+**`sh.dial-temperature-command@1`** is the opt-in typed command and its model reads. The Studio keeps unshipped ids in `capabilities.pending.json`.
+**`sh.dial-system-ink@1`** is a dial-only `{ "type": "system-ink", "role": "secondary" }` value in a stopper rim, trail or reading, including a conditional branch.
+**`sh.dial-caption-context@1`** is the optional formatted stopper caption and readout context. Conversion authors both; formatting does not depend on a thermostat source or change a release action.
+The legacy thermostat (`climate-control` kind `dial`, `sh.climate-dial@1`) still compiles unchanged. In its inspector, **Convert to Authored Dial** is an explicit draft edit, not an automatic migration.
 
 - **`dial-control`.** The thermostat dial's ring made a control. The ring is fixed: 270 degrees from 135 degrees (lower left, clockwise, open at the bottom); it is not authored, and a `sweep` field is `unknown_field`.
   - `range` `{ min, max, step }` (`max` above `min`, `step` at least 0.01, at most 2,000 steps: refused as `limit_exceeded` at `step` when `(max - min) / step > 2000 + 1e-9`, so an exact 2,000 passes even where floating point gives 2000.0000000000002, and 100.02 by 0.05, which is 2,000.4, is refused). Values live on the grid `min + k * step` up to the last one at or below `max`. `size` is `page`, `modal` or `compact` (the shipped 316, 300 and 250 points).
   - `stoppers` 1 or 2, each `{ id, value, label, spokenValue?, ink, trail?, trailInk?, limit?, action? }`. `value` is a number operand; missing or unreadable, the stopper is not drawn (with none drawn the dial is unavailable). `label` is the VoiceOver name,
-    `spokenValue` the spoken value with an optional `{value}` token (any other token is `invalid_reference`, an unclosed brace `invalid_value`). `ink` and `trailInk` take a fixed ink or one chosen by rule (`sh.rules@1`); a `trailInk` needs a `trail` of `from-start` or `to-end`.
+    `spokenValue` the spoken value with an optional `{value}` token (any other token is `invalid_reference`, an unclosed brace `invalid_value`). `ink` and `trailInk` take a fixed ink, the dial's secondary system role, or one chosen by rule (`sh.rules@1`); a `trailInk` needs a `trail` of `from-start` or `to-end`. The system role is not available to bands or any other ink grammar.
     `limit` is `{ min?, max? }`, each a number operand, at least one stated; literal ones must be in order. Ids are unique within the node and not `reading`.
   - `between` `{ rule: "free" | "stop", gap? }`: required with two stoppers, refused with one. `free`: two independent values. `stop`: the first stopper is the lower and the two stay `gap` apart (`gap` absent is 0, the thermostat's rule); `gap` is a number operand, only under `stop`, and a literal one is 0 or more and under `max - min`.
     A push rule is not part of `@1`.
-  - **One call, or one per stopper.** The dial's own `action` sends on release, whichever stopper moved, and reads each stopper as `{ "type": "control", "stopper": "low" }`; every `control` in it must carry a `stopper` of this node (a bare one is `invalid_combination`, an unknown id `invalid_reference` at `.../stopper`).
+  - **One call, or one per stopper.** A dial without `temperatureCommand` can send its own `action` on release, whichever stopper moved. It reads each stopper as `{ "type": "control", "stopper": "low" }`; every `control` in it must carry a `stopper` of this node (a bare one is `invalid_combination`, an unknown id `invalid_reference` at `.../stopper`).
     Or every stopper has its own `action`, sent when that stopper moved, where a bare `control` is its value and a `stopper` is `invalid_combination`. Exactly one form: both is `invalid_combination` at the stopper's `action`, a stopper without one `missing_required`, none at all `missing_required` at `/action`.
     A call that never reads `control` is `invalid_combination`. `control` with a `stopper` anywhere else is `invalid_combination`. An evaluator reads it from `Environment.controlValues[stopper]`; a bare `control` still reads `controlValue`, and a named one never falls back to it.
+  - **Typed temperature command.** `temperatureCommand: { sourceId }` names a `climate@1` source backed by a climate entity. The first stopper reads its `dialSetpoint`; an optional second reads its `dialHigh` and must use `between.rule: "stop"`. Both are direct numeric reads from that same source. The centre unit is `°F` or `°C`; neither the dial nor a stopper can have a raw action. A valid live range takes precedence over a single setpoint. The same source supplies `dialReading`, `dialAction`, `dialThermal` (`heat`, `cool`, or `idle`), `dialDimmed`, and `dialRange`. The inspector locks the command-owned bindings; Studio preview shows the face without simulating temperature writes. The thermostat-to-authored-dial converter keeps the range's heat rim/trail and cool rim/trail fixed; its current-reading marker follows the global `dialThermal`. A single target has no visible trail, and both its rim and marker follow that global action. Only their neutral `otherwise` branches use the system secondary role, resolved by the app at 0.72 normally and 0.92 under Increase Contrast.
   - `reading?` `{ value, ink }` (the marker), `bands?` up to four `{ from, to, ink }` inside the range, `ticks?` `{ every }` (dots from `min`; at most 60: `limit_exceeded` at `every`), `center` `{ top?, value: { shows, fractionDigits 0..2, unit }, caption? }` (`shows` is `reading`, which needs a `reading`,
-    or a stopper's id; `caption` is `stoppers` or text), `dimmedWhen?`, `enabledWhen?`, `unavailableText`, `failureText` (may hold `{value}`), `mirrors?` (absent: the ring does not flip, as the thermostat does not), and `a11y` `{ label, value? }` for the readout, which is one element, each drawn stopper being its own adjustable element.
+    or a stopper's id; `caption` is `stoppers`, text or a formatted stopper caption), `dimmedWhen?`, `enabledWhen?`, `unavailableText`, `failureText` (may hold `{value}`), `mirrors?` (absent: the ring does not flip, as the thermostat does not), and `a11y` `{ label, value? }` for the readout, which is one element, each drawn stopper being its own adjustable element.
+  - **Formatted caption:** `{ type: "stopper-values", icon?, context? }`. One displayed stopper keeps `fractionDigits` and appends `unit`; two use ` · ` in authored order without a unit. Digits follow the client locale. An optional `icon` uses the usual SF Symbol slot and is not announced. With `context: { current, unknownCurrent, setpoints }`, the large numeral drops trailing zeros, the accessible label joins `a11y.label`, the top line and `current` (or the literal `unknownCurrent`), and the accessibility value uses `setpoints` when a caption exists. Both templates require exactly one `{value}`: the compact numeral and unit for `current`, the displayed caption for `setpoints`. Do not also set `a11y.value`. Omitted, plain `stoppers` and text captions retain their existing behavior.
   - **Rules of movement are `dial-control-math.ts`**, pinned by the evaluation corpus (`dialctl-*`): a move is held inside the stopper's bounds and the ring, then snapped to the nearest grid value (a half goes up); a bound that falls between grid values gives the grid value inside it; **always away, never forced** (values closer than the gap, or past a limit,
     are drawn as reported, nothing is sent, and a stopper may stay or move toward the allowed side, never further in); **a gap or a limit that cannot be read makes the whole dial read-only**; a **stop mark** shows at a bound only for a gap above 0 or a limit short of the ring's end; a tap moves the nearest stopper (a tie goes to the first, stacked stoppers and a tap above move the second); adjust moves one step.
 - **`dial.textAt`** `{ share?, offset? }`. The centre of the block of `center` lines stands `share` of the dial's height down (absent: the ring's `centerY`), then `offset` points (absent: 0; plain points, not scaled by the text size). It states at least one (`invalid_value` otherwise) and needs `center` lines (`invalid_combination`). A dial that states neither

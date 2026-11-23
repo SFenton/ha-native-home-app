@@ -2,6 +2,7 @@ import type { CompositionIssue } from './json';
 import type { CompositionDocument } from './schema';
 import { appStateFields } from './app-state';
 import { checkPipelineRead } from './pipeline/compile';
+import { DIAL_TEMPERATURE_COMMAND_CAPABILITY } from './dial-control';
 
 /**
  * What a document may read from a model source, in one place for every consumer: a slot `read`, a `read` operand and a condition leaf all
@@ -14,18 +15,28 @@ type Kind = 'string' | 'number' | 'boolean';
 export const HOME_STATUS_COUNTS_CAPABILITY = 'sh.home-status-counts@1';
 /** The count fields of `home-status@1`, which need `sh.home-status-counts@1`. */
 export const homeStatusCountFields = ['count', 'total', 'unavailableCount'] as const;
+const climateDialFields = {
+  dialSetpoint: 'number', dialHigh: 'number', dialReading: 'number', dialAction: 'string',
+  dialThermal: 'string', dialDimmed: 'boolean', dialRange: 'boolean',
+} satisfies Record<string, Kind>;
 
 /** The read fields of a model source and what each reads as; `undefined` when the model is not read by name (or is read some other way). */
 export function modelReadFields(source: Source): Record<string, Kind> | undefined {
   if (source.kind !== 'model') return undefined;
   switch (source.model) {
     case 'power-toggle@1': return { stateText: 'string', isOn: 'boolean', phase: 'string', isError: 'boolean' };
+    case 'air-purifier@1': case 'bathroom-fan@1': case 'grill@1': case 'humidifier@1':
+      return { stateText: 'string', phase: 'string' };
     case 'inventory-summary@1': case 'todo-counts@1': return { stateText: 'string', phase: 'string' };
     case 'home-status@1': return { stateText: 'string', phase: 'string', state: 'string', isActive: 'boolean', count: 'number', total: 'number', unavailableCount: 'number' };
-    case 'climate@1': return source.inputs.tracking ? {
-      phase: 'string', selectedCount: 'number', criticalCount: 'number', occupiedOnlyCount: 'number',
-      totalRooms: 'number', selectedEnabled: 'boolean', criticalEnabled: 'boolean',
-    } : { phase: 'string' };
+    case 'climate@1': return {
+      phase: 'string',
+      ...(source.inputs.tracking ? {
+        selectedCount: 'number', criticalCount: 'number', occupiedOnlyCount: 'number',
+        totalRooms: 'number', selectedEnabled: 'boolean', criticalEnabled: 'boolean',
+      } : {}),
+      ...(source.inputs.entityId.startsWith('climate.') ? climateDialFields : {}),
+    };
     case 'sprinkler-state@1': return {
       status: 'string', mode: 'string', phase: 'string', batteryPercent: 'number', batteryLow: 'boolean',
       fault: 'boolean', hubConnected: 'boolean', watering: 'boolean', available: 'boolean', rainDelay: 'boolean', smartWatering: 'boolean',
@@ -54,6 +65,9 @@ export function checkModelRead(source: Source, path: readonly string[], kind: 's
   const fields = modelReadFields(source);
   if (!fields || path.length !== 1 || !Object.hasOwn(fields, path[0])) return { code: 'invalid_reference', suffix: at };
   if (kind !== undefined && fields[path[0]] !== kind) return { code: 'binding_type', suffix: '/as' };
+  if (source.kind === 'model' && source.model === 'climate@1' && Object.hasOwn(climateDialFields, path[0])) {
+    return { capability: DIAL_TEMPERATURE_COMMAND_CAPABILITY };
+  }
   return (homeStatusCountFields as readonly string[]).includes(path[0]) && source.kind === 'model' && source.model === 'home-status@1'
     ? { capability: HOME_STATUS_COUNTS_CAPABILITY } : undefined;
 }

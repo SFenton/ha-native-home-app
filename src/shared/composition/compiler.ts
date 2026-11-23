@@ -31,11 +31,15 @@ import { overviewWordKeys, wordKeysFor, wordProblems, type StateWords } from './
 import { groupProblems } from './grid-groups';
 import { lateSpans, type FoldSide } from './fold-sides';
 import { PIPELINE_LIMITS, pipelineSourceSchema, type PipelineSource } from './pipeline/schema';
-import { dialControlProblems } from './dial-control';
+import { DIAL_CAPTION_CONTEXT_CAPABILITY, DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY, captionTemplateProblem, dialControlProblems } from './dial-control';
 import { vacuumCapabilities, vacuumPrimitiveCapabilities, validateVacuumControl, validateVacuumDescriptor, type VacuumControl } from './vacuum';
 import { CompositionReferences, type CompositionDependencies } from './dependencies';
 import { emitSchemaAccounting, expandSchemaIssues, isAccountingObserverFailure, observeSchemaRefusal, rethrowAccountingObserverFailure, withSchemaAccounting } from './studio-logic/accounting';
 import { readStudioCanvas, type DraftCanvasLayout } from './studio-logic/layout';
+import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
+import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
+import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
+import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 
 const referenceCache = new WeakMap<object, CompositionDependencies>();
 
@@ -119,7 +123,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.bootstrap-policy@1', 'sh.bootstrap-message@1', 'sh.bootstrap-notifications@1',
   'sh.section@1', 'sh.rows@1', 'sh.local-tabs@1', 'sh.local-state@1',
   'sh.local-controls@1', 'sh.primary-button@1', 'sh.row-collection@1',
-  'sh.collection@1', 'sh.form@1', 'sh.recipe-part@1', 'sh.pinned-actions@1',
+  'sh.collection@1', 'sh.form@1', 'sh.recipe-part@1', 'sh.pinned-actions@1', 'sh.pinned-create-actions@1',
   'sh.modal-handoff@1', 'sh.bedroom-collection-links@1',
   'sh.navigation-columns@1',
   'sh.adaptive-presentation@1',
@@ -131,7 +135,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.home-status@1', 'sh.status-chip@1', 'sh.status-rail@1', 'sh.room-overview-tile@1',
   'sh.home-light@1', 'sh.light-group-tile@1', 'sh.room-light-power@1', 'sh.power-labels@1', 'sh.home-weather@1', 'sh.weather-panel@1',
-  'sh.air-purifier@1', 'sh.bathroom-fan@1', 'sh.grill@1', 'sh.humidifier@1', 'sh.humidifier-scheduling@1',
+  'sh.air-purifier@1', 'sh.bathroom-fan@1', 'sh.grill@1', 'sh.humidifier@1', 'sh.humidifier-scheduling@1', 'sh.room-device-presentation@1',
   ...remoteCapabilities,
   ...deviceProviderCapabilities,
   'sh.remote-speaker-targets@1',
@@ -152,6 +156,10 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.surface-orientation@1', 'sh.symbol-part@1', 'sh.text-style@1', 'sh.tile-swipe@1',
   // Shipped: the app build that lists them is out.
   'sh.flow-average@1', 'sh.fold-sides@1', 'sh.state-style-glyph-tint@1', 'sh.text-keep@1',
+  // Matched native renderer and compiler support; the publication still negotiates each id.
+  'sh.dial-control@1', DIAL_CAPTION_CONTEXT_CAPABILITY, DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY,
+  COLLECTION_LIST_APPEARANCE_CAPABILITY, FORM_PRESENTATION_CAPABILITY, 'sh.surface-ground@1', WEATHER_MODE_SCOPE_CAPABILITY,
+  SHEET_SUBTITLE_CAPABILITY,
   INK_DEFAULT_CAPABILITY,
   ...pendingCompositionCapabilities,
 ];
@@ -211,6 +219,15 @@ function usesRgba(value: unknown): boolean {
   if (node.type === 'rgba') return true;
   if (node.type === 'literal') return false;
   return Object.values(node).some(usesRgba);
+}
+/** Whether a valid composition slot opts into a dial system ink; authored literal JSON is data, not a capability use. */
+function usesDialSystemInk(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(usesDialSystemInk);
+  if (value === null || typeof value !== 'object') return false;
+  const node = value as Record<string, unknown>;
+  if (node.type === 'system-ink') return true;
+  if (node.type === 'literal') return false;
+  return Object.values(node).some(usesDialSystemInk);
 }
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -466,9 +483,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   let onPage = false;
   if (usesSolidAppearance(document)) require('solid-appearance');
   if (usesRgba(document)) require('text-style');
+  if (usesDialSystemInk(document)) capabilities.add(DIAL_SYSTEM_INK_CAPABILITY);
   if (document.pages.some(page => page.navigation.type === 'navigation-columns')) require('navigation-columns');
   if (document.modals.some(modal => modal.presentation.adaptive)) require('adaptive-presentation');
   document.modals.forEach((modal, index) => {
+    if (modal.presentation.weatherModeScope !== undefined) capabilities.add(WEATHER_MODE_SCOPE_CAPABILITY);
+    if (modal.presentation.subtitle !== undefined) {
+      capabilities.add(SHEET_SUBTITLE_CAPABILITY);
+    }
     if (modal.presentation.fullScreen) {
       require('full-screen-modal');
       if (modal.presentation.adaptive || modal.presentation.height.type !== 'full') add('invalid_combination', `/document/modals/${index}/presentation/fullScreen`);
@@ -713,6 +735,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     });
     reads.push({ read: value, path });
   }
+  document.modals.forEach((modal, index) => {
+    if (modal.presentation.subtitle !== undefined)
+      binding(modal.presentation.subtitle, 'string', `/document/modals/${index}/presentation/subtitle`);
+  });
   function roomVisibility(value: { sourceId: string; states: string[] } | undefined, path: string) {
     if (!value) return;
     require('room-visibility'); require('bindings');
@@ -1168,6 +1194,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   function dialControl(item: Extract<CompositionNode, { type: 'dial-control' }>, p: string) {
     require('dial-control');
     const { props } = item;
+    if (props.temperatureCommand) {
+      capabilities.add(DIAL_TEMPERATURE_COMMAND_CAPABILITY);
+      const at = `${p}/props/temperatureCommand/sourceId`;
+      const source = collected.source(props.temperatureCommand.sourceId, at);
+      if (!source) add('invalid_reference', at);
+      else if (source.kind !== 'model' || source.model !== 'climate@1' || !source.inputs.entityId.startsWith('climate.')) add('binding_type', at);
+    }
     const spoken = [{ at: `/props/failureText`, text: props.failureText }];
     props.stoppers.forEach((stopper, index) => { if (stopper.spokenValue !== undefined) spoken.push({ at: `/props/stoppers/${index}/spokenValue`, text: stopper.spokenValue }); });
     for (const problem of dialControlProblems(item, spoken)) add(problem.code, `${p}${problem.at}`);
@@ -1196,7 +1229,20 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (props.reading) { dialNumber(props.reading.value, `${p}/props/reading/value`); ruleSlot(props.reading.ink, `${p}/props/reading/ink`); }
     const { top, caption } = props.center;
     if (top) binding(top, 'string', `${p}/props/center/top`);
-    if (caption && caption !== 'stoppers') binding(caption, 'string', `${p}/props/center/caption`);
+    if (caption && caption !== 'stoppers') {
+      const path = `${p}/props/center/caption`;
+      if (caption.type === 'stopper-values') {
+        capabilities.add(DIAL_CAPTION_CONTEXT_CAPABILITY);
+        if (caption.icon) require('symbols');
+        if (caption.context) {
+          for (const key of ['current', 'setpoints'] as const) {
+            const problem = captionTemplateProblem(caption.context[key]);
+            if (problem) add(problem, `${path}/context/${key}`);
+          }
+          if (item.a11y.value) add('invalid_combination', `${p}/a11y/value`);
+        }
+      } else binding(caption, 'string', path);
+    }
     if (props.dimmedWhen) usePredicate(props.dimmedWhen, `${p}/props/dimmedWhen`);
     enabled(item.enabledWhen, p);
     binding(item.a11y.label, 'string', `${p}/a11y/label`);
@@ -1507,6 +1553,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         case 'collection':
           require('collection');
           providerRefs.push({ id: item.props.providerId, node: { type: 'collection', template: item.props.template }, path: `${p}/props` });
+          if (item.props.listAppearance !== undefined) {
+            capabilities.add(COLLECTION_LIST_APPEARANCE_CAPABILITY);
+            if (item.props.template !== 'todo' && item.props.template !== 'inventory')
+              add('invalid_combination', `${p}/props/listAppearance`);
+          }
           if (item.selection) action(item.selection, `${p}/selection`);
           if (item.props.bedroomLinks) {
             require('bedroom-collection-links');
@@ -1520,6 +1571,16 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           require('form');
           if (new Set(item.props.fields.map(field => field.key)).size !== item.props.fields.length)
             add('duplicate_id', `${p}/props/fields`);
+          if (item.props.presentation) {
+            capabilities.add(FORM_PRESENTATION_CAPABILITY);
+            const presentation = item.props.presentation;
+            if (presentation.initialFocus !== undefined) {
+              const focused = item.props.fields.find(field => field.key === presentation.initialFocus);
+              if (!focused || focused.control !== 'text') add('invalid_combination', `${p}/props/presentation/initialFocus`);
+            }
+            if (presentation.submitOnReturn && (presentation.initialFocus === undefined || item.props.selectionOnly))
+              add('invalid_combination', `${p}/props/presentation/submitOnReturn`);
+          }
           if (item.success) {
             if (!['back', 'dismiss', 'dismiss-then-push'].includes(item.success.type)) add('invalid_combination', `${p}/success`);
             action(item.success, `${p}/success`);
@@ -1549,7 +1610,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (new Set(item.props.items.map(value => value.id)).size !== item.props.items.length)
             add('duplicate_id', `${p}/props/items`);
           if (!item.props.items.length && !item.children?.length && !item.props.searchProviderId) add('invalid_combination', `${p}/props`);
-          if (item.props.items.some(value => value.role) && !item.props.searchProviderId) add('invalid_combination', `${p}/props`);
+          if (item.props.items.some(value => value.role) && !item.props.searchProviderId) {
+            if (item.props.style !== 'form' && item.props.items.every(value => value.role === 'create'))
+              require('pinned-create-actions');
+            else add('invalid_combination', `${p}/props`);
+          }
           item.props.items.forEach((value, index) => action(value.action, `${p}/props/items/${index}/action`));
           break;
         case 'status-rail':
@@ -1675,6 +1740,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         case 'room-device-control':
           require(deviceControlModel(item.props.control).slice(0, -2)); require('bindings');
           if (item.props.control === 'humidifier-scheduling') require('humidifier-scheduling');
+          if (item.props.presentation) require('room-device-presentation');
           if (item.props.modalId) {
             require('actions.navigation'); refs.push({ kind: 'modal', id: item.props.modalId, path: `${p}/props/modalId` });
           }
@@ -1706,8 +1772,17 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           }
           if ('confirmation' in props && props.confirmation.confirmLabel === props.confirmation.cancelLabel)
             add('invalid_combination', `${p}/props/confirmation`);
-          if ('scope' in props && new Set([props.scope.tonightLabel, props.scope.allNightsLabel, props.scope.cancelLabel]).size !== 3)
-            add('invalid_combination', `${p}/props/scope`);
+          if ('scope' in props) {
+            if (new Set([props.scope.tonightLabel, props.scope.allNightsLabel, props.scope.cancelLabel]).size !== 3)
+              add('invalid_combination', `${p}/props/scope`);
+            if (props.scope.messageFormat === 'bed-scope') {
+              require('bed-scope-context');
+              const tokens = ['{bed}', '{phase}', '{target}'];
+              const remaining = tokens.reduce((message, token) => message.replaceAll(token, ''), props.scope.message);
+              if (tokens.some(token => !props.scope.message.includes(token)) || /[{}]/.test(remaining))
+                add('invalid_combination', `${p}/props/scope/message`);
+            }
+          }
           break;
         }
         case 'custom-light-control':

@@ -1,17 +1,24 @@
 import type { CompositionDocument } from '../shared/composition/schema';
+import { formatDuration } from '../shared/composition/duration-format';
+import { roundHalfAwayFromZero } from '../shared/composition/pipeline/text';
+import type { RoomDeviceControl } from '../shared/composition/room-devices';
 import type { NativeState } from '../shared/native-state';
 import type { Json } from '../shared/types';
 import { finiteNumber } from './evaluate';
 import type { Projection } from './projections';
 
 /**
- * Device-model projections for the 2.0 preview: `climate@1`, `custom-lights@1`, `sprinkler-controller@1`, `vacuum@1` and
- * `media-remote@1`. Each reads the entities its source names through `read` (the house with the overlay on top) and gives flat
+ * Device-model projections for the 2.0 preview: bedroom, climate, room-device and provider models. Each reads the entities its
+ * source names through `read` (the house with the overlay on top) and gives flat
  * fields the drawn nodes ask for. A model whose entity is missing or dead is `unavailable`; before the first read it is
  * `loading`. Nothing here knows the app's provider logic: it is a state, not the app's full sentence.
  */
 
 type Source = CompositionDocument['dataSources'][number];
+type HumidifierInfoField = NonNullable<RoomDeviceControl['props']['info']>;
+type HumidifierInfoTone = 'neutral' | 'ok' | 'active' | 'warning' | 'danger';
+type HumidifierInfoReadout = { text: string; tone: HumidifierInfoTone };
+export type HumidifierInfoReadings = Record<HumidifierInfoField, HumidifierInfoReadout | null>;
 /** Reads one entity as the preview shows it. */
 export type EntityRead = (entityId: string | undefined) => NativeState | undefined;
 
@@ -35,15 +42,120 @@ const done = (model: string, phase: Projection['phase'], fields: Record<string, 
 export function projectDevice(source: Source, sources: ReadonlyMap<string, Source>, read: EntityRead, loaded: boolean): Projection | undefined {
   if (source.kind !== 'model') return undefined;
   switch (source.model) {
+    case 'bedroom-provider@1': {
+      if (source.inputs.kind !== 'bed-side') return undefined;
+      const config = [...sources.values()].find(candidate =>
+        candidate.kind === 'model' && candidate.model === 'bedroom-config@1'
+        && candidate.inputs.beds.some(bed => bed.providerId === source.inputs.providerId));
+      if (!config || config.kind !== 'model' || config.model !== 'bedroom-config@1')
+        return done(source.model, loaded ? 'unavailable' : 'loading', {});
+      const configured = config.inputs.beds.find(bed => bed.providerId === source.inputs.providerId);
+      if (!configured) return done(source.model, loaded ? 'unavailable' : 'loading', {});
+      const bed = configured.configuration;
+      const climate = read(bed.climateEntityId), targetEntity = read(bed.targetLevelEntityId);
+      const phaseEntity = read(bed.schedulePhaseEntityId), hotFlash = read(bed.hotFlashActiveEntityId);
+      const target = numericState(targetEntity);
+      const available = live(climate) && live(targetEntity);
+      const on = available && climate?.state !== 'off';
+      const hotFlashActive = hotFlash?.state === 'on';
+      const schedulePhase = phaseEntity?.state.trim().toLowerCase();
+      const phaseAvailable = !!schedulePhase && (schedulePhase === 'outside' || ['bedtime', 'asleep', 'dawn'].includes(schedulePhase));
+      const minimum = targetEntity?.min ?? -10, maximum = targetEntity?.max ?? 10, step = targetEntity?.step ?? 1;
+      const validRange = Number.isFinite(minimum) && Number.isFinite(maximum) && maximum > minimum
+        && Number.isFinite(step) && step > 0;
+      const canSetTarget = available && on && !hotFlashActive && target !== undefined && phaseAvailable && validRange;
+      const action = !on ? 'off' : hotFlashActive || (target ?? 0) < -0.5 ? 'cooling' : (target ?? 0) > 0.5 ? 'heating' : 'idle';
+      const displayedTarget = hotFlashActive ? minimum : target;
+      const signed = displayedTarget === undefined ? undefined : displayedTarget === 0 ? '0' : `${displayedTarget > 0 ? '+' : ''}${displayedTarget}`;
+      const actionText = action === 'off' ? 'Off' : hotFlashActive ? 'Hot Flash' : titleCase(action);
+      const current = finiteNumber(climate?.currentTemperature);
+      const currentText = available && current !== undefined ? `Currently ${current}${climate?.unit ?? ''}` : undefined;
+      const stateText = !available ? 'Unavailable' : hotFlashActive ? 'Hot Flash Mode' : !on ? 'Off' : `${actionText} • ${signed}`;
+      return done(source.model, loaded ? (available ? 'ready' : 'unavailable') : 'loading', {
+        action, actionText, available, canSetTarget, current: on ? current : undefined, currentText,
+        providerId: source.inputs.providerId, title: bed.title, side: bed.side,
+        hotFlashActive, isOn: on, min: validRange ? minimum : undefined, max: validRange ? maximum : undefined,
+        phaseAvailable, schedulePhase, stateText, step: validRange ? step : undefined, target: validRange ? displayedTarget : undefined,
+        targetText: signed, unit: '',
+      });
+    }
     case 'climate@1': {
       const input = source.inputs, entity = read(input.entityId), sensor = read(input.sensorEntityId), occupancy = read(input.occupancyEntityId), action = read(input.actionEntityId);
       const lead = live(entity) ? entity : undefined;
+      const away = input.effectiveAway, mode = read(away?.modeEntityId);
+      const useEco = !!away && (mode?.state === 'Away' || (!live(mode) && read(away.fallbackEntityId)?.state === 'on'));
+      const selected = useEco ? read(away?.ecoEntityId) : entity;
+      const dial = loaded && selected?.entityId.startsWith('climate.') && live(selected) ? selected : undefined;
+      const low = finiteNumber(dial?.targetTempLow), high = finiteNumber(dial?.targetTempHigh);
+      const dialRange = low !== undefined && high !== undefined && low <= high;
+      const actionEntity = action ?? dial;
+      const dialAction = actionEntity?.hvacAction ?? actionEntity?.state ?? 'idle';
+      const dialThermal = ['heat', 'heating'].includes(dialAction) ? 'heat' : ['cool', 'cooling'].includes(dialAction) ? 'cool' : 'idle';
       return done(source.model, phaseFor(loaded, entity), {
         entityId: input.entityId, state: entity?.state, isOn: entity?.state === 'on' || (entity?.entityId.startsWith('climate.') === true && live(entity) && entity.state !== 'off'),
         hvacAction: action?.state ?? lead?.hvacAction, fan: lead?.fanMode, preset: lead?.presetMode, current: lead?.currentTemperature, target: lead?.temperature,
         low: lead?.targetTempLow, high: lead?.targetTempHigh, minTemp: lead?.minTemp, maxTemp: lead?.maxTemp, unit: lead?.unit,
         sensor: numericState(sensor), occupancy: occupancy?.state,
         homeMode: live(read(input.homeAway?.modeEntityId)) ? read(input.homeAway?.modeEntityId)!.state : live(read(input.effectiveAway?.modeEntityId)) ? read(input.effectiveAway?.modeEntityId)!.state : undefined,
+        dialSetpoint: dialRange ? low : finiteNumber(dial?.temperature), dialHigh: dialRange ? high : undefined, dialReading: finiteNumber(dial?.currentTemperature),
+        dialAction: dial ? titleCase(dialAction) : undefined, dialThermal: dial ? dialThermal : undefined,
+        dialRange: dial ? dialRange : undefined, dialDimmed: dial ? !dialRange && dial.state === 'off' && dialThermal === 'idle' : undefined,
+      });
+    }
+    case 'humidifier@1': {
+      const input = source.inputs;
+      const power = read(input.powerEntityId), mode = read(input.modeEntityId);
+      const mist = read(input.mistLevelEntityId), target = read(input.targetHumidityEntityId);
+      const currentHumidity = numericState(read(input.currentHumidityEntityId));
+      const tank = read(input.tankRemovedEntityId), water = read(input.waterLowEntityId);
+      const tankRemoved = tank?.state === 'on', waterLow = water?.state === 'on';
+      const available = live(power), powerOn = available && power!.state === 'on';
+      const blocked = !available || tankRemoved || waterLow;
+      const modeText = live(mode) ? mode!.state : 'Manual';
+      const sleep = modeText === 'Sleep';
+      const savedMist = numericState(mist), savedTarget = numericState(target);
+      const targetHumidityValid = savedTarget !== undefined && savedTarget >= 40 && savedTarget <= 80;
+      const displayedMist = savedMist === undefined ? 5 : Math.min(9, Math.max(1, Math.round(savedMist)));
+      const displayedTarget = targetHumidityValid ? Math.round(savedTarget) : 50;
+      const fault = tankRemoved ? 'tank' : waterLow ? 'water' : undefined;
+      const output = read(input.humidifyingEntityId), humidifying = output?.state === 'on';
+      const temperature = read(input.currentTemperatureEntityId), currentTemperature = numericState(temperature);
+      const display = read(input.displayEntityId), warm = read(input.warmLevelEntityId);
+      const warmLevel = numericState(warm), timerSeconds = numericState(read(input.timerRemainingEntityId));
+      const warmSetting = /^[+-]?\d+$/.test(warm?.state ?? '') ? warmLevel ?? 0 : 0;
+      const mistSetting = /^[+-]?\d+$/.test(mist?.state ?? '') ? savedMist : undefined;
+      const humidityText = currentHumidity === undefined ? 'Unavailable' : `${roundHalfAwayFromZero(currentHumidity)}%`;
+      const stateText = !available ? 'Unavailable' : !powerOn ? 'Off' : fault === 'tank' ? 'Tank Removed'
+        : fault === 'water' ? 'Water Low' : `${humidifying ? 'Humidifying' : 'On'} • ${humidityText}`;
+      // Info readouts follow their own input availability, not the power switch's phase.
+      const reading = (text: string | undefined, tone: HumidifierInfoTone = 'neutral'): HumidifierInfoReadout | null =>
+        text === undefined ? null : { text, tone };
+      const info = {
+        output: !available || ![output, tank, water].every(live) ? null
+          : fault === 'tank' ? reading('Tank Removed', 'danger') : fault === 'water' ? reading('Water Low', 'warning')
+            : humidifying ? reading('Humidifying', 'active') : powerOn ? reading('Idle', 'ok') : reading('Off'),
+        water: live(water) ? fault ? reading('Low', 'warning') : reading('OK', 'ok') : null,
+        tank: live(tank) ? tankRemoved ? reading('Removed', 'danger') : reading('Installed', 'ok') : null,
+        mode: live(mode) && ['Manual', 'Target Humidity', 'Sleep'].includes(modeText)
+          ? reading(modeText === 'Target Humidity' ? 'Auto Humidity' : modeText) : null,
+        display: live(display) ? reading(display?.state === 'on' ? 'On' : 'Off') : null,
+        warm: warmLevel === undefined ? null : reading(['Off', 'Low', 'Medium', 'High'][warmSetting] ?? `Level ${warmSetting}`),
+        humidity: currentHumidity === undefined ? null : reading(humidityText),
+        temperature: currentTemperature === undefined ? null : reading(`${roundHalfAwayFromZero(currentTemperature)}${temperature?.unit ?? '°'}`),
+        mist: !available || savedMist === undefined ? null
+          : reading(powerOn ? mistSetting === undefined ? 'Unavailable' : `Level ${mistSetting}` : `Saved ${mistSetting ?? 5}`),
+        timer: timerSeconds === undefined ? null : reading(timerSeconds <= 0 ? 'Off' : formatDuration('compact', 'seconds', timerSeconds)),
+      } satisfies HumidifierInfoReadings;
+      return done(source.model, phaseFor(loaded, power), {
+        stateText, powerOn, mode: modeText, fault, info,
+        mistLevel: live(mist) ? powerOn ? displayedMist : 0 : undefined,
+        currentMistLevel: powerOn && !blocked && live(mist) ? savedMist : undefined,
+        targetHumidity: live(target) ? displayedTarget : undefined,
+        currentHumidity, humidityText,
+        canSetMist: !blocked && !sleep && live(mist),
+        canSetTarget: !blocked && modeText === 'Target Humidity' && live(target),
+        targetHumidityValid,
+        canTogglePower: available && (powerOn || fault === undefined),
       });
     }
     case 'custom-lights@1': {

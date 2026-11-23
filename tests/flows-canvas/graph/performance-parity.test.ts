@@ -5,6 +5,9 @@ import { constructGraphRevision } from '../../../src/shared/composition/graph/va
 import { corpusCases, performanceParitySnapshot } from './fixtures/performance-parity';
 
 const baseline: { head: string; snapshots: Record<string, string> } = JSON.parse(readFileSync(new URL('./fixtures/performance-baseline.json', import.meta.url), 'utf8'));
+it('keeps one semantic baseline for every active corpus identity', () => {
+  expect(Object.keys(baseline.snapshots).sort()).toEqual([...corpusCases.map(test => test.file), 'large-flow', 'large-flow-edited'].sort());
+});
 it.each([...corpusCases.map(test => test.file), 'large-flow', 'large-flow-edited'])('preserves ordered diagnostics and every output byte from the pre-optimization baseline: %s', file => {
   expect(performanceParitySnapshot(file)).toBe(baseline.snapshots[file]);
 });

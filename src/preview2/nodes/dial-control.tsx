@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { inkColor } from '../../shared/composition/ink-css';
-import { evaluateOperand, evaluatePredicate, resolveLook, type Environment } from '../../shared/composition/evaluator';
+import { dialInkColor } from '../../shared/composition/ink-css';
+import { evaluateOperand, evaluatePredicate, resolveLook, resolveTextResult, roundHalfAwayFromZero, scalarText, type Environment } from '../../shared/composition/evaluator';
 import type { Operand } from '../../shared/composition/expression';
 import {
   adjustStopper, dialControlState, DIAL_CONTROL_SWEEP, moveStopper, nearestStopper, ringShare, snapToStep, stopBounds, tickValues,
@@ -8,13 +8,25 @@ import {
 } from '../../shared/composition/dial-control-math';
 import { useIsSelected } from '../selection-store';
 import { useRender } from '../render-context';
-import { useEnabled, useOperand, type NodeOf } from './shared';
+import { Glyph, useEnabled, useOperand, type NodeOf, type SfSymbol } from './shared';
 import './dial-control.css';
 
 // MARK: Dial control (`sh.dial-control@1`)
 
 type Props = NodeOf<'dial-control'>['props'];
 type Stopper = Props['stoppers'][number];
+export interface DialControlCommit {
+  id: string;
+  value: number;
+  values: Record<string, number>;
+}
+export interface DialControlPresentation {
+  enabled?: boolean;
+  number?: (value: number, digits: number) => string;
+  primaryText?: (value: number | null) => string | undefined;
+  captionIcon?: SfSymbol;
+  numeralEmphasis?: 'prominent';
+}
 
 /** The ring's drawn sizes in points: the app's page, sheet and grid-cell dials (`UKThermostatDial`). */
 const SIZES = { page: 316, modal: 300, compact: 250 } as const;
@@ -40,13 +52,21 @@ const shownNumber = (value: number, digits: number) => (Math.round(value * 10 **
  * arithmetic is `dial-control-math.ts` (the shared corpus pins it); this draws and sends. A stopper stays where it was put until its own read reports a
  * value that differs from the one it was read at, as the shipped dial keeps an edit until Home Assistant answers. In Edit the dial is drawn and inert.
  */
-export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
+export function DialControlNode({ node, presentation, onCommit }: {
+  node: NodeOf<'dial-control'>;
+  presentation?: DialControlPresentation;
+  onCommit?: (commit: DialControlCommit) => void;
+}) {
   const { props } = node;
   const { env, mode, run, store } = useRender();
-  const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
+  const authoredEnabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
+  const enabled = presentation?.enabled ?? authoredEnabled;
   const selected = useIsSelected(store, `node:${node.id}`);
   const top = useOperand(props.center.top, '', `${node.id}/top`).text;
-  const caption = useOperand(props.center.caption === 'stoppers' ? undefined : props.center.caption, '', `${node.id}/caption`).text;
+  const captionSpec = props.center.caption;
+  const formattedCaption = captionSpec !== 'stoppers' && captionSpec?.type === 'stopper-values' ? captionSpec : undefined;
+  const captionIcon = formattedCaption?.icon ?? presentation?.captionIcon;
+  const caption = useOperand(captionSpec === 'stoppers' || captionSpec?.type === 'stopper-values' ? undefined : captionSpec, '', `${node.id}/caption`).text;
   const name = useOperand(node.a11y.label, '', `${node.id}/a11y-label`).text;
   const spoken = useOperand(node.a11y.value, '', `${node.id}/a11y-value`).text;
   const wrapper = useRef<HTMLDivElement>(null);
@@ -75,7 +95,7 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
   };
   const state = dialControlState(input);
   const dimmed = props.dimmedWhen ? evaluatePredicate(props.dimmedWhen, env) === 'yes' : false;
-  const usable = mode === 'use' && enabled && state === 'editable';
+  const usable = mode === 'use' && !props.temperatureCommand && enabled && state === 'editable';
 
   // The ring, in the app's 320 point square scaled to the dial's size.
   const px = SIZES[props.size], scale = px / 320, c = px / 2, r = UNIT.radius * scale, ringWidth = UNIT.ring * scale;
@@ -89,22 +109,36 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
     return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${(to - from) * DIAL_CONTROL_SWEEP.length > 180 ? 1 : 0} ${sign === 1 ? 1 : 0} ${x2.toFixed(2)} ${y2.toFixed(2)}`;
   };
   const share = (value: number) => ringShare(range, value);
-  const ink = (slot: Parameters<typeof resolveLook>[0]) => inkColor(resolveLook(slot as { type: string }, env));
+  const ink = (slot: Parameters<typeof resolveLook>[0]) => dialInkColor(resolveLook(slot as { type: string }, env));
 
   const drawn = props.stoppers.map((stopper, at) => ({ stopper, at, value: valueOf(stopper, at) })).filter((entry): entry is { stopper: Stopper; at: number; value: number } => entry.value !== null);
   const reading = props.reading ? numberOf(props.reading.value, env) : null;
   const shows = props.center.value.shows;
   const centre = shows === 'reading' ? reading : drawn.find(entry => entry.stopper.id === shows)?.value ?? null;
-  const digits = props.center.value.fractionDigits;
-  const stopperText = drawn.map(entry => shownNumber(entry.value, digits)).join(' · ');
-  const captionText = props.center.caption === undefined ? '' : props.center.caption === 'stoppers' ? stopperText : caption;
-  const unavailable = state === 'unavailable';
+  const { fractionDigits: digits, unit } = props.center.value;
+  const factor = 10 ** digits;
+  const localizedNumber = (value: number, minimumFractionDigits: number) =>
+    new Intl.NumberFormat(undefined, { useGrouping: false, minimumFractionDigits, maximumFractionDigits: digits })
+      .format(roundHalfAwayFromZero(value * factor) / factor + 0);
+  const formatNumber = (value: number) => presentation?.number?.(value, digits) ?? shownNumber(value, digits);
+  const stopperText = drawn.map(entry => formattedCaption ? localizedNumber(entry.value, digits) : formatNumber(entry.value)).join(' · ');
+  const captionText = formattedCaption ? stopperText + (drawn.length === 1 ? unit : '') : captionSpec === 'stoppers' ? stopperText : caption;
+  const unavailable = state === 'unavailable' && (!props.temperatureCommand || reading === null);
+  const context = formattedCaption?.context;
+  const numeral = presentation?.primaryText?.(centre) ?? (centre === null ? '–' : context ? localizedNumber(centre, 0) : formatNumber(centre));
+  const readoutName = name || node.title;
+  const readoutSpeech = context
+    ? [readoutName, top,
+      !unavailable && centre !== null ? context.current.replace('{value}', numeral + unit) : context.unknownCurrent,
+      !unavailable && captionText ? context.setpoints.replace('{value}', captionText) : undefined].filter(Boolean).join(', ')
+    : `${readoutName}${spoken ? `, ${spoken}` : centre !== null ? `, ${numeral} ${unit}`.trimEnd() : ''}`;
   // Read-only and not enabled are the readout only: no stoppers, no trails, no slider elements (proposal, sections 1 and 3).
   const showStoppers = state === 'editable' && enabled;
 
   // MARK: Sending
 
   const send = (id: string, value: number) => {
+    if (props.temperatureCommand) return;
     const now = Date.now();
     if (last.current && last.current.id === id && last.current.value === value && now - last.current.at < REPEAT_MS) return;
     last.current = { id, value, at: now };
@@ -114,6 +148,7 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
     const own = props.stoppers[at]?.action;
     if (node.action) run(node.action, undefined, undefined, values);
     else if (own) run(own, value);
+    onCommit?.({ id, value, values });
   };
   /** The value under a pointer, on the grid, for a stopper (or the nearest one when `id` is absent). */
   const rawAt = (event: { clientX: number; clientY: number }): number | undefined => {
@@ -176,8 +211,8 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
 
   const bounds = drag ? stopBounds({ ...input, stoppers: input.stoppers.map(item => (item.id === drag.id ? { ...item, value: drag.value } : item)) }, drag.id) : null;
   const marks = [bounds?.lowerMark, bounds?.upperMark].filter((mark): mark is number => typeof mark === 'number');
-  const failure = selected && mode === 'edit' && props.failureText ? props.failureText.replace('{value}', shownNumber(drawn[0]?.value ?? range.min, digits)) : '';
-  return <div ref={wrapper} className={`sh-dc sh-dc-${props.size}`} role="group" aria-label={name || node.title} data-testid="dial-control" data-state={unavailable ? 'unavailable' : state === 'read-only' ? 'read-only' : undefined}
+  const failure = selected && mode === 'edit' && props.failureText ? props.failureText.replace('{value}', formatNumber(drawn[0]?.value ?? range.min)) : '';
+  return <div ref={wrapper} className={`sh-dc sh-dc-${props.size}`} role="group" aria-label={context ? undefined : readoutName} data-testid="dial-control" data-state={unavailable ? 'unavailable' : state === 'read-only' ? 'read-only' : undefined}
     data-dimmed={dimmed || undefined} data-use={usable || undefined} style={{ '--dc-px': `${px}px` } as CSSProperties}
     onPointerMove={move} onPointerUp={finish} onPointerCancel={() => setDrag(undefined)}>
     <svg ref={svg} viewBox={`0 0 ${px} ${px}`} width={px} height={px} aria-hidden="true" focusable="false" onClick={tap}>
@@ -198,17 +233,17 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
       {showStoppers && drawn.map(({ stopper, value }) => { const [x, y] = point(share(value));
         return <circle key={stopper.id} className="sh-dc-knob" data-stopper={stopper.id} data-held={drag?.id === stopper.id || undefined} cx={x} cy={y} r={UNIT.knob * scale} strokeWidth={UNIT.rim * scale} style={{ stroke: ink(stopper.ink) }}/>; })}
     </svg>
-    <div className="sh-dc-readout" role="img" aria-label={`${name || node.title}${spoken ? `, ${spoken}` : centre !== null ? `, ${shownNumber(centre, digits)} ${props.center.value.unit}`.trimEnd() : ''}`}>
+    <div className="sh-dc-readout" role="img" aria-label={readoutSpeech} data-numeral-emphasis={presentation?.numeralEmphasis}>
       {unavailable ? <span className="sh-dc-note">{props.unavailableText}</span> : <>
         {top && <small>{top}</small>}
-        <strong>{centre === null ? '–' : shownNumber(centre, digits)}{props.center.value.unit && <sup>{props.center.value.unit}</sup>}</strong>
-        {captionText && <span>{captionText}</span>}
+        <strong>{numeral}{unit && <sup>{unit}</sup>}</strong>
+        {captionText && <span className={captionIcon ? 'sh-dc-caption' : undefined}><Glyph symbol={captionIcon} size={13}/>{captionText}</span>}
       </>}
     </div>
     {showStoppers && drawn.map(({ stopper, value }) => {
       const [x, y] = point(share(value));
       const unit = props.center.value.unit;
-      const text = stopper.spokenValue ? stopper.spokenValue.replace('{value}', shownNumber(value, digits)) : `${shownNumber(value, digits)}${unit ? ` ${unit}` : ''}`;
+      const text = stopper.spokenValue ? stopper.spokenValue.replace('{value}', formatNumber(value)) : `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
       const stopperLabel = stopperName(stopper, env);
       return <div key={stopper.id} className="sh-dc-handle" role="slider" tabIndex={usable ? 0 : -1} aria-label={stopperLabel} aria-valuemin={range.min} aria-valuemax={range.max} aria-valuenow={value} aria-valuetext={text}
         aria-disabled={!usable || undefined} aria-orientation="horizontal" data-stopper={stopper.id} data-testid={`stopper-${stopper.id}`}
@@ -220,8 +255,7 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
 
 /** A stopper's VoiceOver name: its text slot, read now. */
 function stopperName(stopper: Stopper, env: Environment): string {
-  const label = stopper.label as { type: string; value?: string } | undefined;
-  if (label?.type === 'literal') return String(label.value ?? '');
-  const result = evaluateOperand(stopper.label as Operand, env);
-  return result.status === 'value' && typeof result.value === 'string' ? result.value : stopper.id;
+  const { label } = stopper;
+  const result = resolveTextResult(label, evaluateOperand(label.type === 'expr' ? label.value : label, env));
+  return result.status === 'value' ? scalarText(result.value) ?? stopper.id : stopper.id;
 }

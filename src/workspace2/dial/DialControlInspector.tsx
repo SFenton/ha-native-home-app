@@ -19,7 +19,7 @@ import { EntityField } from '../pickers/PickerField';
 import { AddressedField } from '../logic-fields/AddressedField';
 import { useLogicFields } from '../logic-fields/LogicFields';
 import {
-  addStopper, betweenChoices, recallThermostat, rememberThermostat, thermostatFor, rebindThermostat, betweenOf, callFormOf, callForms, dialStarts, fromThermostat, removeStopper, restart,
+  addStopper, authoredThermostat, betweenChoices, recallThermostat, rememberThermostat, thermostatFor, rebindThermostat, betweenOf, callFormOf, callForms, dialStarts, fromThermostat, removeStopper, restart,
   stoppersOf, withBetween, withCallForm, isThermostatDial, thermostatView, withThermostatView, type BetweenChoice, type CallForm, type DialNodeShape, type DialStart,
 } from '../../shared/composition/dial-control-edit';
 
@@ -141,7 +141,7 @@ function useSummary() {
   const ctx = useNameContext(document);
   return (operand: Operand | undefined) => (operand ? operandName(operand, ctx) : 'No value');
 }
-function StopperRow({ node, path, count, itemName, form }: { node: EditorPath; path: EditorPath; count: number; itemName: string; form: CallForm }) {
+function StopperRow({ node, path, count, itemName, form, thermostat }: { node: EditorPath; path: EditorPath; count: number; itemName: string; form: CallForm; thermostat: boolean }) {
   const { document, onChange } = useRows();
   const summary = useSummary();
   const stopper = valueAt(document, path) as Obj;
@@ -158,7 +158,9 @@ function StopperRow({ node, path, count, itemName, form }: { node: EditorPath; p
   const name = (isObject(stopper.label) && typeof stopper.label.value === 'string' ? stopper.label.value : String(stopper.id));
   const swatch = <span className="w2-dial-swatch" aria-hidden style={{ background: swatchColor(stopper.ink) }}/>;
   const body = <>
-    <NumberValueRow path={at('value')} label="Value" scope={name}/>
+    {thermostat
+      ? <Row><span className="w2-row-label">Value</span><span className="w2-summary">Set by the thermostat</span></Row>
+      : <NumberValueRow path={at('value')} label="Value" scope={name}/>}
     <Leaf node={node} path={at('label')} label="Name for VoiceOver"/>
     <Mine path={at('spokenValue')}><Row><TextField label="Spoken As" value={typeof stopper.spokenValue === 'string' ? stopper.spokenValue : ''} placeholder="{value} degrees"
       onChange={text => { const { spokenValue: _drop, ...rest } = stopper; void _drop; set(text ? { ...rest, spokenValue: text } : rest); }}/></Row></Mine>
@@ -172,21 +174,29 @@ function StopperRow({ node, path, count, itemName, form }: { node: EditorPath; p
     {sides?.max === undefined
       ? <Mine path={at('limit', 'max')}><Row><button type="button" className="w2-add-row" aria-label="Add Highest" onClick={() => setSide('max', literal(100))}><span className="w2-row-label">Highest</span><span className="w2-summary">None</span></button></Row></Mine>
       : <NumberValueRow path={at('limit', 'max')} label="Highest" scope={name} onRemove={() => setSide('max', undefined)}/>}
-    {form === 'stopper' && <Mine path={at('action')}><ActionRow label="When Released" path={at('action')} schema={schemaAt(document, at('action'))} optional={false} itemName={itemName}/></Mine>}
-    {count > 1 && <button type="button" className="w2-remove" aria-label={`Remove Stopper ${name}`} onClick={() => {
+    {!thermostat && form === 'stopper' && <Mine path={at('action')}><ActionRow label="When Released" path={at('action')} schema={schemaAt(document, at('action'))} optional={false} itemName={itemName}/></Mine>}
+    {!thermostat && count > 1 && <button type="button" className="w2-remove" aria-label={`Remove Stopper ${name}`} onClick={() => {
       const owner = valueAt(document, node) as DialNodeShape;
       const next = removeStopper(owner as never, String(stopper.id)) as unknown as Obj | null;
       if (next) onChange(replaceAt(document, node, next));
     }}>Remove Stopper</button>}
   </>;
-  return <Disclosure label={name} lead={swatch} summary={`${summary(stopper.value as Operand | undefined)}`} path={path.join('/')}>
+  const inkRole = dialInkRole(stopper.ink);
+  return <Disclosure label={name} lead={swatch} summary={`${summary(stopper.value as Operand | undefined)}${inkRole ? ` · ${inkRole}` : ''}`} path={path.join('/')}>
     <div className="w2-dial-stopper">{body}</div>
   </Disclosure>;
 }
 /** The swatch's colour: the light side of a pair, a fixed ink, or none for a rule. */
 function swatchColor(ink: Json | undefined): string {
+  if (dialInkRole(ink)) return 'var(--ink-2)';
   const one = isObject(ink) && ink.type === 'solid-appearance' && isObject(ink.light) ? ink.light : ink;
   return isObject(one) && typeof one.red === 'number' ? `rgb(${one.red} ${one.green} ${one.blue})` : 'transparent';
+}
+
+/** The one system role the dial's ink slots can name; a condition remains a rule, not a colour conversion. */
+function dialInkRole(ink: Json | undefined): string | undefined {
+  if (isObject(ink) && ink.type === 'system-ink' && ink.role === 'secondary') return 'System Secondary';
+  return undefined;
 }
 
 // MARK: The dial control
@@ -201,6 +211,7 @@ export function DialControlInspector({ path, own }: { path: EditorPath; /** In a
   const node = valueAt(document, path) as unknown as DialNodeShape | undefined;
   if (!node) return null;
   const props = node.props as Obj;
+  const thermostat = isObject(props.temperatureCommand) ? props.temperatureCommand : undefined;
   const at = (...rel: (string | number)[]): EditorPath => [...path, ...rel];
   const stoppers = stoppersOf(node);
   const form = callFormOf(node as never);
@@ -209,14 +220,15 @@ export function DialControlInspector({ path, own }: { path: EditorPath; /** In a
   const setRange = (key: 'min' | 'max' | 'step', value: number) => onChange(replaceAt(document, at('props', 'range'), { ...range, [key]: value }));
   const reading = isObject(props.reading) ? props.reading : undefined;
   const center = props.center as Obj, shows = (center.value as Obj).shows as string;
-  const caption = center.caption === undefined ? 'none' : center.caption === 'stoppers' ? 'stoppers' : 'text';
+  const caption = center.caption === undefined ? 'none' : center.caption === 'stoppers' ? 'stoppers'
+    : isObject(center.caption) && center.caption.type === 'stopper-values' ? 'stopper-values' : 'text';
   const ticks = isObject(props.ticks) ? props.ticks : undefined;
   const bands = Array.isArray(props.bands) ? props.bands : [];
   const setCenter = (next: Obj) => onChange(replaceAt(document, at('props', 'center'), next));
   const label = (stopper: Obj) => (isObject(stopper.label) && typeof stopper.label.value === 'string' ? stopper.label.value : String(stopper.id));
   const mine = (...rel: (string | number)[]) => (row: ReactNode) => <Mine path={at(...rel)}>{row}</Mine>;
   return <OwnContext.Provider value={own ? { own, depth: path.length } : undefined}>
-    <StartFrom path={path} current={startOf(node)}/>
+    {!thermostat && <StartFrom path={path} current={startOf(node)}/>}
     <Group title="Range">
       {mine('props', 'range', 'min')(<Row><NumberField label="Lowest" value={range.min} min={-100000} max={100000} step={0.01} onChange={value => setRange('min', value)}/></Row>)}
       {mine('props', 'range', 'max')(<Row><NumberField label="Highest" value={range.max} min={-100000} max={100000} step={0.01} onChange={value => setRange('max', value)}/></Row>)}
@@ -224,17 +236,19 @@ export function DialControlInspector({ path, own }: { path: EditorPath; /** In a
       {mine('props', 'size')(<ChoiceRow label="Size" value={String(props.size)} options={[{ value: 'page', label: 'Page' }, { value: 'modal', label: 'Sheet' }, { value: 'compact', label: 'Compact' }]} onChange={value => onChange(replaceAt(document, at('props', 'size'), value))}/>)}
     </Group>
     <Group title="Stoppers">
-      {stoppers.map((_, index) => <StopperRow key={String(stoppers[index].id)} node={path} path={at('props', 'stoppers', index)} count={stoppers.length} itemName={node.title} form={form}/>)}
-      {stoppers.length < 2 && <button type="button" className="add-button" onClick={() => apply(addStopper(node as never))}>Add Stopper</button>}
+      {stoppers.map((_, index) => <StopperRow key={String(stoppers[index].id)} node={path} path={at('props', 'stoppers', index)} count={stoppers.length} itemName={node.title} form={form} thermostat={!!thermostat}/>)}
+      {!thermostat && stoppers.length < 2 && <button type="button" className="add-button" onClick={() => apply(addStopper(node as never))}>Add Stopper</button>}
     </Group>
     {stoppers.length === 2 && <Group title="Between Stoppers">
-      {mine('props', 'between')(<Row><span className="w2-row-label">Rule</span><SelectMenu label="Rule" value={betweenOf(node as never)} options={[...betweenChoices]} onChange={next => apply(withBetween(node as never, next as BetweenChoice))}/></Row>)}
+      {mine('props', 'between')(<Row><span className="w2-row-label">Rule</span><SelectMenu label="Rule" value={betweenOf(node as never)} options={betweenChoices.filter(choice => !thermostat || choice.value !== 'free')} onChange={next => apply(withBetween(node as never, next as BetweenChoice))}/></Row>)}
       {betweenOf(node as never) === 'apart' && <NumberValueRow path={at('props', 'between', 'gap')} label="Gap" step={0.01} min={0}/>}
       {betweenOf(node as never) === 'apart' && <p className="w2-caption">A stopper stops this far from the other. Reported values that are closer are drawn as they are.</p>}
     </Group>}
     <Group title="When Released">
-      <Row><span className="w2-row-label">Sends</span><SelectMenu label="Sends" value={form} options={[...callForms]} onChange={next => apply(withCallForm(node as never, next as CallForm))}/></Row>
-      {form === 'dial' && mine('action')(<ActionRow label="Call" path={at('action')} schema={schemaAt(document, at('action'))} optional={false} itemName={node.title}/>)}
+      {thermostat
+        ? <Row><span className="w2-row-label">Thermostat Source</span><span className="w2-summary">{String(thermostat.sourceId)}</span></Row>
+        : <><Row><span className="w2-row-label">Sends</span><SelectMenu label="Sends" value={form} options={[...callForms]} onChange={next => apply(withCallForm(node as never, next as CallForm))}/></Row>
+          {form === 'dial' && mine('action')(<ActionRow label="Call" path={at('action')} schema={schemaAt(document, at('action'))} optional={false} itemName={node.title}/>)}</>}
     </Group>
     <Group title="Reading, Bands, Ticks">
       <Optional path={at('props', 'reading')} label="Reading" initial={{ value: literal(Math.round((range.min + range.max) / 2)), ink: { type: 'solid-rgb', red: 255, green: 255, blue: 255 } }}>
@@ -259,8 +273,12 @@ export function DialControlInspector({ path, own }: { path: EditorPath; /** In a
         onChange={next => setCenter({ ...center, value: { ...(center.value as Obj), shows: next } })}/></Row>)}
       {mine('props', 'center', 'value', 'unit')(<Row><TextField label="Unit" value={String((center.value as Obj).unit ?? '')} maxLength={8} onChange={text => setCenter({ ...center, value: { ...(center.value as Obj), unit: text } })}/></Row>)}
       {mine('props', 'center', 'value', 'fractionDigits')(<Row><NumberField label="Decimals" value={Number((center.value as Obj).fractionDigits)} min={0} max={2} step={1} onChange={value => setCenter({ ...center, value: { ...(center.value as Obj), fractionDigits: value } })}/></Row>)}
-      {mine('props', 'center', 'caption')(<Row><span className="w2-row-label">Caption</span><SelectMenu label="Caption" value={caption} options={[{ value: 'stoppers', label: 'Stopper Values' }, { value: 'text', label: 'Text' }, { value: 'none', label: 'None' }]}
-        onChange={next => { const { caption: _gone, ...rest } = center; void _gone; setCenter(next === 'none' ? rest : { ...rest, caption: next === 'stoppers' ? 'stoppers' : literal('') }); }}/></Row>)}
+      {mine('props', 'center', 'caption')(<Row><span className="w2-row-label">Caption</span><SelectMenu label="Caption" value={caption} options={[{ value: 'stoppers', label: 'Stopper Values' }, { value: 'stopper-values', label: 'Formatted Stopper Values' }, { value: 'text', label: 'Text' }, { value: 'none', label: 'None' }]}
+        onChange={next => {
+          const { caption: previous, ...rest } = center;
+          setCenter(next === 'none' ? rest : { ...rest, caption: next === caption ? previous :
+            next === 'stoppers' ? 'stoppers' : next === 'stopper-values' ? { type: 'stopper-values' } : literal('') });
+        }}/></Row>)}
       {caption === 'text' && <Leaf node={path} path={at('props', 'center', 'caption')} label="Caption Text" plain/>}
     </Group>
     <Group title="States">
@@ -297,6 +315,8 @@ export function ThermostatInspector({ path }: { path: EditorPath }) {
         const moved = replaceAt({ ...document, dataSources: rebound.dataSources } as unknown as CompositionDocument, [...path, 'props', 'sourceId'], rebound.sourceId);
         onChange(moved);
       }}/></Row>
+      {source?.inputs?.entityId?.startsWith('climate.') &&
+        <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path, authoredThermostat(node)))}>Convert to Authored Dial</button>}
     </Group>
     <Group title="Range">
       <Row field={dialField('minimum')}><NumberField label="Lowest" value={view.minimum} min={-100} max={200} step={0.5} onChange={value => write({ minimum: value })}/></Row>

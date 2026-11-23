@@ -1,7 +1,7 @@
 import { z } from 'zod/v4';
 import { identifierSchema } from '../validation';
 import { callServiceSchema, operandBase, predicateSchema, type Operand } from './expression';
-import { conditional, text, textValue } from './slots';
+import { conditional, symbol, text, textValue } from './slots';
 import { DIAL_CONTROL_MAX_STEPS, DIAL_CONTROL_MAX_TICKS } from './dial-control-math';
 
 /**
@@ -20,13 +20,35 @@ const integer = (minimum: number, maximum: number) => z.number().int().min(minim
 export const READING_ID = 'reading';
 /** The one token the texts of a stopper and of a failure may hold. */
 export const VALUE_TOKEN = 'value';
+export const DIAL_TEMPERATURE_COMMAND_CAPABILITY = 'sh.dial-temperature-command@1';
+export const DIAL_SYSTEM_INK_CAPABILITY = 'sh.dial-system-ink@1';
+export const DIAL_CAPTION_CONTEXT_CAPABILITY = 'sh.dial-caption-context@1';
+
+const stopperCaption = object({
+  type: z.literal('stopper-values'),
+  icon: symbol.optional(),
+  context: object({ current: text(240), unknownCurrent: text(240), setpoints: text(240) }).optional(),
+});
+
+/** A context template inserts exactly one formatted value, never a service operand. */
+export function captionTemplateProblem(value: string): 'invalid_reference' | 'invalid_value' | undefined {
+  const parts = value.split('{value}');
+  if (parts.some(part => /[{}]/.test(part))) return 'invalid_reference';
+  if (parts.length !== 2) return 'invalid_value';
+}
+
+const systemInk = object({
+  type: z.literal('system-ink'),
+  role: z.literal('secondary'),
+});
 
 /** A fixed ink, or one chosen by rule (`sh.rules@1`: the first case that holds, else `otherwise`). */
 const ruled = <T extends z.ZodType>(ink: T) => z.union([ink, conditional(ink)]);
 
 /** Builds the props schema of the node over the document's ink schema. */
 export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
-  const ruledInk = ruled(ink);
+  const dialInk = z.union([ink, systemInk]);
+  const ruledInk = ruled(dialInk);
   const stopper = object({
     id,
     /** A number; missing or unreadable, the stopper is not drawn. */
@@ -45,6 +67,7 @@ export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
     range: object({ min: z.number(), max: z.number(), step: z.number().min(0.01) }),
     size: z.enum(['page', 'modal', 'compact']),
     stoppers: z.array(stopper).min(1).max(2),
+    temperatureCommand: object({ sourceId: id }).optional(),
     between: object({ rule: z.enum(['free', 'stop']), gap: operandBase.optional() }).optional(),
     reading: object({ value: operandBase, ink: ruledInk }).optional(),
     bands: z.array(object({ from: z.number(), to: z.number(), ink })).max(4).optional(),
@@ -52,7 +75,7 @@ export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
     center: object({
       top: textValue(240, true).optional(),
       value: object({ shows: z.union([z.literal(READING_ID), id]), fractionDigits: integer(0, 2), unit: text(8, true) }),
-      caption: z.union([z.literal('stoppers'), textValue(240, true)]).optional(),
+      caption: z.union([z.literal('stoppers'), stopperCaption, textValue(240, true)]).optional(),
     }),
     dimmedWhen: predicateSchema.optional(),
     unavailableText: text(240), failureText: text(240),
@@ -89,9 +112,10 @@ export function dialControlProblems(shape: { props: unknown; action?: unknown },
   const add = (code: DialControlProblem['code'], at: string) => out.push({ code, at });
   const props = shape.props as {
     range: { min: number; max: number; step: number };
-    stoppers: { id: string; action?: unknown; limit?: { min?: Operand; max?: Operand } }[];
+    stoppers: { id: string; value: Operand; action?: unknown; limit?: { min?: Operand; max?: Operand } }[];
     between?: { rule: 'free' | 'stop'; gap?: Operand };
-    reading?: unknown; bands?: { from: number; to: number }[]; ticks?: { every: number }; center: { value: { shows: string } };
+    temperatureCommand?: { sourceId: string };
+    reading?: unknown; bands?: { from: number; to: number }[]; ticks?: { every: number }; center: { value: { shows: string; unit: string } };
   };
   const { min, max, step } = props.range, span = max - min;
   if (max <= min) add('invalid_value', '/props/range/max');
@@ -114,10 +138,21 @@ export function dialControlProblems(shape: { props: unknown; action?: unknown },
     const gap = literalNumber(props.between.gap);
     if (gap !== undefined && (gap < 0 || gap >= span)) add('invalid_value', '/props/between/gap');
   }
-  // Exactly one call form: the dial's own `action`, or an `action` on every stopper.
   const own = shape.action !== undefined;
   const given = props.stoppers.filter(stopper => stopper.action !== undefined).length;
-  if (own) props.stoppers.forEach((stopper, index) => { if (stopper.action !== undefined) add('invalid_combination', `/props/stoppers/${index}/action`); });
+  if (props.temperatureCommand) {
+    if (own) add('invalid_combination', '/action');
+    props.stoppers.forEach(({ action, value }, index) => {
+      const at = `/props/stoppers/${index}`;
+      if (action !== undefined) add('invalid_combination', `${at}/action`);
+      if (value.type !== 'read' || value.from.sourceId !== props.temperatureCommand?.sourceId
+          || value.from.path.length !== 1 || value.from.path[0] !== (index === 0 ? 'dialSetpoint' : 'dialHigh') || value.as !== 'number') {
+        add('invalid_combination', `${at}/value`);
+      }
+    });
+    if (two && props.between && props.between.rule !== 'stop') add('invalid_combination', '/props/between/rule');
+    if (!['°F', '°C'].includes(props.center.value.unit)) add('invalid_combination', '/props/center/value/unit');
+  } else if (own) props.stoppers.forEach((stopper, index) => { if (stopper.action !== undefined) add('invalid_combination', `/props/stoppers/${index}/action`); });
   else if (given === 0) add('missing_required', '/action');
   else props.stoppers.forEach((stopper, index) => { if (stopper.action === undefined) add('missing_required', `/props/stoppers/${index}/action`); });
   if (props.ticks && Math.floor(span / props.ticks.every + 1e-9) + 1 > DIAL_CONTROL_MAX_TICKS) add('limit_exceeded', '/props/ticks/every');

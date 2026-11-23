@@ -74,6 +74,30 @@ describe('bedroom atomic contract', () => {
     expect(compileCompositionDocument(updated).capabilities).toContain('sh.wake-alarm-confirmation@1');
   });
 
+  it('negotiates closed bed scope snapshot copy without changing literal scope definitions', () => {
+    const document = fixture('bed-target');
+    const node = document.pages[0].components[0];
+    if (node.type !== 'bedroom-control' || node.props.control !== 'bed-target') throw new Error('fixture');
+    expect(compileCompositionDocument(document).capabilities).not.toContain('sh.bed-scope-context@1');
+    node.props.scope = {
+      title: 'Set Bed Temperature',
+      message: '{bed} • {phase} • {target}\nTonight changes the current Pod target only. '
+        + 'All Nights also becomes the {phase} setting for future nights. '
+        + 'Cancel keeps the new target for tonight only.',
+      tonightLabel: 'Tonight', allNightsLabel: 'All Nights', cancelLabel: 'Cancel',
+      messageFormat: 'bed-scope',
+    };
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.bed-scope-context@1');
+    for (const message of ['{bed} • {target}', '{bed} • {phase} • {target} • {unknown}', '{bed} • {phase']) {
+      node.props.scope.message = message;
+      expect(() => compileCompositionDocument(document)).toThrow(CompositionValidationError);
+    }
+    expect(bedroomPropsSchema.safeParse({ ...node.props, scope: { ...scope, messageFormat: 'other' } }).success).toBe(false);
+    const literal = bedroomPropsSchema.parse({ ...node.props, scope });
+    if (!('scope' in literal)) throw new Error('bed-target fixture');
+    expect(literal.scope).toEqual(scope);
+  });
+
   it('negotiates optional field headings and editable visible/spoken weekday labels', () => {
     const document = fixture('alarm-name');
     const node = document.pages[0].components[0];

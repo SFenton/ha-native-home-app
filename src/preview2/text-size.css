@@ -12,6 +12,9 @@
 .sh-preview2[data-text-scale] .sh-tile-line { font-size: calc(13px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-chip { font-size: calc(15px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-pill span { font-size: calc(13px * var(--sh-text-scale, 1)); }
+.sh-preview2[data-text-scale] .sh-device-dial-support strong { font-size: calc(15px * var(--sh-text-scale, 1)); }
+.sh-preview2[data-text-scale] .sh-device-dial-support span { font-size: calc(13px * var(--sh-text-scale, 1)); }
+.sh-preview2[data-text-scale] .sh-device-power-capsule { font-size: calc(17px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-info { font-size: calc(15px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-text-caption1 { font-size: calc(12px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-text-subheadline { font-size: calc(15px * var(--sh-text-scale, 1)); }
@@ -23,3 +26,4 @@
 .sh-preview2[data-text-scale] .sh-mini-button { font-size: calc(15px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-empty-pane { font-size: calc(15px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-sheet-title { font-size: calc(17px * var(--sh-text-scale, 1)); }
+.sh-preview2[data-text-scale] .sh-sheet-subtitle { font-size: calc(12px * var(--sh-text-scale, 1)); }

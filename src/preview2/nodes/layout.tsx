@@ -92,8 +92,10 @@ function FoldedGridBox({ nodes, owner, minimum, maxColumns, gap, minimumColumns,
  */
 export function TileGridNode({ node }: { node: NodeOf<'tile-grid'> }) {
   const { props } = node;
+  const { textScale = 1 } = useRender();
+  const minimum = minimumWidth[props.minimum] * (props.minimum === 'tile-dynamic-type@1' ? textScale : 1);
   const maxColumns = props.minimum === 'section-wide@1' ? props.maxColumns : Math.min(props.maxColumns, MAX_TILE_COLUMNS);
-  return <FoldedGridBox nodes={node.children} owner={`node:${node.id}`} minimum={minimumWidth[props.minimum]} maxColumns={maxColumns} gap={points(props.spacing)} minimumColumns={props.minimumColumns}
+  return <FoldedGridBox nodes={node.children} owner={`node:${node.id}`} minimum={minimum} maxColumns={maxColumns} gap={points(props.spacing)} minimumColumns={props.minimumColumns}
     fill={props.shortRow !== 'leading'} follows={props.fold === 'page'} equal={props.equalRowHeights} groups={props.groups}/>;
 }
 /** `section`: an optional header and footer around its children, plain or as one module of rows. */

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -7,6 +6,12 @@ import { decodeCompositionPublication } from '../../../server/composition';
 import { CompositionValidationError } from '../../../src/shared/composition/json';
 import { pointer } from '../../../src/shared/composition/json';
 import { callServiceSchema, checkCallService, checkOperand, checkPredicate, operandBase, predicateBase } from '../../../src/shared/composition/expression';
+import {
+  activeCompatibilityAdditions,
+  compatibilityHash,
+  compatibilityHashes,
+  frozenCompatibilityCases,
+} from './compatibility-corpus';
 
 const files = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap(entry =>
   entry.isDirectory() ? files(`${directory}/${entry.name}`) : entry.name.endsWith('.json') ? [`${directory}/${entry.name}`] : []);
@@ -22,7 +27,7 @@ it('keeps the committed plain visitor fresh without rewriting it', () => {
   execFileSync(process.execPath, ['scripts/generate-expression-checker.mjs', '--check'], { stdio: 'pipe' });
 });
 
-it('matches before/after baseline bytes for all 1820 corpus documents/publication fixtures with and without an observer', () => {
+it('matches the active corpus with and without an observer while preserving frozen legacy identities', () => {
   let visits = 0;
   const accountingObserver = () => { visits += 1; };
   const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).sort();
@@ -37,9 +42,13 @@ it('matches before/after baseline bytes for all 1820 corpus documents/publicatio
     expect(result(() => compileCompositionDocument(envelope.document, { tileInkDefault, accountingObserver })), file).toStrictEqual(compile);
     return [{ file, compile, decode: result(() => decodeCompositionPublication(bytes)) }];
   });
-  expect(cases).toHaveLength(1820);
+  expect(cases).toHaveLength(compatibilityHashes.activeCount);
+  expect(cases.filter(item => activeCompatibilityAdditions.includes(item.file)).map(item => item.file).sort()).toEqual(activeCompatibilityAdditions);
   expect(visits).toBeGreaterThan(0);
-  expect(createHash('sha256').update(JSON.stringify(cases)).digest('hex')).toBe('de054e4ed6c21e72d574dd82c28fc4ca51bedb8f1271c0030b57269d51f2589d');
+  const frozen = frozenCompatibilityCases(cases);
+  expect(frozen).toHaveLength(compatibilityHashes.frozenCount);
+  expect(compatibilityHash(frozen.map(item => item.file))).toBe(compatibilityHashes.frozenIdentity);
+  expect(compatibilityHash(frozen)).toBe(compatibilityHashes.frozenResult);
 }, 30_000);
 
 it('gives both visitor specialisations identical facts and diagnostics for every grammar root in the corpus', () => {

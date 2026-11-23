@@ -20,6 +20,8 @@ import { WideWindow } from './WideWindow';
 import { newerAppCaption, withoutHiddenItems } from './chromeRules';
 import { SegmentRow } from '../SegmentRow';
 import { sourceName } from '../dialogs/sources';
+import { WEATHER_MODE_SCOPE_CAPABILITY } from '../../shared/composition/weather-mode-scope';
+import { SHEET_SUBTITLE_CAPABILITY } from '../../shared/composition/sheet-subtitle';
 
 type Page = CompositionDocument['pages'][number];
 type Modal = CompositionDocument['modals'][number];
@@ -59,6 +61,13 @@ export default function SurfaceSettings({ ws, kind, path, onGo }: { ws: Workspac
   const columns = kind === 'page' && surface.navigation.type === 'navigation-columns';
   const presentation = kind === 'modal' ? surface.presentation : undefined;
   const setPresentation = (patch: Record<string, Json>) => set([...path, 'presentation'], { ...presentation, ...patch } as unknown as Json);
+  const setWeatherModeScope = (on: boolean) => {
+    if (!presentation) return;
+    const next = { ...presentation };
+    if (on) next.weatherModeScope = 'presentation';
+    else delete next.weatherModeScope;
+    set([...path, 'presentation'], next as unknown as Json);
+  };
   const weatherSources = document.dataSources.filter(source => source.kind === 'model' && source.model === 'home-weather@1');
   const modalGround: Modal['layout']['ground'] = kind === 'modal' ? (surface as Modal).layout.ground : 'host';
   const sceneGround = typeof modalGround === 'object';
@@ -123,8 +132,20 @@ export default function SurfaceSettings({ ws, kind, path, onGo }: { ws: Workspac
   const advancedExtra = columns ? <div className="w2-row"><CompositionFields schema={{ type: 'boolean' }} value={Boolean((surface.navigation as unknown as Record<string, Json>).onDemand)}
     path={[...path, 'navigation', 'onDemand']} label="Start with one pane" document={document} onChange={onChange} onError={ws.studio.setError} options={options}/></div> : kind === 'modal' && surface.presentation.height.type === 'fitted' ? <div className="w2-row"><CompositionFields schema={{ enum: ['root', 'top-page'] }} value={surface.presentation.height.follows}
     path={[...path, 'presentation', 'height', 'follows']} label="Fit to" document={document} onChange={onChange} onError={ws.studio.setError} options={fieldOptions('sheet', path)}/></div> : undefined;
+  const weatherModeScopeRow = kind === 'modal' ? <div className="w2-row">
+    <SwitchRow label="Reset forecast mode on each open" path={[...path, 'presentation', 'weatherModeScope'].join('/')} checked={presentation?.weatherModeScope === 'presentation'}
+      caption="A fresh presentation starts each Weather panel at its authored mode. Panels using the same Weather source share one choice across this sheet and its levels; Back and size changes keep it."
+      onChange={setWeatherModeScope}/>
+    {newerAppCaption(WEATHER_MODE_SCOPE_CAPABILITY) && <p className="w2-caption" data-needs-newer-app>{newerAppCaption(WEATHER_MODE_SCOPE_CAPABILITY)}</p>}
+  </div> : undefined;
+  const sheetSubtitleSupport = newerAppCaption(SHEET_SUBTITLE_CAPABILITY);
   return <>
-    <ObjectRows path={path} owner={owner} skip={skip} overrides={overrides} groups={['what', 'look', 'behaviour']} extra={{ look: kind === 'page' ? <FoldSidesRow path={path}/> : undefined }}/>
+    <ObjectRows path={path} owner={owner} skip={skip} overrides={overrides} groups={['what', 'look', 'behaviour']} extra={{
+      look: kind === 'page' ? <FoldSidesRow path={path}/> : undefined, behaviour: weatherModeScopeRow,
+    }} below={rel => rel.join('.') === 'presentation.subtitle' ? <>
+      {sheetSubtitleSupport && <p className="w2-caption" data-needs-newer-app>{sheetSubtitleSupport}</p>}
+      <p className="w2-caption">The app shows this on iOS 26 or later. Earlier systems keep the title alone; pushed pages never inherit it.</p>
+    </> : undefined}/>
     {kind === 'page' && <WideWindow ws={ws} path={path} index={Number(path[1])}/>}
     {kind === 'page' && <section className="w2-group"><button type="button" className="w2-disclosure-head" onClick={() => push?.push({
       title: 'Links', body: <LinksList pageId={surface.id}/>,

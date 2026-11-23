@@ -1,5 +1,7 @@
 import { compileCompositionDocument } from './compiler';
+import { remoteAppIssues, remoteAppViewSchema } from './device-providers';
 import { CompositionValidationError } from './json';
+import { remoteControlSchema } from './remote';
 import type { CompositionDocument } from './schema';
 import { compositionSymbol } from './workspace';
 
@@ -36,7 +38,8 @@ const symbols: Record<string, string> = {
   'mdi:motion-sensor': 'figure.walk.motion', 'mdi:window-closed': 'window.vertical.closed', 'mdi:air-purifier': 'air.purifier',
   'mdi:robot-vacuum': 'robotic.vacuum', 'mdi:remote': 'appletvremote.gen4', 'mdi:weather-sunset-up': 'sunrise', 'mdi:apple': 'apple.logo',
   'mdi:air-humidifier': 'humidifier', 'mdi:controller': 'gamecontroller', 'mdi:gamepad': 'gamecontroller', 'mdi:dishwasher': 'dishwasher',
-  'mdi:grill': 'flame', 'mdi:microsoft-xbox': 'gamecontroller', 'mdi:server': 'server.rack', 'mdi:microsoft-windows': 'pc',
+  'mdi:grill': 'flame', 'mdi:microsoft-xbox': 'gamecontroller', 'mdi:gamepad-variant': 'gamecontroller',
+  'mdi:server': 'server.rack', 'mdi:microsoft-windows': 'pc',
   'mdi:projector': 'videoprojector', 'mdi:television': 'tv', 'mdi:washing-machine': 'washer', 'mdi:tumble-dryer': 'dryer',
   'mdi:garage': 'door.garage.closed', 'mdi:heat-wave': 'heat.waves',
 };
@@ -57,7 +60,7 @@ export function importHouseLayout(draft: CompositionDocument, houseConfig: Recor
   importChores(result, isRecord(houseConfig.chores) ? houseConfig.chores : {});
   const bedroom = isRecord(houseConfig.bedroom) ? houseConfig.bedroom : {};
   const bedIds = new Set(list(bedroom.beds).flatMap(bed => typeof bed.id === 'string' ? [bed.id] : []));
-  importRooms(result, isRecord(houseConfig.rooms) ? houseConfig.rooms : {}, bedIds);
+  importRooms(result, isRecord(houseConfig.rooms) ? houseConfig.rooms : {}, bedIds, isRecord(houseConfig.media) ? houseConfig.media : {});
   return result;
 }
 
@@ -149,10 +152,11 @@ function authorsRoom(document: CompositionDocument, roomId: string): boolean {
   return seen(document.pages) || seen(document.modals) || seen(document.dataSources);
 }
 
-function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<string>) {
+function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<string>, media: J) {
   const items = list(rooms.items);
   const lightGroups = list(rooms.lightGroups);
   const pages = list(rooms.pages);
+  const remotes = Array.isArray(media.remotes) ? media.remotes : [];
   const reservedRoomIds = new Set(pages.flatMap(({ id }) => validRoomId(id) ? roomAliases(id) : []));
   if (list(rooms.quickLinks).length > 0) result.dropped.push({ path: 'rooms.quickLinks', reason: 'Quick links are authored as navigation tiles on a page.' });
   if (isRecord(rooms.grid) && Object.keys(rooms.grid).length > 0) result.dropped.push({ path: 'rooms.grid', reason: 'The grid is authored as a room-navigation grid.' });
@@ -324,6 +328,124 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
       importedSheets.set(card.sheet, { entityId: group.entityId, title, icon });
       return card.sheet;
     };
+    let hasValidAppLaunch = false;
+    let importedAppLaunches = 0;
+    const existingRemoteSource = (remoteId: string) => (
+      [...result.document.dataSources, ...sources] as J[]
+    ).find(source => source.kind === 'model' && source.model === 'media-remote@1' && source.inputs?.providerId === remoteId);
+    const sourceForRemote = (remoteId: string) => {
+      const existing = existingRemoteSource(remoteId);
+      if (existing) return existing.id as string;
+      const base = `room-${roomId}-apps-source`;
+      const used = new Set([...result.document.dataSources, ...sources].map(source => (source as J).id));
+      let sourceId = base;
+      let suffix = 2;
+      while (used.has(sourceId)) sourceId = `${base}-${suffix++}`;
+      sources.push({ id: sourceId, kind: 'model', model: 'media-remote@1', inputs: { providerId: remoteId } });
+      return sourceId;
+    };
+    const appLaunchSection = (section: J, sectionPath: string, sectionIndex: number): J | undefined => {
+      const layoutPath = `${sectionPath}.layout`;
+      const layout = isRecord(section.layout) ? section.layout : {};
+      const appLaunch = isRecord(layout.appLaunch) ? layout.appLaunch : undefined;
+      if (!appLaunch) {
+        notes.push({ path: `${layoutPath}.appLaunch`, reason: 'The app-launch layout is malformed; the section was not imported.' });
+        return undefined;
+      }
+      if (Object.keys(layout).length !== 1 || Object.keys(appLaunch).length !== 1) {
+        notes.push({ path: layoutPath, reason: 'The app-launch layout must contain only its remote id; the section was not imported.' });
+        return undefined;
+      }
+      if (section.showOnRoomPage === false) return undefined;
+      if (list(section.cards).length > 0) {
+        notes.push({ path: `${sectionPath}.cards`, reason: 'The app-launch layout takes precedence; its cards were not imported.' });
+      }
+      const title = typeof section.title === 'string' && section.title.trim() ? section.title : 'Apps';
+      const sectionId = `room-${roomId}-section-${sectionIndex}`;
+      const appPrefix = importedAppLaunches++ === 0
+        ? `room-${roomId}-app`
+        : `room-${roomId}-section-${sectionIndex}-app`;
+      const children: J[] = [];
+      const remoteId = appLaunch.remoteId;
+      const remotePath = `${layoutPath}.appLaunch.remoteId`;
+      const matches = remotes.map((remote, index) => ({ remote, index }))
+        .filter(({ remote }) => isRecord(remote) && remote.id === remoteId);
+      if (typeof remoteId !== 'string' || !identifier.test(remoteId)) {
+        notes.push({ path: remotePath, reason: 'The remote id cannot identify a media provider; the section has no app tiles.' });
+      } else if (matches.length !== 1) {
+        notes.push({
+          path: remotePath,
+          reason: matches.length === 0
+            ? 'No media provider has this remote id; the section has no app tiles.'
+            : 'More than one media provider has this remote id; the section has no app tiles.',
+        });
+      } else {
+        const { remote, index: remoteIndex } = matches[0] as { remote: J; index: number };
+        const providerPath = `media.remotes[${remoteIndex}]`;
+        const parsed = remoteAppViewSchema.safeParse(remote);
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          notes.push({
+            path: `${providerPath}${issue?.path.map(part => typeof part === 'number' ? `[${part}]` : `.${String(part)}`).join('') ?? ''}`,
+            reason: 'The referenced media provider is malformed; the section has no app tiles.',
+          });
+        } else if (remoteAppIssues(parsed.data.apps).length > 0) {
+          const issues = remoteAppIssues(parsed.data.apps);
+          notes.push({
+            path: `${providerPath}${issues[0]}`,
+            reason: 'The referenced media provider is ambiguous or invalid; the section has no app tiles.',
+          });
+        } else {
+          hasValidAppLaunch = true;
+          const apps = parsed.data.apps;
+          let sourceId: string | undefined;
+          apps.forEach((app, appIndex) => {
+            const symbolName = app.icon ? symbols[app.icon] : undefined;
+            if (app.icon && !symbolName) {
+              notes.push({
+                path: `${providerPath}.apps[${appIndex}].icon`,
+                reason: `Icon "${app.icon}" has no symbol mapping; a generic app symbol was used.`,
+              });
+            }
+            const props = {
+              kind: 'app', key: app.title,
+              icon: compositionSymbol(symbolName ?? 'play.rectangle'),
+              artwork: app.imagePath ? 'provider' : 'none',
+              whiteBackground: app.whiteBackground, activeText: 'Playing',
+            };
+            if (!remoteControlSchema.safeParse(props).success) {
+              notes.push({
+                path: `${providerPath}.apps[${appIndex}].title`,
+                reason: 'The exact app title cannot be represented as an app key; this tile was not imported.',
+              });
+              return;
+            }
+            sourceId ??= sourceForRemote(remoteId);
+            children.push({
+              id: `${appPrefix}-${appIndex}`, title: app.title, type: 'remote-control',
+              layout: { span: 1 }, binding: { sourceId },
+              feedback: { loadingText: 'Reading app state', errorText: `Could not launch ${app.title}` },
+              props,
+            });
+          });
+        }
+      }
+      return {
+        id: sectionId, title, layout: { span: 1 }, type: 'section',
+        props: {
+          header: title, footer: '', style: 'plain', density: 'thin', hasGlyphs: false,
+          spacing: { type: 'token', name: 'm' },
+        },
+        children: [{
+          id: `${sectionId}-grid`, title, layout: { span: 1 }, type: 'tile-grid',
+          props: {
+            minimum: 'tile-dynamic-type@1', maxColumns: 4, spacing: { type: 'token', name: 'm' },
+            equalRowHeights: true, shortRow: 'leading', fold: 'page',
+          },
+          children,
+        }],
+      };
+    };
     // `scope` is the card group's position in the room ('o' for the overview, 's<n>' for section n); with the card's index it
     // names every generated id, so ids stay unique and stable however the labels repeat.
     const cardsOf = (cards: J[], base: string, scope: string) => cards.flatMap((card, cardIndex) => {
@@ -358,7 +480,13 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
     if (overview.length > 0) sections.push({ id: `room-${roomId}-overview`, title: 'Overview', type: 'room-section', layout: { span: 1 },
       props: { arrangement: 'grid', leadJoinsAtRegularWidth: false }, children: overview });
     list(room.sections).forEach((section, sectionIndex) => {
-      const children = cardsOf(list(section.cards), `${path}.sections[${sectionIndex}].cards`, `s${sectionIndex}`);
+      const sectionPath = `${path}.sections[${sectionIndex}]`;
+      if (isRecord(section.layout) && Object.hasOwn(section.layout, 'appLaunch')) {
+        const imported = appLaunchSection(section, sectionPath, sectionIndex);
+        if (imported) sections.push(imported);
+        return;
+      }
+      const children = cardsOf(list(section.cards), `${sectionPath}.cards`, `s${sectionIndex}`);
       if (children.length > 0) sections.push({ id: `room-${roomId}-section-${sectionIndex}`, title: String(section.title ?? 'Devices'), type: 'room-section',
         layout: { span: 1 }, props: { arrangement: 'grid', leadJoinsAtRegularWidth: false }, children });
     });
@@ -366,7 +494,8 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
     const added = attempt(result, path, document => {
       document.dataSources.push(...(sources as unknown as CompositionDocument['dataSources']));
       document.modals.push(...(modals as unknown as CompositionDocument['modals']));
-      const page = { ...structuredClone(document.pages[0]), id: pageId, title: String(room.title ?? roomId), icon: compositionSymbol('house'), components: sections };
+      const page = { ...structuredClone(document.pages[0]), id: pageId, title: String(room.title ?? roomId), icon: compositionSymbol('house'), components: sections } as J;
+      if (hasValidAppLaunch) page.layout.padding.bottom = { type: 'token', name: 'm' };
       document.pages.push(page as unknown as CompositionDocument['pages'][number]);
     });
     if (!added) return;

@@ -99,10 +99,18 @@ export default function CompositionFields(props: Props) {
   const leaf = (element: ReactElement) => options?.fieldPath ? <div className="field-leaf" data-field-path={path.join('/')}>{element}{problem && <p className="w2-error-text w2-field-problem" data-field-problem={path.join('/')}>{problem}</p>}</div> : element;
   const schema = resolveField(props.schema), key = fieldKey(path);
   const set = (next: Json) => onChange(replaceAt(document, path, next));
+  const object = value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, Json> : undefined;
+  if (options?.rows && object?.type === 'system-ink' && object.role === 'secondary') {
+    return leaf(<div className="w2-color-system-role" data-field-path={path.join('/')}>
+      <div className="w2-row"><span className="w2-row-label">{label}</span><span className="w2-summary">System Secondary</span></div>
+      <p className="w2-caption">Appearance and Increase Contrast</p>
+      <button type="button" className="w2-remove" aria-label={`Use a Custom Color for ${label}`}
+        onClick={() => set({ type: 'solid-rgb', red: 0, green: 0, blue: 0 })}>Use a Custom Color</button>
+    </div>);
+  }
   const run = (operation: () => CompositionDocument) => {
     try { onChange(operation()); } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
   };
-  const object = value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, Json> : undefined;
   const slotted = object && (schema.xValue || canvas) ? options?.slot?.(path, schema, label) : undefined;
   if (slotted) return leaf(slotted);
   const dedicated = canvas && options?.rows ? specialEditor(document, path, value) : undefined;

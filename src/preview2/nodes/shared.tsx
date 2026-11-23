@@ -65,10 +65,12 @@ const shown = (result: ReadResult, unavailable: string): Shown => result.status 
  * Loading keeps what the slot showed last when `keep` names it (a node and slot), else draws nothing yet. `whenUnavailable: keep`
  * retains answered text, never a fallback mistaken for an answer.
  */
-export function useOperand(operand: Operand | TextSlot | undefined, unavailable = '', keep?: string): Shown {
-  const { env, kept } = useRender();
+export function useOperand(operand: Operand | TextSlot | undefined, unavailable = '', keep?: string,
+  slotMemory?: Map<string, unknown>): Shown {
+  const ctx = useRender();
+  const kept = slotMemory ?? ctx.kept;
   if (!operand) return { state: 'ready', text: '' };
-  const raw = evaluateOperand(operand.type === 'expr' ? operand.value : operand, env);
+  const raw = evaluateOperand(operand.type === 'expr' ? operand.value : operand, ctx.env);
   const holdsUnavailable = 'whenUnavailable' in operand && operand.whenUnavailable === 'keep';
   const answeredKey = `answered-text:${keep}`;
   const previous = keep && kept?.get(raw.status === 'unavailable' && holdsUnavailable ? answeredKey : keep);

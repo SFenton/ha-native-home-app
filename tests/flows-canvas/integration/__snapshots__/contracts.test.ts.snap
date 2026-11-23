@@ -714,6 +714,7 @@ exports[`lists every schema logic boundary and resolves each through its adapter
   "/modals/*/components/*[vacuum-control]/props/primitive[map]/controls/*/buttons/*/visibleWhen: condition",
   "/modals/*/components/*[vacuum-control]/visibleWhen: condition",
   "/modals/*/components/*[weather-panel]/visibleWhen: condition",
+  "/modals/*/presentation/subtitle: slot",
   "/modals/*/toolbar[replace]/groups/*/items/*[button]/action[conditional]/cases/*/then[call-service]: call",
   "/modals/*/toolbar[replace]/groups/*/items/*[button]/action[conditional]/cases/*/then[domain]/confirmation[additional]/when: condition",
   "/modals/*/toolbar[replace]/groups/*/items/*[button]/action[conditional]/cases/*/when: condition",

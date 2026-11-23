@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetAdvancedFold } from '../src/workspace2/AdvancedFold';
+import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { compilerIssues } from '../src/workspace2/checks';
 import { PushStack } from '../src/workspace2/kit';
@@ -63,6 +64,22 @@ describe('Page settings', () => {
 });
 
 describe('Sheet settings', () => {
+  it('authors a root navigation subtitle with the system support and root-only notice, then removes its capability', () => {
+    let last = base;
+    render(<Harness kind="modal" id="hc-weather-sheet" seen={next => { last = next; }}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Navigation Subtitle' }));
+    expect(screen.getByText(/The app shows this on iOS 26 or later/i)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Navigation Subtitle'), { target: { value: 'Humidifying • 44%' } });
+    expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation.subtitle).toEqual({
+      type: 'literal', value: 'Humidifying • 44%',
+    });
+    expect(compileCompositionDocument(last).capabilities).toContain('sh.sheet-subtitle@1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Navigation Subtitle' }));
+    expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation.subtitle).toBeUndefined();
+    expect(compileCompositionDocument(last).capabilities).not.toContain('sh.sheet-subtitle@1');
+  });
+
   it('disables "Open beside the list" with the reason while Full screen is on, and turns it off when Full screen goes on', () => {
     let last = base;
     render(<Harness kind="modal" id="hc-weather-sheet" seen={next => { last = next; }}/>);
@@ -83,6 +100,30 @@ describe('Sheet settings', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Full screen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fitted' }));
     expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation).toMatchObject({ fullScreen: false, height: { type: 'fitted' } });
+    expect(compilerIssues(last)).toEqual([]);
+  });
+
+  it('round-trips Reset forecast mode on each open without losing it during sheet presentation changes', () => {
+    let last = base;
+    render(<Harness kind="modal" id="hc-weather-sheet" seen={next => { last = next; }}/>);
+    const reset = () => screen.getByRole('switch', { name: 'Reset forecast mode on each open' }) as HTMLInputElement;
+    expect(reset().checked).toBe(false);
+    expect(screen.getByText(/A fresh presentation starts each Weather panel/)).toBeTruthy();
+    expect(screen.queryByText(/Needs a newer app/)).toBeNull();
+
+    fireEvent.click(reset());
+    expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation.weatherModeScope).toBe('presentation');
+    expect(compileCompositionDocument(last).capabilities).toContain('sh.weather-mode-scope@1');
+    fireEvent.click(screen.getByRole('switch', { name: 'Open beside the list when there is room' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Full screen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fitted' }));
+    expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation).toMatchObject({
+      adaptive: false, fullScreen: false, height: { type: 'fitted' }, weatherModeScope: 'presentation',
+    });
+    expect(compilerIssues(last)).toEqual([]);
+
+    fireEvent.click(reset());
+    expect('weatherModeScope' in last.modals.find(modal => modal.id === 'hc-weather-sheet')!.presentation).toBe(false);
     expect(compilerIssues(last)).toEqual([]);
   });
 });

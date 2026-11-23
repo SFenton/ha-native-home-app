@@ -88,7 +88,8 @@ export function gatherEntries(document: CompositionDocument, path: EditorPath, s
     const childPath = [...path, name], childRel = [...rel, name];
     if (skip?.(childPath)) continue;
     const present = Object.hasOwn(value, name), childValue = value[name];
-    const plain = present && fieldVariants(child).length === 1 && resolved.type === 'object' && Object.keys(resolved.properties ?? {}).length > 0 && !opaque.has(name) && !isColorField(child) && !resolved.xValue
+    const formPresentation = name === 'presentation' && resolved.properties?.submitOnReturn !== undefined;
+    const plain = present && !formPresentation && fieldVariants(child).length === 1 && resolved.type === 'object' && Object.keys(resolved.properties ?? {}).length > 0 && !opaque.has(name) && !isColorField(child) && !resolved.xValue
       && childValue !== null && typeof childValue === 'object' && !Array.isArray(childValue);
     if (plain) { gatherEntries(document, childPath, skip, childRel, out); continue; }
     out.push({ path: childPath, rel: childRel, schema: child, required: Boolean(schema.required?.includes(name)), present, value: childValue ?? null });

@@ -71,6 +71,7 @@ export const roomDeviceControlSchema = object({
       loading: title, unavailable: title, failed: title, on: title, off: title, action: title, cancel: title, footnote: text(2000, true),
       sleep: title, tankFault: title, waterFault: title, invalidTarget: title, highTarget: title,
     }),
+    presentation: object({ type: z.enum(['section-heading', 'capsule']) }).optional(),
     detailEntityId: entity.optional(),
     info: z.enum(['output', 'water', 'tank', 'mode', 'display', 'warm', 'humidity', 'temperature', 'mist', 'timer']).optional(),
     initialMinutes: z.number().int().min(5).max(60).optional(),
@@ -104,6 +105,10 @@ export function validateDeviceSource(source: RoomDeviceSource, path: string, add
 }
 export function validateDeviceControl(control: RoomDeviceControl, path: string, add: Add) {
   const { control: kind, options } = control.props;
+  const presentation = control.props.presentation?.type;
+  if ((presentation === 'section-heading' && kind !== 'humidifier-target')
+      || (presentation === 'capsule' && kind !== 'humidifier-power'))
+    add('invalid_combination', `${path}/props/presentation/type`);
   const allowed: Partial<Record<DeviceControlKind, string[]>> = {
     'purifier-mode': ['Manual', 'Sleep', 'Auto'], 'purifier-auto': ['Default', 'Quiet', 'Efficient'],
     'purifier-speed': ['0', '33', '66', '100'], 'fan-timer': ['5', '10', '15', '20', '30', '60'],

@@ -5,7 +5,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { compositionWarnings } from '../src/shared/composition/lints';
 import {
-  addStopper, betweenOf, callFormOf, contrastRatio, dialControlWarnings, fromThermostat, newClimateSource, newDialControl, newThermostat, removeStopper, restart,
+  addStopper, authoredThermostat, betweenOf, callFormOf, contrastRatio, dialControlWarnings, fromThermostat, newClimateSource, newDialControl, newThermostat, removeStopper, restart,
   rebindThermostat, recallThermostat, rememberThermostat, sourceUsedElsewhere, thermostatFor, stopperInks, stoppersOf, thermostatView, withBetween, withCallForm, withThermostatView, type DialNodeShape,
 } from '../src/shared/composition/dial-control-edit';
 
@@ -139,6 +139,27 @@ describe('the Thermostat view', () => {
     expect(range.props.range).toEqual({ min: 45, max: 95, step: 0.5 });
     expect(range.props.size).toBe('modal');
     expect(compile(range, [source])).toContain('sh.dial-control@1');
+  });
+  it('preserves the complete spoken name when converting a maximum-length title', () => {
+    const title = 'A'.repeat(240);
+    const authored = authoredThermostat({ ...thermostat, title } as never) as J;
+    expect(compile(authored, [source])).toContain('sh.dial-caption-context@1');
+    expect(authored.a11y.label.value.args.title.value).toBe(title);
+  });
+  it('only the converted neutral branches opt into system secondary ink', () => {
+    const authored = authoredThermostat(thermostat as never) as J;
+    const [single, high] = authored.props.stoppers as J[];
+    const system = { type: 'system-ink', role: 'secondary' };
+    expect(single.ink.otherwise).toEqual(system);
+    expect(authored.props.reading.ink.otherwise).toEqual(system);
+    expect(single.trailInk.otherwise).toEqual({ type: 'rgba', red: 205, green: 84, blue: 1, alpha: 0 });
+    expect(single.ink.cases.map((entry: J) => entry.then)).toEqual([
+      { type: 'solid-rgb', red: 205, green: 84, blue: 1 },
+      { type: 'solid-rgb', red: 205, green: 84, blue: 1 },
+      { type: 'solid-rgb', red: 44, green: 142, blue: 152 },
+    ]);
+    expect(high.ink).toEqual({ type: 'solid-rgb', red: 44, green: 142, blue: 152 });
+    expect(compile(authored, [source])).toContain('sh.dial-system-ink@1');
   });
 });
 

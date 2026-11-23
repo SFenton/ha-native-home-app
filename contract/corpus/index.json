@@ -2346,6 +2346,11 @@
       "note": "Bed sheet (research 5.1): three tabs of bedroom controls over a bed source and a wake-light source, seven alarm-day pages and a tab state; 11 parameters and 22 bindings."
     },
     {
+      "file": "accept/component-bed-scope-context.json",
+      "outcome": "accept",
+      "note": "A bed target keeps literal scope compatibility while one opted-in component authors the signed-bed, phase and target snapshot plus Tonight, All Nights and Cancel consequences."
+    },
+    {
       "file": "accept/parts-options-from-attribute.json",
       "outcome": "accept",
       "note": "A choice whose options are the items of a select entity's `options` attribute, drawn in title case, with two authored options as the fallback."
@@ -12063,192 +12068,90 @@
       }
     },
     {
-      "file": "reject/pending-dialctl-one-stopper.json",
-      "outcome": "reject",
-      "note": "One stopper, one call: the smallest dial control. The call reads the stopper as `control` with its id.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-one-stopper.json",
+      "outcome": "accept",
+      "note": "One stopper, one call: the smallest dial control. The call reads the stopper as `control` with its id."
     },
     {
-      "file": "reject/pending-dialctl-range-one-call.json",
-      "outcome": "reject",
-      "note": "A heat and cool range: two stoppers that stop at each other, and one call that reads each by its id.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-range-one-call.json",
+      "outcome": "accept",
+      "note": "A heat and cool range: two stoppers that stop at each other, and one call that reads each by its id."
     },
     {
-      "file": "reject/pending-dialctl-per-stopper-calls.json",
-      "outcome": "reject",
-      "note": "Two free stoppers, one call each: inside a stopper's own call a bare `control` is its value.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-per-stopper-calls.json",
+      "outcome": "accept",
+      "note": "Two free stoppers, one call each: inside a stopper's own call a bare `control` is its value."
     },
     {
-      "file": "reject/pending-dialctl-gap-number.json",
-      "outcome": "reject",
-      "note": "Two stoppers that stay at least 2 apart.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-gap-number.json",
+      "outcome": "accept",
+      "note": "Two stoppers that stay at least 2 apart."
     },
     {
-      "file": "reject/pending-dialctl-gap-read.json",
-      "outcome": "reject",
-      "note": "The least difference comes from an entity: a number read from its state.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-gap-read.json",
+      "outcome": "accept",
+      "note": "The least difference comes from an entity: a number read from its state."
     },
     {
-      "file": "reject/pending-dialctl-limit-number.json",
-      "outcome": "reject",
-      "note": "A stopper with a lowest and a highest, as numbers.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-limit-number.json",
+      "outcome": "accept",
+      "note": "A stopper with a lowest and a highest, as numbers."
     },
     {
-      "file": "reject/pending-dialctl-limit-read.json",
-      "outcome": "reject",
-      "note": "A highest that another entity holds.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-limit-read.json",
+      "outcome": "accept",
+      "note": "A highest that another entity holds."
     },
     {
-      "file": "reject/pending-dialctl-value-read.json",
-      "outcome": "reject",
-      "note": "A stopper that follows an entity: its value is a number read from its state.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-value-read.json",
+      "outcome": "accept",
+      "note": "A stopper that follows an entity: its value is a number read from its state."
     },
     {
-      "file": "reject/pending-dialctl-ruled-ink.json",
-      "outcome": "reject",
-      "note": "A rim that follows a rule: orange while a read is above 75, else teal. The rules id and the conditions id are declared too.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-ruled-ink.json",
+      "outcome": "accept",
+      "note": "A rim that follows a rule: orange while a read is above 75, else the secondary system ink. The rule and dial system ink ids are declared too."
     },
     {
-      "file": "reject/pending-dialctl-bands-and-ticks.json",
-      "outcome": "reject",
-      "note": "A coloured stretch of the range and dots every 5.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-bands-and-ticks.json",
+      "outcome": "accept",
+      "note": "A coloured stretch of the range and dots every 5."
     },
     {
-      "file": "reject/pending-dialctl-dimmed-and-enabled.json",
-      "outcome": "reject",
-      "note": "Dimmed while a read is below 60, and enabled by a rule.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-dimmed-and-enabled.json",
+      "outcome": "accept",
+      "note": "Dimmed while a read is below 60, and enabled by a rule."
     },
     {
-      "file": "reject/pending-dialctl-range-2000-steps.json",
-      "outcome": "reject",
-      "note": "A range of exactly 2,000 steps is allowed: 0 to 580 by 0.29 (580 / 0.29 is 2000.0000000000002 in floating point).",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-range-2000-steps.json",
+      "outcome": "accept",
+      "note": "A range of exactly 2,000 steps is allowed: 0 to 580 by 0.29 (580 / 0.29 is 2000.0000000000002 in floating point)."
     },
     {
-      "file": "reject/pending-dialctl-sizes-and-mirrors.json",
-      "outcome": "reject",
-      "note": "The compact size, flipped in a right-to-left layout.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-sizes-and-mirrors.json",
+      "outcome": "accept",
+      "note": "The compact size, flipped in a right-to-left layout."
     },
     {
-      "file": "reject/pending-dialctl-center-text-bound.json",
-      "outcome": "reject",
-      "note": "The top line and the caption are authored text; the spoken name and value come from an entity.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-center-text-bound.json",
+      "outcome": "accept",
+      "note": "The top line and the caption are authored text; the spoken name and value come from an entity."
     },
     {
-      "file": "reject/pending-dialctl-spoken-value.json",
-      "outcome": "reject",
-      "note": "A stopper says its value in words: `{value}` is the number.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-spoken-value.json",
+      "outcome": "accept",
+      "note": "A stopper says its value in words: `{value}` is the number."
     },
     {
-      "file": "reject/pending-dialctl-in-a-grid.json",
-      "outcome": "reject",
-      "note": "A dial control takes a width in a grid like any node.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-in-a-grid.json",
+      "outcome": "accept",
+      "note": "A dial control takes a width in a grid like any node."
     },
     {
       "file": "reject/dialctl-call-form-mixed.json",
       "outcome": "reject",
       "note": "One call for the dial or one per stopper, never both: a stopper that has its own call beside the dial's refuses.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/action"
       }
@@ -12258,12 +12161,6 @@
       "outcome": "reject",
       "note": "A dial control sends something: no call at all is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/action"
       }
@@ -12273,12 +12170,6 @@
       "outcome": "reject",
       "note": "Calls per stopper cover every stopper: the second has none.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/stoppers/1/action"
       }
@@ -12288,12 +12179,6 @@
       "outcome": "reject",
       "note": "A call that never reads the value changes nothing.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/action"
       }
@@ -12303,12 +12188,6 @@
       "outcome": "reject",
       "note": "A stopper's own call reads its value too.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/action"
       }
@@ -12318,12 +12197,6 @@
       "outcome": "reject",
       "note": "In the dial's one call every `control` names its stopper: a bare one is ambiguous.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/action/data/fields/target_temp_high"
       }
@@ -12333,12 +12206,6 @@
       "outcome": "reject",
       "note": "The stopper a `control` names is one of the dial's.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/action/data/fields/target_temp_high/stopper"
       }
@@ -12348,12 +12215,6 @@
       "outcome": "reject",
       "note": "A stopper's own call reads a bare `control`; naming a stopper there is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/action/data/fields/target_temp_low/stopper"
       }
@@ -12363,12 +12224,6 @@
       "outcome": "reject",
       "note": "A `control` names a stopper only inside a dial control: a bound slider's call that does is refused at the `stopper` field.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/action/data/fields/percentage/stopper"
       }
@@ -12378,12 +12233,6 @@
       "outcome": "reject",
       "note": "A stopper's value is read from Home Assistant, not from the control itself.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/value"
       }
@@ -12393,12 +12242,6 @@
       "outcome": "reject",
       "note": "A dial control has one stopper at least.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/stoppers"
       }
@@ -12408,12 +12251,6 @@
       "outcome": "reject",
       "note": "And two at most.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/stoppers"
       }
@@ -12423,12 +12260,6 @@
       "outcome": "reject",
       "note": "A stopper's id is its own.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/stoppers/1/id"
       }
@@ -12438,12 +12269,6 @@
       "outcome": "reject",
       "note": "`reading` names the reading in the middle: it is not a stopper's id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/id"
       }
@@ -12453,12 +12278,6 @@
       "outcome": "reject",
       "note": "A stopper says where its value comes from.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/value"
       }
@@ -12468,12 +12287,6 @@
       "outcome": "reject",
       "note": "A stopper's value is a number.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/value"
       }
@@ -12483,12 +12296,6 @@
       "outcome": "reject",
       "note": "A stopper has a name for VoiceOver.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/label"
       }
@@ -12498,12 +12305,6 @@
       "outcome": "reject",
       "note": "A stopper says its rim's colour.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/ink"
       }
@@ -12513,12 +12314,6 @@
       "outcome": "reject",
       "note": "A trail colour with no trail has nothing to colour.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/trailInk"
       }
@@ -12528,12 +12323,6 @@
       "outcome": "reject",
       "note": "The trails are none, from the start and to the end.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/trail"
       }
@@ -12543,12 +12332,6 @@
       "outcome": "reject",
       "note": "A stopper's spoken value holds `{value}` and no other token.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/spokenValue"
       }
@@ -12558,12 +12341,6 @@
       "outcome": "reject",
       "note": "The failure line closes its token.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/failureText"
       }
@@ -12573,12 +12350,6 @@
       "outcome": "reject",
       "note": "A limit says a side.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/limit"
       }
@@ -12588,12 +12359,6 @@
       "outcome": "reject",
       "note": "A literal lowest is below the highest.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/limit/max"
       }
@@ -12603,12 +12368,6 @@
       "outcome": "reject",
       "note": "A limit is a number.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/stoppers/0/limit/max"
       }
@@ -12618,12 +12377,6 @@
       "outcome": "reject",
       "note": "Two stoppers say the rule between them.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/between"
       }
@@ -12633,12 +12386,6 @@
       "outcome": "reject",
       "note": "One stopper has nothing between.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/between"
       }
@@ -12648,12 +12395,6 @@
       "outcome": "reject",
       "note": "The rules are free and stop: pushing the other along is not one.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/between/rule"
       }
@@ -12663,12 +12404,6 @@
       "outcome": "reject",
       "note": "A gap is for stoppers that stop at each other.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/between/gap"
       }
@@ -12678,12 +12413,6 @@
       "outcome": "reject",
       "note": "A gap is 0 or more.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/between/gap"
       }
@@ -12693,12 +12422,6 @@
       "outcome": "reject",
       "note": "A literal gap is under the range: 20 on a range of 20 leaves no room.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/between/gap"
       }
@@ -12708,12 +12431,6 @@
       "outcome": "reject",
       "note": "A gap is a number.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/between/gap"
       }
@@ -12723,12 +12440,6 @@
       "outcome": "reject",
       "note": "A range goes up.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/range/max"
       }
@@ -12738,12 +12449,6 @@
       "outcome": "reject",
       "note": "At most 2,000 steps: 0 to 100 by 0.04 is 2,500.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/range/step"
       }
@@ -12753,12 +12458,6 @@
       "outcome": "reject",
       "note": "The limit is exact, not rounded: 0 to 100.02 by 0.05 is 2,000.4 steps and is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/range/step"
       }
@@ -12768,12 +12467,6 @@
       "outcome": "reject",
       "note": "A step is at least 0.01.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/range/step"
       }
@@ -12783,12 +12476,6 @@
       "outcome": "reject",
       "note": "A range says its step.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/range/step"
       }
@@ -12798,12 +12485,6 @@
       "outcome": "reject",
       "note": "The ring is fixed: 270 degrees from 135. It has no sweep to author.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/sweep"
       }
@@ -12813,12 +12494,6 @@
       "outcome": "reject",
       "note": "The sizes are page, modal and compact.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/size"
       }
@@ -12828,12 +12503,6 @@
       "outcome": "reject",
       "note": "A ring draws at most 60 dots: 0 to 60 by 1 is 61.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/ticks/every"
       }
@@ -12843,12 +12512,6 @@
       "outcome": "reject",
       "note": "A tick has a distance.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/ticks/every"
       }
@@ -12858,12 +12521,6 @@
       "outcome": "reject",
       "note": "At most four bands.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/bands"
       }
@@ -12873,12 +12530,6 @@
       "outcome": "reject",
       "note": "A band runs forward.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/bands/0/to"
       }
@@ -12888,12 +12539,6 @@
       "outcome": "reject",
       "note": "A band lies in the range.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/bands/0/to"
       }
@@ -12903,12 +12548,6 @@
       "outcome": "reject",
       "note": "The middle says what it shows.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/center"
       }
@@ -12918,12 +12557,6 @@
       "outcome": "reject",
       "note": "The large value shows the reading or one of the dial's stoppers.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/center/value/shows"
       }
@@ -12933,12 +12566,6 @@
       "outcome": "reject",
       "note": "The reading is shown only when there is one.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/center/value/shows"
       }
@@ -12948,12 +12575,6 @@
       "outcome": "reject",
       "note": "The value has at most two decimals.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/center/value/fractionDigits"
       }
@@ -12963,12 +12584,6 @@
       "outcome": "reject",
       "note": "A dial control says its unavailable words.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/unavailableText"
       }
@@ -12978,12 +12593,6 @@
       "outcome": "reject",
       "note": "The readout is one element: it has a name.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/a11y"
       }
@@ -12993,12 +12602,6 @@
       "outcome": "reject",
       "note": "A dial control has its own fields only.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/glow"
       }
@@ -13008,12 +12611,6 @@
       "outcome": "reject",
       "note": "A dial control holds no nodes.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/children"
       }
@@ -13023,12 +12620,6 @@
       "outcome": "reject",
       "note": "Flipping is a yes or no.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/mirrors"
       }
@@ -13038,12 +12629,6 @@
       "outcome": "reject",
       "note": "The reading says its colour.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/reading/ink"
       }
@@ -13053,12 +12638,6 @@
       "outcome": "reject",
       "note": "A condition is a known kind.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-control@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/dimmedWhen/type"
       }
@@ -14875,27 +14454,15 @@
       "note": "A power action tile with the neutral family: its glyph and state line draw the primary ink when off."
     },
     {
-      "file": "reject/pending-surface-ground-weather-atmosphere.json",
-      "outcome": "reject",
-      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true
+      "file": "accept/surface-ground-weather-atmosphere.json",
+      "outcome": "accept",
+      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability."
     },
     {
       "file": "reject/surface-ground-weather-appearance.json",
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14905,12 +14472,6 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14920,12 +14481,6 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14935,12 +14490,6 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses a missing source binding.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/modals/0/layout/ground/sourceId"
       }
@@ -14950,12 +14499,6 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses a wrong-model source binding.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/modals/0/layout/ground/sourceId"
       }
@@ -14965,12 +14508,6 @@
       "outcome": "reject",
       "note": "An ordinary page cannot author a Weather scene as its ground.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/0/layout/ground"
       }
@@ -14980,15 +14517,266 @@
       "outcome": "reject",
       "note": "A sheet level cannot author a Weather scene as its ground.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/levels/0/layout/ground"
       }
+    },
+    {
+      "file": "accept/pinned-create-actions-only.json",
+      "outcome": "accept",
+      "note": "A pinned bar with only create actions needs no Search provider."
+    },
+    {
+      "file": "accept/dialctl-caption-context.json",
+      "outcome": "accept",
+      "note": "A typed dial describes its current reading and presented setpoints with a decorative SF Symbol."
+    },
+    {
+      "file": "accept/dialctl-caption-single.json",
+      "outcome": "accept",
+      "note": "An ordinary one-stopper dial can display a formatted caption without a symbol or a spoken context."
+    },
+    {
+      "file": "reject/dialctl-caption-token.json",
+      "outcome": "reject",
+      "note": "Spoken context templates can interpolate only the displayed value.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/center/caption/context/setpoints"
+      }
+    },
+    {
+      "file": "reject/dialctl-caption-spoken-conflict.json",
+      "outcome": "reject",
+      "note": "Spoken context already supplies the readout value; a second authored readout value is ambiguous.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/a11y/value"
+      }
+    },
+    {
+      "file": "accept/dialctl-typed-temperature.json",
+      "outcome": "accept",
+      "note": "One authored face reads the current climate setpoints and sends only through the typed provider."
+    },
+    {
+      "file": "reject/dialctl-temperature-mixed-action.json",
+      "outcome": "reject",
+      "note": "A typed temperature command cannot be mixed with a raw node action.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/action"
+      }
+    },
+    {
+      "file": "reject/dialctl-temperature-stopper-action.json",
+      "outcome": "reject",
+      "note": "A typed temperature command cannot be mixed with a raw stopper action.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/stoppers/0/action"
+      }
+    },
+    {
+      "file": "reject/dialctl-temperature-reversed.json",
+      "outcome": "reject",
+      "note": "A typed pair expects the low value first and its high value second.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/stoppers/0/value"
+      }
+    },
+    {
+      "file": "reject/dialctl-temperature-free-range.json",
+      "outcome": "reject",
+      "note": "An authored temperature range cannot allow a stopper to cross its sibling.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/between/rule"
+      }
+    },
+    {
+      "file": "reject/dialctl-temperature-not-thermostat.json",
+      "outcome": "reject",
+      "note": "A climate source backed by a switch cannot dispatch temperature commands.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/center/top/from/path"
+      }
+    },
+    {
+      "file": "accept/form-presentation-all.json",
+      "outcome": "accept",
+      "note": "A generic form authors initial focus, section copy, subtitle and normal Return save together."
+    },
+    {
+      "file": "reject/form-presentation-empty.json",
+      "outcome": "reject",
+      "note": "A form presentation states at least one setting.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/presentation"
+      }
+    },
+    {
+      "file": "reject/form-presentation-focus-missing.json",
+      "outcome": "reject",
+      "note": "Initial focus names an authored form field.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/presentation/initialFocus"
+      }
+    },
+    {
+      "file": "reject/form-presentation-focus-non-text.json",
+      "outcome": "reject",
+      "note": "Initial focus names an authored text field, not another control.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/presentation/initialFocus"
+      }
+    },
+    {
+      "file": "reject/form-presentation-submit-without-focus.json",
+      "outcome": "reject",
+      "note": "Save on Return requires an initial focus field.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/presentation/submitOnReturn"
+      }
+    },
+    {
+      "file": "reject/form-presentation-submit-selection-only.json",
+      "outcome": "reject",
+      "note": "Save on Return requires normal saving, not a selection-only form.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/presentation/submitOnReturn"
+      }
+    },
+    {
+      "file": "reject/form-presentation-footer-byte-limit.json",
+      "outcome": "reject",
+      "note": "A presentation footer is at most 500 UTF-8 bytes.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/presentation/sectionFooter"
+      }
+    },
+    {
+      "file": "reject/form-presentation-blank-title.json",
+      "outcome": "reject",
+      "note": "Presentation titles use the existing nonblank title schema.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/presentation/sectionHeader"
+      }
+    },
+    {
+      "file": "reject/form-presentation-unknown-setting.json",
+      "outcome": "reject",
+      "note": "Form presentation is a strict object.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/presentation/headerStyle"
+      }
+    },
+    {
+      "file": "accept/weather-mode-scope-presentation.json",
+      "outcome": "accept",
+      "note": "A modal opts into one Weather mode selection per source for each sheet presentation."
+    },
+    {
+      "file": "reject/weather-mode-scope-other-value.json",
+      "outcome": "reject",
+      "note": "The presentation scope accepts only the literal presentation.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/modals/0/presentation/weatherModeScope"
+      }
+    },
+    {
+      "file": "reject/weather-mode-scope-on-page.json",
+      "outcome": "reject",
+      "note": "Weather mode scope belongs to a modal presentation, never a page.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/weatherModeScope"
+      }
+    },
+    {
+      "file": "accept/collection-list-appearance-inset-grouped.json",
+      "outcome": "accept",
+      "note": "A todo collection opts into the system inset-grouped list appearance; the capability and exact field decode."
+    },
+    {
+      "file": "reject/collection-list-appearance-unknown-value.json",
+      "outcome": "reject",
+      "note": "List appearance is a closed optional choice; plain is the omitted default, not an authored value.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/listAppearance"
+      }
+    },
+    {
+      "file": "reject/collection-list-appearance-on-grid.json",
+      "outcome": "reject",
+      "note": "Inset-grouped list geometry belongs only to scrolling todo and inventory collections, not a recipe grid.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/listAppearance"
+      }
+    },
+    {
+      "file": "reject/collection-list-appearance-capability-missing.json",
+      "outcome": "reject",
+      "note": "An authored list appearance requires its explicit compatibility capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/sheet-subtitle-read.json",
+      "outcome": "accept",
+      "note": "A modal root reads its live room-device stateText into the system navigation subtitle."
+    },
+    {
+      "file": "reject/sheet-subtitle-capability-missing.json",
+      "outcome": "reject",
+      "note": "An authored sheet subtitle must declare sh.sheet-subtitle@1 in the publication manifest.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/sheet-subtitle-invalid-reference.json",
+      "outcome": "reject",
+      "note": "A sheet subtitle read names an existing source.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/presentation/subtitle/from/sourceId"
+      }
+    },
+    {
+      "file": "reject/sheet-subtitle-invalid-type.json",
+      "outcome": "reject",
+      "note": "A sheet subtitle read resolves as string text, never another value type.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/modals/0/presentation/subtitle/as"
+      }
+    },
+    {
+      "file": "accept/sheet-subtitle-removed.json",
+      "outcome": "accept",
+      "note": "Removing the optional root subtitle restores an envelope that needs no sheet-subtitle capability."
+    },
+    {
+      "file": "accept/room-device-presentation.json",
+      "outcome": "accept",
+      "note": "A Power capsule and a target section heading use one typed humidifier source and declare the shared presentation capability."
     }
   ]
 }

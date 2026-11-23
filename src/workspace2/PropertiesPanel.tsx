@@ -124,7 +124,13 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   // A dial control draws its own groups (stoppers, between, when released...); a thermostat dial draws its range, and the model owns the rest.
   const dialRel = (at: EditorPath) => at.slice(path.length).join('.');
   const isDialControl = nodeType === 'dial-control', isThermostat = isThermostatDial(node as never);
-  const dialDrawn = (at: EditorPath) => (isDialControl && /^(props|action|enabledWhen)(\.|$)/.test(dialRel(at))) || (isThermostat && /^props\.(dial|kind)(\.|$)/.test(dialRel(at)));
+  const contextualDial = isDialControl && valueAt(document, [...path, 'props', 'center', 'caption', 'context']) !== undefined;
+  const dialDrawn = (at: EditorPath) => {
+    const rel = dialRel(at);
+    return (isDialControl && /^(props|action|enabledWhen)(\.|$)/.test(rel))
+      || (contextualDial && /^a11y\.value(\.|$)/.test(rel))
+      || (isThermostat && /^props\.(dial|kind)(\.|$)/.test(rel));
+  };
   const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
     || (placePath !== undefined && at.length > path.length && at[path.length] === 'layout');
   // A row of a template that is set per place carries its line, and an entity or state row that is not carries "Set Per Place" (Edit); in Use the line is a caption.
