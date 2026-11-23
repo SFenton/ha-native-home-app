@@ -197,9 +197,9 @@ describe('authored sheet navigation subtitle', () => {
     view.rerender(preview(off, detail));
     expect(subtitle()).toBeUndefined();
     expect(view.container.querySelector('.sh-sheet')).toBe(sheet);
-    fireEvent.click(view.getByRole('heading', { name: 'Detail', exact: true }));
+    fireEvent.click(view.getByRole('heading', { name: /^Detail$/ }));
     expect(select).toHaveBeenLastCalledWith(`level:${detail.id}`);
-    fireEvent.click(view.getByRole('button', { name: 'Back', exact: true }));
+    fireEvent.click(view.getByRole('button', { name: /^Back$/ }));
     expect(showSurface).toHaveBeenLastCalledWith(root);
     expect(subtitle()).toBe('Off');
     view.rerender(preview(off));

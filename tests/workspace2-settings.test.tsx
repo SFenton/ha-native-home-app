@@ -12,6 +12,7 @@ import { suggestPath } from '../src/workspace2/navigation/Links';
 import { RowsProvider } from '../src/workspace2/rows';
 import type { Workspace2 } from '../src/workspace2/useWorkspace2';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
+import { documentWithLevels } from './support/levels-document';
 
 afterEach(cleanup);
 // The Advanced fold stays open per node type for the session: each case starts closed.
@@ -19,12 +20,13 @@ beforeEach(resetAdvancedFold);
 const base = homeDomains.document as unknown as CompositionDocument;
 
 /** Renders the settings of one surface against a document the test can read back. */
-function Harness({ kind, id, seen, initial = base }: { kind: 'page' | 'modal'; id: string; seen: (document: CompositionDocument) => void; initial?: CompositionDocument }) {
+function Harness({ kind, id, seen, initial = base }: { kind: 'page' | 'modal' | 'level'; id: string; seen: (document: CompositionDocument) => void; initial?: CompositionDocument }) {
   const [document, setDocument] = useState(initial);
-  const at = (kind === 'page' ? document.pages : document.modals).findIndex(item => item.id === id);
+  const collection = kind === 'page' ? 'pages' : kind === 'level' ? 'levels' : 'modals';
+  const at = (document[collection] ?? []).findIndex(item => item.id === id);
   const ws = { studio: { setError: vi.fn() } } as unknown as Workspace2;
   return <RowsProvider value={{ document, onChange: next => { seen(next); setDocument(next); }, onError: vi.fn() }}>
-    <PushStack rootTitle="Settings" root={<SurfaceSettings ws={ws} kind={kind} path={[kind === 'page' ? 'pages' : 'modals', at]} onGo={vi.fn()}/>}/>
+    <PushStack rootTitle="Settings" root={<SurfaceSettings ws={ws} kind={kind} path={[collection, at]} onGo={vi.fn()}/>}/>
   </RowsProvider>;
 }
 
@@ -64,6 +66,16 @@ describe('Page settings', () => {
 });
 
 describe('Sheet settings', () => {
+  it('keeps root navigation subtitle and presentation options out of level settings', () => {
+    const initial = documentWithLevels() as CompositionDocument;
+    const modal = initial.modals.find(item => item.id === 'demo_sheet')!;
+    modal.presentation.subtitle = { type: 'literal', value: 'Root status' };
+    render(<Harness kind="level" id="demo_level_a" initial={initial} seen={vi.fn()}/>);
+    expect(screen.getByRole('button', { name: 'Same as sheet' })).toBeTruthy();
+    expect(screen.queryByText(/Navigation Subtitle|Reset forecast mode on each open|Open beside the list/)).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Ground' })).toBeNull();
+  });
+
   it('authors a root navigation subtitle with the system support and root-only notice, then removes its capability', () => {
     let last = base;
     render(<Harness kind="modal" id="hc-weather-sheet" seen={next => { last = next; }}/>);
