@@ -60,12 +60,16 @@ test('the entity field names the light, searches by name, and rebinds the tile t
 });
 
 test('a tile that reads a model lists its models in a Models group, without an entity list', async ({ page }) => {
+  await stubHouse(page);
   await openWorkspace(page);
   const panel = await selectTile(page, 'Lights');
-  await panel.locator('[data-field-path$="sourceId"]').first().getByRole('button', { name: 'Entity' }).click();
+  await panel.getByRole('button', { name: 'Status Source', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search entities' })).toHaveCount(0);
   await expect(page.locator('[data-entity]')).toHaveCount(0);
-  expect(await page.locator('[role=option][data-choice]').count()).toBeGreaterThan(1);
+  const models = page.getByRole('listbox', { name: 'Models' });
+  await expect(models.getByRole('option', { selected: true })).toContainText('hc-status-lights');
+  await expect(models.getByRole('option', { selected: false }).first()).toBeVisible();
 });
 
 /** A house with lights, switches and input booleans, so the picker could offer a wrong kind. */
