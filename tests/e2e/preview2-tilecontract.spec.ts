@@ -287,14 +287,15 @@ test('item 7: a tap that turns a light off moves its tile to Lights Off, with a 
         return original.call(this, keyframes, options);
       };
     });
-    await tile(page, 'tc-g-lamp').scrollIntoViewIfNeeded();
-    await tile(page, 'tc-g-lamp').getByRole('button', { name: 'Power Study Lights' }).click();
+    const lamp = tile(page, 'tc-g-lamp');
+    await lamp.scrollIntoViewIfNeeded();
+    await lamp.getByRole('button', { name: 'Turn Off Study Lights', exact: true }).click();
     await expect.poll(() => order(page, 'tc-groups-grid')).toEqual(['head:group-on', 'tc-g-plain', 'tc-g-switch', 'head:group-off', 'tc-g-dark', 'tc-g-lamp', 'tc-g-dead', 'tc-g-dark2']);
     const calls = await page.evaluate(() => (window as unknown as { __animations: string[] }).__animations);
     if (reduce) { expect(calls).toContain('tc-g-lamp:fade'); expect(calls.filter(call => call.endsWith(':slide'))).toEqual([]); }
     else { expect(calls).toContain('tc-g-lamp:slide'); expect(calls.filter(call => call.endsWith(':fade'))).toEqual([]); }
-    // The call was sent once.
-    await expect(log(page)).toHaveCount(1);
+    await expect(lamp.getByRole('button', { name: 'Turn On Study Lights', exact: true })).toBeVisible();
+    await expect(log(page)).toHaveText(['Lamp: turn off']);
   }
 });
 test('item 7: a grid in edit mode groups too, and keeps its add slot', async ({ page }) => {
