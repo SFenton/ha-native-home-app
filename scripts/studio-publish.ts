@@ -20,7 +20,7 @@
  * holds `record.json` and `prior.json` (the draft before the change, mode 600).
  *
  * Order: `check` (read only) -> `apply` (record, then `PUT draft` with `expectedRevision`) -> `publish` (re-read, `POST ha/publish` with
- * `expectedRevision`, confirm). States `recorded -> applied -> published -> rolled_back`; an unconfirmed `publish` is not retried.
+ * `expectedRevision`, confirm). States `recorded -> applied -> published -> rolling_back -> rolled_back`; an unconfirmed `publish` is not retried.
  *
  * Refusals: the draft must equal what the app serves (`open-check` first, then `draftIsLive`) so the owner's unpublished edits are never
  * shipped; the draft must be at the revision and document the change was built against; the diff must lie inside `scope`; the evidence must
@@ -87,7 +87,7 @@ type Difference = [pointer: string, before: unknown, after: unknown];
 /** `record.json`: what was done and what is needed to undo it. Revisions and hashes only. */
 export interface PublishRecord {
   change: string;
-  state: 'recorded' | 'applied' | 'published' | 'rolled_back' | 'rollback_failed' | 'refused' | 'resolved' | 'owner_action';
+  state: 'recorded' | 'applied' | 'published' | 'rolling_back' | 'rolled_back' | 'rollback_failed' | 'refused' | 'resolved' | 'owner_action';
   base: string | null;
   priorRevision: number;
   liveBefore: { revision: number | null; envelopeSha256: string | null; contentSha256?: string };
@@ -114,6 +114,10 @@ export interface PublishRecord {
 
 const unconfirmedPublish = (record: PublishRecord) =>
   record.publishAttempted === true && (record.publishedRevision === undefined || !record.publishedEnvelopeSha256);
+
+const isRollingBack = (record: PublishRecord) => record.state === 'rolling_back' ||
+  ((record.state === 'published' || record.state === 'applied') &&
+    (record.liveRolledBack === true || record.draftRolledBack === true || record.rollbackPending !== undefined));
 
 const revisionSchema = z.number().int();
 const changeSchema = z.object({
@@ -527,7 +531,7 @@ class Publisher {
       openCheck: openCheck.action, historyRevisions: (publication.history ?? []).map(entry => entry.revision),
       lastChange: await this.lastLogged(),
       openChanges: all.flatMap(({ id, record }) => !record ? [{ change: id, state: 'unreadable' }]
-        : record.state === 'published' && record.rollbackPending ? [{ change: record.change ?? id, state: 'rollback_pending' }]
+        : isRollingBack(record) ? [{ change: record.change ?? id, state: 'rolling_back' }]
         : ['recorded', 'applied', 'rollback_failed'].includes(record.state) || (record.state === 'refused' && record.draftWritten) ? [{ change: record.change ?? id, state: record.state }] : []),
       ownerAction: all.flatMap(({ id, record }) => record?.state === 'owner_action' ? [{ change: record.change ?? id, state: 'owner_action' }] : []),
     };
@@ -585,6 +589,8 @@ class Publisher {
       throw new Refusal('rollback_unconfirmed', 'an earlier recovery write has an unknown outcome; reconcile with the owner');
     if (existing && unconfirmedPublish(existing))
       throw new Refusal('publish_unconfirmed', 'an earlier publish has an unknown outcome; do not retry, reconcile with the owner');
+    if (existing && isRollingBack(existing))
+      throw new Refusal('rollback_in_progress', 'finish the earlier rollback or reconcile with the owner before applying');
     if (existing && (state === 'applied' || state === 'published')) {
       this.say(`already ${state}: ${existing.change}`);
       return options.publish && state === 'applied' ? this.publish(directory, base, reason, options.json ?? false) : 0;
@@ -640,9 +646,12 @@ class Publisher {
     const record = await this.loadRecord(directory);
     if (record?.rollbackPending)
       throw new Refusal('rollback_unconfirmed', 'an earlier recovery write has an unknown outcome; reconcile with the owner');
+    if (record && unconfirmedPublish(record))
+      throw new Refusal('publish_unconfirmed', 'an earlier publish has an unknown outcome; do not retry, reconcile with the owner');
+    if (record && isRollingBack(record))
+      throw new Refusal('rollback_in_progress', 'finish the earlier rollback or reconcile with the owner before publishing');
     if (!record || (record.state !== 'applied' && record.state !== 'published')) throw new Refusal('not_applied', 'nothing applied for this change; run apply first');
     if (record.state === 'published') { this.say(`already published: ${record.change}`); return 0; }
-    if (unconfirmedPublish(record)) throw new Refusal('publish_unconfirmed', 'an earlier publish has an unknown outcome; do not retry, reconcile with the owner');
     if (!record.writtenDraftSha256) throw new Refusal('draft_unconfirmed', 'the saved draft has no acknowledged write; not publishing');
     const change = await this.loadChange(directory);
     this.scopeCheck(change);
@@ -730,7 +739,7 @@ class Publisher {
    */
   async rollback(directory: string, base: string | undefined, reason: string, options: { liveOnly?: boolean; draftOnly?: boolean; json?: boolean }): Promise<number> {
     const record = await this.loadRecord(directory);
-    if (!record || !['recorded', 'applied', 'published', 'refused', 'rolled_back', 'rollback_failed'].includes(record.state)) throw new Refusal('not_applied', 'nothing to roll back for this change');
+    if (!record || !['recorded', 'applied', 'published', 'rolling_back', 'refused', 'rolled_back', 'rollback_failed'].includes(record.state)) throw new Refusal('not_applied', 'nothing to roll back for this change');
     const change = await this.loadChange(directory);
     const prior = await this.readJson(join(directory, 'prior.json'), 'prior.json') as { document: unknown };
     this.connect(change, base);
@@ -743,6 +752,8 @@ class Publisher {
     try {
       if (record.rollbackPending)
         throw new Refusal('rollback_unconfirmed', 'an earlier recovery write has an unknown outcome; reconcile with the owner');
+      if ((wantLive || wantDraft) && record.state !== 'rolling_back')
+        await this.finish(directory, record, 'rolling_back');
       if (wantLive) fallback = !(await this.rollbackLive(directory, record, outcome));
       if (wantDraft || fallback) await this.rollbackDraft(directory, record, change.studio.publisherId, prior, outcome, fallback);
     } catch (error) {

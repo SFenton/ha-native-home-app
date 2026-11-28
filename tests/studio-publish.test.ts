@@ -430,6 +430,39 @@ describe('studio-publish: rollback', () => {
     expect((await lab.record()).state).toBe('rolled_back');
   });
 
+  it('resumes an interruption after history rollback without losing the outstanding draft restore', async () => {
+    const lab = await setup();
+    await published(lab);
+    let checkpoint: PublishRecord | undefined;
+    lab.setIntercept(async (url, init, real) => {
+      if (url.pathname === '/native/api/draft' && init.method === 'GET') {
+        checkpoint = await lab.record();
+        return json(503);
+      }
+      return real();
+    });
+    expect((await tool(lab, 'rollback')).code).toBe(1);
+    lab.setIntercept(undefined);
+    if (!checkpoint) throw new Error('rollback did not reach the draft checkpoint');
+    expect(checkpoint.state).toBe('rolling_back');
+    expect(checkpoint.liveRolledBack).toBe(true);
+    expect(checkpoint.rollbackPending).toBeUndefined();
+    expect((await lab.draft()).document).toEqual(lab.candidate());
+    // Resume using the exact on-disk record from before the command could report the interruption.
+    await writeFile(path.join(lab.dir, 'record.json'), JSON.stringify(checkpoint));
+    expect(JSON.parse((await lab.cli('status', '--json')).output).openChanges).toEqual([{ change: 'c1', state: 'rolling_back' }]);
+    for (const [command, ...args] of [['publish'], ['apply', '--publish']]) {
+      const result = await tool(lab, command, ...args);
+      expect(result.code, result.output).toBe(1);
+      expect(result.output).toContain('rollback_in_progress');
+    }
+    expect((await tool(lab, 'rollback')).code).toBe(0);
+    expect((await lab.draft()).document).toEqual(lab.baseDocument);
+    expect(lab.count('POST', '/native/api/ha/rollback')).toBe(1);
+    expect(lab.count('POST', '/native/api/ha/publish')).toBe(1);
+    expect((await lab.record()).state).toBe('rolled_back');
+  });
+
   it('rolls back an unpublished apply without touching the live side', async () => {
     const lab = await setup();
     expect((await tool(lab, 'apply')).code).toBe(0);

@@ -59,6 +59,8 @@ The Studio keeps no draft history and `ha/rollback` leaves the draft alone, so t
 
 `--draft-only` can restore an acknowledged draft without closing an unconfirmed original publish. Each recovery write (live rollback, draft restore, or republish) is recorded before dispatch. If its result is unknown, the command refuses further automatic recovery or `resolve`; a generic failure is not proof that no write happened. A rollback that fails prints an `ALERT [rollback_failed]` line and logs it; `resolve --owner-action` marks a stuck change for the owner (alert, log, listed under `ownerAction` by `status`).
 
+`rolling_back` stays open until both sides are handled. After an interruption or a one-sided rollback with confirmed writes, run `rollback` to finish the remaining side; `apply` and `publish` refuse while recovery is in progress.
+
 ## Auth and secrets
 
 The Studio at 4801 runs local-only without a token: the command sends no credential. If the Studio answers 401 and `STUDIO_AUTH_TOKEN` is set in
