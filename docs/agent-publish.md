@@ -13,9 +13,9 @@ through this Studio's own API on loopback and keeps the rest of this page's rule
 | Command | What it does |
 |---|---|
 | `status [--json]` | Draft and live revisions, `draftIsLive`, the `open-check` action, history revisions, the last logged change, every record that is not final (`openChanges`) and every one marked for the owner (`ownerAction`). No document, token or house value. |
-| `check CHANGE` | Read only. Everything below, without a write. |
+| `check CHANGE [--json]` | Read only. Checks the draft and the served capability manifest; JSON output includes that manifest. |
 | `apply CHANGE --reason TEXT [--publish] [--rebase-identical]` | Records the prior draft, writes the candidate with `expectedRevision`, reads it back. `--publish` goes on to `publish`. |
-| `publish CHANGE --reason TEXT` | Re-reads, `POST ha/publish` with `expectedRevision`, confirms the live revision, hash and `draftIsLive`. |
+| `publish CHANGE --reason TEXT` | Re-reads, sends the expected draft revision and live revision/hash, and confirms the published revision, hash and `draftIsLive`. |
 | `rollback CHANGE --reason TEXT [--live-only \| --draft-only]` | Puts the live publication and the draft back from the saved prior copy. |
 | `resolve CHANGE --reason TEXT [--owner-action]` | Marks a stale record final once nothing of the change is left; `--owner-action` hands a stuck change to the owner. |
 
@@ -39,12 +39,18 @@ differ in), `evidence.json` (`candidateSha256` = SHA-256 of the candidate's cano
 - **Unproven candidates.** The Studio's own `compileCompositionDocument` and `POST /native/api/validate` must accept the candidate, and `evidence.json` must be bound to its hash, with before and after screenshots and every check passing.
 - **Another Studio or a non-loopback base.** `publisherId` and the document id must match the bundle.
 
+## Reader and publisher upgrades
+
+Ship Native first. Before enabling a new Studio publisher or promoting capabilities, verify its shipped target against the installed reader, not the Native branch or the Studio compiler. Compare the entire manifest returned by `check --json` with that reader's supported IDs. Studio refuses publication if any served ID is outside its shipped target, even though its editor can compile pending IDs. After publishing, verify that the reader adopted the exact live revision and envelope hash; a working layout can be its last-good revision.
+
+Rehearse the saved prior draft with the candidate publisher before switching. A change to lowering (such as enabling `sh.sheet-levels@1`) can change the served document without a draft edit. If the prior draft no longer produces the live document **and** manifest, stop; do not bypass `draftIsLive` or republish the prior draft as an equivalent restore. Keep a single configured publisher during the transition: live preconditions are serialized by one Studio server, not across multiple writers.
+
 ## Rollback
 
 The Studio keeps no draft history and `ha/rollback` leaves the draft alone, so the command saves the prior document itself. `rollback`:
 
-1. restores the live side with `ha/rollback` to the revision recorded before the publish, only while the live revision is still the one this command published (`live_moved` otherwise, so the owner's later publish is never undone); an unconfirmed publish counts only when the live revision is one past the recorded one and the draft equals it;
-2. falls back to republishing the prior document when that history entry has aged out (404), confirmed by reading the publication back (a republish is a new envelope, so its hash differs);
+1. restores the recorded history entry only while the current revision **and** envelope hash match this command's confirmed publish. If the attempt was unconfirmed and live differs from the original baseline, it refuses `live_moved` without a live write; resolve with the owner;
+2. on a missing history entry (404) republish is allowed only if the current publisher prepares the prior draft to the recorded live document and manifest digest. It verifies that digest again on read-back; the new envelope itself has a different hash;
 3. restores the draft only while it sits at the revision the command left **and** holds the command's own write (the candidate, or the hash it read back); otherwise it reports `draft_moved` and leaves the owner's work alone.
 
 A rollback that fails prints an `ALERT [rollback_failed]` line and logs it; `resolve --owner-action` marks a stuck change for the owner (alert, log, listed under `ownerAction` by `status`).

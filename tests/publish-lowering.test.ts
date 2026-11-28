@@ -195,6 +195,20 @@ describe('publishing to a build that does not list sh.sheet-levels@1', () => {
     await expectNothingRecorded(f, saved);
   });
 
+  it('accepts pending capabilities for authoring but refuses them in the served manifest', async () => {
+    const f = await lab();
+    const document = JSON.parse(readFileSync('contract/corpus/reject/pending-conditions-room-device-reads.json', 'utf8')).document;
+    const saved = await f.save(document);
+    const validate = (forPublication: boolean) => f.request('/native/api/validate', 'POST', { document: saved.document, forPublication });
+    expect((await validate(false)).status).toBe(200);
+    const checked = await validate(true);
+    expect(checked.status).toBe(422);
+    expect(await checked.json()).toMatchObject({ capabilities: ['sh.room-device-expressions@1'] });
+    expect((await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision })).status).toBe(422);
+    expect(sentEnvelope(f)).toBeUndefined();
+    await expectNothingRecorded(f, saved);
+  });
+
   it('writes a room chosen in a sheet as dismiss-then-push, and refuses a room source a page shows too', async () => {
     const f = await lab();
     const saved = await f.save(withRooms());
@@ -250,9 +264,20 @@ describe('publishing once sh.sheet-levels@1 is shipped', () => {
       envelopeVersion: '2.0', publisherId: 'demo_publisher', revision: 1, updatedAt: '2026-01-01T00:00:00Z', publishedAt: '2026-01-01T00:00:00Z',
       capabilities: compiled.capabilities, assetManifestSha256: (await import('../server/composition')).compositionAssetManifestHash(compiled.document.assets), document: compiled.document,
     } as never;
-    await publication(shippedCompositionCapabilities).publish(envelope);
+    const oldPublisher = publication(shippedCompositionCapabilities);
+    await oldPublisher.publish(envelope);
     expect((fake.messages.at(-1)!.envelope as J).document.levels).toBeUndefined();
-    await publication([...shippedCompositionCapabilities, SHEET_LEVELS_CAPABILITY]).publish(envelope);
+    const draft = { document, revision: 1 };
+    const baseline = await oldPublisher.get(draft);
+    expect(baseline.draftIsLive).toBe(true);
+    expect(baseline.liveContentSha256).toMatch(/^[a-f0-9]{64}$/);
+
+    const promotedPublisher = publication([...shippedCompositionCapabilities, SHEET_LEVELS_CAPABILITY]);
+    expect((await promotedPublisher.get(draft)).draftIsLive).toBe(false);
+    await expect(promotedPublisher.publish(envelope, undefined, baseline.liveContentSha256)).rejects.toThrow('do not match the recorded live baseline');
+    expect(fake.state.revision).toBe(1);
+
+    await promotedPublisher.publish(envelope);
     const sent = fake.messages.at(-1)!.envelope as J;
     expect(sent.document.levels).toHaveLength(1);
     expect(sent.capabilities).toContain(SHEET_LEVELS_CAPABILITY);

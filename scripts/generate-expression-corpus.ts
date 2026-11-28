@@ -81,6 +81,16 @@ accept('pending-conditions-model-read-operand', 'An operand can read a model sou
   [node('go', 'primary-button', { props: {}, action: { type: 'call-service', domain: 'x', service: 'y', data: { type: 'object', fields: { v: read('lights', ['isActive'], 'boolean') } } } })]);
 accept('pending-conditions-model-read-predicate', 'A condition can read a model source: shown while a home status is active.', ['conditions'],
   when({ type: 'state', sourceId: 'lights', path: ['state'], in: ['active'] }));
+const roomDevice = JSON.parse(readFileSync(path.join(root, 'accept/family-humidifier-scheduling.json'), 'utf8'))
+  .document.dataSources.find((source: J) => source.model === 'humidifier@1');
+const withRoomDevice = (envelope: J) => envelope.document.dataSources.push(roomDevice);
+accept('pending-conditions-room-device-reads', 'A room-device condition reads phase directly and stateText through a typed operand.', ['conditions', 'room-device-expressions'],
+  when({ type: 'all', of: [
+    { type: 'state', sourceId: roomDevice.id, path: ['phase'], in: ['ready'] },
+    cmp('eq', read(roomDevice.id, ['stateText']), lit('On')),
+  ] }), withRoomDevice);
+reject('pending-conditions-room-device-wrong-kind', 'A room-device phase cannot be read as a number.', ['conditions', 'room-device-expressions'],
+  when(cmp('above', read(roomDevice.id, ['phase'], 'number'), lit(1))), withRoomDevice);
 accept('pending-rules-choose-text', 'An authored string made by a rule: the first case that holds gives the text.', ['rules', 'conditions'],
   exprText(choose([[hot, lit('Hot')], [cmp('below', read('temp', ['state'], 'number'), lit(60)), lit('Cold')]], lit('Fine'))));
 accept('pending-rules-expr-format', 'An authored string that formats a number read from an entity.', ['rules'],
@@ -144,6 +154,7 @@ cases.push(...askCases, ...grammar2Cases, ...wgStyleCases, ...(wgFlowCases as un
 // MARK: Writing
 const needsIds: Record<string, string> = {
   conditions: 'sh.conditions@1', rules: 'sh.rules@1', 'app-state': 'sh.app-state@1', 'home-status-counts': 'sh.home-status-counts@1', 'pipeline-operands': 'sh.pipeline-operands@1',
+  'room-device-expressions': 'sh.room-device-expressions@1',
   ...askNeeds, ...grammar2Needs, ...wgStyleNeeds, ...wgFlowNeeds, ...wgChartNeeds, ...wgDialNeeds, ...neNeeds, ...pbNeeds, ...dialCtlNeeds, ...countNeeds,
 };
 const shipped = shippedCapabilities(root);

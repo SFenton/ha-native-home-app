@@ -113,6 +113,8 @@ The `conditions-`, `rules-`, `app-state-` and `home-status-` files (and their `p
 the `compare`, `in` and `exists` leaves and reads of any model source (`sh.conditions@1`), the `choose` rule, the `expr` authored string and the
 `conditional` look (`sh.rules@1`), the `app-state@1` source (`sh.app-state@1`) and the `count`, `total` and `unavailableCount` fields of a home status
 (`sh.home-status-counts@1`). They are written by `scripts/generate-expression-corpus.ts`; do not edit them by hand.
+Room Device `phase` and `stateText` reads in these expressions require `sh.room-device-expressions@1` (pending on the Studio publisher);
+direct text slots keep their existing manifest.
 
 The `enabled-when-`, `tile-look-`, `bound-color-`, `bound-symbol-`, `text-fallback-`, `badge-`, `action-rules-`, `confirm-when-`, `tab-fallback-`, `list-parts-` and `date-format-` files (and their `pending-` twins) cover the lane L-asks ids (`sh.enabled-when@1`, `sh.tile-look@1`, `sh.rules@1` colors and symbols, `sh.badges@1`, `sh.action-rules@1`, `sh.confirm-when@1`, `sh.tab-fallback@1`, `sh.list-parts@1`, and the date format under `sh.pipeline-operands@1`). They are written by `scripts/asks-corpus.ts` through the same generator. Evaluation cases name a subject kind (`operand`, `condition`, `fill`, `symbol`, `text`, `badge`, `enabled`, `faces`, `action`, `asks`) with its answer.
 

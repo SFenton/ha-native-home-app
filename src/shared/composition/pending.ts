@@ -25,7 +25,7 @@ export const pendingCompositionCapabilities: readonly string[] = [
   'sh.inline-alert-climate-away@1', 'sh.inline-alert-humidifier-fault@1', 'sh.light-tile-face@1',
   'sh.overview-tile-face@1',
   'sh.page-chrome-hide@1', 'sh.page-wide-open@1', `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`,
-  'sh.room-tile-face@1', 'sh.row-humidifier-activities@1', 'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, 'sh.shell-profile@1',
+  'sh.room-device-expressions@1', 'sh.room-tile-face@1', 'sh.row-humidifier-activities@1', 'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, 'sh.shell-profile@1',
   'sh.stack-background-action@1', 'sh.status-pill-humidifier-info@1', 'sh.tabs-visibility@1', 'sh.text-ticker-wrap@1', videoCameraSourceCapability, 'sh.wake-tile-face@1',
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY, WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
 ];

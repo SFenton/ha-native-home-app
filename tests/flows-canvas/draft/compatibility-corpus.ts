@@ -50,6 +50,8 @@ export const newCompatibilityFiles = [
   'reject/collection-list-appearance-capability-missing.json',
   'reject/collection-list-appearance-on-grid.json',
   'reject/collection-list-appearance-unknown-value.json',
+  'reject/conditions-room-device-wrong-kind.json',
+  'reject/pending-conditions-room-device-reads.json',
   'reject/dialctl-caption-spoken-conflict.json',
   'reject/dialctl-caption-token.json',
   'reject/dialctl-temperature-free-range.json',
@@ -272,7 +274,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1794,
-  activeCount: 2043,
+  activeCount: 2045,
   frozenIdentity: 'bf792aefcfb74f12fd6a29d5e1c48cbdc85467a97e58e918ee84103559b09bd2',
   frozenResult: 'c84c1cdd605f5b5cc136b94e2ce643c4f0729cb31dc320484044e2d382fa60d2',
 };

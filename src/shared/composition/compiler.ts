@@ -2628,6 +2628,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       const found = checkModelRead(source, ref.path, ref.kind);
       if (found && 'capability' in found) requireModelRead(found.capability, ref.pointer, ref.path);
       else if (found) add(found.code, `${ref.pointer}${found.suffix}`);
+      else if (isRoomDeviceSource(source)) requireModelRead('sh.room-device-expressions@1', ref.pointer);
       continue;
     }
     if (ref.path.length === 1 && ref.path[0] === 'state') { if (ref.kind === 'boolean') add('binding_type', `${ref.pointer}/as`); }

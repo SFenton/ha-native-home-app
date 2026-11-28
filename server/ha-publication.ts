@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { servedCapabilities, servedDocument, shippedCompositionCapabilities, unloweredWords } from '../src/shared/composition/publish-target';
 import type { CompositionPublication } from '../src/shared/composition/schema';
 import { canonicalCompositionJSON, CompositionValidationError } from '../src/shared/composition/json';
@@ -31,11 +32,18 @@ export interface HaPublicationSummary {
   draftIsLive?: boolean | null;
   /** The saved draft revision `draftIsLive` was worked out against; a client that holds a newer one ignores it. */
   draftRevision?: number;
+  /** Digest of the live document and manifest, independent of the envelope metadata. */
+  liveContentSha256?: string;
 }
 export interface HaPublishResult {
   epoch: string;
   revision: number;
   envelopeSha256: string;
+}
+export type LivePublicationIdentity = Pick<HaPublicationEntry, 'revision' | 'envelopeSha256'>;
+
+function contentSha256(document: unknown, capabilities: readonly string[]): string {
+  return createHash('sha256').update(canonicalCompositionJSON({ document, capabilities })).digest('hex');
 }
 
 export interface Transport {
@@ -146,16 +154,17 @@ export class HaPublicationClient {
    * The served form of a draft's document, or the 422 a saved component that cannot be lowered earns (the lint's words). Called by the route before the Studio records a
    * publication of its own, so a refusal leaves everything as it was.
    */
-  refuse<T>(document: T): { document: T } {
+  prepare(document: CompositionPublication['document'], declared: readonly string[], expectedContentSha256?: string) {
     const served = servedDocument(document, this.target);
     if (served.unlowered.length) throw new HttpError(422, unloweredWords, { pointers: served.unlowered });
-    return { document: served.document };
-  }
-
-  /** The manifest of a lowered copy: what the copy needs, with the ink id only if the draft's own manifest declared it. */
-  private loweredManifest(declared: readonly string[], document: unknown): string[] {
-    const worked = servedCapabilities(document as never);
-    return declared.includes(INK_DEFAULT_CAPABILITY) ? worked : legacyManifest(worked);
+    const lowered = document.levels !== undefined && !this.target.includes(SHEET_LEVELS_CAPABILITY);
+    const worked = lowered ? servedCapabilities(served.document) : [...declared];
+    const capabilities = declared.includes(INK_DEFAULT_CAPABILITY) ? worked : legacyManifest(worked);
+    const unsupported = capabilities.filter(id => !this.target.includes(id));
+    if (unsupported.length) throw new HttpError(422, 'The released app does not support every capability in this publication.', { capabilities: unsupported });
+    if (expectedContentSha256 !== undefined && contentSha256(served.document, capabilities) !== expectedContentSha256)
+      throw new HttpError(422, 'The prepared document and manifest do not match the recorded live baseline.', { reason: 'baseline_mismatch' });
+    return { document: served.document, capabilities };
   }
 
   /** What the app is served for a draft's document: logic worked out and, for a build without `sh.sheet-levels@1`, levels lowered. */
@@ -184,6 +193,11 @@ export class HaPublicationClient {
       },
     };
   }
+  private async requireCurrent(expected: LivePublicationIdentity): Promise<void> {
+    const { summary: { current } } = await this.rawGet();
+    if (current?.revision !== expected.revision || current.envelopeSha256 !== expected.envelopeSha256)
+      throw new HttpError(409, 'The live publication moved; no change was made to it.', { reason: 'live_moved' });
+  }
   /**
    * Current entry and history, without any envelope. Pass the draft to learn whether it is what the app serves now
    * (`draftIsLive`); the document itself is compared here and never returned.
@@ -196,7 +210,8 @@ export class HaPublicationClient {
     try { served = this.served(draft.document); }
     catch (error) { if (!(error instanceof CompositionValidationError)) throw error; served = undefined; }
     const comparable = summary.current !== null && liveDocument !== undefined && served !== undefined;
-    return { ...summary, draftRevision: draft.revision, draftIsLive: comparable ? canonicalCompositionJSON(liveDocument) === canonicalCompositionJSON(served) : null };
+    const liveContentSha256 = summary.current && liveDocument !== undefined ? contentSha256(liveDocument, summary.current.capabilities) : undefined;
+    return { ...summary, draftRevision: draft.revision, draftIsLive: comparable ? canonicalCompositionJSON(liveDocument) === canonicalCompositionJSON(served) : null, liveContentSha256 };
   }
 
   /**
@@ -211,14 +226,12 @@ export class HaPublicationClient {
   }
 
   /** Publishes the envelope. Home Assistant answers `missing_asset` when the document references an image it does not hold. */
-  publish(publication: CompositionPublication): Promise<HaPublishResult> {
+  publish(publication: CompositionPublication | (() => Promise<CompositionPublication>), expectedLive?: LivePublicationIdentity, expectedContentSha256?: string): Promise<HaPublishResult> {
     return this.serialize(async () => {
       if (!this.configured) throw new HttpError(503, 'Home Assistant is not configured');
-      const { document } = this.refuse(publication.document);
-      // Lowering changes what the text needs (`sh.sheet-levels@1` goes), so the manifest is worked out again for the copy that is sent. It declares nothing the draft did not:
-      // a draft saved with the older manifest (no `sh.tile-ink-default@1`) keeps its muted ink.
-      const lowered = (publication.document as { levels?: unknown }).levels !== undefined && !this.target.includes(SHEET_LEVELS_CAPABILITY);
-      const prepared = validateCompositionPublication({ ...publication, document, ...(lowered ? { capabilities: this.loweredManifest(publication.capabilities, document) } : {}) });
+      if (expectedLive) await this.requireCurrent(expectedLive);
+      const envelope = typeof publication === 'function' ? await publication() : publication;
+      const prepared = validateCompositionPublication({ ...envelope, ...this.prepare(envelope.document, envelope.capabilities, expectedContentSha256) });
       const result = await command(this.transport, 'publish', { envelope: prepared }, this.shutdown.signal);
       if (!isRecord(result) || typeof result.epoch !== 'string' || typeof result.revision !== 'number' || typeof result.envelopeSha256 !== 'string')
         throw new HttpError(502, 'Home Assistant returned an unreadable publish result');
@@ -227,9 +240,10 @@ export class HaPublicationClient {
   }
 
   /** Makes a history entry current under a new revision. */
-  rollback(revision: number): Promise<{ epoch: string; revision: number; envelopeSha256: string }> {
+  rollback(revision: number, expectedLive?: LivePublicationIdentity): Promise<HaPublishResult> {
     return this.serialize(async () => {
       if (!this.configured) throw new HttpError(503, 'Home Assistant is not configured');
+      if (expectedLive) await this.requireCurrent(expectedLive);
       const result = await command(this.transport, 'rollback', { revision }, this.shutdown.signal);
       if (!isRecord(result) || typeof result.epoch !== 'string' || typeof result.revision !== 'number' || typeof result.envelopeSha256 !== 'string')
         throw new HttpError(502, 'Home Assistant returned an unreadable rollback result');
