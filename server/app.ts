@@ -219,9 +219,16 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     const { expectedRevision, expectedLive, expectedContentSha256 } = haPublishSchema.parse(req.body);
     // A refusal comes first: the Studio records no publication of its own for one Home Assistant will never get.
     const draft = store.native.peekDraft();
-    if (draft.revision !== expectedRevision) throw new HttpError(409, 'The draft changed; reload before publishing');
+    const draftMoved = () => new HttpError(409, 'The draft changed; reload before publishing', { reason: 'draft_moved', liveWrite: 'not_written' });
+    if (draft.revision !== expectedRevision) throw draftMoved();
     ha.publication.prepare(draft.document, draft.capabilities, expectedContentSha256);
-    res.json(await ha.publication.publish(() => store.native.publish(expectedRevision), expectedLive, expectedContentSha256));
+    res.json(await ha.publication.publish(async () => {
+      try { return await store.native.publish(expectedRevision); }
+      catch (error) {
+        if (error instanceof HttpError && error.status === 409) throw draftMoved();
+        throw error;
+      }
+    }, expectedLive, expectedContentSha256));
   });
   app.post('/native/api/ha/rollback', async (req, res) => {
     const body = z.strictObject({ revision, expectedLive }).parse(req.body);

@@ -77,7 +77,7 @@ export function mapCommandError(command: string, code: unknown, message: unknown
   if (code === 'unknown_command') return new HttpError(502, unavailable);
   if (command === 'publish' && code === 'invalid_format' && typeof message === 'string') {
     const known = publishReasons[message];
-    if (known) return new HttpError(known[0], known[1], { reason: message });
+    if (known) return new HttpError(known[0], known[1], { reason: message, liveWrite: 'not_written' });
   }
   if (command === 'rollback' && code === 'not_found') {
     return new HttpError(404, 'That revision is no longer in the Home Assistant history. Reload the history.', { reason: 'unknown_revision' });
@@ -156,14 +156,14 @@ export class HaPublicationClient {
    */
   prepare(document: CompositionPublication['document'], declared: readonly string[], expectedContentSha256?: string) {
     const served = servedDocument(document, this.target);
-    if (served.unlowered.length) throw new HttpError(422, unloweredWords, { pointers: served.unlowered });
+    if (served.unlowered.length) throw new HttpError(422, unloweredWords, { pointers: served.unlowered, liveWrite: 'not_written' });
     const lowered = document.levels !== undefined && !this.target.includes(SHEET_LEVELS_CAPABILITY);
     const worked = lowered ? servedCapabilities(served.document) : [...declared];
     const capabilities = declared.includes(INK_DEFAULT_CAPABILITY) ? worked : legacyManifest(worked);
     const unsupported = capabilities.filter(id => !this.target.includes(id));
-    if (unsupported.length) throw new HttpError(422, 'The released app does not support every capability in this publication.', { capabilities: unsupported });
+    if (unsupported.length) throw new HttpError(422, 'The released app does not support every capability in this publication.', { capabilities: unsupported, liveWrite: 'not_written' });
     if (expectedContentSha256 !== undefined && contentSha256(served.document, capabilities) !== expectedContentSha256)
-      throw new HttpError(422, 'The prepared document and manifest do not match the recorded live baseline.', { reason: 'baseline_mismatch' });
+      throw new HttpError(422, 'The prepared document and manifest do not match the recorded live baseline.', { reason: 'baseline_mismatch', liveWrite: 'not_written' });
     return { document: served.document, capabilities };
   }
 
@@ -196,7 +196,7 @@ export class HaPublicationClient {
   private async requireCurrent(expected: LivePublicationIdentity): Promise<void> {
     const { summary: { current } } = await this.rawGet();
     if (current?.revision !== expected.revision || current.envelopeSha256 !== expected.envelopeSha256)
-      throw new HttpError(409, 'The live publication moved; no change was made to it.', { reason: 'live_moved' });
+      throw new HttpError(409, 'The live publication moved; no change was made to it.', { reason: 'live_moved', liveWrite: 'not_written' });
   }
   /**
    * Current entry and history, without any envelope. Pass the draft to learn whether it is what the app serves now
@@ -228,7 +228,7 @@ export class HaPublicationClient {
   /** Publishes the envelope. Home Assistant answers `missing_asset` when the document references an image it does not hold. */
   publish(publication: CompositionPublication | (() => Promise<CompositionPublication>), expectedLive?: LivePublicationIdentity, expectedContentSha256?: string): Promise<HaPublishResult> {
     return this.serialize(async () => {
-      if (!this.configured) throw new HttpError(503, 'Home Assistant is not configured');
+      if (!this.configured) throw new HttpError(503, 'Home Assistant is not configured', { liveWrite: 'not_written' });
       if (expectedLive) await this.requireCurrent(expectedLive);
       const envelope = typeof publication === 'function' ? await publication() : publication;
       const prepared = validateCompositionPublication({ ...envelope, ...this.prepare(envelope.document, envelope.capabilities, expectedContentSha256) });

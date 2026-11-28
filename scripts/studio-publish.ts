@@ -20,7 +20,7 @@
  * holds `record.json` and `prior.json` (the draft before the change, mode 600).
  *
  * Order: `check` (read only) -> `apply` (record, then `PUT draft` with `expectedRevision`) -> `publish` (re-read, `POST ha/publish` with
- * `expectedRevision`, confirm). States `recorded -> applied -> published -> rolled_back`; each step is idempotent and resumable.
+ * `expectedRevision`, confirm). States `recorded -> applied -> published -> rolled_back`; an unconfirmed `publish` is not retried.
  *
  * Refusals: the draft must equal what the app serves (`open-check` first, then `draftIsLive`) so the owner's unpublished edits are never
  * shipped; the draft must be at the revision and document the change was built against; the diff must lie inside `scope`; the evidence must
@@ -98,7 +98,7 @@ export interface PublishRecord {
   pendingDraftRevision?: number | null;
   afterDraftRevision?: number | null;
   draftWritten?: boolean;
-  readBackSha256?: string;
+  writtenDraftSha256?: string;
   publishAttempted?: boolean;
   expectedPublishRevision?: number;
   publishedRevision?: number;
@@ -108,6 +108,9 @@ export interface PublishRecord {
   draftRolledBack?: boolean;
   draftMoved?: boolean;
 }
+
+const unconfirmedPublish = (record: PublishRecord) =>
+  record.publishAttempted === true && (record.publishedRevision === undefined || !record.publishedEnvelopeSha256);
 
 const revisionSchema = z.number().int();
 const changeSchema = z.object({
@@ -539,6 +542,8 @@ export class Publisher {
     const directory = await this.changeDir(given);
     const existing = await this.loadRecord(directory);
     const state = existing?.state;
+    if (existing && unconfirmedPublish(existing))
+      throw new Refusal('publish_unconfirmed', 'an earlier publish has an unknown outcome; do not retry, reconcile with the owner');
     if (existing && (state === 'applied' || state === 'published')) {
       this.say(`already ${state}: ${existing.change}`);
       return options.publish && state === 'applied' ? this.publish(given, base, reason, options.json ?? false) : 0;
@@ -560,20 +565,30 @@ export class Publisher {
       await this.finish(directory, record, 'refused');
       throw new Refusal('stale_base', 'the draft moved before the write (409): the owner or another tool saved; rebuild, do not retry');
     }
-    if (written.status !== 200) {
+    if (written.status === 422) {
       record.pendingDraftRevision = null;
       await this.finish(directory, record, 'refused');
       throw new Refusal('rejected', `the Studio refused the draft write (HTTP ${written.status}); the draft is unchanged`);
     }
+    const saved = written.data;
+    if (written.status !== 200 || !isObject(saved) || saved.revision !== record.pendingDraftRevision ||
+        saved.publisherId !== context.draft.publisherId || !isObject(saved.document))
+      throw new Refusal('draft_unconfirmed', `the draft write was not acknowledged (HTTP ${written.status}); do not retry or assume it did not land`);
+    const writtenSha = docSha256(saved.document);
+    Object.assign(record, { draftWritten: true, afterDraftRevision: saved.revision, writtenDraftSha256: writtenSha });
+    await this.finish(directory, record, 'recorded');
     const after = await this.get<CompositionDraft>('/native/api/draft', 'studio_unreachable');
+    if (after.revision !== saved.revision || after.publisherId !== saved.publisherId) {
+      record.draftMoved = true;
+      await this.finish(directory, record, 'refused');
+      throw new Refusal('owner_edits', 'the draft moved after the write; leaving the newer draft untouched');
+    }
     const evidence = await this.readJson(join(directory, 'evidence.json'), 'evidence.json') as { storedSha256?: string };
-    const matches = evidence.storedSha256 ? docSha256(after.document) === evidence.storedSha256 : same(after.document, change.document);
-    if (!matches) {
-      Object.assign(record, { draftWritten: true, readBackSha256: docSha256(after.document), afterDraftRevision: after.revision });
+    const matches = evidence.storedSha256 ? writtenSha === evidence.storedSha256 : same(saved.document, change.document);
+    if (!matches || docSha256(after.document) !== writtenSha) {
       await this.finish(directory, record, 'refused');
       throw new Refusal('store_mismatch', 'the draft the Studio stored differs from the candidate; run rollback --draft-only');
     }
-    record.afterDraftRevision = after.revision;
     await this.finish(directory, record, 'applied');
     await this.log('apply', reason, change.id, 'applied', { priorRevision: context.revision, draftRevision: after.revision, liveRevision: context.liveRevision, security: context.security });
     this.say(`applied ${change.id}: draft r${context.revision} -> r${after.revision}`);
@@ -586,28 +601,39 @@ export class Publisher {
     const record = await this.loadRecord(directory);
     if (!record || (record.state !== 'applied' && record.state !== 'published')) throw new Refusal('not_applied', 'nothing applied for this change; run apply first');
     if (record.state === 'published') { this.say(`already published: ${record.change}`); return 0; }
+    if (unconfirmedPublish(record)) throw new Refusal('publish_unconfirmed', 'an earlier publish has an unknown outcome; do not retry, reconcile with the owner');
+    if (!record.writtenDraftSha256) throw new Refusal('draft_unconfirmed', 'the saved draft has no acknowledged write; not publishing');
     const change = await this.loadChange(directory);
     this.scopeCheck(change);
     await this.evidenceCheck(directory, change);
     this.connect(change, base);
     const [, publication, draft] = await this.readState();
-    if (draft.revision !== record.afterDraftRevision || !same(draft.document, change.document))
+    if (draft.revision !== record.afterDraftRevision || draft.publisherId !== change.studio.publisherId ||
+        !same(draft.document, change.document) || docSha256(draft.document) !== record.writtenDraftSha256)
       throw new Refusal('owner_edits', 'the draft moved since the apply (the owner saved); not publishing, the draft is untouched');
     const [liveRevision, liveSha] = this.liveOf(publication);
     if (liveRevision === undefined || !liveSha || liveRevision !== record.liveBefore.revision || liveSha !== record.liveBefore.envelopeSha256)
       throw new Refusal('ha_moved', 'the live publication moved since the check; not publishing');
     record.publishAttempted = true;
-    record.expectedPublishRevision = record.afterDraftRevision as number;
+    record.expectedPublishRevision = draft.revision;
     await this.finish(directory, record, 'applied');
     const published = await this.studio().request('POST', '/native/api/ha/publish', {
       expectedRevision: record.afterDraftRevision, expectedLive: { revision: liveRevision, envelopeSha256: liveSha },
     });
-    if (published.status === 409 && isObject(published.data) && published.data.reason === 'live_moved')
-      throw new Refusal('ha_moved', 'the live publication moved before the publish; not publishing');
-    if (published.status === 409) throw new Refusal('owner_edits', 'the draft moved before the publish (409); not publishing');
-    const result = published.data as HaPublishResult | null;
-    if (published.status !== 200 || !isObject(result))
-      throw new Refusal(published.status >= 500 || published.status === 0 ? 'ha_unreachable' : 'rejected', `the publish answered ${published.status}; the state stays applied, run publish again to resume`);
+    const result = published.data;
+    if (published.status !== 200) {
+      if (!isObject(result) || result.liveWrite !== 'not_written')
+        throw new Refusal('publish_unconfirmed', `the publish outcome is unknown (HTTP ${published.status}); do not retry, reconcile with the owner`);
+      record.publishAttempted = false;
+      await this.finish(directory, record, 'applied');
+      if (published.status === 409 && result.reason === 'live_moved')
+        throw new Refusal('ha_moved', 'the live publication moved before the publish; not publishing');
+      if (published.status === 409 && result.reason === 'draft_moved')
+        throw new Refusal('owner_edits', 'the draft moved before the publish (409); not publishing');
+      throw new Refusal('rejected', `the Studio confirmed no live write (HTTP ${published.status}); the draft is still applied`);
+    }
+    if (!isObject(result) || !Number.isSafeInteger(result.revision) || typeof result.envelopeSha256 !== 'string')
+      throw new Refusal('publish_unconfirmed', 'the publish answer did not identify a live revision and hash; reconcile with the owner');
     const confirm = await this.get<HaPublicationSummary>('/native/api/ha/publication', 'ha_unreachable');
     const [revision, sha] = this.liveOf(confirm);
     if (revision === undefined || !sha || revision !== result.revision || sha !== result.envelopeSha256 || confirm.draftIsLive !== true)
@@ -623,7 +649,8 @@ export class Publisher {
   /**
    * Marks a record final so a stale one stops showing in `status`. `resolved` after read-only checks that nothing of this change is left (the
    * draft no longer equals the candidate, the live publication is not this tool's). `--owner-action` marks a rollback that failed, or a draft
-   * that moved, for the owner without those checks; it is logged, alerted, and listed by `status` until `resolve` clears it.
+   * that moved, for the owner without those checks; it is logged, alerted, and listed by `status`. An unknown live outcome cannot be resolved
+   * by inspecting the current revision.
    */
   async resolve(given: string, base: string | undefined, reason: string, ownerAction: boolean): Promise<number> {
     const directory = await this.changeDir(given);
@@ -640,13 +667,17 @@ export class Publisher {
       this.say(`${change.id}: marked owner_action; the owner must finish it by hand`);
       return 0;
     }
+    if (unconfirmedPublish(record))
+      throw new Refusal('still_ours', 'the live publish outcome is unknown; reconcile with the owner before closing this record');
     this.connect(change, base);
     const draft = await this.get<CompositionDraft>('/native/api/draft', 'studio_unreachable');
     const publication = await this.get<HaPublicationSummary>('/native/api/ha/publication', 'ha_unreachable');
     if (same(draft.document, change.document)) throw new Refusal('still_ours', 'the draft still holds this change: run rollback --draft-only');
+    if (draft.revision === record.priorRevision && record.pendingDraftRevision !== null && !record.writtenDraftSha256)
+      throw new Refusal('still_ours', 'the draft write outcome is unknown; reconcile with the owner before closing this record');
     const [current] = this.liveOf(publication);
     const ours = record.publishedRevision;
-    if ((ours !== undefined && current === ours) || (record.publishAttempted && ours === undefined && current !== record.liveBefore.revision && !record.liveRolledBack))
+    if (ours !== undefined && current === ours)
       throw new Refusal('still_ours', 'the live publication may still hold this change: run rollback --live-only, or resolve --owner-action');
     await this.finish(directory, record, 'resolved');
     await this.log('resolve', reason, change.id, 'resolved', { security: record.security });
@@ -666,13 +697,14 @@ export class Publisher {
     const prior = await this.readJson(join(directory, 'prior.json'), 'prior.json') as { document: unknown };
     this.connect(change, base);
     const wasPublished = Boolean(record.publishedRevision) || record.state === 'published' || Boolean(record.publishAttempted);
-    const wantLive = wasPublished && !options.draftOnly && !record.liveRolledBack;
+    const unknownLive = unconfirmedPublish(record);
+    const wantLive = wasPublished && !options.draftOnly && (!record.liveRolledBack || unknownLive);
     const wantDraft = !options.liveOnly && !record.draftRolledBack;
     const outcome: Record<string, unknown> = { change: change.id };
     let fallback = false;
     try {
       if (wantLive) fallback = !(await this.rollbackLive(record, outcome));
-      if (wantDraft || fallback) await this.rollbackDraft(record, prior, change.document, outcome, fallback);
+      if (wantDraft || fallback) await this.rollbackDraft(record, prior, outcome, fallback);
     } catch (error) {
       if (error instanceof Refusal) {
         await this.finish(directory, record, 'rollback_failed');
@@ -681,30 +713,28 @@ export class Publisher {
       }
       throw error;
     }
-    const done = (record.liveRolledBack || !wasPublished) && record.draftRolledBack;
+    if (unknownLive) outcome.live = 'publish_unconfirmed';
+    const done = !unknownLive && (record.liveRolledBack || !wasPublished) && record.draftRolledBack;
     await this.finish(directory, record, done ? 'rolled_back' : record.state);
     await this.log('rollback', reason, change.id, done ? 'rolled_back' : 'partial', {
       draftRevision: outcome.draftRevision, liveRevision: outcome.liveRevision, envelopeSha256: outcome.envelopeSha256, security: record.security,
     });
     this.say(options.json ? JSON.stringify(sortKeys(outcome))
-      : `rolled back ${change.id}: ${Object.entries(outcome).filter(([key]) => key !== 'change').sort().map(([key, value]) => `${key}=${String(value)}`).join(', ')}; reload the open Studio tab`);
+      : `${done ? 'rolled back' : 'partial rollback'} ${change.id}: ${Object.entries(outcome).filter(([key]) => key !== 'change').sort().map(([key, value]) => `${key}=${String(value)}`).join(', ')}; reload the open Studio tab`);
     return 0;
   }
 
   /**
-   * `POST ha/rollback` to the revision recorded before the publish. True when done (or when the publish never took effect); false when the
-   * entry aged out (404): try republishing instead. Only the exact publication confirmed by this tool may be undone.
+   * `POST ha/rollback` to the revision recorded before the publish. False when the entry aged out (404): try republishing instead.
+   * Only the exact publication confirmed by this tool may be undone.
    */
   private async rollbackLive(record: PublishRecord, outcome: Record<string, unknown>): Promise<boolean> {
     const before = record.liveBefore;
+    const ours = record.publishedRevision;
+    if (ours === undefined || !record.publishedEnvelopeSha256)
+      throw new Refusal('publish_unconfirmed', 'an earlier publish has an unknown outcome; leaving live untouched for the owner');
     const publication = await this.get<HaPublicationSummary>('/native/api/ha/publication', 'ha_unreachable');
     const [current, sha] = this.liveOf(publication);
-    const ours = record.publishedRevision;
-    if (ours === undefined && current === before.revision && sha === before.envelopeSha256) {
-      record.liveRolledBack = true; outcome.live = 'never_published'; return true;
-    }
-    if (ours === undefined || !record.publishedEnvelopeSha256)
-      throw new Refusal('live_moved', "the live publication after an unconfirmed publish is not provably this tool's; leaving it");
     if (current !== ours || sha !== record.publishedEnvelopeSha256)
       throw new Refusal('live_moved', 'the live publication is no longer the one this tool published; leaving it');
     const rolled = await this.studio().request('POST', '/native/api/ha/rollback', {
@@ -724,12 +754,11 @@ export class Publisher {
   }
 
   /**
-   * `PUT` the saved prior document while the draft still sits at the revision this tool left AND holds this tool's write (the candidate, or the
-   * read-back hash recorded by a store mismatch; a revision number alone is not proof, the owner's autosave can take the same number);
+   * `PUT` the saved prior document only while the draft still matches both the revision and the document acknowledged by its original `PUT`;
    * otherwise report `draft_moved`. With `publishAfter` (the live entry aged out) the restored draft is then published to put the live side
    * back; before that the draft must equal the saved prior document and the live revision must still be this tool's.
    */
-  private async rollbackDraft(record: PublishRecord, prior: { document: unknown }, candidate: unknown, outcome: Record<string, unknown>, publishAfter: boolean) {
+  private async rollbackDraft(record: PublishRecord, prior: { document: unknown }, outcome: Record<string, unknown>, publishAfter: boolean) {
     if (publishAfter) {
       const verdict = await this.studio().request('POST', '/native/api/validate', {
         document: prior.document, forPublication: true, expectedContentSha256: record.liveBefore.contentSha256,
@@ -741,13 +770,13 @@ export class Publisher {
     }
     let draft = await this.get<CompositionDraft>('/native/api/draft', 'studio_unreachable');
     let revision = draft.revision;
-    const left = record.afterDraftRevision ?? record.pendingDraftRevision;
     if (!record.draftRolledBack) {
-      const proven = same(draft.document, candidate) || (record.readBackSha256 !== undefined && docSha256(draft.document) === record.readBackSha256);
       if (revision === record.priorRevision && same(draft.document, prior.document)) {
-        record.draftRolledBack = true; // the write never landed
+        if (record.pendingDraftRevision !== null)
+          throw new Refusal('draft_unconfirmed', 'the draft write was not proven to have failed; leaving it for the owner');
+        record.draftRolledBack = true;
         outcome.draft = 'unchanged';
-      } else if (revision !== left || !proven) {
+      } else if (revision !== record.afterDraftRevision || !record.writtenDraftSha256 || docSha256(draft.document) !== record.writtenDraftSha256) {
         outcome.draft = 'draft_moved';
         record.draftMoved = true;
         if (publishAfter) throw new Refusal('rollback_failed', 'the live entry aged out and the draft moved: nothing safe to republish; report to the owner');
