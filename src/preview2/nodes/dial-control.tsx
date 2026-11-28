@@ -1,6 +1,8 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { inkColor } from '../../shared/composition/ink-css';
-import { evaluateOperand, evaluatePredicate, resolveLook, type Environment } from '../../shared/composition/evaluator';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { dialInkColor } from '../../shared/composition/ink-css';
+import type { BedScope } from '../../shared/composition/bedroom';
+import { isBedSideDialControlNode, isHumidifierDialControlNode } from '../../shared/composition/schema';
+import { evaluateOperand, evaluatePredicate, resolveLook, resolveTextResult, roundHalfAwayFromZero, scalarText, type Environment } from '../../shared/composition/evaluator';
 import type { Operand } from '../../shared/composition/expression';
 import {
   adjustStopper, dialControlState, DIAL_CONTROL_SWEEP, moveStopper, nearestStopper, ringShare, snapToStep, stopBounds, tickValues,
@@ -8,13 +10,30 @@ import {
 } from '../../shared/composition/dial-control-math';
 import { useIsSelected } from '../selection-store';
 import { useRender } from '../render-context';
-import { useEnabled, useOperand, type NodeOf } from './shared';
+import { useDevice } from './device-shared';
+import { Glyph, useEnabled, useOperand, useSourceRead, type NodeOf, type SfSymbol } from './shared';
 import './dial-control.css';
 
 // MARK: Dial control (`sh.dial-control@1`)
 
-type Props = NodeOf<'dial-control'>['props'];
+type DialNode = NodeOf<'dial-control'>;
+type BedSideDialNode = Extract<DialNode, { binding: { projection: 'bed-side-target@1' } }>;
+type HumidifierNumberDialNode = Extract<DialNode, { binding: { projection: 'humidifier-number@1' } }>;
+type AuthoredDialNode = Exclude<DialNode, { binding: unknown }>;
+type Props = AuthoredDialNode['props'];
 type Stopper = Props['stoppers'][number];
+export interface DialControlCommit {
+  id: string;
+  value: number;
+  values: Record<string, number>;
+}
+export interface DialControlPresentation {
+  enabled?: boolean;
+  number?: (value: number, digits: number) => string;
+  primaryText?: (value: number | null) => string | undefined;
+  captionIcon?: SfSymbol;
+  numeralEmphasis?: 'prominent';
+}
 
 /** The ring's drawn sizes in points: the app's page, sheet and grid-cell dials (`UKThermostatDial`). */
 const SIZES = { page: 316, modal: 300, compact: 250 } as const;
@@ -34,19 +53,244 @@ function numberOf(operand: Operand | undefined, env: Environment): number | null
 /** A value as the middle writes it: the given decimals, never `-0`. */
 const shownNumber = (value: number, digits: number) => (Math.round(value * 10 ** digits) / 10 ** digits + 0).toFixed(digits);
 
+type BedTargetDialPreviewProps = {
+  node: Pick<DialNode, 'id' | 'title' | 'layout'>;
+  sourceId: string;
+  size: BedSideDialNode['props']['size'];
+  label: string;
+  a11yLabel: string;
+  scope: BedScope;
+  unavailableText: string;
+  failureText: string;
+};
+type Readable = ReturnType<typeof useSourceRead>;
+const numberRead = (read: Readable): number | undefined =>
+  read.status === 'value' && typeof read.value === 'number' && Number.isFinite(read.value) ? read.value : undefined;
+const booleanRead = (read: Readable): boolean | undefined =>
+  read.status === 'value' && typeof read.value === 'boolean' ? read.value : undefined;
+const textRead = (read: Readable): string | undefined =>
+  read.status === 'value' && typeof read.value === 'string' ? read.value : undefined;
+const literal = <T extends string | number | boolean | null>(value: T) => ({ type: 'literal' as const, value });
+
+/**
+ * The old-app Bed target face projected onto the reusable authored dial. The provider supplies range, value and eligibility;
+ * this component only confirms scope and never runs an action.
+ */
+export function BedTargetDialPreview({ node, sourceId, size, label, a11yLabel, scope, unavailableText, failureText }: BedTargetDialPreviewProps) {
+  const target = numberRead(useSourceRead(sourceId, ['target']));
+  const minimum = numberRead(useSourceRead(sourceId, ['min'])) ?? -10;
+  const maximum = numberRead(useSourceRead(sourceId, ['max'])) ?? 10;
+  const step = numberRead(useSourceRead(sourceId, ['step'])) ?? 1;
+  const canSet = booleanRead(useSourceRead(sourceId, ['canSetTarget'])) ?? false;
+  const on = booleanRead(useSourceRead(sourceId, ['isOn'])) ?? false;
+  const available = booleanRead(useSourceRead(sourceId, ['available'])) ?? false;
+  const action = textRead(useSourceRead(sourceId, ['action'])) ?? 'off';
+  const actionText = textRead(useSourceRead(sourceId, ['actionText'])) ?? unavailableText;
+  const currentText = textRead(useSourceRead(sourceId, ['currentText']));
+  const phase = textRead(useSourceRead(sourceId, ['schedulePhase']));
+  const providerId = textRead(useSourceRead(sourceId, ['providerId']));
+  const providerTitle = textRead(useSourceRead(sourceId, ['title'])) ?? label;
+  const side = textRead(useSourceRead(sourceId, ['side']));
+  const editKey = JSON.stringify([node.id, sourceId, providerId, providerTitle, side, phase, canSet, minimum, maximum, step]);
+  const [scopeRequest, setScopeRequest] = useState<{ key: string; bed: string; phase: string; target: string }>();
+  useEffect(() => setScopeRequest(undefined), [editKey]);
+
+  let digits = 0;
+  for (let value = Math.abs(step); digits < 2 && Math.abs(Math.round(value) - value) > 1e-9; digits += 1, value *= 10) { /* grid precision */ }
+  const signed = (value: number, places = digits) => {
+    const rounded = Number(value.toFixed(places)) + 0;
+    return `${rounded > 0 ? '+' : ''}${rounded.toFixed(places)}`;
+  };
+  const ink = action === 'heating'
+    ? { type: 'solid-rgb' as const, red: 205, green: 84, blue: 1 }
+    : action === 'cooling'
+      ? { type: 'solid-rgb' as const, red: 44, green: 142, blue: 152 }
+      : { type: 'system-ink' as const, role: 'secondary' as const };
+  const dial: AuthoredDialNode = {
+    id: `${node.id}-dial`, title: node.title, type: 'dial-control', layout: node.layout,
+    props: {
+      range: { min: minimum, max: maximum, step },
+      size,
+      stoppers: [{
+        id: 'target', value: literal(target ?? null), label: literal(label), ink,
+      }],
+      center: {
+        top: literal(actionText),
+        value: { shows: 'target', fractionDigits: digits, unit: '' },
+        caption: currentText ? literal(currentText) : undefined,
+      },
+      unavailableText,
+      failureText,
+    },
+    a11y: { label: literal(a11yLabel) },
+  };
+  return <div className="sh-bed-target">
+    <AuthoredDialControlNode key={editKey} node={dial} presentation={{
+      enabled: canSet,
+      number: (number, fractionDigits) => signed(number, fractionDigits),
+      primaryText: () => available && !on ? 'OFF' : undefined,
+      captionIcon: { name: 'thermometer.medium' },
+    }} onCommit={({ value: committed }) => {
+      if (canSet && phase && phase !== 'outside') setScopeRequest({
+        key: editKey, bed: providerTitle,
+        phase: phase.slice(0, 1).toUpperCase() + phase.slice(1), target: signed(committed),
+      });
+    }}/>
+    {scopeRequest?.key === editKey && <section className="sh-device sh-bed-scope" role="dialog" aria-label={scope.title}>
+      <h2 className="sh-row-primary">{scope.title}</h2>
+      {scope.message && <p>{scope.messageFormat === 'bed-scope'
+        ? scope.message.replace(/\{(bed|phase|target)\}/g, (_, key: 'bed' | 'phase' | 'target') => scopeRequest[key])
+        : scope.message}</p>}
+      <div role="group" aria-label="Bed temperature scope">
+        <button type="button" onClick={() => setScopeRequest(undefined)}>{scope.tonightLabel}</button>
+        <button type="button" onClick={() => setScopeRequest(undefined)}>{scope.allNightsLabel}</button>
+        <button type="button" onClick={() => setScopeRequest(undefined)}>{scope.cancelLabel}</button>
+      </div>
+    </section>}
+  </div>;
+}
+
+const humidifierInk = { type: 'solid-rgb' as const, red: 48, green: 180, blue: 220 };
+const comfortInk = { type: 'rgba' as const, red: 67, green: 160, blue: 71, alpha: 0.92 };
+const highInk = { type: 'rgba' as const, red: 251, green: 140, blue: 0, alpha: 0.9 };
+type HumidifierDialPreviewProps = {
+  node: Pick<DialNode, 'id' | 'title' | 'layout'>;
+  sourceId: string;
+  command: HumidifierNumberDialNode['binding']['command'];
+  labels: HumidifierNumberDialNode['props']['labels'];
+  faultFeedback?: 'shared';
+  presentation?: HumidifierNumberDialNode['props']['presentation'];
+};
+
+/**
+ * The legacy Humidifier dial adapter and its projection mount point share one numeric face and one source policy.
+ * The adapter creates no action: Preview edits stay local in both Edit and Use.
+ */
+export function HumidifierDialPreview({ node, sourceId, command, labels, faultFeedback, presentation }: HumidifierDialPreviewProps) {
+  const { largeText } = useRender();
+  const device = useDevice(sourceId);
+  const mist = command === 'mist';
+  const mode = device.text('mode');
+  if (!mist && mode !== 'Target Humidity') return null;
+  const powerOn = device.flag('powerOn');
+  const value = mist ? device.number('mistLevel') : device.number('targetHumidity');
+  const current = mist ? device.number('currentMistLevel') : device.number('currentHumidity');
+  const canSet = mist ? device.flag('canSetMist') : device.flag('canSetTarget');
+  const sleep = mode === 'Sleep';
+  const primaryText = mist && sleep ? labels.sleep : mist && !powerOn ? labels.off : undefined;
+  const humidity = device.text('humidityText') ?? labels.unavailable;
+  const caption = mist
+    ? powerOn ? `${current === undefined ? '' : `Level ${current} • `}${humidity} current` : undefined
+    : `${humidity} current`;
+  const dimmed = mist && (!powerOn || sleep);
+  const unavailable = device.phase === 'loading' ? labels.loading : labels.unavailable;
+  const readout = mist
+    ? primaryText ?? (value === undefined ? undefined : String(value))
+    : value === undefined ? undefined : `${value}%`;
+  const dial: AuthoredDialNode = {
+    id: `${node.id}-dial`,
+    title: node.title,
+    type: 'dial-control',
+    layout: node.layout,
+    props: {
+      range: mist ? { min: 0, max: 9, step: 1 } : { min: 40, max: 80, step: 5 },
+      size: mist ? 'modal' : 'compact',
+      stoppers: [{
+        id: 'value',
+        value: literal(value ?? null),
+        label: literal(node.title),
+        spokenValue: mist ? '{value}' : '{value} percent',
+        ink: humidifierInk,
+      }],
+      reading: current === undefined ? undefined : { value: literal(current), ink: humidifierInk },
+      ...(mist ? {} : { bands: [
+        { from: 40, to: 50, ink: comfortInk },
+        { from: 60, to: 80, ink: highInk },
+      ] }),
+      center: {
+        ...(largeText ? {} : { top: literal(labels.action) }),
+        value: { shows: 'value', fractionDigits: 0, unit: mist ? '' : '%' },
+        caption: largeText || caption === undefined ? undefined : literal(caption),
+      },
+      ...(dimmed ? { dimmedWhen: {
+        type: 'compare' as const, op: 'eq' as const,
+        left: literal(true), right: literal(true),
+      } } : {}),
+      unavailableText: unavailable,
+      failureText: labels.failed,
+    },
+    a11y: {
+      label: literal(`${node.title}${readout === undefined ? '' : `, ${readout}`}${caption ? `, ${caption}` : ''}`),
+    },
+  };
+  const fault = device.text('fault') === 'tank' ? labels.tankFault
+    : device.text('fault') === 'water' ? labels.waterFault : undefined;
+  const sharedFault = faultFeedback === 'shared';
+  const targetWarning = !mist && device.phase !== 'loading' && (sharedFault
+    ? !device.flag('targetHumidityValid') ? labels.invalidTarget
+      : value !== undefined && value > 60 ? labels.highTarget : undefined
+    : value !== undefined && (!device.flag('targetHumidityValid')
+      ? labels.invalidTarget : value > 60 ? labels.highTarget : undefined));
+  const warning = sharedFault ? targetWarning : fault ?? targetWarning;
+  const editKey = JSON.stringify([node.id, sourceId, command, value, mode, powerOn, canSet]);
+  return <div className="sh-device">
+    {presentation?.type === 'section-heading' && !largeText
+      ? <h2 className="sh-section-header sh-device-section-heading" aria-hidden="true">{labels.action}</h2> : null}
+    <DialControlNode key={editKey} node={dial} presentation={{
+      enabled: canSet && device.phase !== 'loading',
+      primaryText: () => primaryText,
+      numeralEmphasis: mist ? undefined : 'prominent',
+    }}/>
+    {largeText && <div className="sh-device-dial-support" aria-hidden="true">
+      <strong>{labels.action}</strong>
+      {caption && <span>{caption}</span>}
+    </div>}
+    {warning && <p className="sh-device-footnote" role="note">{warning}</p>}
+    {labels.footnote && <p className="sh-device-footnote">{labels.footnote}</p>}
+  </div>;
+}
+
 /**
  * `dial-control`: one or two stoppers on the thermostat's ring (270 degrees from 135 degrees), a reading marker, bands, tick dots and the readout in the
  * middle, as the app draws it. In Use a stopper drags and an arrow key on a focused stopper moves it one step; a tap on the ring moves the nearest one. The
  * arithmetic is `dial-control-math.ts` (the shared corpus pins it); this draws and sends. A stopper stays where it was put until its own read reports a
  * value that differs from the one it was read at, as the shipped dial keeps an edit until Home Assistant answers. In Edit the dial is drawn and inert.
  */
-export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
+export function DialControlNode({ node, presentation, onCommit }: {
+  node: DialNode;
+  presentation?: DialControlPresentation;
+  onCommit?: (commit: DialControlCommit) => void;
+}) {
+  if ('binding' in node) {
+    if (isBedSideDialControlNode(node)) {
+      const stopper = node.props.stoppers[0];
+      return <BedTargetDialPreview node={node} sourceId={node.binding.sourceId} size={node.props.size}
+        label={stopper.label.value} a11yLabel={node.a11y.label.value} scope={node.props.scope}
+        unavailableText={node.props.unavailableText} failureText={node.props.failureText}/>;
+    }
+    if (isHumidifierDialControlNode(node)) {
+      return <HumidifierDialPreview node={node} sourceId={node.binding.sourceId} command={node.binding.command}
+        labels={node.props.labels} faultFeedback={node.props.faultFeedback} presentation={node.props.presentation}/>;
+    }
+  }
+  return <AuthoredDialControlNode node={node} presentation={presentation} onCommit={onCommit}/>;
+}
+
+function AuthoredDialControlNode({ node, presentation, onCommit }: {
+  node: AuthoredDialNode;
+  presentation?: DialControlPresentation;
+  onCommit?: (commit: DialControlCommit) => void;
+}) {
   const { props } = node;
   const { env, mode, run, store } = useRender();
-  const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
+  const authoredEnabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
+  const enabled = presentation?.enabled ?? authoredEnabled;
   const selected = useIsSelected(store, `node:${node.id}`);
   const top = useOperand(props.center.top, '', `${node.id}/top`).text;
-  const caption = useOperand(props.center.caption === 'stoppers' ? undefined : props.center.caption, '', `${node.id}/caption`).text;
+  const captionSpec = props.center.caption;
+  const formattedCaption = captionSpec !== 'stoppers' && captionSpec?.type === 'stopper-values' ? captionSpec : undefined;
+  const captionIcon = formattedCaption?.icon ?? presentation?.captionIcon;
+  const caption = useOperand(captionSpec === 'stoppers' || captionSpec?.type === 'stopper-values' ? undefined : captionSpec, '', `${node.id}/caption`).text;
   const name = useOperand(node.a11y.label, '', `${node.id}/a11y-label`).text;
   const spoken = useOperand(node.a11y.value, '', `${node.id}/a11y-value`).text;
   const wrapper = useRef<HTMLDivElement>(null);
@@ -75,7 +319,7 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
   };
   const state = dialControlState(input);
   const dimmed = props.dimmedWhen ? evaluatePredicate(props.dimmedWhen, env) === 'yes' : false;
-  const usable = mode === 'use' && enabled && state === 'editable';
+  const usable = mode === 'use' && !props.temperatureCommand && enabled && state === 'editable';
 
   // The ring, in the app's 320 point square scaled to the dial's size.
   const px = SIZES[props.size], scale = px / 320, c = px / 2, r = UNIT.radius * scale, ringWidth = UNIT.ring * scale;
@@ -89,22 +333,36 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
     return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${(to - from) * DIAL_CONTROL_SWEEP.length > 180 ? 1 : 0} ${sign === 1 ? 1 : 0} ${x2.toFixed(2)} ${y2.toFixed(2)}`;
   };
   const share = (value: number) => ringShare(range, value);
-  const ink = (slot: Parameters<typeof resolveLook>[0]) => inkColor(resolveLook(slot as { type: string }, env));
+  const ink = (slot: Parameters<typeof resolveLook>[0]) => dialInkColor(resolveLook(slot as { type: string }, env));
 
   const drawn = props.stoppers.map((stopper, at) => ({ stopper, at, value: valueOf(stopper, at) })).filter((entry): entry is { stopper: Stopper; at: number; value: number } => entry.value !== null);
   const reading = props.reading ? numberOf(props.reading.value, env) : null;
   const shows = props.center.value.shows;
   const centre = shows === 'reading' ? reading : drawn.find(entry => entry.stopper.id === shows)?.value ?? null;
-  const digits = props.center.value.fractionDigits;
-  const stopperText = drawn.map(entry => shownNumber(entry.value, digits)).join(' · ');
-  const captionText = props.center.caption === undefined ? '' : props.center.caption === 'stoppers' ? stopperText : caption;
-  const unavailable = state === 'unavailable';
+  const { fractionDigits: digits, unit } = props.center.value;
+  const factor = 10 ** digits;
+  const localizedNumber = (value: number, minimumFractionDigits: number) =>
+    new Intl.NumberFormat(undefined, { useGrouping: false, minimumFractionDigits, maximumFractionDigits: digits })
+      .format(roundHalfAwayFromZero(value * factor) / factor + 0);
+  const formatNumber = (value: number) => presentation?.number?.(value, digits) ?? shownNumber(value, digits);
+  const stopperText = drawn.map(entry => formattedCaption ? localizedNumber(entry.value, digits) : formatNumber(entry.value)).join(' · ');
+  const captionText = formattedCaption ? stopperText + (drawn.length === 1 ? unit : '') : captionSpec === 'stoppers' ? stopperText : caption;
+  const unavailable = state === 'unavailable' && (!props.temperatureCommand || reading === null);
+  const context = formattedCaption?.context;
+  const numeral = presentation?.primaryText?.(centre) ?? (centre === null ? '–' : context ? localizedNumber(centre, 0) : formatNumber(centre));
+  const readoutName = name || node.title;
+  const readoutSpeech = context
+    ? [readoutName, top,
+      !unavailable && centre !== null ? context.current.replace('{value}', numeral + unit) : context.unknownCurrent,
+      !unavailable && captionText ? context.setpoints.replace('{value}', captionText) : undefined].filter(Boolean).join(', ')
+    : `${readoutName}${spoken ? `, ${spoken}` : centre !== null ? `, ${numeral} ${unit}`.trimEnd() : ''}`;
   // Read-only and not enabled are the readout only: no stoppers, no trails, no slider elements (proposal, sections 1 and 3).
   const showStoppers = state === 'editable' && enabled;
 
   // MARK: Sending
 
   const send = (id: string, value: number) => {
+    if (props.temperatureCommand) return;
     const now = Date.now();
     if (last.current && last.current.id === id && last.current.value === value && now - last.current.at < REPEAT_MS) return;
     last.current = { id, value, at: now };
@@ -114,6 +372,7 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
     const own = props.stoppers[at]?.action;
     if (node.action) run(node.action, undefined, undefined, values);
     else if (own) run(own, value);
+    onCommit?.({ id, value, values });
   };
   /** The value under a pointer, on the grid, for a stopper (or the nearest one when `id` is absent). */
   const rawAt = (event: { clientX: number; clientY: number }): number | undefined => {
@@ -176,8 +435,8 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
 
   const bounds = drag ? stopBounds({ ...input, stoppers: input.stoppers.map(item => (item.id === drag.id ? { ...item, value: drag.value } : item)) }, drag.id) : null;
   const marks = [bounds?.lowerMark, bounds?.upperMark].filter((mark): mark is number => typeof mark === 'number');
-  const failure = selected && mode === 'edit' && props.failureText ? props.failureText.replace('{value}', shownNumber(drawn[0]?.value ?? range.min, digits)) : '';
-  return <div ref={wrapper} className={`sh-dc sh-dc-${props.size}`} role="group" aria-label={name || node.title} data-testid="dial-control" data-state={unavailable ? 'unavailable' : state === 'read-only' ? 'read-only' : undefined}
+  const failure = selected && mode === 'edit' && props.failureText ? props.failureText.replace('{value}', formatNumber(drawn[0]?.value ?? range.min)) : '';
+  return <div ref={wrapper} className={`sh-dc sh-dc-${props.size}`} role="group" aria-label={context ? undefined : readoutName} data-testid="dial-control" data-state={unavailable ? 'unavailable' : state === 'read-only' || !enabled ? 'read-only' : undefined}
     data-dimmed={dimmed || undefined} data-use={usable || undefined} style={{ '--dc-px': `${px}px` } as CSSProperties}
     onPointerMove={move} onPointerUp={finish} onPointerCancel={() => setDrag(undefined)}>
     <svg ref={svg} viewBox={`0 0 ${px} ${px}`} width={px} height={px} aria-hidden="true" focusable="false" onClick={tap}>
@@ -198,17 +457,17 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
       {showStoppers && drawn.map(({ stopper, value }) => { const [x, y] = point(share(value));
         return <circle key={stopper.id} className="sh-dc-knob" data-stopper={stopper.id} data-held={drag?.id === stopper.id || undefined} cx={x} cy={y} r={UNIT.knob * scale} strokeWidth={UNIT.rim * scale} style={{ stroke: ink(stopper.ink) }}/>; })}
     </svg>
-    <div className="sh-dc-readout" role="img" aria-label={`${name || node.title}${spoken ? `, ${spoken}` : centre !== null ? `, ${shownNumber(centre, digits)} ${props.center.value.unit}`.trimEnd() : ''}`}>
+    <div className="sh-dc-readout" role="img" aria-label={readoutSpeech} data-numeral-emphasis={presentation?.numeralEmphasis}>
       {unavailable ? <span className="sh-dc-note">{props.unavailableText}</span> : <>
         {top && <small>{top}</small>}
-        <strong>{centre === null ? '–' : shownNumber(centre, digits)}{props.center.value.unit && <sup>{props.center.value.unit}</sup>}</strong>
-        {captionText && <span>{captionText}</span>}
+        <strong>{numeral}{unit && <sup>{unit}</sup>}</strong>
+        {captionText && <span className={captionIcon ? 'sh-dc-caption' : undefined}><Glyph symbol={captionIcon} size={13}/>{captionText}</span>}
       </>}
     </div>
     {showStoppers && drawn.map(({ stopper, value }) => {
       const [x, y] = point(share(value));
       const unit = props.center.value.unit;
-      const text = stopper.spokenValue ? stopper.spokenValue.replace('{value}', shownNumber(value, digits)) : `${shownNumber(value, digits)}${unit ? ` ${unit}` : ''}`;
+      const text = stopper.spokenValue ? stopper.spokenValue.replace('{value}', formatNumber(value)) : `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
       const stopperLabel = stopperName(stopper, env);
       return <div key={stopper.id} className="sh-dc-handle" role="slider" tabIndex={usable ? 0 : -1} aria-label={stopperLabel} aria-valuemin={range.min} aria-valuemax={range.max} aria-valuenow={value} aria-valuetext={text}
         aria-disabled={!usable || undefined} aria-orientation="horizontal" data-stopper={stopper.id} data-testid={`stopper-${stopper.id}`}
@@ -220,8 +479,7 @@ export function DialControlNode({ node }: { node: NodeOf<'dial-control'> }) {
 
 /** A stopper's VoiceOver name: its text slot, read now. */
 function stopperName(stopper: Stopper, env: Environment): string {
-  const label = stopper.label as { type: string; value?: string } | undefined;
-  if (label?.type === 'literal') return String(label.value ?? '');
-  const result = evaluateOperand(stopper.label as Operand, env);
-  return result.status === 'value' && typeof result.value === 'string' ? result.value : stopper.id;
+  const { label } = stopper;
+  const result = resolveTextResult(label, evaluateOperand(label.type === 'expr' ? label.value : label, env));
+  return result.status === 'value' ? scalarText(result.value) ?? stopper.id : stopper.id;
 }

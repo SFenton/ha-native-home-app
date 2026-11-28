@@ -45,7 +45,7 @@ const flowGroups: readonly PickerGroup[] = ['item', 'inputs', 'time'];
  * (time, window, this phone, notifications, settings), the person using the app, and other model sources. A pick creates the source it
  * needs in the draft. Data Flows (the ones that give one value or one record) are their own group; inside a flow's step the picker is the flow's own (`FlowScope`).
  */
-export default function ValuePicker({ draft, groups: asked, onPick, conditions, height = 260 }: { draft: Draft; groups?: readonly PickerGroup[]; onPick: (picked: Picked) => void; /** The pick is a condition (a person test), not a value. */ conditions?: boolean; height?: number }) {
+export default function ValuePicker({ draft, groups: asked, onPick, conditions, itemKind, height = 260 }: { draft: Draft; groups?: readonly PickerGroup[]; onPick: (picked: Picked) => void; /** The pick is a condition (a person test), not a value. */ conditions?: boolean; itemKind?: ValueKind; height?: number }) {
   const { entities } = useWorkspaceData();
   const flow = useFlowScope(), scope = useLogicScope(), canvas = useLogicFields();
   // In a cell of a repeat (`sh.repeat@1`) the record's fields and its position are offered beside everything a page reads.
@@ -86,8 +86,9 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
       return out.filter(row => match(row.label));
     }
     if (repeat && !flow) {
-      for (const info of itemFieldInfos({ item: repeat.item, params: [] })) out.push({ group: 'item', label: info.name, make: () => ({ document: draft.get(), operand: { type: 'item', path: [info.name] }, kind: info.kind, closed: info.values }) });
-      out.push({ group: 'item', label: 'Position', make: () => ({ document: draft.get(), operand: { type: 'index' }, kind: 'number' }) });
+      for (const info of itemFieldInfos({ item: repeat.item, params: [] })) if (!itemKind || itemKind === info.kind)
+        out.push({ group: 'item', label: info.name, make: () => ({ document: draft.get(), operand: { type: 'item', path: [info.name] }, kind: info.kind, closed: info.values }) });
+      if (!itemKind || itemKind === 'number') out.push({ group: 'item', label: 'Position', make: () => ({ document: draft.get(), operand: { type: 'index' }, kind: 'number' }) });
     }
     // The clock to the second (`sh.countdown@1`): a flow runs on the minute clock, so only a page offers it.
     if (groups.includes('time')) out.push({ group: 'time', label: words.nowSecond, make: () => ({ document: draft.get(), operand: { type: 'clock', part: 'now-second' }, kind: 'date' }) });
@@ -114,7 +115,19 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
     if (groups.includes('models')) for (const source of document.dataSources) {
       if (source.kind !== 'model' || ['app-state@1', 'home-status@1', 'pipeline@1'].includes(source.model)) continue;
       const fields = modelReadFields(source);
-      for (const [field, as] of Object.entries(fields ?? {})) if (field !== 'phase') out.push({ group: 'models', label: `${titleCase(source.id)} · ${titleCase(field)}`, make: () => ({ document: draft.get(), operand: readOperand(source.id, [field], as), kind: kindFor(as) }) });
+      for (const [field, as] of Object.entries(fields ?? {})) {
+        if (field === 'phase') continue;
+        const weatherLabels: Readonly<Record<string, string>> = {
+          degreeText: 'Temperature with Degree Sign', todayHigh: 'Today’s High', todayLow: 'Today’s Low',
+          todayRangeText: 'Today’s High and Low', forecastStatus: 'Forecast Status',
+          briefingHeadline: 'Briefing Headline', briefingSymbol: 'Briefing Symbol', briefingSymbolRole: 'Briefing Symbol Role',
+          summaryCurrentSymbol: 'Current Condition Symbol', summaryTemperatureText: 'Temperature with Unit',
+          summaryTodayRange: 'Today’s Compact High and Low', summaryTodaySpoken: 'Today’s Spoken Forecast',
+          summaryBriefingLine: 'First Briefing Sentence',
+        };
+        const label = (source.model === 'home-weather@1' ? weatherLabels[field] : undefined) ?? titleCase(field);
+        out.push({ group: 'models', label: `${titleCase(source.id)} · ${label}`, make: () => ({ document: draft.get(), operand: readOperand(source.id, [field], as), kind: kindFor(as) }) });
+      }
     }
     if (groups.includes('person')) {
       if (conditions) {
@@ -125,7 +138,7 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
       } else out.push({ group: 'person', label: 'Person Using the App', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text' }) });
     }
     return out.filter(row => match(row.label));
-  }, [document, groups, text, entities, conditions, flow, repeat, scope, canvas]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [document, groups, text, entities, conditions, flow, repeat, scope, canvas, itemKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const order = (Object.keys(groupTitles) as PickerGroup[]).filter(group => group !== 'entities' && groups.includes(group));
   const first = order.filter(group => group === 'templateSettings' || group === 'logic'), later = order.filter(group => group !== 'templateSettings' && group !== 'logic');
   const section = (group: PickerGroup) => {
@@ -162,10 +175,10 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
 }
 
 /** A picker row (48 px: the value's name, a second line under it) that opens {@link ValuePicker} as a popover, or a pushed page when narrow. */
-export function ValuePickerRow({ draft, label, title, primary, secondary, path, groups, onPick, conditions, stacked = true, glyph, footer }: {
-  draft: Draft; label?: string; title: string; primary: React.ReactNode; secondary?: React.ReactNode; path?: string; groups?: readonly PickerGroup[]; onPick: (picked: Picked) => void; conditions?: boolean; stacked?: boolean; glyph?: React.ReactNode; footer?: React.ReactNode;
+export function ValuePickerRow({ draft, label, title, primary, secondary, path, groups, onPick, conditions, itemKind, stacked = true, glyph, footer }: {
+  draft: Draft; label?: string; title: string; primary: React.ReactNode; secondary?: React.ReactNode; path?: string; groups?: readonly PickerGroup[]; onPick: (picked: Picked) => void; conditions?: boolean; itemKind?: ValueKind; stacked?: boolean; glyph?: React.ReactNode; footer?: React.ReactNode;
 }) {
   return <PickerRow label={label} title={title} path={path} stacked={stacked} glyph={glyph} primary={primary} secondary={secondary}>
-    {close => <><ValuePicker draft={draft} groups={groups} conditions={conditions} onPick={picked => { onPick(picked); close(); }}/>{footer}</>}
+    {close => <><ValuePicker draft={draft} groups={groups} conditions={conditions} itemKind={itemKind} onPick={picked => { onPick(picked); close(); }}/>{footer}</>}
   </PickerRow>;
 }

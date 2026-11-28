@@ -9,6 +9,7 @@ import { createApp } from '../server/app';
 import { HaPublicationClient } from '../server/ha-publication';
 import { StudioStore } from '../server/store';
 import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
+import { authoredNavigationGrid } from '../src/shared/composition/navigation-grid';
 import { compileCompositionDocument, INK_DEFAULT_CAPABILITY, legacyManifest, supportedCompositionCapabilities } from '../src/shared/composition/compiler';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { servedDocument, shippedCompositionCapabilities, unloweredWords } from '../src/shared/composition/publish-target';
@@ -43,13 +44,16 @@ function withUnloweredUse(): J {
 }
 
 /** A room-navigation source whose one room opens `page-echo`, and a grid that shows it in the sheet; `onPage` also shows it on a page. */
-function withRooms(onPage = false): J {
+function withRooms(onPage = false, projected = false): J {
   const document = withLevels();
   document.dataSources.push({
     id: 'demo_rooms_source', kind: 'model', model: 'room-navigation@1', ranking: 'configured',
     items: [{ id: 'demo_room', title: 'Demo room', icon: { type: 'sf-symbol', name: 'house', rendering: 'canonical', unavailable: 'fallback' }, fill: { type: 'solid-rgb', red: 20, green: 60, blue: 100 }, bodyHint: 'Opens Demo room', action: push('page-echo') }],
   });
-  const grid = (id: string): J => ({ id, title: 'Rooms', type: 'room-navigation-grid', layout: { span: 1 }, binding: { sourceId: 'demo_rooms_source', projection: 'room-navigation@1' }, props: {} });
+  const grid = (id: string): J => {
+    const legacy = { id, title: 'Rooms', type: 'room-navigation-grid', layout: { span: 1 }, binding: { sourceId: 'demo_rooms_source', projection: 'room-navigation@1' }, props: {} } as const;
+    return projected ? authoredNavigationGrid(legacy) : legacy;
+  };
   document.modals[0].components.push(grid('demo_rooms_sheet'));
   if (onPage) document.pages[0].components.push(grid('demo_rooms_page'));
   return document;
@@ -97,15 +101,15 @@ describe('servedDocument', () => {
     expect(servedDocument(document)).toEqual({ document, unlowered: [] });
   });
 
-  it('writes a room chosen in a sheet as dismiss-then-push, on the source', () => {
-    const { document, unlowered } = servedDocument(withRooms());
+  it.each([false, true])('writes a room chosen in a sheet as dismiss-then-push on the source (projected=%s)', (projected) => {
+    const { document, unlowered } = servedDocument(withRooms(false, projected));
     expect(document.dataSources.find((source: J) => source.id === 'demo_rooms_source').items[0].action).toEqual({ type: 'dismiss-then-push', destination: push('page-echo') });
     expect(unlowered).toEqual([]);
     expect(compileCompositionDocument(document).capabilities).not.toContain(SHEET_LEVELS_CAPABILITY);
   });
 
-  it('refuses a room source that a page shows too: one source cannot be written two ways', () => {
-    const document = withRooms(true);
+  it.each([false, true])('refuses a room source that a page shows too (projected=%s)', (projected) => {
+    const document = withRooms(true, projected);
     const served = servedDocument(document);
     expect(served.unlowered).toEqual(['/document/modals/0/components/3']);
     expect(served.document.dataSources).toEqual(document.dataSources);

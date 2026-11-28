@@ -36,11 +36,11 @@ export function PickerRow({ label, primary, secondary, title, path, children, gl
 }
 
 /** The entity field: friendly name first, the id second. `onPick` receives the row (or a typed id). */
-export function EntityField({ label = 'Entity', entityId, domains, onPick, path }: { label?: string; entityId?: string; domains?: readonly string[]; onPick: (row: EntityRow) => void; path?: string }) {
+export function EntityField({ label = 'Entity', entityId, domains, restrict, onPick, path }: { label?: string; entityId?: string; domains?: readonly string[]; restrict?: readonly string[]; onPick: (row: EntityRow) => void; path?: string }) {
   const { entities } = useWorkspaceData();
   const row = entities.find(item => item.entityId === entityId);
   return <PickerRow label={label} title={label === 'Entity' ? 'Entity' : label} path={path} primary={entityId ? row?.name ?? entityId : <span className="w2-placeholder">Choose</span>}>
-    {close => <EntityList domains={domains} onPick={picked => { onPick(picked); close(); }}/>}
+    {close => <EntityList domains={domains} restrict={restrict} onPick={picked => { onPick(picked); close(); }}/>}
   </PickerRow>;
 }
 

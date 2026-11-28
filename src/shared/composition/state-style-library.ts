@@ -3,7 +3,7 @@ import { compositionChildren, type CompositionDocument, type CompositionNode } f
 import {
   arcAllowed, builtInStyle, colourAllowed, builtInStyles, defaultStateLook, overrideLayers, resolveTileStyle, suggestBuiltInStyle,
   type OverrideLayer, type StateFallback, type StateOverride, type StateRule, type StateStyleDefinition, type StateStyleLibrary,
-  type StateTileBinding,
+  type StateTileBinding, type StateTileStyleBinding,
 } from './state-styles';
 
 /**
@@ -92,6 +92,7 @@ export const overrideFor = (binding: StateTileBinding, state: string): StateOver
 
 /** Sets one layer of one state's override; an empty value clears the layer. */
 export function setOverride(binding: StateTileBinding, state: string, layer: OverrideLayer, value: string | undefined): StateTileBinding {
+  if (binding.projection) throw new Error('A provider face does not use state-style overrides');
   const overrides = (binding.overrides ?? []).filter(item => item.state !== state);
   const current = overrideFor(binding, state) ?? { state };
   const next = { ...current, [layer]: value === '' ? undefined : value } as StateOverride;
@@ -103,6 +104,7 @@ export function setOverride(binding: StateTileBinding, state: string, layer: Ove
 
 /** Resets one layer of one override, or the whole state's override when no layer is given. The tile keeps its link to the style. */
 export function resetOverride(binding: StateTileBinding, state: string, layer?: OverrideLayer): StateTileBinding {
+  if (binding.projection) throw new Error('A provider face does not use state-style overrides');
   if (!layer) {
     const overrides = (binding.overrides ?? []).filter(item => item.state !== state);
     const { overrides: _old, ...rest } = binding;
@@ -123,6 +125,7 @@ export const overriddenLayers = (binding: StateTileBinding, state: string): Over
  */
 export function saveAsNewStyle(document: Pick<CompositionDocument, 'stateStyles'>, binding: StateTileBinding, name: string):
   { library: StateStyleLibrary; binding: StateTileBinding } | undefined {
+  if (binding.projection) return undefined;
   const source = resolveTileStyle(binding, document.stateStyles);
   if (!source) return undefined;
   const copy: StateStyleDefinition = { ...structuredClone(source), id: createId('style'), name, base: builtInStyle(source.id) ? source.id as StateStyleDefinition['base'] : source.base };
@@ -263,7 +266,9 @@ export function styleFromEntity(entityId: string, name: string, draft: StateMapD
  * A new `state-tile` node for `entityId`: the style the Studio suggests by domain and device class (`state-styles.md`), else the
  * first saved style of the entity's domain, else none. A tile with no style would be rejected, so no node is made for it.
  */
-export function newStateTile(entityId: string, name: string, deviceClass: string | undefined, library: StateStyleLibrary | undefined): StateTileNode | undefined {
+export type EntityStateTileNode = StateTileNode & { binding: StateTileStyleBinding };
+
+export function newStateTile(entityId: string, name: string, deviceClass: string | undefined, library: StateStyleLibrary | undefined): EntityStateTileNode | undefined {
   const builtIn = suggestBuiltInStyle(entityId, deviceClass);
   const saved = builtIn ? undefined : library?.styles.find(style => style.domain === entityId.split('.')[0]);
   if (!builtIn && !saved) return undefined;
@@ -271,7 +276,7 @@ export function newStateTile(entityId: string, name: string, deviceClass: string
     id: createId('state-tile'), title: name.trim() || entityId, type: 'state-tile', layout: {},
     icon: { type: 'sf-symbol', name: 'circle', rendering: 'canonical', unavailable: 'fallback' }, props: {},
     binding: { entityId, ...(builtIn ? { builtIn } : { styleId: saved!.id }) },
-  } as StateTileNode;
+  } as EntityStateTileNode;
 }
 
 /** The document with `tile` added at the end of page `pageId`. An unknown page leaves the document as it was. */

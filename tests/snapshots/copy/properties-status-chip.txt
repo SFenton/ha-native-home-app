@@ -3,23 +3,20 @@ Status chip · Home › Status
 Title
 Icon
 Light bulb
-Entity
+Status Source
 Home status · lights
 Width
 Automatic
 Half
 Full
+State Appearances
+1 state
 Badge
 None
-By state
-1 state
 Icon color
 None
 Fill
 Standard
-Announce changes
-None
-Value change
 Partly Folded
 Automatic
 Across the Top
@@ -31,6 +28,9 @@ When tapped
 Opens Lights
 Only show when
 Always
+Announce Changes
+None
+Value change
 Advanced
 
 [names]
@@ -47,23 +47,20 @@ Status chip · Home › Status
 Title
 Icon
 Light bulb
-Entity
+Status Source
 Home status · lights
 Width
 Automatic
 Half
 Full
+State Appearances
+1 state
 Badge
 None
-By state
-1 state
 Icon color
 None
 Fill
 Standard
-Announce changes
-None
-Value change
 Partly Folded
 Automatic
 Across the Top
@@ -75,6 +72,9 @@ When tapped
 Opens Lights
 Only show when
 Always
+Announce Changes
+None
+Value change
 Advanced
 ID
 Set by the app: how it is drawn, the unavailable look.

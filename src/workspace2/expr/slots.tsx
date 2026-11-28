@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { valueAt, type EditorPath, type SchemaField } from '../../composition-editor';
+import { fieldVariants, valueAt, variantName, type EditorPath, type SchemaField } from '../../composition-editor';
 import { useRows } from '../rowsContext';
 import ValueField from './ValueField';
 import type { LookKind } from './LookControl';
@@ -23,7 +23,7 @@ const looks: Record<string, LookKind> = { icon: 'icon', glyph: 'glyph', fill: 'f
 function SlotField({ path, schema, label }: { path: EditorPath; schema: SchemaField; label: string }) {
   const itemName = useItemName(path);
   if (schema.xValue === 'text') return <ValueField label={label} path={path} kind="text" itemName={itemName} maxLength={schema.maxLength}/>;
-  const look = looks[String(path.at(-1))] ?? 'fill';
+  const look = fieldVariants(schema).some(variant => variantName(variant) === 'sf-symbol') ? 'icon' : looks[String(path.at(-1))] ?? 'fill';
   return <ValueField label={label} path={path} kind={look === 'icon' ? 'icon' : 'color'} look={look} itemName={itemName} modes={schema.xBound ? ['fixed', 'entity', 'rules'] : ['fixed', 'rules']}/>;
 }
 /** The control for a value slot, or undefined when the field is not one. Use as `FieldOptions.slot`. */

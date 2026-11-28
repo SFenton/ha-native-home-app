@@ -1,5 +1,6 @@
 Study Lights
 Light group tile · State Words › Authored words
+Convert to State Tile
 Title
 Entity
 light.demo_tc_lamp
@@ -23,12 +24,10 @@ Always
 Swipe to Adjust
 Off
 Advanced
-ID
 
 [names]
 More
 Close
+State Tile
 Only show when: Always.
 Swipe to Adjust, Off
-tc-w2-lamp
-Copy ID

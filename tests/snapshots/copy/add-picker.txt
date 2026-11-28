@@ -13,6 +13,7 @@ Symbol
 Chart
 Gauge
 Section
+Video
 Tile grid
 Dial
 Dial Control
@@ -21,6 +22,7 @@ Status rail
 Row
 Button
 Text
+Inline Alert
 Settings link
 Command
 Choice

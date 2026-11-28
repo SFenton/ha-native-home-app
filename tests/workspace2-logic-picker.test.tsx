@@ -36,6 +36,22 @@ function Shell({ document, children }: { document: CompositionDocument; children
   return <ToastHost><WorkspaceDataProvider document={document} house={house}><RowsProvider value={{ document, onChange: () => {}, onError: () => {} }}>{children}</RowsProvider></WorkspaceDataProvider></ToastHost>;
 }
 
+it('offers formatted Weather data through the standard value picker without creating another source', () => {
+  const document: CompositionDocument = { ...logic, dataSources: [...logic.dataSources, {
+    id: 'forecast', kind: 'model', model: 'home-weather@1', inputs: {
+      weatherEntityId: { type: 'literal', value: 'weather.demo_forecast' }, units: 'source@1',
+    },
+  }] };
+  const onPick = vi.fn();
+  const view = render(<Shell document={document}><ValuePicker draft={createDraft(document)} groups={['models']} onPick={onPick}/></Shell>);
+  fireEvent.click(view.getByRole('button', { name: 'Forecast · Temperature with Degree Sign' }));
+  expect(onPick).toHaveBeenCalledWith({ document, kind: 'text',
+    operand: { type: 'read', from: { type: 'source', sourceId: 'forecast', path: ['degreeText'] }, as: 'string', missing: 'unavailable' } });
+  fireEvent.click(view.getByRole('button', { name: 'Forecast · Today’s High' }));
+  expect(onPick).toHaveBeenLastCalledWith({ document, kind: 'number',
+    operand: { type: 'read', from: { type: 'source', sourceId: 'forecast', path: ['todayHigh'] }, as: 'number', missing: 'unavailable' } });
+});
+
 describe('How Many Are… (the count starter)', () => {
   const open = async (document: CompositionDocument, onCases: (result: CountResult) => void) => {
     const draft = createDraft(document);

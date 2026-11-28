@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { PipelineInputs } from '../shared/composition/pipeline';
+import type { RepeatPaging } from '../shared/composition/schema';
 import type { Json } from '../shared/types';
 
 /** Where a records flow stands for a repeat: no answer yet, records, an empty list, an answer that cannot be read, or a failed run. */
@@ -34,8 +35,9 @@ export function textStepOf(scale: number | undefined): number {
  * How many cells one page of a paged repeat holds (`paging`): the compact or regular count, times the factor of the text size, rounded down, never below
  * `minimum` (1 when absent) and never above the count itself.
  */
-export function pageSizeOf(paging: { compact: number; regular: number; scaleByTextSize?: number[]; minimum?: number }, regular: boolean, step: number): number {
+export function pageSizeOf(paging: RepeatPaging, regular: boolean, step: number): number {
   const base = regular ? paging.regular : paging.compact;
-  const scaled = Math.floor(base * (paging.scaleByTextSize?.[step] ?? 1) + 1e-9);
+  const value = base * (paging.scaleByTextSize?.[step] ?? 1);
+  const scaled = paging.sizing === 'window-class' ? Math.round(value) : Math.floor(value + 1e-9);
   return Math.max(paging.minimum ?? 1, Math.min(base, scaled));
 }

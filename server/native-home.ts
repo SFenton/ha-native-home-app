@@ -65,6 +65,7 @@ const stateSchema = z.object({
   targetTempHigh: finite.optional(),
   targetTempLow: finite.optional(),
   hvacModes: options.optional(),
+  awayModeActive: z.boolean().optional(),
   presetMode: text.optional(),
   presetModes: options.optional(),
   fanMode: text.optional(),
@@ -383,6 +384,9 @@ export function projectNativeState(raw: unknown, wantedAttributes?: ReadonlySet<
     preset_mode: 'presetMode', preset_modes: 'presetModes', fan_mode: 'fanMode', fan_modes: 'fanModes',
     swing_mode: 'swingMode', swing_modes: 'swingModes', current_humidity: 'currentHumidity', humidity: 'targetHumidity',
   });
+  if (domain === 'climate' && typeof attributes.away_mode_active === 'boolean') {
+    projected.awayModeActive = attributes.away_mode_active;
+  }
   if (domain === 'select' || domain === 'input_select') projectFields(projected, attributes, { options: 'options' });
   if (domain === 'number' || domain === 'input_number') projectFields(projected, attributes, { min: 'min', max: 'max', step: 'step' });
   if (domain === 'humidifier') projectFields(projected, attributes, {

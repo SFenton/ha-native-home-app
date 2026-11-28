@@ -23,6 +23,13 @@ export const remoteKeySchema = object({
 });
 const options = z.array(object({ value: label, label })).max(64);
 const states = { key: label, icon: symbol, states: options, fallbackText: title, unavailableText: title };
+export const APP_LAUNCH_PROJECTION = 'app-launch@1';
+export const appLaunchCapability = 'sh.app-launch-tile@1';
+export const appKeySchema = label;
+export const appFaceSchema = object({
+  key: appKeySchema, artwork: z.enum(['none', 'provider']), whiteBackground: z.boolean(), activeText: title,
+});
+export const remoteFeedbackSchema = object({ loadingText: title, errorText: title });
 const navigation = z.discriminatedUnion('type', [
   object({ type: z.literal('push'), pageId: identifierSchema, arguments: object({}),
     origin: z.literal('sender'), duplicate: z.literal('reuse-nearest') }),
@@ -39,8 +46,7 @@ export const remoteControlSchema = z.discriminatedUnion('kind', [
   object({ kind: z.literal('keys'), layout: z.enum(['pad', 'transport']), label: title, keys: z.array(remoteKeySchema).min(1).max(9) }),
   object({ kind: z.literal('volume'), keys: z.array(remoteKeySchema).length(3), unavailableText: title, errorText: title }),
   object({ kind: z.literal('keyboard'), label, placeholder: label, sendLabel: label, cancelLabel: label, errorText: title }),
-  object({ kind: z.literal('app'), key: label, icon: symbol, artwork: z.enum(['none', 'provider']),
-    whiteBackground: z.boolean(), activeText: title }),
+  object({ kind: z.literal('app'), key: appKeySchema, icon: symbol, ...appFaceSchema.omit({ key: true }).shape }),
   object({ kind: z.literal('device'), ...states, presentation: z.enum(['row', 'tile']).optional(),
     family: z.enum(['media', 'power']).optional(),
     personalization: object({ residentId: identifierSchema, ownTitle: title, otherTitle: title }).optional() }),

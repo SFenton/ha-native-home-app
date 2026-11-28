@@ -1,10 +1,12 @@
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
+import { deviceModels } from '../shared/composition/room-devices';
 import { initialLocalValue, type LocalValue } from '../shared/composition/shell';
+import { isWeatherSource, weatherBriefingFields, weatherSummaryFields } from '../shared/composition/model-reads';
 import type { NativeCurrentUser, NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
 import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
-import { projectPanelSource } from './projections-panels';
+import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
 import {
   airQualityChipSummary, airQualityColor, airSummary, cardSubtitle, climateSubtitle, climateText, contactChipState, css, detailSubtitle, isActive as roomIsActive, isOccupied, isOpen, isVentOpen,
   normalizedRange, overviewActive, type Group,
@@ -151,7 +153,7 @@ function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: 
         : active ? kind === 'occupancy' ? labels.active : `${count}${labels.countSuffix}` : labels.idle;
     const away = (inputs.awayEntityIds ?? []).some(id => read(id.value)?.state === 'on');
     const state = kind === 'contacts' ? contactChipState(active, inputs.alarmEntityId ? read(inputs.alarmEntityId.value)?.state : undefined, away) : active ? 'active' : 'idle';
-    return done(state, text, 'ready', { count, total: ids.length }, active);
+    return done(state, text, 'ready', { count, total: ids.length, hasAggregate: kind === 'lights' && Boolean(safe(group.entityId)) }, active);
   }
   if (inputs.projection === 'climate') {
     const cover = inputs.format === 'item' && entities[0]?.entityId.startsWith('cover.') === true && isVentOpen(entities[0]);
@@ -203,6 +205,8 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
       const brightness = found?.brightness;
       return result(source.model, phase, {
         phase, isOn: on, state: found?.state ?? 'unavailable', ...(found ? { entityId: found.entityId } : {}), stateText: phase === 'loading' ? 'Loading' : stateText(found),
+        roomPowerReady: phase === 'ready' && (!members.length || members.some(member => member && !isDead(member.state))),
+        roomPowerOn: roomIsActive(found) || members.some(roomIsActive),
         brightnessPercent: typeof brightness === 'number' ? Math.round(brightness / 255 * 100) : null,
         memberCount: members.length, membersOn: members.filter(member => member?.state === 'on').length,
       });
@@ -255,6 +259,14 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
     read(sourceId, path) {
       const source = sources.get(sourceId);
       if (!source) return unavailable;
+      if (isWeatherSource(source) && path.length === 1) {
+        const project = Object.hasOwn(weatherBriefingFields, path[0]) ? projectWeatherBriefing
+          : Object.hasOwn(weatherSummaryFields, path[0]) ? projectWeatherSummary : undefined;
+        if (project) {
+          const field = project(source, house, overlay, path[0]);
+          return field === undefined ? unavailable : value(field);
+        }
+      }
       const projection = projectSource(source, house, overlay, entityId => {
         if (!entityId || typeof entityId !== 'object') return undefined;
         const operand = entityId as { type: string; value?: unknown };
@@ -267,7 +279,10 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
         } finally { resolving.delete(sourceId); }
       }, sources);
       if (source.kind === 'ha-entity') return readEntity(house, overlay, projection, path);
-      if (projection.phase === 'loading' && path[0] !== 'phase') return loading;
+      if (projection.phase === 'loading' && path[0] !== 'phase'
+        && !(source.model === 'home-weather@1' && ['forecastStatus', 'todayRangeText'].includes(path[0]))) return loading;
+      if (projection.phase === 'unavailable' && path.length === 1 && path[0] === 'stateText'
+        && deviceModels.some(model => model === source.model)) return unavailable;
       const field = path.length === 1 ? projection.fields[path[0]] : undefined;
       return field === undefined ? projection.phase === 'loading' ? loading : unavailable : value(field);
     },
@@ -349,6 +364,7 @@ function changeFor(domain: string, service: string, entity: NativeState, data: R
     return Object.keys(change).length ? change : undefined;
   }
   if (domain === 'climate' && service === 'set_hvac_mode' && typeof data.hvac_mode === 'string') return { state: data.hvac_mode };
+  if (domain === 'climate' && service === 'set_fan_mode' && typeof data.fan_mode === 'string') return { fanMode: data.fan_mode };
   return undefined;
 }
 

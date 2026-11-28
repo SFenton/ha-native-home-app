@@ -31,8 +31,9 @@ export function StylePage({ id }: { id: string }) {
     push?.pop(); push?.push({ title: `${style.name} copy`, body: <StylePage id={copy.id}/> });
   };
   const first = tiles[0];
+  const firstBinding = first && !('projection' in first.binding) ? first.binding : undefined;
   return <div className="w2-style-page">
-    <StylePreview style={style} title={first?.title ?? style.name} overrides={first?.binding.overrides} icon={first?.icon.name}/>
+    <StylePreview style={style} title={first?.title ?? style.name} overrides={firstBinding?.overrides} icon={first?.icon?.name}/>
     {readOnly && <div className="w2-style-locked"><p className="w2-caption">Built-in styles can’t be changed.</p><button type="button" onClick={duplicate}>Duplicate to Edit</button></div>}
     <div className="w2-row"><div className="field"><span>Name</span><TextInput label="Name" value={style.name} maxLength={80} disabled={readOnly}
       onCommit={name => name.trim() && library && onChange({ ...document, stateStyles: renameStyle(library, id, name.trim()) }, `style-name:${id}`)}/></div></div>

@@ -13,7 +13,7 @@ const doc = fixture.document;
 const index = buildDocumentIndex(doc);
 const first = (type: string) => [...index.entries.values()].find(entry => entry.node?.type === type)!;
 const containers = [['page', 'page:page-home'], ['grid', first('tile-grid').key], ['section', first('section').key], ['rail', first('status-rail').key]] as const;
-const probe = (type: (typeof tileTypes)[number]) => type.domains ? { entityId: `${type.domains[0]}.probe`, name: 'Probe' } : undefined;
+const probe = (type: (typeof tileTypes)[number]) => type.domains ? { entityId: `${type.domains[0] ?? 'sensor'}.probe`, name: 'Probe' } : undefined;
 
 describe('the Add picker offers only what a container accepts, and what it adds compiles', () => {
   it('starts from a document that compiles', () => { expect(compositionErrors(doc)).toEqual([]); });

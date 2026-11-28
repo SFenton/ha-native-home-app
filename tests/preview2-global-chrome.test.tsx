@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { useBarPresence } from '../src/preview2/bar-presence';
 import { demoHouse } from '../src/preview2/demo-house';
-import { emptyOverlay, type Overlay } from '../src/preview2/projections';
+import { emptyOverlay, houseFrom, type House, type Overlay } from '../src/preview2/projections';
 import Preview2, { previewWindows, type PreviewSurface, type PreviewWindow } from '../src/preview2/Preview2';
 import { duoWindow } from '../src/preview2/windows';
 import { demoDocument } from './preview2-gc-fixture';
@@ -15,11 +15,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const [iphone, , , duoSideways, ipadUpright, ipadSideways] = previewWindows;
 
 /** The shell's job: it holds the surface and the overlay and passes them down. */
-function Shell({ document, window: win = iphone, mode = 'use' }: { document: CompositionDocument; window?: PreviewWindow; mode?: 'edit' | 'use' }) {
+function Shell({ document, window: win = iphone, mode = 'use', house = demoHouse(document) }: { document: CompositionDocument; window?: PreviewWindow; mode?: 'edit' | 'use'; house?: House }) {
   const [surface, setSurface] = useState<PreviewSurface>({ kind: 'page', id: 'page-home' });
   const [overlay, setOverlay] = useState<Overlay>(emptyOverlay);
   return <Preview2 document={document} mode={mode} surface={surface} onSurfaceChange={setSurface} onSelect={() => undefined} window={win} bezel={false}
-    house={demoHouse(document)} overlay={overlay} onOverlayChange={setOverlay}/>;
+    house={house} overlay={overlay} onOverlayChange={setOverlay}/>;
 }
 const tapIn = (scope: Element, target: string) => act(() => { fireEvent.click(scope.querySelector<HTMLElement>(`[data-sel^="node:"][data-sel$="_to_${target}"] button`)!); });
 const current = (root: HTMLElement) => root.querySelector<HTMLElement>('.sh-page[data-current]')!;
@@ -64,6 +64,25 @@ describe('a push from a sheet in the preview', () => {
     act(() => { fireEvent.click(container.querySelector('.sh-sheet button[aria-label="Close"]')!); });
     expect(container.querySelector('.sh-sheet')).toBeNull();
     expect(current(container).dataset.page).toBe('page-home');
+  });
+
+  it('shows the Weather sky only on the root and restores it when popping a level', () => {
+    const document = demoDocument();
+    const modal = document.modals.find(item => item.id === 'demo_sheet')!;
+    modal.layout.ground = { type: 'scene', preset: 'weather-atmosphere@1', sourceId: 'weather-sky' };
+    modal.presentation = { ...modal.presentation, appearance: 'dark', adaptive: false, fullScreen: false };
+    document.dataSources.push({
+      id: 'weather-sky', kind: 'model', model: 'home-weather@1',
+      inputs: { weatherEntityId: { type: 'literal', value: 'weather.demo_home' }, units: 'source@1' },
+    });
+    const house = houseFrom({ states: [{ entityId: 'weather.demo_home', state: 'sunny', name: 'Home' }] });
+    const { container, getByRole } = render(<Shell document={document} house={house}/>);
+    tapIn(container, 'sheet');
+    expect(getByRole('dialog', { name: 'Demo Sheet' }).getAttribute('data-atmosphere')).toBe('sunny');
+    tapIn(getByRole('dialog'), 'demo_level_a');
+    expect(getByRole('dialog', { name: 'Demo Level A' }).hasAttribute('data-atmosphere')).toBe(false);
+    fireEvent.click(getByRole('button', { name: 'Back' }));
+    expect(getByRole('dialog', { name: 'Demo Sheet' }).getAttribute('data-atmosphere')).toBe('sunny');
   });
 });
 

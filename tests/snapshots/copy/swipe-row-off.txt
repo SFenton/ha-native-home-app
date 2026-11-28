@@ -1,5 +1,6 @@
 Hall Lights
 Light group tile · Swipe › Swipe
+Convert to State Tile
 Title
 Entity
 light.demo_tc_plain
@@ -23,12 +24,10 @@ Always
 Swipe to Adjust
 Off
 Advanced
-ID
 
 [names]
 More
 Close
+State Tile
 Only show when: Always.
 Swipe to Adjust, Off
-tc-light-plain
-Copy ID

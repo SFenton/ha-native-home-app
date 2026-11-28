@@ -4,7 +4,8 @@
  * it is a `pending` reject (see `corpus-handshake.ts`). The Studio either compiles it (an accept) or gives the first issue the case
  * records by hand (`expect` in `layout-corpus.ts`, checked here: the generator fails when the Studio disagrees).
  *
- *   tsx scripts/generate-layout-corpus.ts   # rewrites contract/corpus/{accept,reject}/{pending-,}{tab-blocks,tab-bar,overlay,tile-parts,readout-tone}-*.json and their index entries
+ *   tsx scripts/generate-layout-corpus.ts
+ *   tsx scripts/generate-layout-corpus.ts tile-parts-bedside-face ... # rewrites only the named cases and no unrelated frozen fixtures
  *
  * The evaluation cases of the same families are written by `generate-expression-corpus.ts`, which owns `contract/corpus/evaluation`.
  */
@@ -22,12 +23,25 @@ const base: J = JSON.parse(readFileSync(path.join(root, 'accept/fixture-composit
 const PAGE = 2;
 const shipped = shippedCapabilities(root);
 const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${layoutFamilies.join('|')})-`).test(String(file));
+const requested = process.argv.slice(2).map(name => name.replace(/^pending-/, ''));
+const cases = requested.length
+  ? layoutCases.filter(item => requested.includes(item.name.replace(/^pending-/, '')))
+  : layoutCases;
+if (requested.length && cases.length !== requested.length)
+  throw new Error(`Unknown layout cases: ${requested.filter(name => !cases.some(item => item.name.replace(/^pending-/, '') === name)).join(', ')}`);
+const selectedStems = new Set(cases.map(item => item.name.replace(/^pending-/, '').replace(new RegExp(`^(${layoutFamilies.join('|')})-`), '')));
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
-index.cases = index.cases.filter(entry => !own(entry.file));
-for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
+const selectedFile = (file: string) => {
+  if (!own(file)) return false;
+  if (!requested.length) return true;
+  const stem = file.replace(new RegExp(`^(accept|reject)/(?:pending-)?(?:${layoutFamilies.join('|')})-`), '').replace(/\.json$/, '');
+  return selectedStems.has(stem);
+};
+index.cases = index.cases.filter(entry => !selectedFile(String(entry.file)));
+for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (selectedFile(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
 
 const problems: string[] = [];
-for (const item of layoutCases) {
+for (const item of cases) {
   const draft = structuredClone(base);
   draft.document.pages[PAGE].components = item.components;
   item.tweak?.(draft);
@@ -53,4 +67,4 @@ for (const item of layoutCases) {
 }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
-console.log(`wrote ${layoutCases.length} layout publication cases (${layoutCases.filter(item => !item.reject).length} compile)`);
+console.log(`wrote ${cases.length} layout publication cases (${cases.filter(item => !item.reject).length} compile)`);

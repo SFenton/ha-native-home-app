@@ -1,10 +1,12 @@
-import { useContext, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { PipelineInputs } from '../../shared/composition/pipeline';
+import { isWeatherSource } from '../../shared/composition/model-reads';
 import { spacePoints } from '../../shared/composition/stack-layout';
 import type { Json } from '../../shared/types';
 import { CopyContext, ListContext, pageSizeOf, textStepOf, type RecordsAnswer } from '../flow-records';
+import { projectWeatherRecords } from '../projections-panels';
 import { RenderCtx, useRender } from '../render-context';
 import { useElementWidth } from '../useElementWidth';
 import { Children } from './Children';
@@ -13,51 +15,102 @@ import './repeat.css';
 
 /** The width from which a window counts as regular for paging (`paging.regular`): an iPad or a wide landscape window, not a phone. */
 const REGULAR_WIDTH = 600;
+/** Two 44-point buttons, two 8-point gutters and at least 44 points for the strip. */
+const MIN_EDGE_BUTTON_WIDTH = 148;
 type Child = NodeOf<'repeat'>['children'][number];
 
 /** One cell of a repeat: its template drawn with `item` and `index` set, in a context of its own so the cell's rules and kept values never mix with a sibling's. */
-function Cell({ child, item, index, copy }: { child: Child; item: Json; index: number; copy: boolean }) {
+function Cell({ child, item, index, copy, decorative }: { child: Child; item: Json; index: number; copy: boolean; decorative?: boolean }) {
   const base = useContext(RenderCtx)!;
   const scoped = useMemo(() => ({
     ...base, env: { ...base.env, item, index }, scope: { item, index }, previous: new Map<string, boolean>(), kept: new Map<string, unknown>(),
     run: (action: Parameters<typeof base.run>[0], control?: Json) => base.run(action, control, { item, index }),
   }), [base, item, index]);
   return <RenderCtx.Provider value={scoped}><CopyContext.Provider value={copy}>
-    <div className="sh-repeat-cell" data-index={index}><Children nodes={[child]}/></div>
+    <div className="sh-repeat-cell" data-index={index} inert={decorative && base.mode === 'use' ? true : undefined}><Children nodes={[child]}/></div>
   </CopyContext.Provider></RenderCtx.Provider>;
 }
 
 /** The cells in pages: a row that snaps a page at a time, with the page indicator and the previous and next buttons when the paging asks for them. */
-function Pages({ cells, node, size, regular }: { cells: React.ReactNode[]; node: NodeOf<'repeat'>; size: number; regular: boolean }) {
+function Pages({ cells, node, size, regular, width, decorative }: {
+  cells: React.ReactNode[]; node: NodeOf<'repeat'>; size: number; regular: boolean; width: number; decorative: boolean;
+}) {
   const paging = node.props.paging!;
   const track = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(0);
+  const [first, setFirst] = useState(0);
+  const anchor = useRef(0);
   const pages = Math.max(1, Math.ceil(cells.length / size));
+  const page = Math.min(pages - 1, Math.floor(first / size));
   const gap = spacePoints(node.props.spacing);
-  const go = (to: number) => { const next = Math.max(0, Math.min(pages - 1, to)); setPage(next); const el = track.current; if (el) el.scrollLeft = next * el.clientWidth; };
-  const onScroll = () => { const el = track.current; if (el && el.clientWidth > 0) setPage(Math.round(el.scrollLeft / el.clientWidth)); };
+  const edges = paging.buttonPlacement === 'edges';
+  const buttons = paging.buttons === 'regular-width' && regular && pages > 1 && (!edges || width >= MIN_EDGE_BUTTON_WIDTH);
+  const edgeButtons = edges && buttons;
+  const remember = (next: number) => { anchor.current = next * size; setFirst(anchor.current); };
+  const go = (to: number) => {
+    const next = Math.max(0, Math.min(pages - 1, to));
+    remember(next);
+    const el = track.current;
+    if (el) el.scrollLeft = next * el.clientWidth;
+  };
+  const onScroll = () => {
+    const el = track.current;
+    if (el && el.clientWidth > 0) {
+      const entered = Math.max(0, Math.min(pages - 1, Math.round(el.scrollLeft / el.clientWidth)));
+      if (entered !== page) remember(entered);
+    }
+  };
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (el) el.scrollLeft = Math.min(pages - 1, Math.floor(anchor.current / size)) * el.clientWidth;
+  }, [pages, size, width, edgeButtons]);
   const slices = Array.from({ length: pages }, (_, at) => cells.slice(at * size, (at + 1) * size));
-  const buttons = paging.buttons === 'regular-width' && regular && pages > 1;
-  return <div className="sh-repeat-paged" data-regular={regular ? '' : undefined}>
-    <div className="sh-repeat-track" ref={track} onScroll={onScroll} role="group" aria-label={paging.label ?? node.title} data-testid="repeat-track">
+  const button = (next: boolean) => <button type="button" className="sh-repeat-button" data-direction={next ? 'next' : 'previous'}
+    aria-label={next ? paging.nextLabel ?? 'Next page' : paging.previousLabel ?? 'Previous page'}
+    tabIndex={decorative ? -1 : undefined}
+    disabled={next ? page === pages - 1 : page === 0} onClick={() => go(page + (next ? 1 : -1))}>
+    {next ? <ChevronRight size={16} aria-hidden="true"/> : <ChevronLeft size={16} aria-hidden="true"/>}
+  </button>;
+  const pageValue = `Page ${page + 1} of ${pages}`;
+  return <div className="sh-repeat-paged" aria-hidden={decorative || undefined} data-regular={regular ? '' : undefined} data-edges={edges ? '' : undefined} data-edge-buttons={edgeButtons ? '' : undefined}>
+    <div className="sh-repeat-track" ref={track} onScroll={onScroll} role="group" tabIndex={decorative ? -1 : undefined} aria-label={edges && paging.indicator ? undefined : paging.label ?? node.title} data-repeat-scroll="" data-testid="repeat-track">
       {slices.map((slice, at) => <div key={at} className="sh-repeat-page" data-page={at} style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, gap }}>{slice}</div>)}
     </div>
-    {(paging.indicator || buttons) && pages > 1 && <div className="sh-repeat-footer">
-      {buttons && <button type="button" className="sh-repeat-button" aria-label="Previous page" disabled={page === 0} onClick={() => go(page - 1)}><ChevronLeft size={16} aria-hidden="true"/></button>}
-      {paging.indicator && <div className="sh-repeat-dots" role="img" aria-label={`Page ${page + 1} of ${pages}`} data-testid="repeat-dots">
-        {slices.map((_, at) => <i key={at} data-current={at === page ? '' : undefined}/>)}</div>}
-      {buttons && <button type="button" className="sh-repeat-button" aria-label="Next page" disabled={page === pages - 1} onClick={() => go(page + 1)}><ChevronRight size={16} aria-hidden="true"/></button>}
+    {edgeButtons && <>{button(false)}{button(true)}</>}
+    {(paging.indicator || (!edges && buttons)) && pages > 1 && <div className="sh-repeat-footer">
+      {!edges && buttons && button(false)}
+      {paging.indicator && (edges ? <div className="sh-repeat-dots sh-repeat-adjustable" role="slider" tabIndex={decorative ? -1 : 0}
+        aria-label={paging.label ?? node.title} aria-valuemin={1} aria-valuemax={pages} aria-valuenow={page + 1} aria-valuetext={pageValue}
+        data-testid="repeat-dots" onClick={event => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          go(page + (event.clientX >= bounds.left + bounds.width / 2 ? 1 : -1));
+        }} onKeyDown={event => {
+          let target: number;
+          switch (event.key) {
+            case 'ArrowLeft': case 'ArrowDown': target = page - 1; break;
+            case 'ArrowRight': case 'ArrowUp': target = page + 1; break;
+            case 'Home': target = 0; break;
+            case 'End': target = pages - 1; break;
+            default: return;
+          }
+          event.preventDefault();
+          go(target);
+        }}>
+        {pages > 10 ? `${page + 1} of ${pages}` : slices.map((_, at) => <i key={at} data-current={at === page ? '' : undefined}/>)}
+      </div> : <div className="sh-repeat-dots" role="img" aria-label={pageValue} data-testid="repeat-dots">
+        {slices.map((_, at) => <i key={at} data-current={at === page ? '' : undefined}/>)}
+      </div>)}
+      {!edges && buttons && button(true)}
     </div>}
   </div>;
 }
 
 /** What the repeat draws for an answer: its template once for each record, or its placeholder, or its words. */
 function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsAnswer }) {
-  const { mode, statePreview, textScale } = useRender();
+  const { fold, mode, statePreview, textScale } = useRender();
   const { props, children } = node;
   const host = useRef<HTMLDivElement>(null);
   const width = useElementWidth(host);
-  const regular = width >= REGULAR_WIDTH;
+  const regular = props.paging?.sizing === 'window-class' && fold ? fold.regular : width >= REGULAR_WIDTH;
   const forced = mode === 'edit' && statePreview?.nodeId === node.id ? statePreview.state : undefined;
   const state = forced === 'loading' || forced === 'empty' || forced === 'error' || forced === 'unavailable' ? forced : answer.state;
   const stale = forced === 'stale' || (answer.stale === true && state === 'ready');
@@ -66,21 +119,25 @@ function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsA
   const shown = state === 'ready' || forced === 'stale' ? answer.records.slice(0, limit) : [];
   const horizontal = props.axis === 'horizontal';
   const gap = spacePoints(props.spacing);
-  const word = state === 'loading' ? props.loadingText : state === 'empty' ? props.emptyText : state === 'error' ? props.errorText : props.unavailableText;
+  const word = state === 'loading' ? props.loadingText : state === 'error' ? props.errorText : state === 'unavailable' ? props.unavailableText : props.emptyText;
+  const ghosts = !shown.length && state === 'loading' && ghost ? props.placeholder : undefined;
+  const decorative = ghosts?.presentation === 'decorative';
   let cells: React.ReactNode[] = [];
-  let ghosts = false;
   if (shown.length > 0) cells = shown.map((record, at) => <Cell key={at} child={cell} item={record} index={at} copy={at > 0}/>);
-  else if (state === 'loading' && ghost && props.placeholder) { ghosts = true; cells = Array.from({ length: props.placeholder.count }, (_, at) => <Cell key={at} child={ghost} item={null} index={at} copy={at > 0}/>); }
+  else if (ghosts && ghost) cells = Array.from({ length: ghosts.count }, (_, at) => <Cell key={at} child={ghost} item={null} index={at} copy={at > 0} decorative={decorative}/>);
   const paged = horizontal && props.paging !== undefined && cells.length > 0;
   const size = props.paging ? pageSizeOf(props.paging, regular, textStepOf(textScale)) : 1;
-  const style = { '--sh-repeat-gap': `${gap}px` } as CSSProperties;
-  return <ListContext.Provider value={shown}><div ref={host} className="sh-repeat" role="group" aria-label={node.title} aria-busy={state === 'loading' ? true : undefined} data-axis={props.axis} data-state={forced ?? (stale ? 'stale' : state)}
-    data-placeholder={ghosts ? '' : undefined} style={style}>
+  const style = { '--sh-repeat-gap': `${gap}px`, '--sh-repeat-cell-min-height': props.cellMinHeight === undefined ? undefined : `${props.cellMinHeight}px` } as CSSProperties;
+  return <ListContext.Provider value={shown}><div ref={host} className="sh-repeat" role={decorative ? undefined : 'group'} aria-label={decorative ? undefined : node.title}
+    aria-busy={!decorative && state === 'loading' ? true : undefined} data-axis={props.axis} data-state={forced ?? (stale ? 'stale' : state)}
+    data-placeholder={ghosts ? (decorative ? 'decorative' : '') : undefined} data-cell-min-height={props.cellMinHeight} style={style}>
     {cells.length > 0
-      ? paged ? <Pages cells={cells} node={node} size={size} regular={regular}/> : <div className="sh-repeat-flow" data-axis={props.axis}>{cells}</div>
-      : <div className="sh-list-state" role="status"><strong className="sh-list-state-title" data-testid="repeat-word">{word}</strong></div>}
-    {cells.length > 0 && ghosts && <span className="sh-repeat-word" role="status" data-testid="repeat-word">{props.loadingText}</span>}
-    {stale && <p className="sh-list-footnote" data-testid="repeat-stale">{props.staleText}</p>}
+      ? paged ? <Pages key={decorative ? 'placeholder' : 'records'} cells={cells} node={node} size={size} regular={regular} width={width} decorative={decorative}/>
+        : <div className="sh-repeat-flow" data-axis={props.axis} aria-hidden={decorative || undefined} tabIndex={decorative && horizontal ? -1 : undefined} data-repeat-scroll={horizontal ? '' : undefined}>{cells}</div>
+      : <div className="sh-list-state" role="status" data-repeat-message={props.messageStyle}
+          style={{ minHeight: props.messageMinHeight }}><strong className="sh-list-state-title" data-testid="repeat-word">{word}</strong></div>}
+    {ghosts && <span className={decorative ? 'sh-visually-hidden' : 'sh-repeat-word'} role="status" data-testid="repeat-word">{props.loadingText}</span>}
+    {stale && props.stalePresentation !== 'hidden' && <p className="sh-list-footnote" data-testid="repeat-stale">{props.staleText}</p>}
   </div></ListContext.Provider>;
 }
 
@@ -96,7 +153,13 @@ function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId
  * inert and carry no `data-sel`. While the flow has not answered the second child is drawn `placeholder.count` times, with `index` and no record.
  */
 export function RepeatNode({ node }: { node: NodeOf<'repeat'> }) {
-  const { records } = useRender();
+  const { house, overlay, records, sources } = useRender();
+  if (node.props.recordSet) {
+    const source = sources?.find(entry => entry.id === node.props.providerId);
+    const answer = isWeatherSource(source) ? projectWeatherRecords(source, node.props.recordSet, house, overlay, node.props.limit ?? 100)
+      : { state: 'unavailable' as const, records: [] };
+    return <RepeatBody node={node} answer={answer}/>;
+  }
   const source = records?.sources.find((entry: CompositionDocument['dataSources'][number]) => entry.id === node.props.providerId);
   const inputs = source && source.kind === 'model' && source.model === 'pipeline@1' ? source.inputs as PipelineInputs : undefined;
   if (records && inputs) return <Fed node={node} sourceId={node.props.providerId} inputs={inputs} use={records.use}/>;

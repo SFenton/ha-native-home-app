@@ -78,6 +78,7 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput): Act
     }
     case 'domain': {
       const source = input.document.dataSources.find(item => item.id === action.sourceId);
+      if (source?.kind !== 'model' || source.model !== 'power-toggle@1') return {};
       const operand = source && 'inputs' in source && source.inputs && 'entityId' in source.inputs ? source.inputs.entityId : undefined;
       const found = operand ? evaluateOperand(operand as Parameters<typeof evaluateOperand>[0], env) : undefined;
       if (found?.status !== 'value' || typeof found.value !== 'string') return {};

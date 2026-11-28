@@ -1,6 +1,8 @@
 import { ChevronRight } from 'lucide-react';
 import { resolveTone } from '../../shared/composition/evaluator';
 import { useRender } from '../render-context';
+import { isHumidifierInfoStatusPillNode } from '../../shared/composition/schema';
+import { HumidifierInfo } from './panels/rooms';
 import { isStyledText, StyledText } from './parts';
 import { Badge, Glyph, Pressable, useBadge, useEnabled, useOperand, type NodeOf } from './shared';
 
@@ -19,6 +21,7 @@ export function InfoBoxNode({ node }: { node: NodeOf<'info-box'> }) {
 }
 /** `status-pill`: a glyph, a value and a detail. */
 export function StatusPillNode({ node }: { node: NodeOf<'status-pill'> }) {
+  if (isHumidifierInfoStatusPillNode(node)) return <HumidifierInfo node={node}/>;
   const value = useOperand(node.props.value, node.props.unavailableText, `${node.id}/value`);
   const detail = useOperand(node.props.detail, '', `${node.id}/detail`);
   const { env } = useRender();

@@ -50,7 +50,7 @@ function resolveGroups(groups: StackGroup[] | undefined, children: StackMeasure[
 
 /**
  * Whether the children that must fit do not, side by side. A group needs the widest of the children it counts: the ones `fits` names, or, in a group that
- * names none, the ones that cannot give room. The groups need their widths plus the spacing between them.
+ * names none, the ones that cannot give room. The visible groups need their widths plus the spacing between them.
  */
 export function stackOverflows(props: StackLayoutInput['props'], children: StackMeasure[], width: number): boolean {
   const named = new Set(props.collapse?.fits ?? []);
@@ -58,13 +58,15 @@ export function stackOverflows(props: StackLayoutInput['props'], children: Stack
   const base = props.groups ?? children.map(child => ({ children: [child.id] }));
   if (named.size > 0 && ![...named].some(id => (byId.get(id)?.width ?? 0) > 0)) return false;
   const spacing = spacePoints(props.spacing);
-  let need = 0;
+  let need = 0, shown = 0;
   for (const group of base) {
     const members = group.children.map(id => byId.get(id)).filter((child): child is StackMeasure => child !== undefined);
+    if (members.length === 0) continue;
+    shown += 1;
     const hasNamed = members.some(child => named.has(child.id));
     need += Math.max(0, ...members.filter(child => named.has(child.id) || (!hasNamed && !child.shrinks)).map(child => child.width));
   }
-  need += spacing * Math.max(0, base.length - 1);
+  need += spacing * Math.max(0, shown - 1);
   return need > width + OVERFLOW_TOLERANCE;
 }
 

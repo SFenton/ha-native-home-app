@@ -151,9 +151,11 @@ describe('custom-light-control', () => {
 
   it('powers a light off in Use through the overlay', () => {
     const calls: string[] = [];
-    const { container } = mount('page-lights', { mode: 'use', onSimulatedCall: summary => calls.push(summary) });
-    fireEvent.click(within(frame(container, 'lt-left')).getByRole('button', { name: 'Power Left Door Light' }));
-    expect(calls).toEqual(['light.demo_left: toggle']);
+    const overlays = vi.fn();
+    const { container, props } = mount('page-lights', { mode: 'use', onSimulatedCall: summary => calls.push(summary), onOverlayChange: overlays });
+    fireEvent.click(within(frame(container, 'lt-left')).getByRole('button', { name: 'Turn Off Left Door Light' }));
+    expect(calls).toEqual(['light.demo_left: turn off']);
+    expect(shownEntity(props.house!, overlays.mock.calls[0][0], 'light.demo_left')?.state).toBe('off');
   });
 });
 
@@ -175,7 +177,9 @@ describe('climate-control', () => {
     expect(within(frame(container, 'cl-fan')).queryAllByText('Fan')).toHaveLength(1);
     expect(within(frame(container, 'cl-toggle')).getByRole('switch').getAttribute('aria-checked')).toBe('true');
     expect(frame(container, 'cl-link').textContent).toContain('Track Select Critical');
-    expect(frame(container, 'cl-hub').textContent).toContain('Heat · Auto');
+    const hub = within(frame(container, 'cl-hub'));
+    expect(hub.getByRole('button', { name: 'Mode' }).textContent).toContain('Heat');
+    expect(hub.getByRole('button', { name: 'Fan' }).textContent).toContain('Auto');
   });
 
   it('draws the dial with no step buttons and a fan menu that changes in Use only', () => {
@@ -229,9 +233,8 @@ describe('remote-control', () => {
     expect(pad.querySelectorAll('button')).toHaveLength(9);
     expect(within(pad).getByRole('button', { name: 'Power' }).className).toContain('sh-dv-key-on');
     expect(frame(container, 'rm-vol').textContent).toContain('32%');
-    expect(frame(container, 'rm-app1').className).toBeDefined();
-    expect(frame(container, 'rm-app1').querySelector('.sh-lit')).not.toBeNull();
-    expect(frame(container, 'rm-app2').querySelector('.sh-lit')).toBeNull();
+    expect(within(frame(container, 'rm-app1')).getByRole('button').classList.contains('sh-dv-app-active')).toBe(true);
+    expect(within(frame(container, 'rm-app2')).getByRole('button').classList.contains('sh-dv-app-active')).toBe(false);
     expect(frame(container, 'rm-dev-tile').textContent).toContain('Running');
     expect(frame(container, 'rm-card').textContent).toContain('Playing');
     expect(within(frame(container, 'rm-hue-power')).getByRole('switch').getAttribute('aria-checked')).toBe('true');

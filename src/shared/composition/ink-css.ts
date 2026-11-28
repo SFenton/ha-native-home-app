@@ -17,3 +17,12 @@ export function inkColor(ink: unknown): string | undefined {
   }
   return one(look as Channels | undefined);
 }
+
+/** A Dial Control ink: exact inks stay byte-identical; the one system role resolves through the dial's scoped CSS token. */
+export function dialInkColor(ink: unknown): string | undefined {
+  const look = ink as Ink;
+  if (look?.type === 'system-ink' && (look as { role?: string }).role === 'secondary') {
+    return 'var(--dc-system-ink-secondary)';
+  }
+  return inkColor(ink);
+}

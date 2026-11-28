@@ -5,7 +5,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { compositionWarnings } from '../src/shared/composition/lints';
 import {
-  addStopper, betweenOf, callFormOf, contrastRatio, dialControlWarnings, fromThermostat, newClimateSource, newDialControl, newThermostat, removeStopper, restart,
+  addStopper, authoredThermostat, betweenOf, callFormOf, contrastRatio, dialControlWarnings, fromThermostat, newClimateSource, newDialControl, newThermostat, removeStopper, restart,
   rebindThermostat, recallThermostat, rememberThermostat, sourceUsedElsewhere, thermostatFor, stopperInks, stoppersOf, thermostatView, withBetween, withCallForm, withThermostatView, type DialNodeShape,
 } from '../src/shared/composition/dial-control-edit';
 
@@ -140,6 +140,27 @@ describe('the Thermostat view', () => {
     expect(range.props.size).toBe('modal');
     expect(compile(range, [source])).toContain('sh.dial-control@1');
   });
+  it('preserves the complete spoken name when converting a maximum-length title', () => {
+    const title = 'A'.repeat(240);
+    const authored = authoredThermostat({ ...thermostat, title } as never) as J;
+    expect(compile(authored, [source])).toContain('sh.dial-caption-context@1');
+    expect(authored.a11y.label.value.args.title.value).toBe(title);
+  });
+  it('only the converted neutral branches opt into system secondary ink', () => {
+    const authored = authoredThermostat(thermostat as never) as J;
+    const [single, high] = authored.props.stoppers as J[];
+    const system = { type: 'system-ink', role: 'secondary' };
+    expect(single.ink.otherwise).toEqual(system);
+    expect(authored.props.reading.ink.otherwise).toEqual(system);
+    expect(single.trailInk.otherwise).toEqual({ type: 'rgba', red: 205, green: 84, blue: 1, alpha: 0 });
+    expect(single.ink.cases.map((entry: J) => entry.then)).toEqual([
+      { type: 'solid-rgb', red: 205, green: 84, blue: 1 },
+      { type: 'solid-rgb', red: 205, green: 84, blue: 1 },
+      { type: 'solid-rgb', red: 44, green: 142, blue: 152 },
+    ]);
+    expect(high.ink).toEqual({ type: 'solid-rgb', red: 44, green: 142, blue: 152 });
+    expect(compile(authored, [source])).toContain('sh.dial-system-ink@1');
+  });
 });
 
 describe('the thermostat\u2019s own binding', () => {
@@ -150,7 +171,7 @@ describe('the thermostat\u2019s own binding', () => {
   it('changes only the entity, keeping the rest of the fan-out list, when nothing else reads the source', () => {
     const node = newThermostat(base, 'one') as J;
     const document = doc([room('one', 'climate.demo_a', ['climate.demo_a', 'climate.demo_b'])], [node]);
-    const out = rebindThermostat(document, at(0), node as never, 'climate.demo_c') as { sourceId: string; dataSources: J[] };
+    const out = rebindThermostat(document, at(0), 'one', 'climate.demo_c') as { sourceId: string; dataSources: J[] };
     expect(out.sourceId).toBe('one');
     expect(out.dataSources[0].inputs).toEqual({ entityId: 'climate.demo_c', rangeCommitEntityIds: ['climate.demo_c', 'climate.demo_b'], actionEntityId: 'climate.demo_c' });
   });
@@ -158,7 +179,7 @@ describe('the thermostat\u2019s own binding', () => {
     const mine = newThermostat(base, 'one') as J, theirs = newThermostat({ ...base, id: 'other' }, 'one') as J;
     const document = doc([room('one', 'climate.demo_a', ['climate.demo_a'])], [mine, theirs]);
     expect(sourceUsedElsewhere(document, at(0), 'one')).toBe(true);
-    const out = rebindThermostat(document, at(0), mine as never, 'climate.demo_c') as { sourceId: string; dataSources: J[] };
+    const out = rebindThermostat(document, at(0), 'one', 'climate.demo_c') as { sourceId: string; dataSources: J[] };
     expect(out.sourceId).not.toBe('one');
     expect(out.dataSources).toHaveLength(2);
     expect(out.dataSources[0].inputs.entityId).toBe('climate.demo_a');
@@ -166,10 +187,12 @@ describe('the thermostat\u2019s own binding', () => {
   });
   it('a thermostat chosen for an entity reuses the source for that entity, else adds one', () => {
     const document = doc([room('one', 'climate.demo_a', ['climate.demo_a'])], []);
-    expect(thermostatFor(document, base, 'climate.demo_a').dataSources).toHaveLength(1);
+    const reused = thermostatFor(document, base, 'climate.demo_a');
+    expect(reused.dataSources).toBe(document.dataSources);
+    expect(reused.node).toMatchObject({ type: 'dial-control', props: { temperatureCommand: { sourceId: 'one' } } });
     const added = thermostatFor(document, base, 'climate.demo_z');
     expect(added.dataSources).toHaveLength(2);
-    expect((added.node.props as J).sourceId).toBe(added.dataSources[1].id);
+    expect(added.node).toMatchObject({ type: 'dial-control', props: { temperatureCommand: { sourceId: added.dataSources[1].id } } });
   });
 });
 

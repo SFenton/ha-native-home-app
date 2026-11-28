@@ -178,15 +178,20 @@ export interface ActionEditorProps {
   optional: boolean;
   /** The data source a power action toggles, when the node has one. */
   boundSourceId?: string;
+  /** This is a state-tile disc, the one generic place a bedroom provider Power intent is authored. */
+  bedSidePowerDisc?: boolean;
 }
 
 /** The action editor's body (spec 5.5, "When tapped"): kind chips, then the form for the kind. */
-export function ActionBody({ draft, path, schema, optional, boundSourceId, itemName = '' }: ActionEditorProps & { draft: Draft; /** The tile's title, for Ask first's starting words. */ itemName?: string }) {
+export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSidePowerDisc = false, itemName = '' }: ActionEditorProps & { draft: Draft; /** The tile's title, for Ask first's starting words. */ itemName?: string }) {
   const doc = useDraftDocument(draft);
   const { onCreatePage, onCreateSheet } = useWorkspaceData();
   const action = valueAt(doc, path) as Record<string, any> | undefined;
   const kind = kindOf(action as Json | undefined);
-  const kinds = acceptedKinds(schema, optional);
+  const kinds = acceptedKinds(schema, optional, bedSidePowerDisc);
+  const bedSources = doc.dataSources.flatMap(source => source.kind === 'model'
+    && source.model === 'bedroom-provider@1' && source.inputs.kind === 'bed-side'
+    ? [{ id: source.id, providerId: source.inputs.providerId }] : []);
   const set = (next: unknown) => {
     const current = draft.get();
     if (next !== undefined) { draft.set(replaceAt(current, path, next)); return; }
@@ -194,7 +199,9 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, itemN
     const { [String(path.at(-1))]: _gone, ...rest } = parent;
     draft.set(replaceAt(current, path.slice(0, -1), rest));
   };
-  const disabled = (item: ActionKind) => item === 'present' ? doc.modals.length === 0 && !onCreateSheet : item === 'select-tab' ? doc.navigation.tabs.length === 0 : false;
+  const disabled = (item: ActionKind) => item === 'present' ? doc.modals.length === 0 && !onCreateSheet
+    : item === 'select-tab' ? doc.navigation.tabs.length === 0
+      : item === 'domain' && bedSidePowerDisc ? bedSources.length === 0 : false;
   const present = (schema && JSON.stringify(schema).includes('"replace"')) || false;
   const pages = doc.pages.map(page => ({ id: page.id, label: page.title }));
   /** Runs a creation flow, then copies what it made into this draft (the document has it already), so Done keeps it. */
@@ -221,7 +228,7 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, itemN
   return <div className="w2-editor-section" data-testid="action-editor">
     {rules && doc && action && <ActionModeSwitch draft={draft} path={path} byRule={false}/>}
     <div className="w2-kind-chips" role="group" aria-label="Kind">{kinds.map(item => <button type="button" key={item} className="w2-chip" aria-pressed={item === kind} disabled={disabled(item)}
-      onClick={() => item !== kind && set(defaultAction(item, doc, boundSourceId))}>{kindWords[item]}</button>)}</div>
+      onClick={() => item !== kind && set(defaultAction(item, doc, boundSourceId ?? (item === 'domain' ? bedSources[0]?.id : undefined)))}>{kindWords[item]}</button>)}</div>
     {kind === 'call-service' && action && <CallBody draft={draft} path={path} itemName={itemName}/>}
     {(kind === 'push' || kind === 'present') && action && <>
       <ChoiceField label="Goes to" choices={goesToChoices(doc, path, goesToValue(doc, action)).map(choice => ({ id: choice.id, label: choice.label, group: choice.group }))} value={goesToValue(doc, action)} onPick={pickGoesTo}
@@ -247,18 +254,34 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, itemN
         : localField?.type === 'choice' ? <PlainSelect label="Value" value={String(action.value?.value ?? '')} options={localField.options.map(option => ({ value: option.id, label: option.label }))} onChange={choice => withDraftValue({ value: { type: 'string', value: choice } })}/>
         : localField?.type === 'number' ? <TextInput number label="Value" value={String(action.value?.value ?? '')} onCommit={text => Number.isFinite(Number(text)) && text !== '' && withDraftValue({ value: { type: 'number', value: Number(text) } })}/>
         : <TextInput label="Value" value={String(action.value?.value ?? '')} onCommit={text => withDraftValue({ value: { type: 'string', value: text } })}/>}</LabeledRow></>}
-    {kind === 'domain' && action && <AskFirstRow draft={draft} path={path} itemName={itemName}/>}
+    {kind === 'domain' && action && <>
+      {bedSidePowerDisc && <ChoiceField label="Bed side" choices={bedSources.map(source => ({ id: source.id, label: source.id, detail: source.providerId }))}
+        value={action.sourceId} onPick={sourceId => withDraftValue({ sourceId })}/>}
+      {!bedSidePowerDisc && <AskFirstRow draft={draft} path={path} itemName={itemName}/>}
+    </>}
   </div>;
 }
 
 /** The "When tapped" row: it opens the action editor (a dialog when wide, a push inside the sheet when narrow). */
-export function ActionRow({ label, path, schema, optional, boundSourceId, itemName }: ActionEditorProps & { label: string; itemName: string }) {
+export function ActionRow({ label, path, schema, optional, boundSourceId, bedSidePowerDisc, itemName }: ActionEditorProps & { label: string; itemName: string }) {
   const { document, onChange } = useRows();
   const value = valueAt(document, path) as Json | undefined;
   const names = useEntityNames();
+  const remove = (draft: Draft) => {
+    const at = path.slice(0, -1);
+    const parent = valueAt(draft.get(), at) as Record<string, unknown>;
+    const { [String(path.at(-1))]: _gone, ...rest } = parent;
+    const props = rest.props;
+    if (path.at(-1) === 'action' && parent.type === 'stack' && props && typeof props === 'object'
+        && 'actionScope' in props && props.actionScope === 'background') {
+      const { actionScope: _scope, ...style } = props;
+      const { a11y: _a11y, ...stack } = rest;
+      draft.set(replaceAt(draft.get(), at, { ...stack, props: style }));
+    } else draft.set(replaceAt(draft.get(), at, rest));
+  };
   return <EditorRow label={label} summary={summarize(document, String(path.at(-1)), value, names)} itemName={itemName} document={document} onApply={onChange} path={path.join('/')} blocked={doc => askProblem(valueAt(doc, path) as Json)}
-    remove={optional && value ? { label: 'Remove Action', run: draft => { const parent = valueAt(draft.get(), path.slice(0, -1)) as Record<string, unknown>; const { [String(path.at(-1))]: _gone, ...rest } = parent; draft.set(replaceAt(draft.get(), path.slice(0, -1), rest)); } } : undefined}>
-    {draft => <ActionBody draft={draft} path={path} schema={schema} optional={optional} boundSourceId={boundSourceId} itemName={itemName}/>}
+    remove={optional && value ? { label: 'Remove Action', run: remove } : undefined}>
+    {draft => <ActionBody draft={draft} path={path} schema={schema} optional={optional} boundSourceId={boundSourceId} bedSidePowerDisc={bedSidePowerDisc} itemName={itemName}/>}
   </EditorRow>;
 }
 export type { CompositionDocument };

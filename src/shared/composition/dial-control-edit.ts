@@ -1,4 +1,5 @@
 import type { Json } from '../types';
+import type { HumidifierDialControlCommand } from './dial-control';
 import { DIAL_CONTROL_MAX_STEPS, DIAL_CONTROL_MAX_TICKS, snapToStep } from './dial-control-math';
 
 /**
@@ -11,13 +12,17 @@ import { DIAL_CONTROL_MAX_STEPS, DIAL_CONTROL_MAX_TICKS, snapToStep } from './di
 type Obj = Record<string, Json>;
 const literal = (value: Json): Obj => ({ type: 'literal', value });
 const solid = (red: number, green: number, blue: number): Obj => ({ type: 'solid-rgb', red, green, blue });
+const rgba = (red: number, green: number, blue: number, alpha: number): Obj => ({ type: 'rgba', red, green, blue, alpha });
 const isObject = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The words of the Start From row, and what each starts. */
-export type DialStart = 'blank' | 'one' | 'range' | 'thermostat';
+type AuthoredDialStart = 'blank' | 'one' | 'range';
+export type DialStart = AuthoredDialStart | 'thermostat' | 'bed' | 'humidifier-mist' | 'humidifier-target';
 /** The order and words of the Start From menu. */
 export const dialStarts: readonly { value: DialStart; label: string }[] = [
-  { value: 'blank', label: 'Blank' }, { value: 'one', label: 'One Value' }, { value: 'range', label: 'Range' }, { value: 'thermostat', label: 'Thermostat' },
+  { value: 'blank', label: 'Blank' }, { value: 'one', label: 'One Value' }, { value: 'range', label: 'Range' },
+  { value: 'thermostat', label: 'Thermostat' }, { value: 'bed', label: 'Bed' },
+  { value: 'humidifier-mist', label: 'Humidifier Mist' }, { value: 'humidifier-target', label: 'Humidifier Target' },
 ];
 /** The three words the rule between two stoppers shows as. */
 export type BetweenChoice = 'free' | 'stop' | 'apart';
@@ -38,6 +43,8 @@ const pair = (light: Obj, dark: Obj): Obj => ({ type: 'solid-appearance', light,
 export const stopperInks = [pair(solid(0, 60, 150), solid(255, 200, 60)), pair(solid(120, 30, 0), solid(140, 255, 200))] as const;
 /** The thermostat's trails (heat orange, cool teal), the shipped colours. */
 export const heatInk = solid(205, 84, 1), coolInk = solid(44, 142, 152);
+const neutralInk = { type: 'system-ink', role: 'secondary' };
+const transparentHeatInk = rgba(205, 84, 1, 0);
 
 /** What a new node needs from the document: its id, title and layout. */
 export interface DialBase { id: string; title: string; layout: Obj }
@@ -54,7 +61,7 @@ function newStopper(id: string, value: number, label: string, ink: Obj, trail?: 
  * A new dial control for a starting point other than the thermostat. Blank is one stopper at 50 with a call that names nothing yet (Checks says so); One Value
  * is one stopper with a trail from the start; Range is two stoppers that stop at each other, each with a trail, and one call that reads both.
  */
-export function newDialControl(start: Exclude<DialStart, 'thermostat'>, base: DialBase, range: { min: number; max: number; step: number } = { min: 0, max: 100, step: 1 }): Obj {
+export function newDialControl(start: AuthoredDialStart, base: DialBase, range: { min: number; max: number; step: number } = { min: 0, max: 100, step: 1 }): Obj {
   const mid = snapToStep(range, (range.min + range.max) / 2);
   const props: Obj = {
     range: { ...range }, size: 'page',
@@ -80,7 +87,11 @@ export function newDialControl(start: Exclude<DialStart, 'thermostat'>, base: Di
 // MARK: Reading the node
 
 /** The node's shape as these helpers read it. */
-export interface DialNodeShape { id: string; title: string; layout: Obj; type: 'dial-control'; props: Obj; action?: Obj; a11y: Obj; [key: string]: Json | undefined }
+export interface DialNodeShape { id: string; title: string; layout: Obj; type: 'dial-control'; props: Obj; binding?: Obj; action?: Obj; a11y: Obj; [key: string]: Json | undefined }
+export const isBedSideDial = (node: { binding?: unknown } | undefined): boolean =>
+  isObject(node?.binding) && node.binding.projection === 'bed-side-target@1';
+export const isHumidifierNumberDial = (node: { binding?: unknown } | undefined): boolean =>
+  isObject(node?.binding) && node.binding.projection === 'humidifier-number@1';
 /** The stoppers of a dial control. */
 export const stoppersOf = (node: { props: Obj }): Obj[] => (Array.isArray(node.props.stoppers) ? node.props.stoppers.filter(isObject) : []);
 /** The id of each stopper. */
@@ -180,13 +191,51 @@ export function withCallForm<T extends { props: Obj; action?: Obj }>(node: T, fo
 const withoutAction = <T extends { action?: Obj }>(node: T): T => withoutKey(node as unknown as Obj, 'action') as unknown as T;
 
 /**
- * A start applied to an existing dial control: the node keeps its id, title, layout and range, and the rest is what the start gives. The thermostat is not
- * one of these: it is a different node (`toThermostat`).
+ * A plain start applied to an existing dial control: the node keeps its id, title, layout and range, and the rest is what the start gives.
  */
-export function restart(node: DialNodeShape, start: Exclude<DialStart, 'thermostat'>): Obj {
-  const range = node.props.range as { min: number; max: number; step: number };
+export function restart(node: DialNodeShape, start: AuthoredDialStart): Obj {
+  const range = isObject(node.props.range) ? node.props.range as { min: number; max: number; step: number } : { min: -10, max: 10, step: 1 };
   const fresh = newDialControl(start, { id: node.id, title: node.title, layout: node.layout }, range) as Obj;
-  return { ...fresh, props: { ...(fresh.props as Obj), size: node.props.size }, ...(node.a11y ? { a11y: node.a11y } : {}), ...(node.visibleWhen ? { visibleWhen: node.visibleWhen } : {}) };
+  return {
+    ...fresh, props: { ...(fresh.props as Obj), size: typeof node.props.size === 'string' ? node.props.size : 'modal' },
+    ...(node.a11y ? { a11y: node.a11y } : {}), ...(node.visibleWhen ? { visibleWhen: node.visibleWhen } : {}),
+    ...(node.whenUnknown ? { whenUnknown: node.whenUnknown } : {}),
+  };
+}
+
+/** Explicitly converts an authored dial to the Bed target projection, retaining ordinary node fields and authored copy. */
+export function bedSideTargetDial(node: DialNodeShape, sourceId: string): Obj {
+  const stopper = stoppersOf(node)[0], previousLabel = stopper && isObject(stopper.label) ? stopper.label.value : undefined;
+  const previousA11y = isObject(node.a11y.label) ? node.a11y.label.value : undefined;
+  return {
+    id: node.id, title: node.title, layout: node.layout, type: 'dial-control',
+    binding: { projection: 'bed-side-target@1', sourceId },
+    props: {
+      size: 'modal',
+      stoppers: [{ id: 'target', label: literal(typeof previousLabel === 'string' && previousLabel.trim() ? previousLabel : 'Target level') }],
+      scope: { title: 'Apply this temperature?', message: '', tonightLabel: 'Tonight', allNightsLabel: 'All Nights', cancelLabel: 'Cancel' },
+      unavailableText: typeof node.props.unavailableText === 'string' ? node.props.unavailableText : 'Unavailable',
+      failureText: typeof node.props.failureText === 'string' ? node.props.failureText : 'Couldn’t set {value}.',
+    },
+    a11y: { label: literal(typeof previousA11y === 'string' && previousA11y.trim() ? previousA11y : node.title) },
+    ...(node.visibleWhen !== undefined ? { visibleWhen: node.visibleWhen } : {}),
+    ...(node.whenUnknown !== undefined ? { whenUnknown: node.whenUnknown } : {}),
+  };
+}
+
+/** Starts a Humidifier dial with the selected model and only the copy its command consumes. */
+export function humidifierNumberDial({ id, title, layout }: DialBase, sourceId: string, command: HumidifierDialControlCommand): Obj {
+  const commandLabels: Obj = command === 'mist' ? { action: 'Mist Level', off: 'Off', sleep: 'Sleep' } : {
+    action: 'Target Humidity', invalidTarget: 'Choose a target before relying on Auto Humidity.',
+    highTarget: 'Targets above 60% can encourage condensation and mold.',
+  };
+  return {
+    id, title, layout, type: 'dial-control', binding: { projection: 'humidifier-number@1', sourceId, command },
+    props: { labels: {
+      ...commandLabels, loading: 'Loading', unavailable: 'Unavailable', failed: "Didn't Respond",
+      tankFault: 'Reinsert the water tank to restore controls.', waterFault: 'Refill the tank to restore output controls.',
+    } },
+  };
 }
 
 // MARK: The Thermostat view
@@ -195,6 +244,12 @@ export function restart(node: DialNodeShape, start: Exclude<DialStart, 'thermost
 export interface ThermostatView { sourceId: string; minimum: number; maximum: number; step: number; unit: '°F' | '°C'; size: 'page' | 'modal' | 'compact' }
 /** Whether a node is a thermostat dial (`climate-control` kind `dial`), which the Studio shows as a Dial Control. */
 export function isThermostatDial(node: { type?: string; props?: unknown } | undefined): boolean { return node?.type === 'climate-control' && isObject(node.props) && node.props.kind === 'dial'; }
+/** The typed source of an authored or legacy thermostat dial. */
+export function thermostatSourceId(node: { props: Obj }): string | undefined {
+  const { kind, sourceId, temperatureCommand } = node.props;
+  const id = isObject(temperatureCommand) ? temperatureCommand.sourceId : kind === 'dial' ? sourceId : undefined;
+  return typeof id === 'string' ? id : undefined;
+}
 /** The Thermostat view of a thermostat dial. */
 export function thermostatView(node: { props: Obj }): ThermostatView {
   const dial = node.props.dial as Obj;
@@ -217,20 +272,82 @@ export function newClimateSource(id: string, entityId = 'climate.example'): Obj 
   return { id, kind: 'model', model: 'climate@1', inputs: { entityId, rangeCommitEntityIds: [entityId] } };
 }
 /** A thermostat dial reading `sourceId`, as the app's own pages author it. */
-export function newThermostat(base: DialBase, sourceId: string, range: { minimum: number; maximum: number; step: number } = { minimum: 45, maximum: 95, step: 0.5 }): Obj {
+export function newThermostat(base: DialBase, sourceId: string, range: { minimum: number; maximum: number; step: number } = { minimum: 45, maximum: 95, step: 0.5 }): DialBase & { type: 'climate-control'; props: Obj } {
   return {
     ...base, type: 'climate-control',
     props: { sourceId, icon: 'thermometer.medium', hint: '', loadingText: 'Loading', unavailableText: 'Unavailable', errorText: 'Didn’t Respond', kind: 'dial', dial: { ...range, unit: '°F', size: 'modal' } },
   };
 }
 /** A Range dial control made from a thermostat dial: its range and size carry over, and the trails take the thermostat's colours. */
-export function fromThermostat(node: { id: string; title: string; layout: Obj; props: Obj }): Obj {
+export function fromThermostat(node: DialBase & { props: Obj; visibleWhen?: Json; whenUnknown?: Json }): Obj {
   const view = thermostatView(node);
   const made = newDialControl('range', { id: node.id, title: node.title, layout: node.layout }, { min: view.minimum, max: view.maximum, step: view.step }) as Obj;
   const props = made.props as Obj;
   const [low, high] = props.stoppers as Obj[];
-  return { ...made, props: { ...props, size: view.size, stoppers: [{ ...low, ink: heatInk, trailInk: heatInk, label: literal('Heat to') }, { ...high, ink: coolInk, trailInk: coolInk, label: literal('Cool to') }],
-    center: { ...(props.center as Obj), value: { shows: 'low', fractionDigits: 0, unit: view.unit } } } };
+  return {
+    ...made,
+    ...(node.visibleWhen !== undefined ? { visibleWhen: node.visibleWhen } : {}),
+    ...(node.whenUnknown !== undefined ? { whenUnknown: node.whenUnknown } : {}),
+    props: { ...props, size: view.size, stoppers: [{ ...low, ink: heatInk, trailInk: heatInk, label: literal('Heat to') }, { ...high, ink: coolInk, trailInk: coolInk, label: literal('Cool to') }],
+      center: { ...(props.center as Obj), value: { shows: 'low', fractionDigits: 0, unit: view.unit } } },
+  };
+}
+
+/** Makes an explicitly opted-in dial that keeps the thermostat provider, not a raw service action. */
+export function authoredThermostat(node: { id: string; title: string; layout: Obj; props: Obj; visibleWhen?: Json; whenUnknown?: Json }): Obj {
+  const { sourceId, unit } = thermostatView(node);
+  const { action: _action, ...dial } = fromThermostat(node);
+  const props = dial.props as Obj;
+  const [low, high] = props.stoppers as Obj[];
+  const read = (key: string, as: string): Obj => ({
+    type: 'read', from: { type: 'source', sourceId, path: [key] }, as, missing: 'unavailable',
+  });
+  const isRange = { type: 'compare', op: 'eq', left: read('dialRange', 'boolean'), right: literal(true) };
+  const thermal = (action: string): Obj => ({
+    type: 'compare', op: 'eq', left: read('dialThermal', 'string'), right: literal(action),
+  });
+  const isHeating = thermal('heat'), isCooling = thermal('cool');
+  const actionInk = {
+    type: 'conditional',
+    cases: [{ when: isHeating, then: heatInk }, { when: isCooling, then: coolInk }],
+    otherwise: neutralInk,
+  };
+  const singleOrHeatInk = {
+    type: 'conditional',
+    cases: [{ when: isRange, then: heatInk }, { when: isHeating, then: heatInk }, { when: isCooling, then: coolInk }],
+    otherwise: neutralInk,
+  };
+  const rangeTrailInk = {
+    type: 'conditional', cases: [{ when: isRange, then: heatInk }], otherwise: transparentHeatInk,
+  };
+  const name = `${node.title} thermostat`;
+  return {
+    ...dial,
+    a11y: { label: name.length <= 240 ? literal(name) : {
+      type: 'expr', value: { type: 'format', pattern: '{title} thermostat', args: { title: literal(node.title) } },
+    } },
+    props: {
+      ...props, temperatureCommand: { sourceId },
+      stoppers: [
+        { ...low, value: read('dialSetpoint', 'number'), ink: singleOrHeatInk, trailInk: rangeTrailInk, label: { type: 'expr', value: {
+          type: 'choose', cases: [{ when: isRange, then: literal('Heat to') }], otherwise: literal('Set to'),
+        } } },
+        { ...high, value: read('dialHigh', 'number') },
+      ],
+      reading: { value: read('dialReading', 'number'), ink: actionInk },
+      center: {
+        top: read('dialAction', 'string'), value: { shows: 'reading', fractionDigits: 1, unit },
+        caption: {
+          type: 'stopper-values',
+          icon: { type: 'sf-symbol', name: 'thermometer.medium', rendering: 'canonical', unavailable: 'fallback' },
+          context: { current: 'currently {value}', unknownCurrent: 'current temperature unknown', setpoints: 'set to {value}' },
+        },
+      },
+      dimmedWhen: { type: 'compare', op: 'eq', left: read('dialDimmed', 'boolean'), right: literal(true) },
+      unavailableText: node.props.unavailableText,
+      failureText: node.props.errorText,
+    },
+  };
 }
 
 /**
@@ -238,10 +355,14 @@ export function fromThermostat(node: { id: string; title: string; layout: Obj; p
  * unit and range) instead of binding some other one. It lives for the session; a node with no memory asks which thermostat.
  */
 const thermostatMemory = new Map<string, { node: Obj; entityId: unknown }>();
-const entityOf = (sources: readonly Obj[], sourceId: string): unknown => { const found = sources.find(source => source.id === sourceId); return isObject(found?.inputs) ? found.inputs.entityId : undefined; };
+const entityOf = (sources: readonly Obj[], sourceId: string): unknown => {
+  const found = sources.find(source => source.id === sourceId && source.kind === 'model' && source.model === 'climate@1');
+  return isObject(found?.inputs) ? found.inputs.entityId : undefined;
+};
 /** Remembers a thermostat dial before it is changed into something else, with the entity its source reads now. */
 export const rememberThermostat = (node: { id: string; props: Obj }, sources: readonly Obj[]): void => {
-  thermostatMemory.set(node.id, { node: structuredClone(node) as unknown as Obj, entityId: entityOf(sources, String(node.props.sourceId)) });
+  const sourceId = thermostatSourceId(node);
+  if (sourceId) thermostatMemory.set(node.id, { node: structuredClone(node) as unknown as Obj, entityId: entityOf(sources, sourceId) });
 };
 /**
  * The remembered thermostat for a node, only while its source is still there and still reads the entity it read then. A source rewritten in between (another node
@@ -250,7 +371,8 @@ export const rememberThermostat = (node: { id: string; props: Obj }, sources: re
 export function recallThermostat(id: string, sources: readonly Obj[]): Obj | undefined {
   const found = thermostatMemory.get(id);
   if (!found) return undefined;
-  const entity = entityOf(sources, String((found.node.props as Obj).sourceId));
+  const sourceId = thermostatSourceId({ props: found.node.props as Obj });
+  const entity = sourceId === undefined ? undefined : entityOf(sources, sourceId);
   return entity !== undefined && entity === found.entityId ? found.node : undefined;
 }
 
@@ -268,14 +390,16 @@ export function sourceUsedElsewhere(document: DocumentShape & Obj, path: (string
 const freshId = (taken: ReadonlySet<string>, base: string): string => { let id = base, count = 1; while (taken.has(id)) id = `${base}-${++count}`; return id; };
 
 /**
- * A thermostat dial for `entityId`, made from a node that has no thermostat of its own: it reads a `climate@1` source for exactly that entity (an existing one,
- * or a new one), so the person chose it and nothing is picked silently. Returns the sources to write and the node.
+ * A generic dial with a typed temperature command for the chosen entity, reusing its `climate@1` source or creating one.
  */
-export function thermostatFor(document: DocumentShape, base: DialBase, entityId: string): { dataSources: Obj[]; node: Obj } {
+export function thermostatFor(document: DocumentShape, base: DialBase & { visibleWhen?: Json; whenUnknown?: Json }, entityId: string): { dataSources: Obj[]; node: Obj } {
   const existing = document.dataSources.find(source => source.kind === 'model' && source.model === 'climate@1' && isObject(source.inputs) && source.inputs.entityId === entityId);
-  if (existing) return { dataSources: document.dataSources, node: newThermostat(base, String(existing.id)) };
-  const id = freshId(new Set(document.dataSources.map(source => String(source.id))), `climate-${entityId.replace(/[^A-Za-z0-9_-]/g, '-')}`);
-  return { dataSources: [...document.dataSources, newClimateSource(id, entityId)], node: newThermostat(base, id) };
+  const id = existing ? String(existing.id) : freshId(new Set(document.dataSources.map(source => String(source.id))), `climate-${entityId.replace(/[^A-Za-z0-9_-]/g, '-')}`);
+  const { id: nodeId, title, layout, visibleWhen, whenUnknown } = base;
+  return {
+    dataSources: existing ? document.dataSources : [...document.dataSources, newClimateSource(id, entityId)],
+    node: authoredThermostat({ ...newThermostat({ id: nodeId, title, layout }, id), visibleWhen, whenUnknown }),
+  };
 }
 
 /**
@@ -283,11 +407,11 @@ export function thermostatFor(document: DocumentShape, base: DialBase, entityId:
  * moves, and the old entity id inside `rangeCommitEntityIds` and `actionEntityId` moves with it; the rest of the list stays. A source another node reads is
  * forked for this node, so no other thermostat moves.
  */
-export function rebindThermostat(document: DocumentShape & Obj, path: (string | number)[], node: { props: Obj }, entityId: string): { dataSources: Obj[]; sourceId: string } {
-  const sourceId = String(node.props.sourceId);
-  const source = document.dataSources.find(item => item.id === sourceId);
+export function rebindThermostat(document: DocumentShape & Obj, path: (string | number)[], sourceId: string, entityId: string): { dataSources: Obj[]; sourceId: string } {
+  const source = document.dataSources.find(item => item.id === sourceId && item.kind === 'model' && item.model === 'climate@1');
   if (!source || !isObject(source.inputs)) return { dataSources: document.dataSources, sourceId };
   const old = source.inputs.entityId;
+  if (old === entityId) return { dataSources: document.dataSources, sourceId };
   const swap = (inputs: Obj): Obj => ({
     ...inputs, entityId,
     ...(Array.isArray(inputs.rangeCommitEntityIds) ? { rangeCommitEntityIds: inputs.rangeCommitEntityIds.map(item => (item === old ? entityId : item)) } : {}),

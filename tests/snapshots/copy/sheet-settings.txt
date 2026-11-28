@@ -11,6 +11,12 @@ Full
 Width on iPad
 Form
 Page
+Ground
+App ground
+Weather
+Navigation Subtitle
+None
+The app shows this on iOS 26 or later. Earlier systems keep the title alone; pushed pages never inherit it.
 Appearance
 System
 Dark
@@ -26,6 +32,11 @@ Leading
 Add Button
 Trailing
 Add Button
+Behavior
+Reset forecast mode on each open
+A fresh presentation starts each Weather panel at its authored mode. Panels using the same Weather source share one choice across this sheet and its levels; Back and size changes keep it.
+Fade in content together
+After the sheet opens, its contents fade in as one group. A loading indicator appears only if content is still loading.
 Opened from
 Security
 Home
@@ -36,3 +47,4 @@ Advanced
 [names]
 Close
 Add Title from
+Add Navigation Subtitle

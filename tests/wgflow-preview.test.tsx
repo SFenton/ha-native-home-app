@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyOverlay } from '../src/preview2/projections';
 import Preview2, { previewWindows, type PreviewSurface } from '../src/preview2/Preview2';
 import { wgflowRecords, wgflowStory } from '../src/preview2/fixtures/wgflow-story';
+import type { RepeatNode } from '../src/shared/composition/schema';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const iphone = previewWindows[0];
@@ -42,6 +43,45 @@ describe('the repeat in the preview', () => {
     expect(getByTestId('repeat-dots').getAttribute('aria-label')).toBe('Page 2 of 2');
     expect((getByLabelText('Next page') as HTMLButtonElement).disabled).toBe(true);
   });
+  it('uses the simulated regular window in a narrow column and follows the same item on reflow', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(340);
+    const { document, house } = wgflowStory();
+    const node = document.pages[0].components[0] as RepeatNode;
+    node.props.paging = {
+      compact: 5, regular: 8, scaleByTextSize: [1, 0.8, 0.5, 0.4], minimum: 2, indicator: true,
+      buttons: 'regular-width', sizing: 'window-class', buttonPlacement: 'edges', previousLabel: 'Previous hours', nextLabel: 'Next hours',
+    };
+    const props = {
+      document, mode: 'use', surface: { kind: 'page', id: 'page-wf-row' }, onSurfaceChange: vi.fn(), onSelect: vi.fn(),
+      bezel: false, house, overlay: emptyOverlay, onOverlayChange: vi.fn(), records: wgflowRecords,
+    } as const;
+    const regular = previewWindows[4];
+    const { container, getByLabelText, getByRole, getByTestId, queryByLabelText, rerender } = render(<Preview2 {...props} window={regular}/>);
+    const firstPage = () => container.querySelector('.sh-repeat-page')!;
+    const track = getByTestId('repeat-track');
+    const next = getByLabelText('Next hours');
+    expect(firstPage().children).toHaveLength(8);
+    expect(track.parentElement?.hasAttribute('data-edge-buttons')).toBe(true);
+    expect(track.nextSibling).toBe(getByLabelText('Previous hours'));
+    fireEvent.click(next);
+    expect(track.scrollLeft).toBe(340);
+    const indicator = getByRole('slider', { name: 'wf-hours' });
+    expect(indicator.getAttribute('aria-valuetext')).toBe('Page 2 of 2');
+
+    rerender(<Preview2 {...props} window={iphone} textScale={1.42}/>);
+    expect(firstPage().children).toHaveLength(2);
+    expect(queryByLabelText('Next hours')).toBeNull();
+    expect(track.scrollLeft).toBe(4 * 340);
+    expect(indicator.getAttribute('aria-valuetext')).toBe('Page 5 of 6');
+
+    rerender(<Preview2 {...props} window={regular}/>);
+    expect(track.scrollLeft).toBe(340);
+    fireEvent.keyDown(indicator, { key: 'ArrowLeft' });
+    expect(indicator.getAttribute('aria-valuetext')).toBe('Page 1 of 2');
+    expect(track.scrollLeft).toBe(0);
+    fireEvent.keyDown(indicator, { key: 'ArrowRight' });
+    expect(indicator.getAttribute('aria-valuetext')).toBe('Page 2 of 2');
+  });
   it('draws a column of at most `limit` cells and does not page it', () => {
     const { container } = mount('column');
     expect(container.querySelectorAll('.sh-repeat-cell')).toHaveLength(4);
@@ -66,6 +106,51 @@ describe('the repeat in the preview', () => {
     const { container, getByTestId } = mount('column', 'use', 342, (id, inputs) => ({ ...wgflowRecords(id, inputs), stale: true }));
     expect(container.querySelectorAll('.sh-repeat-cell')).toHaveLength(4);
     expect(getByTestId('repeat-stale').textContent).toBe('Out of date');
+  });
+  it('keeps decorative loading out of the accessible pager and retains real cells without a stale note', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(340);
+    const { document, house } = wgflowStory();
+    const node = document.pages[2].components[0] as RepeatNode;
+    Object.assign(node.props, {
+      placeholder: { count: 24, presentation: 'decorative' },
+      cellMinHeight: 80, messageMinHeight: 72, messageStyle: 'leading-footnote', stalePresentation: 'hidden',
+      paging: { compact: 3, regular: 4, sizing: 'window-class', buttonPlacement: 'edges', indicator: true, buttons: 'regular-width' },
+    });
+    const props = {
+      document, mode: 'use', surface: { kind: 'page', id: 'page-wf-loading' }, onSurfaceChange: vi.fn(), onSelect: vi.fn(),
+      bezel: false, house, overlay: emptyOverlay, onOverlayChange: vi.fn(), window: previewWindows[4],
+    } as const;
+    const state = render(<Preview2 {...props} records={() => ({ state: 'loading', records: [] })}/>);
+    const repeat = state.container.querySelector<HTMLElement>('.sh-repeat')!;
+    const view = within(repeat);
+    expect(repeat.style.getPropertyValue('--sh-repeat-cell-min-height')).toBe('80px');
+    expect(repeat.querySelectorAll('.sh-repeat-cell[inert]')).toHaveLength(24);
+    expect(view.getAllByRole('status').map(word => word.textContent)).toEqual(['Loading']);
+    expect(view.getByRole('status').classList.contains('sh-visually-hidden')).toBe(true);
+    expect(view.queryByRole('slider')).toBeNull();
+    expect(view.queryByRole('button', { name: 'Next page' })).toBeNull();
+    const ghosts = view.getByTestId('repeat-track');
+    fireEvent.click(repeat.querySelector<HTMLButtonElement>('[data-direction="next"]')!);
+    expect(ghosts.scrollLeft).toBe(340);
+
+    state.rerender(<Preview2 {...props} records={(_, inputs) => wgflowRecords('hourly', inputs)}/>);
+    const next = view.getByRole('button', { name: 'Next page' });
+    const track = view.getByTestId('repeat-track');
+    const first = repeat.querySelector('.sh-repeat-cell');
+    expect(track.scrollLeft).toBe(0);
+    expect(view.queryByRole('status')).toBeNull();
+    fireEvent.click(next);
+    state.rerender(<Preview2 {...props} records={(_, inputs) => ({ ...wgflowRecords('hourly', inputs), stale: true })}/>);
+    expect(view.queryByTestId('repeat-stale')).toBeNull();
+    expect(view.getByTestId('repeat-track')).toBe(track);
+    expect(repeat.querySelector('.sh-repeat-cell')).toBe(first);
+    expect(track.scrollLeft).toBe(340);
+
+    state.rerender(<Preview2 {...props} records={() => ({ state: 'error', records: [] })}/>);
+    const message = view.getByRole('status');
+    expect(message.textContent).toBe('Could not update');
+    expect(message.dataset.repeatMessage).toBe('leading-footnote');
+    expect(message.style.minHeight).toBe('72px');
   });
   it('draws as loading when nothing runs flows', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(342);

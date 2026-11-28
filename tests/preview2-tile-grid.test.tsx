@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
+import { cloneElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 import { demoHouse } from '../src/preview2/demo-house';
@@ -27,10 +28,12 @@ const withSpans = (spans: number[]): { document: CompositionDocument; gridId: st
   grid.children = spans.map((span, at) => ({ ...structuredClone(sample), id: `demo_tile_${at}`, layout: { span } }));
   return { document, gridId: grid.id };
 };
-const mountAt = (document: CompositionDocument, clientWidth: number) => {
+const mountAt = (document: CompositionDocument, clientWidth: number, textScale?: number) => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(clientWidth);
-  return render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: 'page-home' }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]}
-    bezel={false} house={demoHouse(document)} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+  const preview = <Preview2 document={document} mode="use" surface={{ kind: 'page', id: 'page-home' }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]}
+    bezel={false} house={demoHouse(document)} overlay={emptyOverlay} onOverlayChange={vi.fn()} textScale={textScale}/>;
+  const view = render(preview);
+  return { ...view, setTextScale: (scale: number) => view.rerender(cloneElement(preview, { textScale: scale })) };
 };
 
 describe('tile grid fill', () => {
@@ -41,6 +44,25 @@ describe('tile grid fill', () => {
     expect(grid.getAttribute('data-columns')).toBe('3');
     expect(grid.style.gridTemplateColumns).toBe('3fr');
     expect(container.querySelector<HTMLElement>('[data-sel="node:demo_tile_0"]')!.style.gridColumn).toBe('span 1');
+  });
+
+  it('reflows a Dynamic Type grid at larger simulated text without changing the fixed tile rule', () => {
+    const { document, gridId } = withSpans([1, 1]);
+    const home = document.pages.find(page => page.id === 'page-home')!;
+    const grid = findGrid(home.components);
+    if (grid?.type !== 'tile-grid') throw new Error('Missing tile grid fixture');
+    const columns = (container: HTMLElement) =>
+      container.querySelector(`[data-sel="node:${gridId}"] .sh-grid`)!.getAttribute('data-columns');
+    grid.props.minimum = 'tile-dynamic-type@1';
+    const dynamic = mountAt(document, 370);
+    expect(columns(dynamic.container)).toBe('2');
+    dynamic.setTextScale(1.42);
+    expect(columns(dynamic.container)).toBe('1');
+    dynamic.setTextScale(1);
+    expect(columns(dynamic.container)).toBe('2');
+    dynamic.unmount();
+    grid.props.minimum = 'tile@1';
+    expect(columns(mountAt(document, 370, 1.42).container)).toBe('2');
   });
 
   it('fills the short last row of a taller grid in whole tracks', () => {

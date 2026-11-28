@@ -5,7 +5,8 @@ import type { Json } from '../../shared/types';
 import { overrideFor, resetOverride, saveAsNewStyle, setOverride, type StateTileNode } from '../../shared/composition/state-style-library';
 import { previewTile } from '../../shared/composition/state-style-preview';
 import {
-  colourAllowed, indicatorOptions, resolveTileStyle, ruleFor, type OverrideLayer, type StateOverride, type StateTileBinding,
+  colourAllowed, indicatorOptions, isStateTileFaceBinding, isStateTileWakeFaceBinding, resolveTileStyle, ruleFor,
+  type OverrideLayer, type StateOverride, type StateTileBinding,
 } from '../../shared/composition/state-styles';
 import { Tag, usePush } from '../kit';
 import { TextInput } from '../editors/controls';
@@ -48,10 +49,20 @@ export function StatesGroup({ path }: { path: EditorPath }) {
   const initial = (live && entries.some(entry => entry.state === live) ? live : entries[0]?.state) ?? 'unavailable';
   const mine = node && api?.preview?.nodeId === node.id ? api.preview : undefined;
   const set = api?.set;
-  useEffect(() => { if (set && node && !mine) set({ nodeId: node.id, state: initial }); }, [set, node?.id, mine === undefined, initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (set && node && binding && !isStateTileFaceBinding(binding) && !mine) set({ nodeId: node.id, state: initial }); }, [set, node?.id, binding?.projection, mine === undefined, initial]); // eslint-disable-line react-hooks/exhaustive-deps
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
   if (!node || !binding) return null;
+  if (isStateTileFaceBinding(binding)) {
+    const wake = isStateTileWakeFaceBinding(binding);
+    return <div className="w2-row" data-field-path={`${path.join('/')}/binding/face`}>
+      <div className="field"><span>Face</span><span className="w2-readonly">Native {wake ? 'Wake' : 'Bed'} face</span></div>
+      <p className="w2-caption">{wake
+        ? 'The native Wake provider owns subtitle, family, fill and availability. Studio previews the authored title, icon and destination, not live words.'
+        : 'The native bed-side provider owns family, fill and availability. The Studio previews the authored parts, not this face.'}</p>
+    </div>;
+  }
+  if (!binding.entityId || !node.icon) return null;
   const current = mine ?? { nodeId: node.id, state: initial };
   const edit = (next: StateTileBinding, group?: string) => onChange(replaceAt(document, [...path, 'binding'], next as unknown as Json), group);
   const openStyles = () => push?.push({ title: 'State Styles', body: <StylesPanel/> });
@@ -61,8 +72,30 @@ export function StatesGroup({ path }: { path: EditorPath }) {
   const saved = (library?.styles ?? []).filter(item => item.domain === domain);
   const missing = Boolean(binding.styleId) && !library?.styles.some(item => item.id === binding.styleId);
   const styleValue = binding.styleId && !missing ? `saved:${binding.styleId}` : `built:${binding.builtIn ?? ''}`;
+  const nativeSources = document.dataSources.flatMap(source => source.kind === 'model'
+    && source.model === 'bedroom-provider@1' && ['bed-side', 'wake-light'].includes(source.inputs.kind) ? [source] : []);
   const pickStyle = (value: string) => {
     if (value === 'manage') { openStyles(); return; }
+    if (value.startsWith('face:')) {
+      const sourceId = value.slice(5);
+      const source = nativeSources.find(item => item.id === sourceId);
+      if (!source) return;
+      if (source.inputs.kind === 'wake-light') {
+        const providerFeedback = node.props.providerFeedback ?? { label: node.title, unavailableText: 'Unavailable' };
+        const {
+          binding: _binding, props: _props, badge: _badge, glyphTint: _glyphTint, discGlyphTint: _discGlyphTint,
+          cellFit: _cellFit, enabledWhen: _enabledWhen, activeWhen: _activeWhen, filledWhen: _filledWhen,
+          errorWhen: _errorWhen, ...base
+        } = node;
+        onChange(replaceAt(document, path, {
+          ...base,
+          binding: { sourceId, projection: 'wake-tile-face@1' }, props: { providerFeedback },
+        } as unknown as Json));
+        return;
+      }
+      edit({ sourceId, projection: 'tile-face@1' });
+      return;
+    }
     const { styleId: _gone, builtIn: _was, ...rest } = binding;
     if (value.startsWith('built:')) { edit({ ...rest, builtIn: value.slice(6) as StateTileBinding['builtIn'] }); return; }
     const chosen = saved.find(item => item.id === value.slice(6));
@@ -73,6 +106,9 @@ export function StatesGroup({ path }: { path: EditorPath }) {
     <ChoiceSelect label="Style" value={styleValue} shown={style?.name} onChange={pickStyle} groups={[
       ...(builtInsFor(domain).length ? [{ heading: 'Built-In', choices: builtInsFor(domain).map(item => ({ value: `built:${item.id}`, label: item.name })) }] : []),
       ...(saved.length ? [{ heading: 'Saved', choices: saved.map(item => ({ value: `saved:${item.id}`, label: item.name })) }] : []),
+      ...(nativeSources.length ? [{ heading: 'Native face', choices: nativeSources.map(source => ({
+        value: `face:${source.id}`, label: `${source.inputs.kind === 'wake-light' ? 'Wake' : 'Bed'} · ${source.inputs.providerId}`,
+      })) }] : []),
       { choices: [{ value: 'manage', label: 'Manage Styles…' }] },
     ]}/></div>
     {missing && <p className="w2-caption w2-missing-style"><Tag tone="warning">Missing</Tag> This style is no longer in the project. The tile shows its built-in style.</p>}
@@ -142,6 +178,7 @@ export function StateTapRow({ path }: { path: EditorPath }) {
   const { document } = useRows();
   const push = usePush();
   const node = valueAt(document, path) as StateTileNode | undefined;
+  if (node && isStateTileFaceBinding(node.binding)) return null;
   const style = node ? resolveTileStyle(node.binding, document.stateStyles) : undefined;
   return <div className="w2-row" data-field-path={`${path.join('/')}/tap`}>
     <button type="button" className="w2-add-row w2-tap-row" disabled={!style} onClick={() => style && push?.push({ title: style.name, body: <StylePage id={style.id}/> })}>

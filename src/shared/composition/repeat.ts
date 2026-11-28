@@ -7,6 +7,13 @@ import type { RepeatNode } from './schema';
  * (they start at `at`, the node's own pointer).
  */
 export const REPEAT_CAPABILITY_NAME = 'repeat';
+export const REPEAT_PAGING_OPTIONS = 'repeat-paging-options';
+export const REPEAT_PRESENTATION = 'repeat-presentation';
+export const usesRepeatPagingOptions = (paging: NonNullable<RepeatNode['props']['paging']>) =>
+  paging.sizing !== undefined || paging.buttonPlacement !== undefined || paging.previousLabel !== undefined || paging.nextLabel !== undefined;
+export const usesRepeatPresentation = (props: RepeatNode['props']) =>
+  props.placeholder?.presentation !== undefined || props.cellMinHeight !== undefined || props.messageMinHeight !== undefined ||
+  props.messageStyle !== undefined || props.stalePresentation !== undefined;
 
 /**
  * Checks a repeat's own fields.
@@ -26,6 +33,9 @@ export function checkRepeat(node: RepeatNode, at: string): { issues: Composition
     if (paging.minimum !== undefined && (paging.minimum > paging.compact || paging.minimum > paging.regular)) add('invalid_value', `${at}/props/paging/minimum`);
     const scale = paging.scaleByTextSize;
     if (scale && scale.some((factor, index) => index > 0 && factor > scale[index - 1])) add('invalid_value', `${at}/props/paging/scaleByTextSize`);
+    if (paging.buttons !== 'regular-width') for (const key of ['buttonPlacement', 'previousLabel', 'nextLabel'] as const) {
+      if (paging[key] !== undefined) add('invalid_combination', `${at}/props/paging/${key}`);
+    }
   }
   if (placeholder && node.children.length < 2) add('missing_required', `${at}/children`);
   else if (!placeholder && node.children.length > 1) add('invalid_combination', `${at}/children/1`);

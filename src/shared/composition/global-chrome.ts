@@ -3,6 +3,7 @@
  * `sh.sheet-levels@1` carry the rule anyway. `schema.ts` and `compiler.ts` hold the shape and the checks; this file holds what is done with a build that lacks them.
  */
 import type { CompositionDocument } from './schema';
+import { navigationGridSourceId } from './navigation-grid';
 
 /** Top-level `levels[]`: surfaces a sheet's `push` reaches without leaving the sheet. */
 export const SHEET_LEVELS_CAPABILITY = 'sh.sheet-levels@1';
@@ -47,10 +48,14 @@ export function lowerSheetLevels(document: CompositionDocument, target: readonly
   const pageIds = new Set(document.pages.map(page => page.id));
   const levels = document.levels;
   const library = new Map((document.componentLibrary ?? []).map(entry => [entry.id, entry]));
+  const contains = (value: unknown, predicate: (record: Record<string, unknown>) => boolean): boolean =>
+    Array.isArray(value) ? value.some(item => contains(item, predicate))
+      : isRecord(value) && (predicate(value) || Object.values(value).some(item => contains(item, predicate)));
   /** Whether a saved component's body holds a push to a page (or any push) or takes a page as an argument. */
   const pushes = (id: string): boolean => {
     const entry = library.get(id);
-    return entry !== undefined && ((entry.params ?? []).some(param => param.kind === 'page-id') || /"type":"(push|room-navigation-grid)"/.test(JSON.stringify(entry.node)));
+    return entry !== undefined && ((entry.params ?? []).some(param => param.kind === 'page-id')
+      || contains(entry.node, record => record.type === 'push' || navigationGridSourceId(record) !== undefined));
   };
   const changes: string[] = [], unlowered: string[] = [];
   /** Room-navigation grids inside a sheet or a level: their actions are the source's items, at the top level of the document, which the walk below does not visit. */
@@ -64,7 +69,8 @@ export function lowerSheetLevels(document: CompositionDocument, target: readonly
       changes.push(`dismiss then push at ${pointerOf(at)}`);
       return { type: 'dismiss-then-push', destination: value };
     }
-    if (value.type === 'room-navigation-grid' && isRecord(value.binding) && typeof value.binding.sourceId === 'string') grids.push({ sourceId: value.binding.sourceId, pointer: pointerOf(at) });
+    const sourceId = navigationGridSourceId(value);
+    if (sourceId) grids.push({ sourceId, pointer: pointerOf(at) });
     if (value.type === 'component-ref' && typeof value.componentId === 'string' && pushes(value.componentId)) unlowered.push(pointerOf(at));
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, lower(item, step(at, key), pointerOf)]));
   };
@@ -74,14 +80,12 @@ export function lowerSheetLevels(document: CompositionDocument, target: readonly
   }));
   // A room chosen in a sheet or a level closes the sheet on the new build, as a push from a sheet does. Its items are written once, on the source: when only sheets and levels
   // use the source they become dismiss-then-push; when a page uses it too, one source cannot be written two ways and the use is left as it is.
-  const used = (value: unknown, sourceId: string): boolean => Array.isArray(value) ? value.some(item => used(item, sourceId))
-    : isRecord(value) && ((value.type === 'room-navigation-grid' && isRecord(value.binding) && value.binding.sourceId === sourceId) || Object.values(value).some(item => used(item, sourceId)));
   const rewritten = new Set<string>();
   const dataSources = document.dataSources.map((source, index) => {
     if (source.kind !== 'model' || source.model !== 'room-navigation@1') return source;
     const own = grids.filter(grid => grid.sourceId === source.id);
     if (!own.length || !source.items.some(item => item.action.type === 'push' && pageIds.has(item.action.pageId))) return source;
-    if (used(document.pages, source.id)) { unlowered.push(...own.map(grid => grid.pointer)); return source; }
+    if (contains(document.pages, record => navigationGridSourceId(record) === source.id)) { unlowered.push(...own.map(grid => grid.pointer)); return source; }
     rewritten.add(source.id);
     return { ...source, items: source.items.map((item, at) => {
       if (item.action.type !== 'push' || !pageIds.has(item.action.pageId)) return item;

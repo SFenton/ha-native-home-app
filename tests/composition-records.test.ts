@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { compositionChildren, compositionDocumentSchema, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
 import { compositionEditorSchema, defaultField, fieldVariants } from '../src/composition-editor';
+import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from '../src/shared/composition/collection-list-appearance';
+import { CompositionValidationError } from '../src/shared/composition/json';
 
 function fixture(): CompositionDocument {
   const document: CompositionDocument = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
@@ -94,6 +96,34 @@ describe('record composition contracts', () => {
     collection.selection.pageId = 'missing';
     expect(() => compileCompositionDocument(document)).toThrow();
   });
+  it('opts a scrolling list into system inset geometry without changing old collection bytes', () => {
+    const document = fixture();
+    const collection = document.pages[2].components[0];
+    if (collection.type !== 'collection') throw Error('Expected collection');
+    const original = structuredClone(collection);
+    const old = compileCompositionDocument(document);
+    expect(old.capabilities).not.toContain(COLLECTION_LIST_APPEARANCE_CAPABILITY);
+    expect(old.expanded.pages[2].components[0]).toEqual(original);
+
+    collection.props.listAppearance = 'inset-grouped';
+    const authored = compileCompositionDocument(document);
+    expect(authored.capabilities).toContain(COLLECTION_LIST_APPEARANCE_CAPABILITY);
+    expect(authored.expanded.pages[2].components[0]).toEqual(collection);
+
+    collection.props.template = 'recipes';
+    try {
+      compileCompositionDocument(document);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(CompositionValidationError);
+      expect((error as CompositionValidationError).issues).toContainEqual({
+        code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/listAppearance',
+      });
+    }
+    collection.props.template = 'todo';
+    (collection.props as Record<string, unknown>).listAppearance = 'plain';
+    expect(compositionDocumentSchema.safeParse(document).success).toBe(false);
+  });
   it('negotiates native column routes explicitly', () => {
     const document = fixture();
     document.pages[2].navigation = { type: 'navigation-columns', placeholder: 'Select an Item', standalone: false };
@@ -103,6 +133,21 @@ describe('record composition contracts', () => {
         ...page, navigation: { type: 'navigation-columns' },
       } : page),
     }).success).toBe(false);
+  });
+  it('negotiates an all-create action bar without inventing Search', () => {
+    const document = fixture();
+    const actions = document.pages[2].components.at(-1);
+    if (actions?.type !== 'pinned-actions') throw Error('Expected pinned actions');
+    delete actions.props.searchProviderId;
+    actions.props.items = [{
+      id: 'add', title: 'Add Item', icon: { type: 'sf-symbol', name: 'plus', rendering: 'canonical', unavailable: 'fallback' },
+      prominent: true, showsTitle: true, role: 'create',
+      action: { type: 'present', modalId: document.modals[0].id, arguments: {}, ifPresented: 'reject' },
+    }];
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.pinned-create-actions@1');
+    expect(actions.props.searchProviderId).toBeUndefined();
+    actions.props.items[0].role = 'sort';
+    expect(() => compileCompositionDocument(document)).toThrow();
   });
   it('negotiates adaptive modal placement and keeps the sheet shape closed', () => {
     const document = fixture();

@@ -1,5 +1,6 @@
 Demo Device 1
 Room overview tile · Demo Room 1 Climate › Temperature Sensors
+Convert to State Tile
 Title
 Icon
 Thermometer
@@ -39,6 +40,7 @@ Advanced
 [names]
 More
 Close
+State Tile
 Icon value: Fixed
 Add Icon color
 Fill value: Fixed
@@ -47,6 +49,7 @@ Only show when: Always.
 [advanced]
 Demo Device 1
 Room overview tile · Demo Room 1 Climate › Temperature Sensors
+Convert to State Tile
 Title
 Icon
 Thermometer
@@ -90,6 +93,7 @@ Set by the app: how it is drawn, the unavailable look.
 [names]
 More
 Close
+State Tile
 Icon value: Fixed
 Add Icon color
 Fill value: Fixed

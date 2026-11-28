@@ -1,5 +1,10 @@
 import { z } from 'zod/v4';
 
+export const CAMERA_PREVIEW_PROJECTION = 'camera-preview@1';
+export const cameraTileFaceCapability = 'sh.camera-tile-face@1';
+export const CAMERA_LIVE_PROJECTION = 'camera-live@1';
+export const videoCameraSourceCapability = 'sh.video-camera-source@1';
+
 const text = z.string().max(240).refine(value => Boolean(value.trim()));
 const entity = z.strictObject({ type: z.literal('literal'), value: z.string().max(160).min(1) });
 

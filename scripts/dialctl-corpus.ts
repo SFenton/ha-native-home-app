@@ -23,6 +23,11 @@ export const dialCtlFamilies = ['dialctl', 'dial-text-place'];
 export const dialCtlNeeds: Record<string, string> = {
   dialctl: 'sh.dial-control@1', 'dial-text-place': 'sh.dial-text-place@1', dial: 'sh.dial@1', bindings: 'sh.bindings@1', rules: 'sh.rules@1', conditions: 'sh.conditions@1',
   'call-service': 'sh.call-service@1', 'enabled-when': 'sh.enabled-when@1',
+  'dial-temperature-command': 'sh.dial-temperature-command@1', 'dial-system-ink': 'sh.dial-system-ink@1',
+  'dial-caption-context': 'sh.dial-caption-context@1',
+  'dial-bed-side-target': 'sh.dial-bed-side-target@1',
+  'climate-source': 'sh.climate-source@1', 'bedroom-sources': 'sh.bedroom-sources@1',
+  'bed-scope-context': 'sh.bed-scope-context@1', operands: 'sh.operands@1',
 };
 
 // MARK: Builders
@@ -32,6 +37,7 @@ const solid = (red: number, green: number, blue: number): J => ({ type: 'solid-r
 const rgba = (red: number, green: number, blue: number, alpha: number): J => ({ type: 'rgba', red, green, blue, alpha });
 const node = (id: string, type: string, rest: J): J => ({ id, title: id, type, layout: { span: 1 }, ...rest });
 const orange = solid(205, 84, 1), teal = solid(44, 142, 152), white = rgba(255, 255, 255, 0.55);
+const secondarySystemInk = { type: 'system-ink', role: 'secondary' };
 /** A value with its undefined fields dropped, as the file will hold it: a field written `undefined` here is one a case leaves out. */
 const plain = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const control = (stopper?: string): J => (stopper === undefined ? { type: 'control' } : { type: 'control', stopper });
@@ -81,6 +87,69 @@ const at = (index: number, rest: string) => `/document/pages/2/components/${inde
 // MARK: Dial control, accepted (`sh.dial-control@1`)
 accept('pending-dialctl-one-stopper', 'One stopper, one call: the smallest dial control. The call reads the stopper as `control` with its id.', ['dialctl'], [oneOf()]);
 accept('pending-dialctl-range-one-call', 'A heat and cool range: two stoppers that stop at each other, and one call that reads each by its id.', ['dialctl'], [rangeOf()]);
+const temperatureNeeds = ['dialctl', 'dial-temperature-command', 'climate-source', 'bindings', 'operands'];
+const temperatureDial = rangeOf({
+  range: { min: 45, max: 95, step: 0.5 },
+  stoppers: [lowStopper({ value: read('temperature-source', ['dialSetpoint'], 'number') }),
+    highStopper({ value: read('temperature-source', ['dialHigh'], 'number') })],
+  temperatureCommand: { sourceId: 'temperature-source' },
+  reading: { value: read('temperature-source', ['dialReading'], 'number'), ink: white },
+  center: { top: read('temperature-source', ['dialAction']), value: { shows: 'reading', fractionDigits: 1, unit: '°F' }, caption: 'stoppers' },
+}, { action: undefined });
+const temperatureSources: NonNullable<DialCtlCase['tweak']> = envelope => {
+  noAppState(envelope);
+  envelope.document.dataSources.push({
+    id: 'temperature-source', kind: 'model', model: 'climate@1', inputs: {
+      entityId: 'climate.demo_home', rangeCommitEntityIds: ['climate.demo_room_b', 'climate.demo_room_a'],
+      actionEntityId: 'climate.demo_home', effectiveAway: {
+        ecoEntityId: 'climate.demo_eco', modeEntityId: 'sensor.demo_effective_mode', fallbackEntityId: 'binary_sensor.demo_away',
+      },
+    },
+  });
+};
+const stopperCaption = {
+  type: 'stopper-values',
+  icon: { type: 'sf-symbol', name: 'thermometer.medium', rendering: 'canonical', unavailable: 'fallback' },
+  context: { current: 'currently {value}', unknownCurrent: 'current temperature unknown', setpoints: 'set to {value}' },
+};
+const captionNeeds = ['dialctl', 'dial-caption-context'];
+dialCtlCases.push({
+  name: 'pending-dialctl-caption-context', note: 'A typed dial describes its current reading and presented setpoints with a decorative SF Symbol.',
+  needs: [...temperatureNeeds, 'dial-caption-context'],
+  components: [{ ...temperatureDial, props: { ...temperatureDial.props, center: { ...temperatureDial.props.center, caption: stopperCaption } } }],
+  tweak: temperatureSources, reject: false,
+});
+const singleCenter = { value: { shows: 'target', fractionDigits: 1, unit: '°' }, caption: { type: 'stopper-values' } };
+accept('pending-dialctl-caption-single', 'An ordinary one-stopper dial can display a formatted caption without a symbol or a spoken context.', captionNeeds, [oneOf({ center: singleCenter })]);
+reject('dialctl-caption-token', 'Spoken context templates can interpolate only the displayed value.', captionNeeds,
+  [oneOf({ center: { ...singleCenter, caption: { ...stopperCaption, context: { ...stopperCaption.context, setpoints: 'set to {target}' } } } })],
+  { code: 'invalid_reference', pointer: at(0, '/props/center/caption/context/setpoints') });
+reject('dialctl-caption-spoken-conflict', 'Spoken context already supplies the readout value; a second authored readout value is ambiguous.', captionNeeds,
+  [oneOf({ center: { ...singleCenter, caption: stopperCaption } }, { a11y: { label: lit('Dial'), value: lit('Other value') } })],
+  { code: 'invalid_combination', pointer: at(0, '/a11y/value') });
+dialCtlCases.push(
+  { name: 'pending-dialctl-typed-temperature', note: 'One authored face reads the current climate setpoints and sends only through the typed provider.',
+    needs: temperatureNeeds, components: [temperatureDial], tweak: temperatureSources, reject: false },
+  { name: 'dialctl-temperature-mixed-action', note: 'A typed temperature command cannot be mixed with a raw node action.',
+    needs: [...temperatureNeeds, 'call-service'], components: [{ ...temperatureDial, action: call({ temperature: control('low') }) }],
+    tweak: temperatureSources, reject: true, expect: { code: 'invalid_combination', pointer: at(0, '/action') } },
+  { name: 'dialctl-temperature-stopper-action', note: 'A typed temperature command cannot be mixed with a raw stopper action.',
+    needs: [...temperatureNeeds, 'call-service'], components: [{ ...temperatureDial, props: { ...temperatureDial.props, stoppers: [
+      { ...temperatureDial.props.stoppers[0], action: call({ temperature: control() }) }, temperatureDial.props.stoppers[1],
+    ] } }], tweak: temperatureSources, reject: true, expect: { code: 'invalid_combination', pointer: at(0, '/props/stoppers/0/action') } },
+  { name: 'dialctl-temperature-reversed', note: 'A typed pair expects the low value first and its high value second.',
+    needs: temperatureNeeds, components: [{ ...temperatureDial, props: { ...temperatureDial.props, stoppers: [...temperatureDial.props.stoppers].reverse() } }],
+    tweak: temperatureSources, reject: true, expect: { code: 'invalid_combination', pointer: at(0, '/props/stoppers/0/value') } },
+  { name: 'dialctl-temperature-free-range', note: 'An authored temperature range cannot allow a stopper to cross its sibling.',
+    needs: temperatureNeeds, components: [{ ...temperatureDial, props: { ...temperatureDial.props, between: { rule: 'free' } } }],
+    tweak: temperatureSources, reject: true, expect: { code: 'invalid_combination', pointer: at(0, '/props/between/rule') } },
+  { name: 'dialctl-temperature-not-thermostat', note: 'A climate source backed by a switch cannot dispatch temperature commands.',
+    needs: temperatureNeeds, components: [temperatureDial], tweak: envelope => {
+      temperatureSources(envelope);
+      const inputs = envelope.document.dataSources.at(-1).inputs;
+      envelope.document.dataSources.at(-1).inputs = { entityId: 'switch.demo_override', rangeCommitEntityIds: [], actionEntityId: inputs.actionEntityId };
+    }, reject: true, expect: { code: 'invalid_reference', pointer: at(0, '/props/center/top/from/path') } },
+);
 accept('pending-dialctl-per-stopper-calls', 'Two free stoppers, one call each: inside a stopper\'s own call a bare `control` is its value.', ['dialctl'], [perStopperOf()]);
 accept('pending-dialctl-gap-number', 'Two stoppers that stay at least 2 apart.', ['dialctl'], [rangeOf({ between: { rule: 'stop', gap: lit(2) } })]);
 accept('pending-dialctl-gap-read', 'The least difference comes from an entity: a number read from its state.', ['dialctl', 'bindings'],
@@ -90,14 +159,38 @@ accept('pending-dialctl-limit-read', 'A highest that another entity holds.', ['d
   [oneOf({ stoppers: [stopperOf('target', 'Target', lit(70), { limit: { max: read('temp', ['state'], 'number') } })] })]);
 accept('pending-dialctl-value-read', 'A stopper that follows an entity: its value is a number read from its state.', ['dialctl', 'bindings'],
   [oneOf({ stoppers: [stopperOf('target', 'Target', read('temp', ['state'], 'number'))] })]);
-accept('pending-dialctl-ruled-ink', 'A rim that follows a rule: orange while a read is above 75, else teal. The rules id and the conditions id are declared too.', ['dialctl', 'rules', 'conditions', 'bindings'],
-  [oneOf({ stoppers: [stopperOf('target', 'Target', lit(70), { ink: { type: 'conditional', cases: [{ when: { type: 'compare', op: 'above', left: read('temp', ['state'], 'number'), right: lit(75) }, then: orange }], otherwise: teal } })] })]);
+accept('pending-dialctl-ruled-ink', 'A rim that follows a rule: orange while a read is above 75, else the secondary system ink. The rule and dial system ink ids are declared too.', ['dialctl', 'rules', 'conditions', 'bindings', 'dial-system-ink'],
+  [oneOf({ stoppers: [stopperOf('target', 'Target', lit(70), { ink: { type: 'conditional', cases: [{ when: { type: 'compare', op: 'above', left: read('temp', ['state'], 'number'), right: lit(75) }, then: orange }], otherwise: secondarySystemInk } })] })]);
 accept('pending-dialctl-bands-and-ticks', 'A coloured stretch of the range and dots every 5.', ['dialctl'], [rangeOf({ bands: [{ from: 66, to: 74, ink: teal }], ticks: { every: 5 } })]);
 accept('pending-dialctl-dimmed-and-enabled', 'Dimmed while a read is below 60, and enabled by a rule.', ['dialctl', 'conditions', 'enabled-when', 'bindings'],
   [rangeOf({ dimmedWhen: { type: 'compare', op: 'below', left: read('temp', ['state'], 'number'), right: lit(60) } },
     { enabledWhen: { condition: { type: 'compare', op: 'above', left: read('temp', ['state'], 'number'), right: lit(0) }, whenUnknown: 'disabled' } })]);
 accept('pending-dialctl-range-2000-steps', 'A range of exactly 2,000 steps is allowed: 0 to 580 by 0.29 (580 / 0.29 is 2000.0000000000002 in floating point).', ['dialctl'], [rangeOf({ range: { min: 0, max: 580, step: 0.29 }, stoppers: [lowStopper({ value: lit(100) }), highStopper({ value: lit(300) })] })]);
 accept('pending-dialctl-sizes-and-mirrors', 'The compact size, flipped in a right-to-left layout.', ['dialctl'], [rangeOf({ size: 'compact', mirrors: true })]);
+const projectedBedScope = {
+  title: 'Apply this temperature?', message: '{bed} • {phase} • {target}',
+  tonightLabel: 'Tonight', allNightsLabel: 'All Nights', cancelLabel: 'Cancel', messageFormat: 'bed-scope',
+};
+const bedSideTargetOf = (props: J = {}, rest: J = {}): J => plain(node('bed-target', 'dial-control', {
+  binding: { projection: 'bed-side-target@1', sourceId: 'bed-source' },
+  props: {
+    size: 'modal', stoppers: [{ id: 'target', label: lit('Target level') }], scope: structuredClone(projectedBedScope),
+    unavailableText: 'Unavailable', failureText: 'Could not set {value}', ...props,
+  },
+  a11y: { label: lit('Bed target') }, ...rest,
+}));
+const bedSideTargetSources = (kind?: 'bed-side' | 'wake-light'): NonNullable<DialCtlCase['tweak']> => envelope => {
+  noAppState(envelope);
+  if (kind) envelope.document.dataSources.push({
+    id: 'bed-source', kind: 'model', model: 'bedroom-provider@1', inputs: { providerId: 'bed-demo', kind },
+  });
+};
+dialCtlCases.push({
+  name: 'pending-dialctl-bed-side-target',
+  note: 'A Bed target uses a typed bed-side provider projection and authored scope copy, without the legacy bedroom control or raw service action.',
+  needs: ['dialctl', 'dial-bed-side-target', 'bindings', 'bedroom-sources', 'bed-scope-context'],
+  components: [bedSideTargetOf()], tweak: bedSideTargetSources('bed-side'), reject: false,
+});
 accept('pending-dialctl-center-text-bound', 'The top line and the caption are authored text; the spoken name and value come from an entity.', ['dialctl', 'bindings'],
   [rangeOf({ center: { top: read('temp', ['attributes', 'friendly_name']), value: { shows: 'low', fractionDigits: 1, unit: '' }, caption: lit('Set by schedule') } },
     { a11y: { label: read('temp', ['attributes', 'friendly_name']), value: read('temp', ['state']) } })]);
@@ -109,6 +202,22 @@ accept('pending-dialctl-in-a-grid', 'A dial control takes a width in a grid like
 // MARK: Dial control, refused
 const bad = (name: string, note: string, props: J, expectation: DialCtlCase['expect'], rest: J = {}, needs = ['dialctl']) => reject(name, note, needs, [rangeOf(props, rest)], expectation);
 const badOne = (name: string, note: string, props: J, expectation: DialCtlCase['expect'], rest: J = {}, needs = ['dialctl']) => reject(name, note, needs, [oneOf(props, rest)], expectation);
+const badBed = (name: string, note: string, dial: J, expectation: DialCtlCase['expect'], kind?: 'bed-side' | 'wake-light') =>
+  dialCtlCases.push({
+    name, note, needs: ['dialctl', 'dial-bed-side-target', 'bindings', 'bedroom-sources'],
+    components: [dial], tweak: bedSideTargetSources(kind), reject: true, expect: expectation,
+  });
+badBed('dialctl-bed-side-target-range', 'A provider target does not author a range: the provider owns it.',
+  bedSideTargetOf({ range: { min: -10, max: 10, step: 1 } }), { code: 'unknown_field', pointer: at(0, '/props/range') }, 'bed-side');
+badBed('dialctl-bed-side-target-action', 'A provider target never mixes the projection with a raw service action.',
+  bedSideTargetOf({}, { action: call({ value: control('target') }) }), { code: 'unknown_field', pointer: at(0, '/action') }, 'bed-side');
+badBed('dialctl-bed-side-target-wrong-source', 'The projection binds only a bed-side bedroom provider, not Wake.',
+  bedSideTargetOf(), { code: 'binding_type', pointer: at(0, '/binding/sourceId') }, 'wake-light');
+badBed('dialctl-bed-side-target-missing-source', 'A missing provider is an unresolved reference at the binding source id.',
+  bedSideTargetOf(), { code: 'invalid_reference', pointer: at(0, '/binding/sourceId') });
+badBed('dialctl-bed-side-target-spoken-value', 'A provider target has one literal spoken label, never a second authored value.',
+  bedSideTargetOf({}, { a11y: { label: lit('Bed'), value: lit('Target') } }),
+  { code: 'unknown_field', pointer: at(0, '/a11y/value') }, 'bed-side');
 bad('dialctl-call-form-mixed', 'One call for the dial or one per stopper, never both: a stopper that has its own call beside the dial\'s refuses.', { stoppers: [lowStopper({ action: call({ target_temp_low: control() }) }), highStopper()] },
   { code: 'invalid_combination', pointer: at(0, '/props/stoppers/0/action') });
 bad('dialctl-call-form-none', 'A dial control sends something: no call at all is refused.', {}, { code: 'missing_required', pointer: at(0, '/action') }, { action: undefined });

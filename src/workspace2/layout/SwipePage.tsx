@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import { type CompositionDocument } from '../../shared/composition/schema';
-import { defaultDetent, type SwipeTile, type TileSwipe } from '../../shared/composition/tile-swipe';
+import { defaultDetent, type TileSwipe } from '../../shared/composition/tile-swipe';
 import { formatSwipe, numberText } from '../../preview2/tile-swipe';
 import { ensureSource } from '../add/sources';
 import { ObjectRows } from '../rows';
@@ -12,7 +12,7 @@ import { useWorkspaceData } from '../pickers/WorkspaceData';
 import { lightSwipe, presetOf, presetsFor, presetSwipe, presetWords, releaseSentence, swipeChecks, type SwipeCheck, type SwipePreset } from './swipe-presets';
 import { swipeTileOf } from './SwipeRow';
 
-type Tile = { type?: string; title?: string; binding?: { entityId: string }; action?: unknown; props: { swipe?: TileSwipe; discs?: unknown[]; progress?: unknown } & Record<string, unknown> };
+type Tile = { type?: string; title?: string; binding?: { entityId?: string; projection?: string }; action?: unknown; props: { swipe?: TileSwipe; discs?: unknown[]; progress?: unknown } & Record<string, unknown> };
 
 /** The nodes that hold `path`, outermost first: whether the tile sits in a row that scrolls sideways. */
 function inSidewaysRow(document: CompositionDocument, path: EditorPath): boolean {
@@ -35,7 +35,7 @@ export default function SwipePage({ path }: { path: EditorPath }) {
   const { document, onChange } = useRows();
   const { house } = useWorkspaceData();
   const tile = valueAt(document, path) as Tile | undefined;
-  const kind = swipeTileOf(tile?.type) as SwipeTile | undefined;
+  const kind = swipeTileOf(tile?.type, tile?.binding?.projection);
   if (!tile || !kind) return null;
   const swipe = tile.props.swipe;
   const swipePath = [...path, 'props', 'swipe'];

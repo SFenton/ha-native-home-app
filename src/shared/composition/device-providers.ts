@@ -1,6 +1,6 @@
 import { z } from 'zod/v4';
 import { identifierSchema as id } from '../validation';
-import { remoteSlotCalls, serviceCallAllowed } from './service-vocabulary';
+import { actionCalls, remoteSlotCalls, serviceCallAllowed } from './service-vocabulary';
 import { visibilityFields } from './expression';
 import { stateWordsSchema } from './state-words';
 import { foldSideSchema } from './fold-sides';
@@ -53,6 +53,30 @@ const remoteDevice = object({ title, entityId: entity, icon: text(80), action: a
     activeStates: states, inputSuffix: label, linkedState: label,
   }) }).optional(),
 });
+export const remoteAppSchema = object({ title, action,
+  imagePath: z.string().max(512).regex(/^\/local\/[A-Za-z0-9_./ -]+$/).optional(), icon: text(80).optional(),
+  whiteBackground: z.boolean(), stateEntityId: entity.optional(), activeStates: states, semantics: semantics.optional(),
+});
+export type RemoteApp = z.infer<typeof remoteAppSchema>;
+
+/** The installed-provider subset an imported room app grid can observe. Other legacy provider configuration is runtime-owned. */
+export const remoteAppViewSchema = z.object({
+  id,
+  appSectionTitle: title,
+  apps: z.array(remoteAppSchema).max(64),
+});
+
+/** Semantic app constraints shared by authored providers and imported provider references. Paths are relative to inputs. */
+export function remoteAppIssues(apps: RemoteApp[]): string[] {
+  const issues: string[] = [];
+  if (new Set(apps.map(app => app.title)).size !== apps.length) issues.push('/apps');
+  apps.forEach((app, index) => {
+    if (!actionCalls(app.action).every(serviceCallAllowed)) issues.push(`/apps/${index}`);
+    if (app.imagePath?.split('/').includes('..')) issues.push(`/apps/${index}/imagePath`);
+  });
+  return issues;
+}
+
 export const remoteConfigurationSchema = object({
   id, title, roomTitle: title, remoteTitle: title, mediaEntityId: entity, controlEntityId: entity,
   volumeTitle: title, volumeEntityId: entity, showVolumeWhenOff: z.boolean(), hideKeyboardWhenOff: z.boolean(),
@@ -60,10 +84,7 @@ export const remoteConfigurationSchema = object({
   power: remoteButton, up: remoteButton, left: remoteButton, select: remoteButton, right: remoteButton,
   down: remoteButton, back: remoteButton, home: remoteButton, pause: remoteButton, play: remoteButton,
   volumeDown: remoteButton, volumeMute: remoteButton, volumeUp: remoteButton, keyboard: remoteButton.optional(),
-  apps: z.array(object({ title, action,
-    imagePath: z.string().max(512).regex(/^\/local\/[A-Za-z0-9_./ -]+$/).optional(), icon: text(80).optional(),
-    whiteBackground: z.boolean(), stateEntityId: entity.optional(), activeStates: states, semantics: semantics.optional(),
-  })).max(64),
+  apps: z.array(remoteAppSchema).max(64),
   devices: z.array(remoteDevice).max(64),
   cards: z.array(object({ key: id, configuration: remoteDevice })).max(64),
   lightSync: object({ powerEntityId: entity, lightSyncEntityId: entity, syncModeEntityId: entity,
@@ -135,14 +156,21 @@ export function deviceProviderIssues(source: DeviceProviderSource): string[] {
     case 'media-remote-config@1': {
       const c = source.inputs;
       unique([...c.cards.map(v => v.key), ...c.devices.map(v => v.title)], 'cards');
-      unique(c.apps.map(v => v.title), 'apps'); unique(c.devices.map(v => v.title), 'devices');
+      const appIssues = remoteAppIssues(c.apps);
+      if (appIssues.includes('/apps')) invalid('apps');
+      unique(c.devices.map(v => v.title), 'devices');
       unique(c.optimisticEntityIds, 'optimisticEntityIds'); unique(c.liveChangeEntityIds, 'liveChangeEntityIds');
       domain(c.mediaEntityId, ['media_player'], 'mediaEntityId'); domain(c.volumeEntityId, ['media_player'], 'volumeEntityId');
       if (c.liveChangeEntityIds.some(v => !c.optimisticEntityIds.includes(v))) invalid('liveChangeEntityIds');
       for (const group of remoteSlotCalls(c)) {
-        if (!group.calls.every(serviceCallAllowed)) invalid(group.field);
+        const allowed = group.field.startsWith('apps/')
+          ? !appIssues.includes(`/${group.field}`)
+          : group.calls.every(serviceCallAllowed);
+        if (!allowed) invalid(group.field);
       }
-      c.apps.forEach((v, i) => { if (v.imagePath?.split('/').includes('..')) invalid(`apps/${i}/imagePath`); });
+      c.apps.forEach((_v, i) => {
+        if (appIssues.includes(`/apps/${i}/imagePath`)) invalid(`apps/${i}/imagePath`);
+      });
       const validateDevice = (v: (typeof c.devices)[number], path: string) => {
         const r = v.stateResolver?.configuredConsole;
         if (r && [r.cloudEntityId, r.hdmiEntityId, r.tvEntityId, r.powerEntityId, r.inputEntityId]

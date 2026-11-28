@@ -1,8 +1,14 @@
 import type { CompositionDocument } from '../../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
-import { holdsEntity } from './catalog';
+import { holdsEntity, humidifiersOf } from './catalog';
 import type { ComponentEntry } from '../../shared/composition/schema';
 import { defaultOf } from '../params';
+import { acceptsClimateMenus, acceptsClimateNotice, CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
+import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
+import { lightTileSources } from '../../shared/composition/light-tile-edit';
+import { overviewTileSources } from '../../shared/composition/overview-tile-edit';
+import { overviewWordKeys, wordProblems } from '../../shared/composition/state-words';
+import type { CompositionNode } from '../../shared/composition/schema';
 
 type Source = CompositionDocument['dataSources'][number];
 const literal = (value: string) => ({ type: 'literal' as const, value });
@@ -27,7 +33,7 @@ export function ensureSource(document: CompositionDocument, entityId: string, mo
   return { document: { ...document, dataSources: [...document.dataSources, source] }, sourceId: id };
 }
 
-type NodeRefs = { type: string; binding?: { sourceId: string }; props?: Record<string, unknown>; action?: { type: string; sourceId?: string; modalId?: string } };
+type NodeRefs = { type: string; binding?: { sourceId?: string; projection?: string }; props?: Record<string, unknown>; action?: { type: string; sourceId?: string; modalId?: string } };
 
 /** The id of the data source a node reads through `binding.sourceId` or `props.sourceId`. */
 export function nodeSourceId(document: CompositionDocument, path: EditorPath): string | undefined {
@@ -107,7 +113,31 @@ function ownsSheet(document: CompositionDocument, path: EditorPath): boolean {
  * and the model sources it may switch to (same model as now, reading no single entity).
  */
 export function sourceChoices(document: CompositionDocument, path: EditorPath): { acceptsEntity: boolean; models: Source[] } {
+  const node = valueAt(document, path) as NodeRefs | undefined;
   const current = document.dataSources.find(source => source.id === nodeSourceId(document, path));
+  const projection = node?.type === 'state-tile' ? node.binding?.projection : undefined;
+  const bedFace = projection === 'tile-face@1';
+  const wakeFace = projection === 'wake-tile-face@1';
+  if (projection === 'room-state@1') return { acceptsEntity: true, models: [] };
+  if (projection === 'light-level@1') return { acceptsEntity: false, models: lightTileSources(document) };
+  if (node?.type === 'status-chip') return { acceptsEntity: false, models: overviewTileSources(document) };
+  if (projection === 'status-overview@1') {
+    const props = (node as Extract<CompositionNode, { type: 'state-tile' }>).props;
+    return { acceptsEntity: false, models: overviewTileSources(document, props.overviewFace?.powerSourceId)
+      .filter(source => !props.words || !wordProblems(props.words, overviewWordKeys(source.inputs.projection)).length) };
+  }
+  if (node?.type === 'inline-alert' && node.binding?.projection === CLIMATE_AWAY_PROJECTION)
+    return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateNotice) };
+  if (node?.type === 'bound-control' && node.binding?.projection === CLIMATE_MENUS_PROJECTION)
+    return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateMenus) };
+  if (node?.type === 'inline-alert' || (node?.type === 'room-device-control' && node.props?.control === 'humidifier-fault-notice')) {
+    return { acceptsEntity: false, models: humidifiersOf(document) };
+  }
+  if (bedFace || wakeFace) return {
+    acceptsEntity: false,
+    models: document.dataSources.filter(source => source.kind === 'model' && source.model === 'bedroom-provider@1'
+      && source.inputs.kind === (wakeFace ? 'wake-light' : 'bed-side')),
+  };
   // A camera is more than one entity (its stream, snapshot and recording belong together), so it is swapped for another camera source, never re-pointed.
   const camera = current?.kind === 'model' && current.model === 'camera-stream@1';
   const acceptsEntity = !current || (sourceEntity(current) !== undefined && !camera);
