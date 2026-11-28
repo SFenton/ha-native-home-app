@@ -31,6 +31,10 @@ every repository because it holds the owner's draft; a `STUDIO_PUBLISH_HOME` ins
 differ in), `evidence.json` (`candidateSha256` = SHA-256 of the candidate's canonical text, `validation.result`, `screenshots.before` and
 `.after` (paths; relative ones resolve against the directory), `checks`), and after `apply` `record.json` and `prior.json` (mode 600).
 
+Mutating commands lock the resolved change directory, including across CLI processes. `change_busy` means another command holds
+`command.lock`. After an interruption, only the owner should remove a leftover lock, after verifying that its recorded PID is no longer running.
+Removing the lock does not clear an unconfirmed write in the record.
+
 ## What the command refuses
 
 - **Owner's unpublished edits.** Publish ships the whole draft. `open-check` is read first, then `draftIsLive` must be `true`: the draft must equal what the app serves, else `owner_edits` (exit 3).
@@ -50,10 +54,10 @@ Rehearse the saved prior draft with the candidate publisher before switching. A 
 The Studio keeps no draft history and `ha/rollback` leaves the draft alone, so the command saves the prior document itself. `rollback`:
 
 1. restores the recorded history entry only while the current revision **and** envelope hash match this command's confirmed publish. An unconfirmed attempt blocks live rollback, retry and normal `resolve`, even if a read would still show the baseline: the write can land later. Only an explicit no-write response allows a new attempt or a rollback that skips the live side. Reconcile an unknown outcome with the owner;
-2. on a missing history entry (404) republish is allowed only if the current publisher prepares the prior draft to the recorded live document and manifest digest. It verifies that digest again on read-back; the new envelope itself has a different hash;
-3. restores the draft only while its revision **and** document hash match the original successful save response. A later read is not proof of ownership, even when it contains identical content. Without an acknowledged write (including older records that only saved read-back evidence), reconcile with the owner rather than overwriting the draft.
+2. on a confirmed missing history entry, republish is allowed only from the revision acknowledged by the restore PUT and only if the current publisher prepares it to the recorded live document and manifest digest. It verifies that digest again on read-back; the new envelope itself has a different hash;
+3. restores the draft only while its revision **and** document hash match the original successful save response. A later read or an older record without that proof is not enough, even when it contains identical content. `resolve` also refuses while the acknowledged draft remains, even if it differs from the original candidate.
 
-`--draft-only` can restore an acknowledged draft without closing an unconfirmed live attempt. A rollback that fails prints an `ALERT [rollback_failed]` line and logs it; `resolve --owner-action` marks a stuck change for the owner (alert, log, listed under `ownerAction` by `status`).
+`--draft-only` can restore an acknowledged draft without closing an unconfirmed original publish. Each recovery write (live rollback, draft restore, or republish) is recorded before dispatch. If its result is unknown, the command refuses further automatic recovery or `resolve`; a generic failure is not proof that no write happened. A rollback that fails prints an `ALERT [rollback_failed]` line and logs it; `resolve --owner-action` marks a stuck change for the owner (alert, log, listed under `ownerAction` by `status`).
 
 ## Auth and secrets
 

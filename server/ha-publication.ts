@@ -80,7 +80,7 @@ export function mapCommandError(command: string, code: unknown, message: unknown
     if (known) return new HttpError(known[0], known[1], { reason: message, liveWrite: 'not_written' });
   }
   if (command === 'rollback' && code === 'not_found') {
-    return new HttpError(404, 'That revision is no longer in the Home Assistant history. Reload the history.', { reason: 'unknown_revision' });
+    return new HttpError(404, 'That revision is no longer in the Home Assistant history. Reload the history.', { reason: 'unknown_revision', liveWrite: 'not_written' });
   }
   return new HttpError(502, `Home Assistant rejected the ${command} request${typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? ` (${code})` : ''}.`);
 }
