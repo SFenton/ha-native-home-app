@@ -611,10 +611,15 @@ describe('the handshake for sh.component-ref@1', () => {
     expect(supportedCompositionCapabilities).toContain('sh.component-ref@1');
   });
 
-  it('has both accepted and rejected cases; none is held back by a pending flow', () => {
+  it('has both accepted and rejected cases; only the bed-scope example needs the pending context', () => {
     expect(cases.filter(item => item.outcome === 'accept').length).toBeGreaterThan(30);
     expect(cases.filter(item => item.outcome === 'reject' && !item.pending).length).toBeGreaterThan(60);
-    expect(cases.filter(item => item.pending)).toEqual([]);
+    expect(cases.filter(item => item.pending)).toEqual([
+      expect.objectContaining({
+        file: 'reject/pending-component-bed-scope-context.json',
+        issue: expect.objectContaining({ code: 'unsupported_capability', capability: 'sh.bed-scope-context@1' }),
+      }),
+    ]);
     for (const file of ['reject/component-capability-missing.json', 'reject/component-empty-library-capability-missing.json']) expect(cases.find(item => item.file === file)?.issue?.code).toBe('capability_manifest_mismatch');
   });
 

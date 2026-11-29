@@ -124,7 +124,7 @@ describe('Sheet settings', () => {
     fireEvent.click(reveal());
     expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation).toMatchObject({ reveal: 'grouped' });
     expect(compileCompositionDocument(last).capabilities).toContain('sh.sheet-reveal@1');
-    expect(screen.getByText(/Needs a newer app/)).toBeTruthy();
+    expect(within(reveal().closest<HTMLElement>('.w2-row')!).getByText(/Needs a newer app/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fitted' }));
     expect(reveal().disabled).toBe(true);
@@ -138,7 +138,7 @@ describe('Sheet settings', () => {
     const reset = () => screen.getByRole('switch', { name: 'Reset forecast mode on each open' }) as HTMLInputElement;
     expect(reset().checked).toBe(false);
     expect(screen.getByText(/A fresh presentation starts each Weather panel/)).toBeTruthy();
-    expect(screen.queryByText(/Needs a newer app/)).toBeNull();
+    expect(within(reset().closest<HTMLElement>('.w2-row')!).getByText(/Needs a newer app/)).toBeTruthy();
 
     fireEvent.click(reset());
     expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation.weatherModeScope).toBe('presentation');

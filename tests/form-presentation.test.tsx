@@ -106,7 +106,7 @@ describe('form presentation contract', () => {
     render(<FormRows value={latest} seen={next => { latest = next; }}/>);
     fireEvent.click(screen.getByRole('button', { name: 'Add Presentation' }));
     expect(screen.getByText(/provider returns one group/i)).toBeTruthy();
-    expect(screen.queryByText(/Needs a newer app/)).toBeNull();
+    expect(screen.getByText(/Needs a newer app/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Initial Focus'), { target: { value: 'entry-name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Section Header' }));

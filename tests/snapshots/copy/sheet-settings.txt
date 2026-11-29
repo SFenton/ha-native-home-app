@@ -14,8 +14,10 @@ Page
 Ground
 App ground
 Weather
+Needs a newer app. Publishing it waits for an app update.
 Navigation Subtitle
 None
+Needs a newer app. Publishing it waits for an app update.
 The app shows this on iOS 26 or later. Earlier systems keep the title alone; pushed pages never inherit it.
 Appearance
 System
@@ -35,6 +37,7 @@ Add Button
 Behavior
 Reset forecast mode on each open
 A fresh presentation starts each Weather panel at its authored mode. Panels using the same Weather source share one choice across this sheet and its levels; Back and size changes keep it.
+Needs a newer app. Publishing it waits for an app update.
 Fade in content together
 After the sheet opens, its contents fade in as one group. A loading indicator appears only if content is still loading.
 Opened from
