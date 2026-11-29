@@ -110,11 +110,39 @@ export const stateOverrideSchema = object({
   state: text(80), icon: text(80).optional(), text: text(80).optional(),
   indicator: z.enum(stateIndicators).optional(), colour: z.enum(stateColours).optional(),
 });
-/** What a tile binds: the entity, a library style by id, the tile's own built-in style, and its overrides. */
-export const stateTileBindingSchema = object({
-  entityId: entityIdSchema, styleId: identifierSchema.optional(), builtIn: z.enum(builtInStyleIds).optional(),
+const stateTileBindingShape = object({
+  entityId: entityIdSchema.optional(), styleId: identifierSchema.optional(), builtIn: z.enum(builtInStyleIds).optional(),
   overrides: z.array(stateOverrideSchema).max(32).optional(),
+  sourceId: identifierSchema.optional(), projection: z.enum(['tile-face@1', 'wake-tile-face@1', 'room-state@1', 'light-level@1', 'status-overview@1', 'camera-preview@1']).optional(),
+}).superRefine((binding, context) => {
+  const projected = binding.sourceId !== undefined || binding.projection !== undefined;
+  const issue = (key: string, code: 'missing_required' | 'unknown_field') => context.addIssue({
+    code: 'custom', path: [key], message: code, params: { shCode: code },
+  });
+  if (projected) {
+    if (binding.sourceId === undefined) issue('sourceId', 'missing_required');
+    if (binding.projection === undefined) issue('projection', 'missing_required');
+    for (const key of ['entityId', 'styleId', 'builtIn', 'overrides'] as const) if (binding[key] !== undefined) issue(key, 'unknown_field');
+    return;
+  }
+  if (binding.entityId === undefined) issue('entityId', 'missing_required');
 });
+/**
+ * What a tile binds: either an entity style, or exactly one provider face projection. The refinements keep mixed fields
+ * diagnostic at their own field instead of collapsing both strict alternatives into one union error.
+ */
+export const stateTileBindingSchema = stateTileBindingShape;
+
+/** The shape TypeScript sees for a state-tile binding; the schema refinements make the two alternatives exact at runtime. */
+export type StateTileBinding = z.infer<typeof stateTileBindingShape>;
+/** The original entity/style binding of a state tile. */
+export type StateTileStyleBinding = StateTileBinding & { entityId: string; sourceId?: undefined; projection?: undefined };
+/** A provider-owned face projected onto the otherwise authored tile. */
+export type StateTileFaceBinding = StateTileBinding & { sourceId: string; projection: NonNullable<StateTileBinding['projection']>; entityId?: undefined };
+/** The existing bed-side face projection. */
+export type StateTileBedFaceBinding = StateTileFaceBinding & { projection: 'tile-face@1' };
+/** The Wake provider face projection. */
+export type StateTileWakeFaceBinding = StateTileFaceBinding & { projection: 'wake-tile-face@1' };
 
 export type StateFill = z.infer<typeof stateFillSchema>;
 export type StateStyleAction = z.infer<typeof actionSchema>;
@@ -124,7 +152,6 @@ export type StateRequest = z.infer<typeof requestSchema>;
 export type StateStyleDefinition = z.infer<typeof stateStyleSchema>;
 export type StateStyleLibrary = z.infer<typeof stateStyleLibrarySchema>;
 export type StateOverride = z.infer<typeof stateOverrideSchema>;
-export type StateTileBinding = z.infer<typeof stateTileBindingSchema>;
 /** The layers an override may set. */
 export const overrideLayers = ['icon', 'text', 'indicator', 'colour'] as const;
 export type OverrideLayer = typeof overrideLayers[number];
@@ -441,7 +468,17 @@ export function checkStateStyleLibrary(library: StateStyleLibrary, base: string)
 
 /** The style a tile's binding resolves to: the library's by id, else the tile's own built-in style, else none. */
 export function resolveTileStyle(binding: StateTileBinding, library: StateStyleLibrary | undefined): StateStyleDefinition | undefined {
+  if (isStateTileFaceBinding(binding)) return undefined;
   return library?.styles.find(style => style.id === binding.styleId) ?? builtInStyle(binding.builtIn);
+}
+
+/** Whether this binding asks a native provider to own the tile face. */
+export function isStateTileFaceBinding(binding: StateTileBinding): binding is StateTileFaceBinding {
+  return binding.sourceId !== undefined && binding.projection !== undefined;
+}
+/** Whether this is the Wake-only provider face, kept separate from the bed-side face. */
+export function isStateTileWakeFaceBinding(binding: StateTileBinding): binding is StateTileWakeFaceBinding {
+  return binding.projection === 'wake-tile-face@1';
 }
 
 /**
@@ -451,6 +488,11 @@ export function resolveTileStyle(binding: StateTileBinding, library: StateStyleL
 export function checkStateTileBinding(binding: StateTileBinding, library: StateStyleLibrary | undefined, base: string): CompositionIssue[] {
   const issues: CompositionIssue[] = [];
   const add = (code: CompositionIssue['code'], pointer: string) => { issues.push({ code, pointer }); };
+  if (isStateTileFaceBinding(binding)) return issues;
+  if (binding.entityId === undefined) {
+    add('missing_required', `${base}/entityId`);
+    return issues;
+  }
   if (binding.styleId === undefined && binding.builtIn === undefined) add('invalid_combination', base);
   const authored = binding.styleId === undefined ? undefined : library?.styles.find(style => style.id === binding.styleId);
   const entityDomain = domainOf(binding.entityId);

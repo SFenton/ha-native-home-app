@@ -17,6 +17,25 @@ function KeyButton({ item, lit }: { item: Key; lit?: boolean }) {
 const entryFor = (device: Device, list: 'devices' | 'cards', key: string, title: string): Entry | undefined =>
   device.get<Entry[]>(list)?.find(item => list === 'cards' ? item.key === key : item.title === key || item.title === title);
 
+/** Preview can show provider state but never dispatches an app launch. Installed catalogs fall back to the icon. */
+export function AppLaunchFace({ title, sourceId, icon, face, loadingText }: {
+  title: string; sourceId: string; icon: Extract<Remote, { kind: 'app' }>['icon'];
+  face: Pick<Extract<Remote, { kind: 'app' }>, 'key' | 'whiteBackground' | 'activeText'>; loadingText: string;
+}) {
+  const device = useDevice(sourceId);
+  const apps = device.get<{ title: string; active: boolean; available: boolean }[]>('apps')?.filter(item => item.title === face.key);
+  const app = apps?.length === 1 ? apps[0] : undefined;
+  const loading = device.phase === 'loading', active = app?.available === true && app.active;
+  return <div className="sh-dv-app-container">
+    {loading && <span className="sh-tile-line">{loadingText}</span>}
+    <UseButton className={`sh-dv-app${active ? ' sh-dv-app-active' : ''}`} label={title}
+      description={active ? face.activeText : undefined} disabled={loading || app?.available !== true}>
+      <span className="sh-dv-app-artwork" data-white={face.whiteBackground || undefined}><Glyph symbol={icon} size={32}/></span>
+      <span className="sh-tile-title">{title}</span>
+    </UseButton>
+  </div>;
+}
+
 /** `remote-control`: keys, volume, keyboard, app and device tiles, light-sync controls and the media card. */
 export function RemoteControlNode({ node }: { node: NodeOf<'remote-control'> }) {
   const { props } = node;
@@ -49,12 +68,7 @@ export function RemoteControlNode({ node }: { node: NodeOf<'remote-control'> }) 
     case 'keyboard': return <div className="sh-dv-card" data-state={off ? 'unavailable' : undefined}><span className="sh-row-primary">{props.label}</span>
       <input className="sh-field sh-dv-wide" aria-label={props.label} placeholder={props.placeholder} value={text} onChange={event => setText(event.currentTarget.value)}/>
       <div className="sh-dv-editor-actions"><UseButton className="sh-dv-button sh-dv-accent" onPress={() => setText('')}>{props.cancelLabel}</UseButton><UseButton className="sh-dv-button sh-dv-prominent" onPress={() => setText('')} disabled={!text}>{props.sendLabel}</UseButton></div></div>;
-    case 'app': {
-      const active = device.get<{ title: string; active: boolean }[]>('apps')?.find(app => app.title === props.key)?.active === true;
-      return <UseButton className={`sh-tile sh-dv-app ${active ? 'sh-lit' : ''}`.trim()} onPress={() => undefined} style={{ '--fill': '#1f4f8f' } as CSSProperties}>
-        <span className="sh-tile-glyph" style={props.whiteBackground ? { background: '#fff', borderRadius: 8, padding: 4, color: '#000' } : undefined}><Glyph symbol={props.icon} size={24}/></span>
-        <span className="sh-tile-title">{node.title}</span><span className="sh-tile-line">{active ? props.activeText : ''}</span></UseButton>;
-    }
+    case 'app': return <AppLaunchFace title={node.title} sourceId={node.binding.sourceId} icon={props.icon} face={props} loadingText={node.feedback.loadingText}/>;
     case 'device': {
       const entry = entryFor(device, 'devices', props.key, node.title) ?? entryFor(device, 'cards', props.key, node.title);
       const label = props.states.find(option => option.value === entry?.state)?.label ?? entry?.text ?? (entry?.state ? props.fallbackText : undefined);

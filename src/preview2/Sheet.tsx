@@ -1,5 +1,5 @@
 import { ChevronLeft } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CompositionDocument } from '../shared/composition/schema';
 import { CloseButton } from './Chrome';
 import { PageBody } from './PageView';
@@ -8,6 +8,8 @@ import { useIsSelected } from './selection-store';
 import type { SheetFrame } from './sheet-frame';
 import { sheetAppearance } from './sheet-appearance';
 import { sheetReachesBottom } from './tab-dock';
+import { weatherAtmosphere } from './weather-atmosphere';
+import { useOperand } from './nodes/shared';
 
 type Modal = CompositionDocument['modals'][number];
 type Page = CompositionDocument['pages'][number] | NonNullable<CompositionDocument['levels']>[number];
@@ -50,6 +52,15 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
   const [animate] = useState(ctx.mode === 'use');
   const { presentation } = modal;
   const surface = page ?? modal;
+  const subtitleIdentity = JSON.stringify(presentation.subtitle ?? null);
+  const previousIdentity = useRef(subtitleIdentity);
+  const [subtitleMemory] = useState(() => new Map<string, unknown>());
+  if (previousIdentity.current !== subtitleIdentity) {
+    subtitleMemory.clear();
+    previousIdentity.current = subtitleIdentity;
+  }
+  const subtitle = useOperand(page ? undefined : presentation.subtitle, '', 'subtitle', subtitleMemory).text;
+  const atmosphere = page ? undefined : weatherAtmosphere(modal.layout.ground, ctx.sources, ctx.house, ctx.overlay);
   const backTitle = backTo ? `Back to ${backTo}` : 'Back';
   return <div className="sh-sheet-layer" data-top={top ? '' : undefined} inert={!top || undefined} data-placement={frame.placement}
     style={{ '--sheet-w': frame.width === undefined ? undefined : `${frame.width}px`, '--sheet-h': frame.height === undefined ? undefined : `${frame.height}px`,
@@ -57,11 +68,14 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
       '--sheet-safe': sheetReachesBottom(frame) ? 'var(--sh-safe-bottom)' : '0px' } as React.CSSProperties}>
     <div className="sh-dim"/>
     <section className="sh-sheet" role="dialog" aria-label={surface.title} data-sel={ownKey} data-selected={selected && ctx.mode === 'edit' ? '' : undefined}
-      data-height={presentation.height.type} data-full-screen={presentation.fullScreen ? '' : undefined} data-fills-height={frame.fillsHeight ? '' : undefined} data-appearance={sheetAppearance(presentation.appearance, ctx.appearance)} data-rail-side={rail?.side} data-animate={animate ? '' : undefined}>
+      data-height={presentation.height.type} data-full-screen={presentation.fullScreen ? '' : undefined} data-fills-height={frame.fillsHeight ? '' : undefined} data-appearance={sheetAppearance(presentation.appearance, ctx.appearance)} data-atmosphere={atmosphere} data-rail-side={rail?.side} data-animate={animate ? '' : undefined}>
       <div className="sh-grabber" aria-hidden="true"/>
       <div className="sh-sheet-bar">
         <div className="sh-bar-side">{page && (back ?? !alone) && !rail && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}</div>
-        <h2 className="sh-sheet-title">{surface.title}</h2>
+        <div className="sh-sheet-heading">
+          <h2 className="sh-sheet-title">{surface.title}</h2>
+          {!page && subtitle && <p className="sh-sheet-subtitle">{subtitle}</p>}
+        </div>
         <div className="sh-bar-side sh-trailing">{!rail && (closeAlways || presentation.close.visibility === 'all-depths' || !page) && <CloseButton onClose={onClose}/>}</div>
       </div>
       <PageBody key={surface.id} surface={surface} largeTitle={false}/>

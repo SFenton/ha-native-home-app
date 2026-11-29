@@ -671,6 +671,12 @@ const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const dayName: Record<string, string> = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
 const bedBase = (sourceId: string) => ({ sourceId, unavailableText: 'Unavailable' });
 const scopeLabels = { title: 'Change level', message: 'Apply to', tonightLabel: 'Tonight', allNightsLabel: 'All nights', cancelLabel: 'Cancel' };
+const scopeContext = {
+  title: 'Set Bed Temperature',
+  message: '{bed} • {phase} • {target}\nTonight changes the current Pod target only. '
+    + 'All Nights also becomes the {phase} setting for future nights. Cancel keeps the new target for tonight only.',
+  tonightLabel: 'Tonight', allNightsLabel: 'All Nights', cancelLabel: 'Cancel', messageFormat: 'bed-scope',
+};
 const bedControl = (id: string, title: string, props: J): J => node(id, 'bedroom-control', { title, props: { ...bedBase('bed-left'), label: title, ...props } });
 const bedBody = (): J => node('tabs', 'local-tabs', {
   title: 'Bed', props: { stateId: 'bed-tab', transition: 'canonical-swap@1', pinned: true },
@@ -709,6 +715,16 @@ accept('example-bed-sheet', 'Bed sheet (research 5.1): three tabs of bedroom con
   localState: [bedTabs('bed-tab')],
   library: [entry('bed-sheet', 'Bed Sheet', bedBody(), { origin: { id: 'kit.bed-sheet', version: 1 }, params: bedParams(), bindings: bedBindings() })],
   components: [ref('bed-body', 'bed-sheet', { args: { bed: 'bed-left', wake: 'wake-light', tabs: 'bed-tab', name: 'Bed', ...Object.fromEntries(days.map(day => [day, `bed-left-${day}`])) } })],
+});
+accept('bed-scope-context', 'A bed target keeps literal scope compatibility while one opted-in component authors the signed-bed, phase and target snapshot plus Tonight, All Nights and Cancel consequences.', {
+  sources: [bedSource('bed-left', 'bed-side')],
+  library: [entry('bed-scope-context', 'Bed Scope Context', bedControl('target-context', 'Level', {
+    control: 'bed-target', scope: scopeContext,
+  }), {
+    params: [{ name: 'bed', kind: 'source-id', label: 'Bed' }],
+    bindings: [{ param: 'bed', nodeId: 'target-context', field: 'props/sourceId' }],
+  })],
+  components: [ref('bed-scope', 'bed-scope-context', { args: { bed: 'bed-left' } })],
 });
 
 // MARK: Writing

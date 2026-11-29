@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
-import Preview2, { previewWindows } from '../src/preview2/Preview2';
+import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
 import { tileType } from '../src/workspace2/add/catalog';
 import { canHold } from '../src/workspace2/add/insert';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { childSlots } from '../src/composition-editor';
-import type { CompositionDocument } from '../src/shared/composition/schema';
+import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
+import backgroundFixture from '../contract/corpus/reject/pending-stack-background-action-independent-children.json';
+import tickerFixture from '../contract/corpus/reject/pending-text-ticker-wrap-in-header.json';
+import { buildDocumentIndex } from '../src/preview2/model';
+import PropertiesPanel from '../src/workspace2/PropertiesPanel';
+import type { Workspace2 } from '../src/workspace2/useWorkspace2';
+import { Project } from './support/workspace2-surfaces';
 
 /** What the preview draws for the WG-S1 parts (`sh.text-style@1`, `sh.stack@1`, `sh.symbol-part@1`, `sh.choice-icons@1`), and what the Add picker makes. */
 afterEach(cleanup);
@@ -30,6 +36,9 @@ function draw(components: J[], extra: J = {}, large = false) {
     window={previewWindows[0]} bezel={false} house={houseFrom({ states: [weather] })} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>).container;
 }
 const el = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`[data-sel="node:${id}"]`)!;
+type Stack = Extract<CompositionNode, { type: 'stack' }>;
+const backgroundDocument = () => structuredClone(backgroundFixture.document) as CompositionDocument;
+const backgroundStack = (document: CompositionDocument) => document.pages[2].components[0] as Stack;
 
 describe('a styled text', () => {
   it('is drawn exactly as before when it uses none of the new fields', () => {
@@ -50,6 +59,40 @@ describe('a styled text', () => {
     const p = el(draw([text('t', { lines: 1, overflow: 'ticker' }, 'Light rain with a chance of thunder')]), 't').querySelector('p')!;
     expect(p.getAttribute('data-overflow')).toBe('ticker');
     expect(p.querySelector('.sh-ticker-line')!.textContent).toBe('Light rain with a chance of thunder');
+  });
+  it('wraps only the opt-in ticker at accessibility text sizes without duplicating its copy', () => {
+    const sentence = 'Light rain with a chance of thunder';
+    const nodes = [text('adaptive', { lines: 1, overflow: 'ticker-wrap' }, sentence), text('ordinary', { lines: 1, overflow: 'ticker' }, sentence)];
+    const normal = draw(nodes);
+    expect(el(normal, 'adaptive').querySelector('.sh-ticker[data-wrap-when-still]')?.textContent).toBe(sentence);
+    expect(el(normal, 'ordinary').querySelector('.sh-ticker[data-wrap-when-still]')).toBeNull();
+    cleanup();
+    const large = draw(nodes, {}, true);
+    const adaptive = el(large, 'adaptive').querySelector('p')!;
+    expect(adaptive.textContent).toBe(sentence);
+    expect(adaptive.querySelector('.sh-ticker')).toBeNull();
+    expect(adaptive.style.webkitLineClamp).toBe('');
+    expect(el(large, 'ordinary').querySelector('.sh-ticker')?.textContent).toBe(sentence);
+  });
+  it('lets the inspector opt a Text in and back out without changing the rest of the Text', () => {
+    const document = structuredClone(tickerFixture.document) as CompositionDocument;
+    const condition = (doc: CompositionDocument) => (doc.pages[2].components[0] as Stack).children[1] as Extract<CompositionNode, { type: 'text' }>;
+    condition(document).props.overflow = 'ticker';
+    const original = structuredClone(condition(document));
+    let current = document;
+    render(<Project.Live document={document} seen={next => { current = next; }}>{ws => {
+      const entry = [...buildDocumentIndex(ws.document!).entries.values()].find(item => item.node?.id === original.id)!;
+      return <PropertiesPanel ws={{ ...ws, target: { kind: 'node', key: entry.key, path: entry.path } } as Workspace2}
+        onClose={() => {}} onOpenProject={() => {}} onError={message => { throw new Error(message); }}/>;
+    }}</Project.Live>);
+    const overflow = screen.getByRole('combobox', { name: 'When it does not fit' });
+    expect(screen.getByRole('option', { name: 'Slide with accessible wrap' })).toBeTruthy();
+    fireEvent.change(overflow, { target: { value: 'ticker-wrap' } });
+    expect(condition(current)).toEqual({ ...original, props: { ...original.props, overflow: 'ticker-wrap' } });
+    expect(compileCompositionDocument(current).capabilities).toContain('sh.text-ticker-wrap@1');
+    fireEvent.change(overflow, { target: { value: 'ticker' } });
+    expect(condition(current)).toEqual(original);
+    expect(compileCompositionDocument(current).capabilities).not.toContain('sh.text-ticker-wrap@1');
   });
 });
 
@@ -77,6 +120,16 @@ describe('a stack', () => {
     expect(groups[0].style.flexDirection).toBe('column');
     expect(groups[0].style.gap).toBe('4px');
     expect(groups[0].querySelectorAll('[data-sel]')).toHaveLength(2);
+  });
+  it.each([false, true])('omits hidden groups and their dividers in Use (authored groups: %s)', grouped => {
+    const children: J[] = [text('a'), { ...text('b'), visibleWhen: { type: 'state', sourceId: 'weather', path: ['state'], in: ['sunny'] } }, text('c')];
+    const props = { axis: 'vertical', dividers: { ink: { type: 'solid-rgb', red: 255, green: 255, blue: 255 }, width: 1 },
+      ...(grouped && { groups: children.map(child => ({ children: [child.id] })) }) };
+    const container = draw([stack('s', children, props)]);
+    const body = el(container, 's').querySelector('.sh-stack-body')!;
+    expect(el(container, 'b')).toBeNull();
+    expect(body.children).toHaveLength(3);
+    expect(body.querySelectorAll('.sh-stack-divider')).toHaveLength(1);
   });
   it('collapses to a column with its other groups at an accessibility text size', () => {
     const props = { groups: [{ children: ['a', 'b'], grow: true }, { children: ['c'] }],
@@ -109,6 +162,55 @@ describe('a stack', () => {
   it('hides a stack from assistive technologies when it says so', () => {
     const container = draw([stack('s', [text('a')], {}, { a11y: { element: 'hidden' } })]);
     expect(el(container, 's').querySelector('.sh-stack')!.getAttribute('aria-hidden')).toBe('true');
+  });
+  it('runs one background action for passive taps and the header button without taking over child controls or the strip', () => {
+    const document = backgroundDocument();
+    const page = document.pages[2];
+    backgroundStack(document).action = { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: { type: 'literal', value: 'light.demo_lamp' } } };
+    const run = vi.fn();
+    const props = {
+      document, surface: { kind: 'page', id: page.id }, onSurfaceChange: vi.fn(), onSelect: vi.fn(), window: previewWindows[0],
+      bezel: false, house: houseFrom({ states: [] }), overlay: emptyOverlay, onOverlayChange: vi.fn(), onSimulatedCall: run,
+      records: () => ({ state: 'ready', records: Array.from({ length: 12 }, (_, index) => ({ label: `H${index}`, value: 60 + index, position: index })) }),
+    } satisfies Omit<Preview2Props, 'mode'>;
+    const { getByRole, getByText, getByTestId, queryByRole, rerender } = render(<Preview2 {...props} mode="use"/>);
+    const button = getByRole('button', { name: 'Open forecast' });
+    expect(button.parentElement?.getAttribute('data-sel')).toBe('node:a');
+    fireEvent.click(getByText('Rainy'));
+    fireEvent.click(getByText('Today'));
+    fireEvent.click(button);
+    expect(run).toHaveBeenCalledTimes(3);
+    fireEvent.click(getByTestId('repeat-track'));
+    fireEvent.click(getByRole('button', { name: 'Refresh reading' }));
+    expect(run).toHaveBeenCalledTimes(4);
+    expect(run.mock.calls.map(call => call[0])).toEqual([
+      'Demo lamp: turn off', 'Demo lamp: turn off', 'Demo lamp: turn off', 'Demo lamp: turn on',
+    ]);
+    rerender(<Preview2 {...props} mode="edit"/>);
+    expect(queryByRole('button', { name: 'Open forecast' })).toBeNull();
+    fireEvent.click(getByText('Today'));
+    expect(run).toHaveBeenCalledTimes(4);
+  });
+  it('authors passive space in the inspector and drops its action-only fields atomically when the action is removed', () => {
+    const document = backgroundDocument();
+    const stack = backgroundStack(document);
+    stack.children = stack.children.slice(0, 2);
+    delete stack.props.actionScope;
+    let current = document;
+    render(<Project.Live document={document} seen={next => { current = next; }}>{ws => {
+      const entry = [...buildDocumentIndex(ws.document!).entries.values()].find(item => item.node?.id === stack.id)!;
+      return <PropertiesPanel ws={{ ...ws, target: { kind: 'node', key: entry.key, path: entry.path } } as Workspace2}
+        onClose={() => {}} onOpenProject={() => {}} onError={message => { throw new Error(message); }}/>;
+    }}</Project.Live>);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Action area' }), { target: { value: 'background' } });
+    expect(backgroundStack(current).props.actionScope).toBe('background');
+    expect(compileCompositionDocument(current).capabilities).toContain('sh.stack-background-action@1');
+    fireEvent.click(screen.getByRole('button', { name: /^When tapped/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Action' }));
+    expect(backgroundStack(current)).not.toHaveProperty('action');
+    expect(backgroundStack(current)).not.toHaveProperty('a11y');
+    expect(screen.queryByRole('combobox', { name: 'Action area' })).toBeNull();
+    expect(compileCompositionDocument(current).capabilities).not.toContain('sh.stack-background-action@1');
   });
   it('draws a shape of its form and colour, skipped by assistive technologies', () => {
     const shape = el(draw([node('sh', 'shape', { props: { form: 'capsule', width: 28, height: 8, fill: { type: 'rgba', red: 255, green: 255, blue: 255, alpha: 0.18 } } })]), 'sh').querySelector<HTMLElement>('.sh-shape')!;

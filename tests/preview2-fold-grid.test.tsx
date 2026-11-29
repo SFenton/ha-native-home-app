@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
@@ -9,6 +7,7 @@ import { emptyOverlay } from '../src/preview2/projections';
 import Preview2, { previewWindows, type PreviewSurface } from '../src/preview2/Preview2';
 import { withPose, type PreviewWindow } from '../src/preview2/windows';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
+import navigationItems from '../contract/corpus/reject/pending-grid-navigation-items-room-collection.json';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const base = homeDomains.document as unknown as CompositionDocument;
@@ -147,10 +146,17 @@ describe('S3: the alarm mode row and room-section grids follow the fold; the Roo
   });
 
   it('never moves the Rooms navigation grid (UKServerUIRooms.swift:186 avoidsHinge = false)', () => {
-    // No fixture carries a rooms projection, so the guard is on the node: it is its own grid and never asks for the fold.
-    const source = readFileSync(join(process.cwd(), 'src/preview2/nodes/panels/rooms.tsx'), 'utf8');
-    expect(source).toContain('export function RoomNavigationGridNode');
-    expect(source).not.toMatch(/useFoldedGrid|useMeasuredFrame|FoldedGridBox/);
+    const document = structuredClone(navigationItems.document) as unknown as CompositionDocument;
+    const page = document.pages.find(page => page.id === 'page-echo')!;
+    const surface = { kind: 'page', id: page.id } as const;
+    const grid = (win: PreviewWindow) => gridOf(mount(document, win, surface).container, 'grid');
+    const flat = grid(duoFlat);
+    expect(flat.textContent).toContain('Room');
+    const columns = flat.style.gridTemplateColumns;
+    cleanup();
+    const folded = grid(duoBook);
+    expect(folded.textContent).toContain('Room');
+    expect(folded.style.gridTemplateColumns).toBe(columns);
   });
 
   it('S4: two-column-fill is two columns; lead-row joins a two-column grid only when asked at regular width', () => {

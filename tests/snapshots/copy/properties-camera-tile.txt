@@ -1,5 +1,6 @@
 Demo Camera
 Camera tile · Home › Cameras
+Convert to State Tile
 Title
 Entity
 camera.demo_entity_119
@@ -24,11 +25,13 @@ Advanced
 [names]
 More
 Close
+State Tile
 Only show when: Always.
 
 [advanced]
 Demo Camera
 Camera tile · Home › Cameras
+Convert to State Tile
 Title
 Entity
 camera.demo_entity_119
@@ -54,6 +57,7 @@ ID
 [names]
 More
 Close
+State Tile
 Only show when: Always.
 hc-camera-0-tile
 Copy ID

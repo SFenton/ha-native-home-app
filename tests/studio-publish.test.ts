@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { symlinkSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -125,14 +125,28 @@ type Lab = Awaited<ReturnType<typeof setup>>;
 const tool = (lab: Lab, command: string, ...rest: string[]) => lab.cli(command, 'c1', '--reason', 't', ...rest);
 const json = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
+function barrier() {
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  return { wait, release };
+}
+
+function holdPublish(lab: Lab) {
+  const entered = barrier(), held = barrier();
+  lab.haOptions.beforePublish = () => { entered.release(); return held.wait; };
+  return { entered: entered.wait, release: held.release };
+}
+
 describe('studio-publish: the flow', () => {
   it('checks, applies, publishes and logs, with a private prior copy', async () => {
     const lab = await setup();
-    expect((await lab.cli('check', 'c1')).code).toBe(0);
+    const checked = await lab.cli('check', 'c1', '--json');
+    expect(checked.code).toBe(0);
     const result = await tool(lab, 'apply', '--publish');
     expect(result.code, result.output).toBe(0);
     expect((await lab.draft()).revision).toBe(lab.initial.revision + 1);
     expect(lab.fake.state.revision).toBe(2);
+    expect(JSON.parse(checked.output).capabilities).toEqual(lab.fake.state.current?.capabilities);
     expect((await lab.record()).state).toBe('published');
     expect((await stat(path.join(lab.dir, 'prior.json'))).mode & 0o777).toBe(0o600);
     expect(JSON.parse(await readFile(path.join(lab.dir, 'prior.json'), 'utf8')).document).toEqual(lab.baseDocument);
@@ -159,6 +173,25 @@ describe('studio-publish: the flow', () => {
     expect(lab.count('PUT', '/native/api/draft')).toBe(1);
     expect((await lab.draft()).document).toEqual(lab.baseDocument);
     expect((await lab.record()).state).toBe('refused');
+  });
+
+  it.each([false, true])('never adopts an owner save between PUT and GET (identical content: %s)', async identical => {
+    const lab = await setup();
+    const ownerDocument = identical ? lab.candidate() : lab.candidate('Owner save');
+    lab.setIntercept(async (_url, init, real) => {
+      const response = await real();
+      if (init.method === 'PUT') expect(await lab.ownerSaves(ownerDocument)).toBe(200);
+      return response;
+    });
+    const applied = await tool(lab, 'apply', '--publish');
+    lab.setIntercept(undefined);
+    expect(applied.output).toContain('owner_edits');
+    expect(lab.count('POST', '/native/api/ha/publish')).toBe(0);
+    expect((await lab.record()).afterDraftRevision).toBe(lab.initial.revision + 1);
+    const restored = await tool(lab, 'rollback', '--draft-only');
+    expect(restored.output).toContain('draft_moved');
+    expect(lab.count('PUT', '/native/api/draft')).toBe(1);
+    expect(await lab.draft()).toMatchObject({ revision: lab.initial.revision + 2, document: ownerDocument });
   });
 
   it('refuses a moved revision at check, and accepts it with --rebase-identical when the document is equal', async () => {
@@ -234,17 +267,14 @@ describe('studio-publish: the flow', () => {
     expect(result.output).toContain('ha_moved');
   });
 
-  it('keeps the applied state when Home Assistant fails, resumes the publish, and applies idempotently', async () => {
+  it('keeps the applied state after a definitive reject, resumes the publish, and applies idempotently', async () => {
     const lab = await setup();
-    let failed = false;
-    lab.setIntercept((url, init, real) => {
-      if (url.pathname.endsWith('/ha/publish') && !failed) { failed = true; return Promise.resolve(json(502, { error: 'down' })); }
-      return real();
-    });
+    lab.haOptions.publishReason = 'bad_document_hash';
     const first = await tool(lab, 'apply', '--publish');
     expect(first.code).toBe(1);
-    expect(first.output).toContain('ha_unreachable');
-    expect((await lab.record()).state).toBe('applied');
+    expect(first.output).toContain('rejected');
+    expect(await lab.record()).toMatchObject({ state: 'applied', publishAttempted: false });
+    lab.haOptions.publishReason = undefined;
     expect((await tool(lab, 'publish')).code).toBe(0);
     expect(lab.fake.state.revision).toBe(2);
     expect((await tool(lab, 'apply')).code).toBe(0);
@@ -400,6 +430,39 @@ describe('studio-publish: rollback', () => {
     expect((await lab.record()).state).toBe('rolled_back');
   });
 
+  it('resumes an interruption after history rollback without losing the outstanding draft restore', async () => {
+    const lab = await setup();
+    await published(lab);
+    let checkpoint: PublishRecord | undefined;
+    lab.setIntercept(async (url, init, real) => {
+      if (url.pathname === '/native/api/draft' && init.method === 'GET') {
+        checkpoint = await lab.record();
+        return json(503);
+      }
+      return real();
+    });
+    expect((await tool(lab, 'rollback')).code).toBe(1);
+    lab.setIntercept(undefined);
+    if (!checkpoint) throw new Error('rollback did not reach the draft checkpoint');
+    expect(checkpoint.state).toBe('rolling_back');
+    expect(checkpoint.liveRolledBack).toBe(true);
+    expect(checkpoint.rollbackPending).toBeUndefined();
+    expect((await lab.draft()).document).toEqual(lab.candidate());
+    // Resume using the exact on-disk record from before the command could report the interruption.
+    await writeFile(path.join(lab.dir, 'record.json'), JSON.stringify(checkpoint));
+    expect(JSON.parse((await lab.cli('status', '--json')).output).openChanges).toEqual([{ change: 'c1', state: 'rolling_back' }]);
+    for (const [command, ...args] of [['publish'], ['apply', '--publish']]) {
+      const result = await tool(lab, command, ...args);
+      expect(result.code, result.output).toBe(1);
+      expect(result.output).toContain('rollback_in_progress');
+    }
+    expect((await tool(lab, 'rollback')).code).toBe(0);
+    expect((await lab.draft()).document).toEqual(lab.baseDocument);
+    expect(lab.count('POST', '/native/api/ha/rollback')).toBe(1);
+    expect(lab.count('POST', '/native/api/ha/publish')).toBe(1);
+    expect((await lab.record()).state).toBe('rolled_back');
+  });
+
   it('rolls back an unpublished apply without touching the live side', async () => {
     const lab = await setup();
     expect((await tool(lab, 'apply')).code).toBe(0);
@@ -414,39 +477,51 @@ describe('studio-publish: unsafe rollbacks', () => {
     const lab = await setup();
     expect((await tool(lab, 'apply', '--publish')).code).toBe(0);
     lab.haOptions.rejectRollback = true;
-    let failed = false;
-    lab.setIntercept((url, init, real) => {
-      if (url.pathname.endsWith('/ha/publish') && !failed) { failed = true; return Promise.resolve(json(502)); }
-      return real();
-    });
+    lab.haOptions.publishReason = 'bad_document_hash';
     expect((await tool(lab, 'rollback')).code).toBe(1);
     expect((await lab.draft()).document).toEqual(lab.baseDocument);
-    lab.setIntercept(undefined);
+    lab.haOptions.publishReason = undefined;
     expect(await lab.ownerSaves({ ...lab.baseDocument, name: 'Owner edit' })).toBe(200);
     const publishes = lab.count('POST', '/native/api/ha/publish');
     const result = await tool(lab, 'rollback');
     expect(result.code).toBe(1);
-    expect(result.output).toContain('rollback_failed');
+    expect(result.output).toContain('draft moved');
     expect(lab.count('POST', '/native/api/ha/publish')).toBe(publishes);
     expect(((await lab.draft()).document as unknown as { name: string }).name).toBe('Owner edit');
   });
 
-  it('finishes the republish on a retry when the draft is still the prior document', async () => {
+  it('retries a rejected republish with the unchanged acknowledged restore', async () => {
     const lab = await setup();
     expect((await tool(lab, 'apply', '--publish')).code).toBe(0);
     lab.haOptions.rejectRollback = true;
-    let failed = false;
-    lab.setIntercept((url, init, real) => {
-      if (url.pathname.endsWith('/ha/publish') && !failed) { failed = true; return Promise.resolve(json(502)); }
-      return real();
-    });
+    lab.haOptions.publishReason = 'bad_document_hash';
     expect((await tool(lab, 'rollback')).code).toBe(1);
+    lab.haOptions.publishReason = undefined;
     const retry = await tool(lab, 'rollback');
     expect(retry.code, retry.output).toBe(0);
     expect(lab.fake.state.current?.envelope.document).toEqual(lab.baseDocument);
   });
 
-  it('rolls back a publish whose reply was lost', async () => {
+  it.each([
+    { pending: 'history', method: 'POST', path: '/native/api/ha/rollback', apply: ['--publish'] },
+    { pending: 'draft', method: 'PUT', path: '/native/api/draft', apply: [] },
+  ])('does not retry or resolve a lost $pending recovery acknowledgment', async ({ pending, method, path, apply }) => {
+    const lab = await setup();
+    expect((await tool(lab, 'apply', ...apply)).code).toBe(0);
+    lab.setIntercept(async (url, init, real) => {
+      const response = await real();
+      return url.pathname === path && init.method === method ? json(504) : response;
+    });
+    expect((await tool(lab, 'rollback')).code).toBe(1);
+    expect(await lab.record()).toMatchObject({ state: 'rollback_failed', rollbackPending: pending });
+    lab.setIntercept(undefined);
+    const writes = lab.count(method, path);
+    expect((await tool(lab, 'rollback')).output).toContain('rollback_unconfirmed');
+    expect(lab.count(method, path)).toBe(writes);
+    expect((await tool(lab, 'resolve')).output).toContain('still_ours');
+  });
+
+  it('preserves a publish whose reply was lost and leaves it for the owner', async () => {
     const lab = await setup();
     lab.setIntercept(async (url, init, real) => {
       if (url.pathname.endsWith('/ha/publish')) { await real(); return json(502); }
@@ -457,16 +532,85 @@ describe('studio-publish: unsafe rollbacks', () => {
     expect((await lab.record()).publishAttempted).toBe(true);
     lab.setIntercept(undefined);
     const result = await tool(lab, 'rollback');
-    expect(result.code, result.output).toBe(0);
-    expect(lab.fake.state.current?.envelope.document).toEqual(lab.baseDocument);
-    expect((await lab.record()).state).toBe('rolled_back');
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('publish_unconfirmed');
+    expect(lab.count('POST', '/native/api/ha/rollback')).toBe(0);
+    expect(lab.fake.state.current?.envelope.document).toEqual(lab.candidate());
+    expect((await lab.record()).state).toBe('rollback_failed');
   });
 
-  it('needs no live rollback for a publish that never took effect', async () => {
+  it('does not close a rollback while a publish can still land after the CLI lost its reply', async () => {
     const lab = await setup();
-    lab.setIntercept((url, init, real) => url.pathname.endsWith('/ha/publish') ? Promise.resolve(json(502)) : real());
+    const held = holdPublish(lab);
+    let inFlight: Promise<Response> | undefined;
+    lab.setIntercept(async (url, _init, real) => {
+      if (!url.pathname.endsWith('/ha/publish')) return real();
+      inFlight = real();
+      await held.entered;
+      return json(504);
+    });
+    let rollback;
+    try {
+      expect((await tool(lab, 'apply', '--publish')).code).toBe(1);
+      lab.setIntercept(undefined);
+      expect(lab.fake.state.revision).toBe(1);
+      const priorReads = lab.count('GET', '/native/api/ha/publication');
+      rollback = await tool(lab, 'rollback');
+      expect(lab.count('GET', '/native/api/ha/publication')).toBe(priorReads);
+    } finally {
+      held.release();
+      await inFlight;
+    }
+    expect(rollback.code, rollback.output).toBe(1);
+    expect(rollback.output).toContain('publish_unconfirmed');
+    expect(lab.fake.state.current?.envelope.document).toEqual(lab.candidate());
+    expect((await lab.draft()).document).toEqual(lab.candidate());
+    expect((await lab.record()).state).toBe('rollback_failed');
+    expect((await lab.record()).liveRolledBack).not.toBe(true);
+    expect(lab.count('POST', '/native/api/ha/rollback')).toBe(0);
+  });
+
+  it('excludes another CLI process through publish preflight and the held live write', async () => {
+    const lab = await setup();
+    expect((await tool(lab, 'apply')).code).toBe(0);
+    const entered = barrier(), preflight = barrier();
+    const held = holdPublish(lab);
+    lab.setIntercept(async (url, _init, real) => {
+      if (url.pathname.endsWith('/ha/open-check')) { entered.release(); await preflight.wait; }
+      return real();
+    });
+    const publishing = tool(lab, 'publish');
+    let result;
+    try {
+      await entered.wait;
+      const contender = await new Promise<{ code: string | number; output: string }>(resolve => {
+        execFile(path.resolve('node_modules/.bin/tsx'), [
+          path.resolve('scripts/studio-publish.ts'), 'rollback', lab.dir, '--draft-only', '--reason', 'contender',
+          '--base', lab.base, '--log', path.join(lab.dir, 'contender.jsonl'),
+        ], { env: { PATH: process.env.PATH, STUDIO_PUBLISH_HOME: lab.home }, timeout: 5000 }, (error, output) => {
+          resolve({ code: error ? error.code ?? 'terminated' : 0, output });
+        });
+      });
+      expect(contender.code, contender.output).toBe(1);
+      expect(contender.output).toContain('change_busy');
+      expect((await lab.draft()).document).toEqual(lab.candidate());
+      preflight.release();
+      await held.entered;
+      expect(await lab.record()).toMatchObject({ state: 'applied', publishAttempted: true });
+    } finally {
+      preflight.release();
+      held.release();
+      result = await publishing;
+    }
+    expect(result.code, result.output).toBe(0);
+    expect((await lab.record()).state).toBe('published');
+    expect((await tool(lab, 'rollback', '--draft-only')).code).toBe(0);
+  });
+
+  it('needs no live rollback after a definitive publish rejection', async () => {
+    const lab = await setup();
+    lab.haOptions.publishReason = 'bad_document_hash';
     expect((await tool(lab, 'apply', '--publish')).code).toBe(1);
-    lab.setIntercept(undefined);
     expect((await tool(lab, 'rollback')).code).toBe(0);
     expect(lab.count('POST', '/native/api/ha/rollback')).toBe(0);
     expect((await lab.draft()).document).toEqual(lab.baseDocument);
@@ -522,15 +666,26 @@ describe('studio-publish: proof before a restore, and resolve', () => {
     expect((await lab.record()).state).toBe('recorded');
   };
 
-  it('does not overwrite an owner save that took the revision number of a write that never landed', async () => {
+  it('does not close a lost draft write just because the prior revision is still current', async () => {
     const lab = await setup();
     await lostPut(lab);
-    expect(await lab.ownerSaves({ ...lab.baseDocument, name: 'Owner edit' })).toBe(200);
+    const restored = await tool(lab, 'rollback', '--draft-only');
+    expect(restored.output).toContain('draft_unconfirmed');
+    expect((await lab.record()).state).toBe('rollback_failed');
+    expect(lab.count('PUT', '/native/api/draft')).toBe(1);
+    expect((await tool(lab, 'resolve')).output).toContain('still_ours');
+  });
+
+  it.each([false, true])('does not own an unacknowledged draft at the predicted revision (identical content: %s)', async identical => {
+    const lab = await setup();
+    await lostPut(lab);
+    const ownerDocument = identical ? lab.candidate() : lab.candidate('Owner edit');
+    expect(await lab.ownerSaves(ownerDocument)).toBe(200);
     expect((await lab.record()).pendingDraftRevision).toBe((await lab.draft()).revision);
     const result = await tool(lab, 'rollback', '--draft-only');
     expect(result.code, result.output).toBe(0);
     expect(result.output).toContain('draft_moved');
-    expect(((await lab.draft()).document as unknown as { name: string }).name).toBe('Owner edit');
+    expect((await lab.draft()).document).toEqual(ownerDocument);
     expect(lab.count('PUT', '/native/api/draft')).toBe(1);
   });
 
@@ -608,67 +763,45 @@ describe('studio-publish: proof before a restore, and resolve', () => {
     expect(JSON.parse((await lab.cli('status', '--json')).output).ownerAction).toEqual([{ change: 'c1', state: 'owner_action' }]);
   });
 
-  it('restores a write the Studio stored differently, by its read-back hash, and refuses when the draft no longer matches it', async () => {
+  it('restores a write the Studio stored differently using the acknowledged document', async () => {
     const lab = await setup();
-    let normalize = false;
+    const stored = lab.candidate('Normalized by the Studio');
     lab.setIntercept(async (url, init, real) => {
-      if (init.method === 'PUT') normalize = true;
-      const response = await real();
-      if (normalize && url.pathname === '/native/api/draft' && init.method === 'GET') {
-        const body = await response.json() as CompositionDraft;
-        return json(200, { ...body, document: { ...(body.document as object), description: 'normalized by the studio' } });
-      }
-      return response;
+      if (init.method !== 'PUT') return real();
+      const saved = await lab.api(url.pathname, 'PUT', { expectedRevision: lab.initial.revision, document: stored });
+      return json(saved.status, saved.json);
     });
     const applied = await tool(lab, 'apply');
     expect(applied.code).toBe(1);
     expect(applied.output).toContain('store_mismatch');
-    expect((await lab.record()).readBackSha256).toBeTruthy();
+    expect((await lab.record()).writtenDraftSha256).toBe(docSha256(stored));
+    lab.setIntercept(undefined);
+    expect((await tool(lab, 'resolve')).output).toContain('still_ours');
     const restored = await tool(lab, 'rollback', '--draft-only');
     expect(restored.code, restored.output).toBe(0);
-    normalize = false;
     expect((await lab.draft()).document).toEqual(lab.baseDocument);
-
-    // The same record, with the owner's different document at that revision, is not restored over.
-    const other = await setup();
-    let seen = false;
-    other.setIntercept(async (url, init, real) => {
-      if (init.method === 'PUT') seen = true;
-      const response = await real();
-      if (seen && url.pathname === '/native/api/draft' && init.method === 'GET') {
-        const body = await response.json() as CompositionDraft;
-        return json(200, { ...body, document: { ...(body.document as object), description: 'normalized by the studio' } });
-      }
-      return response;
-    });
-    expect((await tool(other, 'apply')).code).toBe(1);
-    seen = false;
-    other.setIntercept(async (url, init, real) => {
-      const response = await real();
-      if (url.pathname === '/native/api/draft' && init.method === 'GET') {
-        const body = await response.json() as CompositionDraft;
-        return json(200, { ...body, document: { ...(body.document as object), description: 'something else' } });
-      }
-      return response;
-    });
-    const refused = await tool(other, 'rollback', '--draft-only');
-    expect(refused.output).toContain('draft_moved');
-    expect(other.count('PUT', '/native/api/draft')).toBe(1);
   });
 
-  it('resolve refuses an unconfirmed publish that may still be live', async () => {
+  it.each([false, true])('does not retry or resolve an unconfirmed publish (already live: %s)', async landed => {
     const lab = await setup();
     lab.setIntercept(async (url, init, real) => {
-      if (url.pathname.endsWith('/ha/publish')) { await real(); return json(502); }
+      if (url.pathname.endsWith('/ha/publish')) { if (landed) await real(); return json(502); }
       return real();
     });
     expect((await tool(lab, 'apply', '--publish')).code).toBe(1);
     lab.setIntercept(undefined);
+    const retry = await tool(lab, 'publish');
+    expect(retry.output).toContain('publish_unconfirmed');
+    expect(lab.count('POST', '/native/api/ha/publish')).toBe(1);
     expect((await tool(lab, 'rollback', '--draft-only')).code).toBe(0);
     expect((await lab.draft()).document).toEqual(lab.baseDocument);
     const result = await tool(lab, 'resolve');
     expect(result.code).toBe(1);
     expect(result.output).toContain('still_ours');
+    expect((await tool(lab, 'rollback', '--live-only')).code).toBe(1);
+    expect((await tool(lab, 'resolve', '--owner-action')).code).toBe(0);
+    expect((await tool(lab, 'apply', '--publish')).output).toContain('publish_unconfirmed');
+    expect(lab.count('POST', '/native/api/ha/publish')).toBe(1);
   });
 });
 
@@ -740,6 +873,74 @@ describe('studio-publish: read-backs and safety checks that must fail closed', (
   };
   const isPublication = (url: URL, init: RequestInit) => url.pathname.endsWith('/ha/publication') && init.method === 'GET';
 
+  it('does not restore the draft or republish after history loss if the recorded baseline no longer matches', async () => {
+    const lab = await setup();
+    lab.setIntercept((url, init, real) => isPublication(url, init)
+      ? altered(real, body => { body.liveContentSha256 = 'f'.repeat(64); }) : real());
+    await published(lab);
+    lab.setIntercept(undefined);
+    lab.haOptions.rejectRollback = true;
+    const puts = lab.count('PUT', '/native/api/draft');
+    const publishes = lab.count('POST', '/native/api/ha/publish');
+
+    const result = await tool(lab, 'rollback');
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('no longer produces the recorded live document and manifest');
+    expect(lab.count('PUT', '/native/api/draft')).toBe(puts);
+    expect(lab.count('POST', '/native/api/ha/publish')).toBe(publishes);
+    expect((await lab.draft()).document).toEqual(lab.candidate());
+    expect(lab.fake.state.revision).toBe(2);
+  });
+
+  it('does not use the revision of an identical owner save after restoring the prior draft', async () => {
+    const lab = await setup();
+    await published(lab);
+    lab.haOptions.rejectRollback = true;
+    lab.setIntercept(async (url, init, real) => {
+      const response = await real();
+      if (url.pathname === '/native/api/draft' && init.method === 'PUT')
+        expect(await lab.ownerSaves(lab.baseDocument)).toBe(200);
+      return response;
+    });
+    const result = await tool(lab, 'rollback');
+    expect(result.code, result.output).toBe(1);
+    expect(result.output).toContain('draft moved');
+    expect(lab.count('POST', '/native/api/ha/publish')).toBe(1);
+    expect(await lab.draft()).toMatchObject({ revision: lab.initial.revision + 3, document: lab.baseDocument });
+    expect(lab.fake.state.current?.envelope.document).toEqual(lab.candidate());
+  });
+
+  it('keeps a lost fallback publish open and does not retry it while it can still land', async () => {
+    const lab = await setup();
+    await published(lab);
+    lab.haOptions.rejectRollback = true;
+    const held = holdPublish(lab);
+    let inFlight: Promise<Response> | undefined;
+    lab.setIntercept(async (url, _init, real) => {
+      if (!url.pathname.endsWith('/ha/publish')) return real();
+      expect(await lab.record()).toMatchObject({ rollbackPending: 'republish', restoredDraftRevision: lab.initial.revision + 2 });
+      inFlight = real();
+      await held.entered;
+      return json(504);
+    });
+    try {
+      expect((await tool(lab, 'rollback')).code).toBe(1);
+      expect(await lab.record()).toMatchObject({ state: 'rollback_failed', rollbackPending: 'republish' });
+      expect(lab.fake.state.revision).toBe(2);
+      lab.setIntercept(undefined);
+      const retry = await tool(lab, 'rollback');
+      expect(retry.output).toContain('rollback_unconfirmed');
+      expect(lab.count('POST', '/native/api/ha/publish')).toBe(2);
+      expect(lab.count('POST', '/native/api/ha/rollback')).toBe(1);
+      expect((await tool(lab, 'resolve')).output).toContain('still_ours');
+    } finally {
+      held.release();
+      await inFlight;
+    }
+    expect(lab.fake.state.current?.envelope.document).toEqual(lab.baseDocument);
+    expect((await lab.record()).state).toBe('rollback_failed');
+  });
+
   it('refuses a republish whose read-back does not match, and alerts', async () => {
     const lab = await setup();
     await published(lab);
@@ -787,7 +988,7 @@ describe('studio-publish: read-backs and safety checks that must fail closed', (
     expect((await lab.record()).liveRolledBack).not.toBe(true);
   });
 
-  it('does not roll back a publish of unknown outcome unless the live revision is provably this tool\'s', async () => {
+  it('does not roll back an unconfirmed publish after the owner edits or publishes', async () => {
     const lab = await setup();
     lab.setIntercept(async (url, init, real) => {
       if (url.pathname.endsWith('/ha/publish')) { await real(); return json(502); }
@@ -799,14 +1000,31 @@ describe('studio-publish: read-backs and safety checks that must fail closed', (
     expect(await lab.ownerSaves({ ...lab.baseDocument, name: 'Owner edit' })).toBe(200);
     const first = await tool(lab, 'rollback');
     expect(first.code).toBe(1);
-    expect(first.output).toContain('live_moved');
+    expect(first.output).toContain('publish_unconfirmed');
     // The owner publishes: the live revision is two past the recorded one.
     expect(await lab.ownerPublishes()).toBe(200);
     const second = await tool(lab, 'rollback');
     expect(second.code).toBe(1);
-    expect(second.output).toContain('live_moved');
+    expect(second.output).toContain('publish_unconfirmed');
     expect(lab.count('POST', '/native/api/ha/rollback')).toBe(0);
     expect(((await lab.draft()).document as unknown as { name: string }).name).toBe('Owner edit');
+  });
+
+  it('preserves the owner’s next revision when the attempted publish never landed', async () => {
+    const lab = await setup();
+    lab.setIntercept((url) => url.pathname.endsWith('/ha/publish') ? Promise.resolve(json(502)) : undefined);
+    expect((await tool(lab, 'apply', '--publish')).code).toBe(1);
+    lab.setIntercept(undefined);
+    expect(await lab.ownerSaves({ ...lab.baseDocument, name: 'Owner edit' })).toBe(200);
+    expect(await lab.ownerPublishes()).toBe(200);
+    const ownerPublication = (await lab.api('/native/api/ha/publication')).json;
+    expect(ownerPublication).toMatchObject({ current: { revision: 2 }, draftIsLive: true });
+
+    const result = await tool(lab, 'rollback', '--live-only');
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('publish_unconfirmed');
+    expect(lab.count('POST', '/native/api/ha/rollback')).toBe(0);
+    expect((await lab.api('/native/api/ha/publication')).json).toEqual(ownerPublication);
   });
 
   it('reports publish_unconfirmed when the publication read back does not match the publish answer', async () => {
@@ -825,10 +1043,9 @@ describe('studio-publish: read-backs and safety checks that must fail closed', (
     expect(record.publishedRevision).toBeUndefined();
   });
 
-  it('does not republish when the owner published between the live check and the republish', async () => {
+  it('does not roll back when the owner published between the client check and the rollback request', async () => {
     const lab = await setup();
     await published(lab);
-    lab.haOptions.rejectRollback = true;
     let moved = false;
     lab.setIntercept(async (url, init, real) => {
       if (url.pathname.endsWith('/ha/rollback') && !moved) { moved = true; expect(await lab.ownerPublishes()).toBe(200); }
@@ -839,6 +1056,7 @@ describe('studio-publish: read-backs and safety checks that must fail closed', (
     expect(result.code).toBe(1);
     expect(result.output).toContain('live_moved');
     expect(lab.count('POST', '/native/api/ha/publish')).toBe(publishes);
+    expect(lab.fake.messages.filter(message => message.type === 'fenton_home/ui_publication/rollback')).toHaveLength(0);
     expect(lab.fake.state.revision).toBe(3);
   });
 });

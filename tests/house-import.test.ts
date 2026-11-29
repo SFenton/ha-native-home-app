@@ -45,6 +45,92 @@ const house = () => ({
   },
 });
 
+const lightHouse = () => ({
+  rooms: {
+    items: [],
+    lightGroups: [{
+      room: 'Den', entityId: 'light.demo_den',
+      items: [
+        { title: 'Back Right', entityId: 'light.demo_den_back_right', contactCount: 1 },
+        { title: 'Front Left', entityId: 'light.demo_den_front_left', contactCount: 1 },
+      ],
+    }],
+    pages: [{
+      id: 'den', title: 'Den', overviewCards: [{
+        kind: 'light', entityId: 'light.demo_den', title: 'Lights', icon: 'mdi:lightbulb-group', sheet: 'lights-den',
+        showState: true, activeStates: [], disabledStates: [], stateLabels: {}, subtitleEntityIds: [], modalItems: [],
+        stateColors: {}, isFullWidth: false,
+      }], sections: [],
+    }],
+  },
+});
+
+const appHouse = () => {
+  const action = {
+    type: 'command',
+    command: {
+      type: 'service',
+      call: { domain: 'script', service: 'demo_launch_app', data: {} },
+      optimistic: [],
+    },
+  };
+  const button = () => ({ label: 'Remote button', icon: 'mdi:remote', iconRotationDegrees: 0, action });
+  const remote = {
+    id: 'den-streamer',
+    title: 'Den STREAMER',
+    roomTitle: 'Den',
+    remoteTitle: 'Remote',
+    mediaEntityId: 'media_player.demo_den',
+    controlEntityId: 'remote.demo_den',
+    volumeTitle: 'Volume',
+    volumeEntityId: 'media_player.demo_den',
+    showVolumeWhenOff: false,
+    hideKeyboardWhenOff: false,
+    appSectionTitle: 'Quick App Launch',
+    optimisticEntityIds: [],
+    liveChangeEntityIds: [],
+    power: button(),
+    up: button(),
+    left: button(),
+    select: button(),
+    right: button(),
+    down: button(),
+    back: button(),
+    home: button(),
+    pause: button(),
+    play: button(),
+    volumeDown: button(),
+    volumeMute: button(),
+    volumeUp: button(),
+    apps: [
+      {
+        title: 'Streaming A', action, activeStates: [],
+        imagePath: '/local/images/apps/streama.png', whiteBackground: true,
+      },
+      {
+        title: 'Game', action, activeStates: ['Game'],
+        icon: 'mdi:gamepad-variant', whiteBackground: false,
+        stateEntityId: 'sensor.demo_den_source',
+        semantics: { type: 'selectedWhen', states: ['Game'] },
+      },
+    ],
+    devices: [],
+  };
+  return {
+    media: { remotes: [remote] },
+    rooms: {
+      items: [],
+      pages: [{
+        id: 'den', title: 'Den', overviewCards: [],
+        sections: [{
+          title: 'Quick App Launch', cards: [], showOnRoomPage: true,
+          layout: { appLaunch: { remoteId: remote.id } },
+        }],
+      }],
+    },
+  };
+};
+
 function draft(): CompositionDocument {
   const document = createCompositionDocument('house-import');
   document.dataSources.push({
@@ -97,6 +183,154 @@ describe('importing house-config layout into the draft', () => {
     expect(navigation.items[0]).toMatchObject({ id: 'den', fill: { red: 51, green: 102, blue: 153 } });
     expect(navigation.items[0].visitKey).toBeUndefined();
     expect(result.dropped.map(note => note.path)).toContain('rooms.items[0].accessKey');
+  });
+
+  it('imports an exact light-group sheet, preserving the configured group and member order, and compiles', () => {
+    const result = importHouseLayout(draft(), lightHouse());
+    expect(result.added).toEqual(expect.arrayContaining(['room-den', 'lights-den']));
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    const card = room.components[0].children[0];
+    expect(card.props.action).toEqual({
+      type: 'present', modalId: 'lights-den', arguments: {}, ifPresented: 'reject',
+    });
+    const modal = result.document.modals.find(item => item.id === 'lights-den') as any;
+    expect(modal).toMatchObject({
+      title: 'Den Lights',
+      layout: {
+        padding: {
+          top: { type: 'token', name: 'xl' },
+          leading: { type: 'token', name: 'l' },
+          bottom: { type: 'token', name: 'l' },
+          trailing: { type: 'token', name: 'l' },
+        },
+        maxWidth: { type: 'points', value: 720 },
+      },
+      presentation: { type: 'sheet', height: { type: 'full' }, appearance: 'system' },
+    });
+    const section = modal.components[0];
+    const group = section.children[0];
+    const memberGrid = section.children[1];
+    expect(memberGrid.children.map((child: any) => child.title)).toEqual(['Back Right', 'Front Left']);
+    const groupSource = result.document.dataSources.find(source => source.id === group.props.sourceId) as any;
+    expect(groupSource).toMatchObject({
+      kind: 'model', model: 'home-light@1',
+      inputs: {
+        entityId: { type: 'literal', value: 'light.demo_den' },
+        memberEntityIds: [
+          { type: 'literal', value: 'light.demo_den_back_right' },
+          { type: 'literal', value: 'light.demo_den_front_left' },
+        ],
+      },
+    });
+    expect(memberGrid.children.map((child: any) => (
+      result.document.dataSources.find(source => source.id === child.props.sourceId) as any
+    ).inputs.entityId.value)).toEqual(['light.demo_den_back_right', 'light.demo_den_front_left']);
+    expect(result.dropped.map(note => note.path)).not.toContain('rooms.pages[0].overviewCards[0].sheet');
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+  });
+
+  it('imports a single light without duplicating it through a group control', () => {
+    const config = lightHouse();
+    const card = config.rooms.pages[0].overviewCards[0];
+    card.title = 'Light';
+    const group = config.rooms.lightGroups[0];
+    group.items = [{ ...group.items[0], title: 'Reading Light', entityId: group.entityId }];
+    const { document, dropped } = importHouseLayout(draft(), config);
+    expect(dropped.map(note => note.path)).not.toContain('rooms.pages[0].overviewCards[0].sheet');
+    expect(document.modals.find(modal => modal.id === 'lights-den')).toMatchObject({
+      title: 'Den Light',
+      components: [{
+        props: { header: 'Light' },
+        children: [{ type: 'tile-grid', children: [{ title: 'Reading Light', type: 'light-group-tile' }] }],
+      }],
+    });
+  });
+
+  it('does not guess a light sheet from a room name, mismatched group, or incomplete members', () => {
+    const variants = [
+      (config: any) => { config.rooms.lightGroups[0].room = 'Other Den'; },
+      (config: any) => { config.rooms.lightGroups.push({ ...config.rooms.lightGroups[0] }); },
+      (config: any) => { config.rooms.lightGroups[0].entityId = 'light.demo_other'; },
+      (config: any) => { delete config.rooms.lightGroups[0].items[1].entityId; },
+      (config: any) => { config.rooms.lightGroups[0].items[1].resident = { key: 'alex' }; },
+      (config: any) => { delete config.rooms.pages[0].overviewCards[0].title; },
+      (config: any) => { config.rooms.pages[0].overviewCards[0].modalItems = [{
+        title: 'Custom', entityId: 'switch.demo_custom', icon: 'mdi:power',
+      }]; },
+    ];
+    variants.forEach(change => {
+      const config = lightHouse();
+      change(config);
+      const result = importHouseLayout(draft(), config);
+      const room = result.document.pages.find(page => page.id === 'room-den') as any;
+      expect(result.document.modals.find(modal => modal.id === 'lights-den')).toBeUndefined();
+      expect(room.components[0].children[0].props.action).toBeUndefined();
+      expect(result.dropped.map(note => note.path)).toContain('rooms.pages[0].overviewCards[0].sheet');
+      expect(() => compileCompositionDocument(result.document)).not.toThrow();
+    });
+  });
+
+  it('imports the room without linking its card when the generated sheet would overwrite an authored sheet', () => {
+    const generated = importHouseLayout(draft(), lightHouse()).document;
+    const authored = draft();
+    authored.modals.push(structuredClone(generated.modals.find(modal => modal.id === 'lights-den')!));
+    authored.modals[0].title = 'Authored Lights';
+    generated.dataSources.filter(source => source.kind === 'model' && (source as any).model === 'home-light@1')
+      .forEach(source => authored.dataSources.push(structuredClone(source)));
+    expect(() => compileCompositionDocument(authored)).not.toThrow();
+    const result = importHouseLayout(authored, lightHouse());
+    expect(result.document.modals).toEqual(authored.modals);
+    expect(result.added).toEqual(['room-den']);
+    expect(result.document.pages.find(page => page.id === 'room-den')).toMatchObject({
+      components: [{ children: [{ props: { kind: 'light' } }] }],
+    });
+    expect(JSON.stringify(result.document.pages.find(page => page.id === 'room-den'))).not.toContain('"action"');
+    expect(result.dropped).toContainEqual({
+      path: 'rooms.pages[0].overviewCards[0].sheet',
+      reason: expect.stringMatching(/already used/),
+    });
+  });
+
+  it.each(['existing page', 'existing level', 'new room page', 'configured bed'])('keeps the light card unlinked when its sheet names a %s', kind => {
+    const authored = draft();
+    const config = lightHouse();
+    const card = config.rooms.pages[0].overviewCards[0];
+    if (kind === 'existing page') card.sheet = authored.pages[0].id;
+    if (kind === 'existing level') {
+      const { icon, layout, toolbar } = importHouseLayout(draft(), config).document.modals[0];
+      const { ground: _ground, ...levelLayout } = layout;
+      authored.levels = [{ id: card.sheet, title: 'Authored Level', icon, layout: { ...levelLayout, ground: 'host' }, toolbar, parameters: {}, components: [] }];
+      expect(() => compileCompositionDocument(authored)).not.toThrow();
+    }
+    if (kind === 'new room page') card.sheet = 'room-den';
+    const bedroom = { beds: kind === 'configured bed' ? [{ id: card.sheet }] : [] };
+    const result = importHouseLayout(authored, { ...config, bedroom });
+    expect(result.added).toEqual(['room-den']);
+    expect(result.document.modals).toEqual(authored.modals);
+    expect(result.document.levels).toEqual(authored.levels);
+    expect(JSON.stringify(result.document.pages.find(page => page.id === 'room-den'))).not.toContain('"action"');
+    expect(result.dropped).toContainEqual({
+      path: 'rooms.pages[0].overviewCards[0].sheet',
+      reason: expect.stringMatching(kind === 'configured bed' ? /bed takes precedence/ : /already used/),
+    });
+  });
+
+  it.each(['kitchen', 'room-kitchen', 'page-kitchen'])('keeps both rooms when a light sheet claims the later room alias %s', sheet => {
+    const config = lightHouse();
+    config.rooms.pages[0].overviewCards[0].sheet = sheet;
+    const kitchen = { id: 'kitchen', title: 'Kitchen', overviewCards: [
+      { ...config.rooms.pages[0].overviewCards[0], entityId: 'light.demo_kitchen', sheet: '' },
+    ], sections: [] };
+    const result = importHouseLayout(draft(), { rooms: { ...config.rooms, pages: [...config.rooms.pages, kitchen] } });
+    expect(result.added).toEqual(['room-den', 'room-kitchen']);
+    expect(result.document.pages.find(page => page.id === 'room-kitchen')?.title).toBe('Kitchen');
+    expect(result.document.modals.some(modal => modal.id === sheet)).toBe(false);
+    expect(JSON.stringify(result.document.pages.find(page => page.id === 'room-den'))).not.toContain('"action"');
+    expect(result.dropped).toContainEqual({
+      path: 'rooms.pages[0].overviewCards[0].sheet',
+      reason: expect.stringMatching(/already used/),
+    });
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
   });
 
   it('never overwrites what the draft already authors', () => {
@@ -170,6 +404,184 @@ describe('importing house-config layout into the draft', () => {
     expect(() => compileCompositionDocument(second.document)).not.toThrow();
   });
 
+  it('keeps an imported light sheet unchanged and leaves its authored edits on a later import', () => {
+    const first = importHouseLayout(draft(), lightHouse());
+    const edited = structuredClone(first.document);
+    const sheet = edited.modals[0];
+    if (sheet.presentation.type !== 'sheet') throw new Error('Expected the imported Lights sheet');
+    sheet.title = 'My Authored Lights';
+    sheet.presentation.appearance = 'dark';
+    const second = importHouseLayout(edited, lightHouse());
+    expect(second.added).toEqual([]);
+    expect(second.kept).toContain('room-den');
+    expect(second.document).toEqual(edited);
+    expect(() => compileCompositionDocument(second.document)).not.toThrow();
+  });
+
+  it('imports an app-launch-only room in provider order through one safe remote source', () => {
+    const authored = draft();
+    authored.pages[0].layout.padding.bottom = { type: 'token', name: 'l' };
+    authored.dataSources.push({
+      id: 'authored-den-remote', kind: 'model', model: 'media-remote@1',
+      inputs: { providerId: 'den-streamer' },
+    });
+    const result = importHouseLayout(authored, appHouse());
+    expect(result.added).toContain('room-den');
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'm' });
+    expect(room.components).toHaveLength(1);
+    const section = room.components[0];
+    expect(section).toMatchObject({
+      id: 'room-den-section-0', type: 'section',
+      props: {
+        header: 'Quick App Launch', footer: '', style: 'plain', density: 'thin',
+        hasGlyphs: false, spacing: { type: 'token', name: 'm' },
+      },
+    });
+    const grid = section.children[0];
+    expect(grid).toMatchObject({
+      id: 'room-den-section-0-grid', type: 'tile-grid',
+      props: {
+        minimum: 'tile-dynamic-type@1', maxColumns: 4,
+        spacing: { type: 'token', name: 'm' }, equalRowHeights: true,
+        shortRow: 'leading', fold: 'page',
+      },
+    });
+    expect(grid.children.map((node: any) => node.title)).toEqual(['Streaming A', 'Game']);
+    expect(grid.children.map((node: any) => node.props.key)).toEqual(['Streaming A', 'Game']);
+    expect(grid.children.map((node: any) => node.binding.sourceId)).toEqual(['authored-den-remote', 'authored-den-remote']);
+    expect(grid.children[0].props).toMatchObject({ kind: 'app', artwork: 'provider', whiteBackground: true });
+    expect(grid.children[1].props).toMatchObject({
+      kind: 'app', artwork: 'none', whiteBackground: false,
+      icon: { type: 'sf-symbol', name: 'gamecontroller' },
+    });
+    expect(JSON.stringify(room)).not.toContain('demo_launch_app');
+    expect(JSON.stringify(room)).not.toContain('sensor.demo_den_source');
+    expect(result.document.dataSources.filter(source =>
+      source.kind === 'model' && (source as any).model === 'media-remote@1'
+      && (source as any).inputs.providerId === 'den-streamer',
+    )).toHaveLength(1);
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+    const again = importHouseLayout(result.document, appHouse());
+    expect(again.added).toEqual([]);
+    expect(again.document).toEqual(result.document);
+  });
+
+  it('keeps a valid app when an unrelated legacy device uses consoleState', () => {
+    const config = appHouse();
+    const remote: any = config.media.remotes[0];
+    remote.apps = [remote.apps[1]];
+    const device = {
+      title: 'TV', entityId: 'media_player.demo_den_tv', icon: 'mdi:television',
+      activeHoldResetEntityIds: [], activeStates: [], stateLabels: {},
+    };
+    remote.devices = [
+      device,
+      { ...device, title: 'Console', entityId: 'media_player.demo_den_console',
+        stateResolver: { consoleState: {} } },
+    ];
+    const result = importHouseLayout(draft(), config);
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    expect(room.components[0].children[0].children.map((node: any) => node.props.key)).toEqual(['Game']);
+    expect(result.document.dataSources).toContainEqual({
+      id: 'room-den-apps-source', kind: 'model', model: 'media-remote@1',
+      inputs: { providerId: 'den-streamer' },
+    });
+    expect(result.dropped.map(note => note.path)).not.toContain('media.remotes[0].devices[1].stateResolver');
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+  });
+
+  it.each([
+    ['a duplicate app title', (remote: any) => {
+      remote.apps[1].title = remote.apps[0].title;
+    }, 'media.remotes[0]/apps', 'ambiguous or invalid'],
+    ['an app without an action', (remote: any) => {
+      delete remote.apps[0].action;
+    }, 'media.remotes[0].apps[0].action', 'malformed'],
+    ['an app with an unsafe service target', (remote: any) => {
+      remote.apps[0].action.command.call.target = 'script.demo_launch_app';
+    }, 'media.remotes[0]/apps/0', 'ambiguous or invalid'],
+  ])('rejects the provider reference for %s', (_kind, change, path, reason) => {
+    const config = appHouse();
+    change(config.media.remotes[0]);
+    const result = importHouseLayout(draft(), config);
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    expect(room.components[0].children[0].children).toEqual([]);
+    expect(result.document.dataSources.some(source =>
+      source.kind === 'model' && (source as any).model === 'media-remote@1',
+    )).toBe(false);
+    expect(result.dropped).toContainEqual({
+      path,
+      reason: expect.stringMatching(reason),
+    });
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+  });
+
+  it.each([
+    ['missing', (config: any) => { config.media.remotes = []; }, 'No media provider'],
+    ['ambiguous', (config: any) => { config.media.remotes.push(structuredClone(config.media.remotes[0])); }, 'More than one media provider'],
+    ['malformed', (config: any) => { delete config.media.remotes[0].appSectionTitle; }, 'malformed'],
+  ])('keeps the native zero-tile fallback and reports a %s app provider', (_kind, change, reason) => {
+    const config = appHouse();
+    change(config);
+    const authored = draft();
+    authored.pages[0].layout.padding.bottom = { type: 'token', name: 'l' };
+    const result = importHouseLayout(authored, config);
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    expect(room.components[0].children[0].children).toEqual([]);
+    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'l' });
+    expect(result.document.dataSources.some(source =>
+      source.kind === 'model' && (source as any).model === 'media-remote@1',
+    )).toBe(false);
+    expect(result.dropped).toContainEqual({
+      path: expect.stringMatching(/rooms\.pages\[0\]\.sections\[0\]\.layout\.appLaunch\.remoteId|media\.remotes\[0\]/),
+      reason: expect.stringMatching(reason),
+    });
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+  });
+
+  it('drops only an app whose exact provider title cannot name a remote key', () => {
+    const config = appHouse();
+    (config.media.remotes[0].apps[0].title as string) = 'A'.repeat(81);
+    const result = importHouseLayout(draft(), config);
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    expect(room.components[0].children[0].children.map((node: any) => node.title)).toEqual(['Game']);
+    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'm' });
+    expect(result.dropped).toContainEqual({
+      path: 'media.remotes[0].apps[0].title',
+      reason: 'The exact app title cannot be represented as an app key; this tile was not imported.',
+    });
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+  });
+
+  it('does not apply app-launch padding to an ordinary room page', () => {
+    const authored = draft();
+    authored.pages[0].layout.padding.bottom = { type: 'token', name: 'l' };
+    const result = importHouseLayout(authored, house());
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'l' });
+    expect(room.components[0].type).toBe('room-section');
+  });
+
+  it('keeps a hidden app-launch section off the newly imported room page', () => {
+    const config = appHouse();
+    config.rooms.pages[0].sections[0].showOnRoomPage = false;
+    (config.rooms.pages[0].overviewCards as any[]).push({
+      kind: 'light', entityId: 'light.demo_den', title: 'Light', icon: 'mdi:lightbulb',
+      showState: true, activeStates: [], disabledStates: [], stateLabels: {}, subtitleEntityIds: [],
+    });
+    const authored = draft();
+    authored.pages[0].layout.padding.bottom = { type: 'token', name: 'l' };
+    const result = importHouseLayout(authored, config);
+    const room = result.document.pages.find(page => page.id === 'room-den') as any;
+    expect(room.components.map((component: any) => component.id)).toEqual(['room-den-overview']);
+    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'l' });
+    expect(result.document.dataSources.some(source =>
+      source.kind === 'model' && (source as any).model === 'media-remote@1',
+    )).toBe(false);
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+  });
+
   it('carries state colours and the symbols the app already maps, and reports only an unknown icon', () => {
     const result = importHouseLayout(draft(), { rooms: { items: [], pages: [{ ...twoRooms().rooms.pages[0], id: 'den' }, { id: 'hall', title: 'Hall',
       overviewCards: [{ kind: 'light', entityId: 'light.demo_hall', title: 'Lamp', icon: 'mdi:demo-unmapped', showState: true, activeStates: [], disabledStates: [], stateLabels: {}, subtitleEntityIds: [] }], sections: [] }] } });
@@ -226,6 +638,20 @@ describe('POST /native/api/import-house-config', () => {
     const second = await (await f.request('/native/api/import-house-config', 'POST', { expectedRevision: after.revision })).json() as typeof body;
     expect(second.added).toEqual([]);
     expect(second.revision).toBe(after.revision);
+  });
+
+  it('saves an accepted light sheet as one compile-checked draft revision', async () => {
+    const f = await studio(lightHouse());
+    const before = await f.draft();
+    const response = await f.request('/native/api/import-house-config', 'POST', { expectedRevision: before.revision });
+    expect(response.status).toBe(200);
+    const body = await response.json() as { revision: number; added: string[]; dropped: { path: string }[] };
+    expect(body.added).toEqual(expect.arrayContaining(['room-den', 'lights-den']));
+    expect(body.dropped.map(note => note.path)).not.toContain('rooms.pages[0].overviewCards[0].sheet');
+    const after = await f.draft();
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.document.modals.find(modal => modal.id === 'lights-den')).toBeDefined();
+    expect(() => compileCompositionDocument(after.document)).not.toThrow();
   });
 
   it('refuses a stale revision without touching the draft', async () => {

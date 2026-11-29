@@ -1,11 +1,12 @@
 /* The dial control (`sh.dial-control@1`): the thermostat's ring made generic. Under `.sh-preview2` like the rest; colours come from the document's inks. */
 .sh-preview2 {
-  .sh-dc { position: relative; display: grid; justify-items: center; padding: 8px 0; margin: 0 auto; width: var(--dc-px); max-width: 100%; }
-  .sh-dc svg { display: block; overflow: visible; max-width: 100%; height: auto; }
+  .sh-dc { --dc-system-ink-secondary: light-dark(rgb(0 0 0 / .72), rgb(255 255 255 / .72)); position: relative; display: grid; justify-items: center; padding: 8px 0; margin: 0 auto; width: var(--dc-px); max-width: 100%; }
+  @media (prefers-contrast: more) { .sh-dc { --dc-system-ink-secondary: light-dark(rgb(0 0 0 / .92), rgb(255 255 255 / .92)); } }
+  .sh-dc > svg { display: block; overflow: visible; max-width: 100%; height: auto; }
   .sh-dc-track { stroke: color-mix(in srgb, var(--ink) 43%, transparent); }
   @media (prefers-contrast: more) { .sh-dc-track { stroke: color-mix(in srgb, var(--ink) 60%, transparent); } }
-  .sh-dc[data-dimmed] svg { opacity: .45; }
-  .sh-dc[data-state=unavailable] svg { opacity: .45; }
+  .sh-dc[data-dimmed] > svg { opacity: .45; }
+  .sh-dc[data-state=unavailable] > svg { opacity: .45; }
   .sh-dc-tick { fill: var(--ink); } .sh-dc-tick[data-on-ink] { fill: #fff; }
   .sh-dc-knob { fill: #fff; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .2)); }
   .sh-dc-reading { stroke: #141414; }
@@ -16,7 +17,11 @@
   .sh-dc-readout strong { font: 200 72px/1 -apple-system, system-ui, sans-serif; }
   .sh-dc-readout sup { font-size: 20px; font-weight: 600; vertical-align: top; margin-left: 2px; }
   .sh-dc-readout span { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .sh-dc-caption { display: inline-flex; align-items: center; gap: 4px; }
   .sh-dc-compact .sh-dc-readout strong { font-size: 48px; }
+  .sh-dc-readout[data-numeral-emphasis=prominent] { container-type: inline-size; }
+  .sh-dc-readout[data-numeral-emphasis=prominent] strong { font-size: min(76px, 32cqi); font-variant-numeric: tabular-nums; }
+  .sh-dc-readout[data-numeral-emphasis=prominent] sup { font-size: .32em; }
   /* A handle's target is 64 pt at every size, centred on the knob. */
   .sh-dc-handle { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; margin-top: calc(-32px + 8px); border-radius: 50%; touch-action: none; outline: none; }
   .sh-dc[data-use] .sh-dc-handle { cursor: grab; }

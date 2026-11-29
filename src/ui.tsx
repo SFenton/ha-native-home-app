@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SelectMenu, SelectMenusContext } from './workspace2/SelectMenu';
 import { Activity, AirVent, AlignLeft, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Bolt, BookOpen, Bug, CalendarDays, Camera, Carrot, Check, ChevronRight, Circle, CircleCheck, CircleGauge, Cloud, Code2, Coffee, CookingPot, Database, DoorOpen, Download, Ellipsis, Eye, Fan, FileText, Film, Flame, Folder, GalleryHorizontal, Grid2X2, Heart, HelpCircle, Home, Image, Info, Lamp, Layers, Leaf, Lightbulb, List, Lock, Mail, MessageSquare, Milk, Moon, Music, Play, Plus, Radio, Search, Settings, Shield, ShieldCheck, ShoppingBasket, SlidersHorizontal, Smartphone, Snowflake, Space, Sparkles, Sun, Thermometer, ToggleLeft, Trash2, Tv, Type, User, Users, Video, Volume2, WashingMachine, Wifi, Wrench, X, type LucideIcon } from 'lucide-react';
-import { Apple, Bath, Bed, Car, CloudSun, Computer, DoorClosed, Droplets, Dumbbell, Gamepad2, Guitar, Heater, ListChecks, Microwave, PanelTop, Projector, Server, ShieldOff, ShowerHead, Sofa, SprayCan, Sunrise, Utensils, Vault, Wind } from 'lucide-react';
+import { Apple, Bath, Bed, Car, CloudSun, Computer, DoorClosed, Droplets, Dumbbell, Gamepad2, Guitar, Heater, ListChecks, Microwave, PanelTop, Projector, Server, ShieldOff, ShowerHead, Sofa, SprayCan, Sunrise, TriangleAlert, Utensils, Vault, Wind } from 'lucide-react';
 import { Armchair, Brush, ChevronDown, ChevronLeft, ChevronUp, createLucideIcon, DropletOff, Keyboard, Laptop, Paintbrush, Pause, Percent, Plane, PlugZap, Power, Radar, Refrigerator, Shirt, Volume1, VolumeX } from 'lucide-react';
 
 const WalkingPerson = createLucideIcon('WalkingPerson', [
@@ -18,7 +18,7 @@ Object.assign(icons, { cloudsun: CloudSun, listchecks: ListChecks, 'mdi:lightbul
 Object.assign(icons, {
   wind: Wind, bed: Bed, sofa: Sofa, car: Car, shieldoff: ShieldOff, droplets: Droplets, sunrise: Sunrise, 'figure.walk': WalkingPerson,
   'lightbulb.2': Lightbulb, 'shield.slash': ShieldOff, 'person.walk': WalkingPerson, 'bed.double': Bed,
-  'mdi:air-humidifier': Droplets, 'mdi:air-purifier': AirVent, 'mdi:apple': Apple, 'mdi:bathtub': Bath,
+  'exclamationmark.triangle': TriangleAlert, 'mdi:air-humidifier': Droplets, 'mdi:air-purifier': AirVent, 'mdi:apple': Apple, 'mdi:bathtub': Bath,
   'mdi:bed-king': Bed, 'mdi:blur': CircleGauge, 'mdi:controller': Gamepad2, 'mdi:desktop-tower': Computer,
   'mdi:dishwasher': WashingMachine, 'mdi:door-open': DoorOpen, 'mdi:door-closed': DoorClosed, 'mdi:dumbbell': Dumbbell,
   'mdi:food-fork-drink': Utensils, 'mdi:gamepad': Gamepad2, 'mdi:garage': Vault, 'mdi:grill': Flame,

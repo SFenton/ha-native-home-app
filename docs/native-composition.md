@@ -109,6 +109,18 @@ its tree uses, in sorted order.
 | `primary-button` | title, optional icon, action, explicit empty props | `UKPrimaryButton`; local/navigation actions only |
 | `row-collection` | providerId and loading/empty/unavailable/error/stale copy | injected `ServerUIRowCollection`, at most 100 unique read-only rows; no paging, filtering, row actions or virtualization |
 
+The existing `row-collection` wire may instead be provider-projected with
+`props: { "providerId": <humidifier@1 source>, "projection": "humidifier-activities@1", ... }`.
+The exact `humidifier@1` device source owns activity availability and row identity; the author keeps the ordinary
+loading, empty, unavailable, error and stale copy plus the optional `emptyMessage`. A projection demands
+`sh.row-humidifier-activities@1` alongside `sh.row-collection@1` and the existing `sh.humidifier@1` demand.
+That capability is Studio-known and Native-pending. A projected list rejects `rowAction` and `refreshable` as
+`invalid_combination` even when the latter is `false`, and names only a declared Humidifier model
+(`invalid_reference` for missing, `binding_type` for another source). Plain row collections and `collection` keep
+their existing wire. Studio's preview is passive: without explicit Show state data it draws the authored unavailable
+state, never an invented successful empty list. This freezes a staged candidate only; mounted geometry, design
+comparison and the matching Native reader still determine whether the presentation can ship.
+
 `row` and `primary-button` reject domain actions. A domain-specific busy/failure
 and confirmation adapter is required before such commands can be exposed there;
 the existing action tile keeps its existing power semantics.
@@ -151,6 +163,11 @@ rejection, not an empty success state. A domain store updates that projection
 on the main actor through the existing EntityStore/HassConnection path. `apply`
 with nil rows retains last-good data for loading, stale, failed and unavailable
 phases; a successful empty result is an explicit empty array in the ready phase.
+
+An authored `pinned-actions` bar with only `create` items can omit
+`searchProviderId`. It negotiates `sh.pinned-create-actions@1` and does not
+show Search. In a column route, the shared Add uses the active detail page's
+authored action. Compact pages keep their own Add.
 
 `ServerUIDraft` is a native adapter boundary only: immutable owner/record identity,
 typed values, dirty baseline, pinned save ticket, pending mutation/discard
@@ -259,7 +276,130 @@ measurement, motion and Duo height rules. It does not claim custom first-frame
 premeasurement. Fit-memory scope belongs to the native session and geometry, not
 an author-supplied global key. Grids can select `tile-dynamic-type@1`
 (`sh.grid-dynamic-type@1`) for the production subheadline-scaled minimum.
+Preview scales that grid minimum with its simulated text size; `tile@1` stays fixed.
+The required `layout.ground` stays `"host"` unless a root in `modals[]` opts
+into `{ "type": "scene", "preset": "weather-atmosphere@1", "sourceId": ... }`.
+That scene negotiates `sh.surface-ground@1`, names an existing
+`home-weather@1` source, and requires a dark, non-adaptive, non-full-screen
+presentation. Pages and levels remain host-grounded, even when pushed inside
+the sheet. The Studio preview uses the native scene palette as a static
+gradient and uses its neutral scene for missing or unrecognized weather state;
+the native renderer owns the moving atmosphere layers. A target without the
+capability refuses the publication rather than drawing a substitute.
 Fixed native policy constants are visible but read-only.
+
+`modals[].presentation.subtitle` is an optional text slot for the sheet root
+(`sh.sheet-subtitle@1`). It accepts a literal, a typed string read, or a string
+expression. Pushed levels have no copy of the subtitle; Back resolves it
+against the current state without drawing or remembering unseen updates.
+The sheet keeps the same binding's last shown text while loading, and `whenUnavailable: "keep"`
+keeps its last answer rather than its fallback. Changing or removing the
+binding, or dismissing the sheet, forgets that text. UIKit displays the slot
+in the system navigation bar on iOS 26 or later, without adding body text.
+This does not bypass the native app's guards on replacing a publication.
+
+In Sheet settings, **Fade in content together** writes `presentation.reveal: "grouped"`
+and requires `sh.sheet-reveal@1`. It applies to the root of a full-height,
+non-adaptive sheet, not a full-screen modal or a pushed level. The native sheet
+keeps its title and Close visible during the slide, then fades in the root
+content together. Only a visible Repeat explicitly waiting for its first
+records can show the centred loading arc. Unavailable data or retained records
+do not hold the reveal. An older reader refuses the new capability and keeps
+its last compatible publication.
+
+An optional `presentation.weatherModeScope: "presentation"` is authored only on
+`modals[]`. It declares the `sh.weather-mode-scope@1` capability.
+With it, a newly presented sheet starts each Weather panel from that panel's
+own `initialMode`, then keeps one mode selection per Weather source across the
+sheet root and every level that shares the source. Back, local adaptive
+movement and a canceled dismissal do not reset that selection. A completed
+dismissal ends the scope, and the next presentation starts it again from each
+panel's authored mode. Omission preserves
+the existing source-level selection and declares no new capability. The scope
+is valid for fitted and full sheets, with or without adaptive presentation;
+other values and locations are structural errors. Sheet settings expose it as
+**Reset forecast mode on each open** with the standard pending-app notice.
+The specialized forecast panels in Studio Preview still draw static
+skeletons and do not model the native presentation's selection or adaptive
+movement.
+
+Text and rules can read a `home-weather@1` source directly under the pending
+`sh.weather-current-reads@1` capability. Reuse the page's Weather source or add
+one via **Data → + Source → Weather**. The shared value picker offers
+**Condition Text**, **Temperature with Degree Sign**, and numeric **Temperature**
+in the source's unit. The typed contract also exposes `phase` (`loading`,
+`ready`, or `unavailable`). Formatted temperature uses native weather
+rounding; absent temperature or unavailable current conditions use the
+component's fallback. These reads never start a forecast, and adding a Weather
+source alone does not request the new capability.
+
+Select a legacy Weather Hero and choose **Convert to Section, Stack and Text**
+to edit its layout, typography, values and forecast notice independently. The
+plain Section keeps the reading centered at the available width and the notice
+leading. This keeps the original Weather source and notice copy. The value picker
+offers **Today’s High**, **Today’s Low**, **Today’s High and Low** and **Forecast Status**
+under pending `sh.weather-forecast-reads@1`. The numeric values use the
+provider's unit; the formatted range is blank if neither value exists.
+Status is `loading`, `empty`, `error`, `stale` or `ready`, with error taking
+precedence over stale and neither clearing cached values. Only reads on a
+page or sheet, including its placed components, acquire forecast demand.
+They share one reader with legacy panels and stop demanding forecasts when
+the surface leaves the screen. Preview uses its existing snapshot's daily and
+hourly forecasts without requesting data from the component; it has no
+native cache-age or reconnect status.
+
+Select a passive **Weather Briefing** and choose **Convert to Stack, Symbol,
+Text and Repeat** to edit the card, heading, hazard appearance, sentence
+template and notice independently. **Repeat over → Weather Briefing** binds
+any Repeat to an existing Weather source's ordered frozen sentences. In the
+cell, **Current item → text** reads one sentence. The value picker also offers
+**Briefing Headline**, **Briefing Symbol** (an SF Symbol name), and **Briefing
+Symbol Role** (`condition`, `calm`, `notable`, `caution`, `alert`). These reads
+and the record set require pending `sh.weather-briefing-reads@1`. They share
+the page's existing forecast demand. Neither the document nor Preview
+generates a briefing. If the Preview host does not supply a resolved
+`weatherBriefing` snapshot, Preview shows the current condition and the
+unavailable sentence, even if it has hourly or daily forecasts.
+
+To compose condition hours, choose **Repeat over → Hourly Weather** on a
+Repeat and select an existing Weather source. Its template can use the item
+fields `time` (starting with `Now`), `symbol` (an SF Symbol name),
+`temperature` (with the degree sign), and `spoken` (the hour, condition and
+unit-bearing temperature). Bind the Symbol's text source to `symbol` and the
+cell Stack's accessibility label to `spoken` to read each hour once. Use
+Repeat's own placeholder, paging, and state copy. This requires pending
+`sh.weather-hourly-records@1` and shares the page's forecast demand. Preview
+uses the existing hourly snapshot and its time zone; it cannot tell when
+Native is showing a retained stale feed. The source does not provide wind or
+precipitation records.
+
+The pending `sh.weather-summary-reads@1` fields on an existing Weather source
+are `summaryCurrentSymbol` (the current condition with the source's sun input)
+and `summaryTemperatureText` (the unit-bearing reading). Neither requests
+forecasts. `summaryTodayRange` is the compact high/low display and
+`summaryTodaySpoken` includes the day's condition. `summaryBriefingLine`
+returns the first frozen sentence, not the no-forecast placeholder. Those
+forecast fields share one request lifetime per visible surface with Repeat.
+Preview only uses the corresponding snapshot values.
+
+Select a legacy Home Weather Summary that opens a sheet and choose **Convert
+to Editable Weather Summary**. The conversion keeps the card's position,
+visibility and destination. Its new Stack, Text, Symbol, Shape and Repeat parts
+let you edit the header reflow, range, briefing, hour cell and loading artwork
+without changing the Weather source. The header is the only open button in the
+accessibility order; today's range and the forecast pager are separate. Tapping
+passive card space opens the same sheet without taking the pager's controls.
+The range, briefing and hour labels use explicit scales matching their Body and
+Footnote text styles to retain the native card's Dynamic Type line metrics.
+The conversion uses the pending capabilities of its parts.
+
+For a standalone Text set **When it does not fit → Slide with accessible
+wrap** and **Most lines → 1**. It slides at standard text sizes, but wraps at
+accessibility text sizes or with Reduce Motion. It keeps one accessible
+reading. **Slide** keeps the original single-line behavior. Accessible wrap
+requires pending `sh.text-ticker-wrap@1`; it is not an option for a dial's
+center text.
+
 New schema-supported fields appear without a second editor representation.
 Climate sources use `model: climate@1` with explicit `inputs.entityId` and
 `rangeCommitEntityIds`, plus optional `actionEntityId`, `sensorEntityId`,
@@ -422,7 +562,102 @@ Rules the corpus pins down:
 
 - **Bedroom configuration** (`bedroom-config@1`) carries entity IDs only. `tonightScript`, `outsideScheduleScript`,
   `scheduleSetTopic`, `hotFlashBrokerScript` and `householdAwayScript` are rejected as unknown fields; the app resolves
-  scripts and topics from the house document by role.
+  scripts and topics from the house document by role. `bed-target` shares the dial with other numeric controls.
+  It displays a signed level on a neutral ring with a thermal handle and a current-temperature caption when available.
+  It uses its authored scope copy; Studio previews the choices without issuing a bed command.
+  The app's bedroom controller decides which edits and choices are allowed.
+- **Humidifier atoms** keep their `humidifier@1` source and `room-device-control` wire. The preview projects the source's
+  individual entities into the same numeric dial face used by authored controls: modal mist 0–9, compact relative humidity
+  40–80% in 5% steps, with the canonical reading marker and comfort/high bands. Edit mode is inert; Use follows power,
+  mode, fault and per-entity availability, and the preview sends no Home Assistant action. Native revalidates the same typed
+  source at release and sends one domain intent. Info readouts use the entities required by each field: a missing power
+  state does not hide a working humidity or temperature sensor. The atom supplies the loading and unavailable copy.
+  The ordinary `status-pill` host also has one closed provider projection:
+  `{ "projection": "humidifier-info@1", "sourceId": <humidifier@1 source>,
+  "info": "output" | "water" | "tank" | "mode" | "display" | "warm" | "humidity" | "temperature" | "mist" | "timer" }`.
+  It keeps the existing node base and required icon, while projected props are exactly
+  `{ "labels": { "loading", "unavailable", "tankFault"?, "waterFault"? }, "faultFeedback"?: "shared" }`.
+  Both fault labels are required unless `faultFeedback` is `shared`; no action, generic value/detail/tone slot or
+  legacy room-device field crosses this boundary. The projection derives `sh.status-pill-humidifier-info@1` together
+  with `sh.status-pill@1`, `sh.bindings@1` and `sh.humidifier@1`; shared feedback additionally derives the existing
+  `sh.humidifier-fault-notice@1`. It remains pending. Preview dispatches the new wire to the same Humidifier device-cell
+  readout and shared source projection as the old `room-device-control` atom, never to generic pill geometry or an action.
+  A passive `humidifier-fault-notice` uses the same `binding.sourceId`; it has no options, action, control details or
+  presentation, and draws the existing projection's tank-before-water fault from `props.labels.tankFault` and
+  `props.labels.waterFault`. Both labels remain required on the notice and on legacy atoms. Only an existing Humidifier
+  atom may opt into `props.faultFeedback: "shared"`; then its unused fault pair may be omitted. That opt-in suppresses
+  only the shared fault copy, never loading, genuine unavailability, Target warnings or local refusal feedback. The notice
+  and the suppressor each declare `sh.humidifier-fault-notice@1`; it is pending until native targets ship that capability.
+  The compiler never searches for a mounted notice, invents ownership, reads raw fault sensors or adds a write.
+  The `inline-alert` alternative uses `{ "projection": "humidifier-fault@1", "sourceId": <humidifier@1 source> }`
+  with `props: { "labels": { "tankFault", "waterFault" } }`, a required icon and the standard identity and layout.
+  Both messages must be nonempty. No action, visibility predicate, tone or room-device control details are accepted.
+  The new `sh.inline-alert-humidifier-fault@1` capability is pending. The alert itself does not require the legacy notice
+  capability; controls opting into shared fault feedback still require it. Both wires render the same passive warning.
+  A generic `dial-control` can bind the same typed source with
+  `{ "projection": "humidifier-number@1", "sourceId": <humidifier source>, "command": "mist" | "target-humidity" }`.
+  This closed projection owns no service, entity address, range, stopper, reading, ink, size, accessibility override or gate:
+  both commands reuse the legacy Humidifier dial's source policy, fixed face, copy, availability and disablement. Its props carry
+  action/loading/unavailable/failed copy, Mist off/sleep copy or Target invalid/high-target copy, the existing per-dial
+  `tankFault`/`waterFault` pair unless `faultFeedback: "shared"` opts out, and optional nonempty footnote copy. Only a Target
+  command may carry `presentation: { "type": "section-heading" }`. In the Dial Inspector, **Start From** offers **Humidifier Mist**
+  and **Humidifier Target**. Both ask for an existing Humidifier model; Target also offers the optional section heading.
+  Studio dispatches Bed and Humidifier projections explicitly, keeps the legacy atoms on their old wire, and lets Preview
+  edits stay local without dispatching a service. The projection derives
+  `sh.dial-humidifier-number@1` only when mounted, alongside `sh.dial-control@1`, `sh.bindings@1` and `sh.humidifier@1`, plus
+  the existing presentation/shared-notice opt-ins when named. It remains pending; no production migration is allowed until native ships it.
+  A generic `bound-control` has a closed boolean projection for Humidifier Power, Display and Scheduling:
+  `{ "projection": "humidifier-boolean@1", "sourceId": <humidifier source>, "command": "power" | "display" | "scheduling" }`.
+  The node keeps only `id`, `title`, `layout`, `type`, its switch `icon` and
+  `props: { "kind": "toggle", "labels": ... }`. All commands require loading, unavailable and failed copy, plus the
+  tank/water fault pair unless `faultFeedback: "shared"` delegates that pair to an existing same-source notice.
+  Power alone may opt into `presentation: { "type": "capsule" }`; a capsule has no authored icon and requires `on` and
+  `off` as its next-action copy. Switches require an authored SF Symbol; `on` and `off` are refused there. A capsule on
+  Display or Scheduling is invalid, and no raw action, predicate, visibility gate, `family`, option, value, range or row
+  face can cross the closed boundary. The provider remains the sole source of state, readiness and typed dispatch.
+  The Toggle Inspector applies Power switch, Power capsule, Display or Scheduling presets only after the author chooses an
+  existing `humidifier@1` model. Preview edits are local, with zero service dispatch. The Scheduling preview shows the master
+  switch state but stays read-only because the entity snapshot does not contain loaded activity rules. Native requires loaded,
+  nonempty activities, an available schedule master and no active vacation before changing the master. This does not edit activities.
+  The projection derives `sh.bound-humidifier-boolean@1` only when mounted, alongside
+  `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; presentation and shared-fault capabilities are opt-in.
+  Scheduling also requires `sh.humidifier-scheduling@1` and the pending `sh.bound-humidifier-scheduling@1` so that readers
+  supporting only Power and Display reject it. The legacy Scheduling wire remains supported. Do not promote or deploy either
+  pending projection capability before Native ships the matching reader.
+  For a Climate switch, `bound-control` kind `toggle` also accepts `{ "projection": "climate-toggle@1", "sourceId": <climate@1 source> }`.
+  The source must target a `switch` or `input_boolean`. The node takes a standard icon and optional visibility, and its props
+  take `hint`, `loadingText`, `unavailableText` and `errorText`. No control value, gate, face or raw command fields are accepted:
+  the existing Climate source owns tracking eligibility, optimistic state, and `homeassistant.toggle`. This does not cover
+  `explicit-switch`, which deterministically sends turn-on or turn-off commands. The pending `sh.bound-climate-toggle@1`
+  capability replaces `sh.climate-toggle@1` for converted nodes; ordinary toggles and legacy Climate wires still compile.
+  The preset is applied only after the author picks a compatible model. Simulation is local and uses the same toggle command.
+  A generic `bound-control` Choice can also bind `{ "projection": "climate-menus@1", "sourceId": <climate@1 source> }`.
+  `props.menus` supplies `modeLabel`, `fanLabel` and distinct, ordered `{ value, label, icon, detail }` rows in `modes` and `fans`.
+  The source must target one `climate` entity without an effective-Away target switch. Both readers filter by live `hvac_modes`
+  and `fan_modes`; an empty supported Fan menu is hidden. Native still owns eligibility and the typed `set_hvac_mode` and
+  `set_fan_mode` service calls in the Climate domain; the Studio only simulates them. The new capability is `sh.bound-climate-menus@1`.
+  A generic `inline-alert` can bind `{ "projection": "climate-away@1", "sourceId": <climate@1 source> }` with `homeAway` inputs.
+  `props.notice` uses the legacy notice’s mode policy, tone and copy. Both forms use the same provider-owned Away, vacation,
+  unknown and unavailable rules, with no command slot. The new capability is `sh.inline-alert-climate-away@1`.
+  Both are pending for publication until the matching Native reader ships; legacy Hub and Notice wires still compile.
+  A generic `bound-control` Choice can render the existing Mode, Mist Presets or Warm Mist segmented section with
+  `{ "projection": "humidifier-choice@1", "sourceId": <humidifier source>, "command": "mode" | "presets" | "warm" }`.
+  Author one to nine distinct ordered `{ value, label }` options: `Manual`, `Target Humidity` or `Sleep` for Mode;
+  `"1"`–`"9"` for Mist Presets; `"0"`–`"3"` for Warm Mist. Loading, unavailable and failed labels are required, with
+  an optional footnote and a tank/water fault pair unless `faultFeedback: "shared"` delegates it to the same-source notice.
+  The Choice Inspector's **Start From** presets apply only after the author picks an existing `humidifier@1` model.
+  They expose labels, order and typed values, not actions, predicates, icons or alternate faces. Preview is passive;
+  Native's retained provider still owns selection, Sleep and fault gating, optimistic feedback, and command dispatch.
+  Existing `room-device-control` Choices remain readable. The mounted projection adds `sh.bound-humidifier-choice@1`
+  alongside `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; it remains pending until Native ships it.
+  The same Humidifier source may feed a generic `row-collection` through
+  `{ "projection": "humidifier-activities@1", "providerId": <humidifier source> }`. The node has no authored row
+  action or refresh policy; loading, empty, unavailable, error and stale copy remain authored, as does the optional
+  `emptyMessage`. The Rows from picker in Studio offers **Humidifier Activities** for compatible model sources only,
+  writes provider and projection in one change, and removes stale row-action/refresh fields. Choosing a Data Flow,
+  built-in list or new flow removes the projection. Preview can force an ordinary list state but otherwise reports
+  unavailability rather than manufacturing activity data or making an HA request. The mounted projection derives
+  `sh.row-humidifier-activities@1`, remains pending, and is not a publication gate or presentation approval.
 - **Remote commands** (`media-remote-config@1`) may call any domain, service or script. Only the shape is checked
   (`src/shared/composition/service-vocabulary.ts`, mirroring the app's `ServerUIServiceVocabulary.allows`): a target must
   start with the called domain and a `script` call has no target. The per-slot service tables and the publish-time
@@ -459,6 +694,11 @@ Rules the corpus pins down:
   `additional` confirmation, and data fields named like secrets. They show in the validation panel and beside the call.
 - **Object keys** that are equal after Unicode NFC normalisation are duplicates, in the streaming parser and in the bounds walk.
 - **`collection.props.pullToRefresh`** is an optional boolean, off unless true, and adds no capability beyond `sh.collection@1`.
+- **`collection.props.listAppearance`** is `inset-grouped` or omitted. The opt-in
+  `sh.collection-list-appearance@1` is valid only for `todo` and `inventory`
+  scrollers. Native uses UIKit's `UICollectionLayoutListConfiguration` system
+  margins for compact and regular windows, plus the existing authored page
+  insets; omission preserves the plain list byte for byte.
 - **Home nodes** (status chip, room tile, weather panel, climate control) accept `present` actions with `ifPresented: "reject"` only.
 - **State styles** (`sh.state-style@1`, `src/shared/composition/state-styles.ts`). A document may carry
   `stateStyles: { type: "state-styles@1", styles: [...] }` (at most 32) and a page may carry `state-tile` nodes. The capability is
@@ -740,6 +980,40 @@ subtitle. A missing, unavailable, malformed or unsafe count produces the
 authored unavailable text; zero produces `zeroText`. This capability does not
 provide lists, row mutations, forms, attachment pickers or a tab badge.
 
+### Form presentation (`sh.form-presentation@1`)
+
+An optional `form.props.presentation` restores provider-supplied form copy as a
+compiled presentation without adding a domain-specific renderer. The object is
+strict and nonempty; an empty object is `invalid_value` at
+`/document/.../props/presentation`. It accepts `initialFocus` (an authored field
+key), `sectionHeader` and `subtitle` (the existing nonblank 240-character title
+shape), `sectionFooter` (nonblank and at most 500 UTF-8 bytes; over the byte
+limit is `limit_exceeded` at `sectionFooter`), and `submitOnReturn: true`.
+`submitOnReturn` runs the form's normal save and is never a second save action.
+Its literal-only contract makes false a structural error.
+
+`initialFocus` must name an authored field whose `control` is `text`; absence or
+a non-text field is `invalid_combination` at
+`.../props/presentation/initialFocus`. Save on Return requires that field and
+`selectionOnly: false`; an invalid prerequisite is `invalid_combination` at
+`.../props/presentation/submitOnReturn`. Omitting `presentation` changes neither
+the form behavior nor the capability manifest.
+
+Provider group cardinality is a contract condition, not a provider-specific
+special case. A provider may be used with presentation only when it returns a
+single group. If several groups expose the same authored field or section copy,
+the native runtime must not guess which one receives focus, a header, or a
+footer. Studio records the condition in the authoring caption; it does not
+invent provider groups or validate live/imported provider output.
+
+The canonical authoring path is the form's Inspector: **Behavior → Presentation**,
+then the **Presentation** disclosure. Opening it does not change the document.
+Initial Focus selects one of the form's authored text fields; clearing it also
+turns off Save on Return. Remove Presentation or remove the final setting to
+omit the presentation and its capability. The Studio preview remains the existing
+structural form placeholder and does not fake provider data, focus, keyboard or
+Return behavior.
+
 ### Alarm navigation (`sh.alarm-mode@1`)
 
 Add a source (the target is literal-only and must be `alarm_control_panel.*`):
@@ -954,7 +1228,8 @@ policies; raw JSON is not required.
 
 | Node | Required properties |
 |---|---|
-| `camera-tile` | `sourceId`, `openHint`; ordinary `present` action targeting a matching camera video/viewer modal |
+| `state-tile` with `camera-preview@1` | `binding.sourceId`, `props.openHint`; a `present` action with `ifPresented: reject` targeting a matching camera video/viewer modal |
+| `camera-tile` (compatibility) | `sourceId`, `openHint`; ordinary `present` action targeting a matching camera video/viewer modal |
 | `camera-video` | `sourceId`; native shared video surface |
 | `camera-controls` | `sourceId`, ordered `controls`; no independent stream lease |
 | `camera-viewer` | `sourceId`, ordered `controls`; canonical stacked/split video and controls content, not a feature controller |
@@ -983,6 +1258,17 @@ Capabilities are `sh.camera-stream@1`, `sh.camera-tile@1`,
 ordinary bindings, symbols, navigation, grid and modal capabilities actually
 used by the document. Viewer requires video and controls capabilities too.
 Both compilers compute exact closure; none are added to the frozen first slice.
+The Camera Preview State Tile uses pending `sh.camera-tile-face@1` instead of
+`sh.camera-tile@1`. In Studio use **Add → Tile → Show a Camera Preview**, or
+**Convert to State Tile** on an existing camera tile. The inspector changes the
+camera and viewer as a pair and leaves the viewer's source and controls alone.
+Use **Add → Video** for a camera stream, then enable Snapshot, Sound and
+Record individually in the inspector. Record is offered only for a model with
+recording configured. **Convert to Video** preserves an existing viewer's
+identity, source and control order. A `camera-live@1` Video without controls
+lowers into the video-only presentation; with controls it keeps the shared
+aspect-fitting viewer. The typed binding requires pending
+`sh.video-camera-source@1`, not the legacy `sh.camera-viewer@1`.
 See matching synthetic fragments in `tests/fixtures/camera-composition.json`
 and native `apple/Tests/HassCoreTests/ServerUICameraFixture.json`.
 
@@ -1002,6 +1288,20 @@ privacy conceals the video, last frame and still, disables intents and releases
 visible presence. This workspace does not open streams, record or request
 Photos access merely by editing or validating the descriptor. Parent device
 comparison, permissions and live-session integration remain separate evidence.
+
+## Navigation Items in a Tile Grid
+
+In Studio, add a **Tile grid**, then use **Fill Grid From** on an empty grid
+to choose a Rooms collection already in Data. On an existing Rooms picker,
+**Convert to Tile Grid** keeps its identity, layout and source. The grid's
+spacing, column limit, equal heights, short rows and fold policy are editable;
+ranking, live visibility, action destinations and visit logging stay on the
+collection. Preview draws the authored order, not the app's visit-ranked order.
+
+The `navigation-items@1` binding requires a `room-navigation@1` source and
+`sh.grid-navigation-items@1`. It uses the Dynamic Type minimum and cannot mix
+collection items with manual tiles, state groups or a minimum column count.
+Readers that lack the capability still need the legacy `room-navigation-grid`.
 
 ## Validation
 
@@ -1139,7 +1439,8 @@ Refusal-only events are buffered until the Checker finishes. If malformed fields
 - **Data Flow additions.** Two request kinds: `entities` (1 to 64 literal entity ids and up to 8 named attributes; rows are
   `{ entityId, state, ...attributes }`; no `refresh`, the flow runs when an observed entity changes) and `none` (no data; `value` is an operand over
   the parameters, the viewer and the clock). A document holds up to 128 flows.
-- **Pending.** `sh.avatar@1`, `sh.badge-nodes@1`, `sh.badge-spoken@1`, `sh.component-values@1`, `sh.dial-control@1`, `sh.dial-text-place@1` and `sh.shell-profile@1`, and the four global-chrome ids `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1` (see [global chrome](#global-chrome-sheet-levels-page-hides-wide-open-and-tab-bar-visibility-lane-gc-studio-schema)) remain in `contract/corpus/capabilities.pending.json`. The twenty style, data, surface, tile and operand ids promoted at `ios/v2611.18.09`, plus `sh.tile-ink-default@1` (native `ServerUIIngestedCapabilities.tileContract`), and `sh.flow-average@1`, `sh.text-keep@1` and `sh.state-style-glyph-tint@1` (ios/v2611.19.09) and `sh.fold-sides@1` (promoted with the app build that lists it), are shipped in `capabilities.json`. An id is
+- **Pending.** `sh.avatar@1`, `sh.badge-nodes@1`, `sh.badge-spoken@1`, `sh.bound-humidifier-boolean@1`, `sh.bound-humidifier-scheduling@1`, `sh.component-values@1`, `sh.dial-bed-side-target@1`, `sh.dial-humidifier-number@1`, `sh.dial-text-place@1`, `sh.humidifier-fault-notice@1`, `sh.status-pill-humidifier-info@1`, `sh.shell-profile@1`, and the four global-chrome ids `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1` (see [global chrome](#global-chrome-sheet-levels-page-hides-wide-open-and-tab-bar-visibility-lane-gc-studio-schema)) remain in `contract/corpus/capabilities.pending.json`. The native
+  capability list is `contract/corpus/capabilities.json`. An id is
   mutable until a publication that uses it has been served, so changes fold into `@1`; after that, a change of meaning is `@2` beside `@1`.
 
 ### Generic parts (lane TC3)
@@ -1178,7 +1479,7 @@ shipped id's cases are `accept/` files or plain `reject/` files; so is a case th
 | `conditional` action | any action slot of a row, button, tile, header button, `rowAction` | `sh.action-rules@1` | 1 to 16 cases, `otherwise` an action or `none`, one level only; every case is checked like a plain action; a power action stays off a row or button, also inside a case |
 | `confirmation.when` | `additional` confirmation of a service call or power action | `sh.confirm-when@1` | the question is asked unless the answer is `no`, so an unknown answer asks; `policy` takes no `when` (`unknown_field`) |
 | `fallbackTabId` | `local-tabs` props | `sh.tab-fallback@1` | must name a tab of the container (`invalid_reference`); used when the stored choice names no tab |
-| `rowAction`, `refreshable`, `emptyMessage` | `row-collection` props | `sh.list-parts@1` | `refreshable` needs a flow with `inputs.refresh.on` including `manual` (`invalid_combination` at `/props/refreshable`); `collection` has none of the three |
+| `rowAction`, `refreshable`, `emptyMessage` | `row-collection` props | `sh.list-parts@1` | `refreshable` needs a flow with `inputs.refresh.on` including `manual` (`invalid_combination` at `/props/refreshable`); `collection` has none of the three; a `humidifier-activities@1` projection rejects authored `rowAction` and `refreshable`, including `false` |
 | `formats[name] = { date: { style } }` | `format` operand | `sh.pipeline-operands@1` | six closed styles (`short-date`, `long-date`, `weekday-date`, `time`, `date-time`, `relative`); the argument must be text (`binding_type`); never a pattern string |
 | `formats[name] = { number: { maximumFractionDigits, minimumFractionDigits } }` | `format` operand | `sh.pipeline-operands@1` when `minimumFractionDigits` is there | 0 to 6, the minimum not above the maximum (`invalid_combination` at `/number/minimumFractionDigits`); zeros are trimmed down to the minimum, so 72 with 1 and 1 is "72.0"; a result that rounds to zero has no sign |
 | `formats[name] = { text: { case: "title" } }` | `format` operand | `sh.pipeline-operands@1` | the argument must be text (`binding_type`); only `_` separates words, an ASCII first letter of a word is upper-cased, the rest stays, words join with one space |
@@ -1351,7 +1652,8 @@ arc, repeat and backdrop parts are later lanes. A document that uses none of the
     A text that uses only the older styles and none of the fields below needs no new id.
   - `font` is `{ weight?, digits?, scale? }`: `weight` is `ultra-light`, `thin`, `light`, `regular`, `medium`, `semibold`, `bold`, `heavy` or `black`; `digits` is `proportional` or `monospaced` (digits of equal width, so a
     changing number does not shift what is beside it); `scale` is `{ points, relativeTo, maxPoints? }`, a size in points (8 to 160) that grows with Dynamic Type as the style `relativeTo` does, up to `maxPoints`
-    (`maxPoints` below `points` is `invalid_value`). **Shape change from the research note:** `style` stays on `props` (one spelling for the base style) and `font` holds only the modifiers, so there are not two places that name a style.
+    (`maxPoints` below `points` is `invalid_value`). On UIKit, a scale matching the base text style and its Large point size keeps that style's font metrics, including line spacing.
+    **Shape change from the research note:** `style` stays on `props` (one spelling for the base style) and `font` holds only the modifiers, so there are not two places that name a style.
   - `ink` (an ink), `lines` (0 to 12, 0 is as many as it needs), `align` (`start`, `center`, `end`; the edges mirror in a right-to-left language) and `overflow` (`wrap`, the default; `truncate`, an ellipsis; `ticker`, a constant-speed slide).
     A ticker slides one line, so `overflow: "ticker"` with `lines` absent or other than 1 is `invalid_combination` at `.../props/overflow`. The slide stops under Reduce Motion.
 - **`sh.stack@1`: the `stack` and `shape` nodes.** A stack lays its children in a row (`axis: "horizontal"`) or a column, with `spacing` (a token or points, required), optional `padding`, `align` (across the axis, `start`, `center`, `end`),
@@ -1361,7 +1663,10 @@ arc, repeat and backdrop parts are later lanes. A document that uses none of the
   Both declare `sh.text-style@1` too, since their colour slots are inks.
   - **Groups and the collapse (shape change from the research note).** The note's `collapse: { to: "vertical", when }` cannot draw the hand-laid weather card header, which does not just turn its row into a column: its glyph
     (in the left column) moves to the row of the numeral (the right column). So a stack may partition its children into `groups` (each `{ children: [ids], spacing?, distribution?, align?, grow? }`, a group laid along the stack's other
-    axis, `grow` taking the room the others leave), and the `collapse` has its own `spacing` and `groups`. Every child is in exactly one group, in any order (`invalid_reference`, `duplicate_id`, `missing_required` at `.../groups`).
+    axis), and the `collapse` has its own `spacing` and `groups`. `grow` gives a group the remaining width in a horizontal stack;
+    in a vertical stack a growing row shares its remaining width among flexible children, without stretching fixed symbols or shapes.
+    Every child is in exactly one group, in any order (`invalid_reference`, `duplicate_id`, `missing_required` at `.../groups`).
+    A hidden child takes no space; empty groups do not add spacing, dividers or width to the overflow check.
     The collapse is for a row (`invalid_combination` on a column) and names its triggers in `when` (`accessibility-size`, `overflow`, once each).
   - **The two arrangements are measured by one rule, pinned by the evaluation corpus** (`contract/corpus/evaluation/stack-reflow-*.json`, `src/shared/composition/stack-layout.ts`; the rule is `UKWeatherCard.layout` in the app). A stack collapses when the
     text size is an accessibility size, or when the groups, side by side, need more than the width plus half a point. Each group needs the widest of the children it counts, plus the stack's spacing between groups. `collapse.fits` names the children
@@ -1369,6 +1674,7 @@ arc, repeat and backdrop parts are later lanes. A document that uses none of the
     The natural widths are measured with each child at its own size, independent of the arrangement chosen, so the choice cannot flip back and forth. The reason (`accessibility-size` first, then `overflow`) is part of the answer.
   - **Accessibility.** `a11y.element` is `group` (one element named by `label`, with `value`, `hint` and a `role` of `button`, `header` or `text`), `children` (as drawn) or `hidden` (the stack and its children are skipped). A stack with an `action` is one button: it needs
     `a11y` with `element: "group"` (`missing_required` at `.../a11y`, `invalid_combination` at `.../a11y/element`), takes no other role, and holds nothing that takes a tap of its own (`invalid_combination` at the child). `label`, `role`, `value` and `hint` need `group`.
+  - **Passive space (`sh.stack-background-action@1`, pending).** Studio's **Action area → Passive space** writes `props.actionScope: "background"` and requires an `action`. The same `a11y` names a separate button placed over the first visible child in document order; place the passive header first. A stack with no visible children has no active target. Taps on passive content or padding run the action, but child controls, gestures and scrollers keep their own input. The children remain accessible. Omitting `actionScope` preserves the single grouped button and its descendant restrictions.
 - **`sh.symbol-part@1`: the `symbol` node.** One symbol: `name` (a symbol, a `conditional` of symbols, or a `bound-symbol` over an entity's text with a required `fallback`, so no state ever draws nothing), `size` (`{ points, relativeTo?, maxScale? }`, scaled like the style `relativeTo`
   up to `maxScale` times its size; `maxScale` needs `relativeTo`), `rendering` (`multicolor`, which draws the symbol's own colours, or `monochrome`, which takes a `tint` ink; a tint on a multicolor symbol is `invalid_combination`), `trim` (`leading`: the app measures the symbol's ink once for its name and
   size and removes the space at its leading edge, so it lines up with the text under it; `none` is the default) and `rotate` (an operand, a number of degrees clockwise; not a number is `binding_type`). `a11y` is required: `{ element: "hidden" }` or `{ element: "image", label }`.
@@ -1396,7 +1702,11 @@ the clock is between two moments). A document that uses none of the new fields d
     `placeholder` is `{ count }` (1 to 24); a second child needs it (`missing_required` at `children` when the count is there without the child, `invalid_combination` at `children/1` when the child is there without the count).
   - `paging` (a horizontal repeat only, else `invalid_combination` at `props/paging`) is `{ compact, regular, scaleByTextSize?, minimum?, indicator?, buttons?, label? }`: `compact` and `regular` are 1 to 12
     (`limit_exceeded`), `scaleByTextSize` is four factors above 0 and at most 1 that never grow, `minimum` is at most the smaller of the two counts, `buttons` is `never` or `regular-width`.
-    A page holds `floor(count * factor)` cells for the text-size step, never below `minimum` and never above the count.
+    By default, a page uses the row's own width and holds `floor(count * factor)` cells for the text-size step, never below `minimum` and never above the count.
+    **`sh.repeat-paging-options@1`** is pending in Studio. **Measure pages by → Window size class** writes `sizing: "window-class"`: use the inherited size class, even inside a split column, and round scaled counts to the nearest cell. The four Native steps are through Large, XL–XXXL, AX1–AX2 and AX3–AX5. Preview uses the simulated window class and approximates the steps with its text scale.
+    When **Buttons → At regular width** is on, **Button placement → Strip edges** writes `buttonPlacement: "edges"` and reserves room beside the strip for 44-point buttons. **Previous button name** and **Next button name** set `previousLabel` and `nextLabel`. Placement and names are refused without regular-width buttons. Resizing follows the record at the previous page's leading edge. With edge placement, the indicator's two halves move one page at a time; in Preview, the arrow keys also adjust the named indicator.
+  - **`sh.repeat-presentation@1`** is pending in Studio. **Minimum cell height** (`cellMinHeight`) vertically centers both templates in at least the authored height. **Loading presentation → Decorative placeholders** (`placeholder.presentation: "decorative"`) keeps the authored placeholder artwork and visual pager, with one spoken loading text instead of a visible caption or accessible pager controls. Paged artwork keeps its natural width, centered even in a narrower cell. The first real records start on page one.
+    **No-data message style → Leading footnote** (`messageStyle: "leading-footnote"`) uses a wrapping footnote when a message replaces the list. **Minimum message height** (`messageMinHeight`) can reserve space for this message; both height settings are whole points from 1 to 320 and do not cap growth. **Out-of-date footnote → Hide** (`stalePresentation: "hidden"`) keeps the last records without an extra line. The flow's state and default text presentation are unchanged.
   - `item` (`{ type: "item", path }`) already read the item of a flow step; inside a repeat's cell it reads the record, checked against the flow's `schema` (a path that is not there is `invalid_reference` at `.../path`).
     `index` (`{ type: "index" }`) is the 0-based position of the item, in a flow step or in a cell. **How it is scoped:** the schema accepts both anywhere an operand goes; the compiler walks every slot and refuses them outside
     a repeat's cell or a flow step (`invalid_combination`), in the repeat's own rule too, and in the placeholder (which has `index` and no record). A repeat inside a repeat, and a saved-component reference inside a repeat, are `invalid_combination`.
@@ -1486,7 +1796,14 @@ first, then `scripts/generate-layout-corpus.ts`.
 | `blocks[]` `{ id, tabs: 'all' or tab ids, visibleWhen?, whenUnknown?, children }`; `visibleWhen` on a tab | `local-tabs` | `sh.tab-blocks@1` | needed only when a container holds a shared area, a second area on one tab, a multi-tab area, an area rule or an order the shipped shape cannot say. Tab `children` must be empty when `blocks` exists (`invalid_combination`); an unknown or repeated tab id is `invalid_reference`; a duplicate block id is `duplicate_id`; a form or pinned actions only in a block for one tab; a tab with no area is `invalid_combination` |
 | `tabBar { placement: top or bottom, labels: by-size, icons, titles, icons-and-titles }` | `local-tabs` props | `sh.tab-bar@1` | bottom needs `pinned: true`; top must not be pinned; bottom or icon labels need an icon on every tab (`missing_required` at the tab icon) |
 | `overlay` node: `props.anchors[{ childId, anchor, inset }]`, up to 5 children | any container | `sh.overlay@1` | the first child is the base and takes no anchor; every other child needs one (`missing_required`), naming a child after the first (`invalid_reference`); anchors are top-leading, top-trailing, bottom-leading, bottom-trailing, center; only a bound control, button, status pill or text sits on top; a nested overlay is refused |
-| state tile `props.subtitle`, `props.progress`, `props.discs[]` (up to 2), `action` | `state-tile` | `sh.tile-parts@1` | progress must read a number (`binding_type`), drawn from the leading edge and clamped to 0 to 1; a disc carries an icon, an unseen label for VoiceOver, a rule-able action (a `domain` action is `invalid_combination`) and the usual visibility and enabled rules |
+| state tile `props.subtitle`, `props.progress`, `props.discs[]` (up to 2), `action` | `state-tile` | `sh.tile-parts@1` | progress must read a number (`binding_type`), drawn from the leading edge and clamped to 0 to 1; a disc carries an icon, an unseen label for VoiceOver, a rule-able action and the usual visibility and enabled rules; `domain` is `invalid_combination` except for the typed Power action below |
+| direct `domain` action with `intent: "power.toggle"` | `state-tile` disc only | `sh.bedside-power-disc@1` | `sourceId` names a `bedroom-provider@1` with `kind: "bed-side"`; `feedback` and `confirmation.type` must both be `policy`. The attached provider supplies the Power face and intent. On is immediate; Off uses the provider's destructive confirmation. A refusal restores live Power and briefly shows "Didn't Respond" on the submitting tile. The tile body still follows its separately authored action. |
+| exact binding `{ "sourceId": "<bed-side model source>", "projection": "tile-face@1" }` | `state-tile.binding` alternative | `sh.bedside-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "bed-side"`. Wake, other or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`; entity/style fields mixed with the projection are `unknown_field`, and an unknown projection is `unknown_variant` at `binding/projection`. The provider owns family, fill and availability. The authored title, icon, subtitle, presentation, body navigation and typed Power parts remain independent. Studio marks the face as native-only instead of reconstructing signed level, power, availability or Hot Flash policy from fixture entities. |
+| exact binding `{ "sourceId": "<wake-light model source>", "projection": "wake-tile-face@1" }`, `props.providerFeedback { label, unavailableText }` and a navigation `action` | `state-tile` alternative | `sh.wake-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "wake-light"`; Bed, draft, entity or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`. Feedback uses the legacy nonblank 240-character limits and is required only here. The authored title, sunrise icon, existing modal/page action policy and optional `layout.span` stay generic Studio fields. No subtitle, progress, discs, swipe, badge, enabled/read/look override or tile ink fields are accepted (`unknown_field`). Studio previews only the authored face and navigation marker, never runtime Wake words. The legacy `wake-tile`, raw-state room-card/chip and importer remain unchanged. |
+| exact binding `{ "sourceId": "<entity source>", "projection": "room-state@1" }` with `props.roomFace` | `state-tile` alternative | `sh.room-tile-face@1` (pending) | `roomFace` carries the existing Room Card settings, including state words, subtitle sources, optional navigation and an independently bound typed Power action. Native compiles it to the same room face and action targets. Studio's **Add → Tile → Show a Room Face** starts with a passive face; **Convert to State Tile** retains an existing card's sources and layout. This projection rejects style overrides, generic swipe and extra tile discs; legacy cards, chips and imports remain compatible. |
+| exact binding `{ "sourceId": "<Light model source>", "projection": "light-level@1" }` | `state-tile` alternative | `sh.light-tile-face@1` (pending) | The `home-light@1` model supplies a light or group, availability and explicit Power and brightness operations. Use **Add → Tile → Adjust a Light** with an existing Light source from Data, or **Convert to State Tile** on a Light Group. Authors can change title, width, visibility, state words and optional brightness swipe; the tile chooses its own glyph and does not accept an icon, another action, or a state style. Swipe commits the provider's 0–100% value on release; raw service overrides are refused. Native and Preview reuse the existing dimmable/Power faces; legacy Light Group tiles still decode. |
+| exact binding `{ "sourceId": "<Home Status model source>", "projection": "status-overview@1" }`, `props.overviewFace`, and optional `props.words` | `state-tile` alternative | `sh.overview-tile-face@1` (pending) | **Add → Tile → Show a Status Overview** starts from a `home-status@1` source without a tap action, or **Convert to State Tile** keeps an existing Overview's copy and destinations. `overviewFace` owns the state appearances, fallback appearance, announcements, optional suppression of quiet contact text, and optional ruled navigation `action`. It can add a separate `powerSourceId` only if navigation is present and the `home-light@1` aggregate and members exactly match the room lights status source. Unavailable Power does not disable navigation. Native uses the same renderer and typed command as the legacy `room-overview-tile`; Studio Preview simulates the changes only in its overlay. |
+| exact binding `{ "sourceId": "<Media Remote model source>", "projection": "app-launch@1" }`, `props.appFace` and `feedback` | `action-tile` alternative | `sh.app-launch-tile@1` (pending), `sh.tiles@1` | **Add → Tile → Launch an App** chooses a `media-remote@1` source and either picks from its document catalog or enters an exact reader-installed title. **Convert to Action Tile** retains a legacy app tile's layout, visibility, icon, artwork and feedback. `appFace` carries `key`, `artwork` (`none` or `provider`), `whiteBackground` and spoken `activeText`; `feedback` carries `loadingText` and `errorText`. Raw actions, badges and Power fields are not allowed. Native preflights the exact key, then uses the same app tile and provider command as the legacy wire. Preview shows the fallback icon and known catalog state only; it neither fetches provider artwork nor launches apps. |
 | status pill `tone` as a rule | `status-pill` | `sh.rules@1` | the cases hold tones (`neutral`, `success`, `warning`, `error`); an unknown tone is `unknown_variant` at `/props/tone` |
 
 **Storage rule.** Areas are stored in the shipped shape (`tabs[i].children`) whenever they fit it; `blocks` is written only when they do not
@@ -1494,6 +1811,8 @@ first, then `scripts/generate-layout-corpus.ts`.
 labels also write `tabBar`. A container's choice field in `localState` must list the same tab ids, labels and order as `tabs`.
 
 **`layout.span` is optional.** Unset means Automatic: the grid decides. A written span, 1 included, is the author's and wins. Old documents stay valid.
+
+**Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.
 
 **Pictures.** `GET /api/live/picture/:entityId` serves only `image.*` and `camera.*` entities the draft names, with the server's token, no redirects, an 8 second
 timeout, a byte cap, a magic-byte type check, at most 8 in flight and `no-store`. Pictures come only from Home Assistant entities.
@@ -1564,27 +1883,48 @@ The closed publication schema refuses a draft that holds the three keys.
 
 ### Dial control and the dial's text place (lanes SD1, SD2)
 
-Two pending ids. **`sh.dial-control@1`** is the `dial-control` node and the `stopper` field of the `control` operand inside it; **`sh.dial-text-place@1`** is the `textAt` field of the display `dial`. Neither is in
-`capabilities.json` until the app ships it, and a document that uses neither declares neither (`tests/dial-control.test.ts`). The Studio has no editor or simulator dial for the control yet (lane SD3): the preview hides the node
-(`hiddenNodeTypes`) and Add does not offer it. The thermostat's own kind (`climate-control` kind `dial`, `sh.climate-dial@1`) is unchanged and is not an alias of this node.
+**`sh.dial-control@1`** is the `dial-control` node and the `stopper` field of the `control` operand inside it; **`sh.dial-text-place@1`** is the `textAt` field of the display `dial`.
+**`sh.dial-temperature-command@1`** is the opt-in typed command and its model reads. The Studio keeps unshipped ids in `capabilities.pending.json`.
+**`sh.dial-bed-side-target@1`** is a provider-owned Bed target projected onto the ordinary `dial-control` node. It is pending; the legacy `bedroom-control` `bed-target` and Wake drafts are unchanged.
+**`sh.dial-system-ink@1`** is a dial-only `{ "type": "system-ink", "role": "secondary" }` value in a stopper rim, trail or reading, including a conditional branch.
+**`sh.dial-caption-context@1`** is the optional formatted stopper caption and readout context. Conversion authors both; formatting does not depend on a thermostat source or change a release action.
+Studio's **Start From → Thermostat** creates a `dial-control` with `temperatureCommand` once a climate entity is selected. The legacy thermostat (`climate-control` kind `dial`, `sh.climate-dial@1`) still compiles unchanged. In its inspector, **Convert to Authored Dial** is an explicit draft edit, not an automatic migration.
 
 - **`dial-control`.** The thermostat dial's ring made a control. The ring is fixed: 270 degrees from 135 degrees (lower left, clockwise, open at the bottom); it is not authored, and a `sweep` field is `unknown_field`.
   - `range` `{ min, max, step }` (`max` above `min`, `step` at least 0.01, at most 2,000 steps: refused as `limit_exceeded` at `step` when `(max - min) / step > 2000 + 1e-9`, so an exact 2,000 passes even where floating point gives 2000.0000000000002, and 100.02 by 0.05, which is 2,000.4, is refused). Values live on the grid `min + k * step` up to the last one at or below `max`. `size` is `page`, `modal` or `compact` (the shipped 316, 300 and 250 points).
   - `stoppers` 1 or 2, each `{ id, value, label, spokenValue?, ink, trail?, trailInk?, limit?, action? }`. `value` is a number operand; missing or unreadable, the stopper is not drawn (with none drawn the dial is unavailable). `label` is the VoiceOver name,
-    `spokenValue` the spoken value with an optional `{value}` token (any other token is `invalid_reference`, an unclosed brace `invalid_value`). `ink` and `trailInk` take a fixed ink or one chosen by rule (`sh.rules@1`); a `trailInk` needs a `trail` of `from-start` or `to-end`.
+    `spokenValue` the spoken value with an optional `{value}` token (any other token is `invalid_reference`, an unclosed brace `invalid_value`). `ink` and `trailInk` take a fixed ink, the dial's secondary system role, or one chosen by rule (`sh.rules@1`); a `trailInk` needs a `trail` of `from-start` or `to-end`. The system role is not available to bands or any other ink grammar.
     `limit` is `{ min?, max? }`, each a number operand, at least one stated; literal ones must be in order. Ids are unique within the node and not `reading`.
   - `between` `{ rule: "free" | "stop", gap? }`: required with two stoppers, refused with one. `free`: two independent values. `stop`: the first stopper is the lower and the two stay `gap` apart (`gap` absent is 0, the thermostat's rule); `gap` is a number operand, only under `stop`, and a literal one is 0 or more and under `max - min`.
     A push rule is not part of `@1`.
-  - **One call, or one per stopper.** The dial's own `action` sends on release, whichever stopper moved, and reads each stopper as `{ "type": "control", "stopper": "low" }`; every `control` in it must carry a `stopper` of this node (a bare one is `invalid_combination`, an unknown id `invalid_reference` at `.../stopper`).
+  - **One call, or one per stopper.** A dial without `temperatureCommand` can send its own `action` on release, whichever stopper moved. It reads each stopper as `{ "type": "control", "stopper": "low" }`; every `control` in it must carry a `stopper` of this node (a bare one is `invalid_combination`, an unknown id `invalid_reference` at `.../stopper`).
     Or every stopper has its own `action`, sent when that stopper moved, where a bare `control` is its value and a `stopper` is `invalid_combination`. Exactly one form: both is `invalid_combination` at the stopper's `action`, a stopper without one `missing_required`, none at all `missing_required` at `/action`.
     A call that never reads `control` is `invalid_combination`. `control` with a `stopper` anywhere else is `invalid_combination`. An evaluator reads it from `Environment.controlValues[stopper]`; a bare `control` still reads `controlValue`, and a named one never falls back to it.
+  - **Typed temperature command.** `temperatureCommand: { sourceId }` names a `climate@1` source backed by a climate entity. The first stopper reads its `dialSetpoint`; an optional second reads its `dialHigh` and must use `between.rule: "stop"`. Both are direct numeric reads from that same source. The centre unit is `°F` or `°C`; neither the dial nor a stopper can have a raw action. A valid live range takes precedence over a single setpoint. The same source supplies `dialReading`, `dialAction`, `dialThermal` (`heat`, `cool`, or `idle`), `dialDimmed`, and `dialRange`. The inspector locks the command-owned bindings; Studio preview shows the face without simulating temperature writes. The thermostat-to-authored-dial converter keeps the range's heat rim/trail and cool rim/trail fixed; its current-reading marker follows the global `dialThermal`. A single target has no visible trail, and both its rim and marker follow that global action. Only their neutral `otherwise` branches use the system secondary role, resolved by the app at 0.72 normally and 0.92 under Increase Contrast.
+  - **Typed Bed target projection (`sh.dial-bed-side-target@1`, pending).** The node keeps the ordinary `id`, `title`, `layout`, `visibleWhen` and `whenUnknown`, and has exactly
+    `binding: { projection: "bed-side-target@1", sourceId }`, `props: { size, stoppers: [{ id: "target", label }], scope, unavailableText, failureText }`
+    and `a11y: { label }`. `size` is the existing `page`/`modal`/`compact`; each of the two labels is an existing literal `TextValue` with nonblank
+    copy of at most 240 characters. `scope` is exactly the Bed scope record: `title`, `message`, `tonightLabel`, `allNightsLabel`, `cancelLabel` and optional
+    `messageFormat: "bed-scope"`. The message format requires `sh.bed-scope-context@1` and supplies `{bed}`, `{phase}` and `{target}`; without it the message
+    remains literal. Unavailable and failure copy use the same nonblank 240-character rule, and `failureText` follows the dial's `{value}` token rule.
+    The strict projection has no `range`, value, inks, center, `action`, `enabledWhen`, mixed temperature command or `a11y.value`; surplus fields are
+    `unknown_field` at that exact field. `sourceId` resolves only a `bedroom-provider@1` with `kind: "bed-side"`: a missing source is
+    `invalid_reference`, and every other source is `binding_type`, both at `/binding/sourceId`. The provider supplies range, current target,
+    presentation and release policy through the ordinary `sh.bedroom-sources@1` and `sh.bindings@1` capabilities. A projection declares
+    `sh.dial-bed-side-target@1` and never `sh.bed-target@1`.
+    Studio offers **Bed** explicitly in the Dial Inspector's Start From picker, then a typed Bed source picker; conversion retains the ordinary node
+    fields and opens editable scope, stopper, state and spoken copy without raw JSON. It never promotes a legacy publication or rewrites Wake.
+    The preview reuses the same drag, keyboard, unavailable and read-only face and the old Bed scope sheet. It can open a schedule scope in synthetic
+    use mode, including a source named Solo Trip when its provider is eligible, but release is local preview state and never dispatches a service.
+    A late source/phase change clears only that dial's scope request.
   - `reading?` `{ value, ink }` (the marker), `bands?` up to four `{ from, to, ink }` inside the range, `ticks?` `{ every }` (dots from `min`; at most 60: `limit_exceeded` at `every`), `center` `{ top?, value: { shows, fractionDigits 0..2, unit }, caption? }` (`shows` is `reading`, which needs a `reading`,
-    or a stopper's id; `caption` is `stoppers` or text), `dimmedWhen?`, `enabledWhen?`, `unavailableText`, `failureText` (may hold `{value}`), `mirrors?` (absent: the ring does not flip, as the thermostat does not), and `a11y` `{ label, value? }` for the readout, which is one element, each drawn stopper being its own adjustable element.
+    or a stopper's id; `caption` is `stoppers`, text or a formatted stopper caption), `dimmedWhen?`, `enabledWhen?`, `unavailableText`, `failureText` (may hold `{value}`), `mirrors?` (absent: the ring does not flip, as the thermostat does not), and `a11y` `{ label, value? }` for the readout, which is one element, each drawn stopper being its own adjustable element.
+  - **Formatted caption:** `{ type: "stopper-values", icon?, context? }`. One displayed stopper keeps `fractionDigits` and appends `unit`; two use ` · ` in authored order without a unit. Digits follow the client locale. An optional `icon` uses the usual SF Symbol slot and is not announced. With `context: { current, unknownCurrent, setpoints }`, the large numeral drops trailing zeros, the accessible label joins `a11y.label`, the top line and `current` (or the literal `unknownCurrent`), and the accessibility value uses `setpoints` when a caption exists. Both templates require exactly one `{value}`: the compact numeral and unit for `current`, the displayed caption for `setpoints`. Do not also set `a11y.value`. Omitted, plain `stoppers` and text captions retain their existing behavior.
   - **Rules of movement are `dial-control-math.ts`**, pinned by the evaluation corpus (`dialctl-*`): a move is held inside the stopper's bounds and the ring, then snapped to the nearest grid value (a half goes up); a bound that falls between grid values gives the grid value inside it; **always away, never forced** (values closer than the gap, or past a limit,
     are drawn as reported, nothing is sent, and a stopper may stay or move toward the allowed side, never further in); **a gap or a limit that cannot be read makes the whole dial read-only**; a **stop mark** shows at a bound only for a gap above 0 or a limit short of the ring's end; a tap moves the nearest stopper (a tie goes to the first, stacked stoppers and a tap above move the second); adjust moves one step.
 - **`dial.textAt`** `{ share?, offset? }`. The centre of the block of `center` lines stands `share` of the dial's height down (absent: the ring's `centerY`), then `offset` points (absent: 0; plain points, not scaled by the text size). It states at least one (`invalid_value` otherwise) and needs `center` lines (`invalid_combination`). A dial that states neither
   draws as before. The barometer's place is `{ share: 0.5, offset: 4 }` (`.agents/decisions/2026-11-17-barometer-centre-text.md` in the native repository). `layoutDial` answers it as `textCenterY`; the preview positions the text there.
-- **Corpus.** `scripts/dialctl-corpus.ts` writes the `dialctl-` and `dial-text-place-` cases (and their `pending-` twins) and their evaluation cases through the same generator; the family is `dialctl` so `dial-` does not claim its files. Evaluation subject `dialctl` (ops `state`, `bounds`, `move`, `adjust`, `nearest`, `snap`, `ticks`, `tick-count`, `angle`) is answered by `tests/dial-corpus.ts`, and operand cases may set `env.controlValue` and `env.controlValues`.
+- **Corpus.** `scripts/dialctl-corpus.ts` writes the `dialctl-` and `dial-text-place-` cases (and their `pending-` twins) and their evaluation cases through the same generator; the family is `dialctl` so `dial-` does not claim its files. `pending-dialctl-bed-side-target` is the accepted Studio shape for the pending provider projection; the focused `dialctl-bed-side-target-*` rejects pin surplus fields and exact source diagnostics, with each generated envelope under `contract/corpus/reject/`. Evaluation subject `dialctl` (ops `state`, `bounds`, `move`, `adjust`, `nearest`, `snap`, `ticks`, `tick-count`, `angle`) is answered by `tests/dial-corpus.ts`, and operand cases may set `env.controlValue` and `env.controlValues`.
 
 ### Counting many entities (`sh.count@1`, lane SC1)
 

@@ -74,6 +74,17 @@ describe('reading any model', () => {
     expect(compile([text({}, read('lights', ['total'], 'number') as J)]).issues.map(issue => issue.code)).toEqual(['binding_type']);
     expect(compile([text({}, read('lights', ['stateText']))]).capabilities).not.toContain('sh.home-status-counts@1');
   });
+  it('gates current weather in ordinary text and conditions without exposing raw attributes or forecasts', () => {
+    const weather = { id: 'weather', kind: 'model', model: 'home-weather@1',
+      inputs: { weatherEntityId: lit('weather.demo_forecast'), units: 'source@1' } };
+    const current = compile([text({ visibleWhen: cmp('above', read('weather', ['temperature'], 'number'), lit(0)) },
+      read('weather', ['degreeText']))], [weather]);
+    expect(current.issues).toEqual([]);
+    expect(current.capabilities).toContain('sh.weather-current-reads@1');
+    expect(compile([text({})], [weather]).capabilities).not.toContain('sh.weather-current-reads@1');
+    expect(codes(compile([text({}, read('weather', ['forecast']))], [weather]))).toEqual(['invalid_reference ~/props/value/from/path']);
+    expect(codes(compile([text({}, read('weather', ['temperature']))], [weather]))).toEqual(['binding_type ~/props/value/as']);
+  });
   it('refuses a field the model lacks and a model that is not read by name', () => {
     expect(codes(compile([text({ visibleWhen: cmp('eq', read('lights', ['nothing']), lit('a')) })]))).toEqual(['invalid_reference ~/visibleWhen/left/from/path']);
     const unreadable: J = { id: 'rooms', kind: 'model', model: 'room-navigation@1', inputs: {} };

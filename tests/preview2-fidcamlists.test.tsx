@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import { fakePicture } from '../src/preview2/fixtures/fake-picture';
@@ -7,7 +7,9 @@ import { FIDCAMLISTS_VIEWER, fidcamlistsStory } from '../src/preview2/fixtures/f
 import { CAMERA_POLL_MS, cameraFace, pictureType } from '../src/preview2/nodes/camera-picture';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
-import type { CompositionDocument } from '../src/shared/composition/schema';
+import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
+import { mapChildren } from '../src/shared/composition/components';
+import { authoredCameraTile } from '../src/shared/composition/camera-tile-edit';
 
 const base = homeDomains.document as unknown as CompositionDocument;
 const story = fidcamlistsStory(base);
@@ -45,6 +47,19 @@ describe('the camera tile draws the camera, not a poster with a hint (item 8)', 
     expect(hint.hidden).toBe(true);
     expect(hint.textContent).toBe('Opens the camera');
     expect(screen.queryByText('Opens the camera', { ignore: '[hidden]' })).toBeNull();
+  });
+  it('draws the same still and opens the same viewer from a Camera Preview State Tile', async () => {
+    const convert = (node: CompositionNode): CompositionNode => node.type === 'camera-tile' ? authoredCameraTile(node) : mapChildren(node, convert);
+    const draft = { ...story.document, pages: story.document.pages.map(page => ({ ...page, components: page.components.map(convert) })) };
+    const picture = vi.fn(fakePicture), route = vi.fn();
+    const { container } = mount({ kind: 'page', id: 'page-home' }, { mapPicture: picture, onSurfaceChange: route }, draft);
+    const tile = frame(container, 'hc-camera-0-tile');
+    const button = within(tile).getByRole('button', { name: 'Demo Camera camera' });
+    expect(button.getAttribute('aria-describedby')).toBe('hc-camera-0-tile-hint');
+    await waitFor(() => expect(tile.querySelector('img.sh-cam-still')).not.toBeNull());
+    expect(picture).toHaveBeenCalledWith('camera.demo_entity_119', expect.anything());
+    fireEvent.click(button);
+    expect(route).toHaveBeenCalledWith({ kind: 'modal', id: 'hc-camera-0-modal' });
   });
   it('draws the camera mark and the name, with no Snapshot mark, while there is no picture', () => {
     const { container } = mount({ kind: 'page', id: 'page-home' });

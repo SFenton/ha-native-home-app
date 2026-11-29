@@ -436,7 +436,9 @@ describe('Publish', () => {
     const { f, publish } = await home(options);
     const response = await publish((await f.draft()).revision);
     expect(response.status).toBe(502);
-    expect((await response.json()).error).toContain(text);
+    const body = await response.json();
+    expect(body.error).toContain(text);
+    expect(body.liveWrite).toBeUndefined();
     expect((await (await f.request('/native/api/ha/publication')).json()).error).toContain(text);
   });
 
@@ -445,10 +447,28 @@ describe('Publish', () => {
     const draft = await f.draft();
     expect((await f.request('/native/api/ha/publish', 'POST', { expectedRevision: draft.revision })).status).toBe(503);
     expect((await f.request('/native/api/ha/publication')).status).toBe(503);
-    expect((await f.request('/native/api/ha/rollback', 'POST', { revision: 1 })).status).toBe(503);
+    const rollback = await f.request('/native/api/ha/rollback', 'POST', { revision: 1 });
+    expect(rollback.status).toBe(503);
+    expect(await rollback.json()).toMatchObject({ liveWrite: 'not_written' });
     const { f: live, publish } = await home();
     expect((await publish((await live.draft()).revision + 5)).status).toBe(409);
     expect((await live.request('/native/api/ha/publish', 'POST', {})).status).toBe(400);
+  });
+
+  it.each([
+    ['publish', '/native/api/ha/publish'],
+    ['rollback', '/native/api/ha/rollback'],
+  ] as const)('reports a failed %s preflight read as not written', async (kind, endpoint) => {
+    const { fake, f } = await home({ unknownCommand: true });
+    const draft = await f.draft();
+    const response = await f.request(endpoint, 'POST', {
+      ...(kind === 'publish' ? { expectedRevision: draft.revision } : { revision: 1 }),
+      expectedLive: { revision: 1, envelopeSha256: 'a'.repeat(64) },
+    });
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ liveWrite: 'not_written' });
+    expect(fake.messages.filter(message => String(message.type).endsWith('/get'))).toHaveLength(1);
+    expect(fake.messages.filter(message => /\/(?:publish|rollback)$/.test(String(message.type)))).toEqual([]);
   });
 
   it('answers the style editor reads: unconfigured is 503, a malformed query 400, and no sign-in 401', async () => {

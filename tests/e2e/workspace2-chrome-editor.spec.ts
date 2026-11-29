@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import type { CompositionDocument } from '../../src/shared/composition/schema';
 import { isPhone, openPagesList, openWorkspace, seed } from './workspace2-helpers';
 
 /**
@@ -119,6 +120,28 @@ test('Hide on this page: Custom leaves only the Tabs switch, and a sheet has no 
   await expect(sheet.getByRole('heading', { name: 'Lights', exact: true })).toBeVisible();
   await expect(sheet.getByText('Hide on this page')).toHaveCount(0);
   await shoot(page, 'hide-sheet-no-group');
+});
+
+test('Sheet settings saves grouped reveal and restores it after reload', async ({ page, request }) => {
+  const reveal = async () => {
+    const sheets = await openPagesList(page, 'Sheets');
+    await sheets.getByRole('button', { name: 'More for Lights' }).first().click();
+    await page.getByRole('menuitem', { name: 'Sheet Settings' }).click();
+    return page.getByLabel('Properties').getByRole('switch', { name: 'Fade in content together' });
+  };
+  await openWorkspace(page);
+  const toggle = await reveal();
+  await expect(toggle).not.toBeChecked();
+  await page.getByLabel('Properties').getByRole('button', { name: 'Full', exact: true }).click();
+  await toggle.check();
+  await expect.poll(async () => {
+    const response = await request.get('/native/api/draft');
+    expect(response.ok()).toBeTruthy();
+    const { document }: { document: CompositionDocument } = await response.json();
+    return document.modals.find(sheet => sheet.id === 'hc-overview-lights')?.presentation.reveal;
+  }).toBe('grouped');
+  await openWorkspace(page);
+  await expect(await reveal()).toBeChecked();
 });
 
 test('In a wide window: Opens with Automatic, Full width and Beside, and the footer of the choice', async ({ page }) => {

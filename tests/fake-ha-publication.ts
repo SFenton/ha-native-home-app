@@ -10,6 +10,8 @@ export interface FakeHaOptions {
   token: string;
   /** Answers `publish` with this `invalid_format` reason. */
   publishReason?: string;
+  /** Holds an accepted publish before it updates the live revision. */
+  beforePublish?: () => Promise<void>;
   /** Answers rollback of any revision as unknown. */
   rejectRollback?: boolean;
   /** Answers every command as `unknown_command`. */
@@ -135,12 +137,15 @@ export async function fakeHomeAssistant(options: FakeHaOptions) {
         if (options.publishReason) { fail(id, 'invalid_format', options.publishReason); return; }
         const envelope = message.envelope as { capabilities: string[]; document: { assets: { sha256: string }[] } };
         if (envelope.document.assets.some(asset => !assets.has(asset.sha256))) { fail(id, 'invalid_format', 'missing_asset'); return; }
-        const canonical = JSON.stringify(envelope);
-        const entry = promote({
-          publishedAt: '2026-11-14T12:00:00+00:00', publishedBy: 'supervisor-user', capabilities: envelope.capabilities,
-          envelopeSha256: createHash('sha256').update(canonical).digest('hex'), envelope: envelope as unknown as Record<string, unknown>,
-        });
-        send({ id, type: 'result', success: true, result: { epoch: state.epoch, revision: entry.revision, envelopeSha256: entry.envelopeSha256 } });
+        const publish = () => {
+          const entry = promote({
+            publishedAt: '2026-11-14T12:00:00+00:00', publishedBy: 'supervisor-user', capabilities: envelope.capabilities,
+            envelopeSha256: createHash('sha256').update(JSON.stringify(envelope)).digest('hex'), envelope: envelope as unknown as Record<string, unknown>,
+          });
+          send({ id, type: 'result', success: true, result: { epoch: state.epoch, revision: entry.revision, envelopeSha256: entry.envelopeSha256 } });
+        };
+        if (options.beforePublish) void options.beforePublish().then(publish);
+        else publish();
       } else if (name === 'rollback') {
         const target = state.history.find(entry => entry.revision === message.revision);
         if (!target || options.rejectRollback) { fail(id, 'not_found', 'unknown_revision'); return; }

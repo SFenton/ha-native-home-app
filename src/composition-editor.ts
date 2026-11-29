@@ -252,6 +252,7 @@ export type ChildSlot = { path: EditorPath; parent: string; nodes: CompositionNo
  * sections, paged rows, pinned actions and each local tab), with the path of each list relative to the node.
  */
 export function childSlots(node: CompositionNode): ChildSlot[] {
+  if (node.type === 'tile-grid' && node.binding) return [];
   switch (node.type) {
     case 'tile-grid': case 'section': case 'status-rail': case 'room-section': case 'paged-row': case 'overlay': case 'stack': case 'repeat':
       return [{ path: ['children'], parent: node.id, nodes: node.children }];
@@ -283,6 +284,7 @@ export function moveCompositionNode(document: CompositionDocument, id: string, p
   const locations = componentLocations(document), entry = locations.find(item => item.node.id === id) ?? componentLocations(document, true).find(item => item.node.id === id);
   if (!entry) throw new Error('Select a component to move');
   const target = parent.kind !== 'surface' ? locations.find(item => item.node.id === parent.id) : undefined;
+  if (target?.node.type === 'tile-grid' && target.node.binding) throw new Error('This grid takes its tiles from a navigation collection');
   if (target && target.path.slice(0, entry.path.length).join('/') === entry.path.join('/'))
     throw new Error('A component cannot be moved into itself or its descendants');
   const next = structuredClone(document);

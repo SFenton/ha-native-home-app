@@ -25,7 +25,10 @@ const stopper = (page: Page, id: string) => page.getByTestId(`stopper-${id}`);
 const value = async (page: Page, id: string) => Number(await stopper(page, id).getAttribute('aria-valuenow'));
 /** The point on the 316 pt ring (as drawn, scaled) where a value of the 20 to 80 range stands. */
 async function onRing(page: Page, at: number) {
-  const box = (await dialBox(page).boundingBox())!;
+  const ring = dialBox(page);
+  await expect(ring).toBeVisible();
+  const box = await ring.boundingBox();
+  if (!box) throw new Error('The dial ring lost its layout before the drag.');
   const angle = (135 + 270 * ((at - 20) / 60)) * Math.PI / 180, radius = (145 / 320) * box.width;
   return { x: box.x + box.width / 2 + radius * Math.cos(angle), y: box.y + box.height / 2 + radius * Math.sin(angle) };
 }

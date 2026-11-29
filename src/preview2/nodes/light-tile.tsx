@@ -45,7 +45,8 @@ export function BrightnessTile({ title, entity, open, swipe, words, badge }: { t
     return <div className="sh-dv-lighttile" data-off={off ? '' : undefined} data-state={dead ? 'unavailable' : undefined} style={{ '--band': color, '--level': swipe?.swipe.band === false ? '0%' : `${percent}%` } as CSSProperties}>
       <span className="sh-dv-lighttile-band" aria-hidden="true"/><span className="sh-dv-lighttile-glyph"><Glyph symbol={{ name: 'lightbulb.fill' }} size={20}/></span>
       <span className="sh-row-copy"><strong>{title}</strong><span>{line}</span></span>
-      <UseButton className="sh-dv-disc" label={`Power ${title}`} onPress={() => send(entity?.entityId, 'toggle')}><Power size={18}/></UseButton>
+      <UseButton className="sh-dv-disc" label={`${off ? 'Turn On' : 'Turn Off'} ${title}`} disabled={dead}
+        onPress={() => send(entity?.entityId, off ? 'turn_on' : 'turn_off')}><Power size={18}/></UseButton>
       {open ? <UseButton className="sh-dv-chev" label={`Open ${title}`} onPress={() => run(open)}><ChevronRight size={16}/></UseButton> : null}
       <Badge badge={badge}/>
     </div>;

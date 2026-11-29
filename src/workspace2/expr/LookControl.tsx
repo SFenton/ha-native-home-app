@@ -16,6 +16,9 @@ export const pairName = (pair: SolidPair) => `${colorName(hexOf(pair.light))} in
 export type LookKind = 'icon' | 'glyph' | 'fill' | 'tone';
 /** Whether a look is a color. */
 export const isColorLook = (look: LookKind) => look === 'glyph' || look === 'fill';
+const isSystemSecondary = (value: Json | undefined): boolean =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+  && value.type === 'system-ink' && value.role === 'secondary';
 
 /**
  * The fixed control of a look: the color row or the icon row, as the Studio draws them elsewhere (spec: "Used as the Fixed controls inside
@@ -26,6 +29,15 @@ export default function LookControl({ look, value, onChange, label, path }: { lo
   if (look === 'icon') {
     const symbol = (value ?? { type: 'sf-symbol', name: 'questionmark.circle' }) as { name: string };
     return <IconField label={label} symbol={symbol.name} path={path} onPick={name => onChange({ ...symbol, name } as Json)}/>;
+  }
+  if (isSystemSecondary(value)) {
+    return <div className="w2-picker-row" data-field-path={path}>
+      <span className="w2-row-label">{label}</span>
+      <span className="w2-summary">System Secondary</span>
+      <p className="w2-caption">Appearance and Increase Contrast</p>
+      <button type="button" className="w2-remove" aria-label={`Use a Custom Color for ${label}`}
+        onClick={() => onChange({ type: 'solid-rgb', red: 0, green: 0, blue: 0 })}>Use a Custom Color</button>
+    </div>;
   }
   return <ColorPairField label={label} path={path} value={(value ?? { type: 'standard' }) as unknown as ColorPairValue} allowStandard={look === 'fill'} allowPair
     onChange={(next, live) => onChange(next as unknown as Json, live)}/>;
@@ -38,6 +50,7 @@ export function LookSummary({ look, value }: { look: LookKind; value: Json | und
     const name = (value as { name?: string } | undefined)?.name ?? '';
     return <span className="w2-expr-looksum"><span className="w2-picker-glyph"><GlyphByName name={name} size={16}/></span>{iconName(name) ?? name}</span>;
   }
+  if (isSystemSecondary(value)) return <span className="w2-expr-looksum"><span className="w2-expr-swatch" style={{ background: 'var(--ink-2)' }} aria-hidden/>System Secondary</span>;
   const fill = value as unknown as ColorPairValue | undefined;
   if (!fill || fill.type === 'standard') return <span className="w2-expr-looksum"><span className="w2-expr-swatch" data-standard aria-hidden/>Standard</span>;
   if (fill.type === 'solid-appearance') return <span className="w2-expr-looksum"><span className="w2-expr-swatch" style={{ background: pairBackground(fill) }} data-pair aria-hidden/>{pairName(fill)}</span>;
@@ -48,6 +61,7 @@ export function LookSummary({ look, value }: { look: LookKind; value: Json | und
 export function lookName(look: LookKind, value: Json | undefined): string {
   if (look === 'tone') return toneName(value);
   if (look === 'icon') { const name = (value as { name?: string } | undefined)?.name ?? ''; return iconName(name) ?? name; }
+  if (isSystemSecondary(value)) return 'System Secondary';
   const fill = value as unknown as ColorPairValue | undefined;
   return !fill || fill.type === 'standard' ? 'Standard' : fill.type === 'solid-appearance' ? pairName(fill) : colorName(hexOf(fill));
 }
@@ -56,6 +70,7 @@ export function lookName(look: LookKind, value: Json | undefined): string {
 export function LookGlyph({ look, value }: { look: LookKind; value: Json | undefined }) {
   if (look === 'tone') return <span className="w2-expr-swatch" style={{ background: toneSwatch[value as keyof typeof toneSwatch] ?? '#8e8e93' }} aria-hidden/>;
   if (look === 'icon') return <span className="w2-picker-glyph"><GlyphByName name={(value as { name?: string } | undefined)?.name ?? ''} size={18}/></span>;
+  if (isSystemSecondary(value)) return <span className="w2-expr-swatch" style={{ background: 'var(--ink-2)' }} aria-hidden/>;
   const fill = value as unknown as ColorPairValue | undefined;
   return !fill || fill.type === 'standard' ? <span className="w2-expr-swatch" data-standard aria-hidden/>
     : <span className="w2-expr-swatch" style={{ background: fill.type === 'solid-appearance' ? pairBackground(fill) : hexOf(fill) }} data-pair={fill.type === 'solid-appearance' || undefined} aria-hidden/>;

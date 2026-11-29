@@ -28,6 +28,7 @@ function stateFor(entityId: string, index: number): string {
     case 'cover': return 'closed';
     case 'alarm_control_panel': return 'disarmed';
     case 'weather': return 'sunny';
+    case 'sun': return 'above_horizon';
     default: return 'idle';
   }
 }
@@ -37,7 +38,7 @@ function stateFor(entityId: string, index: number): string {
  * dev story page and the tests). Every `domain.object_id` string in the document gets a state.
  */
 export function demoHouse(document: CompositionDocument): House {
-  const ids = [...new Set(JSON.stringify(document).match(/"((?:light|switch|binary_sensor|sensor|climate|alarm_control_panel|lock|cover|camera|weather|person|input_boolean|fan|media_player|select)\.[a-z0-9_]+)"/g) ?? [])]
+  const ids = [...new Set(JSON.stringify(document).match(/"((?:light|switch|binary_sensor|sensor|climate|alarm_control_panel|lock|cover|camera|weather|sun|person|input_boolean|fan|media_player|select)\.[a-z0-9_]+)"/g) ?? [])]
     .map(match => match.slice(1, -1));
   const states: NativeState[] = ids.map((entityId, index) => ({ entityId, name: demoFriendlyName(entityId), state: stateFor(entityId, index), lastChanged: DEMO_LAST_CHANGED, ...(entityId.startsWith('light.') ? { brightness: 180 } : {}) }));
   return houseFrom({ states });

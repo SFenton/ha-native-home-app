@@ -1,5 +1,6 @@
 Weather
 Weather · Home
+Convert to Editable Weather Summary
 Title
 Entity
 Weather
@@ -45,11 +46,13 @@ Advanced
 [names]
 More
 Close
+Weather Summary
 Only show when: Always.
 
 [advanced]
 Weather
 Weather · Home
+Convert to Editable Weather Summary
 Title
 Entity
 Weather
@@ -96,6 +99,7 @@ ID
 [names]
 More
 Close
+Weather Summary
 Only show when: Always.
 hc-weather-summary
 Copy ID

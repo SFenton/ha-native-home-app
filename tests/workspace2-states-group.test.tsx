@@ -36,14 +36,21 @@ function mount(start: CompositionDocument, id: string) {
     }}</Project.Live>;
   }
   render(<Harness/>);
-  return { seen, binding: () => (tileOf(seen.document, id).node as StateTileNode).binding };
+  return { seen, binding: () => (tileOf(seen.document, id).node as StateTileNode).binding,
+    tile: () => tileOf(seen.document, id).node as StateTileNode };
 }
 
 /** Opens a Studio menu field by its name and returns its options. */
 async function open(name: string) {
   const trigger = screen.getByRole('combobox', { name });
   await act(async () => { fireEvent.pointerDown(trigger, { button: 0, pointerType: 'mouse' }); fireEvent.mouseDown(trigger); fireEvent.click(trigger); });
-  return screen.findAllByRole('option');
+  const menu = await waitFor(() => {
+    const active = screen.getByRole('combobox', { name });
+    const list = document.getElementById(active.getAttribute('aria-controls') ?? '');
+    if (!list) throw new Error(`The ${name} menu is not open`);
+    return list;
+  });
+  return within(menu).getAllByRole('option');
 }
 const choose = async (name: string, option: string | RegExp) => {
   const options = await open(name);
@@ -63,6 +70,55 @@ describe('pick 7: the States group of a state tile', () => {
     expect(screen.queryByText('Built-in style')).toBeNull();
     expect(screen.queryByText('Overrides')).toBeNull();
     expect(screen.getByText('Set by the style')).toBeTruthy();
+  });
+
+  it('can opt into a native Bed face while keeping the projection exact', async () => {
+    const { document, id } = withTile();
+    const source = { id: 'bed-demo', kind: 'model', model: 'bedroom-provider@1', inputs: { providerId: 'alex-bed', kind: 'bed-side' } } as const;
+    const wake = { ...source, id: 'wake-demo', inputs: { providerId: 'demo-wake', kind: 'wake-light' } } as const;
+    const view = mount({ ...document, dataSources: [...document.dataSources, source, wake] }, id);
+    await choose('Style', 'Bed · alex-bed');
+    expect(view.binding()).toEqual({ sourceId: 'bed-demo', projection: 'tile-face@1' });
+    expect(screen.queryByRole('combobox', { name: 'Style' })).toBeNull();
+    expect(screen.getByText('Native Bed face')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove Face from' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Face from' }));
+    const models = await screen.findByRole('listbox', { name: 'Models' });
+    expect(within(models).getAllByRole('option').map(option => option.getAttribute('data-choice'))).toEqual(['bed-demo']);
+    expect(screen.queryByRole('searchbox', { name: 'Search entities' })).toBeNull();
+  });
+
+  it('offers a native Wake choice, keeps its source typed and owns no Studio runtime parts', async () => {
+    const { document, id } = withTile();
+    const draft = structuredClone(document);
+    const action = { type: 'present', modalId: draft.modals[0].id, arguments: {}, ifPresented: 'reject' } as const;
+    Object.assign(tileOf(draft, id).node!, {
+      layout: { span: 1 }, visibleWhen: { type: 'viewer', isAdmin: true }, whenUnknown: 'hide', action,
+    });
+    const bed = { id: 'bed-demo', kind: 'model', model: 'bedroom-provider@1', inputs: { providerId: 'alex-bed', kind: 'bed-side' } } as const;
+    const wake = { ...bed, id: 'wake-demo', inputs: { providerId: 'demo-wake', kind: 'wake-light' } } as const;
+    const view = mount({ ...draft, dataSources: [...draft.dataSources, bed, wake] }, id);
+    const advanced = screen.getByRole('button', { name: 'Advanced' });
+    const wasOpen = advanced.getAttribute('aria-expanded') === 'true';
+    if (!wasOpen) fireEvent.click(advanced);
+    try {
+      expect(screen.queryByRole('button', { name: /add provider feedback/i })).toBeNull();
+      await choose('Style', 'Wake · demo-wake');
+      expect(screen.getByRole('textbox', { name: /unavailable text/i })).toHaveProperty('value', 'Unavailable');
+    } finally {
+      if (!wasOpen) fireEvent.click(advanced);
+    }
+    expect(view.binding()).toEqual({ sourceId: 'wake-demo', projection: 'wake-tile-face@1' });
+    expect(view.tile().props).toEqual({ providerFeedback: { label: 'Garage', unavailableText: 'Unavailable' } });
+    expect(view.tile()).toMatchObject({ layout: { span: 1 }, visibleWhen: { type: 'viewer', isAdmin: true }, whenUnknown: 'hide', action });
+    expect(screen.getByText('Native Wake face')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add Buttons' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Progress' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Swipe to Adjust' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Face from' }));
+    const models = await screen.findByRole('listbox', { name: 'Models' });
+    expect(within(models).getAllByRole('option').map(option => option.getAttribute('data-choice'))).toEqual(['wake-demo']);
+    expect(screen.queryByRole('searchbox', { name: 'Search entities' })).toBeNull();
   });
 
   it('lists only the styles of the entity’s domain, then Manage Styles…', async () => {

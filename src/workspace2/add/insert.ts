@@ -31,6 +31,7 @@ export function ownerTitle(document: CompositionDocument, owner: SelectionKey): 
 export function endOf(document: CompositionDocument, owner: SelectionKey): Destination | undefined {
   const entry = buildDocumentIndex(document).get(owner);
   if (!entry) return undefined;
+  if (entry.node?.type === 'tile-grid' && entry.node.binding) return undefined;
   const list = entry.kind === 'page' || entry.kind === 'modal' || entry.kind === 'level' ? [...entry.path, 'components'] : entry.kind === 'node' || entry.kind === 'local-tab' ? [...(entry.bodyPath ?? entry.path), 'children'] : undefined;
   const items = list ? valueAt(document, list) : undefined;
   return list && Array.isArray(items) ? { list, index: items.length, owner } : undefined;
@@ -44,9 +45,10 @@ export function after(document: CompositionDocument, key: SelectionKey): Destina
 }
 
 /** The container type and, for a grid, whether children may be wide, that a destination's owner is. */
-function containerOf(document: CompositionDocument, owner: SelectionKey): { kind: 'surface' | 'local-tab' | 'node'; type?: string; props?: Record<string, unknown>; held?: number; forOneTab?: boolean } {
+function containerOf(document: CompositionDocument, owner: SelectionKey): { kind: 'surface' | 'local-tab' | 'node'; type?: string; props?: Record<string, unknown>; held?: number; forOneTab?: boolean; navigationItems?: boolean } {
   const entry = buildDocumentIndex(document).get(owner);
-  if (entry?.kind === 'node') return { kind: 'node', type: entry.node?.type, props: (entry.node as { props?: Record<string, unknown> }).props, held: ((entry.node as { children?: unknown[] }).children ?? []).length };
+  if (entry?.kind === 'node') return { kind: 'node', type: entry.node?.type, props: (entry.node as { props?: Record<string, unknown> }).props,
+    held: ((entry.node as { children?: unknown[] }).children ?? []).length, navigationItems: entry.node?.type === 'tile-grid' && Boolean(entry.node.binding) };
   // An area: a form or a pinned action bar can go only in one for exactly one tab (`sh.tab-blocks@1`).
   return { kind: entry?.kind === 'local-tab' ? 'local-tab' : 'surface', forOneTab: entry?.kind === 'local-tab' ? !entry.shared && (entry.tabs?.length ?? 1) === 1 : undefined };
 }
@@ -62,7 +64,7 @@ export function canHold(document: CompositionDocument, owner: SelectionKey, chil
     switch (container.type) {
       case 'status-rail': return childType === 'status-chip' || childType === 'room-chip';
       case 'section': return container.props?.style !== 'module-list' || ['row', 'local-control', 'settings-link', 'settings-control', 'bound-control', 'climate-control'].includes(childType);
-      case 'tile-grid': case 'room-section': return !['account-header', 'form', 'pinned-actions', 'settings-link'].includes(childType);
+      case 'tile-grid': case 'room-section': return !container.navigationItems && !['account-header', 'form', 'pinned-actions', 'settings-link'].includes(childType);
       case 'paged-row': case 'stack': return childType !== 'form' && childType !== 'pinned-actions';
       // A repeat holds its cell and, with a placeholder, a second child; a repeat does not hold a repeat or a saved component.
       case 'repeat': return childType !== 'form' && childType !== 'pinned-actions' && childType !== 'repeat' && childType !== 'component-ref';

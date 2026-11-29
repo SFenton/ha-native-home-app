@@ -32,10 +32,6 @@ Behavior
 Only show when
 Always
 Advanced
-ID
-Spacing
-Token
-Set by the app: by.
 
 [names]
 More
@@ -43,5 +39,3 @@ Close
 Add Least columns
 Group by State, 2 Groups
 Only show when: Always.
-tc-groups-grid
-Copy ID

@@ -25,15 +25,32 @@ export const bedroomSourceSchema = object({
 });
 const base = { sourceId: identifierSchema, label: title, unavailableText: title };
 const question = object({ title, message, confirmLabel: title, cancelLabel: title });
-const scope = object({ title, message, tonightLabel: title, allNightsLabel: title, cancelLabel: title });
+export const bedScopeSchema = object({
+  title, message, tonightLabel: title, allNightsLabel: title, cancelLabel: title,
+  messageFormat: z.literal('bed-scope').optional(),
+});
+export type BedScope = z.infer<typeof bedScopeSchema>;
+/** The existing Bed copy rules, shared by legacy bedroom controls and provider-projected controls. */
+export function bedScopeProblems(scope: BedScope): { code: 'invalid_combination'; at: string }[] {
+  const problems: { code: 'invalid_combination'; at: string }[] = [];
+  if (new Set([scope.tonightLabel, scope.allNightsLabel, scope.cancelLabel]).size !== 3)
+    problems.push({ code: 'invalid_combination', at: '' });
+  if (scope.messageFormat === 'bed-scope') {
+    const tokens = ['{bed}', '{phase}', '{target}'];
+    const remaining = tokens.reduce((message, token) => message.replaceAll(token, ''), scope.message);
+    if (tokens.some(token => !scope.message.includes(token)) || /[{}]/.test(remaining))
+      problems.push({ code: 'invalid_combination', at: '/message' });
+  }
+  return problems;
+}
 const symbol = object({ type: z.literal('sf-symbol'), name: z.string().max(80).refine(value => Boolean(value.trim())),
   rendering: z.literal('canonical'), unavailable: symbolUnavailable });
 const options = <T extends readonly [string, ...string[]]>(values: T) =>
   z.array(object({ value: z.enum(values), label: title })).min(1).max(16);
 export const bedroomPropsSchema = z.discriminatedUnion('control', [
-  object({ ...base, control: z.literal('bed-target'), scope }),
+  object({ ...base, control: z.literal('bed-target'), scope: bedScopeSchema }),
   object({ ...base, control: z.literal('bed-power'), activeLabel: title, confirmation: question }),
-  object({ ...base, control: z.literal('bed-stage'), parameter: z.enum(['bedtime', 'asleep', 'dawn']), scope }),
+  object({ ...base, control: z.literal('bed-stage'), parameter: z.enum(['bedtime', 'asleep', 'dawn']), scope: bedScopeSchema }),
   object({ ...base, control: z.literal('bed-mode'), activeLabel: title, inactiveLabel: title, countdownSuffix: title, icon: symbol,
     family: z.enum(['neutral', 'lights', 'cooling', 'heating']) }),
   object({ ...base, control: z.literal('bed-reading'),

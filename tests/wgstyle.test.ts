@@ -108,6 +108,11 @@ describe('the stack arrangement', () => {
   it('skips the overflow check when the named children have no width', () => {
     expect(layoutStack({ props, children: [{ id: 'a', width: 900 }, { id: 'b', width: 0 }], width: 10, accessibilitySize: false }).collapsed).toBe(false);
   });
+  it('does not count the spacing of a group whose children are hidden', () => {
+    const grouped = { ...props, groups: [{ children: ['a'] }, { children: ['hidden'] }, { children: ['b'] }] };
+    expect(stackOverflows(grouped, children(238), 300)).toBe(false);
+    expect(stackOverflows(grouped, [...children(238), { id: 'hidden', width: 12 }], 300)).toBe(true);
+  });
 });
 
 describe('ink css', () => {

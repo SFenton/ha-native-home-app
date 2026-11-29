@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import deviceControls from '../src/preview2/fixtures/device-controls.json';
 import { deviceHouse, deviceStates } from '../src/preview2/fixtures/device-house';
@@ -83,7 +84,14 @@ describe('pull-down menus in Use', () => {
 
   it('opens the thermostat hub\'s Mode and Fan menus and picks into the simulated state', () => {
     const calls: string[] = [];
-    const { container } = mount('page-climate', { onSimulatedCall: summary => calls.push(summary) });
+    const house = deviceHouse();
+    function HubPreview() {
+      const [overlay, onOverlayChange] = useState(emptyOverlay);
+      return <Preview2 document={document} mode="use" surface={{ kind: 'page', id: 'page-climate' }}
+        onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+        house={house} overlay={overlay} onOverlayChange={onOverlayChange} onSimulatedCall={summary => calls.push(summary)}/>;
+    }
+    const { container } = render(<HubPreview/>);
     const hub = frame(container, 'cl-hub');
     fireEvent.click(within(hub).getByRole('button', { name: 'Mode' }));
     expect(screen.getByRole('menuitemradio', { name: 'Heat' }).getAttribute('aria-checked')).toBe('true');
@@ -94,7 +102,7 @@ describe('pull-down menus in Use', () => {
     const other = screen.getAllByRole('menuitemradio').find(item => item.getAttribute('aria-checked') === 'false')!;
     fireEvent.click(other);
     expect(hub.textContent).toContain(other.textContent!);
-    expect(calls.length, 'each pick is a simulated call, never a service').toBeGreaterThan(0);
+    expect(calls, 'each pick is a simulated call, never a service').toHaveLength(2);
   });
 
   it('opens the lighting mode row to the modes and picks one', () => {

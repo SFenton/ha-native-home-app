@@ -17,10 +17,11 @@ Action tile
 Navigation tile
 State tile
 Content
-11
+12
 Row
 Text
 Readout
+Video
 Map
 Symbol
 Shape

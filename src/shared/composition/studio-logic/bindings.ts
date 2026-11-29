@@ -18,6 +18,7 @@ export const tileSourceFields: Readonly<Partial<Record<CompositionNode['type'], 
   'light-group-tile': ['/props/sourceId'],
   'camera-tile': ['/props/sourceId'],
   'room-overview-tile': ['/props/sourceId', '/props/powerSourceId'],
+  'state-tile': ['/binding/sourceId', '/props/overviewFace/powerSourceId'],
   'climate-control': ['/props/sourceId'],
   'bedroom-control': ['/props/sourceId'],
 };

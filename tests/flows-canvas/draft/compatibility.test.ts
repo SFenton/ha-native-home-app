@@ -1,9 +1,16 @@
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { compileCompositionDocument } from '../../../src/shared/composition/compiler';
 import { decodeCompositionPublication } from '../../../server/composition';
 import { CompositionValidationError } from '../../../src/shared/composition/json';
+import {
+  activeCompatibilityAdditions,
+  compatibilityHash,
+  compatibilityHashes,
+  frozenCompatibilityCases,
+  migratedCompatibilityCases,
+  reviewedCompatibilityHashes,
+} from './compatibility-corpus';
 
 const files = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap(entry =>
   entry.isDirectory() ? files(`${directory}/${entry.name}`) : entry.name.endsWith('.json') ? [`${directory}/${entry.name}`] : []);
@@ -15,7 +22,7 @@ function result(operation: () => unknown) {
   }
 }
 
-it('keeps acceptance, diagnostics, manifests and output bytes identical to main 2fd1e9c for every existing corpus document/publication fixture', () => {
+it('keeps the active corpus identity and every untouched legacy case fixed to the pre-promotion baseline', () => {
   const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).sort();
   const cases = paths.flatMap(file => {
     const bytes = readFileSync(file);
@@ -31,6 +38,35 @@ it('keeps acceptance, diagnostics, manifests and output bytes identical to main 
       decode: result(() => decodeCompositionPublication(bytes)),
     }];
   });
-  expect(cases).toHaveLength(1812);
-  expect(createHash('sha256').update(JSON.stringify(cases)).digest('hex')).toBe('31535efe3384d35693ff4bf0e5bd8ea6459a446224fa4a967a902b7f22ea5181');
+  expect(cases).toHaveLength(compatibilityHashes.activeCount);
+  expect(cases.filter(item => activeCompatibilityAdditions.includes(item.file)).map(item => item.file).sort()).toEqual(activeCompatibilityAdditions);
+  expect(migratedCompatibilityCases.every(item => !cases.some(test => test.file === item.before)
+    && cases.some(test => test.file === item.after))).toBe(true);
+  const frozen = frozenCompatibilityCases(cases);
+  expect(frozen).toHaveLength(compatibilityHashes.frozenCount);
+  expect(compatibilityHash(frozen.map(item => item.file))).toBe(compatibilityHashes.frozenIdentity);
+  expect(compatibilityHash(frozen)).toBe(compatibilityHashes.frozenResult);
+}, 30_000);
+
+it('pins the reviewed legacy migrations and manifest updates case by case', () => {
+  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).sort();
+  const cases = paths.flatMap(file => {
+    const bytes = readFileSync(file);
+    let envelope;
+    try { envelope = JSON.parse(bytes.toString('utf8')); }
+    catch { return [{ file, decode: result(() => decodeCompositionPublication(bytes)) }]; }
+    if (!file.startsWith('contract/') && envelope?.document?.schemaVersion !== '2.0') return [];
+    return [{
+      file,
+      compile: result(() => compileCompositionDocument(envelope.document, {
+        tileInkDefault: Array.isArray(envelope.capabilities) && envelope.capabilities.includes('sh.tile-ink-default@1'),
+      })),
+      decode: result(() => decodeCompositionPublication(bytes)),
+    }];
+  });
+  for (const [file, hash] of Object.entries(reviewedCompatibilityHashes)) {
+    const test = cases.find(item => item.file === file);
+    expect(test, file).toBeDefined();
+    expect(compatibilityHash(test), file).toBe(hash);
+  }
 }, 30_000);

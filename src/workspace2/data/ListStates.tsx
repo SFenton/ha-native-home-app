@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import type { Json } from '../../shared/types';
+import type { CompositionDocument } from '../../shared/composition/schema';
 import { SelectMenu } from '../SelectMenu';
 import { TextInput, Switch } from '../editors/controls';
 import { PickerRow } from '../pickers/PickerField';
@@ -10,6 +11,7 @@ import { useStatePreview } from '../styles/words';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import { useDataActions } from './dataActions';
 import { flowById, flowSources, newFlow, requestKind, updateFlow } from './flow';
+import { HUMIDIFIER_ACTIVITIES_PROJECTION } from '../../shared/composition/humidifier-activities';
 
 /** The seven states a list draws (studio-pipes D7), and what the simulator is asked to show. `rows` is the list as it is when it has data. */
 export const listStates = [
@@ -23,12 +25,27 @@ export const stateOfText: Record<string, ListState> = { loadingText: 'loading', 
 /** The node types that are a list: `row-collection` (the List) and `collection`, which keeps working and draws with the same inspector. */
 export const isList = (type: string | undefined): boolean => type === 'row-collection' || type === 'collection';
 
-interface ListNode { id: string; title: string; type: string; props: { providerId?: string; refreshable?: boolean; emptyMessage?: Record<string, Json>; pullToRefresh?: boolean } }
+interface ListNode {
+  id: string; title: string; type: string;
+  props: { providerId?: string; projection?: string; rowAction?: Record<string, Json>; refreshable?: boolean; emptyMessage?: Record<string, Json>; pullToRefresh?: boolean };
+}
 const nodeAt = (document: Parameters<typeof valueAt>[0], path: EditorPath) => valueAt(document, path) as ListNode | undefined;
 
 /** The lists the app builds in: sources of a list model, named by the app. */
 const builtInModels = ['todo-collection', 'inventory-list', 'inventory-summary'] as const;
 const modelWords: Record<string, string> = { 'todo-collection': 'To-do Lists', 'inventory-list': 'Inventory', 'inventory-summary': 'Inventory Summary' };
+
+/** One atomic Rows from choice. A typed projection owns row action and refresh behaviour; an ordinary provider clears only the projection. */
+export function withListProvider(document: CompositionDocument, path: EditorPath, providerId: string, projection?: typeof HUMIDIFIER_ACTIVITIES_PROJECTION) {
+  const node = nodeAt(document, path);
+  if (!node) throw new Error('The selected List no longer exists');
+  const { projection: _projection, ...ordinary } = node.props;
+  void _projection;
+  if (!projection) return replaceAt(document, [...path, 'props'], { ...ordinary, providerId });
+  const { rowAction: _rowAction, refreshable: _refreshable, ...owned } = ordinary;
+  void _rowAction; void _refreshable;
+  return replaceAt(document, [...path, 'props'], { ...owned, providerId, projection });
+}
 
 /**
  * "Rows from": a Data Flow that gives rows, or a list the app builds in ("Built Into the App"). "New Data Flow…" makes one and points the list at it; "Edit Data Flow"
@@ -43,16 +60,25 @@ export function RowsFromRow({ path, label }: { path: EditorPath; label: string }
   const id = node.props.providerId ?? '';
   const flows = flowSources(document).filter(source => source.inputs.output.kind === 'rows');
   const builtIn = document.dataSources.filter(source => source.kind === 'model' && (builtInModels as readonly string[]).includes(source.model.replace(/@\d+$/, '')));
+  const humidifiers = node.type === 'row-collection'
+    ? document.dataSources.filter(source => source.kind === 'model' && source.model === 'humidifier@1')
+    : [];
   const flow = flowById(document, id);
-  const set = (value: string) => onChange(replaceAt(document, [...path, 'props', 'providerId'], value));
-  const current = flow ? flow.inputs.title : builtIn.find(source => source.id === id) && builtIn.find(source => source.id === id)!.kind === 'model' ? modelWords[(builtIn.find(source => source.id === id) as { model: string }).model.replace(/@\d+$/, '')] ?? id : id || undefined;
-  const second = flow ? `Data Flow · ${flow.inputs.output.kind === 'rows' ? `${flow.inputs.output.max} rows at most` : ''}`.replace(/ · $/, '') : builtIn.find(source => source.id === id) ? 'Built Into the App' : undefined;
+  const projected = node.props.projection === HUMIDIFIER_ACTIVITIES_PROJECTION ? humidifiers.find(source => source.id === id) : undefined;
+  const set = (value: string, projection?: typeof HUMIDIFIER_ACTIVITIES_PROJECTION) => onChange(withListProvider(document, path, value, projection));
+  const current = projected ? 'Humidifier Activities'
+    : flow ? flow.inputs.title
+      : builtIn.find(source => source.id === id) && builtIn.find(source => source.id === id)!.kind === 'model' ? modelWords[(builtIn.find(source => source.id === id) as { model: string }).model.replace(/@\d+$/, '')] ?? id : id || undefined;
+  const second = projected ? projected.inputs.title
+    : flow ? `Data Flow · ${flow.inputs.output.kind === 'rows' ? `${flow.inputs.output.max} rows at most` : ''}`.replace(/ · $/, '')
+      : builtIn.find(source => source.id === id) ? 'Built Into the App' : undefined;
   return <>
     <PickerRow label={label} title={label} path="props/providerId" stacked primary={current ?? <span className="w2-placeholder">Choose</span>} secondary={second}>
       {close => <div className="w2-picker-page">
         {flows.length > 0 && <section aria-label="Data Flows"><h3 className="w2-group-title">Data Flows</h3><ul className="w2-list">{flows.map(source => <li key={source.id}><button type="button" className="w2-list-row" aria-pressed={source.id === id} onClick={() => { set(source.id); close(); }}>{source.inputs.title}</button></li>)}</ul></section>}
         {builtIn.length > 0 && <section aria-label="Built Into the App"><h3 className="w2-group-title">Built Into the App</h3><ul className="w2-list">{builtIn.map(source => <li key={source.id}><button type="button" className="w2-list-row" aria-pressed={source.id === id} onClick={() => { set(source.id); close(); }}>{source.kind === 'model' ? modelWords[source.model.replace(/@\d+$/, '')] ?? source.id : source.id}</button></li>)}</ul></section>}
-        <button type="button" className="w2-list-row" onClick={() => { const made = newFlow(document, 'live-list', { entityId: entities.find(row => row.domain === 'todo')?.entityId }); onChange(replaceAt(made.document, [...path, 'props', 'providerId'], made.id)); close(); }}>New Data Flow…</button>
+        {humidifiers.length > 0 && <section aria-label="Humidifier Activities"><h3 className="w2-group-title">Humidifier Activities</h3><ul className="w2-list">{humidifiers.map(source => <li key={source.id}><button type="button" className="w2-list-row" aria-pressed={projected?.id === source.id} onClick={() => { set(source.id, HUMIDIFIER_ACTIVITIES_PROJECTION); close(); }}>{source.inputs.title}</button></li>)}</ul></section>}
+        <button type="button" className="w2-list-row" onClick={() => { const made = newFlow(document, 'live-list', { entityId: entities.find(row => row.domain === 'todo')?.entityId }); onChange(withListProvider(made.document, path, made.id)); close(); }}>New Data Flow…</button>
       </div>}
     </PickerRow>
     {flow && <div className="w2-list-edit"><button type="button" onClick={() => openFlow(flow.id)}>Edit Data Flow</button></div>}

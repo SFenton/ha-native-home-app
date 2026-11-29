@@ -33,11 +33,6 @@ Each place sets (1)
 Entity
 Entity · Entity of Demo First
 Advanced
-ID
-Spacing
-Token
-Presented by
-None
 
 [names]
 More
@@ -46,6 +41,3 @@ Settings
 Lamp Row, template, used in 2 places
 Only show when: Always.
 Each place sets
-demo-body
-Copy ID
-Add Presented by

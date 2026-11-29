@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { expandRef } from '../../shared/composition/components';
 import type { CompositionNode } from '../../shared/composition/schema';
 import { ComponentLibraryContext } from '../component-library';
@@ -17,12 +17,17 @@ import { NodeFrame } from './NodeFrame';
  * missing draws a placeholder. `orders` gives a top-level component its place in the page's own order (`order`), for a page whose sections are drawn in groups
  * (`sh.fold-sides@1`) and must still read in document order in one column.
  */
-export function Children({ nodes, owner, orders }: { nodes: readonly CompositionNode[]; owner?: SelectionKey; orders?: ReadonlyMap<string, number> }) {
+export function Children({ nodes, owner, orders, leading }: {
+  nodes: readonly CompositionNode[]; owner?: SelectionKey; orders?: ReadonlyMap<string, number>;
+  /** An independent control overlaid on a child's frame, not inside its own markup. */
+  leading?: { id: string; control: ReactNode };
+}) {
   const { mode } = useRender();
   const library = useContext(ComponentLibraryContext);
   return <>{nodes.filter(node => !isHiddenNode(node)).map(node => {
-    if (node.type !== 'component-ref') return <NodeFrame key={node.id} node={node} order={orders?.get(node.id)}/>;
+    const before = leading?.id === node.id ? leading.control : undefined;
+    if (node.type !== 'component-ref') return <NodeFrame key={node.id} node={node} order={orders?.get(node.id)} before={before}/>;
     const entry = library.get(node.componentId);
-    return entry ? <NodeFrame key={node.id} node={expandRef(node, entry) as PlainNode} linked={entry.name} linkedId={entry.id} order={orders?.get(node.id)}/> : <MissingComponent key={node.id} id={node.id} span={node.layout.span ?? 1}/>;
+    return entry ? <NodeFrame key={node.id} node={expandRef(node, entry) as PlainNode} linked={entry.name} linkedId={entry.id} order={orders?.get(node.id)} before={before}/> : <MissingComponent key={node.id} id={node.id} span={node.layout.span ?? 1}/>;
   })}{owner && mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}</>;
 }

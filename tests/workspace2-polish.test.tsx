@@ -2,9 +2,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument } from '../src/shared/composition/schema';
+import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { buildDocumentIndex } from '../src/preview2/model';
-import AddPicker from '../src/workspace2/add/AddPicker';
-import { endOf } from '../src/workspace2/add/insert';
+import AddPicker, { type AddChoice } from '../src/workspace2/add/AddPicker';
+import { endOf, insertMade } from '../src/workspace2/add/insert';
+import { bindSource, sourceChoices } from '../src/workspace2/add/sources';
 import { askFirstDefaults, domainSummary, kindWords } from '../src/workspace2/editors/action';
 import PropertiesPanel from '../src/workspace2/PropertiesPanel';
 import { SelectMenusContext } from '../src/workspace2/SelectMenu';
@@ -114,7 +116,31 @@ describe('F13: adding a tile', () => {
     fireEvent.click(within(tiles).getByText('Tile'));
     expect(screen.getByRole('heading', { name: 'What should this tile do?' })).toBeTruthy();
     const choices = within(screen.getByRole('list', { name: 'What a tile can do' })).getAllByRole('listitem');
-    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Switch an Entity', 'Run On and Off Services', 'Open a Page', 'Show a Device’s State']);
+    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Switch an Entity', 'Run On and Off Services', 'Open a Page', 'Show a Device’s State', 'Show a Room Face', 'Adjust a Light', 'Show a Status Overview', 'Show a Camera Preview', 'Launch an App']);
+  });
+
+  describe('adding a status chip to a rail', () => {
+    it('reuses only an eligible status source and keeps it editable without a new capability', () => {
+      const index = buildDocumentIndex(home);
+      const rail = [...index.entries.values()].find(entry => entry.node?.type === 'status-rail')!;
+      const destination = endOf(home, rail.key)!;
+      const status = home.dataSources.filter(source => source.kind === 'model' && source.model === 'home-status@1');
+      const chosen = vi.fn<(choice: AddChoice) => void>();
+      render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+      fireEvent.click(screen.getByText('Status chip'));
+      const models = screen.getByRole('group', { name: 'Home Status sources' });
+      expect(within(models).getAllByRole('button')).toHaveLength(status.length);
+      fireEvent.click(within(models).getByText(status[0].id));
+      const { document, key } = insertMade(home, destination, chosen.mock.calls[0][0].made);
+      const inserted = buildDocumentIndex(document).get(key)!;
+      expect(inserted.parent).toBe(rail.key);
+      expect(inserted.node).toMatchObject({ type: 'status-chip', props: { sourceId: status[0].id } });
+      expect(document.dataSources).toEqual(home.dataSources);
+      expect(sourceChoices(document, inserted.path)).toEqual({ acceptsEntity: false, models: status });
+      const changed = bindSource(document, inserted.path, status[1].id);
+      expect(buildDocumentIndex(changed).get(key)?.node).toMatchObject({ id: inserted.node?.id, props: { sourceId: status[1].id } });
+      expect(compileCompositionDocument(changed).capabilities).toEqual(compileCompositionDocument(home).capabilities);
+    });
   });
 
   it('adds a navigation tile at once for Open a Page, and goes to entities for the others', () => {

@@ -7,7 +7,9 @@ import SwipePage from './SwipePage';
 import { swipeSummary } from './swipe-presets';
 
 /** The tile that holds `path` takes a swipe only when it is a light group tile or a state tile. */
-export const swipeTileOf = (type: string | undefined): SwipeTile | undefined => type === 'light-group-tile' || type === 'state-tile' ? type : undefined;
+export const swipeTileOf = (type: string | undefined, projection?: string): SwipeTile | undefined =>
+  type === 'state-tile' && projection === 'light-level@1' ? 'light-group-tile'
+    : type === 'light-group-tile' || type === 'state-tile' ? type : undefined;
 
 /**
  * The Swipe to Adjust row of a tile's Behavior group, after Tap: its summary at the trailing edge ("Off", "Brightness", "Cover Position") and a chevron.
@@ -16,8 +18,8 @@ export const swipeTileOf = (type: string | undefined): SwipeTile | undefined => 
 export function SwipeRow({ path }: { path: EditorPath }) {
   const { document } = useRows();
   const push = usePush();
-  const node = valueAt(document, path) as { type?: string; title?: string; props?: { swipe?: TileSwipe } } | undefined;
-  const tile = swipeTileOf(node?.type);
+  const node = valueAt(document, path) as { type?: string; binding?: { projection?: string }; props?: { swipe?: TileSwipe } } | undefined;
+  const tile = swipeTileOf(node?.type, node?.binding?.projection);
   if (!node || !tile) return null;
   const summary = swipeSummary(node.props?.swipe, tile);
   return <div className="w2-row" data-field-path={[...path, 'props', 'swipe'].join('/')}>

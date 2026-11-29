@@ -1,6 +1,9 @@
 import { Check, ChevronRight, ChevronsUpDown, Circle, CircleCheck } from 'lucide-react';
 import type { ClimateProps } from '../../shared/composition/climate';
-import { Switch, UseButton, useDevice, usePreviewValue, useSimulate, type Device } from './device-shared';
+import type { ClimateAwayInlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode } from '../../shared/composition/schema';
+import { isEffectivelyAway } from '../device-state';
+import { useRender } from '../render-context';
+import { simulatedCall, Switch, UseButton, useDevice, usePreviewValue, useSimulate, type Device } from './device-shared';
 import { PullDownMenu } from './PullDownMenu';
 import { Glyph, Pressable, type NodeOf } from './shared';
 
@@ -28,6 +31,76 @@ function statusText(status: NonNullable<Status>, device: Device, props: Props): 
   }
 }
 
+/** The same form row for the old and projected toggle; Use simulates the exact typed service. */
+export function ClimateToggleRow({ title, sourceId, icon, props }: {
+  title: string; sourceId: string; icon: string; props: ClimateToggleControlNode['props'];
+}) {
+  const device = useDevice(sourceId), { run } = useRender();
+  const entityId = device.text('entityId');
+  const line = device.phase === 'loading' ? props.loadingText : device.phase === 'unavailable' ? props.unavailableText : props.hint;
+  return <div className="sh-row sh-dv-row" data-state={device.phase === 'ready' ? undefined : device.phase}>
+    <span className="sh-row-glyph"><Glyph symbol={{ name: icon }} size={20}/></span>
+    <span className="sh-row-copy"><span className="sh-row-primary">{title}</span>{line && <span className="sh-row-secondary">{line}</span>}</span>
+    <Switch on={device.flag('isOn')} label={title} hint={props.hint || undefined} disabled={!device.flag('toggleEnabled')}
+      onChange={() => { if (entityId) run(simulatedCall('homeassistant', 'toggle', entityId)); }}/>
+  </div>;
+}
+
+/** The authored menus are filtered by the current target, never by a guessed service or option list. */
+export function ClimateMenusRow({ title, sourceId, icon, props }: {
+  title: string; sourceId: string; icon: string; props: ClimateMenusControlNode['props'];
+}) {
+  const device = useDevice(sourceId), send = useSimulate();
+  const target = device.text('menuTarget'), enabled = device.flag('menuEnabled'), pending = device.phase === 'loading';
+  const { menus } = props;
+  const mode = device.text('menuMode'), fan = device.text('menuFan');
+  const modeChoice = menus.modes.find(item => item.value === mode), fanChoice = menus.fans.find(item => item.value === fan);
+  const state = pending ? props.loadingText : modeChoice?.label ?? props.unavailableText;
+  const menu = (kind: 'mode' | 'fan', title: string, current: typeof modeChoice, text: string) => {
+    const modes = kind === 'mode', selected = modes ? mode : fan;
+    const supported = device.get<string[]>(modes ? 'menuModes' : 'menuFans') ?? [];
+    const options = (modes ? menus.modes : menus.fans).filter(item => supported.includes(item.value));
+    if (!modes && options.length === 0) return null;
+    return <PullDownMenu key={`${sourceId}:${target}:${kind}`} title={title} className="sh-dv-menu"
+      selected={selected} disabled={!enabled || options.length === 0} options={options}
+      onSelect={next => {
+        if (!enabled || !options.some(item => item.value === next)) return;
+        if (modes) send(target, 'set_hvac_mode', { hvac_mode: next });
+        else send(target, 'set_fan_mode', { fan_mode: next });
+      }}>
+      {current?.icon && <Glyph symbol={{ name: current.icon }} size={18}/>}
+      <span className="sh-dv-menu-value">{text}</span><ChevronsUpDown size={12} aria-hidden="true"/>
+    </PullDownMenu>;
+  };
+  return <div className="sh-dv-hub" data-state={pending ? 'loading' : !enabled ? 'unavailable' : undefined}>
+    <span className="sh-row-glyph"><Glyph symbol={{ name: icon }} size={20}/></span>
+    <span className="sh-row-copy"><span className="sh-row-primary">{title}</span><span className="sh-row-secondary">{state}</span></span>
+    <span className="sh-dv-menus">{menu('mode', menus.modeLabel, modeChoice, state)}
+      {menu('fan', menus.fanLabel, fanChoice, fanChoice?.label ?? props.unavailableText)}</span>
+  </div>;
+}
+
+/** Shared legacy/projected Away status face; its binding cannot dispatch services. */
+export function ClimateAwayNotice({ sourceId, icon, props }: {
+  sourceId: string; icon: string; props: ClimateAwayInlineAlertNode['props'];
+}) {
+  const device = useDevice(sourceId), n = props.notice;
+  const mode = device.text('homeMode'), pending = device.phase === 'loading';
+  let text: string;
+  if (pending) text = props.loadingText;
+  else if (mode === undefined) return null;
+  else {
+    const entityAway = device.flag('homeAway'), away = n.useEffectiveMode ? isEffectivelyAway(mode, entityAway) : entityAway;
+    if (mode === 'Away' || away) text = device.flag('homeVacation') ? n.vacationText : n.awayText;
+    else if (mode === 'Unknown' || mode === 'Unavailable') {
+      text = (mode === 'Unknown' ? n.unknownText : n.unavailableModeText) + n.separator + (device.text('homeReason') ?? n.reasonFallback);
+    } else return null;
+  }
+  return <div className={`sh-info${n.isWarning ? ' sh-tone-warning' : ''}`} role="note" data-state={pending ? 'loading' : undefined}>
+    <Glyph symbol={{ name: icon }} size={18}/>{text}
+  </div>;
+}
+
 /** `climate-control`: the thermostat dial, switches, mode pickers, status lines, notices and room tiles. */
 export function ClimateControlNode({ node }: { node: NodeOf<'climate-control'> }) {
   const { props } = node;
@@ -38,12 +111,12 @@ export function ClimateControlNode({ node }: { node: NodeOf<'climate-control'> }
   const hint = props.hint ? <span className="sh-row-secondary">{props.hint}</span> : null;
   const on = device.flag('isOn');
   const [choice, setChoice] = usePreviewValue<string | undefined>(undefined);
-  const [fanChoice, setFanChoice] = usePreviewValue<string | undefined>(undefined);
 
   switch (props.kind) {
     case 'dial': return <Dial node={node} props={props} device={device}/>;
-    case 'toggle': case 'explicit-switch': {
-      const line = props.kind === 'explicit-switch' && props.status ? statusText(props.status, device, props) : unavailable;
+    case 'toggle': return <ClimateToggleRow title={node.title} sourceId={props.sourceId} icon={props.icon} props={props}/>;
+    case 'explicit-switch': {
+      const line = props.status ? statusText(props.status, device, props) : unavailable;
       return <div className="sh-row sh-dv-row" data-state={unavailable ? 'unavailable' : undefined}><span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span>{(line || hint) && <span className="sh-row-secondary">{line ?? props.hint}</span>}</span>
         <Switch on={on} label={node.title} disabled={!!unavailable} onChange={next => send(entityId, next ? 'turn_on' : 'turn_off')}/></div>;
     }
@@ -66,22 +139,8 @@ export function ClimateControlNode({ node }: { node: NodeOf<'climate-control'> }
       return <div className="sh-dv-card"><div className="sh-dv-options" role="radiogroup" aria-label={node.title}>{props.choices.map(item => <UseButton key={item.value} className="sh-dv-option" onPress={() => setChoice(item.value)}>
           <span className="sh-row-copy"><span className="sh-row-primary">{item.label}</span>{item.detail && <span className="sh-row-secondary">{item.detail}</span>}</span>{current === item.value && <Check size={18} className="sh-dv-check" aria-label="Selected"/>}</UseButton>)}</div></div>;
     }
-    case 'hub': {
-      const mode = props.hub.modes.find(item => item.value === (choice ?? device.text('state'))), fan = props.hub.fans.find(item => item.value === (fanChoice ?? device.text('fan')));
-      // The menu's label is its VoiceOver name (`UKHubPicker.accessibilityLabel`); the face is the option's glyph, the value and the chevron.
-      const menu = (kind: 'mode' | 'fan', label: string, current: { value: string; label: string; icon?: string } | undefined, options: readonly { value: string; label: string }[]) =>
-        <PullDownMenu title={label} className="sh-dv-menu" disabled={Boolean(unavailable) || options.length === 0} selected={current?.value} options={options}
-          onSelect={next => { (kind === 'mode' ? setChoice : setFanChoice)(next); if (kind === 'mode') send(entityId, 'set_hvac_mode', { hvac_mode: next }); else send(entityId, 'set_fan_mode', { fan_mode: next }); }}>
-          {current?.icon && <Glyph symbol={{ name: current.icon }} size={18}/>}<span className="sh-dv-menu-value">{current?.label ?? '–'}</span><ChevronsUpDown size={12} aria-hidden="true"/></PullDownMenu>;
-      return <div className="sh-dv-hub" data-state={unavailable ? 'unavailable' : undefined}><span className="sh-row-glyph"><Glyph symbol={{ name: props.icon }} size={20}/></span>
-        <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{unavailable ?? [mode?.label, fan?.label].filter(Boolean).join(' · ')}</span></span>
-        <span className="sh-dv-menus">{menu('mode', props.hub.modeLabel, mode, props.hub.modes)}{props.hub.fans.length > 0 && menu('fan', props.hub.fanLabel, fan, props.hub.fans)}</span></div>;
-    }
-    case 'notice': {
-      const n = props.notice, mode = (device.text('homeMode') ?? '').toLowerCase();
-      const text = unavailable ? n.unavailableModeText : mode.includes('vacation') ? n.vacationText : mode.includes('away') || mode.includes('eco') ? n.awayText : n.unknownText;
-      return <div className={`sh-info ${n.isWarning ? 'sh-tone-warning' : ''}`.trim()} role="note" data-state={unavailable ? 'unavailable' : undefined}>{text}</div>;
-    }
+    case 'hub': return <ClimateMenusRow title={node.title} sourceId={props.sourceId} icon={props.icon} props={{ ...props, kind: 'choice', menus: props.hub }}/>;
+    case 'notice': return <ClimateAwayNotice sourceId={props.sourceId} icon={props.icon} props={props}/>;
     case 'status': {
       const text = props.status ? statusText(props.status, device, props) : unavailable ?? '';
       switch (props.presentation) {

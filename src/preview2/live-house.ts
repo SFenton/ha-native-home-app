@@ -30,7 +30,7 @@ export function browserTimeZone(timeZone?: string): string | undefined {
 export type LiveListener = (keys: readonly string[]) => void;
 
 /** Fields the stream does not carry; they come from the slower snapshot read and survive a stream update. */
-const SNAPSHOT_ONLY = ['todoList', 'dailyForecast', 'hourlyForecast'] as const;
+const SNAPSHOT_ONLY = ['todoList', 'dailyForecast', 'hourlyForecast', 'weatherBriefing'] as const;
 
 /**
  * The preview's house as a store of per-entity boxes. A live change replaces one entity's box and tells only the readers that

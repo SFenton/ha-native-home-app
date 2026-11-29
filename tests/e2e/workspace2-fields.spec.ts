@@ -96,14 +96,16 @@ async function reachableSources(page: Page): Promise<Set<string>> {
   return paths;
 }
 
-/** The leaves under `entryPath` that no path in `paths` covers. A field whose schema allows one value is fixed, and the spec hides it. */
-function missing(entryPath: Path, value: unknown, skip: (key: string) => boolean, paths: Set<string>): { checked: number; misses: string[] } {
+/** The editable leaves under `entryPath` that no path in `paths` covers, excluding fields fixed by the schema or the chosen variant. */
+function missing(entryPath: Path, value: unknown, skip: (key: string) => boolean, paths: Set<string>, fixedPath?: string): { checked: number; misses: string[] } {
   const misses: string[] = []; let checked = 0;
   for (const leaf of leaves(value, [], skip)) {
     const full = [...entryPath, ...leaf];
+    const dotted = full.join('/');
+    if (dotted === fixedPath) continue;
     const rule = resolveField(schemaAt(fixture.document, numeric(full.map(String))));
     if (rule.const !== undefined || rule.enum?.length === 1) continue;
-    const dotted = full.join('/'); checked++;
+    checked++;
     if (![...paths].some(path => path === dotted || dotted.startsWith(`${path}/`))) misses.push(dotted);
   }
   return { checked, misses };
@@ -179,7 +181,15 @@ test('acceptance 2: every editable field of every kind of node is reachable from
     await showTabs(page, index, entry.key);
     const panel = await selectNode(page, entry.key, entry.node.title);
     await expect(panel.getByRole('heading', { name: entry.node.title, exact: true }), `${entry.key} opens its own properties`).toBeVisible();
-    const result = missing(entry.path, entry.node, nodeSkip, await reachable(panel));
+    const paths = await reachable(panel);
+    // The Add choice fixes the action-tile variant. Changing its projection alone would leave incompatible fields.
+    const fixedProjection = entry.node.type === 'action-tile' ? [...entry.path, 'binding', 'projection'].join('/') : undefined;
+    if (fixedProjection) expect(paths.has(fixedProjection), `${entry.key} does not edit its tile variant in place`).toBe(false);
+    if (entry.node.type === 'action-tile' && entry.node.binding?.projection === 'power-tile@1') {
+      const sourcePath = [...entry.path, 'binding', 'sourceId'].join('/');
+      await expect(panel.locator(`[data-field-path="${sourcePath}"]`).getByRole('button', { name: 'Entity', exact: true })).toBeVisible();
+    }
+    const result = missing(entry.path, entry.node, nodeSkip, paths, fixedProjection);
     checked += result.checked; if (hidden) inTabs++;
     // A visibility entity that is the node's own entity is drawn once, as the Entity row (Studio spec, Rule 1: one row per value).
     misses.push(...result.misses.filter(path => !path.endsWith('props/visibility/sourceId')).map(path => `${entry.node?.type} ${entry.id}: ${path}`));

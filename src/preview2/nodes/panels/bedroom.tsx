@@ -1,3 +1,4 @@
+import { BedTargetDialPreview } from '../dial-control';
 import { Glyph, type NodeOf } from '../shared';
 
 type Props = NodeOf<'bedroom-control'>['props'];
@@ -9,15 +10,24 @@ function ValueRow({ label, children }: { label: string; children?: React.ReactNo
 }
 const Switch = ({ label }: { label: string }) => <span className="sh-switch" role="switch" aria-checked={false} aria-label={label}><span/></span>;
 
+type BedTargetProps = Extract<Props, { control: 'bed-target' }>;
+
+function BedTargetDial({ node, props }: { node: NodeOf<'bedroom-control'>; props: BedTargetProps }) {
+  return <BedTargetDialPreview node={node} sourceId={props.sourceId} size="modal" label={`${props.label} target level`}
+    a11yLabel={props.label} scope={props.scope} unavailableText={props.unavailableText}
+    failureText={`Couldn't change ${props.label}. It shows its current value.`}/>;
+}
+
 /**
  * `bedroom-control`: one control of the bedroom screens (`UKServerUIBedroomControl`). The kinds draw by shape: tiles for
- * the bed, wake light and add-alarm entries, a segmented choice for ramps, holds, weekdays and kinds, a switch for power and
- * enabled, a field for the name, a button for the actions, and a line of text for readings and feedback. The bedroom
- * providers are not read in the preview, so values show as `--` until the app has them.
+ * the bed, wake light and add-alarm entries, the shared dial for the bed target, a segmented choice for ramps, holds,
+ * weekdays and kinds, a switch for power and enabled, a field for the name, and a button for actions. Other bedroom
+ * controls still render the provider's resting presentation.
  */
 export function BedroomControlNode({ node }: { node: NodeOf<'bedroom-control'> }) {
   const { props } = node;
   const label = props.label;
+  if (props.control === 'bed-target') return <BedTargetDial node={node} props={props}/>;
   if (props.control === 'bed-tile' || props.control === 'wake-tile' || props.control === 'alarm-add') {
     return <div className="sh-tile" role="group" aria-label={label}><span className="sh-tile-title">{label}</span><span className="sh-tile-line">{props.unavailableText}</span></div>;
   }

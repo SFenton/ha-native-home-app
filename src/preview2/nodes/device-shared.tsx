@@ -81,15 +81,15 @@ export function useSharedPreview<T>(key: string, live: T): [T, (next: T) => void
 }
 
 /** The system switch. Inert in Edit, where the selection layer takes the click. */
-export function Switch({ on, label, onChange, disabled }: { on: boolean; label: string; onChange?: (next: boolean) => void; disabled?: boolean }) {
+export function Switch({ on, label, hint, onChange, disabled }: { on: boolean; label: string; hint?: string; onChange?: (next: boolean) => void; disabled?: boolean }) {
   const { mode } = useRender();
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} className="sh-switch" disabled={disabled}
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} aria-description={hint} className="sh-switch" disabled={disabled}
     onClick={() => { if (mode === 'use') onChange?.(!on); }}><span/></button>;
 }
 /** A button that does something only in Use. */
-export function UseButton({ onPress, className, label, children, style, disabled }: { onPress?: () => void; className: string; label?: string; children: ReactNode; style?: CSSProperties; disabled?: boolean }) {
+export function UseButton({ onPress, className, label, description, children, style, disabled }: { onPress?: () => void; className: string; label?: string; description?: string; children: ReactNode; style?: CSSProperties; disabled?: boolean }) {
   const { mode } = useRender();
-  return <button type="button" className={className} style={style} aria-label={label} disabled={disabled} onClick={event => { if (mode === 'use') { event.stopPropagation(); onPress?.(); } }}>{children}</button>;
+  return <button type="button" className={className} style={style} aria-label={label} aria-description={description} disabled={disabled} onClick={event => { if (mode === 'use') { event.stopPropagation(); onPress?.(); } }}>{children}</button>;
 }
 /** The unavailable or loading line a node draws before it has data. */
 export const unavailableText = 'Unavailable';

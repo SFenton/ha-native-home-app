@@ -21,6 +21,9 @@ import { prepareDraft } from './studio-logic/prepare';
 const revision = z.number().int().positive();
 const writeSchema = z.object({ document: z.unknown(), expectedRevision: revision }).strict();
 const publishSchema = z.object({ expectedRevision: revision }).strict();
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+const expectedLive = z.strictObject({ revision, envelopeSha256: sha256 }).optional();
+const haPublishSchema = publishSchema.extend({ expectedLive, expectedContentSha256: sha256.optional() });
 function equalSecret(actual: string, expected: string) {
   const left = Buffer.from(actual), right = Buffer.from(expected);
   return left.length === right.length && timingSafeEqual(left, right);
@@ -147,9 +150,11 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     res.json({ revision: saved.revision, added: imported.added, kept: imported.kept, dropped: imported.dropped });
   });
   app.post('/native/api/validate', (req, res) => {
-    const body = z.strictObject({ document: z.unknown() }).parse(req.body);
-    const { capabilities } = compileCompositionDocument(body.document);
-    res.json({ valid: true, capabilities });
+    const body = z.strictObject({ document: z.unknown(), forPublication: z.boolean().optional(), expectedContentSha256: sha256.optional() }).parse(req.body);
+    const { document, capabilities } = compileCompositionDocument(body.document);
+    const manifest = body.forPublication || body.expectedContentSha256 !== undefined
+      ? ha.publication.prepare(document, capabilities, body.expectedContentSha256).capabilities : capabilities;
+    res.json({ valid: true, capabilities: manifest });
   });
   app.post('/native/api/draft/prepare', (req, res) => {
     const body = z.strictObject({ document: z.unknown() }).parse(req.body);
@@ -211,14 +216,23 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     res.json({ revision: saved.revision, backup: await store.native.latestBackup() ?? null });
   });
   app.post('/native/api/ha/publish', async (req, res) => {
-    const { expectedRevision } = publishSchema.parse(req.body);
+    const { expectedRevision, expectedLive, expectedContentSha256 } = haPublishSchema.parse(req.body);
     // A refusal comes first: the Studio records no publication of its own for one Home Assistant will never get.
-    ha.publication.refuse(store.native.peekDraft().document);
-    const published = await store.native.publish(expectedRevision);
-    res.json(await ha.publication.publish(published));
+    const draft = store.native.peekDraft();
+    const draftMoved = () => new HttpError(409, 'The draft changed; reload before publishing', { reason: 'draft_moved', liveWrite: 'not_written' });
+    if (draft.revision !== expectedRevision) throw draftMoved();
+    ha.publication.prepare(draft.document, draft.capabilities, expectedContentSha256);
+    res.json(await ha.publication.publish(async () => {
+      try { return await store.native.publish(expectedRevision); }
+      catch (error) {
+        if (error instanceof HttpError && error.status === 409) throw draftMoved();
+        throw error;
+      }
+    }, expectedLive, expectedContentSha256));
   });
   app.post('/native/api/ha/rollback', async (req, res) => {
-    res.json(await ha.publication.rollback(z.strictObject({ revision: revision }).parse(req.body).revision));
+    const body = z.strictObject({ revision, expectedLive }).parse(req.body);
+    res.json(await ha.publication.rollback(body.revision, body.expectedLive));
   });
   // Read-only lookups for the style editor: the entity list, one entity's states, and whether a script or timer exists.
   app.get('/native/api/ha/entities', async (req, res) => {
