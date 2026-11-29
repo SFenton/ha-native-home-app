@@ -2,25 +2,7 @@ import { createHash } from 'node:crypto';
 
 const corpus = (file: string) => `contract/corpus/${file}`;
 
-export const migratedCompatibilityCases = [
-  { before: corpus('reject/pending-dialctl-bands-and-ticks.json'), after: corpus('accept/dialctl-bands-and-ticks.json'), hash: 'efe8d31dd8439870f4d240bca73d58f730a83b218725eceb4380eb8785f8f720' },
-  { before: corpus('reject/pending-dialctl-center-text-bound.json'), after: corpus('accept/dialctl-center-text-bound.json'), hash: '74cf16d21fc20542ee6de8979f2d59b401d5d6dca1f8f37688fb9f4b5b92acc2' },
-  { before: corpus('reject/pending-dialctl-dimmed-and-enabled.json'), after: corpus('accept/dialctl-dimmed-and-enabled.json'), hash: '461b2782936151b1fac371f333ac0a0dd919b0d9195c45a43eb81d85ad739603' },
-  { before: corpus('reject/pending-dialctl-gap-number.json'), after: corpus('accept/dialctl-gap-number.json'), hash: 'abfd2f0ee191f43b62bc76de1c25de7e5067c179e3d3013426569765aa8771a6' },
-  { before: corpus('reject/pending-dialctl-gap-read.json'), after: corpus('accept/dialctl-gap-read.json'), hash: '663f6f64ea5feb712a3756da3a2bf245321438925b99b04adb5c27fcc5e5c82b' },
-  { before: corpus('reject/pending-dialctl-in-a-grid.json'), after: corpus('accept/dialctl-in-a-grid.json'), hash: '33af07b1759a6b3981ea9e653e3f53c3f8a526bd91fc4c4522891f97ef549269' },
-  { before: corpus('reject/pending-dialctl-limit-number.json'), after: corpus('accept/dialctl-limit-number.json'), hash: 'ca1e1ad454304d850d213a1e78b274b543c688585a1e9eb040676638944ffe72' },
-  { before: corpus('reject/pending-dialctl-limit-read.json'), after: corpus('accept/dialctl-limit-read.json'), hash: 'e0196df7a412b051795a6b1d3eee12e0fce366c5b0c0f6c923f888b8adfa5531' },
-  { before: corpus('reject/pending-dialctl-one-stopper.json'), after: corpus('accept/dialctl-one-stopper.json'), hash: '71618c89afff141b8038dadd38bc23da0d06d423879395926b97fa5b7a4be6b2' },
-  { before: corpus('reject/pending-dialctl-per-stopper-calls.json'), after: corpus('accept/dialctl-per-stopper-calls.json'), hash: 'b67f6daa04aba16642f4ca941daa0ca27452af58e751112692128471423a7e49' },
-  { before: corpus('reject/pending-dialctl-range-2000-steps.json'), after: corpus('accept/dialctl-range-2000-steps.json'), hash: '81a9063e00a2745bba2df8d542c234d20c5979a4f3320a6b57b54d8647074909' },
-  { before: corpus('reject/pending-dialctl-range-one-call.json'), after: corpus('accept/dialctl-range-one-call.json'), hash: '7299f0b23192bb3ebcd777148f346805f9d516c592d7f095ca387e33d53f0a84' },
-  { before: corpus('reject/pending-dialctl-ruled-ink.json'), after: corpus('accept/dialctl-ruled-ink.json'), hash: 'e3999c2dbafcfd3213e3d8d1e1bb411d2c5d136c0fcbd62e3ecf1a5e999f2fd6' },
-  { before: corpus('reject/pending-dialctl-sizes-and-mirrors.json'), after: corpus('accept/dialctl-sizes-and-mirrors.json'), hash: 'dd7bd1b96ede638518f085a32b00cca383746940004f6d7150818f776cd77978' },
-  { before: corpus('reject/pending-dialctl-spoken-value.json'), after: corpus('accept/dialctl-spoken-value.json'), hash: '9214d7c48745d61f7f270250f7fdcdebf6ceda1311c5034b3a4699c887d5b4a9' },
-  { before: corpus('reject/pending-dialctl-value-read.json'), after: corpus('accept/dialctl-value-read.json'), hash: 'ee4f115667e8734c540ce034ba0ff245d62c93ff82c1337b8cd2909c1db58c64' },
-  { before: corpus('reject/pending-surface-ground-weather-atmosphere.json'), after: corpus('accept/surface-ground-weather-atmosphere.json'), hash: '15de94771ceb6e7d60959c5ab550305187a1d4c312934c62944a2db7a71236ee' },
-] as const;
+export const migratedCompatibilityCases: readonly { before: string; after: string; hash: string }[] = [];
 
 export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   [corpus('reject/pending-component-values-absent-default.json')]: '29f59a1858b89db5c936ae6305d78d5a7d8a62afd1f51dd3154cff5909aff63b',
@@ -35,18 +17,35 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
 };
 
 export const newCompatibilityFiles = [
-  'accept/collection-list-appearance-inset-grouped.json',
-  'accept/component-bed-scope-context.json',
-  'accept/dialctl-caption-context.json',
-  'accept/dialctl-caption-single.json',
-  'accept/dialctl-typed-temperature.json',
-  'accept/form-presentation-all.json',
-  'accept/pinned-create-actions-only.json',
-  'accept/room-device-presentation.json',
-  'accept/sheet-subtitle-read.json',
+  'reject/pending-dialctl-bands-and-ticks.json',
+  'reject/pending-dialctl-center-text-bound.json',
+  'reject/pending-dialctl-dimmed-and-enabled.json',
+  'reject/pending-dialctl-gap-number.json',
+  'reject/pending-dialctl-gap-read.json',
+  'reject/pending-dialctl-in-a-grid.json',
+  'reject/pending-dialctl-limit-number.json',
+  'reject/pending-dialctl-limit-read.json',
+  'reject/pending-dialctl-one-stopper.json',
+  'reject/pending-dialctl-per-stopper-calls.json',
+  'reject/pending-dialctl-range-2000-steps.json',
+  'reject/pending-dialctl-range-one-call.json',
+  'reject/pending-dialctl-ruled-ink.json',
+  'reject/pending-dialctl-sizes-and-mirrors.json',
+  'reject/pending-dialctl-spoken-value.json',
+  'reject/pending-dialctl-value-read.json',
+  'reject/pending-surface-ground-weather-atmosphere.json',
+  'reject/pending-collection-list-appearance-inset-grouped.json',
+  'reject/pending-component-bed-scope-context.json',
+  'reject/pending-dialctl-caption-context.json',
+  'reject/pending-dialctl-caption-single.json',
+  'reject/pending-dialctl-typed-temperature.json',
+  'reject/pending-form-presentation-all.json',
+  'reject/pending-pinned-create-actions-only.json',
+  'reject/pending-room-device-presentation.json',
+  'reject/pending-sheet-subtitle-read.json',
   'accept/sheet-subtitle-removed.json',
-  'accept/tile-parts-disc-bedside-power.json',
-  'accept/weather-mode-scope-presentation.json',
+  'reject/pending-tile-parts-disc-bedside-power.json',
+  'reject/pending-weather-mode-scope-presentation.json',
   'reject/collection-list-appearance-capability-missing.json',
   'reject/collection-list-appearance-on-grid.json',
   'reject/collection-list-appearance-unknown-value.json',
@@ -290,6 +289,6 @@ export function compatibilityHash(value: unknown): string {
 export const reviewedCompatibilityHashes: Readonly<Record<string, string>> = {
   ...Object.fromEntries(migratedCompatibilityCases.map(item => [item.after, item.hash])),
   ...updatedCompatibilityCases,
-  [corpus('accept/room-device-presentation.json')]: 'a107d6d22b3390507f3d515cd9d7078cb2aa26dc1a626af3e81cf77e328713c0',
+  [corpus('reject/pending-room-device-presentation.json')]: 'd0b66ef812145d76302611329f811306d68587c860462885fd270d1035dce07e',
   [corpus('reject/pending-dialctl-humidifier-number.json')]: 'c927f8d76a2a5a7223cbf148580b1add1a084bbd3186c63a40e2e2935ad026a9',
 };

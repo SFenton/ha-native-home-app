@@ -15,7 +15,6 @@ export const bedroomKinds = [
 export type BedroomKind = typeof bedroomKinds[number];
 export const bedroomCapabilities = ['sh.bedroom-sources@1', 'sh.wake-hold-explanation@1', 'sh.wake-episode@1',
   'sh.bedroom-field-headings@1', 'sh.weekday-accessibility-labels@1', 'sh.wake-alarm-confirmation@1',
-  'sh.bed-scope-context@1',
   ...bedroomKinds.map(kind => `sh.${kind}@1`)];
 export const bedroomWeekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 export const bedroomRamps = ['0', '5', '10', '15', '30'] as const;

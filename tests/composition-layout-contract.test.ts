@@ -13,29 +13,28 @@ const read = (file: string) => readFileSync(path.join(directory, file));
 const index: { cases: { file: string; outcome: string; pending?: boolean; studioIssue?: { code: string; pointer: string }; issue: { code: string; capability?: string } }[] } = JSON.parse(read('index.json').toString('utf8'));
 const layout = index.cases.filter(item => new RegExp(`^(accept|reject)/(pending-)?(${layoutFamilies.join('|')})-`).test(item.file));
 const shipped: string[] = JSON.parse(read('capabilities.json').toString('utf8'));
-const NEW = ['sh.overlay@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tile-parts@1', 'sh.bedside-power-disc@1'];
+const SHIPPED = ['sh.overlay@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tile-parts@1'];
 const FACE = 'sh.bedside-tile-face@1';
 const WAKE_FACE = 'sh.wake-tile-face@1';
-const isFaceCase = (item: { file: string }) => /\/(?:pending-)?tile-parts-(?:bedside|wake)-face(?:-|\.json)/.test(item.file);
+const PENDING = ['sh.bedside-power-disc@1', FACE, WAKE_FACE];
 
 const envelopeOf = (name: string) => JSON.parse(readCase(name).toString('utf8'));
 const compileCaps = (name: string) => compileCompositionDocument(envelopeOf(name).document).capabilities;
 
 describe('layout contract: tab areas, tab bar, overlay and tile parts', () => {
-  it('lists the shipped layout ids separately from the pending native faces, and keeps the pending set sorted', () => {
-    for (const id of NEW) { expect(pendingCompositionCapabilities).not.toContain(id); expect(shipped).toContain(id); }
-    for (const id of [FACE, WAKE_FACE]) { expect(pendingCompositionCapabilities).toContain(id); expect(shipped).not.toContain(id); }
+  it('lists the shipped layout ids separately from the pending native extensions, and keeps the pending set sorted', () => {
+    for (const id of SHIPPED) { expect(pendingCompositionCapabilities).not.toContain(id); expect(shipped).toContain(id); }
+    for (const id of PENDING) { expect(pendingCompositionCapabilities).toContain(id); expect(shipped).not.toContain(id); }
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
   });
-  it('has every case of the generator in the index, holding only native face cases behind pending capabilities', () => {
+  it('has every case of the generator in the index and holds only unshipped cases behind pending capabilities', () => {
     expect(layout.length).toBe(layoutCases.length);
     for (const item of layout) {
-      if (isFaceCase(item)) expect(item.pending).toBe(true);
-      else {
+      if (!item.pending) {
         expect(item.pending).toBeUndefined();
         expect(item.file.startsWith('accept/') ? 'accept' : 'reject').toBe(item.outcome);
       }
-      if (item.outcome === 'reject') expect(item.issue.code === 'unsupported_capability').toBe(isFaceCase(item));
+      if (item.outcome === 'reject') expect(item.issue.code === 'unsupported_capability').toBe(item.pending === true);
     }
   });
   it.each(layoutCases.map(item => [item.name, item] as const))('%s gives its hand-written answer', (name, item) => {
@@ -115,7 +114,7 @@ describe('layout contract: tab areas, tab bar, overlay and tile parts', () => {
   });
   it('a tab container written the shipped way needs none of the new ids', () => {
     const shippedWay = JSON.parse(read('accept/family-pinned-tabs.json').toString('utf8'));
-    for (const id of NEW) expect(shippedWay.capabilities).not.toContain(id);
+    for (const id of [...SHIPPED, ...PENDING]) expect(shippedWay.capabilities).not.toContain(id);
   });
   it('refuses a layout case whose capability the manifest leaves out', () => {
     const envelope = envelopeOf('pending-overlay-center');

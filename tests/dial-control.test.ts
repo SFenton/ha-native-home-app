@@ -12,6 +12,7 @@ import { pendingCompositionCapabilities } from '../src/shared/composition/pendin
 import { compositionNodeSchema } from '../src/shared/composition/schema';
 import { isHiddenNode } from '../src/preview2/model';
 import { decodeCompositionPublication } from '../server/composition';
+import { corpusCaseFile } from './corpusCase';
 
 /**
  * `sh.dial-control@1` and `sh.dial-text-place@1`: what declares each, that a document without them compiles as it did, the structural rules, the `control`
@@ -249,21 +250,21 @@ describe('the two dial ids', () => {
   it('requires a formatted caption capability without changing the original stopper caption', () => {
     const center = { value: { shows: 'low', fractionDigits: 1, unit: '°C' } };
     expect(compile([dialControl({ center: { ...center, caption: 'stoppers' } })])).not.toContain(DIAL_CAPTION_CONTEXT_CAPABILITY);
-    const draft = JSON.parse(readFileSync(path.join(corpus, 'accept/dialctl-caption-single.json'), 'utf8')) as J;
+    const draft = JSON.parse(readFileSync(corpusCaseFile(corpus, 'dialctl-caption-single'), 'utf8')) as J;
     expect(compileCompositionDocument(draft.document).capabilities).toContain(DIAL_CAPTION_CONTEXT_CAPABILITY);
     draft.capabilities = draft.capabilities.filter((item: string) => item !== DIAL_CAPTION_CONTEXT_CAPABILITY);
     expect(() => decodeCompositionPublication(new TextEncoder().encode(JSON.stringify(draft)))).toThrow(expect.objectContaining({
       issues: [expect.objectContaining({ code: 'capability_manifest_mismatch', pointer: '/capabilities' })],
     }));
   });
-  it('keeps display text placement pending without gating dial controls', () => {
+  it('keeps dial extensions pending until their native renderer ships', () => {
     const shipped = JSON.parse(readFileSync(path.join(corpus, 'capabilities.json'), 'utf8'));
-    expect(shipped).toContain('sh.dial-control@1');
-    expect(shipped).toContain(DIAL_SYSTEM_INK_CAPABILITY);
-    expect(shipped).not.toContain('sh.dial-text-place@1');
-    expect(pendingCompositionCapabilities.filter(id => id.startsWith('sh.dial-'))).toEqual([
-      'sh.dial-bed-side-target@1', 'sh.dial-humidifier-number@1', 'sh.dial-text-place@1',
-    ]);
+    const pendingDial = [
+      'sh.dial-bed-side-target@1', 'sh.dial-caption-context@1', 'sh.dial-control@1', 'sh.dial-humidifier-number@1',
+      'sh.dial-system-ink@1', 'sh.dial-temperature-command@1', 'sh.dial-text-place@1',
+    ];
+    for (const id of pendingDial) expect(shipped).not.toContain(id);
+    expect(pendingCompositionCapabilities.filter(id => id.startsWith('sh.dial-'))).toEqual(pendingDial);
   });
   it('are declared by what uses them and only then', () => {
     const wanted = (list: string[]) => list.filter(id => ids.includes(id));

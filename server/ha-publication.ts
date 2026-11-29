@@ -194,7 +194,15 @@ export class HaPublicationClient {
     };
   }
   private async requireCurrent(expected: LivePublicationIdentity): Promise<void> {
-    const { summary: { current } } = await this.rawGet();
+    let current: HaPublicationEntry | null;
+    try { ({ summary: { current } } = await this.rawGet()); }
+    catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+      throw new HttpError(error.status, error.message, {
+        ...(isRecord(error.details) ? error.details : {}),
+        liveWrite: 'not_written',
+      });
+    }
     if (current?.revision !== expected.revision || current.envelopeSha256 !== expected.envelopeSha256)
       throw new HttpError(409, 'The live publication moved; no change was made to it.', { reason: 'live_moved', liveWrite: 'not_written' });
   }
@@ -242,7 +250,7 @@ export class HaPublicationClient {
   /** Makes a history entry current under a new revision. */
   rollback(revision: number, expectedLive?: LivePublicationIdentity): Promise<HaPublishResult> {
     return this.serialize(async () => {
-      if (!this.configured) throw new HttpError(503, 'Home Assistant is not configured');
+      if (!this.configured) throw new HttpError(503, 'Home Assistant is not configured', { liveWrite: 'not_written' });
       if (expectedLive) await this.requireCurrent(expectedLive);
       const result = await command(this.transport, 'rollback', { revision }, this.shutdown.signal);
       if (!isRecord(result) || typeof result.epoch !== 'string' || typeof result.revision !== 'number' || typeof result.envelopeSha256 !== 'string')
