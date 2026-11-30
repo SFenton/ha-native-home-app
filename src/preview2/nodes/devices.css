@@ -36,7 +36,7 @@
   /* Climate dial */
   /* No card: the app's dial sits on the page or sheet ground (`UKThermostatDial`). */
   .sh-dv-dial { position: relative; display: grid; justify-items: center; padding: 8px 0; }
-  .sh-dv-dial[data-state] { opacity: .65; } .sh-dv-dial svg { display: block; }
+  .sh-dv-dial[data-state], .sh-dv-dial[data-dimmed] { opacity: .65; } .sh-dv-dial svg { display: block; }
   .sh-dv-track { stroke: rgba(120, 120, 128, .32); } .sh-dv-heat { stroke: #CD5401; } .sh-dv-cool { stroke: #2C8E98; } .sh-dv-handle { fill: #fff; stroke: #CD5401; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .2)); } .sh-dv-handle[data-handle=high] { stroke: #2C8E98; } .sh-dv-handle[data-status=idle] { stroke: var(--ink-2, rgba(255, 255, 255, .78)); }
   .sh-dv-marker { stroke: #141414; fill: #CD5401; } .sh-dv-marker[data-status=idle] { fill: var(--ink-2, rgba(255, 255, 255, .78)); }
   .sh-dv-dial-face { position: absolute; left: 0; right: 0; top: 8px; height: var(--dial-px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: none; }

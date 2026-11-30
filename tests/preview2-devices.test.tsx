@@ -194,6 +194,54 @@ describe('climate-control', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'On' }));
     expect(frame(use.container, 'cl-fan').textContent).toMatch(/Fan\s*On/);
   });
+
+  it('draws the effective-Away target for a legacy dial, keeping Home and unavailable states', () => {
+    const authored = structuredClone(document);
+    const source = authored.dataSources.find(item => item.id === 'demo-climate-whole');
+    if (!source || source.kind !== 'model' || source.model !== 'climate@1') throw new Error('missing climate source');
+    source.inputs.effectiveAway = {
+      modeEntityId: 'sensor.demo_mode', ecoEntityId: 'climate.demo_eco', fallbackEntityId: 'binary_sensor.demo_away',
+    };
+    const draw = (mode: string, fallback: string, ecoState = 'off', baseAvailable = true) => {
+      const calls: string[] = [];
+      const base = [...deviceHouse().states!.values()].filter(state => baseAvailable || state.entityId !== source.inputs.entityId);
+      const view = mount('page-climate', { document: authored, mode: 'use', onSimulatedCall: line => calls.push(line), house: houseFrom({ states: [
+        ...base,
+        { entityId: 'climate.demo_eco', name: 'Eco', state: ecoState, temperature: 62, currentTemperature: 61.5 },
+        { entityId: 'sensor.demo_mode', name: 'Mode', state: mode },
+        { entityId: 'binary_sensor.demo_away', name: 'Away', state: fallback },
+      ] }) });
+      return { ...view, dial: frame(view.container, 'cl-dial'), calls };
+    };
+
+    const home = draw('Home', 'on');
+    expect(home.dial.textContent).toContain('Heating');
+    expect(home.dial.textContent).toContain('70.0 · 76.0');
+    expect(home.dial.querySelector('.sh-dv-dial-face strong')!.textContent).toContain('71');
+    expect(home.dial.querySelectorAll('[data-handle]')).toHaveLength(2);
+    expect(home.dial.querySelector('.sh-dv-dial')!.getAttribute('data-dimmed')).toBeNull();
+    expect(home.calls).toEqual([]);
+    home.unmount();
+
+    const away = draw('unknown', 'on');
+    expect(away.dial.textContent).toContain('Off');
+    expect(away.dial.textContent).toContain('Set to 62°F');
+    expect(away.dial.querySelector('.sh-dv-dial-face strong')!.textContent).toContain('62');
+    expect(away.dial.querySelectorAll('[data-handle]')).toHaveLength(1);
+    expect(away.dial.querySelector('.sh-dv-dial')!.getAttribute('data-dimmed')).toBe('true');
+    expect(away.calls).toEqual([]);
+    away.unmount();
+
+    const withoutHomeUnit = draw('Away', 'off', 'off', false);
+    expect(withoutHomeUnit.dial.querySelector('.sh-dv-dial')!.hasAttribute('data-state')).toBe(false);
+    expect(withoutHomeUnit.dial.textContent).toContain('Set to 62°F');
+    withoutHomeUnit.unmount();
+
+    const unavailable = draw('unknown', 'on', 'unavailable');
+    expect(unavailable.dial.querySelector('.sh-dv-dial')!.getAttribute('data-state')).toBe('unavailable');
+    expect(unavailable.dial.textContent).toContain('Unavailable');
+    expect(unavailable.dial.querySelectorAll('[data-handle], .sh-dv-marker')).toHaveLength(0);
+  });
 });
 
 describe('sprinkler-control', () => {

@@ -172,15 +172,17 @@ function Dial({ node, props, device }: { node: NodeOf<'climate-control'>; props:
   const { minimum, maximum, unit, size } = props.dial;
   // Geometry in the app's 320 point square (`ThermostatDialGeometry`): ring radius 145, ring width 24, knob 24 with a 4 point rim, marker 18 with a 3 point rim.
   const px = size === 'compact' ? 200 : size === 'modal' ? 260 : 300, c = px / 2, unitPx = px / 320, r = 145 * unitPx, ring = 24 * unitPx;
-  const low = device.number('low'), high = device.number('high'), target = device.number('target');
-  const range = low !== undefined && high !== undefined;
+  const setpoint = device.number('dialSetpoint'), high = device.number('dialHigh');
+  const range = device.flag('dialRange') && setpoint !== undefined && high !== undefined ? { low: setpoint, high } : undefined;
   const fraction = (value: number) => Math.max(0, Math.min(1, (value - minimum) / (maximum - minimum)));
   const at = (f: number) => { const angle = (135 + 270 * f) * Math.PI / 180; return [c + r * Math.cos(angle), c + r * Math.sin(angle)] as const; };
   const arc = (from: number, to: number) => { const [x1, y1] = at(from), [x2, y2] = at(to); return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${(to - from) * 270 > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
-  const action = (device.text('hvacAction') ?? '').toLowerCase(), mode = device.text('state');
-  const heat = action === 'heating' || (!action && mode === 'heat'), shown = range ? (high! + low!) / 2 : target;
-  const reading = device.number('current') ?? shown;
-  const label = device.phase === 'unavailable' ? props.unavailableText : device.phase === 'loading' ? props.loadingText : action ? words(action) : mode ? words(mode) : '';
+  const action = device.text('dialAction');
+  const heat = device.text('dialThermal') === 'heat';
+  const reading = device.number('dialReading');
+  const loading = device.phase === 'loading';
+  const unavailable = !loading && (action === undefined || (setpoint === undefined && reading === undefined));
+  const label = loading ? props.loadingText : unavailable ? props.unavailableText : action;
   const trail = (value: number | undefined, heatTrail: boolean) => value === undefined ? null : <path d={heatTrail ? arc(0, fraction(value)) : arc(fraction(value), 1)} className={heatTrail ? 'sh-dv-heat' : 'sh-dv-cool'} fill="none" strokeWidth={ring} strokeLinecap="round"/>;
   const handle = (value: number | undefined, kind: 'low' | 'high' | 'target') => {
     if (value === undefined) return null;
@@ -188,14 +190,16 @@ function Dial({ node, props, device }: { node: NodeOf<'climate-control'>; props:
     return <circle cx={x} cy={y} r={10 * unitPx} strokeWidth={4 * unitPx} className="sh-dv-handle" data-handle={kind} data-status={kind === 'target' ? heat ? 'heat' : 'idle' : undefined}/>;
   };
   const [mx, my] = reading === undefined ? [0, 0] : at(fraction(reading));
-  return <div className={`sh-dv-dial sh-dv-dial-${size}`} role="group" aria-label={node.title} data-state={device.phase === 'ready' ? undefined : device.phase} style={{ '--dial-px': `${px}px` } as React.CSSProperties}>
+  return <div className={`sh-dv-dial sh-dv-dial-${size}`} role="group" aria-label={node.title}
+    data-state={loading ? 'loading' : unavailable ? 'unavailable' : undefined} data-dimmed={device.flag('dialDimmed') || undefined}
+    style={{ '--dial-px': `${px}px` } as React.CSSProperties}>
     <svg viewBox={`0 0 ${px} ${px}`} width={px} height={px} aria-hidden="true">
       <path d={arc(0, 1)} className="sh-dv-track" fill="none" strokeWidth={ring} strokeLinecap="round"/>
-      {range ? <>{trail(low, true)}{trail(high, false)}</> : shown === undefined ? null : trail(shown, heat)}
-      {reading !== undefined && device.phase === 'ready' && <circle cx={mx} cy={my} r={7.5 * unitPx} strokeWidth={3 * unitPx} className="sh-dv-marker" data-status={heat ? 'heat' : 'idle'}/>}
-      {range ? <>{handle(low, 'low')}{handle(high, 'high')}</> : handle(shown, 'target')}
+      {range ? <>{trail(range.low, true)}{trail(range.high, false)}</> : trail(setpoint, heat)}
+      {reading !== undefined && !loading && !unavailable && <circle cx={mx} cy={my} r={7.5 * unitPx} strokeWidth={3 * unitPx} className="sh-dv-marker" data-status={heat ? 'heat' : 'idle'}/>}
+      {range ? <>{handle(range.low, 'low')}{handle(range.high, 'high')}</> : handle(setpoint, 'target')}
     </svg>
     <div className="sh-dv-dial-face"><small>{label}</small><strong>{reading !== undefined ? Math.round(reading) : '–'}<sup>{unit}</sup></strong>
-      {(range || shown !== undefined) && <span>{range ? `${low!.toFixed(1)} · ${high!.toFixed(1)}` : `Set to ${temp(shown, unit)}`}</span>}</div>
+      {range ? <span>{`${range.low.toFixed(1)} · ${range.high.toFixed(1)}`}</span> : setpoint !== undefined && <span>Set to {temp(setpoint, unit)}</span>}</div>
   </div>;
 }
