@@ -75,6 +75,7 @@
   .sh-dv-action .sh-tile-glyph { margin-bottom: 0; } .sh-dv-danger-tile .sh-tile-glyph { color: var(--danger); }
   .sh-dv-choice { display: block; width: 100%; } .sh-dv-choice-face { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 10px 14px; border-radius: 18px; background: var(--tile-bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
   .sh-dv-choice-face[data-on] { background: #1b4d83; }
+  .sh-dv-choice:disabled .sh-dv-choice-face { opacity: .65; }
 
   /* Vacuum map */
   .sh-dv-map { position: relative; height: var(--map-h, 300px); border-radius: 22px; background: var(--module); overflow: hidden; display: grid; place-items: center; }

@@ -753,6 +753,11 @@ Order, title, command/target symbols, map heights/copy/overlay and navigation
 attachments are authored. Settings have ordered role/title/hint entries.
 Choices and consumables must belong to their source descriptor.
 
+For an Auto-Clean room choice, Preview reads the room's skip switch: off
+means Included, on means Skipped, and an unavailable switch disables the
+choice. Preview simulates skip-switch changes without operating the vacuum
+or changing the manual Rooms selection.
+
 ```json
 {
   "id": "demo-map", "title": "Current Map", "type": "vacuum-control",
