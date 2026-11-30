@@ -15,7 +15,7 @@ import PropertiesPanel from '../src/workspace2/PropertiesPanel';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { Project } from './support/workspace2-surfaces';
-import pendingApp from '../contract/corpus/reject/pending-app-launch-tile.json';
+import pendingApp from '../contract/corpus/accept/app-launch-tile.json';
 import controls from '../src/preview2/fixtures/device-controls.json';
 import fixture from './fixtures/remote-composition.json';
 

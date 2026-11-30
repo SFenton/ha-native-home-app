@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it, vi } from 'vitest';
 import baseline from './fixtures/composition-first-slice.json';
 import camera from './fixtures/camera-composition.json';
-import projected from '../contract/corpus/reject/pending-camera-tile-face.json';
+import projected from '../contract/corpus/accept/camera-tile-face.json';
 import { compileCompositionDocument, supportedCompositionCapabilities, legacyManifest } from '../src/shared/composition/compiler';
 import { cameraTileTargets } from '../src/shared/composition/camera-tile-edit';
 import { authoredVideo } from '../src/shared/composition/video-edit';

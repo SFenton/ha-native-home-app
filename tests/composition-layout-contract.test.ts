@@ -16,7 +16,7 @@ const shipped: string[] = JSON.parse(read('capabilities.json').toString('utf8'))
 const SHIPPED = ['sh.overlay@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tile-parts@1'];
 const FACE = 'sh.bedside-tile-face@1';
 const WAKE_FACE = 'sh.wake-tile-face@1';
-const PENDING = ['sh.bedside-power-disc@1', FACE, WAKE_FACE];
+const PENDING = [WAKE_FACE];
 
 const envelopeOf = (name: string) => JSON.parse(readCase(name).toString('utf8'));
 const compileCaps = (name: string) => compileCompositionDocument(envelopeOf(name).document).capabilities;
@@ -24,6 +24,7 @@ const compileCaps = (name: string) => compileCompositionDocument(envelopeOf(name
 describe('layout contract: tab areas, tab bar, overlay and tile parts', () => {
   it('lists the shipped layout ids separately from the pending native extensions, and keeps the pending set sorted', () => {
     for (const id of SHIPPED) { expect(pendingCompositionCapabilities).not.toContain(id); expect(shipped).toContain(id); }
+    expect(shipped).toEqual(expect.arrayContaining(['sh.bedside-power-disc@1', FACE]));
     for (const id of PENDING) { expect(pendingCompositionCapabilities).toContain(id); expect(shipped).not.toContain(id); }
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
   });
@@ -67,7 +68,7 @@ describe('layout contract: tab areas, tab bar, overlay and tile parts', () => {
     expect(caps).toContain('sh.power-toggle@1');
     expect(compileCaps('pending-tile-parts-destination')).not.toContain('sh.bedside-power-disc@1');
   });
-  it('negotiates one pending Bed face without turning an existing state style into a projection', () => {
+  it('negotiates the Bed face without turning an existing state style into a projection', () => {
     const caps = compileCaps('pending-tile-parts-bedside-face');
     expect(caps).toContain(FACE);
     expect(compileCaps('pending-tile-parts-destination')).not.toContain(FACE);
@@ -114,7 +115,7 @@ describe('layout contract: tab areas, tab bar, overlay and tile parts', () => {
   });
   it('a tab container written the shipped way needs none of the new ids', () => {
     const shippedWay = JSON.parse(read('accept/family-pinned-tabs.json').toString('utf8'));
-    for (const id of [...SHIPPED, ...PENDING]) expect(shippedWay.capabilities).not.toContain(id);
+    for (const id of [...SHIPPED, 'sh.bedside-power-disc@1', FACE, ...PENDING]) expect(shippedWay.capabilities).not.toContain(id);
   });
   it('refuses a layout case whose capability the manifest leaves out', () => {
     const envelope = envelopeOf('pending-overlay-center');

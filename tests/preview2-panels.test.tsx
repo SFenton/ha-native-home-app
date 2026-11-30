@@ -57,7 +57,7 @@ function mount(document: CompositionDocument, node: CompositionNode | Compositio
 }
 
 it('draws formatted current weather in generic Text and distinguishes missing temperature from an unavailable entity', () => {
-  const envelope = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-weather-current-text.json'), 'utf8'));
+  const envelope = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-current-text.json'), 'utf8'));
   const document: CompositionDocument = envelope.document;
   const weather = (state: string, temperature?: number) => houseFrom({ states: [
     { entityId: 'weather.demo_forecast', name: 'Forecast', state, temperature },
@@ -75,7 +75,7 @@ it('draws formatted current weather in generic Text and distinguishes missing te
 });
 
 it('resolves Summary display and spoken reads from snapshots independently of the briefing icon', () => {
-  const { document }: { document: CompositionDocument } = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-weather-summary-current.json'), 'utf8'));
+  const { document }: { document: CompositionDocument } = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-summary-current.json'), 'utf8'));
   const briefing: NativeWeatherBriefing = {
     headline: 'Storms', symbol: 'cloud.bolt.rain.fill', symbolRole: 'caution', sentences: ['Rain this afternoon.', 'Dry overnight.'],
   };
@@ -100,7 +100,7 @@ it('resolves Summary display and spoken reads from snapshots independently of th
 });
 
 it('converts the passive Weather Hero into an editable Section, Stack and Text, with forecast values from the existing snapshot', () => {
-  const envelope = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-weather-forecast-hero.json'), 'utf8'));
+  const envelope = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-forecast-hero.json'), 'utf8'));
   const document: CompositionDocument = envelope.document;
   const id = 'weather-hero';
   document.pages[2].components = [{
@@ -140,7 +140,7 @@ it('converts the passive Weather Hero into an editable Section, Stack and Text, 
 });
 
 it('converts Weather Briefing atomically and allows the Repeat source to be inspected', () => {
-  const envelope = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-weather-briefing-repeat.json'), 'utf8'));
+  const envelope = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-briefing-repeat.json'), 'utf8'));
   const document: CompositionDocument = envelope.document;
   const id = 'weather-briefing';
   const visibleWhen = { type: 'exists' as const, value: { type: 'literal' as const, value: true } };
@@ -178,7 +178,7 @@ it('converts Weather Briefing atomically and allows the Repeat source to be insp
 });
 
 it('converts only the selected Summary and previews its loading and ready states from one Weather source', () => {
-  const { document }: { document: CompositionDocument } = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-weather-summary-current.json'), 'utf8'));
+  const { document }: { document: CompositionDocument } = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-summary-current.json'), 'utf8'));
   const original: CompositionNode = {
     id: 'weather-summary', type: 'weather-panel', title: 'Weather', layout: { span: 1, foldSide: 'leading' },
     visibleWhen: { type: 'exists', value: { type: 'literal', value: true } }, whenUnknown: 'keep',
@@ -239,7 +239,7 @@ it('converts only the selected Summary and previews its loading and ready states
 });
 
 it('renders only a supplied frozen forecast narrative, ordered and read once, without running a flow', () => {
-  const envelope = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-weather-briefing-repeat.json'), 'utf8'));
+  const envelope = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-briefing-repeat.json'), 'utf8'));
   const document: CompositionDocument = envelope.document;
   const house = (weatherBriefing?: NativeWeatherBriefing) => houseFrom({ states: [{
     entityId: 'weather.demo_forecast', name: 'Forecast', state: 'partlycloudy',
@@ -260,7 +260,7 @@ it('renders only a supplied frozen forecast narrative, ordered and read once, wi
 });
 
 function hourlyDocument(): CompositionDocument {
-  return JSON.parse(readFileSync(path.join(corpus, '../reject/pending-weather-hourly-repeat.json'), 'utf8')).document;
+  return JSON.parse(readFileSync(path.join(corpus, '../accept/weather-hourly-repeat.json'), 'utf8')).document;
 }
 
 it('selects Hourly Weather on a Repeat and lets a Symbol use the text from its current item', () => {

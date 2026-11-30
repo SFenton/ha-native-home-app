@@ -22,16 +22,20 @@ import { assertCompositionBounds, canonicalOfBounded, CompositionValidationError
 import { acceptsLocalValue, initialLocalValue } from './shell';
 import { HUMIDIFIER_FAULT_PROJECTION, deviceControlModel, isRoomDeviceSource, validateDeviceControl, validateDeviceSource, type RoomDeviceControl } from './room-devices';
 import { bedScopeProblems, bedroomCapabilities, bedroomProviders, bedroomWeekdays } from './bedroom';
-import { APP_LAUNCH_PROJECTION, remoteCapabilities, remoteControlIssues } from './remote';
+import { appLaunchCapability, APP_LAUNCH_PROJECTION, remoteCapabilities, remoteControlIssues } from './remote';
 import { deviceProviderCapabilities, isDeviceProvider, deviceProviderIssues, remoteUsesSpeakerTargets } from './device-providers';
 import { callServiceSchema, checkCallService, checkOperand, checkPredicate, operandKind, operandSchema, predicateSchema, type BudgetAccountingObserver, type CallService, type EnabledWhen, type ExpressionFacts, type ItemScope, type Operand, type Predicate, type WhenUnknown } from './expression';
 import { checkStateStyleLibrary, checkStateTileBinding, isStateTileFaceBinding, isStateTileWakeFaceBinding, usesFillInk, usesGlyphTint, usesStateFills } from './state-styles';
 import { identifierSchema } from '../validation';
 import { APP_STATE_CAPABILITY } from './app-state';
-import { checkModelRead, isWeatherSource, modelReadFields, readsWeatherForecast, weatherForecastReadScope, weatherRecordSets } from './model-reads';
+import {
+  checkModelRead, isWeatherSource, modelReadFields, readsWeatherForecast, weatherForecastReadScope, weatherRecordSets,
+  WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
+  WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
+} from './model-reads';
 import { pendingCompositionCapabilities } from './pending';
-import { navigationGridSourceId } from './navigation-grid';
-import { CAMERA_PREVIEW_PROJECTION } from './camera';
+import { navigationGridSourceId, navigationItemsGridCapability } from './navigation-grid';
+import { CAMERA_PREVIEW_PROJECTION, cameraTileFaceCapability, videoCameraSourceCapability } from './camera';
 import { cameraVideoSources } from './camera-tile-edit';
 import { checkPipelineProvider, checkPipelineRead, checkPipelineSource, checkRepeatProvider } from './pipeline/compile';
 import { checkRepeat, REPEAT_PAGING_OPTIONS, REPEAT_PRESENTATION, usesRepeatPagingOptions, usesRepeatPresentation } from './repeat';
@@ -180,6 +184,18 @@ export const supportedCompositionCapabilities: readonly string[] = [
   // Shipped: the app build that lists them is out.
   'sh.flow-average@1', 'sh.fold-sides@1', 'sh.state-style-glyph-tint@1', 'sh.text-keep@1',
   INK_DEFAULT_CAPABILITY,
+  // Required by the parity layout and supported by native-home ios/v2611.29.01.
+  appLaunchCapability, 'sh.bed-scope-context@1', 'sh.bedside-power-disc@1', 'sh.bedside-tile-face@1',
+  CLIMATE_MENUS_CAPABILITY, CLIMATE_TOGGLE_CAPABILITY, HUMIDIFIER_BOOLEAN_CAPABILITY, HUMIDIFIER_CHOICE_CAPABILITY,
+  BOUND_HUMIDIFIER_SCHEDULING_CAPABILITY, HUMIDIFIER_TIMER_CAPABILITY, cameraTileFaceCapability,
+  DIAL_BED_SIDE_TARGET_CAPABILITY, DIAL_CAPTION_CONTEXT_CAPABILITY, 'sh.dial-control@1', DIAL_HUMIDIFIER_NUMBER_CAPABILITY,
+  DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY, navigationItemsGridCapability, 'sh.humidifier-fault-notice@1',
+  CLIMATE_AWAY_CAPABILITY, 'sh.inline-alert-humidifier-fault@1', 'sh.light-tile-face@1', 'sh.overview-tile-face@1',
+  `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`, 'sh.room-device-presentation@1', 'sh.room-tile-face@1',
+  ROW_HUMIDIFIER_ACTIVITIES_CAPABILITY, 'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
+  'sh.stack-background-action@1', STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
+  WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
+  WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
   ...pendingCompositionCapabilities,
 ];
 /** A Home Assistant entity id: `domain.object`. */
@@ -2720,9 +2736,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   }
   for (const ref of providerRefs) {
     if (ref.node.projection === HUMIDIFIER_ACTIVITIES_PROJECTION) {
-      const source = sources.get(ref.id);
-      if (!source) add('invalid_reference', `${ref.path}/providerId`);
-      else if (!isRoomDeviceSource(source) || source.model !== 'humidifier@1') add('binding_type', `${ref.path}/providerId`);
+      const path = `${ref.path}/providerId`;
+      const source = collected.source(ref.id, path);
+      if (!source) add('invalid_reference', path);
+      else if (!isRoomDeviceSource(source) || source.model !== 'humidifier@1') add('binding_type', path);
       continue;
     }
     // Missing collection providers have historically been accepted. Do not turn this type-only check into an existence check.

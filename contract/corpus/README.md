@@ -81,11 +81,10 @@ so shipping an id is: update `capabilities.json` and `capabilities.pending.json`
 The `parts-*` files (60: 19 accepts, `accept/parts-*`, and 41 plain refusals, `reject/parts-*`; the five TC3 ids shipped with native-ingest ni-parts, so none is pending any more) cover the five TC3 ids in five families: options, disc, columns, row and check. They are written by `scripts/generate-parts-corpus.ts`; do not edit them by hand.
 
 The `tile-parts-bedside-face-*` cases are written only by
-`scripts/generate-layout-corpus.ts`. They pin the pending
+`scripts/generate-layout-corpus.ts`. They pin the
 `sh.bedside-tile-face@1` alternative, including the exact binding, bed-side
-source, strict mixed-field refusals and projection version. The valid Studio
-case and invalid Studio cases remain pending rejects until the app ships that
-id; no legacy `bed-tile` or Wake behavior is lowered through this lane.
+source, strict mixed-field refusals and projection version. Studio enables
+the Bed face for publication; the separate Wake face is still pending.
 
 The `tile-parts-wake-face-*` cases are written only by
 `scripts/generate-layout-corpus.ts`. They pin the separate pending
@@ -97,7 +96,7 @@ the shipped manifest refuses the pending capability. `family-wake-tile`
 remains the legacy compatibility witness.
 
 The `humidifier-boolean-*` cases are written by
-`scripts/generate-humidifier-boolean-corpus.ts`. They pin the pending
+`scripts/generate-humidifier-boolean-corpus.ts`. They pin the
 `sh.bound-humidifier-boolean@1` Power switch, Power capsule, Display switch, Scheduling switch and
 shared-fault shapes, plus closed-wire projection, presentation, icon, action and
 source refusals. The projected Scheduling case additionally requires `sh.bound-humidifier-scheduling@1`;
@@ -195,23 +194,28 @@ Evaluation: the subject kind `dialctl` (`{ op, input, ... }` with `op` `state`, 
 The `count-operand-` files cover the `count` operand under the shipped `sh.count@1`: how many of up to 32 entries' conditions hold, each entry with an optional `viewer` filter of `person.*` entities. The compiled cases are a sentence over the count, a node that hides at zero, numeric tests, an attribute and an `all` test, a viewer filter, a sum of two counts and the 32-entry maximum; the refused ones are no entries, 33 entries, the 64-node budget, a missing `of` or `test`, a test that is not a condition, an undeclared source, unknown fields on the count, an entry and a viewer, a viewer that is not a `person.*`, an empty viewer list, a count compared as text, a test nested past six levels and a count inside a Data Flow. The evaluation cases (`count-operand-*`) pin zero, one, many and all, the states `unavailable` and `unknown` as text, an entity with no state, loading, entries that cannot be answered (skipped; the whole count is `loading` or `unavailable` only when every entry in play is), the viewer filter (listed, not listed, no person entity, viewer not known yet, filtered out and never read), a sum, a rule over the count and a flow. They are written by `scripts/count-corpus.ts` through `generate-expression-corpus.ts`; do not edit them by hand.
 The `count-operand-` evaluation cases also pin every read path of a test (`raw-state`, `last-changed`, `viewer-person`, a viewer not known yet) reporting loading the same way, and the two `count` records: the operand, and the profile node (`sh.profile-count@1`).
 
-The `global-chrome-*` files (37, all `reject/pending-global-chrome-*`) cover `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1`, all pending: a shipped app refuses each as `unsupported_capability`, since no runtime draws them yet. A case the Studio compiles has no `studioIssue`; one it refuses records it. The app's own suite (`ServerUIGlobalChromeTests`) runs the compiler's rules with `ServerUIGlobalChrome.$understood` on and holds each case to that answer. When an id ships, move its cases to `accept/` or `reject/` as the promotion rule says. The Studio holds each case to the same first issues (`tests/global-chrome.test.ts`); the files are copied from native-home byte for byte. Twelve cases carry a header button with a drawn badge, which the Studio's `sh.badge-nodes@1` lane lists as a need and the app's compiler does not yet: their declared list lacks that id, so they record `studioIssue` `capability_manifest_mismatch` (the document compiles; the test compiles each one ignoring that id). That difference is the badge lane's to settle when the app ingests it, not this one's.
+The 37 `global-chrome-*` files cover `sh.sheet-levels@1`, now publishable, and
+the still-pending `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and
+`sh.tabs-visibility@1`. Some older envelopes carry a drawn header badge
+without declaring `sh.badge-nodes@1`; Studio still reports
+`capability_manifest_mismatch` for those at the envelope boundary.
+`tests/global-chrome.test.ts` checks the document separately from the envelope.
 
-The `humidifier-shared-*` files are written only by `scripts/generate-humidifier-fault-notice-corpus.ts`. The two compiling envelopes are pending `reject/pending-humidifier-shared-*` cases for `sh.humidifier-fault-notice@1`: one passive notice and one explicitly suppressed Power atom. The remaining cases pin notice options, missing fault copy, legacy copy requirements and rejection of suppression on another device kind. Regenerating them never rewrites the existing Humidifier scheduling or Hero fixtures.
+The `humidifier-shared-*` files are written only by `scripts/generate-humidifier-fault-notice-corpus.ts`. The two accepted envelopes for `sh.humidifier-fault-notice@1` cover one passive notice and one explicitly suppressed Power atom. The remaining cases pin notice options, missing fault copy, legacy copy requirements and rejection of suppression on another device kind.
 
 The `humidifier-info-*` cases are written only by
 `scripts/generate-humidifier-info-corpus.ts`. They pin all ten values of the
-pending `sh.status-pill-humidifier-info@1` projection plus the twelve-row r14
+`sh.status-pill-humidifier-info@1` projection plus the twelve-row r14
 shape, while keeping the generic `status-pill` and
 `room-device-control`/`humidifier-info` wires accepted. The rejection cases
 hold closed binding, source/model, copy, fault-label and legacy/generic-field
 diagnostics. Non-shared nodes require both fault labels; the r14 shape uses
-shared feedback and remains pending behind its existing
+shared feedback and requires its existing
 `sh.humidifier-fault-notice@1` capability as well as the new projection id.
 
 The `dialctl-bed-side-target-*` files are generated from `scripts/dialctl-corpus.ts` through
-`scripts/generate-expression-corpus.ts`. `reject/pending-dialctl-bed-side-target.json` is accepted
-by the Studio and refused by the shipped app at pending `sh.dial-bed-side-target@1`. The focused
+`scripts/generate-expression-corpus.ts`. `accept/dialctl-bed-side-target.json` is the accepted
+witness for `sh.dial-bed-side-target@1`. The focused
 rejects pin the provider projection's strict fields, wrong/missing source paths, raw action and
 second spoken value. Their JSON stays in this Studio corpus only; the Native lane checks the same
 wire from its own copied corpus only after the parent hands these bytes across.

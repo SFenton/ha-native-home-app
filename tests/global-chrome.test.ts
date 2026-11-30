@@ -53,28 +53,31 @@ describe('global-chrome corpus cases', () => {
   const cases = index.cases.filter(item => item.file.includes('global-chrome'));
   const documentOf = (file: string): J => JSON.parse(readFileSync(path.join(directory, file), 'utf8')).document;
 
-  it('carries all 37 native cases, each pending, each refused by the shipped list for a global-chrome id', () => {
+  it('carries all 37 native cases and holds back only those declaring a pending chrome capability', () => {
     expect(cases).toHaveLength(37);
     for (const item of cases) {
-      expect(item.pending).toBe(true);
-      expect(item.issue?.code).toBe('unsupported_capability');
-      expect(globalChromeCapabilities).toContain(item.issue?.capability);
+      const { capabilities: declared }: { capabilities: string[] } = JSON.parse(readFileSync(path.join(directory, item.file), 'utf8'));
+      const pending = declared.find(id => pendingCompositionCapabilities.includes(id));
+      expect(Boolean(item.pending), item.file).toBe(pending !== undefined);
+      if (pending) expect(item.issue).toMatchObject({ code: 'unsupported_capability', capability: pending });
     }
   });
 
-  it.each(cases.filter(item => item.studioIssue && item.studioIssue.code !== 'capability_manifest_mismatch'))('the document of $file is refused as $studioIssue.code at $studioIssue.pointer', item => {
-    expect(first(documentOf(item.file))).toEqual(item.studioIssue);
+  const documentIssue = (item: typeof cases[number]) => item.pending ? item.studioIssue : item.issue;
+  const structural = (item: typeof cases[number]) => {
+    const issue = documentIssue(item);
+    return issue !== undefined && issue.code !== 'capability_manifest_mismatch';
+  };
+  it.each(cases.filter(structural))('the document of $file has the recorded structural refusal', item => {
+    expect(first(documentOf(item.file))).toEqual(documentIssue(item));
   });
 
   // The twelve whose envelope the Studio refuses (`capability_manifest_mismatch`) hold a header button with a drawn badge, which the Studio lists `sh.badge-nodes@1` for.
-  it.each(cases.filter(item => !item.studioIssue || item.studioIssue.code === 'capability_manifest_mismatch'))('the document of $file compiles, to the declared list plus shipped ink and the badge id', item => {
+  it.each(cases.filter(item => !structural(item)))('the document of $file compiles, to the declared list plus shipped ink and the badge id', item => {
     const declared: string[] = JSON.parse(readFileSync(path.join(directory, item.file), 'utf8')).capabilities;
     expect(capabilities(documentOf(item.file)).filter(name => name !== 'sh.badge-nodes@1')).toEqual([...new Set([...declared, INK_DEFAULT_CAPABILITY])].sort());
   });
 
-  it('names the pending capabilities in the Studio list', () => {
-    for (const id of globalChromeCapabilities) expect(pendingCompositionCapabilities).toContain(id);
-  });
 });
 
 // MARK: - Levels

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
-import overviewFixture from '../contract/corpus/reject/pending-overview-tile-face.json';
+import overviewFixture from '../contract/corpus/accept/overview-tile-face.json';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { endOf, insertMade } from '../src/workspace2/add/insert';
 import AddPicker, { type AddChoice } from '../src/workspace2/add/AddPicker';

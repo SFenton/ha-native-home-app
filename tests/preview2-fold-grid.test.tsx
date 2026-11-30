@@ -7,7 +7,7 @@ import { emptyOverlay } from '../src/preview2/projections';
 import Preview2, { previewWindows, type PreviewSurface } from '../src/preview2/Preview2';
 import { withPose, type PreviewWindow } from '../src/preview2/windows';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
-import navigationItems from '../contract/corpus/reject/pending-grid-navigation-items-room-collection.json';
+import navigationItems from '../contract/corpus/accept/grid-navigation-items-room-collection.json';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const base = homeDomains.document as unknown as CompositionDocument;

@@ -77,14 +77,14 @@ async function menuOf(page: Page, title: string) {
   return menu;
 }
 
-test('the Sheets list draws a sheet\'s levels beneath it, tagged Level, with "Needs a newer app", and a level no sheet reaches under Not Linked', async ({ page }) => {
+test('the Sheets list draws a sheet\'s levels beneath it, tagged Level, and a level no sheet reaches under Not Linked', async ({ page }) => {
   await openWorkspace(page);
   const list = await openSheets(page);
   const before = await titles(page);
   // The levels come straight under their sheet, before whatever the open sheet holds.
   expect(before.slice(before.indexOf('Lights'), before.indexOf('Lights') + 3)).toEqual(['Lights', 'Demo Room 1 Level', 'Demo Room 2 Level']);
   await expect(list.getByText('Level', { exact: true }).first()).toBeVisible();
-  await expect(list.getByText('Needs a newer app').first()).toBeVisible();
+  await expect(list.getByText('Needs a newer app')).toHaveCount(0);
   await expect(list.getByText('Demo Spare Level').first()).toBeVisible();
   await expect(list.getByText('No Way In').first()).toBeVisible();
   await expect(page.getByText('A level opens inside its sheet, with Back and Close. Move it to Pages and it opens as a page, with the tabs and header buttons.')).toBeVisible();
@@ -121,20 +121,6 @@ test('on a desktop a closed sheet lists neither its levels nor its rows; opening
   await shoot(page, 'sheet-closed');
   await list.getByRole('button', { name: 'Show what is in Lights' }).click();
   expect(await titles(page)).toContain('Demo Room 1 Level');
-});
-
-test('a level row gives its title the first line, whole: the tag and the note follow below', async ({ page }) => {
-  test.skip(isPhone(page), 'Desktop rows.');
-  await openWorkspace(page);
-  const list = await openSheets(page);
-  for (const name of ['Demo Room 1 Level', 'Demo Room 2 Level']) {
-    const title = list.locator('[role=treeitem]').filter({ has: page.locator('.w2-tree-title', { hasText: new RegExp(`^${name}$`) }) }).locator('.w2-tree-title');
-    await expect(title).toHaveText(name);
-    // It has the first line to itself, across the whole text column, with the tag and the note below it. (Whether a long name still fits depends on the font, so the width of the line is what is asserted, not the font's measure of the text.)
-    const [titleBox, columnBox, subBox] = await Promise.all([title.boundingBox(), title.locator('xpath=..').boundingBox(), title.locator('xpath=following-sibling::*[1]').boundingBox()]);
-    expect(Math.abs(titleBox!.width - columnBox!.width)).toBeLessThanOrEqual(1);
-    expect(subBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height - 1);
-  }
 });
 
 test('+ Level is disabled with its reason beside it while no sheet is on show', async ({ page }) => {

@@ -17,7 +17,6 @@ Weather
 Needs a newer app. Publishing it waits for an app update.
 Navigation Subtitle
 None
-Needs a newer app. Publishing it waits for an app update.
 The app shows this on iOS 26 or later. Earlier systems keep the title alone; pushed pages never inherit it.
 Appearance
 System

@@ -93,7 +93,7 @@ describe('Swipe to Adjust presets', () => {
 });
 
 describe('Light Level on a State Tile', () => {
-  const file = 'reject/pending-light-tile-face.json';
+  const file = 'accept/light-tile-face.json';
   it('round-trips both Light variants without an unused icon or the legacy capability', () => {
     const projected = decodeCompositionPublication(bytes(file));
     const { pages: [page] } = projected.document;

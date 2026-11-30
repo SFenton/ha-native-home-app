@@ -12,7 +12,7 @@ import type { Workspace2 } from '../src/workspace2/useWorkspace2';
 import { copyOf, voiceIssues } from './support/copy';
 import { Project } from './support/workspace2-surfaces';
 import firstSlice from './fixtures/composition-first-slice.json';
-import humidifierCorpus from '../contract/corpus/reject/pending-dialctl-humidifier-number.json';
+import humidifierCorpus from '../contract/corpus/accept/dialctl-humidifier-number.json';
 
 type J = Record<string, any>;
 const slice = (firstSlice as unknown as { document: CompositionDocument }).document;
