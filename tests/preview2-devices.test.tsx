@@ -243,6 +243,46 @@ describe('remote-control', () => {
     expect(frame(container, 'rm-kb').querySelector('input')!.getAttribute('placeholder')).toBe('Enter text');
   });
 
+  it('uses the status of each HDMI option even when the media player is unavailable', () => {
+    const first = nodes.find(node => node.id === 'rm-hue-in');
+    if (first?.type !== 'remote-control' || first.props.kind !== 'hue-input') throw new Error('Missing fixture HDMI input');
+    const states = [...deviceHouse().states!.values()];
+    const selectId = 'select.demo_hue_input';
+    const statuses = ['on', 'off', 'unplugged', 'unknown'];
+    const options = statuses.map((_, index) => `HDMI ${index + 1}`);
+    const statusIds = statuses.map((_, index) => `binary_sensor.demo_hue_hdmi${index + 1}`);
+    const { props } = first;
+    const components: CompositionNode[] = options.map((option, index) => ({
+      ...first, id: `test-hdmi-${index + 1}`, title: option, props: { ...props, option },
+    }));
+    const preview: CompositionDocument = {
+      ...document,
+      pages: document.pages.map(page => page.id === 'page-remote' ? { ...page, components } : page),
+      dataSources: document.dataSources.map(source => source.kind === 'model' && source.model === 'media-remote-config@1' && source.inputs.lightSync
+        ? { ...source, inputs: { ...source.inputs, lightSync: { ...source.inputs.lightSync, hdmiStatusEntityIds: statusIds } } }
+        : source),
+    };
+    const baseStatus = states.find(state => state.entityId === statusIds[0])!;
+    const otherStates = states.filter(state => ![selectId, statusIds[0], 'media_player.demo_unit'].includes(state.entityId))
+      .concat(statuses.map((state, index) => ({ ...baseStatus, entityId: statusIds[index], state })));
+    const select = states.find(state => state.entityId === selectId)!;
+    const inspect = (withSelect: typeof states, expected: [string, boolean][]) => {
+      const { container, unmount } = mount('page-remote', { document: preview, mode: 'use', house: houseFrom({ states: otherStates.concat(withSelect) }) });
+      expect(components.map((node) => {
+        const row = frame(container, node.id);
+        return [row.querySelector('.sh-row-secondary')?.textContent, within(row).getByRole<HTMLButtonElement>('button').disabled];
+      })).toEqual(expected);
+      unmount();
+    };
+    inspect([{ ...select, state: 'HDMI 3', options }], [
+      ['Connected', false], ['Connected', false], ['Disconnected', true], ['Disconnected', true],
+    ]);
+    inspect([{ ...select, state: 'HDMI 1', options: options.slice(0, 3) }], [
+      ['Selected', false], ['Connected', false], ['Disconnected', true], ['Unavailable', true],
+    ]);
+    inspect([], options.map(() => ['Unavailable', true]));
+  });
+
   it('moves the volume and types text in Use, and never calls a service', () => {
     const calls: string[] = [];
     const { container } = mount('page-remote', { mode: 'use', onSimulatedCall: s => calls.push(s) });
