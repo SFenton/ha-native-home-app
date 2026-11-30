@@ -124,7 +124,7 @@ describe('Sheet settings', () => {
     fireEvent.click(reveal());
     expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation).toMatchObject({ reveal: 'grouped' });
     expect(compileCompositionDocument(last).capabilities).toContain('sh.sheet-reveal@1');
-    expect(within(reveal().closest<HTMLElement>('.w2-row')!).getByText(/Needs a newer app/)).toBeTruthy();
+    expect(within(reveal().closest<HTMLElement>('.w2-row')!).queryByText(/Needs a newer app/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fitted' }));
     expect(reveal().disabled).toBe(true);

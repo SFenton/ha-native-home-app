@@ -70,7 +70,7 @@ const sheetOnly = (): CompositionDocument => {
 };
 
 describe('the Sheets list with levels', () => {
-  it('draws a sheet\'s levels indented beneath it with the Level tag and "Needs a newer app", and the ones no sheet reaches under Not Linked', () => {
+  it('draws a sheet\'s levels indented beneath it with the Level tag and no pending warning, and the ones no sheet reaches under Not Linked', () => {
     render(<Harness/>);
     open();
     const sheet = rowOf('Palette');
@@ -78,7 +78,7 @@ describe('the Sheets list with levels', () => {
     const level = rowOf('Demo Level A');
     expect(level.getAttribute('aria-level')).toBe('2');
     expect(within(level).getByText('Level')).toBeTruthy();
-    expect(within(level).getByText('Needs a newer app')).toBeTruthy();
+    expect(within(level).queryByText('Needs a newer app')).toBeNull();
     expect(surfaceTitles()).toEqual(['Palette', 'Demo Level A', 'Demo Level B', 'Demo Level C']);
     expect(rowOf('Demo Level C').getAttribute('aria-level')).toBe('1');
     expect(within(rowOf('Demo Level C')).getByText('No Way In')).toBeTruthy();
@@ -106,18 +106,6 @@ describe('the Sheets list with levels', () => {
     expect(surfaceTitles()).toEqual(['Palette', 'Demo Level A', 'Demo Level B', 'Demo Level C']);
     fireEvent.click(screen.getByRole('button', { name: 'Hide what is in Palette' }));
     expect(surfaceTitles()).toEqual(['Palette', 'Demo Level C']);
-  });
-
-  it('a level row with a note: the title alone on line 1, then the tags and the note', () => {
-    render(<Harness/>);
-    open();
-    const level = rowOf('Demo Level A');
-    const text = level.querySelector('.w2-tree-text')!;
-    expect(text.children[0].className).toBe('w2-tree-title');
-    expect(text.children[0].textContent).toBe('Demo Level A');
-    expect(text.children[1].className).toBe('w2-tree-sub');
-    expect(text.children[1].textContent).toBe('LevelNeeds a newer app');
-    expect(level.querySelector('.w2-tree-head')).toBeNull();
   });
 
   it('a refusal stays, with the warning mark, until the next action in the library', async () => {
@@ -287,14 +275,14 @@ describe('the Pages list', () => {
 });
 
 describe('the phone\'s Pages sheet', () => {
-  it('lists a sheet\'s levels beneath it, with the Level tag and the note, and + Level for the sheet on show', async () => {
+  it('lists a sheet\'s levels beneath it with the Level tag, and + Level for the sheet on show', async () => {
     const document = withLevels();
     const changed = vi.fn();
     render(<><NavigationHost ws={Project.workspace(document)}/><PagesPanel document={document} current={{ kind: 'modal', id: 'modal-swatch' }} onPick={() => {}} actions={{ onChange: changed }}/></>);
     expect(screen.getByRole('button', { name: 'Sheets' }).getAttribute('aria-pressed')).toBe('true');
     const names = screen.getAllByRole('button', { name: /^More for / }).map(button => button.getAttribute('aria-label'));
     expect(names).toEqual(['More for Palette', 'More for Demo Level A', 'More for Demo Level B', 'More for Demo Level C']);
-    expect(screen.getAllByText('Needs a newer app')).toHaveLength(3);
+    expect(screen.queryByText('Needs a newer app')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More for Demo Level B' }));
     fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to Pages' }));
     expect(changed).toHaveBeenCalledTimes(1);

@@ -106,7 +106,7 @@ const withHumidifierSource = (document: J) => document.dataSources.push({
 });
 
 describe('the two dial ids', () => {
-  it('adds the pending Bed-side target projection without requiring the legacy bedroom target', () => {
+  it('adds the Bed-side target projection without requiring the legacy bedroom target', () => {
     const dial = bedSideDial();
     expect(compositionNodeSchema.parse(dial)).toEqual(dial);
     const capabilities = compile([dial], withBedSource());
@@ -115,7 +115,6 @@ describe('the two dial ids', () => {
     ]));
     expect(capabilities).not.toContain('sh.bed-target@1');
     expect(capabilities).not.toContain('sh.bedroom-control@1');
-    expect(pendingCompositionCapabilities).toContain('sh.dial-bed-side-target@1');
   });
   it('keeps a legacy authored dial byte-for-byte in its old branch', () => {
     const legacy = dialControl();
@@ -143,7 +142,7 @@ describe('the two dial ids', () => {
     expect(bedIssue(bedSideDial({ a11y: { label: { type: 'read', from: { type: 'source', sourceId: 'bed-source', path: ['stateText'] }, as: 'string', missing: 'unavailable' } } })))
       .toMatchObject({ code: 'unknown_variant', pointer: at('/a11y/label/type') });
   });
-  it('adds one pending Humidifier number projection for Mist and Target Humidity, with only its existing opt-ins', () => {
+  it('adds one Humidifier number projection for Mist and Target Humidity, with only its existing opt-ins', () => {
     for (const command of ['mist', 'target-humidity'] as const) {
       const dial = humidifierDial(command);
       expect(compositionNodeSchema.parse(dial)).toEqual(dial);
@@ -162,7 +161,6 @@ describe('the two dial ids', () => {
     expect(compile([target], withHumidifierSource)).toEqual(expect.arrayContaining([
       DIAL_HUMIDIFIER_NUMBER_CAPABILITY, 'sh.room-device-presentation@1', 'sh.humidifier-fault-notice@1',
     ]));
-    expect(pendingCompositionCapabilities).toContain(DIAL_HUMIDIFIER_NUMBER_CAPABILITY);
     expect(compile([dialControl()])).not.toContain(DIAL_HUMIDIFIER_NUMBER_CAPABILITY);
   });
   it('requires projection, source and Humidifier command fields with closed variants', () => {
@@ -257,14 +255,14 @@ describe('the two dial ids', () => {
       issues: [expect.objectContaining({ code: 'capability_manifest_mismatch', pointer: '/capabilities' })],
     }));
   });
-  it('keeps dial extensions pending until their native renderer ships', () => {
+  it('ships the parity dial controls without enabling dial text placement', () => {
     const shipped = JSON.parse(readFileSync(path.join(corpus, 'capabilities.json'), 'utf8'));
-    const pendingDial = [
+    expect(shipped).toEqual(expect.arrayContaining([
       'sh.dial-bed-side-target@1', 'sh.dial-caption-context@1', 'sh.dial-control@1', 'sh.dial-humidifier-number@1',
-      'sh.dial-system-ink@1', 'sh.dial-temperature-command@1', 'sh.dial-text-place@1',
-    ];
-    for (const id of pendingDial) expect(shipped).not.toContain(id);
-    expect(pendingCompositionCapabilities.filter(id => id.startsWith('sh.dial-'))).toEqual(pendingDial);
+      'sh.dial-system-ink@1', 'sh.dial-temperature-command@1',
+    ]));
+    expect(shipped).not.toContain('sh.dial-text-place@1');
+    expect(pendingCompositionCapabilities.filter(id => id.startsWith('sh.dial-'))).toEqual(['sh.dial-text-place@1']);
   });
   it('are declared by what uses them and only then', () => {
     const wanted = (list: string[]) => list.filter(id => ids.includes(id));

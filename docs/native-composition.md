@@ -323,7 +323,7 @@ The specialized forecast panels in Studio Preview still draw static
 skeletons and do not model the native presentation's selection or adaptive
 movement.
 
-Text and rules can read a `home-weather@1` source directly under the pending
+Text and rules can read a `home-weather@1` source directly under the
 `sh.weather-current-reads@1` capability. Reuse the page's Weather source or add
 one via **Data → + Source → Weather**. The shared value picker offers
 **Condition Text**, **Temperature with Degree Sign**, and numeric **Temperature**
@@ -338,7 +338,7 @@ to edit its layout, typography, values and forecast notice independently. The
 plain Section keeps the reading centered at the available width and the notice
 leading. This keeps the original Weather source and notice copy. The value picker
 offers **Today’s High**, **Today’s Low**, **Today’s High and Low** and **Forecast Status**
-under pending `sh.weather-forecast-reads@1`. The numeric values use the
+under `sh.weather-forecast-reads@1`. The numeric values use the
 provider's unit; the formatted range is blank if neither value exists.
 Status is `loading`, `empty`, `error`, `stale` or `ready`, with error taking
 precedence over stale and neither clearing cached values. Only reads on a
@@ -355,7 +355,7 @@ any Repeat to an existing Weather source's ordered frozen sentences. In the
 cell, **Current item → text** reads one sentence. The value picker also offers
 **Briefing Headline**, **Briefing Symbol** (an SF Symbol name), and **Briefing
 Symbol Role** (`condition`, `calm`, `notable`, `caution`, `alert`). These reads
-and the record set require pending `sh.weather-briefing-reads@1`. They share
+and the record set require `sh.weather-briefing-reads@1`. They share
 the page's existing forecast demand. Neither the document nor Preview
 generates a briefing. If the Preview host does not supply a resolved
 `weatherBriefing` snapshot, Preview shows the current condition and the
@@ -367,13 +367,13 @@ fields `time` (starting with `Now`), `symbol` (an SF Symbol name),
 `temperature` (with the degree sign), and `spoken` (the hour, condition and
 unit-bearing temperature). Bind the Symbol's text source to `symbol` and the
 cell Stack's accessibility label to `spoken` to read each hour once. Use
-Repeat's own placeholder, paging, and state copy. This requires pending
+Repeat's own placeholder, paging, and state copy. This requires
 `sh.weather-hourly-records@1` and shares the page's forecast demand. Preview
 uses the existing hourly snapshot and its time zone; it cannot tell when
 Native is showing a retained stale feed. The source does not provide wind or
 precipitation records.
 
-The pending `sh.weather-summary-reads@1` fields on an existing Weather source
+The `sh.weather-summary-reads@1` fields on an existing Weather source
 are `summaryCurrentSymbol` (the current condition with the source's sun input)
 and `summaryTemperatureText` (the unit-bearing reading). Neither requests
 forecasts. `summaryTodayRange` is the compact high/low display and
@@ -397,7 +397,7 @@ For a standalone Text set **When it does not fit → Slide with accessible
 wrap** and **Most lines → 1**. It slides at standard text sizes, but wraps at
 accessibility text sizes or with Reduce Motion. It keeps one accessible
 reading. **Slide** keeps the original single-line behavior. Accessible wrap
-requires pending `sh.text-ticker-wrap@1`; it is not an option for a dial's
+requires `sh.text-ticker-wrap@1`; it is not an option for a dial's
 center text.
 
 New schema-supported fields appear without a second editor representation.
@@ -621,14 +621,13 @@ Rules the corpus pins down:
   nonempty activities, an available schedule master and no active vacation before changing the master. This does not edit activities.
   The projection derives `sh.bound-humidifier-boolean@1` only when mounted, alongside
   `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; presentation and shared-fault capabilities are opt-in.
-  Scheduling also requires `sh.humidifier-scheduling@1` and the pending `sh.bound-humidifier-scheduling@1` so that readers
-  supporting only Power and Display reject it. The legacy Scheduling wire remains supported. Do not promote or deploy either
-  pending projection capability before Native ships the matching reader.
+  Scheduling also requires `sh.humidifier-scheduling@1` and `sh.bound-humidifier-scheduling@1` so that readers
+  supporting only Power and Display reject it. The legacy Scheduling wire remains supported.
   For a Climate switch, `bound-control` kind `toggle` also accepts `{ "projection": "climate-toggle@1", "sourceId": <climate@1 source> }`.
   The source must target a `switch` or `input_boolean`. The node takes a standard icon and optional visibility, and its props
   take `hint`, `loadingText`, `unavailableText` and `errorText`. No control value, gate, face or raw command fields are accepted:
   the existing Climate source owns tracking eligibility, optimistic state, and `homeassistant.toggle`. This does not cover
-  `explicit-switch`, which deterministically sends turn-on or turn-off commands. The pending `sh.bound-climate-toggle@1`
+  `explicit-switch`, which deterministically sends turn-on or turn-off commands. The `sh.bound-climate-toggle@1`
   capability replaces `sh.climate-toggle@1` for converted nodes; ordinary toggles and legacy Climate wires still compile.
   The preset is applied only after the author picks a compatible model. Simulation is local and uses the same toggle command.
   A generic `bound-control` Choice can also bind `{ "projection": "climate-menus@1", "sourceId": <climate@1 source> }`.
@@ -657,7 +656,7 @@ Rules the corpus pins down:
   writes provider and projection in one change, and removes stale row-action/refresh fields. Choosing a Data Flow,
   built-in list or new flow removes the projection. Preview can force an ordinary list state but otherwise reports
   unavailability rather than manufacturing activity data or making an HA request. The mounted projection derives
-  `sh.row-humidifier-activities@1`, remains pending, and is not a publication gate or presentation approval.
+  `sh.row-humidifier-activities@1`; that requirement is not a presentation approval.
 - **Remote commands** (`media-remote-config@1`) may call any domain, service or script. Only the shape is checked
   (`src/shared/composition/service-vocabulary.ts`, mirroring the app's `ServerUIServiceVocabulary.allows`): a target must
   start with the called domain and a `script` call has no target. The per-slot service tables and the publish-time
@@ -1258,7 +1257,7 @@ Capabilities are `sh.camera-stream@1`, `sh.camera-tile@1`,
 ordinary bindings, symbols, navigation, grid and modal capabilities actually
 used by the document. Viewer requires video and controls capabilities too.
 Both compilers compute exact closure; none are added to the frozen first slice.
-The Camera Preview State Tile uses pending `sh.camera-tile-face@1` instead of
+The Camera Preview State Tile uses `sh.camera-tile-face@1` instead of
 `sh.camera-tile@1`. In Studio use **Add → Tile → Show a Camera Preview**, or
 **Convert to State Tile** on an existing camera tile. The inspector changes the
 camera and viewer as a pair and leaves the viewer's source and controls alone.
@@ -1267,7 +1266,7 @@ Record individually in the inspector. Record is offered only for a model with
 recording configured. **Convert to Video** preserves an existing viewer's
 identity, source and control order. A `camera-live@1` Video without controls
 lowers into the video-only presentation; with controls it keeps the shared
-aspect-fitting viewer. The typed binding requires pending
+aspect-fitting viewer. The typed binding requires
 `sh.video-camera-source@1`, not the legacy `sh.camera-viewer@1`.
 See matching synthetic fragments in `tests/fixtures/camera-composition.json`
 and native `apple/Tests/HassCoreTests/ServerUICameraFixture.json`.
@@ -1439,8 +1438,9 @@ Refusal-only events are buffered until the Checker finishes. If malformed fields
 - **Data Flow additions.** Two request kinds: `entities` (1 to 64 literal entity ids and up to 8 named attributes; rows are
   `{ entityId, state, ...attributes }`; no `refresh`, the flow runs when an observed entity changes) and `none` (no data; `value` is an operand over
   the parameters, the viewer and the clock). A document holds up to 128 flows.
-- **Pending.** `sh.avatar@1`, `sh.badge-nodes@1`, `sh.badge-spoken@1`, `sh.bound-humidifier-boolean@1`, `sh.bound-humidifier-scheduling@1`, `sh.component-values@1`, `sh.dial-bed-side-target@1`, `sh.dial-humidifier-number@1`, `sh.dial-text-place@1`, `sh.humidifier-fault-notice@1`, `sh.status-pill-humidifier-info@1`, `sh.shell-profile@1`, and the four global-chrome ids `sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and `sh.tabs-visibility@1` (see [global chrome](#global-chrome-sheet-levels-page-hides-wide-open-and-tab-bar-visibility-lane-gc-studio-schema)) remain in `contract/corpus/capabilities.pending.json`. The native
-  capability list is `contract/corpus/capabilities.json`. An id is
+- **Publication target.** Studio's shipped and pending capabilities are recorded in `contract/corpus/capabilities.json` and
+  `contract/corpus/capabilities.pending.json`. The parity promotion targets native-home `ios/v2611.29.01`; it does not enable unrelated
+  pending features or change any saved or published layout. An id is
   mutable until a publication that uses it has been served, so changes fold into `@1`; after that, a change of meaning is `@2` beside `@1`.
 
 ### Generic parts (lane TC3)
@@ -1703,9 +1703,9 @@ the clock is between two moments). A document that uses none of the new fields d
   - `paging` (a horizontal repeat only, else `invalid_combination` at `props/paging`) is `{ compact, regular, scaleByTextSize?, minimum?, indicator?, buttons?, label? }`: `compact` and `regular` are 1 to 12
     (`limit_exceeded`), `scaleByTextSize` is four factors above 0 and at most 1 that never grow, `minimum` is at most the smaller of the two counts, `buttons` is `never` or `regular-width`.
     By default, a page uses the row's own width and holds `floor(count * factor)` cells for the text-size step, never below `minimum` and never above the count.
-    **`sh.repeat-paging-options@1`** is pending in Studio. **Measure pages by → Window size class** writes `sizing: "window-class"`: use the inherited size class, even inside a split column, and round scaled counts to the nearest cell. The four Native steps are through Large, XL–XXXL, AX1–AX2 and AX3–AX5. Preview uses the simulated window class and approximates the steps with its text scale.
+    **Measure pages by → Window size class** (`sh.repeat-paging-options@1`) writes `sizing: "window-class"`: use the inherited size class, even inside a split column, and round scaled counts to the nearest cell. The four Native steps are through Large, XL–XXXL, AX1–AX2 and AX3–AX5. Preview uses the simulated window class and approximates the steps with its text scale.
     When **Buttons → At regular width** is on, **Button placement → Strip edges** writes `buttonPlacement: "edges"` and reserves room beside the strip for 44-point buttons. **Previous button name** and **Next button name** set `previousLabel` and `nextLabel`. Placement and names are refused without regular-width buttons. Resizing follows the record at the previous page's leading edge. With edge placement, the indicator's two halves move one page at a time; in Preview, the arrow keys also adjust the named indicator.
-  - **`sh.repeat-presentation@1`** is pending in Studio. **Minimum cell height** (`cellMinHeight`) vertically centers both templates in at least the authored height. **Loading presentation → Decorative placeholders** (`placeholder.presentation: "decorative"`) keeps the authored placeholder artwork and visual pager, with one spoken loading text instead of a visible caption or accessible pager controls. Paged artwork keeps its natural width, centered even in a narrower cell. The first real records start on page one.
+  - Under `sh.repeat-presentation@1`, **Minimum cell height** (`cellMinHeight`) vertically centers both templates in at least the authored height. **Loading presentation → Decorative placeholders** (`placeholder.presentation: "decorative"`) keeps the authored placeholder artwork and visual pager, with one spoken loading text instead of a visible caption or accessible pager controls. Paged artwork keeps its natural width, centered even in a narrower cell. The first real records start on page one.
     **No-data message style → Leading footnote** (`messageStyle: "leading-footnote"`) uses a wrapping footnote when a message replaces the list. **Minimum message height** (`messageMinHeight`) can reserve space for this message; both height settings are whole points from 1 to 320 and do not cap growth. **Out-of-date footnote → Hide** (`stalePresentation: "hidden"`) keeps the last records without an extra line. The flow's state and default text presentation are unchanged.
   - `item` (`{ type: "item", path }`) already read the item of a flow step; inside a repeat's cell it reads the record, checked against the flow's `schema` (a path that is not there is `invalid_reference` at `.../path`).
     `index` (`{ type: "index" }`) is the 0-based position of the item, in a flow step or in a cell. **How it is scoped:** the schema accepts both anywhere an operand goes; the compiler walks every slot and refuses them outside
@@ -1885,7 +1885,7 @@ The closed publication schema refuses a draft that holds the three keys.
 
 **`sh.dial-control@1`** is the `dial-control` node and the `stopper` field of the `control` operand inside it; **`sh.dial-text-place@1`** is the `textAt` field of the display `dial`.
 **`sh.dial-temperature-command@1`** is the opt-in typed command and its model reads. The Studio keeps unshipped ids in `capabilities.pending.json`.
-**`sh.dial-bed-side-target@1`** is a provider-owned Bed target projected onto the ordinary `dial-control` node. It is pending; the legacy `bedroom-control` `bed-target` and Wake drafts are unchanged.
+**`sh.dial-bed-side-target@1`** is a provider-owned Bed target projected onto the ordinary `dial-control` node. The legacy `bedroom-control` `bed-target` and Wake drafts are unchanged.
 **`sh.dial-system-ink@1`** is a dial-only `{ "type": "system-ink", "role": "secondary" }` value in a stopper rim, trail or reading, including a conditional branch.
 **`sh.dial-caption-context@1`** is the optional formatted stopper caption and readout context. Conversion authors both; formatting does not depend on a thermostat source or change a release action.
 Studio's **Start From → Thermostat** creates a `dial-control` with `temperatureCommand` once a climate entity is selected. The legacy thermostat (`climate-control` kind `dial`, `sh.climate-dial@1`) still compiles unchanged. In its inspector, **Convert to Authored Dial** is an explicit draft edit, not an automatic migration.
@@ -2048,7 +2048,7 @@ and 12 evaluation cases (`evaluation/fold-sides-*`, subject `foldsides`, `script
 
 ### Global chrome: sheet levels, page hides, wide open and tab bar visibility (lane `gc-studio-schema`)
 
-Four pending capability ids (`src/shared/composition/pending.ts`, `contract/corpus/capabilities.pending.json`), each declared only by a document that uses it. They are the contract additions of native-home PR #142 (`ServerUIGlobalChrome.swift`); the proposal is `build/design/global-chrome/proposal.md` in native-home. A document that uses none compiles byte-identical.
+Four capability IDs, each declared only by a document that uses it. Sheet levels are enabled for publication; page hides, wide open and tab-bar visibility remain pending. A document that uses none compiles byte-identical.
 
 | Id | Where | Shape |
 |---|---|---|
@@ -2065,7 +2065,7 @@ Four pending capability ids (`src/shared/composition/pending.ts`, `contract/corp
 
 **Migration** (`standaloneToWideOpen`, `src/shared/composition/migrate.ts`): a columns page with `standalone: true` and no `wideOpen` gets `wideOpen: "full"` ("Start a new column set here" is Full width plus beside); `standalone` stays, since the contract keeps accepting it. The Studio calls it only for a target that has `sh.page-wide-open@1`, never on load.
 
-**Corpus.** The 37 `reject/pending-global-chrome-*` cases are native's, byte for byte, with the first issue the Studio gives (`studioIssue`). Twelve carry a header button with a drawn badge, which the Studio's `sh.badge-nodes@1` lane lists and the app's list does not yet: they record `capability_manifest_mismatch` and `tests/global-chrome.test.ts` compiles each ignoring that id. The rules, the lowering, the migration and the lints are tested in `tests/global-chrome.test.ts`.
+**Corpus.** The 37 `global-chrome-*` cases cover both publishable sheet levels and chrome features that are still pending. Older synthetic envelopes with a drawn badge can fail manifest equality independently of their document's chrome rules. `tests/global-chrome.test.ts` checks the rules, lowering, migration and lints.
 
 **Editor** (lane `gc-studio-edit`; the rules are `src/workspace2/navigation/chromeRules.ts`, the rows `HeaderPanel.tsx`, `HideOnThisPage.tsx` and `WideWindow.tsx`). The app panel is "Tabs and header buttons" (Project menu: "Tabs and Header Buttons"): a "Show on pages" group with Tabs (`navigation.tabsVisibility`, removed again for Every page), Quick Links and Profile and each button, each "Every page" or "First page only"; a result line ("3 shown on every page · 1 on the first page only · Hidden on 2 pages", the count opens the list of pages); the changed footer. Page settings gain "Hide on this page" under "Header buttons" while it is Same as app (a switch for Tabs, Quick Links and Profile and each button; a row the app shows on the first page only is off, disabled and captioned on a page that is not a tab's first page, and an ordinary switch on a tab's first page; with Custom only Tabs remains and the hidden items are dropped, which the compiler refuses beside a replaced toolbar; no group on a sheet), writing `hides` and removing the key when empty, and "In a wide window" (the "Open pages beside this one" switch and "Opens: Automatic, Full width, Beside" with a footer for each, writing `wideOpen`). "Start a new column set here" is gone: a columns page that still says `standalone` reads Full width, and choosing a value clears `standalone`. Automatic on a page that never said writes nothing, and a new page carries `wideOpen: "automatic"` only once `sh.page-wide-open@1` leaves the pending list, so a project that does not use the setting still needs no newer app. Rows that write a pending id carry "Needs a newer app. Publishing it waits for an app update." until it ships. A tile's "Goes to" shows its result line (a link in a sheet or level to a page, a level, a sheet or a modal). The library tags a page that hides "Hides N". Checks: a tab's first page that hides Tabs (a warning; quiet only for a link that switches tab, or a link to another page that will show Tabs), Custom without Quick Links and Profile (a warning, led by the page name), Quick Links and Profile on the first page only (a note), and, as a problem, a page that links to a level.
 

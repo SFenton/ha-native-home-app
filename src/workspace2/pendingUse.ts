@@ -4,22 +4,9 @@ import { pendingCompositionCapabilities } from '../shared/composition/pending';
 
 /** The Studio's words for a pending capability, where it has one an author would know; any other id is named by its own words. */
 const pendingNames: Record<string, string> = {
-  'sh.app-launch-tile@1': 'App Launch Action Tile',
-  'sh.camera-tile-face@1': 'Camera Preview State Tile',
-  'sh.grid-navigation-items@1': 'Navigation Items Tile Grid',
-  'sh.video-camera-source@1': 'Video with Camera Source',
-  'sh.bedside-tile-face@1': 'Native Bed tile face',
-  'sh.room-tile-face@1': 'Room State Tile face',
-  'sh.light-tile-face@1': 'Light Level State Tile face',
-  'sh.overview-tile-face@1': 'Status Overview State Tile face',
   'sh.wake-tile-face@1': 'Native Wake tile face',
-  'sh.dial-caption-context@1': 'Formatted dial caption',
-  'sh.dial-temperature-command@1': 'Authored thermostat dial',
   'sh.form-presentation@1': 'Form presentation',
-  'sh.sheet-reveal@1': 'Grouped sheet reveal',
   'sh.weather-mode-scope@1': 'Weather mode reset',
-  'sh.weather-current-reads@1': 'Current weather values',
-  'sh.weather-forecast-reads@1': 'Weather forecast values',
 };
 
 const used = new WeakMap<object, string[]>();

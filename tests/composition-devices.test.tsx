@@ -5,7 +5,6 @@ import CompositionFields from '../src/CompositionFields';
 import { compositionEditorSchema, fieldVariants, nodeDefinition } from '../src/composition-editor';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
-import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import {
   deviceControlKinds, deviceControlModel, deviceDomains, deviceModels, roomDeviceControlSchema, roomDeviceSourceSchema,
   type DeviceControlKind, type RoomDeviceControl,
@@ -257,7 +256,7 @@ describe('room-device contract', () => {
     expect(result.document.pages[0].components[0]).toEqual(atom(kind));
   });
 
-  it('negotiates one pending capability for a passive notice or an explicit humidifier suppressor', () => {
+  it('negotiates one capability for a passive notice or an explicit humidifier suppressor', () => {
     const notice = document('humidifier-fault-notice');
     const noticeNode = notice.pages[0].components[0];
     if (noticeNode.type !== 'room-device-control') throw new Error('Expected notice');
@@ -276,7 +275,6 @@ describe('room-device contract', () => {
     delete power.props.labels.tankFault;
     delete power.props.labels.waterFault;
     expect(compileCompositionDocument(suppressor).capabilities).toContain('sh.humidifier-fault-notice@1');
-    expect(pendingCompositionCapabilities).toContain('sh.humidifier-fault-notice@1');
   });
 
   it('rejects notice actions and control details, missing legacy copy, and suppression outside existing humidifier atoms', () => {

@@ -6,7 +6,6 @@ import {
   HUMIDIFIER_ACTIVITIES_PROJECTION, ROW_HUMIDIFIER_ACTIVITIES_CAPABILITY,
 } from '../src/shared/composition/humidifier-activities';
 import { CompositionValidationError } from '../src/shared/composition/json';
-import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { compositionNodeSchema } from '../src/shared/composition/schema';
 
 type J = Record<string, any>;
@@ -49,7 +48,7 @@ function issues(node: J, provider: J | null = source) {
 }
 
 describe('the Humidifier Activities row projection', () => {
-  it('accepts the closed row shape and adds only its new pending demand beside the existing row and model demands', () => {
+  it('accepts the closed row shape and adds only its projection beside the existing row and model demands', () => {
     const node = row();
     expect(compositionNodeSchema.parse(node)).toEqual(node);
     const capabilities = compileCompositionDocument(document(node)).capabilities;
@@ -57,7 +56,6 @@ describe('the Humidifier Activities row projection', () => {
       'sh.row-collection@1', 'sh.humidifier@1', ROW_HUMIDIFIER_ACTIVITIES_CAPABILITY,
     ]));
     expect(capabilities).not.toContain('sh.list-parts@1');
-    expect(pendingCompositionCapabilities).toContain(ROW_HUMIDIFIER_ACTIVITIES_CAPABILITY);
 
     node.props.emptyMessage = { type: 'literal', value: 'Add a schedule.' };
     expect(compileCompositionDocument(document(node)).capabilities).toContain('sh.list-parts@1');

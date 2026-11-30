@@ -6,7 +6,6 @@ import { CompositionValidationError } from '../src/shared/composition/json';
 import {
   BOUND_HUMIDIFIER_SCHEDULING_CAPABILITY, HUMIDIFIER_BOOLEAN_CAPABILITY, type HumidifierBooleanCommand,
 } from '../src/shared/composition/humidifier-boolean';
-import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { compositionNodeSchema } from '../src/shared/composition/schema';
 
 type J = Record<string, any>;
@@ -83,7 +82,6 @@ describe('the Humidifier boolean projection', () => {
     expect(compile(node)).toEqual(expect.arrayContaining([
       HUMIDIFIER_BOOLEAN_CAPABILITY, 'sh.humidifier-scheduling@1', BOUND_HUMIDIFIER_SCHEDULING_CAPABILITY,
     ]));
-    expect(pendingCompositionCapabilities).toContain(BOUND_HUMIDIFIER_SCHEDULING_CAPABILITY);
 
     delete node.icon;
     node.props.presentation = { type: 'capsule' };
@@ -99,8 +97,6 @@ describe('the Humidifier boolean projection', () => {
     delete node.props.labels.waterFault;
     expect(compositionNodeSchema.parse(node)).toEqual(node);
     expect(compile(node)).toEqual(expect.arrayContaining([HUMIDIFIER_BOOLEAN_CAPABILITY, 'sh.humidifier-fault-notice@1']));
-    expect(pendingCompositionCapabilities).toContain(HUMIDIFIER_BOOLEAN_CAPABILITY);
-    expect(pendingCompositionCapabilities).toEqual([...pendingCompositionCapabilities].sort());
   });
   it('keeps legacy bound controls and room-device controls byte-compatible', () => {
     const generic = {

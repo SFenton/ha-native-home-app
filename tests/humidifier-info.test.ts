@@ -6,7 +6,6 @@ import {
   HUMIDIFIER_INFO_PROJECTION, STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, humidifierInfoFields,
 } from '../src/shared/composition/humidifier-info';
 import { CompositionValidationError } from '../src/shared/composition/json';
-import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { compositionNodeSchema } from '../src/shared/composition/schema';
 
 type J = Record<string, any>;
@@ -84,7 +83,7 @@ describe('the Humidifier Info Status Pill projection', () => {
     const component = room.document.componentLibrary[0].node;
     for (const node of component.tabs.flatMap((tab: J) => tab.children)) expect(compositionNodeSchema.parse(node)).toEqual(node);
   });
-  it('requires fault copy unless shared feedback is explicit and remains pending', () => {
+  it('requires fault copy unless shared feedback is explicit', () => {
     for (const field of ['tankFault', 'waterFault']) {
       const node = pill();
       delete node.props.labels[field];
@@ -96,8 +95,6 @@ describe('the Humidifier Info Status Pill projection', () => {
     expect(compile(shared)).toEqual(expect.arrayContaining([
       STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, 'sh.humidifier-fault-notice@1',
     ]));
-    expect(pendingCompositionCapabilities).toContain(STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY);
-    expect(pendingCompositionCapabilities).toEqual([...pendingCompositionCapabilities].sort());
   });
   it.each([
     ['projection', undefined, 'missing_required'],
