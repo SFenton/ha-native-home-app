@@ -41,7 +41,8 @@ directory or mount persistent storage when running the app in a container.
 
 The workspace autosaves the draft. **Publish** publishes the composition into the `fenton_home` integration (1.4.0 or newer),
 which the native app follows live; **Project > Publish History** shows the
-revisions and offers rollback. The app uses the app's own Supervisor token, or
+revisions, downloads the current Live snapshot and offers rollback. Downloading
+does not save, replace or publish the working draft. The app uses the app's own Supervisor token, or
 `HA_URL`/`HA_TOKEN` in development. See
 [Publishing to Home Assistant](docs/native-composition.md#publishing-to-home-assistant).
 

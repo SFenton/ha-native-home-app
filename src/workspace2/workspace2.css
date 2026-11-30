@@ -241,6 +241,7 @@
 .w2-code-tall { min-height: 50vh; }
 .w2-history li, .w2-activity li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--w2-line); }
 .w2-history-text { display: flex; flex-direction: column; }
+.w2-history-actions { display: flex; align-items: center; gap: 8px; }
 .w2-history-text time { color: var(--w2-muted); font-size: 12px; }
 .w2-project-sheet { padding-bottom: 16px; }
 .w2-ha-line { padding: 8px 16px; }
