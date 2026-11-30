@@ -91,8 +91,10 @@ test('the Sheets list draws a sheet\'s levels beneath it, tagged Level, and a le
   await expect(spareTitle).toBeVisible();
   await expect(noWayIn).toBeVisible();
   if (!isPhone(page)) {
-    expect(await spareTitle.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+    await expect(notLinked.getByRole('treeitem', { name: /Demo Spare Level/ })).toHaveAttribute('title', 'Demo Spare Level');
     const [title, badge] = await Promise.all([spareTitle.boundingBox(), noWayIn.boundingBox()]);
+    // The tree allows an ellipsis; the badges must leave the title the desktop library's readable width.
+    expect(title!.width).toBeGreaterThanOrEqual(80);
     expect(badge!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 1);
   }
   await expect(page.getByText('A level opens inside its sheet, with Back and Close. Move it to Pages and it opens as a page, with the tabs and header buttons.')).toBeVisible();
