@@ -23,6 +23,11 @@ const writeSchema = z.object({ document: z.unknown(), expectedRevision: revision
 const publishSchema = z.object({ expectedRevision: revision }).strict();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const expectedLive = z.strictObject({ revision, envelopeSha256: sha256 }).optional();
+const livePublicationSelection = z.strictObject({
+  epoch: z.string().min(1).max(128),
+  revision: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(revision),
+  envelopeSha256: sha256,
+});
 const haPublishSchema = publishSchema.extend({ expectedLive, expectedContentSha256: sha256.optional() });
 function equalSecret(actual: string, expected: string) {
   const left = Buffer.from(actual), right = Buffer.from(expected);
@@ -166,6 +171,12 @@ export function createApp(store: StudioStore, config: ServerConfig) {
   // Publish to Home Assistant (`fenton_home` integration): the production delivery path. The Studio's own
   // /native/api/published stays only as the DEBUG publication preview; nothing authenticates a native reader to it.
   app.get('/native/api/ha/publication', async (_req, res) => { res.json(await ha.publication.get(store.native.getDraft())); });
+  app.get('/native/api/ha/live-publication', async (req, res) => {
+    const selected = livePublicationSelection.parse(req.query);
+    const snapshot = await ha.publication.livePublication(selected);
+    res.set('Content-Disposition', 'attachment; filename="studio-live-publication.json"');
+    res.type('application/json').json(snapshot);
+  });
   // The services Home Assistant offers, for the Studio's service picker. Read only, reduced server-side (no credentials, no examples).
   app.get('/native/api/ha/services', async (req, res) => {
     const cancelled = new AbortController();

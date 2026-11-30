@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { HaLivePublicationSnapshot } from '../src/ha-publication';
 import { servedCapabilities, servedDocument, shippedCompositionCapabilities, unloweredWords } from '../src/shared/composition/publish-target';
 import type { CompositionPublication } from '../src/shared/composition/schema';
 import { canonicalCompositionJSON, CompositionValidationError } from '../src/shared/composition/json';
@@ -179,14 +180,15 @@ export class HaPublicationClient {
     this.queue = result.catch(() => undefined);
     return result;
   }
-  private async rawGet(): Promise<{ summary: HaPublicationSummary; assets: Set<string>; liveDocument?: unknown }> {
+  private async rawGet(): Promise<{ summary: HaPublicationSummary; assets: Set<string>; liveEnvelope?: Record<string, unknown>; liveDocument?: unknown }> {
     const raw = await command(this.transport, 'get', {}, this.shutdown.signal);
     if (!isRecord(raw) || typeof raw.epoch !== 'string' || !Array.isArray(raw.history))
       throw new HttpError(502, 'Home Assistant returned an unreadable publication summary');
     const assets = new Set(isRecord(raw.assets) ? Object.keys(raw.assets).filter(sha => shaPattern.test(sha)) : []);
-    const liveDocument = isRecord(raw.current) && isRecord(raw.current.envelope) ? raw.current.envelope.document : undefined;
+    const liveEnvelope = isRecord(raw.current) && isRecord(raw.current.envelope) ? raw.current.envelope : undefined;
+    const liveDocument = liveEnvelope?.document;
     return {
-      assets, liveDocument,
+      assets, liveEnvelope, liveDocument,
       summary: {
         epoch: raw.epoch, current: raw.current ? entry(raw.current) : null,
         history: raw.history.map(entry), storedAssets: assets.size,
@@ -220,6 +222,31 @@ export class HaPublicationClient {
     const comparable = summary.current !== null && liveDocument !== undefined && served !== undefined;
     const liveContentSha256 = summary.current && liveDocument !== undefined ? contentSha256(liveDocument, summary.current.capabilities) : undefined;
     return { ...summary, draftRevision: draft.revision, draftIsLive: comparable ? canonicalCompositionJSON(liveDocument) === canonicalCompositionJSON(served) : null, liveContentSha256 };
+  }
+
+  /**
+   * The exact envelope object Home Assistant serves, together with that observation's server-reported identity. The returned
+   * digest identifies the integration's envelope; it is not recomputed from a later Studio JSON serialization.
+   */
+  async livePublication(expected: Omit<HaLivePublicationSnapshot, 'envelope'>): Promise<HaLivePublicationSnapshot> {
+    const { summary, liveEnvelope } = await this.rawGet();
+    if (summary.current === null) throw new HttpError(404, 'Nothing has been published to Home Assistant yet');
+    if (summary.epoch !== expected.epoch || summary.current.revision !== expected.revision || summary.current.envelopeSha256 !== expected.envelopeSha256)
+      throw new HttpError(409, 'The live publication changed; reload Publish History and try again.', { reason: 'live_moved' });
+    const unreadable = () => new HttpError(502, 'Home Assistant returned an unreadable live publication');
+    if (!liveEnvelope) throw unreadable();
+    let envelope: CompositionPublication;
+    try { envelope = validateCompositionPublication(liveEnvelope); }
+    catch (error) {
+      if (!(error instanceof CompositionValidationError)) throw error;
+      throw unreadable();
+    }
+    if (canonicalCompositionJSON(envelope) !== canonicalCompositionJSON(liveEnvelope)
+      || JSON.stringify(envelope.capabilities) !== JSON.stringify(summary.current.capabilities)) throw unreadable();
+    // The integration's revision is separate from the Studio envelope's, including after a rollback.
+    return {
+      epoch: summary.epoch, revision: summary.current.revision, envelopeSha256: summary.current.envelopeSha256, envelope,
+    };
   }
 
   /**

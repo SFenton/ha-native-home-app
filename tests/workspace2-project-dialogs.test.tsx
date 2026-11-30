@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('../src/api', async original => ({ ...await original<typeof import('../src/api')>(), apiUrl: (path: string) => path, request: api.request,
   fetchHaEntities: () => Promise.resolve([]), fetchEntityAreas: () => Promise.resolve({ areas: [], entities: [] }) }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 beforeEach(() => { api.request.mockReset(); localStorage.clear(); });
 const base = homeDomains.document as unknown as CompositionDocument;
 
@@ -206,8 +206,42 @@ describe('Publish History', () => {
     const items = await screen.findAllByRole('listitem');
     expect(items.map(item => item.querySelector('strong')?.textContent)).toEqual(['Revision 12', 'Revision 11', 'Revision 10']);
     expect(within(items[0]).getByText('Live')).toBeTruthy();
-    expect(within(items[0]).queryByRole('button')).toBeNull();
+    expect(within(items[0]).getByRole('button', { name: 'Download Live Revision 12' })).toBeTruthy();
     expect(within(items[1]).getByRole('button', { name: /Roll Back/ })).toBeTruthy();
+  });
+
+  it('downloads the selected Live identity as one exact Studio response with a generic filename', async () => {
+    const selected = summary(12, [11]).current!;
+    const text = JSON.stringify({ epoch: 'e', revision: selected.revision, envelopeSha256: selected.envelopeSha256, envelope: { served: 'Home Assistant' } });
+    const fetchSnapshot = vi.fn(async () => new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchSnapshot);
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:live-publication');
+    const DownloadURL = Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL: vi.fn() });
+    vi.stubGlobal('URL', DownloadURL);
+    const clicked: HTMLAnchorElement[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
+    render(<Dialog dialog="history" stub={{ publication: summary(12, [11]) }}/>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Download Live Revision 12' }));
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(fetchSnapshot).toHaveBeenCalledWith(`/native/api/ha/live-publication?epoch=e&revision=12&envelopeSha256=${selected.envelopeSha256}`, { cache: 'no-store' });
+    expect(clicked[0].download).toBe('studio-live-publication.json');
+    const content = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(createObjectURL.mock.calls[0][0]);
+    });
+    expect(content).toBe(text);
+  });
+
+  it('reports an unreadable live download without starting a file save', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    render(<Dialog dialog="history" stub={{ publication: summary(12, [11]) }}/>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Download Live Revision 12' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The server returned an unreadable live publication.');
+    expect(click).not.toHaveBeenCalled();
   });
 
   it('confirms before rolling back, and shows "Rolled back" when it works', async () => {

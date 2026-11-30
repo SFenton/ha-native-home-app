@@ -407,6 +407,74 @@ describe('Publish', () => {
     expect((await f.request('/native/api/ha/rollback', 'POST', { revision: 1, extra: true })).status).toBe(400);
   });
 
+  it('downloads the selected live Home Assistant envelope after rollback without changing the draft, revisions or history', async () => {
+    const { fake, f, publish } = await home();
+    const initial = await f.draft();
+    const liveDraft: CompositionDraft = await (await f.request('/native/api/draft', 'PUT', {
+      expectedRevision: initial.revision, document: { ...initial.document, name: 'Live composition' },
+    })).json();
+    expect((await publish(liveDraft.revision)).status).toBe(200);
+    const original = fake.state.current!.revision;
+    const workingDraft = await (await f.request('/native/api/draft', 'PUT', {
+      expectedRevision: liveDraft.revision, document: { ...liveDraft.document, name: 'Different working draft' },
+    })).json() as CompositionDraft;
+    expect((await publish(workingDraft.revision)).status).toBe(200);
+    expect((await f.request('/native/api/ha/rollback', 'POST', { revision: original })).status).toBe(200);
+    const selected = fake.state.current!;
+    const beforeDraft = await f.draft();
+    const beforePublished = f.store.native.getPublished();
+    const beforeLive = structuredClone(fake.state);
+    expect(workingDraft.document.name).toBe('Different working draft');
+    expect(selected.envelope.document).toMatchObject({ name: 'Live composition' });
+    expect(selected.revision).not.toBe(selected.envelope.revision);
+    fake.log.length = 0;
+
+    const query = new URLSearchParams({ epoch: fake.state.epoch, revision: String(selected.revision), envelopeSha256: selected.envelopeSha256 });
+    const response = await f.request(`/native/api/ha/live-publication?${query}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="studio-live-publication.json"');
+    expect(await response.json()).toEqual({
+      epoch: fake.state.epoch, revision: selected.revision,
+      envelopeSha256: selected.envelopeSha256,
+      envelope: selected.envelope,
+    });
+    expect(await f.draft()).toEqual(beforeDraft);
+    expect(f.store.native.getPublished()).toEqual(beforePublished);
+    expect(fake.state).toEqual(beforeLive);
+    expect(fake.log).toEqual(['ws get']);
+  });
+
+  it('requires a live selection and refuses stale identity or a malformed Home Assistant envelope', async () => {
+    const { fake, f, publish } = await home();
+    const noLive = new URLSearchParams({ epoch: fake.state.epoch, revision: '1', envelopeSha256: 'a'.repeat(64) });
+    expect((await f.request(`/native/api/ha/live-publication?${noLive}`)).status).toBe(404);
+    expect((await publish((await f.draft()).revision)).status).toBe(200);
+    const selected = fake.state.current!;
+    fake.log.length = 0;
+    const query = (revision?: number, epoch = fake.state.epoch) => {
+      const values = new URLSearchParams({ epoch, envelopeSha256: selected.envelopeSha256 });
+      if (revision !== undefined) values.set('revision', String(revision));
+      return `/native/api/ha/live-publication?${values}`;
+    };
+
+    expect((await f.request(query())).status).toBe(400);
+    expect((await f.request('/native/api/ha/live-publication?revision=1')).status).toBe(400);
+    expect(fake.log).toEqual([]);
+
+    const stale = await f.request(query(selected.revision + 1));
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ reason: 'live_moved' });
+    expect((await f.request(query(selected.revision, 'old-epoch'))).status).toBe(409);
+    expect(fake.log).toEqual(['ws get', 'ws get']);
+
+    selected.envelope = { malformed: true };
+    fake.log.length = 0;
+    const malformed = await f.request(query(selected.revision));
+    expect(malformed.status).toBe(502);
+    expect(await malformed.json()).toEqual({ error: 'Home Assistant returned an unreadable live publication' });
+    expect(fake.log).toEqual(['ws get']);
+  });
+
   it.each([
     ['too_large', 422, 'larger than Home Assistant accepts'], ['not_json', 422, 'not plain JSON'], ['too_deep', 422, 'nested too deeply'],
     ['bad_capabilities', 422, 'capability list'], ['bad_asset_manifest_hash', 422, 'asset manifest hash'],
@@ -483,7 +551,8 @@ describe('Publish', () => {
 
   it('requires Studio authentication', async () => {
     const { fake, f } = await home();
-    for (const [endpoint, method, body] of [['/native/api/ha/publication', 'GET'], ['/native/api/ha/publish', 'POST', { expectedRevision: 1 }],
+    const live = `/native/api/ha/live-publication?epoch=ha-epoch&revision=1&envelopeSha256=${'a'.repeat(64)}`;
+    for (const [endpoint, method, body] of [['/native/api/ha/publication', 'GET'], [live, 'GET'], ['/native/api/ha/publish', 'POST', { expectedRevision: 1 }],
       ['/native/api/ha/rollback', 'POST', { revision: 1 }]] as const)
       expect((await f.request(endpoint, method, body, {})).status).toBe(401);
     expect(fake.log).toEqual([]);
