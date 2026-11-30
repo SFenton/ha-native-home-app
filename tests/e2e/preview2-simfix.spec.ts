@@ -96,22 +96,6 @@ for (const view of viewports) {
     await expect(maps).toHaveCount(1);
   });
 
-  test(`Auto-Clean room choices distinguish Included from Skipped (${view.name})`, async ({ page }) => {
-    test.skip(!checks);
-    await open(page, view, 'fixture=simfix&mode=use&surface=page:page-sim-sheet');
-    await page.getByRole('tab', { name: 'To Clean' }).click();
-    const kitchen = page.getByRole('button', { name: 'Kitchen', exact: true });
-    const media = page.getByRole('button', { name: 'Media Room', exact: true });
-    await expect(kitchen).toHaveAccessibleDescription('Included');
-    await expect(kitchen).toHaveAttribute('aria-pressed', 'true');
-    await expect(media).toHaveAccessibleDescription('Skipped');
-    await kitchen.press('Space');
-    await expect(kitchen).toBeFocused();
-    await expect(kitchen).toHaveAccessibleDescription('Skipped');
-    await expect(kitchen).toHaveAttribute('aria-pressed', 'false');
-    await expect(media).toHaveAccessibleDescription('Skipped');
-  });
-
   test(`H8 E12 a vent fills in its family while open, a hidden room card and section are not drawn in Use (${view.name})`, async ({ page }) => {
     await open(page, view, 'fixture=simfix&mode=use&surface=page:page-sim-rooms');
     await shot(page, 'h8-rooms', view);
@@ -148,6 +132,22 @@ for (const view of viewports) {
 }
 
 for (const view of viewports) {
+  test(`Auto-Clean room choices distinguish Included from Skipped (${view.name})`, async ({ page }) => {
+    test.skip(!checks);
+    await open(page, view, 'fixture=simfix&mode=use&surface=page:page-sim-sheet');
+    await page.getByRole('tab', { name: 'To Clean' }).click();
+    const kitchen = page.getByRole('button', { name: 'Kitchen', exact: true });
+    const media = page.getByRole('button', { name: 'Media Room', exact: true });
+    await expect(kitchen).toHaveAccessibleDescription('Included');
+    await expect(kitchen).toHaveAttribute('aria-pressed', 'true');
+    await expect(media).toHaveAccessibleDescription('Skipped');
+    await kitchen.press('Space');
+    await expect(kitchen).toBeFocused();
+    await expect(kitchen).toHaveAccessibleDescription('Skipped');
+    await expect(kitchen).toHaveAttribute('aria-pressed', 'false');
+    await expect(media).toHaveAccessibleDescription('Skipped');
+  });
+
   test(`accessibility: chips, discs and switches are named and reach 44 points (${view.name})`, async ({ page }) => {
     test.skip(!checks);
     await open(page, view, 'fixture=simfix&mode=use&surface=page:page-sim-vacuums');
