@@ -5,7 +5,7 @@ import { fidtilesStory } from '../src/preview2/fixtures/fidtiles-story';
 
 /** The tile-fidelity story: no compile issue on the pages it adds, and nothing but demo ids (lane `fidtiles`). */
 describe('the tile-fidelity story', () => {
-  it('adds five pages that compile with no issue of their own', () => {
+  it('adds six pages that compile with no issue of their own', () => {
     const { document } = fidtilesStory();
     const first = deviceControls.document.pages.length;
     const issues = (() => { try { compileCompositionDocument(document); return []; } catch (error) { return (error as { issues?: { pointer: string; code: string }[] }).issues ?? []; } })();
@@ -14,7 +14,7 @@ describe('the tile-fidelity story', () => {
       return page ? Number(page[1]) >= first : /\/dataSources\//.test(issue.pointer) && Number(/dataSources\/(\d+)/.exec(issue.pointer)?.[1]) >= deviceControls.document.dataSources.length;
     });
     expect(mine).toEqual([]);
-    expect(document.pages.length - first).toBe(5);
+    expect(document.pages.length - first).toBe(6);
     expect(document.modals.some(modal => modal.id === 'modal-fid-lights')).toBe(true);
   });
   it('uses synthetic ids only', () => {

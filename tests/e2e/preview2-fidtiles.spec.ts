@@ -63,6 +63,8 @@ for (const view of viewports) for (const scheme of schemes) {
     if (!checks) return;
     const names = page.locator('.sh-dv-lighttile .sh-row-copy strong');
     await expect(names).toHaveCount(4);
+    await expect(page.locator('.sh-dv-lighttile-glyph')).toHaveCount(4);
+    await expect(page.locator('.sh-dv-chev')).toHaveCount(3);
     for (const name of await names.all()) {
       const box = (await name.boundingBox())!;
       // One 17 point line: the name neither wraps nor clips.
@@ -94,10 +96,51 @@ for (const view of viewports) for (const scheme of schemes) {
     await expect(tile(page, 'fid-contact-closed').locator('.sh-tile-line')).toHaveText('Closed');
   });
 
+  test(`automatic light-group and projected light tiles fit side by side at 364 points (${view.name}, ${scheme})`, async ({ page }) => {
+    await open(page, view, scheme, 'page:page-fid-pair');
+    if (!checks) return;
+    const grid = tile(page, 'fid-pair-grid').locator('.sh-grid');
+    await grid.evaluate(element => { (element as HTMLElement).style.width = '364px'; });
+    await expect.poll(() => grid.evaluate(element => element.clientWidth)).toBe(364);
+    await expect(grid).toHaveAttribute('data-columns', '2');
+    await expect(grid).toHaveCSS('column-gap', '12px');
+    const tracks = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').map(Number.parseFloat));
+    expect(tracks).toEqual([176, 176]);
+    const topEdges: number[] = [];
+    for (const [id, title] of [['fid-pair-legacy', 'Lamp'], ['fid-pair-projected', 'Desk']]) {
+      const node = tile(page, id), power = node.getByRole('button', { name: `Turn Off ${title}`, exact: true });
+      await expect(node).toHaveCSS('grid-column-start', /span 1/);
+      await expect(node.getByRole('button')).toHaveCount(1);
+      await expect(power).toBeEnabled();
+      await expect(node.locator('.sh-dv-lighttile-glyph, .sh-tile-glyph')).toHaveCount(0);
+      const target = (await power.boundingBox())!, copy = (await node.locator('.sh-row-copy, .sh-tile-title, .sh-tile-line').first().boundingBox())!;
+      expect(target.x, `${id} text stays before its power target`).toBeGreaterThanOrEqual(copy.x + copy.width - 1);
+      const dimensions = await power.evaluate(button => {
+        if (!(button instanceof HTMLButtonElement)) throw new Error('Expected a Power button.');
+        return [button.offsetWidth, button.offsetHeight];
+      });
+      expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(44);
+      topEdges.push((await node.boundingBox())!.y);
+      expect(await power.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return Boolean(hit && button.contains(hit));
+      }), `${id} power target is unobscured`).toBe(true);
+    }
+    expect(Math.abs(topEdges[0] - topEdges[1])).toBeLessThan(1);
+  });
+
   test(`item 7: occupancy, contact, air quality and climate tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
     await open(page, view, scheme, 'page:page-fid-overview');
     await shot(page, 'item7-overviews', scheme, view);
     if (!checks) return;
+    const climate = face(page, 'fid-ov-missing');
+    await expect(climate.locator('.sh-tile-line')).toHaveText('2 sensors');
+    await expect(climate.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
+    await expect(climate.getByRole('button')).toHaveCount(0);
+    const spoken = await climate.ariaSnapshot();
+    expect(spoken).toContain('Climate with no readings');
+    expect(spoken.match(/2 sensors unavailable/g)).toHaveLength(1);
     await expect(face(page, 'fid-ov-occ-a').locator('.sh-tile-line')).toHaveText('Occupied');
     await expect(face(page, 'fid-ov-occ-b').locator('.sh-tile-line')).toHaveText('Not Occupied');
     await expect(face(page, 'fid-ov-occ-a')).toHaveClass(/sh-lit/);

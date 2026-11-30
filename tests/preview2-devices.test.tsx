@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import deviceControls from '../src/preview2/fixtures/device-controls.json';
-import { deviceHouse } from '../src/preview2/fixtures/device-house';
+import { deviceHouse, deviceStates } from '../src/preview2/fixtures/device-house';
 import { projectDevice } from '../src/preview2/device-state';
-import { emptyOverlay, houseFrom, shownEntity, type House } from '../src/preview2/projections';
+import { emptyOverlay, houseFrom, shownEntity, type House, type Overlay } from '../src/preview2/projections';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
 import { drawnTypes } from '../src/preview2/nodes/registry';
 import { compositionDocumentSchema, compositionChildren, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
@@ -26,6 +27,20 @@ function mount(page: string, over: Partial<Preview2Props> = {}) {
 }
 const frame = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`[data-sel="node:${id}"]`)!;
 const typeOnPage = (type: string) => document.pages.find(page => page.components.some(function has(node: CompositionNode): boolean { return node.type === type || compositionChildren(node).some(has); }))!.id;
+function vacuumChoices() {
+  const copy = structuredClone(document);
+  const page = copy.pages.find(item => item.id === 'page-vacuum')!;
+  const choice = (id: string, title: string, entityId: string): CompositionNode => ({
+    id, title, type: 'vacuum-control', layout: { span: 1 },
+    props: { sourceId: 'demo-vacuum', primitive: { kind: 'choice', entityId, selection: 'autoClean' } },
+  });
+  page.components.push(
+    choice('vac-auto-off', 'Auto Kitchen', 'switch.demo_skip_kitchen'),
+    choice('vac-auto-on', 'Auto Media', 'switch.demo_skip_media'),
+    choice('vac-auto-studio', 'Auto Studio', 'switch.demo_skip_studio'),
+  );
+  return copy;
+}
 
 describe('the device-controls fixture', () => {
   it('is a synthetic document the schema accepts, with every kind of the six types', () => {
@@ -133,6 +148,59 @@ describe('vacuum-control', () => {
     expect(calls).toEqual(['input_boolean.demo_zone_living: toggle']);
     fireEvent.click(within(frame(container, 'vac-card')).getByRole('button', { name: 'Open Main Floor' }));
     expect(props.onSurfaceChange).toHaveBeenCalledWith({ kind: 'modal', id: 'modal-demo' });
+  });
+
+  it('round-trips Auto-Clean room choices with explicit targets and the shown overlay state', () => {
+    const choices = vacuumChoices(), calls: string[] = [], overlays: Overlay[] = [];
+    const house = deviceHouse();
+    function Held() {
+      const [overlay, setOverlay] = useState(emptyOverlay);
+      const update = (next: Overlay) => { overlays.push(next); setOverlay(next); };
+      return <><button type="button" onClick={() => setOverlay(emptyOverlay)}>Reset</button>
+        <Preview2 document={choices} mode="use" surface={{ kind: 'page', id: 'page-vacuum' }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+          window={previewWindows[0]} bezel={false} house={house} overlay={overlay} onOverlayChange={update}
+          onSimulatedCall={summary => calls.push(summary)}/></>;
+    }
+    const { container } = render(<Held/>);
+    const tile = (id: string) => frame(container, id);
+    const button = (id: string, title: string, state: string) => {
+      const control = within(tile(id)).getByRole<HTMLButtonElement>('button', { name: title });
+      expect(control.getAttribute('aria-description')).toBe(state);
+      expect(tile(id).textContent).toContain(state);
+      return control;
+    };
+
+    const off = button('vac-auto-off', 'Auto Kitchen', 'Included');
+    expect(off.getAttribute('aria-pressed')).toBe('true');
+    expect(tile('vac-choice-k').querySelector('.sh-dv-choice-face')?.hasAttribute('data-on')).toBe(true);
+    fireEvent.click(off);
+    expect(calls).toEqual(['switch.demo_skip_kitchen: turn on']);
+    expect(overlays).toEqual([{ entities: { 'switch.demo_skip_kitchen': { state: 'on' } }, local: {} }]);
+    expect(button('vac-auto-off', 'Auto Kitchen', 'Skipped').getAttribute('aria-pressed')).toBe('false');
+    expect(tile('vac-choice-k').querySelector('.sh-dv-choice-face')?.hasAttribute('data-on')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(button('vac-auto-off', 'Auto Kitchen', 'Included').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(button('vac-auto-off', 'Auto Kitchen', 'Included'));
+    fireEvent.click(button('vac-auto-off', 'Auto Kitchen', 'Skipped'));
+    expect(calls).toEqual(['switch.demo_skip_kitchen: turn on', 'switch.demo_skip_kitchen: turn on', 'switch.demo_skip_kitchen: turn off']);
+    expect(button('vac-auto-off', 'Auto Kitchen', 'Included').getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(button('vac-auto-on', 'Auto Media', 'Skipped'));
+    expect(calls.at(-1)).toBe('switch.demo_skip_media: turn off');
+    expect(button('vac-auto-on', 'Auto Media', 'Included').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each([undefined, 'unknown', 'unavailable'])('disables the Auto-Clean choice without a usable skip state (%s)', state => {
+    const calls: string[] = [];
+    const house = houseFrom({ states: deviceStates.flatMap(entity => entity.entityId !== 'switch.demo_skip_studio' ? [entity] : state ? [{ ...entity, state }] : []) });
+    const { container } = mount('page-vacuum', { document: vacuumChoices(), mode: 'use', house, onSimulatedCall: summary => calls.push(summary) });
+    const blocked = within(frame(container, 'vac-auto-studio')).getByRole<HTMLButtonElement>('button', { name: 'Auto Studio' });
+    expect(blocked.disabled).toBe(true);
+    expect(blocked.getAttribute('aria-pressed')).toBeNull();
+    expect(blocked.getAttribute('aria-description')).toBe('Unavailable');
+    expect(blocked.textContent).toContain('Unavailable');
+    fireEvent.click(blocked);
+    expect(calls).toEqual([]);
   });
 });
 

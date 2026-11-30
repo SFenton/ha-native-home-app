@@ -192,6 +192,19 @@ export function VacuumControlNode({ node }: { node: NodeOf<'vacuum-control'> }) 
         <span>{node.title || commandNames[p.command]}</span></UseButton>;
     }
     case 'choice': {
+      if (p.selection === 'autoClean') {
+        const skip = entity?.state;
+        const available = skip === 'on' || skip === 'off';
+        const included = skip === 'off';
+        const status = !available ? unavailableText : included ? 'Included' : 'Skipped';
+        return <UseButton className="sh-dv-choice" label={node.title} description={status} pressed={available ? included : undefined}
+          disabled={!available} onPress={() => { if (available) send(p.entityId, included ? 'turn_on' : 'turn_off'); }}>
+          <span className="sh-dv-choice-face" data-on={included ? '' : undefined} data-state={available ? undefined : 'unavailable'}>
+            <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{status}</span></span>
+            {included ? <CircleCheck size={20} className="sh-dv-check" aria-hidden="true"/> : <Circle size={20} className="sh-dv-off" aria-hidden="true"/>}
+          </span>
+        </UseButton>;
+      }
       const on = picked ?? entity?.state === 'on';
       return <UseButton className="sh-dv-choice" onPress={() => { setPicked(!on); send(entity?.entityId, 'toggle'); }} label={node.title}><span aria-pressed={on} className="sh-dv-choice-face" data-on={on ? '' : undefined}>
         <span>{node.title}</span>{on ? <CircleCheck size={20} className="sh-dv-check" aria-label="Selected"/> : <Circle size={20} className="sh-dv-off" aria-label="Not selected"/>}</span></UseButton>;

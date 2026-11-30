@@ -87,9 +87,9 @@ export function Switch({ on, label, hint, onChange, disabled }: { on: boolean; l
     onClick={() => { if (mode === 'use') onChange?.(!on); }}><span/></button>;
 }
 /** A button that does something only in Use. */
-export function UseButton({ onPress, className, label, description, children, style, disabled }: { onPress?: () => void; className: string; label?: string; description?: string; children: ReactNode; style?: CSSProperties; disabled?: boolean }) {
+export function UseButton({ onPress, className, label, description, children, style, disabled, pressed }: { onPress?: () => void; className: string; label?: string; description?: string; children: ReactNode; style?: CSSProperties; disabled?: boolean; pressed?: boolean }) {
   const { mode } = useRender();
-  return <button type="button" className={className} style={style} aria-label={label} aria-description={description} disabled={disabled} onClick={event => { if (mode === 'use') { event.stopPropagation(); onPress?.(); } }}>{children}</button>;
+  return <button type="button" className={className} style={style} aria-label={label} aria-description={description} aria-pressed={pressed} disabled={disabled} onClick={event => { if (mode === 'use') { event.stopPropagation(); onPress?.(); } }}>{children}</button>;
 }
 /** The unavailable or loading line a node draws before it has data. */
 export const unavailableText = 'Unavailable';
