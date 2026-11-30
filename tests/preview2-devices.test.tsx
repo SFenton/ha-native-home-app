@@ -98,6 +98,22 @@ describe('settings-control', () => {
     expect(shownEntity(use.props.house!, (overlays[0] as typeof emptyOverlay), 'input_boolean.demo_auto_lock')?.state).toBe('off');
   });
 
+  it('shares Background Blur with Reset and restores the native default', () => {
+    const { container } = mount('page-settings', { mode: 'use' });
+    const slider = within(frame(container, 'set-background-blur')).getByRole('slider') as HTMLInputElement;
+    const reset = within(frame(container, 'set-reset-background-blur')).getByRole('button', { name: 'Reset to Default' }) as HTMLButtonElement;
+    expect(slider.value).toBe('50');
+    expect(reset.disabled).toBe(true);
+
+    fireEvent.change(slider, { target: { value: '75' } });
+    expect(slider.value).toBe('75');
+    expect(reset.disabled).toBe(false);
+
+    fireEvent.click(reset);
+    expect(slider.value).toBe('50');
+    expect(reset.disabled).toBe(true);
+  });
+
   it('keeps a typed feedback draft and a chosen app icon in Use only', () => {
     const { container } = mount('page-settings', { mode: 'use' });
     const field = within(frame(container, 'set-feedback-field-title')).getByRole('textbox') as HTMLInputElement;
