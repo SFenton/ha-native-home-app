@@ -59,6 +59,16 @@ const settingsRow = (id: string, title: string, icon: string, item: string, span
   id, title, type: 'settings-control', layout: span === undefined ? {} : { span }, icon: symbol(icon),
   props: { sourceId: 'demo-settings-household', kind: 'household-read-only', item, subtitle: '' },
 });
+const weatherPanel = (panel: 'hourly' | 'daily', title: string) => ({
+  id: `fid-weather-${panel}`, title, type: 'weather-panel', layout: { span: 1 },
+  props: { sourceId: 'fid-weather-source', panel, modes: ['condition'], initialMode: 'condition', highlights: [],
+    compactHours: 6, regularHours: 8,
+    labels: { loading: 'Loading forecast', empty: 'No forecast', stale: 'Forecast may be out of date', error: 'Forecast unavailable', open: 'Open forecast' } },
+});
+const forecastEntries = (count: number, step: number) => Array.from({ length: count }, (_, index) => ({
+  datetime: new Date(Date.UTC(2026, 10, 24, 12) + step * index).toISOString(),
+  temperature: 12 + index, templow: 5 + index, condition: 'sunny',
+}));
 const byId = (id: string) => {
   const found = (deviceControls.document.pages as { components: { id: string }[] }[]).flatMap(item => item.components).find(item => item.id === id);
   if (!found) throw new Error(`The device-controls fixture has no node "${id}".`);
@@ -71,6 +81,8 @@ export const fidpanelsStates: NativeState[] = [
   { entityId: 'climate.demo_single', state: 'heat', name: 'Single', temperature: 71, currentTemperature: 69, hvacAction: 'heating', unit: '°F' },
   { entityId: 'lock.demo_front', state: 'locked', name: 'Front lock' },
   { entityId: 'lock.demo_back', state: 'unlocked', name: 'Back lock' },
+  { entityId: 'weather.demo_forecast', name: 'Forecast', state: 'sunny', unit: '°C',
+    hourlyForecast: forecastEntries(24, 3_600_000), dailyForecast: forecastEntries(7, 86_400_000) },
 ];
 
 /** The device-controls document with the story surfaces added, and the house they read. */
@@ -85,6 +97,7 @@ export function fidpanelsStory(): { document: CompositionDocument; house: House 
       children: [door('fid-door-front', 'Front Door', 'fid-door-front-source'), door('fid-door-back', 'Back Door', 'fid-door-back-source')] }]),
     sheet('modal-fid-thermostat', 'Thermostat', [hero, range, hub]),
     sheet('modal-fid-dark', 'Dark Sheet', [alarm('fid-alarm-dark', 'fid-alarm-source')], 'dark'),
+    sheet('modal-fid-weather', 'Forecast', [weatherPanel('hourly', 'Next 24 Hours'), weatherPanel('daily', 'Next Seven Days')], 'dark'),
   ] as CompositionDocument['modals'];
   document.pages = [...document.pages,
     page('page-fid-car', 'Car', [{ id: 'fid-car-grid', title: 'Charge Status', type: 'tile-grid', layout: { span: 1 }, props: { minimum: 'tile-dynamic-type@1', maxColumns: 2, spacing: space('m'), equalRowHeights: false, shortRow: 'share', fold: 'page' },
@@ -97,6 +110,7 @@ export function fidpanelsStory(): { document: CompositionDocument; house: House 
     { id: 'fid-alarm-source', kind: 'model', model: 'alarm-mode@1', inputs: { entityId: literal('alarm_control_panel.demo_home') } },
     { id: 'fid-door-front-source', kind: 'model', model: 'security-door@1', inputs: { entityId: literal('lock.demo_front'), kind: 'lock' } },
     { id: 'fid-door-back-source', kind: 'model', model: 'security-door@1', inputs: { entityId: literal('lock.demo_back'), kind: 'lock' } },
+    { id: 'fid-weather-source', kind: 'model', model: 'home-weather@1', inputs: { weatherEntityId: literal('weather.demo_forecast'), units: 'source@1' } },
   ] as CompositionDocument['dataSources'];
-  return { document, house: houseFrom({ states: [...deviceStates, ...fidpanelsStates] }) };
+  return { document, house: houseFrom({ timeZone: 'UTC', states: [...deviceStates, ...fidpanelsStates] }) };
 }

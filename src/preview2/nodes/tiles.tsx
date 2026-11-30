@@ -213,7 +213,7 @@ function TileProgress({ operand }: { operand: NodeOf<'state-tile'>['props']['pro
 function useRoomLook(props: NodeOf<'room-card'>['props'], bindingSourceId: string, icon: string): { style: CSSProperties; lit: boolean; className: string; entity: NativeState | undefined } {
   const entityId = useSourceRead(bindingSourceId, ['entityId']);
   const entity = useEntity(entityId.status === 'value' && typeof entityId.value === 'string' ? entityId.value : undefined);
-  const face = roomFace(props.kind, icon, entity, props.activeStates), look = familyLook(face.family, face.active);
+  const face = roomFace(props.kind, icon, entity, props.activeStates, props.disabledStates), look = familyLook(face.family, face.active);
   const own = face.active ? roomBackground(props, entity) : undefined, fill = own ?? look.fill;
   return { entity, lit: Boolean(fill) || look.className === 'sh-lit-warm', className: own ? 'sh-lit-filled' : look.className,
     style: { '--glyph': look.glyph, ...(fill ? { '--fill': fill } : {}) } as CSSProperties };

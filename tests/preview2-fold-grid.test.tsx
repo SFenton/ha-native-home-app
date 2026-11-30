@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 import { demoHouse } from '../src/preview2/demo-house';
@@ -8,6 +8,7 @@ import Preview2, { previewWindows, type PreviewSurface } from '../src/preview2/P
 import { withPose, type PreviewWindow } from '../src/preview2/windows';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import navigationItems from '../contract/corpus/accept/grid-navigation-items-room-collection.json';
+import { textScales } from '../src/workspace2/simulator';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const base = homeDomains.document as unknown as CompositionDocument;
@@ -37,11 +38,11 @@ function withGrid(count: number, props: Partial<Grid['props']> = {}) {
  * Mounts a preview in `win`. Every element measures `width` wide and sits 16 pt in (the page's padding), as the page column of a Duo
  * does: 868 pt less 16 pt each side.
  */
-function mount(document: CompositionDocument, win: PreviewWindow, surface: PreviewSurface = { kind: 'page', id: 'page-home' }, width = 836) {
+function mount(document: CompositionDocument, win: PreviewWindow, surface: PreviewSurface = { kind: 'page', id: 'page-home' }, width = 836, textScale?: number) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(16);
   return render(<Preview2 document={document} mode="use" surface={surface} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={win}
-    bezel={false} house={demoHouse(document)} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    bezel={false} house={demoHouse(document)} overlay={emptyOverlay} onOverlayChange={vi.fn()} textScale={textScale}/>);
 }
 const gridOf = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`[data-sel="node:${id}"] .sh-grid`)!;
 /** The track widths of a grid in points, read from its template (the band's own track and any `fr` part excluded where noted). */
@@ -134,9 +135,28 @@ describe('S3: the alarm mode row and room-section grids follow the fold; the Roo
     const sample = find(document.pages.find(page => page.id === 'page-home')!.components, 'action-tile')!;
     section.children = Array.from({ length: count }, (_, at) => ({ ...structuredClone(sample), id: `room_tile_${at}`, layout: { span: at === 0 ? 2 : 1 } }));
     section.props = { ...section.props, arrangement, leadJoinsAtRegularWidth };
-    return { document, id: section.id };
+    return { document, id: section.id, title: section.title };
   };
   const sectionGrids = (root: HTMLElement, id: string) => [...root.querySelectorAll<HTMLElement>(`[data-sel="node:${id}"] .sh-grid`)];
+
+  it('shows the room heading and scales its grid to AX5 text', () => {
+    const { document, id, title } = withRoomSection('grid', 4);
+    const surface: PreviewSurface = { kind: 'page', id: 'page-home' };
+    const normal = mount(document, named('iPad sideways'), surface, 500).container;
+    expect(within(normal).getByRole('heading', { name: title, level: 2 })).toBeTruthy();
+    expect(sectionGrids(normal, id)[0].getAttribute('data-columns')).toBe('3');
+    cleanup();
+    const large = mount(document, named('iPad sideways'), surface, 500, textScales[textScales.length - 1]).container;
+    expect(within(large).getByRole('heading', { name: title, level: 2 })).toBeTruthy();
+    expect(sectionGrids(large, id)[0].getAttribute('data-columns')).toBe('2');
+  });
+
+  it('keeps the heading for an empty section, without inventing a lead-row grid', () => {
+    const lead = withRoomSection('lead-row', 0);
+    const phone = mount(lead.document, named('iPhone')).container;
+    expect(within(phone).getByRole('heading', { name: lead.title, level: 2 })).toBeTruthy();
+    expect(sectionGrids(phone, lead.id)).toHaveLength(0);
+  });
 
   it('lays a room section grid out around the band in book, and on four flat', () => {
     const { document, id } = withRoomSection('grid', 4);

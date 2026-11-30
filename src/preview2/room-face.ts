@@ -1,5 +1,6 @@
 import type { NativeState } from '../shared/native-state';
 import { solidColor } from '../shared/composition/fill-css';
+import { isActive } from './room-overview';
 
 /** A room tile's colour family: the glyph colour on a dark tile and the fill an active tile takes (`ColorFamily.spec`). */
 export interface Family { glyph: string; fill?: string }
@@ -49,23 +50,17 @@ export function familyLook(name: FamilyName, active: boolean): FamilyLook {
 }
 
 const dead = (state: string | undefined) => !state || ['unavailable', 'unknown'].includes(state);
-/** `RoomFormat.isActive`: on, open, playing, recording, home, heat or cool; an alarm panel while it is not disarmed. */
-export function isActiveState(entity: Pick<NativeState, 'entityId' | 'state'> | undefined): boolean {
-  if (!entity) return false;
-  if (entity.entityId.startsWith('alarm_control_panel.')) return entity.state !== 'disarmed';
-  return ['on', 'open', 'playing', 'recording', 'home', 'heat', 'cool'].includes(entity.state);
-}
-
 /** What a card draws: its family and whether it is filled with the family's colour. */
 export interface RoomFace { family: FamilyName; active: boolean }
 
 /** `RoomTileFace.resolve`: the card's family, and whether the tile is active (filled) for the entity's state. */
-export function roomFace(kind: RoomKind, icon: string, entity: NativeState | undefined, activeStates: readonly string[]): RoomFace {
+export function roomFace(kind: RoomKind, icon: string, entity: NativeState | undefined, activeStates: readonly string[], disabledStates: readonly string[] = []): RoomFace {
   const family = roomFamily(kind, icon);
   if (!entity || dead(entity.state)) return { family, active: false };
-  const on = isActiveState(entity) || activeStates.includes(entity.state);
+  const on = isActive(entity) || activeStates.includes(entity.state);
   switch (kind) {
-    case 'light': case 'fan': case 'media': case 'power': case 'grill': return { family, active: entity.state !== 'off' };
+    case 'light': case 'fan': case 'media': case 'power': return { family, active: entity.state !== 'off' };
+    case 'grill': return { family, active: on && !disabledStates.includes(entity.state) };
     case 'air': return { family, active: !entity.entityId.startsWith('sensor.') && entity.state !== 'off' };
     case 'climate': {
       const action = entity.hvacAction ?? entity.state;

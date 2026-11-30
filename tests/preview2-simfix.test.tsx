@@ -219,6 +219,14 @@ describe('H8 room cards', () => {
     expect(roomFamily('grill', 'x')).toBe('cooking');
   });
 
+  it('lights a Grill only for an active state, keeping idle, disabled and unavailable readings dark', () => {
+    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'idle'), []).active).toBe(false);
+    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'preheating'), ['preheating']).active).toBe(true);
+    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'on'), []).active).toBe(true);
+    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'preheating'), ['preheating'], ['preheating']).active).toBe(false);
+    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'unavailable'), ['unavailable']).active).toBe(false);
+  });
+
   it('fills a vent while it is open, by `activeStates` or the shared rule', () => {
     expect(roomFace('vent', 'wind', entity('cover.demo_v', 'open'), ['open'])).toEqual({ family: 'vents', active: true });
     expect(roomFace('vent', 'wind', entity('cover.demo_v', 'closed'), ['open']).active).toBe(false);

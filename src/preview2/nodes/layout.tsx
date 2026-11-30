@@ -121,20 +121,24 @@ export function StatusRailNode({ node }: { node: NodeOf<'status-rail'> }) {
  */
 export function RoomSectionNode({ node }: { node: NodeOf<'room-section'> }) {
   const ctx = useRender();
+  const { textScale = 1 } = ctx;
   const { arrangement, leadJoinsAtRegularWidth } = node.props;
   const grid = (nodes: NodeOf<'room-section'>['children'], maxColumns: number, ignoreSpans = false) =>
-    <FoldedGridBox nodes={nodes} owner={`node:${node.id}`} minimum={150} maxColumns={maxColumns} gap={12} fill follows equal ignoreSpans={ignoreSpans}/>;
+    <FoldedGridBox nodes={nodes} owner={`node:${node.id}`} minimum={minimumWidth['tile-dynamic-type@1'] * textScale} maxColumns={maxColumns} gap={12} fill follows equal ignoreSpans={ignoreSpans}/>;
   const joined = arrangement === 'lead-row' && leadJoinsAtRegularWidth && ctx.fold?.regular === true;
   const shown = node.children.filter(child => ctx.mode === 'edit' || nodeIsShown(child, ctx.env, ctx.previous.get(child.id)));
   const lead = shown[0], rest = lead ? node.children.filter(child => child.id !== lead.id) : node.children;
   const body = arrangement === 'grid' ? grid(node.children, 4)
     : arrangement === 'two-column-fill' ? grid(node.children, 2)
     : joined ? grid(node.children, 2, true)
-    : <div className="sh-section-body" style={{ '--gap': '12px' } as CSSProperties}>
+    : <>
       {lead && <Children nodes={[lead]} owner={`node:${node.id}`}/>}
       {rest.length > 0 && grid(rest, shown.length - 1 > 2 ? 2 : 4)}
-    </div>;
-  return <section className="sh-room-section" data-arrangement={arrangement} aria-label={node.title}>{body}</section>;
+    </>;
+  return <section className="sh-room-section sh-section-body" style={{ '--gap': '12px' } as CSSProperties} data-arrangement={arrangement} aria-label={node.title}>
+    <h2 className="sh-section-header">{node.title}</h2>
+    {body}
+  </section>;
 }
 /** `paged-row`: children in a snapping row, `perPage` to a page, with the page dots when asked. */
 export function PagedRowNode({ node }: { node: NodeOf<'paged-row'> }) {

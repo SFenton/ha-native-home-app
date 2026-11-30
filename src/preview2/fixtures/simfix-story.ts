@@ -48,6 +48,8 @@ export const simfixStates: NativeState[] = [
   { entityId: 'light.demo_sim_a', state: 'on', name: 'Lamp A' }, { entityId: 'light.demo_sim_b', state: 'on', name: 'Lamp B' }, { entityId: 'light.demo_sim_c', state: 'off', name: 'Lamp C' },
   { entityId: 'cover.demo_vent_open', state: 'open', name: 'Vent open' }, { entityId: 'cover.demo_vent_closed', state: 'closed', name: 'Vent closed' },
   { entityId: 'binary_sensor.demo_guest_mode', state: 'on', name: 'Guest mode' }, { entityId: 'binary_sensor.demo_party_mode', state: 'off', name: 'Party mode' },
+  { entityId: 'sensor.demo_grill_idle', state: 'idle', name: 'Grill' },
+  { entityId: 'sensor.demo_grill_preheating', state: 'preheating', name: 'Second grill' },
 ];
 
 /** The device-controls document with the four story pages added, and the house they read. */
@@ -77,6 +79,12 @@ export function simfixStory(): { document: CompositionDocument; house: House } {
         card('sim-guest', 'Guest Room', 'sim-guest-source', 'contact', 'bed.double', { visibility: { sourceId: 'sim-guest-source', states: ['on'] } }),
         card('sim-party', 'Party Room', 'sim-party-source', 'contact', 'party.popper', { visibility: { sourceId: 'sim-party-source', states: ['on'] } }),
       ], 'tile@1'),
+      { id: 'sim-cooking', title: 'Cooking', type: 'room-section', layout: { span: 1 }, props: { arrangement: 'two-column-fill', leadJoinsAtRegularWidth: false },
+        children: [
+          card('sim-grill-idle', 'Grill', 'sim-grill-idle-source', 'grill', 'flame', { action: { type: 'present', modalId: 'modal-demo', arguments: {}, ifPresented: 'reject' } }),
+          card('sim-grill-warming', 'Second Grill', 'sim-grill-preheating-source', 'grill', 'flame', { activeStates: ['preheating'] }),
+          card('sim-grill-disabled', 'Disabled Grill', 'sim-grill-preheating-source', 'grill', 'flame', { activeStates: ['preheating'], disabledStates: ['preheating'] }),
+        ] },
       { id: 'sim-section-hidden', title: 'Party section', type: 'room-section', layout: { span: 1 }, props: { arrangement: 'grid', leadJoinsAtRegularWidth: false, visibility: { sourceId: 'sim-party-source', states: ['on'] } },
         children: [card('sim-party-inner', 'Party Lamp', 'sim-lamp-a-source', 'light', 'lightbulb')] },
     ]),
@@ -87,6 +95,7 @@ export function simfixStory(): { document: CompositionDocument; house: House } {
     entitySource('sim-vent-open-source', 'cover.demo_vent_open'), entitySource('sim-vent-closed-source', 'cover.demo_vent_closed'),
     entitySource('sim-lamp-a-source', 'light.demo_sim_a'), entitySource('sim-lamp-c-source', 'light.demo_sim_c'),
     entitySource('sim-guest-source', 'binary_sensor.demo_guest_mode'), entitySource('sim-party-source', 'binary_sensor.demo_party_mode'),
+    entitySource('sim-grill-idle-source', 'sensor.demo_grill_idle'), entitySource('sim-grill-preheating-source', 'sensor.demo_grill_preheating'),
   ] as CompositionDocument['dataSources'];
   document.localState = [...(document.localState ?? []), { id: 'sim-tab', type: 'choice', initial: 'controls', options: [{ id: 'controls', label: 'Controls' }, { id: 'rooms', label: 'Rooms' }, { id: 'to-clean', label: 'To Clean' }] }] as CompositionDocument['localState'];
   return { document, house: houseFrom({ states: [...deviceStates, ...simfixStates] }) };

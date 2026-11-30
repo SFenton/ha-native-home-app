@@ -441,17 +441,18 @@ test('the drop cue follows the rig as it finishes flattening under a pointer tha
   const grip = page.getByTestId('node-handle').locator('[aria-label="Move"]');
   await expect(grip).toBeVisible();
   const from = await settledBox(page, grip);
-  // First, where the drop is once the rig is flat and the pointer is at rest on the tile.
+  // First, find the trailing half of the last tile once the rig is flat.
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 12, from.y + 24, { steps: 3 });
   await expect.poll(() => flatNow(page)).toBeGreaterThan(0.9999);
   await flattenSettled(page);
   await scrollSettled(page);
-  const tile = await settledBox(page, previewTile(page, 'Demo Guests 2'));
-  const point = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
+  const lastTile = rig(page).locator('[data-sel="node:hc-home-guest-1"]').first();
+  const tile = await settledBox(page, lastTile);
+  const point = { x: tile.x + tile.width * 0.75, y: tile.y + tile.height / 2 };
   await page.mouse.move(point.x, point.y, { steps: 4 });
-  const truth = await steadyCue(page);
+  await expect(page.getByTestId('drop-cue')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expect.poll(() => flatNow(page)).toBeLessThan(0.96);
@@ -467,7 +468,15 @@ test('the drop cue follows the rig as it finishes flattening under a pointer tha
   expect(await flatNow(page), 'the rig is still flattening').toBeLessThan(0.9999);
   await expect.poll(() => flatNow(page), { timeout: 10_000 }).toBeGreaterThan(0.9999);
   await flattenSettled(page);
-  await expect.poll(async () => sameWithin1px(rounded(await page.getByTestId('drop-cue').boundingBox()), truth), { timeout: 3000, message: `the cue is within 1px of ${JSON.stringify(truth)}` }).toBe(true);
+  // The pane can scroll by a different amount in the two drags. Check the slot against the
+  // current tile edge, without moving the pointer again.
+  await expect.poll(async () => {
+    const box = await lastTile.boundingBox();
+    const cue = rounded(await page.getByTestId('drop-cue').boundingBox());
+    if (!box || !cue) return false;
+    const edge = rounded({ x: box.x + box.width + 2, y: box.y, width: 3, height: box.height });
+    return sameWithin1px(cue, edge);
+  }, { message: 'the stationary cue is within 1px of the last tile’s trailing slot' }).toBe(true);
   await page.mouse.up();
 });
 
