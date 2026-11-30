@@ -85,8 +85,16 @@ test('the Sheets list draws a sheet\'s levels beneath it, tagged Level, and a le
   expect(before.slice(before.indexOf('Lights'), before.indexOf('Lights') + 3)).toEqual(['Lights', 'Demo Room 1 Level', 'Demo Room 2 Level']);
   await expect(list.getByText('Level', { exact: true }).first()).toBeVisible();
   await expect(list.getByText('Needs a newer app')).toHaveCount(0);
-  await expect(list.getByText('Demo Spare Level').first()).toBeVisible();
-  await expect(list.getByText('No Way In').first()).toBeVisible();
+  const notLinked = list.getByRole('region', { name: 'Not Linked', exact: true });
+  const spareTitle = notLinked.getByText('Demo Spare Level', { exact: true });
+  const noWayIn = notLinked.getByText('No Way In', { exact: true });
+  await expect(spareTitle).toBeVisible();
+  await expect(noWayIn).toBeVisible();
+  if (!isPhone(page)) {
+    expect(await spareTitle.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+    const [title, badge] = await Promise.all([spareTitle.boundingBox(), noWayIn.boundingBox()]);
+    expect(badge!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 1);
+  }
   await expect(page.getByText('A level opens inside its sheet, with Back and Close. Move it to Pages and it opens as a page, with the tabs and header buttons.')).toBeVisible();
   // Bringing the current row into view scrolls the list, never the sheet's own header: Pages and Done stay on screen after the sheet reopens.
   if (isPhone(page)) {
