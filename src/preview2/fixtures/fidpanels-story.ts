@@ -110,7 +110,7 @@ export function fidpanelsStory(): { document: CompositionDocument; house: House 
     { id: 'fid-alarm-source', kind: 'model', model: 'alarm-mode@1', inputs: { entityId: literal('alarm_control_panel.demo_home') } },
     { id: 'fid-door-front-source', kind: 'model', model: 'security-door@1', inputs: { entityId: literal('lock.demo_front'), kind: 'lock' } },
     { id: 'fid-door-back-source', kind: 'model', model: 'security-door@1', inputs: { entityId: literal('lock.demo_back'), kind: 'lock' } },
-    { id: 'fid-weather-source', kind: 'model', model: 'home-weather@1', inputs: { weatherEntityId: literal('weather.demo_forecast') } },
+    { id: 'fid-weather-source', kind: 'model', model: 'home-weather@1', inputs: { weatherEntityId: literal('weather.demo_forecast'), units: 'source@1' } },
   ] as CompositionDocument['dataSources'];
   return { document, house: houseFrom({ timeZone: 'UTC', states: [...deviceStates, ...fidpanelsStates] }) };
 }

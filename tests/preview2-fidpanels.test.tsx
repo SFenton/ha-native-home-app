@@ -23,8 +23,8 @@ const modal = (id: string): Surface => ({ kind: 'modal', id });
 
 describe('the fidpanels story', () => {
   it('is a document the schema accepts, with synthetic ids only', () => {
-    expect(compositionDocumentSchema.safeParse(story.document).success).toBe(true);
-    expect(JSON.stringify(story.document)).not.toMatch(/"(?:light|switch|sensor|climate|alarm_control_panel)\.(?!demo_)/);
+    compositionDocumentSchema.parse(story.document);
+    expect(JSON.stringify(story.document)).not.toMatch(/"(?:light|switch|sensor|climate|alarm_control_panel|weather)\.(?!demo_)/);
   });
 });
 
