@@ -39,6 +39,12 @@ function nodeFor(type: string) {
   const props = type === 'camera-video' ? { sourceId: shared.sourceId } : (viewer.node as { props: unknown }).props;
   return { document: viewer.document, node: { ...viewer.node, id: `demo_${type}`, type, props } as unknown as CompositionNode };
 }
+function legacyWeatherPanel(panel: 'hourly' | 'daily'): CompositionNode {
+  const found = nodeFor('weather-panel')!.node;
+  if (found.type !== 'weather-panel') throw new Error('Expected weather panel');
+  return { ...structuredClone(found), id: `legacy-weather-${panel}`, title: panel === 'hourly' ? 'Next 24 Hours' : 'Next Seven Days',
+    props: { ...found.props, panel } };
+}
 function mount(document: CompositionDocument, node: CompositionNode | CompositionNode[], mode: 'edit' | 'use' = 'edit',
   house = demoHouse(document), textScale = 1, live?: LiveHouse) {
   const calls: string[] = [];
@@ -72,6 +78,71 @@ it('draws formatted current weather in generic Text and distinguishes missing te
   expect(screen.getByText('Weather unavailable')).toBeTruthy();
   expect(screen.queryByText('72°')).toBeNull();
   expect(view.calls).toEqual([]);
+});
+
+it('draws supplied legacy Hourly and Daily forecasts from the approved snapshot', () => {
+  const document = homeDomains.document as unknown as CompositionDocument;
+  const house = (hourlyForecast: NativeForecast[] | undefined, dailyForecast: NativeForecast[] | undefined) => houseFrom({
+    timeZone: 'UTC', states: [{ entityId: 'weather.demo_entity_134', name: 'Forecast', state: 'partlycloudy', temperature: 12, unit: '°C', precipitationUnit: 'mm', windSpeedUnit: 'km/h',
+      hourlyForecast, dailyForecast }],
+  });
+  const panels = [legacyWeatherPanel('hourly'), legacyWeatherPanel('daily')];
+  const view = mount(document, panels, 'use', house([
+    { datetime: '2026-11-24T12:00:00Z', condition: 'sunny', temperature: 12, precipitation: 3.25, precipitationProbability: 45, windSpeed: 0.6 },
+    { datetime: '2026-11-24T13:00:00Z', condition: 'partlycloudy', temperature: 14 },
+  ], [
+    { datetime: '2026-11-24T12:00:00Z', condition: 'rainy', temperature: 18, templow: 8, precipitation: 6, precipitationProbability: 80, windSpeed: 11 },
+  ]));
+
+  expect(screen.getByRole('group', { name: 'Now Sunny 12°C' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: '1 PM Partly Cloudy 14°C' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: /Today Rain H:18°\s+L:8°/ })).toBeTruthy();
+  expect(screen.getByText('12°')).toBeTruthy();
+  expect(screen.getByText('8°')).toBeTruthy();
+  expect(screen.getByText('18°')).toBeTruthy();
+
+  const withMode = (mode: 'precipitation' | 'wind') => panels.map(node => node.type === 'weather-panel'
+    ? { ...node, props: { ...node.props, initialMode: mode } } : node);
+  view.updateNodes(withMode('precipitation'));
+  expect(screen.getByRole('group', { name: 'Now precipitation 45%' })).toBeTruthy();
+  expect(screen.getByText('3.25 mm')).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Today precipitation 6 mm 80%' })).toBeTruthy();
+  view.updateNodes(withMode('wind'));
+  expect(screen.getByRole('group', { name: 'Now wind <1 km/h' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: '1 PM wind --' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Today wind 11 km/h' })).toBeTruthy();
+
+  const forecasts = (count: number, step: number) => Array.from({ length: count }, (_, index) => ({
+    datetime: new Date(Date.UTC(2026, 10, 24, 12) + step * index).toISOString(), condition: 'sunny', temperature: 12,
+  }));
+  view.updateHouse(house(forecasts(25, 3_600_000), forecasts(8, 86_400_000)));
+  expect(within(screen.getByRole('group', { name: 'Next 24 Hours' })).getAllByRole('group')).toHaveLength(24);
+  expect(within(screen.getByRole('region', { name: 'Next Seven Days' })).getAllByRole('group')).toHaveLength(7);
+  expect(view.calls).toEqual([]);
+});
+
+it('keeps legacy forecast placeholders pending and distinguishes missing from empty snapshots', () => {
+  const document = homeDomains.document as unknown as CompositionDocument;
+  const house = (hourlyForecast: NativeForecast[] | undefined, dailyForecast: NativeForecast[] | undefined) => houseFrom({
+    states: [{ entityId: 'weather.demo_entity_134', name: 'Forecast', state: 'partlycloudy', hourlyForecast, dailyForecast }],
+  });
+  const view = mount(document, [legacyWeatherPanel('hourly'), legacyWeatherPanel('daily')], 'use', {});
+  const hourly = screen.getByRole('region', { name: 'Next 24 Hours' });
+  const daily = screen.getByRole('region', { name: 'Next Seven Days' });
+  expect(within(hourly).getByRole('status').textContent).toBe('Loading forecast');
+  expect(within(daily).getByRole('status').textContent).toBe('Loading forecast');
+  expect(hourly.querySelectorAll('.sh-wx-hour i').length).toBeGreaterThan(0);
+  expect(daily.querySelectorAll('.sh-wx-day i').length).toBeGreaterThan(0);
+
+  view.updateHouse(house(undefined, []));
+  expect(within(hourly).getByRole('status').textContent).toBe('Forecast unavailable');
+  expect(within(daily).getByRole('status').textContent).toBe('No forecast');
+  expect(hourly.querySelectorAll('.sh-wx-hour i')).toHaveLength(0);
+  expect(daily.querySelectorAll('.sh-wx-day i')).toHaveLength(0);
+
+  view.updateHouse(house([], undefined));
+  expect(within(hourly).getByRole('status').textContent).toBe('No forecast');
+  expect(within(daily).getByRole('status').textContent).toBe('Forecast unavailable');
 });
 
 it('resolves Summary display and spoken reads from snapshots independently of the briefing icon', () => {

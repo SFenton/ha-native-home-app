@@ -1,4 +1,5 @@
 import type { CompositionDocument, RepeatProps } from '../shared/composition/schema';
+import type { NativeForecast, NativeState } from '../shared/native-state';
 import { solidColor } from '../shared/composition/fill-css';
 import { titleCase } from '../shared/composition/pipeline/text';
 import type { Json } from '../shared/types';
@@ -30,7 +31,113 @@ const degreeText = (value: number | undefined): string | undefined => {
   const rounded = Math.round(value);
   return rounded >= -(2 ** 63) && rounded < 2 ** 63 ? `${rounded}°` : undefined;
 };
-const unitWithoutDegree = (unit: string | undefined) => unit?.trim() ? unit.replaceAll('°', '') : 'F';
+const unitWithoutDegree = (unit: string | undefined, fallback = 'F') => unit?.trim() ? unit.replaceAll('°', '') : fallback;
+const forecastAmount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const windAmount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const measureText = (value: number | undefined, unit: string | undefined): string | undefined => {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  const amount = forecastAmount.format(value);
+  if (amount === undefined) return undefined;
+  return unit?.trim() ? `${amount} ${unit.trim()}` : amount;
+};
+const percentText = (value: number | undefined): string | undefined => {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  return `${Math.round(value)}%`;
+};
+const windText = (value: number | undefined, unit: string | undefined): string | undefined => {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
+  const amount = value > 0 && value < 1 ? '<1' : windAmount.format(value);
+  return `${amount} ${unitWithoutDegree(unit, 'mph')}`;
+};
+
+type WeatherPanelMode = 'condition' | 'precipitation' | 'wind';
+export interface WeatherPanelForecastRecord {
+  label: string;
+  condition: string;
+  primary: string;
+  secondary?: string;
+  spoken: string;
+}
+export interface WeatherPanelForecastAnswer {
+  state: 'loading' | 'ready' | 'empty' | 'error';
+  records: WeatherPanelForecastRecord[];
+}
+
+function hourLabel(hour: NativeForecast, index: number, formatter: Intl.DateTimeFormat): string {
+  if (index === 0) return 'Now';
+  const timestamp = Date.parse(hour.datetime);
+  return Number.isFinite(timestamp) ? formatter.format(timestamp) : `${index}h`;
+}
+
+function conditionHour(hour: NativeForecast, time: string, unit: string) {
+  const symbol = conditionSymbols.get(hour.condition ?? '') ?? 'cloud.fill';
+  const degrees = degreeText(hour.temperature);
+  const condition = hour.condition ? conditionText(hour.condition) : 'Weather Unavailable';
+  return { time, symbol, temperature: degrees ?? '--', spoken: `${time} ${condition} ${degrees ? degrees + unit : '--'}` };
+}
+
+function panelHourRecord(forecast: NativeForecast, index: number, weather: NativeState, mode: WeatherPanelMode,
+  formatter: Intl.DateTimeFormat): WeatherPanelForecastRecord {
+  const label = hourLabel(forecast, index, formatter);
+  const condition = forecast.condition ?? '';
+  switch (mode) {
+    case 'condition': {
+      const { temperature, spoken } = conditionHour(forecast, label, unitWithoutDegree(weather.unit));
+      return { label, condition, primary: temperature, spoken };
+    }
+    case 'precipitation': {
+      const amount = measureText(forecast.precipitation, weather.precipitationUnit);
+      const chance = percentText(forecast.precipitationProbability) ?? 'Unavailable';
+      return { label, condition, primary: chance, secondary: amount, spoken: `${label} precipitation ${chance}` };
+    }
+    case 'wind': {
+      const speed = windText(forecast.windSpeed, weather.windSpeedUnit) ?? '--';
+      return { label, condition, primary: speed, spoken: `${label} wind ${speed}` };
+    }
+  }
+}
+
+function panelDayRecord(forecast: NativeForecast, index: number, weather: NativeState, mode: WeatherPanelMode,
+  formatter: Intl.DateTimeFormat): WeatherPanelForecastRecord {
+  const timestamp = Date.parse(forecast.datetime);
+  const label = index === 0 ? 'Today' : Number.isFinite(timestamp) ? formatter.format(timestamp) : `Day ${index + 1}`;
+  const condition = forecast.condition ? conditionText(forecast.condition) : 'Weather Unavailable';
+  switch (mode) {
+    case 'condition': {
+      const high = degreeText(forecast.temperature), low = degreeText(forecast.templow);
+      const range = [high && `H:${high}`, low && `L:${low}`].filter(Boolean).join('  ');
+      return { label, condition: forecast.condition ?? '', primary: low ?? '--', secondary: high ?? '--',
+        spoken: `${label} ${condition}${range ? ` ${range}` : ''}` };
+    }
+    case 'precipitation': {
+      const amount = measureText(forecast.precipitation, weather.precipitationUnit) ?? 'Unavailable';
+      const chance = percentText(forecast.precipitationProbability) ?? 'Unavailable';
+      return { label, condition: forecast.condition ?? '', primary: amount, secondary: chance, spoken: `${label} precipitation ${amount} ${chance}` };
+    }
+    case 'wind': {
+      const speed = windText(forecast.windSpeed, weather.windSpeedUnit) ?? '--';
+      return { label, condition: forecast.condition ?? '', primary: speed, spoken: `${label} wind ${speed}` };
+    }
+  }
+}
+
+/** Resolves the legacy Hourly or Daily panel from the existing weather source, snapshot and overlay only. */
+export function projectWeatherPanelForecast(source: Extract<Source, { model: 'home-weather@1' }>, panel: 'hourly' | 'daily',
+  mode: WeatherPanelMode, house: House, overlay: Overlay): WeatherPanelForecastAnswer {
+  if (!house.states) return { state: 'loading', records: [] };
+  const weather = shownEntity(house, overlay, source.inputs.weatherEntityId.value);
+  if (!weather) return { state: 'error', records: [] };
+  const forecasts = panel === 'hourly' ? weather.hourlyForecast : weather.dailyForecast;
+  if (!forecasts) return { state: 'error', records: [] };
+  if (!forecasts.length) return { state: 'empty', records: [] };
+  const timeZone = browserTimeZone(house.timeZone);
+  const hourly = panel === 'hourly';
+  const formatter = new Intl.DateTimeFormat('en-US', hourly ? { timeZone, hour: 'numeric', hour12: true } : { timeZone, weekday: 'short' });
+  const records = forecasts.slice(0, hourly ? 24 : 7).map((forecast, index) => hourly
+    ? panelHourRecord(forecast, index, weather, mode, formatter)
+    : panelDayRecord(forecast, index, weather, mode, formatter));
+  return { state: 'ready', records };
+}
 const weatherNightSymbols = new Map([['sunny', 'moon.stars.fill'], ['partlycloudy', 'cloud.moon.fill'], ['rainy', 'cloud.moon.rain.fill']]);
 
 function currentWeatherSymbol(source: Extract<Source, { model: 'home-weather@1' }>, house: House, overlay: Overlay, condition: string) {
@@ -55,14 +162,7 @@ export function projectWeatherRecords(source: Extract<Source, { model: 'home-wea
       if (!weather.hourlyForecast.length) return { state: 'empty', records: [] };
       const formatter = new Intl.DateTimeFormat('en-US', { timeZone: browserTimeZone(house.timeZone), hour: 'numeric', hour12: true });
       const unit = unitWithoutDegree(weather.unit);
-      const records = weather.hourlyForecast.slice(0, limit).map((hour, index) => {
-        const timestamp = Date.parse(hour.datetime);
-        const time = index === 0 ? 'Now' : Number.isFinite(timestamp) ? formatter.format(timestamp) : `${index}h`;
-        const symbol = conditionSymbols.get(hour.condition ?? '') ?? 'cloud.fill';
-        const temperature = degreeText(hour.temperature);
-        const condition = hour.condition ? conditionText(hour.condition) : 'Weather Unavailable';
-        return { time, symbol, temperature: temperature ?? '--', spoken: `${time} ${condition} ${temperature ? temperature + unit : '--'}` };
-      });
+      const records = weather.hourlyForecast.slice(0, limit).map((hour, index) => conditionHour(hour, hourLabel(hour, index, formatter), unit));
       return { state: 'ready', records };
     }
   }
