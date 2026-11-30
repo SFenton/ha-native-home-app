@@ -59,6 +59,8 @@
   .sh-dv-disc { flex: none; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .16); color: #fff; }
   .sh-dv-lighttile .sh-dv-disc { background: #1c1c1e; } .sh-dv-chev { flex: none; width: 24px; height: 44px; display: inline-flex; align-items: center; justify-content: center; opacity: .65; }
   .sh-dv-lighttile { position: relative; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px 12px 8px 14px; border-radius: 24px; overflow: hidden; background: #ECDFCB; color: #1c1c1e; }
+  .sh-dv-lighttile[data-light-group] { gap: 8px; padding-inline: 12px; }
+  .sh-tile-parts[data-light-group] > .sh-tile { padding-inline-start: 12px; }
   .sh-dv-lighttile[data-off] { background: var(--tile-bg); color: var(--ink); } .sh-dv-lighttile[data-state=unavailable] { opacity: .65; }
   .sh-dv-lighttile-band { position: absolute; inset: 0 auto 0 0; width: var(--level); background: var(--band); } .sh-dv-lighttile > :not(.sh-dv-lighttile-band) { position: relative; }
   .sh-dv-lighttile .sh-row-copy { flex: 1; } .sh-dv-lighttile .sh-row-copy span { font-size: 13px; opacity: .8; } .sh-dv-lighttile-glyph { color: #D77A00; display: inline-flex; }

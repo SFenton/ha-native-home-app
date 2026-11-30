@@ -1812,6 +1812,10 @@ labels also write `tabBar`. A container's choice field in `localState` must list
 
 **`layout.span` is optional.** Unset means Automatic: the grid decides. A written span, 1 included, is the author's and wins. Old documents stay valid.
 
+In Preview, legacy Light Group tiles and `light-level@1` tiles use the Power
+disc as their glyph, not a second leading symbol. Short tiles can share a
+compact row when both fit. Custom Lights keeps its existing navigation face.
+
 **Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.
 
 **Pictures.** `GET /api/live/picture/:entityId` serves only `image.*` and `camera.*` entities the draft names, with the server's token, no redirects, an 8 second

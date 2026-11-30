@@ -5,9 +5,9 @@ import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
 
 /**
- * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and five pages
+ * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and six pages
  * added to the device-controls fixture for the Lights overview, the other overviews (occupancy, contacts, air quality, climate), a room page,
- * the Custom Lights page and the Quick Links. Synthetic `demo_fid` ids only. Open it at `/?preview2=1&fixture=fidtiles&surface=page:page-fid-lights`.
+ * a compact light pair, the Custom Lights page and the Quick Links. Synthetic `demo_fid` ids only. Open it at `/?preview2=1&fixture=fidtiles&surface=page:page-fid-lights`.
  */
 
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
@@ -50,6 +50,9 @@ const roomCard = (id: string, title: string, sourceId: string, kind: string, ico
 });
 /** The light tiles leave `layout.span` unset, so the grid gives each the tracks its content needs. */
 const lightTile = (id: string, title: string, sourceId: string) => ({ id, title, type: 'light-group-tile', layout: {}, props: { sourceId } });
+const projectedLightTile = (id: string, title: string, sourceId: string) => ({
+  id, title, type: 'state-tile', layout: {}, binding: { sourceId, projection: 'light-level@1' }, props: {},
+});
 const brightness = (id: string, title: string, entityId: string, withAction: boolean) => ({
   id, title, type: 'custom-light-control', layout: {},
   props: { sourceId: 'fid-custom-lights', kind: 'brightness', entityId, ...(withAction ? { action: { type: 'present', modalId: 'modal-demo', arguments: {}, ifPresented: 'reject' } } : {}) },
@@ -124,6 +127,12 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
         roomCard('fid-contact-closed', 'Closed window', 'fid-contact-closed-source', 'contact', 'window.vertical.open', { showState: true }),
         roomCard('fid-light-card', 'Lamp', 'fid-lamp-source', 'light', 'lightbulb'),
         roomCard('fid-source-line', 'Vent with a line', 'fid-vent-open-source', 'vent', 'wind', { showState: false, subtitleSourceIds: ['fid-vent-open-source'], activeStates: ['open'] }),
+      ], 'tile@1', 2),
+    ]),
+    basePage('page-fid-pair', 'Light Pair', [
+      grid('fid-pair-grid', 'Light Pair', [
+        lightTile('fid-pair-legacy', 'Lamp', 'fid-light-dim'),
+        projectedLightTile('fid-pair-projected', 'Desk', 'fid-light-plain'),
       ], 'tile@1', 2),
     ]),
     basePage('page-fid-custom-lights', 'Custom Lights', [grid('fid-custom-grid', 'Custom Lights', [
