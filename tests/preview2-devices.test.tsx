@@ -194,6 +194,54 @@ describe('climate-control', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'On' }));
     expect(frame(use.container, 'cl-fan').textContent).toMatch(/Fan\s*On/);
   });
+
+  it('draws the effective-Away target for a legacy dial, keeping Home and unavailable states', () => {
+    const authored = structuredClone(document);
+    const source = authored.dataSources.find(item => item.id === 'demo-climate-whole');
+    if (!source || source.kind !== 'model' || source.model !== 'climate@1') throw new Error('missing climate source');
+    source.inputs.effectiveAway = {
+      modeEntityId: 'sensor.demo_mode', ecoEntityId: 'climate.demo_eco', fallbackEntityId: 'binary_sensor.demo_away',
+    };
+    const draw = (mode: string, fallback: string, ecoState = 'off', baseAvailable = true) => {
+      const calls: string[] = [];
+      const base = [...deviceHouse().states!.values()].filter(state => baseAvailable || state.entityId !== source.inputs.entityId);
+      const view = mount('page-climate', { document: authored, mode: 'use', onSimulatedCall: line => calls.push(line), house: houseFrom({ states: [
+        ...base,
+        { entityId: 'climate.demo_eco', name: 'Eco', state: ecoState, temperature: 62, currentTemperature: 61.5 },
+        { entityId: 'sensor.demo_mode', name: 'Mode', state: mode },
+        { entityId: 'binary_sensor.demo_away', name: 'Away', state: fallback },
+      ] }) });
+      return { ...view, dial: frame(view.container, 'cl-dial'), calls };
+    };
+
+    const home = draw('Home', 'on');
+    expect(home.dial.textContent).toContain('Heating');
+    expect(home.dial.textContent).toContain('70.0 · 76.0');
+    expect(home.dial.querySelector('.sh-dv-dial-face strong')!.textContent).toContain('71');
+    expect(home.dial.querySelectorAll('[data-handle]')).toHaveLength(2);
+    expect(home.dial.querySelector('.sh-dv-dial')!.getAttribute('data-dimmed')).toBeNull();
+    expect(home.calls).toEqual([]);
+    home.unmount();
+
+    const away = draw('unknown', 'on');
+    expect(away.dial.textContent).toContain('Off');
+    expect(away.dial.textContent).toContain('Set to 62°F');
+    expect(away.dial.querySelector('.sh-dv-dial-face strong')!.textContent).toContain('62');
+    expect(away.dial.querySelectorAll('[data-handle]')).toHaveLength(1);
+    expect(away.dial.querySelector('.sh-dv-dial')!.getAttribute('data-dimmed')).toBe('true');
+    expect(away.calls).toEqual([]);
+    away.unmount();
+
+    const withoutHomeUnit = draw('Away', 'off', 'off', false);
+    expect(withoutHomeUnit.dial.querySelector('.sh-dv-dial')!.hasAttribute('data-state')).toBe(false);
+    expect(withoutHomeUnit.dial.textContent).toContain('Set to 62°F');
+    withoutHomeUnit.unmount();
+
+    const unavailable = draw('unknown', 'on', 'unavailable');
+    expect(unavailable.dial.querySelector('.sh-dv-dial')!.getAttribute('data-state')).toBe('unavailable');
+    expect(unavailable.dial.textContent).toContain('Unavailable');
+    expect(unavailable.dial.querySelectorAll('[data-handle], .sh-dv-marker')).toHaveLength(0);
+  });
 });
 
 describe('sprinkler-control', () => {
@@ -241,6 +289,46 @@ describe('remote-control', () => {
     expect(within(frame(container, 'rm-hue-mode')).getByRole('radio', { name: 'Video' }).getAttribute('aria-checked')).toBe('true');
     expect(frame(container, 'rm-hue-in').textContent).toContain('Selected');
     expect(frame(container, 'rm-kb').querySelector('input')!.getAttribute('placeholder')).toBe('Enter text');
+  });
+
+  it('uses the status of each HDMI option even when the media player is unavailable', () => {
+    const first = nodes.find(node => node.id === 'rm-hue-in');
+    if (first?.type !== 'remote-control' || first.props.kind !== 'hue-input') throw new Error('Missing fixture HDMI input');
+    const states = [...deviceHouse().states!.values()];
+    const selectId = 'select.demo_hue_input';
+    const statuses = ['on', 'off', 'unplugged', 'unknown'];
+    const options = statuses.map((_, index) => `HDMI ${index + 1}`);
+    const statusIds = statuses.map((_, index) => `binary_sensor.demo_hue_hdmi${index + 1}`);
+    const { props } = first;
+    const components: CompositionNode[] = options.map((option, index) => ({
+      ...first, id: `test-hdmi-${index + 1}`, title: option, props: { ...props, option },
+    }));
+    const preview: CompositionDocument = {
+      ...document,
+      pages: document.pages.map(page => page.id === 'page-remote' ? { ...page, components } : page),
+      dataSources: document.dataSources.map(source => source.kind === 'model' && source.model === 'media-remote-config@1' && source.inputs.lightSync
+        ? { ...source, inputs: { ...source.inputs, lightSync: { ...source.inputs.lightSync, hdmiStatusEntityIds: statusIds } } }
+        : source),
+    };
+    const baseStatus = states.find(state => state.entityId === statusIds[0])!;
+    const otherStates = states.filter(state => ![selectId, statusIds[0], 'media_player.demo_unit'].includes(state.entityId))
+      .concat(statuses.map((state, index) => ({ ...baseStatus, entityId: statusIds[index], state })));
+    const select = states.find(state => state.entityId === selectId)!;
+    const inspect = (withSelect: typeof states, expected: [string, boolean][]) => {
+      const { container, unmount } = mount('page-remote', { document: preview, mode: 'use', house: houseFrom({ states: otherStates.concat(withSelect) }) });
+      expect(components.map((node) => {
+        const row = frame(container, node.id);
+        return [row.querySelector('.sh-row-secondary')?.textContent, within(row).getByRole<HTMLButtonElement>('button').disabled];
+      })).toEqual(expected);
+      unmount();
+    };
+    inspect([{ ...select, state: 'HDMI 3', options }], [
+      ['Connected', false], ['Connected', false], ['Disconnected', true], ['Disconnected', true],
+    ]);
+    inspect([{ ...select, state: 'HDMI 1', options: options.slice(0, 3) }], [
+      ['Selected', false], ['Connected', false], ['Disconnected', true], ['Unavailable', true],
+    ]);
+    inspect([], options.map(() => ['Unavailable', true]));
   });
 
   it('moves the volume and types text in Use, and never calls a service', () => {

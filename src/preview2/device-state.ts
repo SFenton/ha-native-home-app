@@ -226,7 +226,7 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         const entity = read(stateEntityIds?.[0] ?? entityId), state = entity?.state;
         return { title, key: key ?? null, state: state ?? null, text: state && !isDeadState(state) ? labels[state] ?? null : null, active: !!state && activeStates.includes(state) };
       };
-      const sync = c.lightSync;
+      const sync = c.lightSync, input = sync ? read(sync.hdmiInputEntityId) : undefined, inputOptions = optionsOf(input);
       return done(source.model, phaseFor(loaded, media, volume), {
         mediaState: media?.state, isOn: live(media) && !['off', 'standby'].includes(media!.state), volume: volume?.volumeLevel, muted: volume?.isVolumeMuted,
         apps: c.apps.map(app => {
@@ -236,7 +236,8 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         devices: c.devices.map(item => device(item.title, item.entityId, item.stateEntityIds, item.activeStates, item.stateLabels)),
         cards: c.cards.map(item => device(item.configuration.title, item.configuration.entityId, item.configuration.stateEntityIds, item.configuration.activeStates, item.configuration.stateLabels, item.key)),
         hue: sync ? { power: read(sync.powerEntityId)?.state ?? null, sync: read(sync.lightSyncEntityId)?.state ?? null, mode: read(sync.syncModeEntityId)?.state ?? null,
-          intensity: read(sync.intensityEntityId)?.state ?? null, brightness: numericState(read(sync.brightnessEntityId)) ?? null, input: read(sync.hdmiInputEntityId)?.state ?? null,
+          intensity: read(sync.intensityEntityId)?.state ?? null, brightness: numericState(read(sync.brightnessEntityId)) ?? null, input: input?.state ?? null,
+          inputOptions, inputAvailable: live(input) && inputOptions.length > 0,
           connected: sync.hdmiStatusEntityIds.map(id => read(id)?.state ?? null) } : undefined,
       });
     }

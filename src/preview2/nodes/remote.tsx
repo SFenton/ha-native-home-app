@@ -1,5 +1,6 @@
 import { ChevronRight, Pause, Play, Power, SkipBack, SkipForward } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { isDeadState } from '../device-state';
 import { useRender } from '../render-context';
 import { Switch, UseButton, useDevice, usePreviewValue, type Device } from './device-shared';
 import { Glyph, type NodeOf } from './shared';
@@ -47,7 +48,7 @@ export function RemoteControlNode({ node }: { node: NodeOf<'remote-control'> }) 
   const [power, setPower] = usePreviewValue<boolean | undefined>(undefined);
   const off = device.phase !== 'ready';
   const on = device.flag('isOn');
-  const hue = device.get<{ power: string | null; sync: string | null; mode: string | null; intensity: string | null; brightness: number | null; input: string | null; connected: (string | null)[] }>('hue');
+  const hue = device.get<{ power: string | null; sync: string | null; mode: string | null; intensity: string | null; brightness: number | null; input: string | null; inputOptions: string[]; inputAvailable: boolean; connected: (string | null)[] }>('hue');
   const row = (children: React.ReactNode, className = '') => <div className={`sh-row sh-dv-row ${className}`.trim()} data-state={off ? 'unavailable' : undefined}>{children}</div>;
 
   switch (props.kind) {
@@ -92,9 +93,15 @@ export function RemoteControlNode({ node }: { node: NodeOf<'remote-control'> }) 
         <input type="range" aria-label={node.title} className="sh-slider sh-dv-wide" min={0} max={100} value={value ?? 0} onChange={event => setLevel(Number(event.currentTarget.value) / 100)}/></div>;
     }
     case 'hue-input': {
-      const index = 0, selected = hue?.input === props.option;
-      const line = off || !hue ? props.unavailableText : selected ? props.selectedText : hue.connected[index] === 'on' ? props.connectedText : props.disconnectedText;
-      return <UseButton className={`sh-row sh-dv-row sh-pressable ${selected ? 'sh-dv-selected' : ''}`.trim()} onPress={() => undefined}><span className="sh-row-glyph"><Glyph symbol={props.icon} size={20}/></span>
+      const options = hue ? (hue.inputOptions.length ? hue.inputOptions : hue.connected.map((_, index) => `HDMI ${index + 1}`)) : [];
+      const index = options.indexOf(props.option), known = index >= 0;
+      const status = known && hue?.connected.length ? hue.connected[Math.min(index, hue.connected.length - 1)] : undefined;
+      const disconnected = isDeadState(status ?? undefined) || status === 'unplugged';
+      const selected = known && hue?.input === props.option;
+      const unavailable = !known || !hue?.inputAvailable;
+      const disabled = unavailable || disconnected;
+      const line = unavailable ? props.unavailableText : disconnected ? props.disconnectedText : selected ? props.selectedText : props.connectedText;
+      return <UseButton className={`sh-row sh-dv-row sh-pressable ${selected ? 'sh-dv-selected' : ''}`.trim()} onPress={() => undefined} disabled={disabled}><span className="sh-row-glyph"><Glyph symbol={props.icon} size={20}/></span>
         <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{line}</span></span></UseButton>;
     }
     case 'card': {

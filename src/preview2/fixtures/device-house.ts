@@ -29,7 +29,7 @@ export const deviceStates: NativeState[] = [
   s('input_boolean.demo_zone_kitchen', 'on'), s('input_boolean.demo_zone_living', 'off'),
   s('media_player.demo_unit', 'playing', { volumeLevel: .32, isVolumeMuted: false }), s('sensor.demo_app', 'Plex'), s('sensor.demo_pc', 'on'),
   s('switch.demo_hue_power', 'on'), s('switch.demo_hue_sync', 'on'), s('select.demo_hue_mode', 'video'), s('select.demo_hue_intensity', 'high'), s('number.demo_hue_brightness', '65'),
-  s('select.demo_hue_input', 'HDMI 1'), s('binary_sensor.demo_hue_hdmi1', 'on'),
+  s('select.demo_hue_input', 'HDMI 1', { options: ['HDMI 1'] }), s('binary_sensor.demo_hue_hdmi1', 'on'),
   s('input_boolean.demo_auto_lock', 'on'), s('input_boolean.demo_garage_close', 'off'), s('sensor.demo_charge', 'charging'), s('switch.demo_room_presence', 'on'),
   s('input_boolean.demo_check_sprinklers', 'on'), s('input_boolean.demo_check_garage', 'off'),
   s('person.demo_alex', 'home', { name: 'Alex' }), s('person.demo_sam', 'home', { name: 'Sam' }),
