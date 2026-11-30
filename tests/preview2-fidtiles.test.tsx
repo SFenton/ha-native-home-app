@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fidtilesStory } from '../src/preview2/fixtures/fidtiles-story';
 import { createEnvironment, emptyOverlay, houseFrom, projectSource } from '../src/preview2/projections';
@@ -100,6 +100,26 @@ describe('the overview tile is lit by its family (item 1)', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-lights' }, { house: houseFrom({ states }) });
     expect(line(container, 'fid-lights-living')).toBe('Unavailable');
     expect(tileOf(container, 'fid-lights-living').className).not.toContain('sh-lit');
+  });
+  it('shows and separately speaks a climate member count without changing passive or action semantics', () => {
+    const missing = houseFrom({ states: [...story.house.states!.values()].filter(state => !['sensor.demo_fid_temp_a', 'sensor.demo_fid_temp_b'].includes(state.entityId)) });
+    const document = structuredClone(story.document);
+    const node = nodes([...document.pages, ...document.modals]).find(node => node.id === 'fid-ov-sensors');
+    if (node?.type !== 'room-overview-tile') throw new Error('Expected the climate overview tile');
+    delete node.action;
+    node.props.words = { unavailable: 'Offline' };
+    const passive = mount({ kind: 'page', id: 'page-fid-overview' }, { document, house: missing });
+    expect(line(passive.container, 'fid-ov-sensors')).toBe('2 sensors');
+    expect(frame(passive.container, 'fid-ov-sensors').querySelector('[data-testid="overview-missing-spoken"]')?.textContent).toBe(', 2 Offline');
+    expect(tileOf(passive.container, 'fid-ov-sensors').tagName).toBe('DIV');
+    cleanup();
+    const onSurfaceChange = vi.fn();
+    const actionable = mount({ kind: 'page', id: 'page-fid-overview' }, { house: missing, onSurfaceChange });
+    expect(frame(actionable.container, 'fid-ov-sensors').querySelector('[data-testid="overview-missing-spoken"]')?.textContent).toBe(', 2 sensors unavailable');
+    const button = tileOf(actionable.container, 'fid-ov-sensors');
+    expect(button.tagName).toBe('BUTTON');
+    fireEvent.click(button);
+    expect(onSurfaceChange).toHaveBeenCalledWith({ kind: 'page', id: 'page-fid-room' });
   });
 });
 

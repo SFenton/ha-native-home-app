@@ -12,7 +12,7 @@ import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
 import { CAMERA_PREVIEW_PROJECTION } from '../../shared/composition/camera';
 import { previewTile } from '../../shared/composition/state-style-preview';
 import { families, familyLook, roomBackground, roomFace, type FamilyName } from '../room-face';
-import { cardState, contactTileSubtitle, ventSubtitle, withUnit } from '../room-overview';
+import { cardState, contactTileSubtitle, pluralCount, ventSubtitle, withUnit } from '../room-overview';
 import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
@@ -321,10 +321,15 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const badge = useBadge(node.badge, `${node.id}/badge`);
   const familyName = useSourceRead(node.props.sourceId, ['family']), tint = useSourceRead(node.props.sourceId, ['color']);
   const active = useSourceRead(node.props.sourceId, ['isActive']), state = useSourceRead(node.props.sourceId, ['state']), phase = useSourceRead(node.props.sourceId, ['phase']);
-  const facts = { projection: useSourceRead(node.props.sourceId, ['projection']), format: useSourceRead(node.props.sourceId, ['format']), count: useSourceRead(node.props.sourceId, ['count']), total: useSourceRead(node.props.sourceId, ['total']) };
+  const facts = { projection: useSourceRead(node.props.sourceId, ['projection']), format: useSourceRead(node.props.sourceId, ['format']), count: useSourceRead(node.props.sourceId, ['count']), total: useSourceRead(node.props.sourceId, ['total']),
+    unavailableCount: useSourceRead(node.props.sourceId, ['unavailableCount']) };
   const hasAggregate = isTrue(useSourceRead(node.props.sourceId, ['hasAggregate']));
   const said = (read: { status: string; value?: unknown }) => read.status === 'value' ? read.value : undefined;
   const words = override ?? overviewLine(node.props.words, { projection: said(facts.projection), format: said(facts.format), count: said(facts.count), total: said(facts.total), phase: said(phase), hasAggregate }, text);
+  const missing = said(facts.unavailableCount), format = said(facts.format);
+  const unavailableWord = node.props.words?.unavailable ?? (status?.kind === 'model' && status.model === 'home-status@1' ? status.labels.unavailable : 'Unavailable');
+  const missingNote = said(facts.projection) === 'climate' && (format === 'room' || format === 'detail') && typeof missing === 'number' && missing > 0
+    ? format === 'room' && unavailableWord === 'Unavailable' ? `${pluralCount(missing, 'sensor')} unavailable` : `${missing} ${unavailableWord}` : undefined;
   const name = (familyName.status === 'value' && typeof familyName.value === 'string' && familyName.value in families ? familyName.value : 'neutral') as FamilyName;
   const unavailable = phase.status === 'value' && phase.value === 'unavailable';
   const fill = unavailable ? undefined : rgb(appearance.fill), glyph = rgb(appearance.glyph);
@@ -337,6 +342,7 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const face = <Face icon={appearance.icon} title={node.title} line={hidden ? '' : words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
     className={fill ? 'sh-colored' : look.className}
     style={{ '--glyph': glyph ?? look.glyph, ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
+    {missingNote && <span className="sh-visually-hidden" data-testid="overview-missing-spoken">{`, ${missingNote}`}</span>}
     {!withPower && chevron}
   </Face>;
   if (!withPower) return face;

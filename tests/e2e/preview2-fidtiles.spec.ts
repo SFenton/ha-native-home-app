@@ -134,6 +134,13 @@ for (const view of viewports) for (const scheme of schemes) {
     await open(page, view, scheme, 'page:page-fid-overview');
     await shot(page, 'item7-overviews', scheme, view);
     if (!checks) return;
+    const climate = face(page, 'fid-ov-missing');
+    await expect(climate.locator('.sh-tile-line')).toHaveText('2 sensors');
+    await expect(climate.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
+    await expect(climate.getByRole('button')).toHaveCount(0);
+    const spoken = await climate.ariaSnapshot();
+    expect(spoken).toContain('Climate with no readings');
+    expect(spoken.match(/2 sensors unavailable/g)).toHaveLength(1);
     await expect(face(page, 'fid-ov-occ-a').locator('.sh-tile-line')).toHaveText('Occupied');
     await expect(face(page, 'fid-ov-occ-b').locator('.sh-tile-line')).toHaveText('Not Occupied');
     await expect(face(page, 'fid-ov-occ-a')).toHaveClass(/sh-lit/);

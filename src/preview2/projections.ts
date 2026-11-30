@@ -9,7 +9,7 @@ import { projectDevice } from './device-state';
 import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
 import {
   airQualityChipSummary, airQualityColor, airSummary, cardSubtitle, climateSubtitle, climateText, contactChipState, css, detailSubtitle, isActive as roomIsActive, isOccupied, isOpen, isVentOpen,
-  normalizedRange, overviewActive, type Group,
+  overviewActive, type Group,
 } from './room-overview';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
 
@@ -130,8 +130,9 @@ function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: 
   const ids = inputs.entityIds.map(entry => entry.value);
   if (!ids.length) return done('empty', labels.empty, 'ready');
   const entities = ids.map(read), missing = entities.filter(entity => !entity || isDead(entity.state)).length;
+  const climateGroup = inputs.projection === 'climate' && (inputs.format === 'room' || inputs.format === 'detail');
   const rescued = inputs.projection === 'climate' ? Boolean(safe(inputs.rangeEntityId?.value)) : inputs.projection === 'air-quality' ? Boolean(safe(inputs.secondaryEntityId?.value)) : false;
-  if (missing === entities.length && !rescued) return done('unavailable', labels.unavailable, 'unavailable');
+  if (missing === entities.length && !rescued && !climateGroup) return done('unavailable', labels.unavailable, 'unavailable');
   if (inputs.projection === 'entity') return entities[0] ? done(entities[0].state, entities[0].state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
   const group: Group = {
     entityId: inputs.rangeEntityId?.value,
@@ -162,10 +163,7 @@ function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: 
       const lead = safe(inputs.rangeEntityId?.value ?? ids[0]);
       return lead ? done('idle', lead.state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
     }
-    const range = normalizedRange(safe(inputs.rangeEntityId?.value)?.state);
-    if (range) return done('idle', range, 'ready');
-    const sensors = ids.map(safe).filter(entity => entity?.unit !== undefined && entity.unit !== '' && Number.isFinite(Number(entity.state)));
-    return sensors.length ? done('idle', climateSubtitle(group, safe), 'ready') : done('unavailable', labels.unavailable, 'unavailable');
+    return done('idle', climateSubtitle(group, safe), 'ready', { total: ids.length, unavailableCount: missing });
   }
   const aqi = safe(ids[0]), pm25 = safe(inputs.secondaryEntityId?.value);
   const color: Record<string, Json> = inputs.colorEntityId ? { color: css(airQualityColor(safe(inputs.colorEntityId.value)?.state)) } : {};

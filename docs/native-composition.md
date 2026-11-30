@@ -1821,6 +1821,11 @@ In Preview, legacy Light Group tiles and `light-level@1` tiles use the Power
 disc as their glyph, not a second leading symbol. Short tiles can share a
 compact row when both fit. Custom Lights keeps its existing navigation face.
 
+For Climate room and detail overviews, Preview shows the range helper or the
+available numeric sensor range, without inventing a unit. If no reading
+remains, it shows the configured sensor count and includes the missing count
+for assistive technology. Item and summary formats keep their own fallback.
+
 **Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.
 
 **Pictures.** `GET /api/live/picture/:entityId` serves only `image.*` and `camera.*` entities the draft names, with the server's token, no redirects, an 8 second
