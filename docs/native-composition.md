@@ -649,10 +649,6 @@ Rules the corpus pins down:
   Native's retained provider still owns selection, Sleep and fault gating, optimistic feedback, and command dispatch.
   Existing `room-device-control` Choices remain readable. The mounted projection adds `sh.bound-humidifier-choice@1`
   alongside `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; it remains pending until Native ships it.
-- **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
-  body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
-  The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
-  state behavior.
   The same Humidifier source may feed a generic `row-collection` through
   `{ "projection": "humidifier-activities@1", "providerId": <humidifier source> }`. The node has no authored row
   action or refresh policy; loading, empty, unavailable, error and stale copy remain authored, as does the optional
@@ -661,6 +657,10 @@ Rules the corpus pins down:
   built-in list or new flow removes the projection. Preview can force an ordinary list state but otherwise reports
   unavailability rather than manufacturing activity data or making an HA request. The mounted projection derives
   `sh.row-humidifier-activities@1`; that requirement is not a presentation approval.
+- **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
+  body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
+  The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
+  state behavior.
 - **Remote commands** (`media-remote-config@1`) may call any domain, service or script. Only the shape is checked
   (`src/shared/composition/service-vocabulary.ts`, mirroring the app's `ServerUIServiceVocabulary.allows`): a target must
   start with the called domain and a `script` call has no target. The per-slot service tables and the publish-time
