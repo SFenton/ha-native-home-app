@@ -83,8 +83,6 @@ cases.push({
 });
 
 for (const root of roots) {
-  if (!shippedCapabilities(root).has(SHEET_SUBTITLE_CAPABILITY))
-    throw new Error(`${root}/capabilities.json must ship ${SHEET_SUBTITLE_CAPABILITY}`);
   const entries = cases.map(item => {
     const issue = item.outcome === 'reject' ? firstIssue(item.envelope) : undefined;
     if (item.outcome === 'reject' && !issue) throw new Error(`${item.name} must be rejected`);

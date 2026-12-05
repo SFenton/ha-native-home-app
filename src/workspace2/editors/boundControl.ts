@@ -1,6 +1,9 @@
 import type { CompositionDocument } from '../../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import { boundControlAllows, kindDependentActions, kindDependentProps, type BoundControlKind } from '../../shared/composition/bound-control';
+import { HUMIDIFIER_CHOICE_PROJECTION } from '../../shared/composition/humidifier-choice';
+import { HUMIDIFIER_TIMER_PROJECTION } from '../../shared/composition/humidifier-timer';
+import { CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION } from '../../shared/composition/climate';
 
 /** The kinds a bound control can take, in the order the Kind row lists them. */
 export const boundControlKinds: readonly BoundControlKind[] = ['toggle', 'stepper', 'slider', 'choice', 'button'];
@@ -31,9 +34,17 @@ const notOnCheck: readonly string[] = ['subtitle', 'glyph', 'metrics'];
  * on anything but a toggle drawn as a row. A check face also hides the parts it does not draw, and the node's own icon. Other nodes show everything.
  */
 export function boundControlShows(document: CompositionDocument, path: EditorPath, at: EditorPath): boolean {
-  const node = valueAt(document, path) as { type?: string; icon?: unknown; props?: { kind?: BoundControlKind; surface?: string; face?: string } } | undefined;
+  const node = valueAt(document, path) as { type?: string; icon?: unknown; binding?: unknown; props?: { kind?: BoundControlKind; surface?: string; face?: string } } | undefined;
   if (node?.type !== 'bound-control' || !node.props?.kind) return true;
   const below = at.slice(path.length);
+  const projection = valueAt(document, [...path, 'binding', 'projection']);
+  if (projection === CLIMATE_TOGGLE_PROJECTION || projection === CLIMATE_MENUS_PROJECTION)
+    return !['binding', 'props', 'icon', 'onAction', 'offAction', 'action', 'enabledWhen'].includes(String(below[0]));
+  if (projection === HUMIDIFIER_CHOICE_PROJECTION || projection === HUMIDIFIER_TIMER_PROJECTION)
+    return !['binding', 'props', 'icon', 'onAction', 'offAction', 'action', 'enabledWhen', 'visibleWhen', 'whenUnknown'].includes(String(below[0]));
+  if (below[0] === 'binding' && node.binding === undefined) return false;
+  if (below[0] === 'props' && ['labels', 'presentation', 'faultFeedback'].includes(String(below[1])) && node.binding === undefined) return false;
+  if (below[0] === 'props' && ['menus', 'loadingText', 'errorText'].includes(String(below[1]))) return false;
   if (below.length === 1 && below[0] === 'icon' && node.props.face === 'check') return false;
   if (below.length === 1) return boundControlAllows(node.props.kind, 'node', String(below[0]));
   if (below.length === 2 && below[0] === 'props') {

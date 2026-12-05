@@ -9,7 +9,7 @@ import {
 } from '../../shared/composition/evaluator';
 import type { ColorRole } from '../../shared/composition/color';
 import { solidColor } from '../../shared/composition/fill-css';
-import { Crosshair, MoonStar, Navigation, Play, Square, ArrowUpRight, BatteryFull, Check, ChevronUp, CircleCheck, CircleDot, CloudSun, DoorClosed, DoorOpen, Droplet, Footprints, Keyboard, Layers, LockOpen, Menu, Minus, PanelTop, Pause, PersonStanding, Power, ShieldAlert, SkipBack, SkipForward, Thermometer, TriangleAlert, Tv, Volume2, VolumeX, Warehouse, Wind, type LucideIcon } from 'lucide-react';
+import { Crosshair, MoonStar, Navigation, Play, Square, ArrowUpRight, BatteryFull, Check, ChevronUp, CircleCheck, CircleDot, CloudSun, DoorClosed, DoorOpen, Droplet, Footprints, Keyboard, Layers, LockOpen, Menu, Minus, Monitor, PanelTop, Pause, PersonStanding, Power, ShieldAlert, SkipBack, SkipForward, Thermometer, Timer, TriangleAlert, Tv, Volume2, VolumeX, Warehouse, Wind, type LucideIcon } from 'lucide-react';
 import { hasIcon, Icon } from '../../ui';
 import { symbolAliases } from './symbolAliases';
 import { useRender } from '../render-context';
@@ -22,7 +22,7 @@ type Fill = FillLook;
 
 /** SF symbols the document uses that the Studio's own icon aliases lack, mapped to the nearest lucide glyph. */
 const sfAliases: Record<string, LucideIcon> = {
-  'thermometer.medium': Thermometer, 'line.3.horizontal': Menu, 'door.left.hand.closed': DoorClosed, 'aqi.medium': Wind, power: Power,
+  'thermometer.medium': Thermometer, 'line.3.horizontal': Menu, 'door.left.hand.closed': DoorClosed, 'aqi.medium': Wind, power: Power, display: Monitor, timer: Timer,
   'shield.lefthalf.filled': ShieldAlert, 'exclamationmark.shield': ShieldAlert, 'lock.trianglebadge.exclamationmark': ShieldAlert, 'figure.walk.motion': Footprints,
   'figure.stand': PersonStanding, 'window.vertical.open': PanelTop, 'window.vertical.closed': PanelTop, 'lock.open': LockOpen, 'door.garage.closed': Warehouse,
   'door.garage.open': DoorOpen, 'checkmark.circle': CircleCheck, 'exclamationmark.triangle.fill': TriangleAlert, 'speaker.slash.fill': VolumeX, 'speaker.slash': VolumeX,

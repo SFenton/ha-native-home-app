@@ -1,8 +1,9 @@
 import {
   AirVent, AlarmClock, ArrowDownToLine, ArrowUpToLine, Blinds, AppWindow, Apple, Armchair, ArrowUp, ArrowUpDown, Bath, Bot, Briefcase, Cable, ChevronDown, ChevronLeft, Circle, CircleAlert, CircleGauge, CirclePause, CircleX,
-  ClipboardList, CloudRain, Computer, CookingPot, Crop, DoorClosed, Droplets, Dumbbell, Fan, Footprints, Gamepad2, Guitar, Hammer, Heater, History, Image, Inbox, Key, Layers, LightbulbOff,
+  ClipboardList, Cloud, CloudFog, CloudHail, CloudLightning, CloudMoon, CloudMoonRain, CloudRain, CloudRainWind, CloudSnow, Computer, CookingPot, Crop,
+  DoorClosed, Droplets, Dumbbell, Fan, Footprints, Gamepad2, Guitar, Hammer, Heater, History, Image, Inbox, Key, Layers, LightbulbOff,
   ListChecks, ListFilter, LogOut, MapPin, Microwave, Monitor, Music, Pause, PawPrint, Plug, PlugZap, Projector, Refrigerator, RotateCw, ScanBarcode, Server, ShieldCheck, ShoppingBasket,
-  ShoppingCart, ShowerHead, SkipBack, SkipForward, Speaker, SprayCan, Square, SquarePlay, Star, ThermometerSnowflake, ThermometerSun, ToggleLeft, TriangleAlert, Tv, Undo2, Utensils,
+  ShoppingCart, ShowerHead, SkipBack, SkipForward, Snowflake, Speaker, SprayCan, Square, SquarePlay, Star, Sun, Thermometer, ThermometerSnowflake, ThermometerSun, ToggleLeft, TriangleAlert, Tv, Undo2, Utensils, Wind,
   Volume1, Volume2, WashingMachine, Grid2X2, Lightbulb, Palette, Paperclip, RotateCcw, type LucideIcon,
 } from 'lucide-react';
 
@@ -30,6 +31,11 @@ export const symbolAliases: Record<string, LucideIcon> = {
   'tray.circle.fill': Inbox, 'tv.and.mediabox': Tv, videoprojector: Projector, 'windshield.front.and.heat.waves': Heater, 'xmark.circle': CircleX,
   // The device controls (settings, vacuum, lights, climate, sprinkler, remote).
   'arrow.counterclockwise': RotateCcw, 'clock.arrow.circlepath': History, 'lightbulb.led': Lightbulb, paintpalette: Palette, paperclip: Paperclip, 'stop.fill': Square,
+  // The condition and hazard names the Weather source can give to any bound Symbol.
+  'cloud.fill': Cloud, 'cloud.fog.fill': CloudFog, 'cloud.hail.fill': CloudHail, 'cloud.bolt.fill': CloudLightning, 'cloud.bolt.rain.fill': CloudLightning,
+  'cloud.moon.fill': CloudMoon, 'cloud.moon.rain.fill': CloudMoonRain, 'cloud.rain.fill': CloudRain, 'cloud.heavyrain.fill': CloudRainWind,
+  'cloud.sleet.fill': CloudHail, 'cloud.snow.fill': CloudSnow, 'smoke.fill': CloudFog, snowflake: Snowflake, 'snowflake.circle.fill': Snowflake,
+  'sun.max.fill': Sun, 'sun.max.trianglebadge.exclamationmark.fill': Sun, 'thermometer.high': Thermometer, 'thermometer.sun.fill': ThermometerSun, wind: Wind,
   // The built-in state styles' glyphs (`state-styles.ts`): the garage door and blind verbs.
   'arrow.uturn.down': ArrowDownToLine, 'arrow.uturn.up': ArrowUpToLine, 'blinds.horizontal.closed': Blinds, 'blinds.horizontal.open': Blinds,
   // Plain names older drafts carried.

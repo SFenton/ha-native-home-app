@@ -205,7 +205,7 @@ describe('importing house-config layout into the draft', () => {
         },
         maxWidth: { type: 'points', value: 720 },
       },
-      presentation: { type: 'sheet', height: { type: 'full' } },
+      presentation: { type: 'sheet', height: { type: 'full' }, appearance: 'system' },
     });
     const section = modal.components[0];
     const group = section.children[0];
@@ -407,7 +407,10 @@ describe('importing house-config layout into the draft', () => {
   it('keeps an imported light sheet unchanged and leaves its authored edits on a later import', () => {
     const first = importHouseLayout(draft(), lightHouse());
     const edited = structuredClone(first.document);
-    edited.modals[0].title = 'My Authored Lights';
+    const sheet = edited.modals[0];
+    if (sheet.presentation.type !== 'sheet') throw new Error('Expected the imported Lights sheet');
+    sheet.title = 'My Authored Lights';
+    sheet.presentation.appearance = 'dark';
     const second = importHouseLayout(edited, lightHouse());
     expect(second.added).toEqual([]);
     expect(second.kept).toContain('room-den');

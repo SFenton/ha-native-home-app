@@ -257,7 +257,7 @@ describe('configured live adapters', () => {
   });
   it('keeps power actions and entity-id dependency graphs closed to the new models', () => {
     const { publication } = liveFixture(), grid = publication.document.pages[0].components[0];
-    if (grid.type !== 'tile-grid' || grid.children[0].type !== 'action-tile') throw Error('Fixture shape changed');
+    if (grid.type !== 'tile-grid' || grid.children[0].type !== 'action-tile' || !grid.children[0].action) throw Error('Fixture shape changed');
     grid.children[0].binding.sourceId = grid.children[0].action.sourceId = 'source-panel';
     issue(() => compileCompositionDocument(publication.document), 'binding_type');
     const source = publication.document.dataSources[0];
@@ -363,7 +363,7 @@ describe('schema 2 composition compiler', () => {
     issue(() => validateCompositionPublication(publication), 'invalid_reference');
     publication.document.navigation.tabs[0].pageId = page.id;
     const grid = page.components[0];
-    if (grid.type !== 'tile-grid' || grid.children[0].type !== 'action-tile') throw Error('Fixture shape changed');
+    if (grid.type !== 'tile-grid' || grid.children[0].type !== 'action-tile' || !grid.children[0].action) throw Error('Fixture shape changed');
     grid.children[0].action.sourceId = 'source-entity';
     issue(() => validateCompositionPublication(publication), 'invalid_combination');
   });

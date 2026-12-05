@@ -171,7 +171,7 @@ describe('the thermostat\u2019s own binding', () => {
   it('changes only the entity, keeping the rest of the fan-out list, when nothing else reads the source', () => {
     const node = newThermostat(base, 'one') as J;
     const document = doc([room('one', 'climate.demo_a', ['climate.demo_a', 'climate.demo_b'])], [node]);
-    const out = rebindThermostat(document, at(0), node as never, 'climate.demo_c') as { sourceId: string; dataSources: J[] };
+    const out = rebindThermostat(document, at(0), 'one', 'climate.demo_c') as { sourceId: string; dataSources: J[] };
     expect(out.sourceId).toBe('one');
     expect(out.dataSources[0].inputs).toEqual({ entityId: 'climate.demo_c', rangeCommitEntityIds: ['climate.demo_c', 'climate.demo_b'], actionEntityId: 'climate.demo_c' });
   });
@@ -179,7 +179,7 @@ describe('the thermostat\u2019s own binding', () => {
     const mine = newThermostat(base, 'one') as J, theirs = newThermostat({ ...base, id: 'other' }, 'one') as J;
     const document = doc([room('one', 'climate.demo_a', ['climate.demo_a'])], [mine, theirs]);
     expect(sourceUsedElsewhere(document, at(0), 'one')).toBe(true);
-    const out = rebindThermostat(document, at(0), mine as never, 'climate.demo_c') as { sourceId: string; dataSources: J[] };
+    const out = rebindThermostat(document, at(0), 'one', 'climate.demo_c') as { sourceId: string; dataSources: J[] };
     expect(out.sourceId).not.toBe('one');
     expect(out.dataSources).toHaveLength(2);
     expect(out.dataSources[0].inputs.entityId).toBe('climate.demo_a');
@@ -187,10 +187,12 @@ describe('the thermostat\u2019s own binding', () => {
   });
   it('a thermostat chosen for an entity reuses the source for that entity, else adds one', () => {
     const document = doc([room('one', 'climate.demo_a', ['climate.demo_a'])], []);
-    expect(thermostatFor(document, base, 'climate.demo_a').dataSources).toHaveLength(1);
+    const reused = thermostatFor(document, base, 'climate.demo_a');
+    expect(reused.dataSources).toBe(document.dataSources);
+    expect(reused.node).toMatchObject({ type: 'dial-control', props: { temperatureCommand: { sourceId: 'one' } } });
     const added = thermostatFor(document, base, 'climate.demo_z');
     expect(added.dataSources).toHaveLength(2);
-    expect((added.node.props as J).sourceId).toBe(added.dataSources[1].id);
+    expect(added.node).toMatchObject({ type: 'dial-control', props: { temperatureCommand: { sourceId: added.dataSources[1].id } } });
   });
 });
 

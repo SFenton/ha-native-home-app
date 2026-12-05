@@ -3,6 +3,8 @@ import { identifierSchema } from '../validation';
 import type { CompositionIssue } from './json';
 import { symbolUnavailable } from './symbol-unavailable';
 import { foldSideSchema } from './fold-sides';
+import { humidifierInfoFields } from './humidifier-info';
+import { humidifierChoiceValues } from './humidifier-choice';
 
 const object = z.strictObject;
 const text = (max: number, blank = false) => z.string().max(max).refine(value => blank || Boolean(value.trim()));
@@ -46,6 +48,10 @@ export const roomDeviceSourceSchema = z.discriminatedUnion('model', [
   }) }),
 ]);
 export type RoomDeviceSource = z.infer<typeof roomDeviceSourceSchema>;
+export const HUMIDIFIER_FAULT_PROJECTION = 'humidifier-fault@1';
+export const humidifierFaultBindingSchema = object({ projection: z.literal(HUMIDIFIER_FAULT_PROJECTION), sourceId: id });
+export const humidifierFaultLabelsSchema = object({ tankFault: title, waterFault: title });
+
 export function isRoomDeviceSource(source: { kind: string; model?: string }): source is RoomDeviceSource {
   return source.kind === 'model' && deviceModels.some(model => model === source.model);
 }
@@ -53,8 +59,14 @@ export const deviceControlKinds = [
   'purifier-mode', 'purifier-auto', 'purifier-speed', 'fan-power', 'fan-lock', 'fan-timer', 'fan-room', 'grill-detail',
   'humidifier-mode', 'humidifier-presets', 'humidifier-warm', 'humidifier-mist', 'humidifier-target',
   'humidifier-power', 'humidifier-display', 'humidifier-timer', 'humidifier-info', 'humidifier-scheduling',
+  'humidifier-fault-notice',
 ] as const;
 export type DeviceControlKind = typeof deviceControlKinds[number];
+export const isHumidifierControl = (kind: DeviceControlKind) => kind.startsWith('humidifier-');
+export const isHumidifierSuppressor = (kind: DeviceControlKind) =>
+  isHumidifierControl(kind) && kind !== 'humidifier-fault-notice';
+export const roomDeviceFaultLabelsRequired = (props: { control: DeviceControlKind; faultFeedback?: 'shared' }) =>
+  props.control === 'humidifier-fault-notice' || props.faultFeedback !== 'shared' || !isHumidifierSuppressor(props.control);
 export function deviceControlModel(kind: DeviceControlKind): RoomDeviceSource['model'] {
   return kind.startsWith('purifier-') ? 'air-purifier@1' : kind.startsWith('fan-') ? 'bathroom-fan@1'
     : kind === 'grill-detail' ? 'grill@1' : 'humidifier@1';
@@ -66,14 +78,15 @@ export const roomDeviceControlSchema = object({
   props: object({
     control: z.enum(deviceControlKinds),
     family: z.enum(['neutral', 'air', 'security', 'cooking', 'water']),
-    options: z.array(object({ value: text(80), label: text(80), actionLabel: title.optional() })).max(12),
+    options: z.array(object({ value: text(80), label: text(80), actionLabel: title.optional() })).max(12).optional(),
     labels: object({
       loading: title, unavailable: title, failed: title, on: title, off: title, action: title, cancel: title, footnote: text(2000, true),
-      sleep: title, tankFault: title, waterFault: title, invalidTarget: title, highTarget: title,
+      sleep: title, tankFault: title.optional(), waterFault: title.optional(), invalidTarget: title, highTarget: title,
     }),
+    faultFeedback: z.literal('shared').optional(),
     presentation: object({ type: z.enum(['section-heading', 'capsule']) }).optional(),
     detailEntityId: entity.optional(),
-    info: z.enum(['output', 'water', 'tank', 'mode', 'display', 'warm', 'humidity', 'temperature', 'mist', 'timer']).optional(),
+    info: z.enum(humidifierInfoFields).optional(),
     initialMinutes: z.number().int().min(5).max(60).optional(),
     modalId: id.optional(),
     fanRail: object({
@@ -104,20 +117,34 @@ export function validateDeviceSource(source: RoomDeviceSource, path: string, add
   }
 }
 export function validateDeviceControl(control: RoomDeviceControl, path: string, add: Add) {
-  const { control: kind, options } = control.props;
+  const { control: kind } = control.props;
+  const options = control.props.options;
+  const notice = kind === 'humidifier-fault-notice';
   const presentation = control.props.presentation?.type;
   if ((presentation === 'section-heading' && kind !== 'humidifier-target')
       || (presentation === 'capsule' && kind !== 'humidifier-power'))
     add('invalid_combination', `${path}/props/presentation/type`);
-  const allowed: Partial<Record<DeviceControlKind, string[]>> = {
+  if (control.props.faultFeedback && !isHumidifierSuppressor(kind))
+    add('invalid_combination', `${path}/props/faultFeedback`);
+  if (roomDeviceFaultLabelsRequired(control.props)) {
+    if (control.props.labels.tankFault === undefined) add('missing_required', `${path}/props/labels/tankFault`);
+    if (control.props.labels.waterFault === undefined) add('missing_required', `${path}/props/labels/waterFault`);
+  }
+  const allowed: Partial<Record<DeviceControlKind, readonly string[]>> = {
     'purifier-mode': ['Manual', 'Sleep', 'Auto'], 'purifier-auto': ['Default', 'Quiet', 'Efficient'],
     'purifier-speed': ['0', '33', '66', '100'], 'fan-timer': ['5', '10', '15', '20', '30', '60'],
-    'humidifier-mode': ['Manual', 'Target Humidity', 'Sleep'], 'humidifier-presets': Array.from({ length: 9 }, (_, i) => String(i + 1)),
-    'humidifier-warm': ['0', '1', '2', '3'],
+    'humidifier-mode': humidifierChoiceValues.mode, 'humidifier-presets': humidifierChoiceValues.presets,
+    'humidifier-warm': humidifierChoiceValues.warm,
   };
-  if (Boolean(allowed[kind]) === (options.length === 0)) add('invalid_combination', `${path}/props/options`);
+  if (notice) {
+    if (options !== undefined) add('invalid_combination', `${path}/props/options`);
+  } else if (options === undefined) {
+    add('missing_required', `${path}/props/options`);
+  } else if (Boolean(allowed[kind]) === (options.length === 0)) {
+    add('invalid_combination', `${path}/props/options`);
+  }
   const seen = new Set<string>();
-  options.forEach((option, i) => {
+  options?.forEach((option, i) => {
     if (!allowed[kind]?.includes(option.value) || seen.has(option.value)) add('invalid_combination', `${path}/props/options/${i}/value`);
     seen.add(option.value);
     if ((kind === 'fan-timer') !== (option.actionLabel !== undefined)) add('invalid_combination', `${path}/props/options/${i}/actionLabel`);
@@ -125,7 +152,7 @@ export function validateDeviceControl(control: RoomDeviceControl, path: string, 
   for (const [field, present] of [['detailEntityId', kind === 'grill-detail'], ['info', kind === 'humidifier-info'],
     ['initialMinutes', kind === 'fan-timer'], ['modalId', kind === 'fan-room'], ['fanRail', kind === 'fan-room']] as const)
     if ((control.props[field] !== undefined) !== present) add('invalid_combination', `${path}/props/${field}`);
-  if (control.props.initialMinutes !== undefined && !options.some(option => option.value === String(control.props.initialMinutes)))
+  if (control.props.initialMinutes !== undefined && !options?.some(option => option.value === String(control.props.initialMinutes)))
     add('invalid_combination', `${path}/props/initialMinutes`);
   if (control.props.fanRail && new Set(control.props.fanRail.order).size !== 2)
     add('invalid_combination', `${path}/props/fanRail/order`);

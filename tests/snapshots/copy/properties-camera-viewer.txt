@@ -1,5 +1,6 @@
 Demo Camera
 Camera viewer · Demo Camera
+Convert to Video
 Title
 Entity
 camera.demo_entity_119
@@ -17,11 +18,13 @@ Advanced
 [names]
 More
 Close
+Video
 Only show when: Always.
 
 [advanced]
 Demo Camera
 Camera viewer · Demo Camera
+Convert to Video
 Title
 Entity
 camera.demo_entity_119
@@ -40,6 +43,7 @@ ID
 [names]
 More
 Close
+Video
 Only show when: Always.
 hc-camera-0-viewer
 Copy ID

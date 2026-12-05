@@ -72,7 +72,7 @@ describe('Sheet settings', () => {
     modal.presentation.subtitle = { type: 'literal', value: 'Root status' };
     render(<Harness kind="level" id="demo_level_a" initial={initial} seen={vi.fn()}/>);
     expect(screen.getByRole('button', { name: 'Same as sheet' })).toBeTruthy();
-    expect(screen.queryByText(/Navigation Subtitle|Reset forecast mode on each open|Open beside the list/)).toBeNull();
+    expect(screen.queryByText(/Navigation Subtitle|Reset forecast mode on each open|Open beside the list|Fade in content together/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Ground' })).toBeNull();
   });
 
@@ -115,13 +115,30 @@ describe('Sheet settings', () => {
     expect(compilerIssues(last)).toEqual([]);
   });
 
+  it('authors a grouped reveal only for full-height sheets and removes its capability when switched back to Fitted', () => {
+    let last = base;
+    render(<Harness kind="modal" id="hc-weather-sheet" seen={next => { last = next; }}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Full' }));
+    const reveal = () => screen.getByRole<HTMLInputElement>('switch', { name: 'Fade in content together' });
+    expect(reveal().checked).toBe(false);
+    fireEvent.click(reveal());
+    expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation).toMatchObject({ reveal: 'grouped' });
+    expect(compileCompositionDocument(last).capabilities).toContain('sh.sheet-reveal@1');
+    expect(within(reveal().closest<HTMLElement>('.w2-row')!).queryByText(/Needs a newer app/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fitted' }));
+    expect(reveal().disabled).toBe(true);
+    expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation).not.toHaveProperty('reveal');
+    expect(compileCompositionDocument(last).capabilities).not.toContain('sh.sheet-reveal@1');
+  });
+
   it('round-trips Reset forecast mode on each open without losing it during sheet presentation changes', () => {
     let last = base;
     render(<Harness kind="modal" id="hc-weather-sheet" seen={next => { last = next; }}/>);
     const reset = () => screen.getByRole('switch', { name: 'Reset forecast mode on each open' }) as HTMLInputElement;
     expect(reset().checked).toBe(false);
     expect(screen.getByText(/A fresh presentation starts each Weather panel/)).toBeTruthy();
-    expect(screen.queryByText(/Needs a newer app/)).toBeNull();
+    expect(within(reset().closest<HTMLElement>('.w2-row')!).getByText(/Needs a newer app/)).toBeTruthy();
 
     fireEvent.click(reset());
     expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation.weatherModeScope).toBe('presentation');

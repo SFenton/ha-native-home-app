@@ -6,7 +6,10 @@ import { LabeledRow, TextInput } from '../editors/controls';
 import { useRows } from '../rows';
 
 /** The tiles that carry `props.words`. */
-export const wordsTileOf = (type: string | undefined): 'light-group-tile' | 'room-overview-tile' | undefined => type === 'light-group-tile' || type === 'room-overview-tile' ? type : undefined;
+export const wordsTileOf = (type: string | undefined, projection?: string): 'light-group-tile' | 'room-overview-tile' | undefined =>
+  type === 'state-tile' && projection === 'light-level@1' ? 'light-group-tile'
+    : type === 'state-tile' && projection === 'status-overview@1' ? 'room-overview-tile'
+    : type === 'light-group-tile' || type === 'room-overview-tile' ? type : undefined;
 
 /** The row label of each word (`build/design/sim-fidelity-contract.md`, section 2). */
 export const wordLabels: Record<StateWordKey, string> = { on: 'When On', off: 'When Off', unavailable: 'When Unavailable', count: 'Count Text', level: 'Level Text' };
@@ -42,11 +45,11 @@ export function wordLine(key: StateWordKey, word: string | undefined): { text: s
  */
 export function StateWordsFold({ path }: { path: EditorPath }) {
   const { document, onChange } = useRows();
-  const node = valueAt(document, path) as { type?: string; props?: { sourceId?: string; words?: StateWords } & Record<string, unknown> } | undefined;
-  const tile = wordsTileOf(node?.type);
+  const node = valueAt(document, path) as { type?: string; binding?: { projection?: string; sourceId?: string }; props?: { sourceId?: string; words?: StateWords } & Record<string, unknown> } | undefined;
+  const tile = wordsTileOf(node?.type, node?.binding?.projection);
   if (!node || !tile) return null;
-  const source = tile === 'room-overview-tile' ? document.dataSources.find(item => item.id === node.props?.sourceId) as { inputs?: { projection?: string } } | undefined : undefined;
-  const keys = wordRowsFor(tile, source?.inputs?.projection);
+  const source = tile === 'room-overview-tile' ? document.dataSources.find(item => item.id === (node.binding?.sourceId ?? node.props?.sourceId)) : undefined;
+  const keys = wordRowsFor(tile, source?.kind === 'model' && source.model === 'home-status@1' ? source.inputs.projection : undefined);
   const words = node.props?.words;
   const write = (key: StateWordKey, text: string) => {
     const next = { ...words } as Record<string, string>;

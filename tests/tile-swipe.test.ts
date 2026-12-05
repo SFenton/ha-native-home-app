@@ -5,6 +5,7 @@ import { decodeCompositionPublication } from '../server/composition';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
+import { authoredLightTile } from '../src/shared/composition/light-tile-edit';
 import { lightSwipe, presetOf, presetsFor, presetSwipe, swipeChecks, swipeSummary, type SwipePreset } from '../src/workspace2/layout/swipe-presets';
 import type { TileSwipe } from '../src/shared/composition/tile-swipe';
 
@@ -88,6 +89,41 @@ describe('Swipe to Adjust presets', () => {
     expect(swipeSummary(undefined, 'state-tile')).toBe('Off');
     expect(swipeSummary(lightSwipe(), 'light-group-tile')).toBe('Brightness');
     expect(swipeSummary(presetSwipe('cover-position', 'cover.demo', 'blinds'), 'state-tile')).toBe('Cover Position');
+  });
+});
+
+describe('Light Level on a State Tile', () => {
+  const file = 'accept/light-tile-face.json';
+  it('round-trips both Light variants without an unused icon or the legacy capability', () => {
+    const projected = decodeCompositionPublication(bytes(file));
+    const { pages: [page] } = projected.document;
+    const legacy = page.components.map(node => {
+      if (node.type !== 'state-tile' || !node.binding.sourceId) throw Error('expected Light Level tile');
+      const sourceId = node.binding.sourceId;
+      const { binding, ...tile } = node;
+      expect(binding.projection).toBe('light-level@1');
+      return { ...tile, type: 'light-group-tile' as const, props: { ...tile.props, sourceId } };
+    });
+    expect(legacy.map(authoredLightTile)).toEqual(page.components);
+    expect(projected.capabilities).not.toContain('sh.light-group-tile@1');
+    expect(page.components[0]).not.toHaveProperty('icon');
+  });
+
+  it.each([
+    ['a raw entity', (tile: ReturnType<typeof envelope>) => { tile.binding.sourceId = 'raw-lamp'; }, 'binding_type', '/binding/sourceId'],
+    ['a separate icon', (tile: ReturnType<typeof envelope>) => { tile.icon = { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }; }, 'unknown_field', '/icon'],
+    ['a brightness override', (tile: ReturnType<typeof envelope>) => { tile.props.swipe.range.max = 80; }, 'invalid_value', '/props/swipe/range'],
+    ['an authored service', (tile: ReturnType<typeof envelope>) => { tile.props.swipe.action = presetSwipe('cover-position', 'cover.demo_blinds', 'raw-lamp').action; }, 'invalid_combination', '/props/swipe/action'],
+  ] as const)('refuses %s', (_name, change, code, pointer) => {
+    const { document } = envelope(file);
+    change(document.pages[0].components[0]);
+    try {
+      compileCompositionDocument(document);
+      throw Error('expected an invalid light tile to be rejected');
+    } catch (error) {
+      expect(error).toBeInstanceOf(CompositionValidationError);
+      expect((error as CompositionValidationError).issues).toContainEqual(expect.objectContaining({ code, pointer: `/document/pages/0/components/0${pointer}` }));
+    }
   });
 });
 

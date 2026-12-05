@@ -25,7 +25,9 @@ export const dialCtlNeeds: Record<string, string> = {
   'call-service': 'sh.call-service@1', 'enabled-when': 'sh.enabled-when@1',
   'dial-temperature-command': 'sh.dial-temperature-command@1', 'dial-system-ink': 'sh.dial-system-ink@1',
   'dial-caption-context': 'sh.dial-caption-context@1',
-  'climate-source': 'sh.climate-source@1', operands: 'sh.operands@1',
+  'dial-bed-side-target': 'sh.dial-bed-side-target@1',
+  'climate-source': 'sh.climate-source@1', 'bedroom-sources': 'sh.bedroom-sources@1',
+  'bed-scope-context': 'sh.bed-scope-context@1', operands: 'sh.operands@1',
 };
 
 // MARK: Builders
@@ -165,6 +167,30 @@ accept('pending-dialctl-dimmed-and-enabled', 'Dimmed while a read is below 60, a
     { enabledWhen: { condition: { type: 'compare', op: 'above', left: read('temp', ['state'], 'number'), right: lit(0) }, whenUnknown: 'disabled' } })]);
 accept('pending-dialctl-range-2000-steps', 'A range of exactly 2,000 steps is allowed: 0 to 580 by 0.29 (580 / 0.29 is 2000.0000000000002 in floating point).', ['dialctl'], [rangeOf({ range: { min: 0, max: 580, step: 0.29 }, stoppers: [lowStopper({ value: lit(100) }), highStopper({ value: lit(300) })] })]);
 accept('pending-dialctl-sizes-and-mirrors', 'The compact size, flipped in a right-to-left layout.', ['dialctl'], [rangeOf({ size: 'compact', mirrors: true })]);
+const projectedBedScope = {
+  title: 'Apply this temperature?', message: '{bed} • {phase} • {target}',
+  tonightLabel: 'Tonight', allNightsLabel: 'All Nights', cancelLabel: 'Cancel', messageFormat: 'bed-scope',
+};
+const bedSideTargetOf = (props: J = {}, rest: J = {}): J => plain(node('bed-target', 'dial-control', {
+  binding: { projection: 'bed-side-target@1', sourceId: 'bed-source' },
+  props: {
+    size: 'modal', stoppers: [{ id: 'target', label: lit('Target level') }], scope: structuredClone(projectedBedScope),
+    unavailableText: 'Unavailable', failureText: 'Could not set {value}', ...props,
+  },
+  a11y: { label: lit('Bed target') }, ...rest,
+}));
+const bedSideTargetSources = (kind?: 'bed-side' | 'wake-light'): NonNullable<DialCtlCase['tweak']> => envelope => {
+  noAppState(envelope);
+  if (kind) envelope.document.dataSources.push({
+    id: 'bed-source', kind: 'model', model: 'bedroom-provider@1', inputs: { providerId: 'bed-demo', kind },
+  });
+};
+dialCtlCases.push({
+  name: 'pending-dialctl-bed-side-target',
+  note: 'A Bed target uses a typed bed-side provider projection and authored scope copy, without the legacy bedroom control or raw service action.',
+  needs: ['dialctl', 'dial-bed-side-target', 'bindings', 'bedroom-sources', 'bed-scope-context'],
+  components: [bedSideTargetOf()], tweak: bedSideTargetSources('bed-side'), reject: false,
+});
 accept('pending-dialctl-center-text-bound', 'The top line and the caption are authored text; the spoken name and value come from an entity.', ['dialctl', 'bindings'],
   [rangeOf({ center: { top: read('temp', ['attributes', 'friendly_name']), value: { shows: 'low', fractionDigits: 1, unit: '' }, caption: lit('Set by schedule') } },
     { a11y: { label: read('temp', ['attributes', 'friendly_name']), value: read('temp', ['state']) } })]);
@@ -176,6 +202,22 @@ accept('pending-dialctl-in-a-grid', 'A dial control takes a width in a grid like
 // MARK: Dial control, refused
 const bad = (name: string, note: string, props: J, expectation: DialCtlCase['expect'], rest: J = {}, needs = ['dialctl']) => reject(name, note, needs, [rangeOf(props, rest)], expectation);
 const badOne = (name: string, note: string, props: J, expectation: DialCtlCase['expect'], rest: J = {}, needs = ['dialctl']) => reject(name, note, needs, [oneOf(props, rest)], expectation);
+const badBed = (name: string, note: string, dial: J, expectation: DialCtlCase['expect'], kind?: 'bed-side' | 'wake-light') =>
+  dialCtlCases.push({
+    name, note, needs: ['dialctl', 'dial-bed-side-target', 'bindings', 'bedroom-sources'],
+    components: [dial], tweak: bedSideTargetSources(kind), reject: true, expect: expectation,
+  });
+badBed('dialctl-bed-side-target-range', 'A provider target does not author a range: the provider owns it.',
+  bedSideTargetOf({ range: { min: -10, max: 10, step: 1 } }), { code: 'unknown_field', pointer: at(0, '/props/range') }, 'bed-side');
+badBed('dialctl-bed-side-target-action', 'A provider target never mixes the projection with a raw service action.',
+  bedSideTargetOf({}, { action: call({ value: control('target') }) }), { code: 'unknown_field', pointer: at(0, '/action') }, 'bed-side');
+badBed('dialctl-bed-side-target-wrong-source', 'The projection binds only a bed-side bedroom provider, not Wake.',
+  bedSideTargetOf(), { code: 'binding_type', pointer: at(0, '/binding/sourceId') }, 'wake-light');
+badBed('dialctl-bed-side-target-missing-source', 'A missing provider is an unresolved reference at the binding source id.',
+  bedSideTargetOf(), { code: 'invalid_reference', pointer: at(0, '/binding/sourceId') });
+badBed('dialctl-bed-side-target-spoken-value', 'A provider target has one literal spoken label, never a second authored value.',
+  bedSideTargetOf({}, { a11y: { label: lit('Bed'), value: lit('Target') } }),
+  { code: 'unknown_field', pointer: at(0, '/a11y/value') }, 'bed-side');
 bad('dialctl-call-form-mixed', 'One call for the dial or one per stopper, never both: a stopper that has its own call beside the dial\'s refuses.', { stoppers: [lowStopper({ action: call({ target_temp_low: control() }) }), highStopper()] },
   { code: 'invalid_combination', pointer: at(0, '/props/stoppers/0/action') });
 bad('dialctl-call-form-none', 'A dial control sends something: no call at all is refused.', {}, { code: 'missing_required', pointer: at(0, '/action') }, { action: undefined });

@@ -34,6 +34,10 @@ const compact = (fields: Record<string, Json | undefined>): Record<string, Json>
 /** A select's `options`, empty when it has none. */
 const optionsOf = (entity: NativeState | undefined): string[] => entity?.options ?? [];
 const live = (entity: NativeState | undefined) => !!entity && !isDeadState(entity.state);
+const climateStatus = (state: string | undefined) =>
+  state === 'unknown' ? 'Unknown' : state === undefined || state === 'unavailable' ? 'Unavailable' : state;
+export const isEffectivelyAway = (mode: string, fallback: boolean) =>
+  mode === 'Away' || ((mode === 'Unknown' || mode === 'Unavailable') && fallback);
 const phaseFor = (loaded: boolean, ...lead: (NativeState | undefined)[]): Projection['phase'] =>
   !loaded ? 'loading' : lead.some(live) ? 'ready' : 'unavailable';
 const done = (model: string, phase: Projection['phase'], fields: Record<string, Json | undefined>): Projection => ({ model, phase, fields: compact({ ...fields, phase }) });
@@ -82,21 +86,34 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
     case 'climate@1': {
       const input = source.inputs, entity = read(input.entityId), sensor = read(input.sensorEntityId), occupancy = read(input.occupancyEntityId), action = read(input.actionEntityId);
       const lead = live(entity) ? entity : undefined;
-      const away = input.effectiveAway, mode = read(away?.modeEntityId);
-      const useEco = !!away && (mode?.state === 'Away' || (!live(mode) && read(away.fallbackEntityId)?.state === 'on'));
-      const selected = useEco ? read(away?.ecoEntityId) : entity;
+      const away = input.effectiveAway;
+      const target = away && isEffectivelyAway(climateStatus(read(away.modeEntityId)?.state), read(away.fallbackEntityId)?.state === 'on')
+        ? away.ecoEntityId : input.entityId;
+      const selected = target === input.entityId ? entity : read(target);
       const dial = loaded && selected?.entityId.startsWith('climate.') && live(selected) ? selected : undefined;
       const low = finiteNumber(dial?.targetTempLow), high = finiteNumber(dial?.targetTempHigh);
       const dialRange = low !== undefined && high !== undefined && low <= high;
       const actionEntity = action ?? dial;
       const dialAction = actionEntity?.hvacAction ?? actionEntity?.state ?? 'idle';
       const dialThermal = ['heat', 'heating'].includes(dialAction) ? 'heat' : ['cool', 'cooling'].includes(dialAction) ? 'cool' : 'idle';
+      const gate = input.trackingGate;
+      const trackingAllowed = !gate || (read(gate.selectedEntityId)?.state === 'on'
+        && (!gate.criticalEntityId || read(gate.criticalEntityId)?.state === gate.criticalOption)
+        && (!gate.trackedEntityId || read(gate.trackedEntityId)?.state !== 'on'));
+      const homeAway = input.homeAway, reason = read(homeAway?.reasonEntityId)?.state;
       return done(source.model, phaseFor(loaded, entity), {
         entityId: input.entityId, state: entity?.state, isOn: entity?.state === 'on' || (entity?.entityId.startsWith('climate.') === true && live(entity) && entity.state !== 'off'),
+        toggleEnabled: Boolean(loaded && lead && trackingAllowed),
         hvacAction: action?.state ?? lead?.hvacAction, fan: lead?.fanMode, preset: lead?.presetMode, current: lead?.currentTemperature, target: lead?.temperature,
         low: lead?.targetTempLow, high: lead?.targetTempHigh, minTemp: lead?.minTemp, maxTemp: lead?.maxTemp, unit: lead?.unit,
         sensor: numericState(sensor), occupancy: occupancy?.state,
-        homeMode: live(read(input.homeAway?.modeEntityId)) ? read(input.homeAway?.modeEntityId)!.state : live(read(input.effectiveAway?.modeEntityId)) ? read(input.effectiveAway?.modeEntityId)!.state : undefined,
+        menuTarget: target, menuMode: selected?.state, menuFan: selected?.fanMode,
+        menuModes: selected?.hvacModes, menuFans: selected?.fanModes,
+        menuEnabled: loaded && !!selected && !['unknown', 'unavailable'].includes(selected.state) && trackingAllowed,
+        homeMode: homeAway ? climateStatus(read(homeAway.modeEntityId)?.state) : undefined,
+        homeReason: reason?.trim() && reason !== 'unknown' && reason !== 'unavailable' ? reason : undefined,
+        homeAway: homeAway ? selected?.awayModeActive ?? read(homeAway.fallbackEntityId)?.state === 'on' : undefined,
+        homeVacation: homeAway ? read(homeAway.vacationEntityId)?.state === 'on' : undefined,
         dialSetpoint: dialRange ? low : finiteNumber(dial?.temperature), dialHigh: dialRange ? high : undefined, dialReading: finiteNumber(dial?.currentTemperature),
         dialAction: dial ? titleCase(dialAction) : undefined, dialThermal: dial ? dialThermal : undefined,
         dialRange: dial ? dialRange : undefined, dialDimmed: dial ? !dialRange && dial.state === 'off' && dialThermal === 'idle' : undefined,
@@ -121,7 +138,10 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
       const output = read(input.humidifyingEntityId), humidifying = output?.state === 'on';
       const temperature = read(input.currentTemperatureEntityId), currentTemperature = numericState(temperature);
       const display = read(input.displayEntityId), warm = read(input.warmLevelEntityId);
+      const scheduleMaster = read(input.scheduleEnabledEntityId);
       const warmLevel = numericState(warm), timerSeconds = numericState(read(input.timerRemainingEntityId));
+      const timer = read(input.timerMinutesEntityId);
+      const timerMinutes = numericState(timer);
       const warmSetting = /^[+-]?\d+$/.test(warm?.state ?? '') ? warmLevel ?? 0 : 0;
       const mistSetting = /^[+-]?\d+$/.test(mist?.state ?? '') ? savedMist : undefined;
       const humidityText = currentHumidity === undefined ? 'Unavailable' : `${roundHalfAwayFromZero(currentHumidity)}%`;
@@ -148,6 +168,10 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
       } satisfies HumidifierInfoReadings;
       return done(source.model, phaseFor(loaded, power), {
         stateText, powerOn, mode: modeText, fault, info,
+        displayOn: live(display) ? display!.state === 'on' : undefined,
+        schedulingOn: live(scheduleMaster) ? scheduleMaster?.state === 'on' : undefined,
+        timerMinutes: timerMinutes === undefined ? 0 : Math.min(720, Math.max(0, Math.round(timerMinutes))),
+        timerAvailable: live(timer),
         mistLevel: live(mist) ? powerOn ? displayedMist : 0 : undefined,
         currentMistLevel: powerOn && !blocked && live(mist) ? savedMist : undefined,
         targetHumidity: live(target) ? displayedTarget : undefined,
@@ -156,6 +180,7 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         canSetTarget: !blocked && modeText === 'Target Humidity' && live(target),
         targetHumidityValid,
         canTogglePower: available && (powerOn || fault === undefined),
+        canToggleDisplay: available && powerOn && !sleep && fault === undefined && live(display),
       });
     }
     case 'custom-lights@1': {
@@ -204,7 +229,10 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
       const sync = c.lightSync;
       return done(source.model, phaseFor(loaded, media, volume), {
         mediaState: media?.state, isOn: live(media) && !['off', 'standby'].includes(media!.state), volume: volume?.volumeLevel, muted: volume?.isVolumeMuted,
-        apps: c.apps.map(app => { const state = read(app.stateEntityId)?.state; return { title: app.title, active: !!state && app.activeStates.includes(state) }; }),
+        apps: c.apps.map(app => {
+          const entity = read(app.stateEntityId);
+          return { title: app.title, available: !app.stateEntityId || live(entity), active: !!entity && app.activeStates.includes(entity.state) };
+        }),
         devices: c.devices.map(item => device(item.title, item.entityId, item.stateEntityIds, item.activeStates, item.stateLabels)),
         cards: c.cards.map(item => device(item.configuration.title, item.configuration.entityId, item.configuration.stateEntityIds, item.configuration.activeStates, item.configuration.stateLabels, item.key)),
         hue: sync ? { power: read(sync.powerEntityId)?.state ?? null, sync: read(sync.lightSyncEntityId)?.state ?? null, mode: read(sync.syncModeEntityId)?.state ?? null,

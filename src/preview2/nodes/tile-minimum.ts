@@ -39,8 +39,13 @@ export function lightTileWidths(title: string, chevron: boolean): TileWidths {
  */
 export function nodeMinimumWidth(node: CompositionNode): number {
   // A state tile with buttons reports the width its buttons need (`sh.tile-parts@1`); the grid then widens it when its automatic width is unset.
-  if (node.type === 'state-tile') return node.props.discs?.length ? discTileWidths(node.title, node.props.discs.length).minimum : 0;
+  if (node.type === 'state-tile') {
+    if (node.binding.projection === 'light-level@1') return lightTileWidths(node.title, false).minimum;
+    if (node.props.overviewFace?.powerSourceId) return discTileWidths(node.title, 1).minimum;
+    return node.props.discs?.length ? discTileWidths(node.title, node.props.discs.length).minimum : 0;
+  }
   if (node.type === 'light-group-tile') return lightTileWidths(node.title, false).minimum;
+  if (node.type === 'room-overview-tile' && node.props.powerSourceId) return discTileWidths(node.title, 1).minimum;
   if (node.type === 'custom-light-control') return node.props.kind === 'brightness' ? lightTileWidths(node.title, Boolean(node.props.action)).minimum : 0;
   if (node.type !== 'vacuum-control' || node.props.primitive.kind !== 'card') return 0;
   return discTileWidths(node.title, node.props.primitive.commands.length).minimum;

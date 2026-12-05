@@ -9,7 +9,7 @@ import { buildDocumentIndex } from '../src/preview2/model';
 import { PushStack } from '../src/workspace2/kit';
 import { RowsProvider, schemaAt } from '../src/workspace2/rows';
 import { ActionRow } from '../src/workspace2/editors/ActionEditor';
-import { askOf, askProblem, askSummary, withAsk as withAskTyped } from '../src/workspace2/editors/action';
+import { acceptedKinds, askOf, askProblem, askSummary, withAsk as withAskTyped } from '../src/workspace2/editors/action';
 import { AlertPreviewContext } from '../src/workspace2/editors/alertPreview';
 import { copyOf, voiceIssues } from './support/copy';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
@@ -41,6 +41,29 @@ const openAsk = () => { fireEvent.click(screen.getByRole('button', { name: /When
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 
 describe('pick 5: the Ask First row and its words', () => {
+  it('offers a typed bedroom Power intent only for the negotiated state-tile disc', () => {
+    const document = structuredClone(home);
+    document.dataSources.push({
+      id: 'bed-source', kind: 'model', model: 'bedroom-provider@1',
+      inputs: { providerId: 'alex-bed', kind: 'bed-side' },
+    } as never);
+    document.pages[0].components.push({
+      id: 'bed-state', title: "Alex's Bed", type: 'state-tile', layout: { span: 1 },
+      icon: { type: 'sf-symbol', name: 'bed.double', rendering: 'canonical', unavailable: 'fallback' },
+      binding: { entityId: 'climate.test_zone', builtIn: 'switch' },
+      props: { discs: [{
+        id: 'power', icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' },
+        label: 'Power', action: { type: 'domain', sourceId: 'bed-source', intent: 'power.toggle',
+          feedback: 'policy', confirmation: { type: 'policy' } },
+      }] },
+    } as never);
+    const node = [...buildDocumentIndex(document).entries.values()].find(entry => entry.node?.id === 'bed-state')!;
+    const path = [...node.path, 'props', 'discs', 0, 'action'] as EditorPath;
+    const schema = schemaAt(document, path);
+    expect(acceptedKinds(schema, false)).not.toContain('domain');
+    expect(acceptedKinds(schema, false, true)).toContain('domain');
+  });
+
   it('summarises as Off, or as the alert title', () => {
     expect(askSummary(call as never)).toBe('Off');
     expect(askSummary(withAsk(call, 'on', 'Guest Room') as never)).toBe('Turn Off Guest Room?');

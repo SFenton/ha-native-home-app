@@ -15,7 +15,7 @@ export function lightLine(words: StateWords | undefined, state: { dead: boolean;
 }
 
 /** What a room overview's source gave: the projection, its format, the phase and the counts. */
-export interface OverviewFacts { projection?: unknown; format?: unknown; phase?: unknown; count?: unknown; total?: unknown }
+export interface OverviewFacts { projection?: unknown; format?: unknown; phase?: unknown; count?: unknown; total?: unknown; hasAggregate?: boolean }
 /**
  * The line of a room overview tile: its words for the states it can say (the lights room, the occupancy, the unavailable word of the others), else `line`,
  * the source's own text. The room and detail formats are production's sentences; a summary or item format keeps its labels.
@@ -26,7 +26,7 @@ export function overviewLine(words: StateWords | undefined, facts: OverviewFacts
   if (facts.format !== 'room' && facts.format !== 'detail') return line;
   const count = typeof facts.count === 'number' ? facts.count : undefined, total = typeof facts.total === 'number' ? facts.total : undefined;
   if (facts.projection === 'lights' && count !== undefined) {
-    if (count === 0) return words.off ?? line;
+    if (count === 0) return facts.hasAggregate ? line : words.off ?? line;
     return total === 1 ? words.on ?? line : words.count ? put(words.count, '{count}', count) : line;
   }
   if (facts.projection === 'occupancy' && count !== undefined) return count > 0 ? words.on ?? line : words.off ?? line;

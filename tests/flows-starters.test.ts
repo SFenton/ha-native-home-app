@@ -150,7 +150,9 @@ function simulate(starter: Starter, document: CompositionDocument, inputs: Input
       if (node.type !== 'state-tile' || !node.props.subtitle) throw new Error('Expected PC binding and helper caption');
       const style = resolveTileStyle(node.binding, document.stateStyles);
       if (!style) throw new Error('Expected PC state style');
-      const look = previewTile(style, house.states?.get(node.binding.entityId)?.state, node.binding.overrides);
+      const entityId = node.binding.entityId;
+      if (!entityId) throw new Error('Expected PC entity binding');
+      const look = previewTile(style, house.states?.get(entityId)?.state, node.binding.overrides);
       return { visible: ruleHolds(node, env), stateText: look.text, stateClass: look.stateClass, subtitle: resolveText(node.props.subtitle, env) };
     }
     case 'predictive-pc-heat':

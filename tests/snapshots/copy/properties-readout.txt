@@ -1,0 +1,49 @@
+Room status
+Status pill · Canvas
+Hidden by Rule
+Start From
+Preset
+Generic Readout
+Title
+Subtitle
+Remove
+Icon
+Sun
+Value
+Remove
+Unavailable text
+Remove
+Tone
+Neutral
+Good
+Active
+Warning
+Problem
+Unavailable
+Tone changes the color only. Say the same thing in the icon or the text.
+Width
+Automatic
+Half
+Full
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Behavior
+Only show when
+?
+switch.demo_lamp is on
+Advanced
+
+[names]
+More
+Close
+Subtitle value: Fixed
+Remove Subtitle
+Value value: Fixed
+Remove Value
+Remove Unavailable text
+Tone value: Fixed
+Only show when: switch.demo_lamp is on.

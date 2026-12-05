@@ -76,6 +76,7 @@ describe('what the sim says', () => {
     expect(overviewLine({ count: '{count} Lit' }, { ...lights, count: 3, total: 4 }, '3 On')).toBe('3 Lit');
     expect(overviewLine({ on: 'One Lit' }, { ...lights, count: 1, total: 1 }, 'On')).toBe('One Lit');
     expect(overviewLine({ off: 'All Dark' }, { ...lights, count: 0, total: 4 }, 'Off')).toBe('All Dark');
+    expect(overviewLine({ off: 'All Dark' }, { ...lights, count: 0, total: 4, hasAggregate: true }, 'Off')).toBe('Off');
     expect(overviewLine({ unavailable: 'Gone' }, { ...lights, phase: 'unavailable' }, 'Unavailable')).toBe('Gone');
     expect(overviewLine({ on: 'Here' }, { projection: 'occupancy', format: 'room', count: 1 }, 'Occupied')).toBe('Here');
     expect(overviewLine({ on: 'x' }, { projection: 'lights', format: 'summary', count: 1, total: 1 }, 'Keep')).toBe('Keep');

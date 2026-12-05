@@ -4,15 +4,17 @@ import type { AddressInfo } from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app';
 import { HaPublicationClient } from '../server/ha-publication';
 import { StudioStore } from '../server/store';
 import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
-import { compileCompositionDocument, INK_DEFAULT_CAPABILITY, legacyManifest, supportedCompositionCapabilities } from '../src/shared/composition/compiler';
+import { authoredNavigationGrid } from '../src/shared/composition/navigation-grid';
+import { compileCompositionDocument, INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { servedDocument, shippedCompositionCapabilities, unloweredWords } from '../src/shared/composition/publish-target';
 import type { CompositionDraft } from '../src/shared/composition/workspace';
+import { corpusCaseFile } from './corpusCase';
 import { fakeHomeAssistant } from './fake-ha-publication';
 
 type J = Record<string, any>;
@@ -43,13 +45,16 @@ function withUnloweredUse(): J {
 }
 
 /** A room-navigation source whose one room opens `page-echo`, and a grid that shows it in the sheet; `onPage` also shows it on a page. */
-function withRooms(onPage = false): J {
+function withRooms(onPage = false, projected = false): J {
   const document = withLevels();
   document.dataSources.push({
     id: 'demo_rooms_source', kind: 'model', model: 'room-navigation@1', ranking: 'configured',
     items: [{ id: 'demo_room', title: 'Demo room', icon: { type: 'sf-symbol', name: 'house', rendering: 'canonical', unavailable: 'fallback' }, fill: { type: 'solid-rgb', red: 20, green: 60, blue: 100 }, bodyHint: 'Opens Demo room', action: push('page-echo') }],
   });
-  const grid = (id: string): J => ({ id, title: 'Rooms', type: 'room-navigation-grid', layout: { span: 1 }, binding: { sourceId: 'demo_rooms_source', projection: 'room-navigation@1' }, props: {} });
+  const grid = (id: string): J => {
+    const legacy = { id, title: 'Rooms', type: 'room-navigation-grid', layout: { span: 1 }, binding: { sourceId: 'demo_rooms_source', projection: 'room-navigation@1' }, props: {} } as const;
+    return projected ? authoredNavigationGrid(legacy) : legacy;
+  };
   document.modals[0].components.push(grid('demo_rooms_sheet'));
   if (onPage) document.pages[0].components.push(grid('demo_rooms_page'));
   return document;
@@ -58,17 +63,23 @@ function withRooms(onPage = false): J {
 // MARK: - Unit
 
 describe('the shipped target', () => {
-  it('is the supported list less the pending ids, so sheet levels are not in it yet', () => {
-    expect(shippedCompositionCapabilities).toEqual(supportedCompositionCapabilities.filter(id => !pendingCompositionCapabilities.includes(id)));
-    expect(pendingCompositionCapabilities).toContain(SHEET_LEVELS_CAPABILITY);
-    expect(shippedCompositionCapabilities).not.toContain(SHEET_LEVELS_CAPABILITY);
+  it('validates and publishes levels without rewriting them as pages', async () => {
+    const f = await lab();
+    const saved = await f.save(withLevels());
+    const checked = await f.request('/native/api/validate', 'POST', { document: saved.document, forPublication: true });
+    expect(checked.status).toBe(200);
+    expect((await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision })).status).toBe(200);
+    expect(sentEnvelope(f)).toMatchObject({ document: saved.document, capabilities: saved.capabilities });
+    expect((await (await f.request('/native/api/ha/publication')).json()).draftIsLive).toBe(true);
   });
 });
+
+const targetWithoutLevels = shippedCompositionCapabilities.filter(id => id !== SHEET_LEVELS_CAPABILITY);
 
 describe('servedDocument', () => {
   it('writes every level as a pushed page and drops the `levels` key', () => {
     const document = withLevels();
-    const { document: served, unlowered } = servedDocument(document);
+    const { document: served, unlowered } = servedDocument(document, targetWithoutLevels);
     expect(served.levels).toBeUndefined();
     expect('levels' in served).toBe(false);
     expect(served.pages.map((page: J) => page.id)).toEqual([...document.pages.map((page: J) => page.id), 'demo_level_a']);
@@ -82,12 +93,12 @@ describe('servedDocument', () => {
   it('writes a sheet push to a page as dismiss-then-push', () => {
     const document = withLevels();
     document.modals[0].components.push(tile('demo_tile_page', push('page-echo')));
-    expect(servedDocument(document).document.modals[0].components[3].action).toEqual({ type: 'dismiss-then-push', destination: push('page-echo') });
+    expect(servedDocument(document, targetWithoutLevels).document.modals[0].components[3].action).toEqual({ type: 'dismiss-then-push', destination: push('page-echo') });
   });
 
   it('leaves the document unchanged for a target that has the capability', () => {
     const document = withLevels();
-    const { document: served } = servedDocument(document, [...shippedCompositionCapabilities, SHEET_LEVELS_CAPABILITY]);
+    const { document: served } = servedDocument(document);
     expect(served.levels).toHaveLength(1);
     expect(served).toEqual(document);
   });
@@ -97,32 +108,41 @@ describe('servedDocument', () => {
     expect(servedDocument(document)).toEqual({ document, unlowered: [] });
   });
 
-  it('writes a room chosen in a sheet as dismiss-then-push, on the source', () => {
-    const { document, unlowered } = servedDocument(withRooms());
+  it.each([false, true])('writes a room chosen in a sheet as dismiss-then-push on the source (projected=%s)', (projected) => {
+    const { document, unlowered } = servedDocument(withRooms(false, projected), targetWithoutLevels);
     expect(document.dataSources.find((source: J) => source.id === 'demo_rooms_source').items[0].action).toEqual({ type: 'dismiss-then-push', destination: push('page-echo') });
     expect(unlowered).toEqual([]);
     expect(compileCompositionDocument(document).capabilities).not.toContain(SHEET_LEVELS_CAPABILITY);
   });
 
-  it('refuses a room source that a page shows too: one source cannot be written two ways', () => {
-    const document = withRooms(true);
-    const served = servedDocument(document);
+  it.each([false, true])('refuses a room source that a page shows too (projected=%s)', (projected) => {
+    const document = withRooms(true, projected);
+    const served = servedDocument(document, targetWithoutLevels);
     expect(served.unlowered).toEqual(['/document/modals/0/components/3']);
     expect(served.document.dataSources).toEqual(document.dataSources);
   });
 
   it('reports a saved component that cannot be lowered', () => {
-    expect(servedDocument(withUnloweredUse()).unlowered).toEqual(['/document/modals/0/components/1']);
+    expect(servedDocument(withUnloweredUse(), targetWithoutLevels).unlowered).toEqual(['/document/modals/0/components/1']);
   });
 });
 
 // MARK: - End to end
 
 const cleanup: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });
+afterEach(async () => {
+  for (const close of cleanup.splice(0).reverse()) await close();
+  vi.restoreAllMocks();
+});
 const token = 'synthetic-composition-token', haToken = 'synthetic-ha-token';
 
-async function lab() {
+async function lab(target?: readonly string[]) {
+  if (target) {
+    const preparation = new HaPublicationClient({}, target);
+    const prepare = preparation.prepare.bind(preparation), served = preparation.served.bind(preparation);
+    vi.spyOn(HaPublicationClient.prototype, 'prepare').mockImplementation(prepare);
+    vi.spyOn(HaPublicationClient.prototype, 'served').mockImplementation(served);
+  }
   const fake = await fakeHomeAssistant({ token: haToken });
   cleanup.push(() => fake.close());
   const directory = await mkdtemp(path.join(os.tmpdir(), 'lowering-test-'));
@@ -157,9 +177,44 @@ async function expectNothingRecorded(f: Awaited<ReturnType<typeof lab>>, saved: 
   expect(await (await f.request('/native/api/ha/open-check')).json()).not.toMatchObject({ action: 'start' });
 }
 
-describe('publishing to a build that does not list sh.sheet-levels@1', () => {
-  it('sends a document with no `levels` key and the pushed pages, and keeps the levels in the draft', async () => {
+const pendingPublicationCases = [
+  ['sh.collection-list-appearance@1', 'collection-list-appearance-inset-grouped'],
+  ['sh.form-presentation@1', 'form-presentation-all'],
+  ['sh.pinned-create-actions@1', 'pinned-create-actions-only'],
+  ['sh.surface-ground@1', 'surface-ground-weather-atmosphere'],
+  ['sh.weather-mode-scope@1', 'weather-mode-scope-presentation'],
+] as const;
+
+describe('publication compatibility', () => {
+  it.each(pendingPublicationCases)('refuses publishing %s with HTTP 422 without blocking authoring', async (capability, name) => {
     const f = await lab();
+    const envelope = JSON.parse(readFileSync(corpusCaseFile(path.resolve('contract/corpus'), name), 'utf8'));
+    const saved = await f.save(envelope.document);
+    expect(saved.capabilities).toContain(capability);
+    expect((await f.request('/native/api/validate', 'POST', { document: saved.document })).status).toBe(200);
+
+    const checked = await f.request('/native/api/validate', 'POST', { document: saved.document, forPublication: true });
+    expect(checked.status).toBe(422);
+    expect(await checked.json()).toMatchObject({ liveWrite: 'not_written', capabilities: expect.arrayContaining([capability]) });
+    const published = await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision });
+    expect(published.status).toBe(422);
+    expect(await published.json()).toMatchObject({ liveWrite: 'not_written', capabilities: expect.arrayContaining([capability]) });
+    expect(sentEnvelope(f)).toBeUndefined();
+    await expectNothingRecorded(f, saved);
+  });
+
+  it('continues to publish a document made only of shipped controls', async () => {
+    const f = await lab();
+    const saved = await f.save(base());
+    expect(saved.capabilities.filter(id => pendingCompositionCapabilities.includes(id))).toEqual([]);
+
+    const published = await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision });
+    expect(published.status).toBe(200);
+    expect(sentEnvelope(f)).toBeDefined();
+  });
+
+  it('sends a document with no `levels` key and the pushed pages, and keeps the levels in the draft', async () => {
+    const f = await lab(targetWithoutLevels);
     const saved = await f.save(withLevels());
     expect(saved.capabilities).toContain(SHEET_LEVELS_CAPABILITY);
 
@@ -182,7 +237,7 @@ describe('publishing to a build that does not list sh.sheet-levels@1', () => {
   });
 
   it('refuses a saved component that cannot be lowered, in the lint\'s words, and publishes nothing', async () => {
-    const f = await lab();
+    const f = await lab(targetWithoutLevels);
     const saved = await f.save(withUnloweredUse());
     const published = await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision });
     expect(published.status).toBe(422);
@@ -191,8 +246,22 @@ describe('publishing to a build that does not list sh.sheet-levels@1', () => {
     await expectNothingRecorded(f, saved);
   });
 
-  it('writes a room chosen in a sheet as dismiss-then-push, and refuses a room source a page shows too', async () => {
+  it('accepts pending capabilities for authoring but refuses them in the served manifest', async () => {
     const f = await lab();
+    const document = JSON.parse(readFileSync('contract/corpus/reject/pending-conditions-room-device-reads.json', 'utf8')).document;
+    const saved = await f.save(document);
+    const validate = (forPublication: boolean) => f.request('/native/api/validate', 'POST', { document: saved.document, forPublication });
+    expect((await validate(false)).status).toBe(200);
+    const checked = await validate(true);
+    expect(checked.status).toBe(422);
+    expect(await checked.json()).toMatchObject({ capabilities: ['sh.room-device-expressions@1'] });
+    expect((await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision })).status).toBe(422);
+    expect(sentEnvelope(f)).toBeUndefined();
+    await expectNothingRecorded(f, saved);
+  });
+
+  it('writes a room chosen in a sheet as dismiss-then-push, and refuses a room source a page shows too', async () => {
+    const f = await lab(targetWithoutLevels);
     const saved = await f.save(withRooms());
     expect((await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision })).status).toBe(200);
     expect(sentEnvelope(f)!.document.dataSources.at(-1).items[0].action.type).toBe('dismiss-then-push');
@@ -219,7 +288,7 @@ describe('publishing to a build that does not list sh.sheet-levels@1', () => {
     expect(saved.capabilities).toContain(INK_DEFAULT_CAPABILITY);
     // A draft written before the ink id existed: its manifest lacks it and is still valid.
     const legacy = { ...saved, capabilities: legacyManifest(saved.capabilities) };
-    const client = new HaPublicationClient({ base: f.fake.url, token: haToken, websocketUrl: new URL('/api/websocket', f.fake.url).href.replace(/^http/, 'ws') });
+    const client = new HaPublicationClient({ base: f.fake.url, token: haToken, websocketUrl: new URL('/api/websocket', f.fake.url).href.replace(/^http/, 'ws') }, targetWithoutLevels);
     cleanup.push(async () => client.close());
     await client.publish({ ...legacy, publishedAt: saved.updatedAt } as never);
     expect((f.fake.messages.at(-1)!.envelope as J).capabilities).not.toContain(INK_DEFAULT_CAPABILITY);
@@ -230,8 +299,86 @@ describe('publishing to a build that does not list sh.sheet-levels@1', () => {
   });
 });
 
+type WriteKind = 'publish' | 'rollback';
+const expectedLive = { revision: 1, envelopeSha256: 'a'.repeat(64) };
+
+function failWebSocket(status: 502 | 504, stage: 'preflight' | 'write') {
+  class Socket {
+    private readonly listeners = new Map<string, ((event: J) => void)[]>();
+    constructor() { queueMicrotask(() => this.emit('message', { data: JSON.stringify({ type: 'auth_required' }) })); }
+    addEventListener(name: string, listener: (event: J) => void) {
+      this.listeners.set(name, [...this.listeners.get(name) ?? [], listener]);
+    }
+    removeEventListener(name: string, listener: (event: J) => void) {
+      this.listeners.set(name, (this.listeners.get(name) ?? []).filter(item => item !== listener));
+    }
+    send(text: string) {
+      const request = JSON.parse(text) as J;
+      if (request.type === 'auth') {
+        queueMicrotask(() => this.emit('message', { data: JSON.stringify({ type: 'auth_ok' }) }));
+        return;
+      }
+      const fails = request.type === 'fenton_home/ui_publication/get' ? stage === 'preflight' : stage === 'write';
+      if (!fails) {
+        queueMicrotask(() => this.emit('message', { data: JSON.stringify({
+          id: 1, type: 'result', success: true,
+          result: {
+            epoch: 'epoch-preflight', current: {
+              revision: expectedLive.revision, publishedAt: '2026-01-01T00:00:00Z', publishedBy: null,
+              envelopeSha256: expectedLive.envelopeSha256, capabilities: [], envelope: {},
+            }, history: [], assets: {},
+          },
+        }) }));
+      } else if (status === 502) queueMicrotask(() => this.emit('close', {}));
+    }
+    close() {}
+    private emit(name: string, event: J) { for (const listener of this.listeners.get(name) ?? []) listener(event); }
+  }
+  vi.stubGlobal('WebSocket', Socket);
+}
+
+function publicationWrite(kind: WriteKind, client: HaPublicationClient) {
+  if (kind === 'rollback') return client.rollback(99, expectedLive);
+  const envelope = JSON.parse(readFileSync('contract/corpus/accept/fixture-composition-first-slice.json', 'utf8'));
+  return client.publish(envelope, expectedLive);
+}
+
+describe.each(['publish', 'rollback'] as const)('classifying %s write failures', kind => {
+  it.each([502, 504] as const)('marks an HTTP %s preflight failure as not written', async status => {
+    vi.useFakeTimers();
+    failWebSocket(status, 'preflight');
+    const client = new HaPublicationClient({ base: 'http://ha.test', token: haToken, websocketUrl: 'ws://ha.test/api/websocket' });
+    const outcome = publicationWrite(kind, client).then(() => undefined, error => error as { status: number; details?: J });
+    try {
+      await vi.runAllTimersAsync();
+      expect(await outcome).toMatchObject({ status, details: { liveWrite: 'not_written' } });
+    } finally {
+      client.close();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([502, 504] as const)('keeps an HTTP %s failure after the write starts unknown', async status => {
+    vi.useFakeTimers();
+    failWebSocket(status, 'write');
+    const client = new HaPublicationClient({ base: 'http://ha.test', token: haToken, websocketUrl: 'ws://ha.test/api/websocket' });
+    const outcome = publicationWrite(kind, client).then(() => undefined, error => error as { status: number; details?: J });
+    try {
+      await vi.runAllTimersAsync();
+      const error = await outcome;
+      expect(error?.status).toBe(status);
+      expect(error?.details?.liveWrite).not.toBe('not_written');
+    } finally {
+      client.close();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('publishing once sh.sheet-levels@1 is shipped', () => {
-  it('stops lowering when the id moves to the shipped set (injected; the corpus is not edited)', async () => {
+  it('refuses to restore a lowered baseline with a target that now preserves levels', async () => {
     const document = withLevels();
     // The fixture's image is already held by Home Assistant.
     const fake = await fakeHomeAssistant({ token: haToken, storedAssets: document.assets.map((asset: J) => asset.sha256) });
@@ -246,9 +393,20 @@ describe('publishing once sh.sheet-levels@1 is shipped', () => {
       envelopeVersion: '2.0', publisherId: 'demo_publisher', revision: 1, updatedAt: '2026-01-01T00:00:00Z', publishedAt: '2026-01-01T00:00:00Z',
       capabilities: compiled.capabilities, assetManifestSha256: (await import('../server/composition')).compositionAssetManifestHash(compiled.document.assets), document: compiled.document,
     } as never;
-    await publication(shippedCompositionCapabilities).publish(envelope);
+    const oldPublisher = publication(targetWithoutLevels);
+    await oldPublisher.publish(envelope);
     expect((fake.messages.at(-1)!.envelope as J).document.levels).toBeUndefined();
-    await publication([...shippedCompositionCapabilities, SHEET_LEVELS_CAPABILITY]).publish(envelope);
+    const draft = { document, revision: 1 };
+    const baseline = await oldPublisher.get(draft);
+    expect(baseline.draftIsLive).toBe(true);
+    expect(baseline.liveContentSha256).toMatch(/^[a-f0-9]{64}$/);
+
+    const promotedPublisher = publication(shippedCompositionCapabilities);
+    expect((await promotedPublisher.get(draft)).draftIsLive).toBe(false);
+    await expect(promotedPublisher.publish(envelope, undefined, baseline.liveContentSha256)).rejects.toThrow('do not match the recorded live baseline');
+    expect(fake.state.revision).toBe(1);
+
+    await promotedPublisher.publish(envelope);
     const sent = fake.messages.at(-1)!.envelope as J;
     expect(sent.document.levels).toHaveLength(1);
     expect(sent.capabilities).toContain(SHEET_LEVELS_CAPABILITY);

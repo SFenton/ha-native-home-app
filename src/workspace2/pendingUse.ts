@@ -4,8 +4,7 @@ import { pendingCompositionCapabilities } from '../shared/composition/pending';
 
 /** The Studio's words for a pending capability, where it has one an author would know; any other id is named by its own words. */
 const pendingNames: Record<string, string> = {
-  'sh.dial-caption-context@1': 'Formatted dial caption',
-  'sh.dial-temperature-command@1': 'Authored thermostat dial',
+  'sh.wake-tile-face@1': 'Native Wake tile face',
   'sh.form-presentation@1': 'Form presentation',
   'sh.weather-mode-scope@1': 'Weather mode reset',
 };

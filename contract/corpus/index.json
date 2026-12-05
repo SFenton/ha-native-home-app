@@ -3,6 +3,32 @@
   "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code. houseScripts lists the script service names the house document declares for its remotes.",
   "cases": [
     {
+      "file": "reject/pending-conditions-room-device-reads.json",
+      "outcome": "reject",
+      "note": "A room-device condition reads phase directly and stateText through a typed operand.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.room-device-expressions@1"
+      },
+      "pending": true
+    },
+    {
+      "file": "reject/conditions-room-device-wrong-kind.json",
+      "outcome": "reject",
+      "note": "A room-device phase cannot be read as a number.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/10",
+        "capability": "sh.room-device-expressions@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/visibleWhen/left/as"
+      }
+    },
+    {
       "file": "accept/fixture-composition-first-slice.json",
       "outcome": "accept",
       "note": "Shared fixture, byte-identical to the app test fixture."
@@ -3564,6 +3590,11 @@
       "note": "A subtitle made by a rule."
     },
     {
+      "file": "accept/tile-parts-disc-bedside-power.json",
+      "outcome": "accept",
+      "note": "A state-tile Power disc calls the typed route of a bed-side provider."
+    },
+    {
       "file": "reject/tile-parts-three-discs.json",
       "outcome": "reject",
       "note": "A tile has at most two buttons.",
@@ -3575,10 +3606,28 @@
     {
       "file": "reject/tile-parts-disc-domain-action.json",
       "outcome": "reject",
-      "note": "A button never takes a domain action.",
+      "note": "A generic power source cannot own a state-tile domain disc.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/discs/0/action/type"
+        "pointer": "/document/pages/2/components/0/props/discs/0/action/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-disc-bedside-wake-source.json",
+      "outcome": "reject",
+      "note": "A bedroom disc source must be a bed side, not a wake light.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/discs/0/action/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-disc-bedside-authored-confirmation.json",
+      "outcome": "reject",
+      "note": "The bed provider owns confirmation; the disc cannot add authored wording.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/discs/0/action/confirmation/type"
       }
     },
     {
@@ -4713,6 +4762,370 @@
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/tile-parts-bedside-face.json",
+      "outcome": "accept",
+      "note": "A state tile takes its face from exactly one bed-side provider projection."
+    },
+    {
+      "file": "reject/tile-parts-bedside-face-wake-source.json",
+      "outcome": "reject",
+      "note": "A tile face projection cannot take a wake-light provider.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-bedside-face-other-source.json",
+      "outcome": "reject",
+      "note": "A tile face projection names a bedroom provider, not an entity source.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-bedside-face-missing-source.json",
+      "outcome": "reject",
+      "note": "A tile face projection cannot name a missing source.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-bedside-face-malformed-reference.json",
+      "outcome": "reject",
+      "note": "A tile face source id keeps the identifier grammar.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-bedside-face-malformed-source.json",
+      "outcome": "reject",
+      "note": "A bedroom provider still needs the required provider id.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/dataSources/2/inputs/providerId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-bedside-face-mixed-style.json",
+      "outcome": "reject",
+      "note": "A provider projection cannot carry entity or style fields.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/binding/builtIn"
+      }
+    },
+    {
+      "file": "reject/tile-parts-bedside-face-unknown-projection.json",
+      "outcome": "reject",
+      "note": "A state-tile provider projection names the pinned face version.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "accept/humidifier-shared-notice.json",
+      "outcome": "accept",
+      "note": "A passive Humidifier fault notice binds to the existing humidifier source and needs the pending shared-fault capability."
+    },
+    {
+      "file": "accept/humidifier-shared-suppressor.json",
+      "outcome": "accept",
+      "note": "An existing Humidifier atom explicitly gives its shared fault feedback to one authored notice and may omit the two unused fault labels."
+    },
+    {
+      "file": "accept/dialctl-humidifier-number.json",
+      "outcome": "accept",
+      "note": "Both typed Humidifier dials need the pending projected number capability."
+    },
+    {
+      "file": "reject/humidifier-shared-notice-options.json",
+      "outcome": "reject",
+      "note": "The passive notice has no options; choices belong to interactive legacy atoms.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/options"
+      }
+    },
+    {
+      "file": "reject/humidifier-shared-notice-missing-tank-copy.json",
+      "outcome": "reject",
+      "note": "A notice still requires the authored tank-fault copy.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/labels/tankFault"
+      }
+    },
+    {
+      "file": "reject/humidifier-shared-legacy-missing-water-copy.json",
+      "outcome": "reject",
+      "note": "Legacy Humidifier atoms still require both fault labels unless they explicitly opt into shared feedback.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/labels/waterFault"
+      }
+    },
+    {
+      "file": "reject/humidifier-shared-suppression-wrong-kind.json",
+      "outcome": "reject",
+      "note": "Shared fault suppression is never accepted on another device kind.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/faultFeedback"
+      }
+    },
+    {
+      "file": "reject/pending-tile-parts-wake-face.json",
+      "outcome": "reject",
+      "note": "A state tile takes its authored navigation face from exactly one Wake provider and opens the synthetic Wake Alarms sheet.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/20",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true
+    },
+    {
+      "file": "reject/tile-parts-wake-face-missing-source.json",
+      "outcome": "reject",
+      "note": "A Wake face names an existing source.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-bed-source.json",
+      "outcome": "reject",
+      "note": "A Wake face cannot take a bed-side provider.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-draft-source.json",
+      "outcome": "reject",
+      "note": "A Wake face cannot take a draft provider.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-entity-source.json",
+      "outcome": "reject",
+      "note": "A Wake face names a bedroom provider, not an entity source.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-mixed-style.json",
+      "outcome": "reject",
+      "note": "A Wake projection cannot carry entity or style fields.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/binding/builtIn"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-unknown-projection.json",
+      "outcome": "reject",
+      "note": "A Wake projection names its pinned face version.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-missing-feedback.json",
+      "outcome": "reject",
+      "note": "A Wake face carries its separate provider feedback copy.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/providerFeedback"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-missing-feedback-label.json",
+      "outcome": "reject",
+      "note": "Wake feedback has a legacy-constrained label.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/providerFeedback/label"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-malformed-feedback-label.json",
+      "outcome": "reject",
+      "note": "Wake feedback refuses blank labels.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/providerFeedback/label"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-missing-unavailable-text.json",
+      "outcome": "reject",
+      "note": "Wake feedback has its own unavailable text.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/providerFeedback/unavailableText"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-feedback-on-bed.json",
+      "outcome": "reject",
+      "note": "Provider feedback belongs only to the Wake projection.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/providerFeedback"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-missing-action.json",
+      "outcome": "reject",
+      "note": "A Wake face keeps its authored navigation action.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/action"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-subtitle.json",
+      "outcome": "reject",
+      "note": "A Wake face does not author a second subtitle.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/subtitle"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-discs.json",
+      "outcome": "reject",
+      "note": "A Wake face has no tile discs.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/discs"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-swipe.json",
+      "outcome": "reject",
+      "note": "A Wake face has no swipe action.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe"
+      }
+    },
+    {
+      "file": "reject/tile-parts-wake-face-read-override.json",
+      "outcome": "reject",
+      "note": "A Wake face has no state-tile read override.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/18",
+        "capability": "sh.wake-tile-face@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/activeWhen"
       }
     },
     {
@@ -12133,6 +12546,11 @@
       "note": "The compact size, flipped in a right-to-left layout."
     },
     {
+      "file": "accept/dialctl-bed-side-target.json",
+      "outcome": "accept",
+      "note": "A Bed target uses a typed bed-side provider projection and authored scope copy, without the legacy bedroom control or raw service action."
+    },
+    {
       "file": "accept/dialctl-center-text-bound.json",
       "outcome": "accept",
       "note": "The top line and the caption are authored text; the spoken name and value come from an entity."
@@ -12146,6 +12564,51 @@
       "file": "accept/dialctl-in-a-grid.json",
       "outcome": "accept",
       "note": "A dial control takes a width in a grid like any node."
+    },
+    {
+      "file": "reject/dialctl-bed-side-target-range.json",
+      "outcome": "reject",
+      "note": "A provider target does not author a range: the provider owns it.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/range"
+      }
+    },
+    {
+      "file": "reject/dialctl-bed-side-target-action.json",
+      "outcome": "reject",
+      "note": "A provider target never mixes the projection with a raw service action.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/action"
+      }
+    },
+    {
+      "file": "reject/dialctl-bed-side-target-wrong-source.json",
+      "outcome": "reject",
+      "note": "The projection binds only a bed-side bedroom provider, not Wake.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/dialctl-bed-side-target-missing-source.json",
+      "outcome": "reject",
+      "note": "A missing provider is an unresolved reference at the binding source id.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/dialctl-bed-side-target-spoken-value.json",
+      "outcome": "reject",
+      "note": "A provider target has one literal spoken label, never a second authored value.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/a11y/value"
+      }
     },
     {
       "file": "reject/dialctl-call-form-mixed.json",
@@ -13883,226 +14346,136 @@
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-two-levels.json",
+      "file": "reject/global-chrome-levels-two-levels.json",
       "outcome": "reject",
       "note": "A sheet reaches two levels: one from the sheet, one from the first level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-shared.json",
+      "file": "reject/global-chrome-levels-shared.json",
       "outcome": "reject",
       "note": "Two sheets push the same level; a level belongs to the document, not to one sheet.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-and-pages.json",
+      "file": "reject/global-chrome-levels-and-pages.json",
       "outcome": "reject",
       "note": "A sheet pushes a level and a page; the page rule is unchanged.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-duplicate-page-id.json",
+      "file": "reject/global-chrome-levels-duplicate-page-id.json",
       "outcome": "reject",
       "note": "A level may not reuse a page id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/levels/1/id"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-duplicate-modal-id.json",
+      "file": "reject/global-chrome-levels-duplicate-modal-id.json",
       "outcome": "reject",
       "note": "A level may not reuse a modal id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/levels/1/id"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-duplicate-level-id.json",
+      "file": "reject/global-chrome-levels-duplicate-level-id.json",
       "outcome": "reject",
       "note": "Two levels may not share an id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/levels/0/id"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-push-from-page.json",
+      "file": "reject/global-chrome-levels-push-from-page.json",
       "outcome": "reject",
       "note": "A page may not push a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/0/components/0/children/1/action/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-push-from-chrome.json",
+      "file": "reject/global-chrome-levels-push-from-chrome.json",
       "outcome": "reject",
       "note": "The shell chrome belongs to pages, so it may not push a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/navigation/chrome/groups/0/items/1/action/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-dismiss-then-push.json",
+      "file": "reject/global-chrome-levels-dismiss-then-push.json",
       "outcome": "reject",
       "note": "Dismiss-then-push leaves the sheet, so it may not name a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/components/3/action/destination/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-tab.json",
+      "file": "reject/global-chrome-levels-tab.json",
       "outcome": "reject",
       "note": "A tab may not open a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/tabs/1/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-initial-page.json",
+      "file": "reject/global-chrome-levels-initial-page.json",
       "outcome": "reject",
       "note": "The first page may not be a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/initialPageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-route.json",
+      "file": "reject/global-chrome-levels-route.json",
       "outcome": "reject",
       "note": "An outside link may not open a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/extensions/routes/0/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-present.json",
+      "file": "reject/global-chrome-levels-present.json",
       "outcome": "reject",
       "note": "A present may not name a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/chrome/groups/1/items/0/action/modalId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-inherit-toolbar.json",
+      "file": "reject/global-chrome-levels-inherit-toolbar.json",
       "outcome": "reject",
       "note": "A level carries no shell chrome, as a modal does not.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/levels/0/toolbar"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-page-field.json",
+      "file": "reject/global-chrome-levels-page-field.json",
       "outcome": "reject",
       "note": "A level has no route style.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/levels/0/navigation"
       }
@@ -14408,27 +14781,15 @@
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-component-in-sheet.json",
-      "outcome": "reject",
-      "note": "A saved component whose page-id argument names a level, used inside a sheet.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true
+      "file": "accept/global-chrome-levels-component-in-sheet.json",
+      "outcome": "accept",
+      "note": "A saved component whose page-id argument names a level, used inside a sheet."
     },
     {
-      "file": "reject/pending-global-chrome-levels-component-on-page.json",
+      "file": "reject/global-chrome-levels-component-on-page.json",
       "outcome": "reject",
       "note": "The same component on a page may not push a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/args/target"
       }
@@ -14454,15 +14815,27 @@
       "note": "A power action tile with the neutral family: its glyph and state line draw the primary ink when off."
     },
     {
-      "file": "accept/surface-ground-weather-atmosphere.json",
-      "outcome": "accept",
-      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability."
+      "file": "reject/pending-surface-ground-weather-atmosphere.json",
+      "outcome": "reject",
+      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/surface-ground-weather-appearance.json",
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14472,6 +14845,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14481,6 +14860,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14490,6 +14875,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses a missing source binding.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/modals/0/layout/ground/sourceId"
       }
@@ -14499,6 +14890,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses a wrong-model source binding.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/modals/0/layout/ground/sourceId"
       }
@@ -14508,6 +14905,12 @@
       "outcome": "reject",
       "note": "An ordinary page cannot author a Weather scene as its ground.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/0/layout/ground"
       }
@@ -14517,14 +14920,26 @@
       "outcome": "reject",
       "note": "A sheet level cannot author a Weather scene as its ground.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/levels/0/layout/ground"
       }
     },
     {
-      "file": "accept/pinned-create-actions-only.json",
-      "outcome": "accept",
-      "note": "A pinned bar with only create actions needs no Search provider."
+      "file": "reject/pending-pinned-create-actions-only.json",
+      "outcome": "reject",
+      "note": "A pinned bar with only create actions needs no Search provider.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/9",
+        "capability": "sh.pinned-create-actions@1"
+      },
+      "pending": true
     },
     {
       "file": "accept/dialctl-caption-context.json",
@@ -14605,15 +15020,27 @@
       }
     },
     {
-      "file": "accept/form-presentation-all.json",
-      "outcome": "accept",
-      "note": "A generic form authors initial focus, section copy, subtitle and normal Return save together."
+      "file": "reject/pending-form-presentation-all.json",
+      "outcome": "reject",
+      "note": "A generic form authors initial focus, section copy, subtitle and normal Return save together.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/form-presentation-empty.json",
       "outcome": "reject",
       "note": "A form presentation states at least one setting.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/presentation"
       }
@@ -14623,6 +15050,12 @@
       "outcome": "reject",
       "note": "Initial focus names an authored form field.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/initialFocus"
       }
@@ -14632,6 +15065,12 @@
       "outcome": "reject",
       "note": "Initial focus names an authored text field, not another control.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/initialFocus"
       }
@@ -14641,6 +15080,12 @@
       "outcome": "reject",
       "note": "Save on Return requires an initial focus field.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/submitOnReturn"
       }
@@ -14650,6 +15095,12 @@
       "outcome": "reject",
       "note": "Save on Return requires normal saving, not a selection-only form.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/submitOnReturn"
       }
@@ -14659,6 +15110,12 @@
       "outcome": "reject",
       "note": "A presentation footer is at most 500 UTF-8 bytes.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/presentation/sectionFooter"
       }
@@ -14668,6 +15125,12 @@
       "outcome": "reject",
       "note": "Presentation titles use the existing nonblank title schema.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/presentation/sectionHeader"
       }
@@ -14677,20 +15140,38 @@
       "outcome": "reject",
       "note": "Form presentation is a strict object.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/presentation/headerStyle"
       }
     },
     {
-      "file": "accept/weather-mode-scope-presentation.json",
-      "outcome": "accept",
-      "note": "A modal opts into one Weather mode selection per source for each sheet presentation."
+      "file": "reject/pending-weather-mode-scope-presentation.json",
+      "outcome": "reject",
+      "note": "A modal opts into one Weather mode selection per source for each sheet presentation.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/16",
+        "capability": "sh.weather-mode-scope@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/weather-mode-scope-other-value.json",
       "outcome": "reject",
       "note": "The presentation scope accepts only the literal presentation.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/16",
+        "capability": "sh.weather-mode-scope@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/modals/0/presentation/weatherModeScope"
       }
@@ -14700,20 +15181,38 @@
       "outcome": "reject",
       "note": "Weather mode scope belongs to a modal presentation, never a page.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/16",
+        "capability": "sh.weather-mode-scope@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/0/weatherModeScope"
       }
     },
     {
-      "file": "accept/collection-list-appearance-inset-grouped.json",
-      "outcome": "accept",
-      "note": "A todo collection opts into the system inset-grouped list appearance; the capability and exact field decode."
+      "file": "reject/pending-collection-list-appearance-inset-grouped.json",
+      "outcome": "reject",
+      "note": "A todo collection opts into the system inset-grouped list appearance; the capability and exact field decode.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/5",
+        "capability": "sh.collection-list-appearance@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/collection-list-appearance-unknown-value.json",
       "outcome": "reject",
       "note": "List appearance is a closed optional choice; plain is the omitted default, not an authored value.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/5",
+        "capability": "sh.collection-list-appearance@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/listAppearance"
       }
@@ -14723,6 +15222,12 @@
       "outcome": "reject",
       "note": "Inset-grouped list geometry belongs only to scrolling todo and inventory collections, not a recipe grid.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/5",
+        "capability": "sh.collection-list-appearance@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/listAppearance"
       }
@@ -14777,6 +15282,1154 @@
       "file": "accept/room-device-presentation.json",
       "outcome": "accept",
       "note": "A Power capsule and a target section heading use one typed humidifier source and declare the shared presentation capability."
+    },
+    {
+      "file": "accept/humidifier-boolean-power-switch.json",
+      "outcome": "accept",
+      "note": "A Humidifier Power switch takes state, gates and commands from its typed model."
+    },
+    {
+      "file": "accept/humidifier-boolean-power-capsule.json",
+      "outcome": "accept",
+      "note": "A Humidifier Power capsule uses next-action copy and the canonical Power glyph."
+    },
+    {
+      "file": "accept/humidifier-boolean-display.json",
+      "outcome": "accept",
+      "note": "A Humidifier Display switch takes state and visibility gates from its typed model."
+    },
+    {
+      "file": "accept/humidifier-boolean-scheduling.json",
+      "outcome": "accept",
+      "note": "A Humidifier Scheduling switch keeps the provider-owned master and activity readiness, and requires a newer reader."
+    },
+    {
+      "file": "accept/humidifier-boolean-shared-feedback.json",
+      "outcome": "accept",
+      "note": "A Humidifier boolean atom may delegate both fault copies to a same-source shared notice."
+    },
+    {
+      "file": "reject/humidifier-boolean-missing-projection.json",
+      "outcome": "reject",
+      "note": "A projected tag never falls back to generic Toggle validation.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "reject/humidifier-boolean-display-capsule.json",
+      "outcome": "reject",
+      "note": "Capsule presentation belongs only to Power.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/presentation/type"
+      }
+    },
+    {
+      "file": "reject/humidifier-boolean-raw-action.json",
+      "outcome": "reject",
+      "note": "A typed toggle rejects raw service actions.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/onAction"
+      }
+    },
+    {
+      "file": "reject/humidifier-boolean-switch-missing-icon.json",
+      "outcome": "reject",
+      "note": "A switch row requires its authored symbol.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/icon"
+      }
+    },
+    {
+      "file": "reject/humidifier-boolean-switch-on-copy.json",
+      "outcome": "reject",
+      "note": "Next-action copy is consumed only by the Power capsule.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/labels/on"
+      }
+    },
+    {
+      "file": "reject/humidifier-boolean-wrong-source.json",
+      "outcome": "reject",
+      "note": "The source is exactly a Humidifier model, not another model kind.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "accept/humidifier-activities.json",
+      "outcome": "accept",
+      "note": "A generic List reads provider-owned activities from one exact Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-activities-empty-message.json",
+      "outcome": "accept",
+      "note": "The projected List keeps the authored empty detail and its existing list-parts demand."
+    },
+    {
+      "file": "reject/humidifier-activities-row-action.json",
+      "outcome": "reject",
+      "note": "A provider-owned activities projection rejects an authored row action.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/rowAction"
+      }
+    },
+    {
+      "file": "reject/humidifier-activities-refreshable-false.json",
+      "outcome": "reject",
+      "note": "A projected activities List rejects the authored refreshable field even when false.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/refreshable"
+      }
+    },
+    {
+      "file": "reject/humidifier-activities-refreshable-true.json",
+      "outcome": "reject",
+      "note": "A projected activities List rejects the authored refreshable field even when true.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/refreshable"
+      }
+    },
+    {
+      "file": "reject/humidifier-activities-missing-source.json",
+      "outcome": "reject",
+      "note": "A projected activities List must name a declared provider.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/providerId"
+      }
+    },
+    {
+      "file": "reject/humidifier-activities-wrong-source.json",
+      "outcome": "reject",
+      "note": "The activities projection accepts only the exact Humidifier model source.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/props/providerId"
+      }
+    },
+    {
+      "file": "reject/humidifier-activities-unknown-projection.json",
+      "outcome": "reject",
+      "note": "The activities projection is a closed wire literal.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/projection"
+      }
+    },
+    {
+      "file": "accept/humidifier-info-output.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact output field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-water.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact water field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-tank.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact tank field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-mode.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact mode field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-display.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact display field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-warm.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact warm field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-humidity.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact humidity field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-temperature.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact temperature field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-mist.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact mist field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-timer.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact timer field from one retained Humidifier model."
+    },
+    {
+      "file": "accept/humidifier-info-r14.json",
+      "outcome": "accept",
+      "note": "The r14-shaped twelve-row Humidifier Info set preserves both duplicate hero readouts, order, identity and shared-fault mode."
+    },
+    {
+      "file": "reject/humidifier-info-missing-source-id.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill requires its typed source id.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-projection.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill requires the closed projection tag.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-info.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill requires one exact Info field.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/info"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-binding.json",
+      "outcome": "reject",
+      "note": "Projected labels never resume the unbound generic Status Pill grammar.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-icon.json",
+      "outcome": "reject",
+      "note": "The device-cell projection keeps a required authored icon.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/icon"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-source.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill requires the named source to exist.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-wrong-source-kind.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill accepts a model source, never a direct entity binding.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-wrong-source-model.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill accepts only model humidifier@1, not another room-device model.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-unknown-projection.json",
+      "outcome": "reject",
+      "note": "The projection literal is closed at humidifier-info@1.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-unknown-info.json",
+      "outcome": "reject",
+      "note": "The projected Info field is one of the ten Humidifier Info fields.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/info"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-wrong-info.json",
+      "outcome": "reject",
+      "note": "The projected Info field must be a closed string literal.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/binding/info"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-loading.json",
+      "outcome": "reject",
+      "note": "The projected Status Pill requires authored loading copy.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/loading"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-unavailable.json",
+      "outcome": "reject",
+      "note": "The projected Status Pill requires authored unavailable copy.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/unavailable"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-tank-fault.json",
+      "outcome": "reject",
+      "note": "Inline fault feedback requires the tankFault label.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-missing-water-fault.json",
+      "outcome": "reject",
+      "note": "Inline fault feedback requires the waterFault label.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/waterFault"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-wrong-fault-label.json",
+      "outcome": "reject",
+      "note": "Humidifier fault labels are nonblank authored strings.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-generic-value.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill refuses the generic value field.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/value"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-generic-detail.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill refuses the generic detail field.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/detail"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-generic-tone.json",
+      "outcome": "reject",
+      "note": "A projected Status Pill refuses the generic tone field.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/tone"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-projected-binding-generic-props.json",
+      "outcome": "reject",
+      "note": "A projection tag never resumes the ordinary Status Pill props grammar.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/detail"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-legacy-action.json",
+      "outcome": "reject",
+      "note": "The projected wire keeps no legacy action.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/action"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-legacy-family.json",
+      "outcome": "reject",
+      "note": "The projected wire keeps no legacy family.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/family"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-legacy-options.json",
+      "outcome": "reject",
+      "note": "The projected wire keeps no legacy options.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/options"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-legacy-failed-copy.json",
+      "outcome": "reject",
+      "note": "The projected wire keeps no legacy failed-copy.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/labels/failed"
+      }
+    },
+    {
+      "file": "reject/humidifier-info-legacy-footnote-copy.json",
+      "outcome": "reject",
+      "note": "The projected wire keeps no legacy footnote-copy.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/labels/footnote"
+      }
+    },
+    {
+      "file": "accept/humidifier-choice-mode.json",
+      "outcome": "accept",
+      "note": "A generic Choice presents the retained Humidifier mode command without a raw action."
+    },
+    {
+      "file": "accept/humidifier-choice-presets.json",
+      "outcome": "accept",
+      "note": "A generic Choice presents the retained Humidifier presets command without a raw action."
+    },
+    {
+      "file": "accept/humidifier-choice-warm.json",
+      "outcome": "accept",
+      "note": "A generic Choice presents the retained Humidifier warm command without a raw action."
+    },
+    {
+      "file": "reject/humidifier-choice-missing-binding.json",
+      "outcome": "reject",
+      "note": "Projected Choice copy requires a typed binding.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-non-object-binding.json",
+      "outcome": "reject",
+      "note": "A Choice binding must be an object.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/binding"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-missing-projection.json",
+      "outcome": "reject",
+      "note": "The typed binding requires its versioned discriminator.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-unknown-projection.json",
+      "outcome": "reject",
+      "note": "An unknown projection never falls back to generic Choice.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-missing-command.json",
+      "outcome": "reject",
+      "note": "The binding requires one exact provider command.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/command"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-non-string-command.json",
+      "outcome": "reject",
+      "note": "A provider command must be a string.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/binding/command"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-unknown-command.json",
+      "outcome": "reject",
+      "note": "A projected Choice cannot dispatch other commands.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/command"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-missing-source.json",
+      "outcome": "reject",
+      "note": "A Choice source must refer to a declared model.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-wrong-source.json",
+      "outcome": "reject",
+      "note": "An entity cannot stand in for the retained model.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-empty-options.json",
+      "outcome": "reject",
+      "note": "At least one provider value must be available to choose.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/options"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-duplicate-option.json",
+      "outcome": "reject",
+      "note": "A provider value cannot mount twice in the same control.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/options/1/value"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-noncanonical-level.json",
+      "outcome": "reject",
+      "note": "A Mist Preset must use its canonical level string.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/options/0/value"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-warm-level.json",
+      "outcome": "reject",
+      "note": "Warm Mist accepts only the four levels from Off through High.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/options/0/value"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-missing-failed-copy.json",
+      "outcome": "reject",
+      "note": "A Choice must supply the provider refusal message.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/failed"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-missing-inline-fault-copy.json",
+      "outcome": "reject",
+      "note": "Without shared feedback the Choice must supply both inline fault labels.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
+      }
+    },
+    {
+      "file": "reject/humidifier-choice-raw-action.json",
+      "outcome": "reject",
+      "note": "The provider owns dispatch; an option cannot author a raw action.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/options/0/action"
+      }
+    },
+    {
+      "file": "accept/humidifier-timer-stepper.json",
+      "outcome": "accept",
+      "note": "A generic Stepper uses the typed Timer with provider-owned range and shared fault feedback."
+    },
+    {
+      "file": "reject/humidifier-timer-missing-binding.json",
+      "outcome": "reject",
+      "note": "Projected Timer copy requires a binding.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding"
+      }
+    },
+    {
+      "file": "reject/humidifier-timer-wrong-source.json",
+      "outcome": "reject",
+      "note": "An entity cannot replace the typed Humidifier source.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-timer-unknown-command.json",
+      "outcome": "reject",
+      "note": "The Timer accepts one exact provider command.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/command"
+      }
+    },
+    {
+      "file": "reject/humidifier-timer-raw-action.json",
+      "outcome": "reject",
+      "note": "A bound Timer cannot bypass its provider with a raw action.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/action"
+      }
+    },
+    {
+      "file": "reject/humidifier-timer-range.json",
+      "outcome": "reject",
+      "note": "A bound Timer cannot override the controller range.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/range"
+      }
+    },
+    {
+      "file": "reject/humidifier-timer-missing-inline-fault-copy.json",
+      "outcome": "reject",
+      "note": "Inline feedback requires the tank and water messages.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
+      }
+    },
+    {
+      "file": "accept/humidifier-fault-inline-alert.json",
+      "outcome": "accept",
+      "note": "An Inline Alert draws the typed Humidifier fault without a control or service."
+    },
+    {
+      "file": "reject/humidifier-fault-inline-missing-binding.json",
+      "outcome": "reject",
+      "note": "The closed alert must bind to its provider.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-missing-source-id.json",
+      "outcome": "reject",
+      "note": "The binding requires an explicit source ID.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-wrong-source.json",
+      "outcome": "reject",
+      "note": "A raw entity cannot supply Humidifier faults.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-missing-source.json",
+      "outcome": "reject",
+      "note": "The bound Humidifier model must exist.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-unknown-projection.json",
+      "outcome": "reject",
+      "note": "The alert accepts one exact fault projection.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/binding/projection"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-raw-action.json",
+      "outcome": "reject",
+      "note": "The alert cannot dispatch a service or navigate.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/action"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-visibility.json",
+      "outcome": "reject",
+      "note": "The provider owns whether the warning appears.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/visibleWhen"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-generic-props.json",
+      "outcome": "reject",
+      "note": "The projection does not accept generic tone overrides.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/tone"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-missing-fault-copy.json",
+      "outcome": "reject",
+      "note": "The author must supply both fault messages.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
+      }
+    },
+    {
+      "file": "reject/humidifier-fault-inline-blank-fault-copy.json",
+      "outcome": "reject",
+      "note": "A known fault cannot be replaced by an empty warning.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/labels/waterFault"
+      }
+    },
+    {
+      "file": "accept/climate-toggle-switch.json",
+      "outcome": "accept",
+      "note": "A generic Toggle binds a Climate source targeting a switch."
+    },
+    {
+      "file": "accept/climate-toggle-input-boolean.json",
+      "outcome": "accept",
+      "note": "The same command can target an input boolean."
+    },
+    {
+      "file": "reject/climate-toggle-missing-binding.json",
+      "outcome": "reject",
+      "note": "Typed copy requires a source binding.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/1/binding"
+      }
+    },
+    {
+      "file": "reject/climate-toggle-unknown-projection.json",
+      "outcome": "reject",
+      "note": "A typo cannot become an ordinary toggle.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/1/binding/projection"
+      }
+    },
+    {
+      "file": "reject/climate-toggle-missing-source.json",
+      "outcome": "reject",
+      "note": "The source must exist.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/1/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/climate-toggle-wrong-model.json",
+      "outcome": "reject",
+      "note": "A raw entity source does not own a Climate command.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/1/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/climate-toggle-wrong-domain.json",
+      "outcome": "reject",
+      "note": "A Climate source can read sensors but cannot toggle one.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/1/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/climate-toggle-raw-action.json",
+      "outcome": "reject",
+      "note": "The provider owns the command, not a raw handler.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/1/onAction"
+      }
+    },
+    {
+      "file": "reject/climate-toggle-mixed-command.json",
+      "outcome": "reject",
+      "note": "The binding has a single command; a caller cannot override it.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/1/binding/command"
+      }
+    },
+    {
+      "file": "accept/climate-presentation-menus.json",
+      "outcome": "accept",
+      "note": "A generic Choice configures ordered thermostat menus with an optional Fan menu."
+    },
+    {
+      "file": "accept/climate-presentation-away.json",
+      "outcome": "accept",
+      "note": "A generic Inline Alert uses the climate model’s Away status."
+    },
+    {
+      "file": "accept/room-tile-face.json",
+      "outcome": "accept",
+      "note": "A State Tile uses a room face with its own visibility, body navigation and independent typed Power action."
+    },
+    {
+      "file": "accept/light-tile-face.json",
+      "outcome": "accept",
+      "note": "A generic State Tile uses the Light model for Power, brightness and state words."
+    },
+    {
+      "file": "accept/app-launch-tile.json",
+      "outcome": "accept",
+      "note": "An Action Tile launches an app through the prepared Media Remote provider."
+    },
+    {
+      "file": "accept/camera-tile-face.json",
+      "outcome": "accept",
+      "note": "A State Tile shows a typed camera preview and opens the matching viewer."
+    },
+    {
+      "file": "accept/overview-tile-face.json",
+      "outcome": "accept",
+      "note": "A generic State Tile shows Home Status with independent navigation and typed aggregate Power."
+    },
+    {
+      "file": "reject/climate-presentation-menus-raw-source.json",
+      "outcome": "reject",
+      "note": "An entity is not a typed menu provider.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/1/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-menus-wrong-domain.json",
+      "outcome": "reject",
+      "note": "A Climate sensor cannot offer thermostat commands.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/1/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-menus-effective-away.json",
+      "outcome": "reject",
+      "note": "The menu commands cannot switch between climate targets.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-menus-mixed-options.json",
+      "outcome": "reject",
+      "note": "Ordinary Choice options cannot be mixed into typed menus.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/1/props/options"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-menus-duplicate-mode.json",
+      "outcome": "reject",
+      "note": "Mode commands must have distinct values.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/props/menus/modes"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-menus-duplicate-fan.json",
+      "outcome": "reject",
+      "note": "Fan commands must have distinct values.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/props/menus/fans"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-away-no-status.json",
+      "outcome": "reject",
+      "note": "An Away Notice needs a Climate source with the homeAway inputs.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/1/binding/sourceId"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-away-mixed-copy.json",
+      "outcome": "reject",
+      "note": "Humidifier fault labels do not belong on an Away Notice.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/1/props/labels"
+      }
+    },
+    {
+      "file": "reject/climate-presentation-away-raw-action.json",
+      "outcome": "reject",
+      "note": "The Away Notice is passive.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/1/action"
+      }
+    },
+    {
+      "file": "accept/grid-navigation-items-room-collection.json",
+      "outcome": "accept",
+      "note": "Tile Grid populates navigation items from the same typed room collection as the legacy picker."
+    },
+    {
+      "file": "accept/video-camera-with-controls.json",
+      "outcome": "accept",
+      "note": "A camera-backed Video can own its typed control strip without changing the viewer layout or the camera session."
+    },
+    {
+      "file": "accept/weather-current-text.json",
+      "outcome": "accept",
+      "note": "Ordinary Text draws the current weather from a typed source without adding a weather panel."
+    },
+    {
+      "file": "accept/weather-forecast-hero.json",
+      "outcome": "accept",
+      "note": "An authored Section and a centered Stack hold generic Text for the Weather Hero, today’s range and the forecast status notice."
+    },
+    {
+      "file": "accept/weather-briefing-repeat.json",
+      "outcome": "accept",
+      "note": "A generic Repeat reads ordered frozen Weather Briefing sentences. Text and Symbol read the same source without a new pipeline."
+    },
+    {
+      "file": "reject/weather-briefing-wrong-provider.json",
+      "outcome": "reject",
+      "note": "A Weather Briefing Repeat cannot read a non-weather provider.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/children/0/children/1/props/providerId"
+      }
+    },
+    {
+      "file": "reject/weather-briefing-unknown-item.json",
+      "outcome": "reject",
+      "note": "Briefing sentences expose only the text field, not the underlying weather data.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/children/0/children/1/children/0/children/1/props/value/value/path"
+      }
+    },
+    {
+      "file": "accept/weather-hourly-repeat.json",
+      "outcome": "accept",
+      "note": "A standalone horizontal Repeat renders the condition hours over the Weather source using an authored cell, paging, and placeholder."
+    },
+    {
+      "file": "reject/weather-hourly-wrong-provider.json",
+      "outcome": "reject",
+      "note": "Hourly Weather cannot read a raw entity or an arbitrary records provider.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/props/providerId"
+      }
+    },
+    {
+      "file": "reject/weather-hourly-unknown-item.json",
+      "outcome": "reject",
+      "note": "The condition hour has no field for wind speed.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/children/0/children/0/props/value/value/path"
+      }
+    },
+    {
+      "file": "accept/repeat-paging-options-window-edges.json",
+      "outcome": "accept",
+      "note": "A generic Repeat follows the window size class and has named 44-point buttons at the edges of the strip."
+    },
+    {
+      "file": "reject/repeat-paging-options-buttons-off.json",
+      "outcome": "reject",
+      "note": "Button placement is only meaningful when the Repeat has regular-width buttons.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/paging/buttonPlacement"
+      }
+    },
+    {
+      "file": "reject/repeat-paging-options-undeclared.json",
+      "outcome": "reject",
+      "note": "Paging options may not be sent to a reader without declaring the capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/stack-background-action-independent-children.json",
+      "outcome": "accept",
+      "note": "Passive card space opens a sheet while a readout, a paged Repeat and a child button remain independent."
+    },
+    {
+      "file": "reject/stack-background-action-without-action.json",
+      "outcome": "reject",
+      "note": "A background scope without an action cannot be published.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/actionScope"
+      }
+    },
+    {
+      "file": "reject/stack-background-action-undeclared.json",
+      "outcome": "reject",
+      "note": "A passive Stack action must declare its capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/weather-summary-current.json",
+      "outcome": "accept",
+      "note": "Night-aware current glyph and unit-bearing current reading do not request forecasts."
+    },
+    {
+      "file": "accept/weather-summary-forecast.json",
+      "outcome": "accept",
+      "note": "Generic Text reads the compact range, the spoken range and the first frozen briefing sentence from one source."
+    },
+    {
+      "file": "reject/weather-summary-unknown-field.json",
+      "outcome": "reject",
+      "note": "The Weather source exposes only the named Summary fields.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/value/from/path"
+      }
+    },
+    {
+      "file": "reject/weather-summary-undeclared.json",
+      "outcome": "reject",
+      "note": "Summary fields must declare their capability even when they do not acquire forecasts.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/text-ticker-wrap-in-header.json",
+      "outcome": "accept",
+      "note": "A one-line ticker can wrap for accessibility without changing the layout choice."
+    },
+    {
+      "file": "reject/text-ticker-wrap-needs-one-line.json",
+      "outcome": "reject",
+      "note": "The animated form must be one line.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/children/1/props/overflow"
+      }
+    },
+    {
+      "file": "reject/text-ticker-wrap-undeclared.json",
+      "outcome": "reject",
+      "note": "Adaptive wrapping is opt-in for readers.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/repeat-presentation-states.json",
+      "outcome": "accept",
+      "note": "A generic Repeat draws decorative loading cells with a single spoken label, reserves room for an empty message, and keeps records without a stale footnote."
+    },
+    {
+      "file": "reject/repeat-presentation-undeclared.json",
+      "outcome": "reject",
+      "note": "A reader must advertise the Repeat presentation capability before receiving these options.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/repeat-presentation-cell-height-over-limit.json",
+      "outcome": "reject",
+      "note": "A Repeat refuses a minimum height over 320 points.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/cellMinHeight"
+      }
+    },
+    {
+      "file": "accept/weather-summary-card-editable.json",
+      "outcome": "accept",
+      "note": "The Home Summary uses generic parts, retaining its modal action and the shared Weather source."
+    },
+    {
+      "file": "accept/sheet-reveal-grouped.json",
+      "outcome": "accept",
+      "note": "A full-height sheet asks for one reveal of its root content."
+    },
+    {
+      "file": "reject/sheet-reveal-fitted.json",
+      "outcome": "reject",
+      "note": "A fitted sheet does not reserve enough height for an arc.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/presentation/reveal"
+      }
+    },
+    {
+      "file": "reject/sheet-reveal-adaptive.json",
+      "outcome": "reject",
+      "note": "A sheet that can become a pane cannot request a grouped reveal.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/presentation/reveal"
+      }
+    },
+    {
+      "file": "reject/sheet-reveal-fullscreen.json",
+      "outcome": "reject",
+      "note": "A full-screen modal cannot request a sheet reveal.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/presentation/reveal"
+      }
     }
   ]
 }

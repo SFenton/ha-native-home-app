@@ -44,6 +44,14 @@ describe('planAction', () => {
     expect(planAction({ type: 'domain', sourceId: 'unknown', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, input())).toEqual({});
   });
 
+  it('does not guess a service for a bedroom provider domain action', () => {
+    const document = { ...input().document, dataSources: [{
+      id: 'bedroom', kind: 'model', model: 'bedroom-provider@1', inputs: { providerId: 'alex', kind: 'bed-side' },
+    }] as never };
+    expect(planAction({ type: 'domain', sourceId: 'bedroom', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } },
+      input({ document }))).toEqual({});
+  });
+
   it('writes a set-local value the field accepts and refuses one it does not', () => {
     expect(planAction({ type: 'set-local', stateId: 'flag', value: { type: 'boolean', value: true } }, input()).overlay?.local).toEqual({ flag: { type: 'boolean', value: true } });
     expect(planAction({ type: 'set-local', stateId: 'level', value: { type: 'number', value: 9 } }, input())).toEqual({});

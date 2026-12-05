@@ -26,6 +26,7 @@ import { replaceAt } from '../src/composition-editor';
 import { endOf } from '../src/workspace2/add/insert';
 import { insertPlace, saveAsComponent } from '../src/workspace2/linked';
 import { setPerPlace } from '../src/workspace2/params';
+import { resetAdvancedFold } from '../src/workspace2/AdvancedFold';
 import { resetTemplateFold } from '../src/workspace2/TemplateFold';
 import { copyOf, voiceIssues } from './support/copy';
 import { Project } from './support/workspace2-surfaces';
@@ -41,7 +42,7 @@ vi.mock('../src/api', () => ({
 
 const document_body = () => window.document.body;
 afterEach(cleanup);
-beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); });
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); resetAdvancedFold(); });
 const home = homeDomains.document as unknown as CompositionDocument;
 const slice = (firstSlice as unknown as { document: CompositionDocument }).document;
 const dir = './snapshots/copy';

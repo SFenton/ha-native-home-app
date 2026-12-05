@@ -21,6 +21,7 @@ import { newerAppCaption, withoutHiddenItems } from './chromeRules';
 import { SegmentRow } from '../SegmentRow';
 import { sourceName } from '../dialogs/sources';
 import { WEATHER_MODE_SCOPE_CAPABILITY } from '../../shared/composition/weather-mode-scope';
+import { SHEET_REVEAL_CAPABILITY, supportsSheetReveal } from '../../shared/composition/sheet-reveal';
 import { SHEET_SUBTITLE_CAPABILITY } from '../../shared/composition/sheet-subtitle';
 
 type Page = CompositionDocument['pages'][number];
@@ -58,12 +59,18 @@ export default function SurfaceSettings({ ws, kind, path, onGo }: { ws: Workspac
   const push = usePush();
   const surface = valueAt(document, path) as Page & Modal;
   const owner = kind === 'page' ? 'page' : 'sheet';
-  const skip = (at: EditorPath) => at.at(-1) === 'components' || (kind === 'page' && at.at(-1) === 'navigation');
+  const skip = (at: EditorPath) => at.at(-1) === 'components' || (kind === 'page' && at.at(-1) === 'navigation')
+    || (kind === 'modal' && at.at(-2) === 'presentation' && at.at(-1) === 'reveal');
   const set = (at: EditorPath, value: Json) => onChange(replaceAt(document, at, value));
   const options = fieldOptions(owner, path);
   const columns = kind === 'page' && surface.navigation.type === 'navigation-columns';
   const presentation = kind === 'modal' ? surface.presentation : undefined;
-  const setPresentation = (patch: Record<string, Json>) => set([...path, 'presentation'], { ...presentation, ...patch } as unknown as Json);
+  const setPresentation = (patch: Partial<Modal['presentation']>) => {
+    if (!presentation) return;
+    const next = { ...presentation, ...patch };
+    if (!next.reveal || !supportsSheetReveal(next)) delete next.reveal;
+    set([...path, 'presentation'], next as unknown as Json);
+  };
   const setWeatherModeScope = (on: boolean) => {
     if (!presentation) return;
     const next = { ...presentation };
@@ -142,9 +149,19 @@ export default function SurfaceSettings({ ws, kind, path, onGo }: { ws: Workspac
     {newerAppCaption(WEATHER_MODE_SCOPE_CAPABILITY) && <p className="w2-caption" data-needs-newer-app>{newerAppCaption(WEATHER_MODE_SCOPE_CAPABILITY)}</p>}
   </div> : undefined;
   const sheetSubtitleSupport = newerAppCaption(SHEET_SUBTITLE_CAPABILITY);
+  const sheetRevealSupport = newerAppCaption(SHEET_REVEAL_CAPABILITY);
+  const sheetRevealEligible = presentation && supportsSheetReveal(presentation);
+  const sheetRevealRow = presentation ? <div className="w2-row">
+    <SwitchRow label="Fade in content together" path={[...path, 'presentation', 'reveal'].join('/')} checked={presentation.reveal === 'grouped'}
+      disabled={!sheetRevealEligible}
+      caption={sheetRevealEligible ? 'After the sheet opens, its contents fade in as one group. A loading indicator appears only if content is still loading.'
+        : 'Available on full-height sheets that do not open beside the list or use Full screen.'}
+      onChange={on => setPresentation({ reveal: on ? 'grouped' : undefined })}/>
+    {presentation.reveal && sheetRevealSupport && <p className="w2-caption" data-needs-newer-app>{sheetRevealSupport}</p>}
+  </div> : undefined;
   return <>
     <ObjectRows path={path} owner={owner} skip={skip} overrides={overrides} groups={['what', 'look', 'behaviour']} extra={{
-      look: kind === 'page' ? <FoldSidesRow path={path}/> : undefined, behaviour: weatherModeScopeRow,
+      look: kind === 'page' ? <FoldSidesRow path={path}/> : undefined, behaviour: presentation && <>{weatherModeScopeRow}{sheetRevealRow}</>,
     }} below={rel => rel.join('.') === 'presentation.subtitle' ? <>
       {sheetSubtitleSupport && <p className="w2-caption" data-needs-newer-app>{sheetSubtitleSupport}</p>}
       <p className="w2-caption">The app shows this on iOS 26 or later. Earlier systems keep the title alone; pushed pages never inherit it.</p>

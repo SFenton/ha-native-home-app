@@ -16,11 +16,11 @@ export const kindWords: Record<ActionKind, string> = {
 /** The kinds the schema at a field accepts, as chips, and whether "Nothing" is one of them (an optional field). */
 /** Whether an action slot also takes an action chosen by rule (`sh.action-rules@1`). */
 export const acceptsRules = (schema: SchemaField) => fieldVariants(schema).some(variant => variantName(resolveField(variant)) === 'conditional');
-export function acceptedKinds(schema: SchemaField, optional: boolean): ActionKind[] {
+export function acceptedKinds(schema: SchemaField, optional: boolean, bedSidePowerDisc = false): ActionKind[] {
   const names = new Set(fieldVariants(schema).map(variant => variantName(resolveField(variant))));
   names.delete('conditional');
-  // Toggle Power belongs to the power tile alone: wherever the schema offers other actions too, the compiler refuses it.
-  const kinds: ActionKind[] = actionKindOrder.filter(kind => names.has(kind) && (kind !== 'domain' || names.size === 1));
+  // Domain power belongs to an action-tile, plus the one negotiated bedroom state-tile disc.
+  const kinds: ActionKind[] = actionKindOrder.filter(kind => names.has(kind) && (kind !== 'domain' || names.size === 1 || bedSidePowerDisc));
   if (names.has('dismiss-then-push')) kinds.push('dismiss-then-push');
   if (optional) kinds.push('none');
   return kinds;

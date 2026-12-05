@@ -24,6 +24,7 @@ import { HorizontalScroller } from './HorizontalScroller';
 import { settingsRowMinimum } from './settings-minimum';
 import { nodeMinimumWidth } from './tile-minimum';
 import { points, type NodeOf } from './shared';
+import { NavigationItemsGrid } from './panels/rooms';
 
 /** The smallest tile width each grid rule asks for (`tile@1`, Dynamic Type, wide sections). */
 const minimumWidth = { 'tile@1': 150, 'tile-dynamic-type@1': 150, 'section-wide@1': 340 } as const;
@@ -93,6 +94,7 @@ function FoldedGridBox({ nodes, owner, minimum, maxColumns, gap, minimumColumns,
 export function TileGridNode({ node }: { node: NodeOf<'tile-grid'> }) {
   const { props } = node;
   const { textScale = 1 } = useRender();
+  if (node.binding) return <NavigationItemsGrid title={node.title} sourceId={node.binding.sourceId} props={props}/>;
   const minimum = minimumWidth[props.minimum] * (props.minimum === 'tile-dynamic-type@1' ? textScale : 1);
   const maxColumns = props.minimum === 'section-wide@1' ? props.maxColumns : Math.min(props.maxColumns, MAX_TILE_COLUMNS);
   return <FoldedGridBox nodes={node.children} owner={`node:${node.id}`} minimum={minimum} maxColumns={maxColumns} gap={points(props.spacing)} minimumColumns={props.minimumColumns}

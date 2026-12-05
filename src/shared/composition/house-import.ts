@@ -292,7 +292,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
           scroll: 'content-fit@1', chrome: 'canonical-page@1', ground: 'host',
         },
         presentation: {
-          type: 'sheet', width: 'page', height: { type: 'full' }, appearance: 'dark',
+          type: 'sheet', width: 'page', height: { type: 'full' }, appearance: 'system',
           placement: 'canonical-sheet@1', grabber: 'canonical', navigation: 'local-stack@1',
           close: {
             type: 'close', visibility: 'all-depths', placement: 'trailing', rail: 'automatic',

@@ -3,6 +3,7 @@ import { Children } from '../Children';
 import { Glyph, Pressable, useOperand, type NodeOf } from '../shared';
 import { useRender } from '../../render-context';
 import { TodoSections, todoSource } from './todo-sections';
+import { HUMIDIFIER_ACTIVITIES_PROJECTION } from '../../../shared/composition/humidifier-activities';
 
 /** A skeleton line: the app's static placeholder bar, never an invented value. */
 const Bar = ({ width }: { width: string }) => <i className="sh-skel" style={{ width }} aria-hidden="true"/>;
@@ -22,15 +23,17 @@ function TappableRow({ action }: { action: NodeOf<'row-collection'>['props']['ro
  * Error or Unavailable. Rows stay under "Out of Date" and "Couldn't Update", as the app keeps them.
  */
 export function RowCollectionNode({ node }: { node: NodeOf<'row-collection'> }) {
-  const { rowAction, refreshable, emptyMessage, loadingText, emptyText, staleText, errorText, unavailableText } = node.props;
+  const { projection, rowAction, refreshable, emptyMessage, loadingText, emptyText, staleText, errorText, unavailableText } = node.props;
   const { mode, statePreview } = useRender();
   const message = useOperand(emptyMessage, '', `${node.id}/emptyMessage`);
-  const forced = mode === 'edit' && statePreview?.nodeId === node.id && statePreview.state !== 'rows' ? statePreview.state : undefined;
+  const selectedState = mode === 'edit' && statePreview?.nodeId === node.id ? statePreview.state : undefined;
+  const projected = projection === HUMIDIFIER_ACTIVITIES_PROJECTION;
+  const forced = selectedState !== 'rows' ? selectedState : undefined;
   const rows = <div className="sh-section-body">{[0, 1, 2].map(i => rowAction ? <TappableRow key={i} action={rowAction}/> : <SkeletonRow key={i}/>)}</div>;
   // The empty state: the title, then the message under it, which VoiceOver reads after the title.
   if (forced === 'empty') return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-state="empty">
     <div className="sh-list-state" role="status"><strong className="sh-list-state-title">{emptyText}</strong>{message.text && <p className="sh-list-empty-message" data-testid="list-empty-message">{message.text}</p>}</div></div>;
-  if (forced === 'loading' || forced === 'error' || forced === 'unavailable') return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-state={forced}>
+  if (forced === 'loading' || forced === 'error' || forced === 'unavailable' || projected && forced === undefined) return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-state={forced ?? 'unavailable'} data-projection={projected ? projection : undefined}>
     <div className="sh-list-state" role="status"><strong className="sh-list-state-title">{forced === 'loading' ? loadingText : forced === 'error' ? errorText : unavailableText}</strong>{forced === 'error' && <span className="sh-secondary-button">Try Again</span>}</div></div>;
   return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-refreshable={refreshable ? '' : undefined} data-state={forced}>
     {rows}

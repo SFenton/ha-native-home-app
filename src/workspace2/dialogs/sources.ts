@@ -33,6 +33,7 @@ export function sourceName(source: Source, entityNames?: ReadonlyMap<string, str
     const entityId = literal(source.entityId);
     return (entityId && entityNames?.get(entityId)) || entityId || 'Entity';
   }
+  if (source.model === 'humidifier@1' && source.inputs.title.trim()) return source.inputs.title;
   const model = modelName(source.model);
   const inputs = (source as { inputs?: Record<string, unknown> }).inputs;
   const detail = typeof inputs?.projection === 'string' ? inputs.projection.replace(/-/g, ' ') : undefined;

@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { Shape } from '../../shared/composition/pipeline';
+import { isWeatherSource, weatherRecordSets } from '../../shared/composition/model-reads';
 import type { DocumentIndex, SelectionKey } from '../../preview2/model';
 import { flowById } from './flow';
 
@@ -9,7 +10,7 @@ import { flowById } from './flow';
  * repeat has the record; the placeholder (the second child) has the position only. Absent outside a repeat, where neither exists.
  */
 export interface RepeatScope {
-  /** The shape of one record of the repeat's flow; absent in the placeholder or when the flow is not found. */
+  /** The shape of one record from the repeat's source; absent in the placeholder or when the source is not found. */
   item?: Shape;
 }
 const Scope = createContext<RepeatScope | undefined>(undefined);
@@ -31,7 +32,11 @@ export function repeatScopeOf(document: CompositionDocument, index: DocumentInde
     if (!own || !entry.path || own.length <= entry.path.length + 1 || own[entry.path.length] !== 'children') return { item: undefined };
     const child = Number(own[entry.path.length + 1]);
     if (child !== 0) return {};
-    const flow = flowById(document, entry.node.props.providerId);
+    const { providerId, recordSet } = entry.node.props;
+    if (recordSet) {
+      return { item: isWeatherSource(document.dataSources.find(source => source.id === providerId)) ? weatherRecordSets[recordSet].item : undefined };
+    }
+    const flow = flowById(document, providerId);
     const schema = flow?.inputs.schema;
     return { item: schema && schema.kind === 'array' ? schema.of : undefined };
   }

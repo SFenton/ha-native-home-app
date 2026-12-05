@@ -107,7 +107,11 @@
   .sh-dv-volume { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 22px; background: var(--module); } .sh-dv-volume[data-state=unavailable] { opacity: .65; }
   .sh-dv-volume-head { display: flex; align-items: center; gap: 12px; } .sh-dv-volume-head strong { flex: 1; font-size: 20px; font-weight: 500; } .sh-dv-volume-slider { display: flex; align-items: center; gap: 12px; } .sh-dv-volume-slider .sh-slider { flex: 1; }
   .sh-dv-bare { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; color: var(--ink); }
-  .sh-dv-app { min-height: 96px; }
+  .sh-dv-app { appearance: none; display: grid; justify-items: center; gap: 4px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: center; }
+  .sh-dv-app-artwork { box-sizing: border-box; display: grid; place-items: center; width: min(100%, 200px); aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--separator, var(--ink-2)); background: var(--tile-bg); color: var(--ink-2); }
+  .sh-dv-app-active .sh-dv-app-artwork { border: 3px solid #c0436f; }
+  .sh-dv-app-artwork[data-white] { background: #fff; color: #000; }
+  .sh-dv-app:disabled .sh-dv-app-artwork { opacity: .4; }
 }
 
 /* The state tile (`sh.state-style@1`): the class tints the glyph, and the indicator layer is a pulse, a wiggle or an arc in the disc's place. */

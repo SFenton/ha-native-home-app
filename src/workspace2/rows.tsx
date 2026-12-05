@@ -13,6 +13,8 @@ import { domainSummary } from './editors/action';
 import { useWorkspaceData } from './pickers/WorkspaceData';
 import { slotControl } from './expr/slots';
 import { schemaAt } from './schemaAt';
+import { isHumidifierSuppressor, roomDeviceFaultLabelsRequired } from '../shared/composition/room-devices';
+import { isStateTileFaceBinding } from '../shared/composition/state-styles';
 
 export { RowsProvider, useRows, type RowsContext } from './rowsContext';
 export { Disclosure } from './Disclosure';
@@ -62,6 +64,44 @@ const opaque = new Set(['action', 'onAction', 'offAction', 'quickLinksAction', '
 /** A free color: a `solid-rgb` fill, alone or beside the standard one. It is one control, never rows for its channels. */
 export const isColorField = (schema: SchemaField) => fieldVariants(schema).some(variant => variantName(variant) === 'solid-rgb');
 const isEmptyObject = (schema: SchemaField) => schema.type === 'object' && !Object.keys(schema.properties ?? {}).length && typeof schema.additionalProperties !== 'object';
+function faultFeedbackEntry(document: CompositionDocument, path: EditorPath, name: string, resolved: SchemaField) {
+  if (name !== 'faultFeedback' || path.at(-1) !== 'props' || resolved.const !== 'shared') return false;
+  const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
+  return node?.type === 'room-device-control' && isHumidifierSuppressor(node.props.control);
+}
+/** A Repeat can opt into these single-value settings; they are not fixed by the node type. */
+function editableSingleChoice(path: EditorPath, name: string, resolved: SchemaField) {
+  const only = resolved.const ?? resolved.enum?.[0];
+  if (path.at(-1) === 'props' && (
+    (name === 'actionScope' && only === 'background') ||
+    (name === 'messageStyle' && only === 'leading-footnote') ||
+    (name === 'stalePresentation' && only === 'hidden'))) return true;
+  if (path.at(-1) === 'placeholder' && path.at(-2) === 'props' && name === 'presentation' && only === 'decorative') return true;
+  return path.at(-1) === 'paging' && path.at(-2) === 'props'
+    && ((name === 'sizing' && resolved.const === 'window-class') || (name === 'buttonPlacement' && resolved.const === 'edges'));
+}
+function entryRequired(document: CompositionDocument, path: EditorPath, name: string, required: boolean): boolean {
+  if (required) return true;
+  if (path.at(-1) === 'props' && (name === 'family' || name === 'actionOrder')) {
+    const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
+    if (node?.type === 'action-tile' && node.binding.projection === 'power-tile@1') return true;
+  }
+  if (path.at(-1) === 'binding' && (name === 'entityId' || name === 'sourceId')) {
+    const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
+    if (node?.type === 'state-tile') return name === (isStateTileFaceBinding(node.binding) ? 'sourceId' : 'entityId');
+  }
+  if (name === 'options' && path.at(-1) === 'props') {
+    const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
+    return node?.type === 'room-device-control' && node.props.control !== 'humidifier-fault-notice';
+  }
+  if (name === 'unavailableText' && path.at(-1) === 'props') {
+    const node = valueAt(document, path.slice(0, -1)) as { type?: string; binding?: unknown } | undefined;
+    return node?.type === 'bound-control' && node.binding === undefined;
+  }
+  if (!['tankFault', 'waterFault'].includes(name) || path.at(-2) !== 'props' || path.at(-1) !== 'labels') return false;
+  const node = valueAt(document, path.slice(0, -2)) as CompositionDocument['pages'][number]['components'][number] | undefined;
+  return node?.type === 'room-device-control' && roomDeviceFaultLabelsRequired(node.props);
+}
 
 /** The single-value fields of the object at `path` (the ones the contract fixes), by key, flattening plain nested objects as {@link gatherEntries} does. */
 export function gatherFixed(document: CompositionDocument, path: EditorPath, out: string[] = []): string[] {
@@ -70,7 +110,16 @@ export function gatherFixed(document: CompositionDocument, path: EditorPath, out
   const schema = selectedVariant(schemaAt(document, path), value);
   for (const [name, child] of Object.entries(schema.properties ?? {})) {
     const resolved = resolveField(child);
-    if (resolved.const !== undefined || resolved.enum?.length === 1) { out.push(name); continue; }
+    if (name === 'projection' && path.at(-1) === 'binding' &&
+        valueAt(document, [...path.slice(0, -1), 'type']) === 'action-tile') {
+      out.push(name);
+      continue;
+    }
+    if (resolved.const !== undefined || resolved.enum?.length === 1) {
+      if (resolved.const === 'tile-face@1' && !Object.hasOwn(value, name)) continue;
+      if (!faultFeedbackEntry(document, path, name, resolved) && !editableSingleChoice(path, name, resolved)) out.push(name);
+      continue;
+    }
     const childValue = value[name];
     if (fieldVariants(child).length === 1 && resolved.type === 'object' && Object.keys(resolved.properties ?? {}).length > 0 && !opaque.has(name) && childValue && typeof childValue === 'object' && !Array.isArray(childValue)) gatherFixed(document, [...path, name], out);
   }
@@ -84,7 +133,8 @@ export function gatherEntries(document: CompositionDocument, path: EditorPath, s
   const schema = selectedVariant(schemaAt(document, path), value);
   for (const [name, child] of Object.entries(schema.properties ?? {})) {
     const resolved = resolveField(child);
-    if (resolved.const !== undefined || resolved.enum?.length === 1 || isEmptyObject(resolved)) continue;
+    if ((resolved.const !== undefined || resolved.enum?.length === 1) && !faultFeedbackEntry(document, path, name, resolved) && !editableSingleChoice(path, name, resolved)) continue;
+    if (isEmptyObject(resolved)) continue;
     const childPath = [...path, name], childRel = [...rel, name];
     if (skip?.(childPath)) continue;
     const present = Object.hasOwn(value, name), childValue = value[name];
@@ -92,7 +142,7 @@ export function gatherEntries(document: CompositionDocument, path: EditorPath, s
     const plain = present && !formPresentation && fieldVariants(child).length === 1 && resolved.type === 'object' && Object.keys(resolved.properties ?? {}).length > 0 && !opaque.has(name) && !isColorField(child) && !resolved.xValue
       && childValue !== null && typeof childValue === 'object' && !Array.isArray(childValue);
     if (plain) { gatherEntries(document, childPath, skip, childRel, out); continue; }
-    out.push({ path: childPath, rel: childRel, schema: child, required: Boolean(schema.required?.includes(name)), present, value: childValue ?? null });
+    out.push({ path: childPath, rel: childRel, schema: child, required: entryRequired(document, path, name, Boolean(schema.required?.includes(name))), present, value: childValue ?? null });
   }
   return out;
 }

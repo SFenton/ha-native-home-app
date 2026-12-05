@@ -1,0 +1,42 @@
+Humidity
+Status pill · Canvas
+Hidden by Rule
+Humidifier
+Humidifier
+Humidifier
+Projection
+humidifier-info@1
+Field
+Humidity
+Icon
+Humidity
+Copy
+Loading
+Unavailable
+Tank Fault
+Water Fault
+Feedback
+Feedback
+This Readout
+Shared Notice
+Title
+Width
+Automatic
+Half
+Full
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Behavior
+Only show when
+?
+switch.demo_lamp is on
+Advanced
+
+[names]
+More
+Close
+Only show when: switch.demo_lamp is on.

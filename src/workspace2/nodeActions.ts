@@ -56,7 +56,7 @@ export function moveTargets(document: CompositionDocument, id: string): MoveTarg
     const where = surface?.title ?? '', group = `${where} · ${path[0] === 'pages' ? 'Page' : path[0] === 'levels' ? 'Level' : 'Sheet'}`;
     const trail = locations.filter(other => other.node.id !== node.id && path.length > other.path.length && path.slice(0, other.path.length).join('/') === other.path.join('/'))
       .sort((a, b) => a.path.length - b.path.length).map(other => nodeTitle(other.node, document));
-    if (node.type === 'tile-grid') targets.push({ label: node.title, where, group, trail, parent: { kind: 'grid', id: node.id } });
+    if (node.type === 'tile-grid' && !node.binding) targets.push({ label: node.title, where, group, trail, parent: { kind: 'grid', id: node.id } });
     else if (node.type === 'section' || node.type === 'status-rail' || node.type === 'room-section' || node.type === 'stack' || node.type === 'repeat') targets.push({ label: node.title, where, group, trail, parent: { kind: 'section', id: node.id } });
     else if (node.type === 'local-tabs') for (const tab of node.tabs) targets.push({ label: `${node.title} / ${tab.label}`, where, group, trail, parent: { kind: 'local-tab', id: node.id, tabId: tab.id } });
   }

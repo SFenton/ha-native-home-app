@@ -1,4 +1,4 @@
-import { memo, useContext } from 'react';
+import { memo, useContext, type ReactNode } from 'react';
 import { OpenTemplateContext } from '../component-library';
 import { EyeOff } from 'lucide-react';
 import { Link2 } from 'lucide-react';
@@ -24,7 +24,7 @@ import { Placeholder } from './Placeholder';
  * The badge is an Edit mark only: in Use it is not drawn. In Edit it is a button ("Edit template Name", `linkedId` is the template) that opens the template in the
  * editor, with its own hit target (28 px on a fine pointer, 44 px on a coarse one); the tile around it still selects the place.
  */
-export const NodeFrame = memo(function NodeFrame({ node, linked, linkedId, order }: { node: PlainNode; linked?: string; linkedId?: string; order?: number }) {
+export const NodeFrame = memo(function NodeFrame({ node, linked, linkedId, order, before }: { node: PlainNode; linked?: string; linkedId?: string; order?: number; before?: ReactNode }) {
   const openTemplate = useContext(OpenTemplateContext);
   renderProbe.onNode?.(node.id);
   const ctx = useRender();
@@ -44,6 +44,7 @@ export const NodeFrame = memo(function NodeFrame({ node, linked, linkedId, order
     {linked !== undefined && ctx.mode === 'edit' && (!copy && linkedId !== undefined && openTemplate
       ? <button type="button" className="sh-link-badge" data-passthrough="" data-open-template={linkedId} aria-label={`Edit template ${linked}`} title={`Edit template ${linked}`} onClick={() => openTemplate(linkedId)}><Link2 size={11} aria-hidden="true"/></button>
       : <span className="sh-link-badge" aria-hidden="true"><Link2 size={11}/></span>)}
+    {before}
     <NodeIdContext.Provider value={node.id}>{Draw ? <Draw node={node}/> : <Placeholder node={node}/>}</NodeIdContext.Provider>
     {!visible && <span className="sh-tag sh-tag-rule"><EyeOff size={12} aria-hidden="true"/>Hidden by Rule</span>}
     {selectedInEdit && <span className="sh-handle-slot" data-handle-for={key}/>}

@@ -3,6 +3,7 @@ import { identifierSchema } from '../validation';
 import { callServiceSchema, operandBase, predicateSchema, type Operand } from './expression';
 import { conditional, symbol, text, textValue } from './slots';
 import { DIAL_CONTROL_MAX_STEPS, DIAL_CONTROL_MAX_TICKS } from './dial-control-math';
+import { bedScopeSchema } from './bedroom';
 
 /**
  * A dial control (`sh.dial-control@1`): the thermostat's ring made a control anyone can author. One or two stoppers sit on a ring of fixed shape (270 degrees from
@@ -23,6 +24,8 @@ export const VALUE_TOKEN = 'value';
 export const DIAL_TEMPERATURE_COMMAND_CAPABILITY = 'sh.dial-temperature-command@1';
 export const DIAL_SYSTEM_INK_CAPABILITY = 'sh.dial-system-ink@1';
 export const DIAL_CAPTION_CONTEXT_CAPABILITY = 'sh.dial-caption-context@1';
+export const DIAL_BED_SIDE_TARGET_CAPABILITY = 'sh.dial-bed-side-target@1';
+export const DIAL_HUMIDIFIER_NUMBER_CAPABILITY = 'sh.dial-humidifier-number@1';
 
 const stopperCaption = object({
   type: z.literal('stopper-values'),
@@ -46,10 +49,10 @@ const systemInk = object({
 const ruled = <T extends z.ZodType>(ink: T) => z.union([ink, conditional(ink)]);
 
 /** Builds the props schema of the node over the document's ink schema. */
-export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
+export function dialControlStopperSchema<Ink extends z.ZodType>(ink: Ink) {
   const dialInk = z.union([ink, systemInk]);
   const ruledInk = ruled(dialInk);
-  const stopper = object({
+  return object({
     id,
     /** A number; missing or unreadable, the stopper is not drawn. */
     value: operandBase,
@@ -63,10 +66,16 @@ export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
     /** The per-stopper form: only this stopper's call is sent; inside it a bare `control` is this stopper's value. */
     action: callServiceSchema.optional(),
   });
+}
+
+/** Builds the legacy authored props schema of the node over the document's ink schema. */
+export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
+  const dialInk = z.union([ink, systemInk]);
+  const ruledInk = ruled(dialInk);
   return object({
     range: object({ min: z.number(), max: z.number(), step: z.number().min(0.01) }),
     size: z.enum(['page', 'modal', 'compact']),
-    stoppers: z.array(stopper).min(1).max(2),
+    stoppers: z.array(dialControlStopperSchema(ink)).min(1).max(2),
     temperatureCommand: object({ sourceId: id }).optional(),
     between: object({ rule: z.enum(['free', 'stop']), gap: operandBase.optional() }).optional(),
     reading: object({ value: operandBase, ink: ruledInk }).optional(),
@@ -82,6 +91,69 @@ export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
     /** Whether a right-to-left layout flips the ring. Absent: it does not, as the thermostat does not. */
     mirrors: z.boolean().optional(),
   });
+}
+
+const literalTextValue = object({ type: z.literal('literal'), value: text(240) });
+/** The exact provider-owned binding a Bed target projects onto a generic dial. */
+export const bedSideDialControlBindingSchema = object({
+  projection: z.literal('bed-side-target@1'), sourceId: id,
+});
+/** The closed set of copy a Bed target dial owns; provider reads supply range, value, state and release behavior. */
+export const bedSideDialControlPropsSchema = object({
+  size: z.enum(['page', 'modal', 'compact']),
+  stoppers: z.tuple([object({ id: z.literal('target'), label: literalTextValue })]),
+  scope: bedScopeSchema,
+  unavailableText: text(240),
+  failureText: text(240),
+});
+/** The projected dial's spoken readout is an authored literal only. */
+export const bedSideDialControlA11ySchema = object({ label: literalTextValue });
+export const humidifierDialControlCommandSchema = z.string().pipe(z.enum(['mist', 'target-humidity']));
+export type HumidifierDialControlCommand = z.infer<typeof humidifierDialControlCommandSchema>;
+/** The exact Humidifier provider owned by a numeric dial projection. */
+export const humidifierDialControlBindingSchema = object({
+  projection: z.literal('humidifier-number@1'), sourceId: id, command: humidifierDialControlCommandSchema,
+});
+/** The copy a Humidifier dial consumes. Command-specific fields are checked with the binding command. */
+export const humidifierDialControlLabelsSchema = object({
+  action: text(240), loading: text(240), unavailable: text(240), failed: text(240),
+  off: text(240).optional(), sleep: text(240).optional(),
+  invalidTarget: text(240).optional(), highTarget: text(240).optional(),
+  tankFault: text(240).optional(), waterFault: text(240).optional(),
+  footnote: text(2000).optional(),
+});
+/** A Humidifier dial's closed, provider-owned props. The provider supplies range, value, ink and behavior. */
+export const humidifierDialControlPropsSchema = object({
+  labels: humidifierDialControlLabelsSchema,
+  faultFeedback: z.literal('shared').optional(),
+  presentation: object({ type: z.enum(['section-heading', 'capsule']) }).optional(),
+});
+export interface HumidifierDialControlProblem {
+  code: 'missing_required' | 'unknown_field' | 'invalid_combination';
+  at: string;
+}
+/** The command-specific copy and opt-ins shared by the schema and legacy Humidifier atoms. */
+export function humidifierDialControlProblems(
+  command: HumidifierDialControlCommand,
+  props: z.infer<typeof humidifierDialControlPropsSchema>,
+): HumidifierDialControlProblem[] {
+  const out: HumidifierDialControlProblem[] = [];
+  const labels = props.labels;
+  const required = command === 'mist'
+    ? ['off', 'sleep'] as const
+    : ['invalidTarget', 'highTarget'] as const;
+  const other = command === 'mist'
+    ? ['invalidTarget', 'highTarget'] as const
+    : ['off', 'sleep'] as const;
+  for (const key of required) if (labels[key] === undefined) out.push({ code: 'missing_required', at: `/props/labels/${key}` });
+  for (const key of other) if (labels[key] !== undefined) out.push({ code: 'unknown_field', at: `/props/labels/${key}` });
+  if (props.faultFeedback !== 'shared') {
+    for (const key of ['tankFault', 'waterFault'] as const)
+      if (labels[key] === undefined) out.push({ code: 'missing_required', at: `/props/labels/${key}` });
+  }
+  if (props.presentation && (command !== 'target-humidity' || props.presentation.type !== 'section-heading'))
+    out.push({ code: 'invalid_combination', at: '/props/presentation/type' });
+  return out;
 }
 /** A structural problem and where it is, relative to the node (`/props/range/max`). */
 export interface DialControlProblem { code: 'invalid_value' | 'limit_exceeded' | 'duplicate_id' | 'missing_required' | 'invalid_combination' | 'invalid_reference'; at: string }

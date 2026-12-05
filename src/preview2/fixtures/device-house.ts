@@ -9,10 +9,12 @@ const s = (entityId: string, state: string, extra: Partial<NativeState> = {}): N
  * and `sensor.demo_whole_temp` are left out so the unavailable states draw.
  */
 export const deviceStates: NativeState[] = [
-  s('climate.demo_whole', 'heat', { temperature: 72, currentTemperature: 70.5, hvacAction: 'heating', fanMode: 'auto', presetMode: 'home', targetTempLow: 70, targetTempHigh: 76, unit: '°F' }),
+  s('climate.demo_whole', 'heat', { temperature: 72, currentTemperature: 70.5, hvacAction: 'heating',
+    hvacModes: ['off', 'heat', 'cool', 'heat_cool'], fanMode: 'auto', fanModes: ['auto', 'on'],
+    presetMode: 'home', targetTempLow: 70, targetTempHigh: 76, unit: '°F' }),
   s('climate.demo_range', 'heat_cool', { temperature: 73, currentTemperature: 73, hvacAction: 'cooling', targetTempLow: 68, targetTempHigh: 72, unit: '°F' }),
   s('sensor.demo_room_temp', '70.9'), s('binary_sensor.demo_room_occ', 'on'), s('sensor.demo_room2_temp', '76.1'), s('binary_sensor.demo_room2_occ', 'off'),
-  s('switch.demo_predictive', 'on'), s('select.demo_critical', 'Track Select Critical'), s('sensor.demo_home_mode', 'away'), s('input_boolean.demo_home_away', 'on'), s('input_boolean.demo_vacation', 'off'),
+  s('switch.demo_predictive', 'on'), s('select.demo_critical', 'Track Select Critical'), s('sensor.demo_home_mode', 'Away'), s('input_boolean.demo_home_away', 'on'), s('input_boolean.demo_vacation', 'off'),
   s('input_boolean.demo_manual', 'on'), s('input_select.demo_mode', 'Holiday'), s('light.demo_group', 'on'),
   s('light.demo_left', 'on', { brightness: 255, rgbColor: [120, 240, 90] }), s('light.demo_right', 'on', { brightness: 230, rgbColor: [150, 120, 240] }),
   s('light.demo_bollard_1', 'on', { brightness: 204, rgbColor: [255, 120, 200] }), s('light.demo_bollard_2', 'off'),

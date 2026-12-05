@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StatePreview } from '../src/preview2/render-context';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
@@ -53,6 +53,38 @@ describe('the state tile in the preview', () => {
   });
   it('falls back to the plain state when no style resolves', () => {
     expect(draw({ entityId: 'lock.demo_front', styleId: 'missing' }, 'locked').textContent).toContain('locked');
+  });
+  it('marks a provider face projection as native-only instead of deriving a face from a sensor state', () => {
+    const face = draw({ sourceId: 'bed-demo', projection: 'tile-face@1' }, 'jammed');
+    expect(face.querySelector('[data-testid="state-native-face"]')?.textContent).toBe('Native face');
+    expect(face.textContent).not.toContain('jammed');
+    expect(face.querySelector('.sh-class-error')).toBeNull();
+  });
+  it('previews a Wake face with authored title, icon and route, never a fabricated runtime subtitle', () => {
+    const base = home.pages[0];
+    const modal = home.modals[0];
+    const wake = {
+      ...tile({ sourceId: 'wake-demo', projection: 'wake-tile-face@1' }),
+      title: 'Wake light', icon: { ...icon, name: 'sunrise' },
+      props: { providerFeedback: { label: 'Wake light', unavailableText: 'Wake unavailable' } },
+      action: { type: 'present', modalId: modal.id, arguments: {}, ifPresented: 'reject' },
+    } as CompositionNode;
+    const document = {
+      ...home, navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
+      pages: [{ ...base, toolbar: { type: 'inherit' }, components: [wake] }],
+    } as unknown as CompositionDocument;
+    const onSurfaceChange = vi.fn();
+    const house = houseFrom({ states: [{ entityId: 'sensor.demo_wake', name: 'Wake', state: 'ramping' }] });
+    const view = render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: base.id }} onSurfaceChange={onSurfaceChange}
+      onSelect={vi.fn()} window={previewWindows[0]} bezel={false} house={house} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    const face = view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"]')!;
+    expect(face.textContent).toContain('Wake light');
+    expect(face.textContent).not.toContain('ramping');
+    expect(face.textContent).not.toContain('Wake unavailable');
+    expect(face.querySelector('[data-testid="state-native-face"]')?.textContent).toBe('Native Wake face');
+    expect(face.querySelector('.sh-tile-glyph [data-icon]')?.getAttribute('data-icon')).toBe('sunrise');
+    fireEvent.click(within(face).getByRole('button'));
+    expect(onSurfaceChange).toHaveBeenCalledWith({ kind: 'modal', id: modal.id });
   });
 });
 

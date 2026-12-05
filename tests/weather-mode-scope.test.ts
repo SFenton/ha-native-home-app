@@ -96,8 +96,8 @@ describe('Weather mode presentation scope', () => {
     }
 
     const shipped: string[] = JSON.parse(readFileSync(path.resolve(__dirname, '../contract/corpus/capabilities.json'), 'utf8'));
-    expect(shippedIssue(new Set(shipped), capabilities)).toBeUndefined();
-    expect(shippedIssue(new Set(shipped.filter(id => id !== WEATHER_MODE_SCOPE_CAPABILITY)), capabilities)).toEqual({
+    expect(shippedIssue(new Set([...shipped, WEATHER_MODE_SCOPE_CAPABILITY]), capabilities)).toBeUndefined();
+    expect(shippedIssue(new Set(shipped), capabilities)).toEqual({
       code: 'unsupported_capability',
       pointer: `/capabilities/${capabilities.indexOf(WEATHER_MODE_SCOPE_CAPABILITY)}`,
       capability: WEATHER_MODE_SCOPE_CAPABILITY,

@@ -1,5 +1,6 @@
 Demo Window
 Room card · Climate › Contacts
+Convert to State Tile
 Title
 Icon
 window.vertical.open
@@ -50,6 +51,7 @@ Advanced
 [names]
 More
 Close
+State Tile
 Add Colors by state
 Add Tint by mode
 Add When tapped
@@ -58,6 +60,7 @@ Only show when: binary_sensor.demo_entity_77 is On or Open.
 [advanced]
 Demo Window
 Room card · Climate › Contacts
+Convert to State Tile
 Title
 Icon
 window.vertical.open
@@ -124,6 +127,7 @@ Set by the app: how it is drawn, the unavailable look, what data it reads.
 [names]
 More
 Close
+State Tile
 Add Colors by state
 Add Tint by mode
 Add When tapped

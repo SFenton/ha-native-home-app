@@ -4,23 +4,33 @@ import { request } from '../../api';
 import { buildStateMap, newStateTile, styleFromEntity } from '../../shared/composition/state-style-library';
 import { suggestBuiltInStyle } from '../../shared/composition/state-styles';
 import type { CompositionDocument } from '../../shared/composition/schema';
+import { acceptsClimateNotice } from '../../shared/composition/climate';
+import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
+import { lightTileSources } from '../../shared/composition/light-tile-edit';
+import { overviewTileSources } from '../../shared/composition/overview-tile-edit';
+import { cameraTileTargets } from '../../shared/composition/camera-tile-edit';
+import { cameraStreamSources } from '../../shared/composition/video-edit';
+import { canSetAppLaunchTarget, type AppLaunchTarget } from '../../shared/composition/app-launch-tile-edit';
 import { Icon } from '../../ui';
 import EntityList from '../pickers/EntityList';
 import { recents, remember } from '../pickers/entities';
-import { NO_STYLE_FITS, tileChoices, tileKinds, tileTypes, type Made, type TileType } from './catalog';
+import { humidifiersOf, NO_STYLE_FITS, tileChoices, tileKinds, tileTypes, type Made, type TileType } from './catalog';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import type { EntityRow } from '../pickers/entities';
 import { canHold, ownerTitle, type Destination } from './insert';
 import { makeForEntity } from './catalog';
 import RobotAsk from './RobotAsk';
+import AppLaunchTargetFields from './AppLaunchTargetFields';
+import { sourceEntity } from './sources';
+import { sourceName } from '../dialogs/sources';
 import './add.css';
 
 /** What a pick asks the host to insert. */
 export type AddChoice = { made: Made; type: string };
 
-export const lucide: Record<string, string> = { power: 'bolt', 'arrow-right-circle': 'play', 'rows-3': 'layers', 'layout-list': 'list', repeat: 'layers', shapes: 'sparkles', sparkles: 'sparkles', chart: 'activity', gauge: 'circlegauge', 'layout-grid': 'grid', 'gallery-horizontal': 'layers', list: 'list', 'rectangle-horizontal': 'plus', type: 'message', settings: 'settings', 'toggle-right': 'toggle' };
+export const lucide: Record<string, string> = { power: 'bolt', 'arrow-right-circle': 'play', 'rows-3': 'layers', 'layout-list': 'list', repeat: 'layers', shapes: 'sparkles', sparkles: 'sparkles', chart: 'activity', gauge: 'circlegauge', 'layout-grid': 'grid', 'gallery-horizontal': 'layers', list: 'list', 'rectangle-horizontal': 'plus', type: 'message', settings: 'settings', 'toggle-right': 'toggle', 'triangle-alert': 'exclamationmark.triangle' };
 // The Add glyphs of the gauge parts (`sh.dial@1`, `sh.arc-track@1`).
-Object.assign(lucide, { dial: 'circlegauge', 'dial-control': 'circlegauge', 'arc-track': 'sunrise' });
+Object.assign(lucide, { dial: 'circlegauge', 'dial-control': 'circlegauge', 'arc-track': 'sunrise', video: 'video' });
 
 /** Tile types the destination accepts, most recently used first (types it cannot hold are left out, not disabled). */
 export function offeredTypes(document: CompositionDocument, destination: Destination, used: readonly string[]): TileType[] {
@@ -38,11 +48,11 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
   const [wanted, setWanted] = useState<TileType | undefined>(() => initialType && !tileTypes.find(type => type.key === initialType)?.asks ? tileTypes.find(type => type.key === initialType) : undefined);
   // A tile is not one thing: "Tile" asks what it should do before anything is added.
   const [asking, setAsking] = useState(false);
-  // A map asks which robot it shows before anything is added.
-  const [robotAsk, setRobotAsk] = useState(() => Boolean(initialType && tileTypes.find(type => type.key === initialType)?.asks));
+  const [modelAsk, setModelAsk] = useState(() => tileTypes.find(type => type.key === initialType && type.asks));
+  const [appTarget, setAppTarget] = useState<AppLaunchTarget>({ sourceId: '', key: '' });
   // A state tile for an entity no style fits asks to make one from the entity's states first.
   const [styling, setStyling] = useState<{ row: EntityRow; busy: boolean; error?: string }>();
-  const { connected } = useWorkspaceData();
+  const { connected, entities } = useWorkspaceData();
   const used = useMemo(() => recents('tiles'), []);
   const types = useMemo(() => offeredTypes(document, destination, used), [document, destination, used]);
   const needle = query.trim().toLowerCase();
@@ -52,7 +62,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
   const title = ownerTitle(document, destination.owner) || 'this page';
   const searchWords = templates ? 'Search tiles, templates and entities' : 'Search tiles and entities';
   const choose = (type: TileType) => {
-    if (type.asks === 'robot') { setRobotAsk(true); return; }
+    if (type.asks) { setModelAsk(type); return; }
     if (type.domains) { setWanted(type); setSegment('entities'); return; }
     remember('tiles', type.key);
     onChoose({ type: type.key, made: type.make({ document }) });
@@ -76,7 +86,100 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
     <button type="button" className="w2-add-tile" disabled={!connected || styling.busy} onClick={() => void makeStyle(styling.row)}>New Style From This Entity…</button>
     <button type="button" className="w2-add-back" onClick={() => setStyling(undefined)}>Back</button>
   </div>;
-  if (robotAsk) return <RobotAsk document={document} title={title} onClose={onClose} onBack={() => setRobotAsk(false)} onChoose={(made, sources) => onChoose({ type: 'map', made: { ...made, sources } })}/>;
+  if (modelAsk?.asks === 'robot') return <RobotAsk document={document} title={title} onClose={onClose} onBack={() => setModelAsk(undefined)} onChoose={(made, sources) => onChoose({ type: 'map', made: { ...made, sources } })}/>;
+  if (modelAsk?.asks === 'app-launch-tile') return <div className="w2-add" data-testid="add-picker">
+    <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
+    <h3 className="w2-add-question">Launch an App</h3>
+    <AppLaunchTargetFields document={document} target={appTarget} onChange={setAppTarget}/>
+    <button type="button" className="w2-add-tile" disabled={!canSetAppLaunchTarget(document, appTarget)} onClick={() => {
+      remember('tiles', modelAsk.key);
+      onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId: appTarget.sourceId, appKey: appTarget.key }) });
+    }}>Add App Launch Tile</button>
+    <button type="button" className="w2-add-back" onClick={() => { setAppTarget({ sourceId: '', key: '' }); setModelAsk(undefined); }}>Back</button>
+  </div>;
+  if (modelAsk?.asks === 'camera-preview') {
+    const targets = cameraTileTargets(document);
+    return <div className="w2-add" data-testid="add-picker">
+      <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
+      <h3 className="w2-add-question">Choose a Camera Viewer</h3>
+      {targets.length ? <div className="w2-add-choices" role="group" aria-label="Camera viewers">
+        {targets.map(target => <button key={target.key} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
+          remember('tiles', modelAsk.key);
+          onChoose({ type: modelAsk.key, made: modelAsk.make({ document, cameraTargetKey: target.key }) });
+        }}><span className="w2-add-choice-name">{target.title}</span><span className="w2-add-choice-detail">{target.entityId} · {target.action.modalId}</span></button>)}
+      </div> : <p className="w2-caption">Add a camera video or viewer to a full-height, page-width dark sheet first.</p>}
+      <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
+    </div>;
+  }
+  if (modelAsk?.asks === 'video') {
+    const sources = cameraStreamSources(document);
+    return <div className="w2-add" data-testid="add-picker">
+      <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
+      <h3 className="w2-add-question">Choose a Video Source</h3>
+      {sources.length ? <div className="w2-add-choices" role="group" aria-label="Video sources">
+        {sources.map(source => {
+          const entityId = source.inputs.entityId.value;
+          const name = entities.find(row => row.entityId === entityId)?.name ?? entityId;
+          return <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
+            remember('tiles', modelAsk.key);
+            onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId: source.id, name }) });
+          }}><span className="w2-add-choice-name">{name}</span><span className="w2-add-choice-detail">{source.id}</span></button>;
+        })}
+      </div> : <p className="w2-caption">Add a camera stream in Data first.</p>}
+      <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
+    </div>;
+  }
+  if (modelAsk?.asks === 'light-tile' || modelAsk?.asks === 'status') {
+    const isLight = modelAsk.asks === 'light-tile';
+    const sources = isLight ? lightTileSources(document) : overviewTileSources(document);
+    const label = isLight ? 'Light' : 'Home Status';
+    return <div className="w2-add" data-testid="add-picker">
+      <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
+      <h3 className="w2-add-question">Choose a {label} Source</h3>
+      {sources.length ? <div className="w2-add-choices" role="group" aria-label={`${label} sources`}>
+        {sources.map(source => {
+          const entityId = sourceEntity(source);
+          const name = isLight ? entities.find(row => row.entityId === entityId)?.name || entityId || source.id : sourceName(source);
+          return <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
+            remember('tiles', modelAsk.key);
+            onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId: source.id, name }) });
+          }}><span className="w2-add-choice-name">{name}</span><span className="w2-add-choice-detail">{source.id}</span></button>;
+        })}
+      </div> : <p className="w2-caption">Add a {label} model in Data first.</p>}
+      <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
+    </div>;
+  }
+  if (modelAsk?.asks === 'inline-alert') {
+    const sources = humidifiersOf(document);
+    const awaySources = climateSourcesFor(document, acceptsClimateNotice);
+    const addAlert = (sourceId: string) => {
+      remember('tiles', modelAsk.key);
+      onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId }) });
+    };
+    return <div className="w2-add" data-testid="add-picker">
+      <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
+      {sources.length > 0 && <>
+        <h3 className="w2-add-question">Humidifier Fault</h3>
+        <p className="w2-caption">Choose the Humidifier model whose warning this alert shows.</p>
+        <div className="w2-add-choices" role="group" aria-label="Humidifier models">
+          {sources.map(source => <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => addAlert(source.id)}>
+            <span className="w2-add-choice-name">{source.inputs.title}</span><span className="w2-add-choice-detail">{source.id}</span>
+          </button>)}
+        </div>
+      </>}
+      {awaySources.length > 0 && <>
+        <h3 className="w2-add-question">Away Notice</h3>
+        <p className="w2-caption">Choose the Climate model whose Away status this alert shows.</p>
+        <div className="w2-add-choices" role="group" aria-label="Away Status models">
+          {awaySources.map(source => <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => addAlert(source.id)}>
+            <span className="w2-add-choice-name">{source.inputs.entityId}</span><span className="w2-add-choice-detail">{source.id}</span>
+          </button>)}
+        </div>
+      </>}
+      {sources.length === 0 && awaySources.length === 0 && <p className="w2-caption">Add a Humidifier model or a Climate model with Away status in Data first.</p>}
+      <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
+    </div>;
+  }
   if (asking) return <div className="w2-add" data-testid="add-picker">
     <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
     <h3 className="w2-add-question">What should this tile do?</h3>
@@ -98,9 +201,9 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
       {showTile && <button type="button" role="listitem" className="w2-add-tile" data-type="tile" onClick={() => setAsking(true)}><span className="w2-entity-icon"><Icon name="grid" size={18}/></span><span>Tile</span></button>}
       {shown.map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile" data-type={type.key} onClick={() => choose(type)}>
         <span className="w2-entity-icon"><Icon name={lucide[type.glyph] ?? 'grid'} size={18}/></span><span>{type.name}</span></button>)}
-    </div> : <EntityList hideSearch query={query} kind="add" domains={wanted?.domains} height={320} autoFocus={false}
+    </div> : <EntityList hideSearch query={query} kind="add" domains={wanted?.domains?.length ? wanted.domains : undefined} height={320} autoFocus={false}
       onPick={row => { const type = wanted ?? undefined;
-        if (type?.type === 'state-tile' && !newStateTile(row.entityId, row.name, row.deviceClass, document.stateStyles)) { setStyling({ row, busy: false }); return; }
+        if (type?.key === 'state-tile' && !newStateTile(row.entityId, row.name, row.deviceClass, document.stateStyles)) { setStyling({ row, busy: false }); return; }
         remember('tiles', type?.key ?? (makeForEntity(document, row.entityId, row.name).node).type as string);
         onChoose({ type: type?.key ?? 'entity', made: type ? type.make({ document, entityId: row.entityId, name: row.name !== row.entityId ? row.name : undefined, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, row.name !== row.entityId ? row.name : undefined) }); }}/>}
     {wanted && segment === 'entities' && <p className="w2-caption">Choose an entity for the {wanted.name}.</p>}

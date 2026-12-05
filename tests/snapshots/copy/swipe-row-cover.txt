@@ -62,8 +62,6 @@ Set by the style
 Swipe to Adjust
 Cover Position
 Advanced
-ID
-Set by the app: how it is drawn, the unavailable look, axis, commit, the motion between states, the 1 second minimum for an in-progress look, haptics and what VoiceOver announces.
 
 [names]
 More
@@ -78,5 +76,3 @@ Add In a taller cell
 Only show when: Always.
 Only enabled when: Always.
 Swipe to Adjust, Cover Position
-tc-cover
-Copy ID

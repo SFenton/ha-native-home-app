@@ -1,16 +1,76 @@
 import { useId, type CSSProperties } from 'react';
 import { Check, ChevronsUpDown, Minus, Plus } from 'lucide-react';
-import type { CallService } from '../../shared/composition/schema';
+import {
+  isClimateMenusControlNode, isClimateToggleControlNode, isHumidifierBooleanControlNode, isHumidifierChoiceControlNode, isHumidifierTimerControlNode, type CallService, type HumidifierBooleanControlNode,
+  type LegacyBoundControlNode,
+} from '../../shared/composition/schema';
 import type { Json } from '../../shared/types';
 import { evaluateOperand, evaluatePredicate, finiteNumber, formatNumber, scalarText, textOf } from '../evaluate';
 import { optionsFromList } from '../../shared/composition/bound-control';
 import { useIsSelected } from '../selection-store';
 import { useRender } from '../render-context';
 import { PullDownMenu } from './PullDownMenu';
+import { Switch, UseButton, useDevice, useSharedPreview } from './device-shared';
 import { Glyph, GlyphByName, rgb, useEnabled, useFill, useOperand, type NodeOf } from './shared';
+import { DeviceChoice, HumidifierTimer } from './panels/rooms';
+import { ClimateMenusRow, ClimateToggleRow } from './climate';
+
+function HumidifierBooleanToggleNode({ node }: { node: HumidifierBooleanControlNode }) {
+  const { binding, props } = node, command = binding.command;
+  const device = useDevice(binding.sourceId);
+  const livePower = device.flag('powerOn');
+  const [powerOn, setPowerOn] = useSharedPreview(`humidifier:${binding.sourceId}:power`, livePower);
+  const liveDisplay = device.get<boolean>('displayOn') === true;
+  const [displayOn, setDisplayOn] = useSharedPreview(`humidifier:${binding.sourceId}:display`, liveDisplay);
+  const fault = device.text('fault');
+  const sharedFault = props.faultFeedback === 'shared';
+  const faultMessage = fault === 'tank' ? props.labels.tankFault
+    : fault === 'water' ? props.labels.waterFault : undefined;
+  const status = device.phase === 'loading' ? props.labels.loading
+    : device.phase === 'unavailable' ? props.labels.unavailable
+      : undefined;
+  const message = status ?? (!sharedFault ? faultMessage : undefined);
+  const powerCapsule = command === 'power' && props.presentation?.type === 'capsule';
+  if (command === 'display' && device.phase === 'ready' && !powerOn) return null;
+  if (powerCapsule) {
+    const label = status ?? (powerOn ? props.labels.off : props.labels.on)!;
+    const enabled = device.phase === 'ready' && (powerOn || fault === undefined);
+    return <div className="sh-device sh-device-power" data-projection={binding.projection} data-command={command}>
+      <UseButton className="sh-device-power-capsule" label={label} disabled={!enabled} onPress={() => setPowerOn(!powerOn)}>
+        <Glyph symbol={{ name: 'power' }} size={18}/><span>{label}</span>
+      </UseButton>
+      {message && <p className="sh-device-footnote" role="status">{message}</p>}
+    </div>;
+  }
+  // The entity snapshot has the master state, but not the loaded activity rules that authorize a toggle.
+  const scheduling = command === 'scheduling';
+  const on = scheduling ? device.flag('schedulingOn') : command === 'power' ? powerOn : displayOn;
+  const enabled = !scheduling && device.phase === 'ready' && (command === 'power'
+    ? powerOn || fault === undefined
+    : powerOn && device.text('mode') !== 'Sleep' && fault === undefined && device.get<boolean>('displayOn') !== undefined);
+  const unavailable = command !== 'power' && device.phase === 'ready' && !enabled ? props.labels.unavailable : undefined;
+  const change = command === 'power' ? setPowerOn : command === 'display' ? setDisplayOn : undefined;
+  const line = message ?? unavailable;
+  return <div className="sh-control sh-control-row" data-projection={binding.projection} data-command={command}
+    role="group" aria-label={node.title} data-disabled={enabled ? undefined : ''}>
+    {node.icon && <span className="sh-row-glyph"><Glyph symbol={node.icon} size={20}/></span>}
+    <span className="sh-row-primary">{node.title}</span>
+    <Switch on={on} label={node.title} disabled={!enabled} onChange={change}/>
+    {line && <span className="sh-row-value">{line}</span>}
+  </div>;
+}
 
 /** `bound-control`: a toggle, stepper, slider, choice or button bound to a call-service action. */
 export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
+  if (isClimateToggleControlNode(node)) return <ClimateToggleRow title={node.title} sourceId={node.binding.sourceId} icon={node.icon.name} props={node.props}/>;
+  if (isClimateMenusControlNode(node)) return <ClimateMenusRow title={node.title} sourceId={node.binding.sourceId} icon={node.icon.name} props={node.props}/>;
+  if (isHumidifierBooleanControlNode(node)) return <HumidifierBooleanToggleNode node={node}/>;
+  if (isHumidifierChoiceControlNode(node)) return <DeviceChoice node={node}/>;
+  if (isHumidifierTimerControlNode(node)) return <HumidifierTimer node={node}/>;
+  return <GenericBoundControlNode node={node}/>;
+}
+
+function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const { env, mode, run, store } = useRender();
   const { props } = node;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
