@@ -42,6 +42,7 @@ export const newCompatibilityFiles = [
   'reject/pending-form-presentation-all.json',
   'reject/pending-pinned-create-actions-only.json',
   'accept/room-device-presentation.json',
+  'accept/family-room-power-icon.json',
   'accept/sheet-subtitle-read.json',
   'accept/sheet-subtitle-removed.json',
   'accept/tile-parts-disc-bedside-power.json',
@@ -66,6 +67,7 @@ export const newCompatibilityFiles = [
   'reject/form-presentation-submit-selection-only.json',
   'reject/form-presentation-submit-without-focus.json',
   'reject/form-presentation-unknown-setting.json',
+  'reject/room-power-icon-missing-capability.json',
   'reject/humidifier-shared-legacy-missing-water-copy.json',
   'reject/humidifier-shared-notice-missing-tank-copy.json',
   'reject/humidifier-shared-notice-options.json',
@@ -273,7 +275,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1794,
-  activeCount: 2045,
+  activeCount: 2047,
   frozenIdentity: 'fc9c7cfded760da624d7ce810a7779312ec6435956916dbe5286559351327e15',
   frozenResult: '5972a40cce6bab1a1e72985bd1643ff7d3abd270bfbeb0141ce66aba34e0c16a',
 };

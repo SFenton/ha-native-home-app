@@ -83,6 +83,7 @@ const domainAction = object({
     }),
   ]),
 });
+const roomPowerAction = domainAction.extend({ icon: symbol.optional() });
 /**
  * The navigation the app accepts on Home, weather and climate nodes: the same four actions, except that a presented modal
  * can only be rejected when already shown (`ServerUIHomeShape.homeNavigationAction`), never replaced.
@@ -361,7 +362,7 @@ const roomCardProps = object({
   showState: z.boolean(), subtitleSourceIds: z.array(id).max(16),
   activeStates: z.array(text(160)).max(32), disabledStates: z.array(text(160)).max(32),
   stateLabels: z.array(object({ state: text(160), label: title })).max(64),
-  visibility: roomVisibility.optional(), action: navigationAction.optional(), power: domainAction.optional(),
+  visibility: roomVisibility.optional(), action: navigationAction.optional(), power: roomPowerAction.optional(),
   alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
   chipSources: object({ aqiSourceId: id.optional(), colorSourceId: id.optional(), alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
     awaySourceIds: z.array(id).max(16), pluralContacts: z.boolean() }).optional(),

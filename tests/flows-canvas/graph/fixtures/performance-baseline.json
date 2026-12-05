@@ -21,6 +21,8 @@
     "accept/family-alarm-weekdays.json": "e4292b99865f906e3be4de13b1542324bea5697cba14d1b4ffdf14d9ea1039b5",
     "accept/family-humidifier-scheduling.json": "b1f164fba9c8d161953fc88c7ff4e268b842d1882a75428b441311b83573733e",
     "accept/family-room-chip.json": "35983b9ff1a8547a4f602d39dcbb4018befad14f01d70b14e9fc739e7ccb60be",
+    "accept/family-room-power-icon.json": "3d390a9f7f839243e2f8e98a40341e3ddd9dbdf0b4acaa7fc030d8c7f1713c30",
+    "reject/room-power-icon-missing-capability.json": "3d390a9f7f839243e2f8e98a40341e3ddd9dbdf0b4acaa7fc030d8c7f1713c30",
     "accept/family-local-controls.json": "64f2e9820d7eb627db66eafdbf4e545a6cb3c7ad350de0ace40ea944adea8bbe",
     "accept/family-profile-account.json": "26bde992c85cbfe2ff8c60190ab212fe1304ce4d6cf963a43ccc8ad4861a8853",
     "accept/family-inventory-list.json": "1295c2f83a302c27c9b9735afc3878c50b0b64e9ccf6779f6dc51f641cbf31de",

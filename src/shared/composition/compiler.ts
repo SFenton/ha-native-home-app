@@ -144,7 +144,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.alarm-mode@1', 'sh.inventory-summary@1', 'sh.alarm-panel@1',
   'sh.security-door@1', ...climateCapabilities, 'sh.todo-counts@1',
   'sh.settings-link@1', 'sh.settings-controls@1', 'sh.room-navigation@1', 'sh.room-card@1',
-  'sh.room-chip@1', 'sh.room-section@1', 'sh.room-visibility@1',
+  'sh.room-chip@1', 'sh.room-power-icon@1', 'sh.room-section@1', 'sh.room-visibility@1',
   ...bedroomCapabilities, 'sh.sprinkler-state@1', ...vacuumCapabilities,
   'sh.inventory-list@1', 'sh.household-away-status@1', 'sh.profile-account@1',
   'sh.bootstrap-policy@1', 'sh.bootstrap-message@1', 'sh.bootstrap-notifications@1',
@@ -952,6 +952,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (value.type === 'call-service') { useCall(value, path, false); return; }
     if (value.type === 'domain') {
       require('power-toggle'); require('bindings');
+      if ('icon' in value && value.icon !== undefined) require('room-power-icon');
       powerRefs.push({ id: value.sourceId, path: `${path}/sourceId`, code: 'invalid_combination', bedSideDisc });
       if (bedSideDisc) {
         require('bedside-power-disc');
