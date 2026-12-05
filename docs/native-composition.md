@@ -649,6 +649,10 @@ Rules the corpus pins down:
   Native's retained provider still owns selection, Sleep and fault gating, optimistic feedback, and command dispatch.
   Existing `room-device-control` Choices remain readable. The mounted projection adds `sh.bound-humidifier-choice@1`
   alongside `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; it remains pending until Native ships it.
+- **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
+  body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
+  The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
+  state behavior.
   The same Humidifier source may feed a generic `row-collection` through
   `{ "projection": "humidifier-activities@1", "providerId": <humidifier source> }`. The node has no authored row
   action or refresh policy; loading, empty, unavailable, error and stale copy remain authored, as does the optional
