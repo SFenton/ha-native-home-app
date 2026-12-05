@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import type { NativeState } from '../shared/native-state';
-import { ALL_KEY, READY_KEY, TIME_ZONE_KEY, VIEWER_KEY } from './live-house';
+import { ALL_KEY, HOUSE_CONFIG_KEY, READY_KEY, TIME_ZONE_KEY, VIEWER_KEY } from './live-house';
 import { createEnvironment, type House } from './projections';
 import type { RenderContext } from './render-context';
 
@@ -46,6 +46,7 @@ export function useLiveRender(base: RenderContext): RenderContext {
       get states() { note(READY_KEY); return store.ready ? states : undefined; },
       get viewer() { note(VIEWER_KEY); return store.viewer; },
       get timeZone() { note(TIME_ZONE_KEY); return store.timeZone; },
+      get houseConfig() { note(HOUSE_CONFIG_KEY); return store.houseConfig; },
     };
     const env = { ...createEnvironment({ dataSources: live.dataSources }, house, base.overlay) };
     if (base.scope) { env.item = base.scope.item; env.index = base.scope.index; }

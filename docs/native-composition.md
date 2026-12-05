@@ -742,6 +742,8 @@ and non-wake draft sources are rejected. Omit the format for literal copy.
 
 ## Configured live adapters
 
+In Use mode, `settings-control` / `solo-return` shows a read-only house-local return time below the traveler choices only when the Away provider's configured status sensor reports `solo_trip` and supplies a valid `ends_at`. A missing role or unavailable input draws no field or gap. Edit mode keeps the node selectable. This preview uses only attributes already available to the draft; it does not request additional data or update a schedule.
+
 ### Atomic vacuums
 
 `vacuum@1` is a model source with a closed `inputs` descriptor. Targets, scripts,

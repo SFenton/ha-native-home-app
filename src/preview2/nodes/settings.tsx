@@ -2,6 +2,7 @@ import { Check, ChevronRight, CircleCheck, Circle, TriangleAlert } from 'lucide-
 import type { ReactNode } from 'react';
 import { useRender } from '../render-context';
 import type { SettingsKind } from '../../shared/composition/settings';
+import { soloReturnMinute } from '../projections';
 import { Switch, UseButton, unavailableText, useEntity, usePreviewValue, useSharedPreview, useSimulate, stateText } from './device-shared';
 import { Glyph, Pressable, type NodeOf } from './shared';
 
@@ -19,7 +20,7 @@ export function SettingsControlNode({ node }: { node: NodeOf<'settings-control'>
   const entityId = props.item.split('/')[0];
   const entity = useEntity(entityId.includes('.') ? entityId : undefined);
   const send = useSimulate();
-  const { house } = useRender();
+  const { house, overlay, sources } = useRender();
   const [local, setLocal] = usePreviewValue<boolean | undefined>(undefined);
   const [slider, setSlider] = usePreviewValue(50);
   const [draft, setDraft] = usePreviewValue('');
@@ -61,7 +62,13 @@ export function SettingsControlNode({ node }: { node: NodeOf<'settings-control'>
       const on = local ?? false;
       return row(<>{glyph}{copy()}{on ? <CircleCheck className="sh-dv-check" size={24} aria-label="Selected"/> : <Circle size={24} aria-label="Not selected" className="sh-dv-off"/>}</>);
     }
-    case 'vacation-dates': case 'solo-dates': case 'solo-return': return row(<>{copy()}<span className="sh-dv-date">Choose a date</span></>);
+    case 'vacation-dates': case 'solo-dates': return row(<>{copy()}<span className="sh-dv-date">Choose a date</span></>);
+    case 'solo-return': {
+      const end = soloReturnMinute(sources?.find(source => source.id === props.sourceId), house, overlay);
+      return row(<>{copy()}{end ? <time className="sh-dv-date" dateTime={end}>{new Intl.DateTimeFormat(undefined, {
+        dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
+      }).format(new Date(`${end}:00Z`))}</time> : <span className="sh-dv-date">Choose a date</span>}</>);
+    }
     case 'vacation-confirm': case 'solo-confirm': case 'feedback-submit': case 'location-action': return button('prominent');
     case 'reset-background-blur': return row(<UseButton className="sh-dv-button sh-dv-accent" onPress={() => setSlider(50)} disabled={slider === 50}>{node.title}</UseButton>, { className: 'sh-dv-center' });
     case 'feedback-stop': return button('danger', false);
