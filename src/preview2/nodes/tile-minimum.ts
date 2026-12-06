@@ -20,16 +20,22 @@ export function discTileWidths(title: string, discs: number): TileWidths {
 
 /** The widest state line a light tile shows, by points at the tile's 13 point state text ("Didn't Respond", `UKBrightnessTileView.stateCandidates`). */
 const WIDEST_LIGHT_STATE = 96;
-/**
- * `UKGlassTileView.gridMinimumWidth` and `floorWidth` for a light tile: the glyph column, the title or the widest state, the power disc,
- * and the chevron when the tile opens details (`UKBrightnessTileView` with `onOpen`).
- */
-export function lightTileWidths(title: string, chevron: boolean): TileWidths {
+function lightWidths(title: string, glyph: number, chevron: boolean): TileWidths {
   const strip = tileStrip(1), end = chevron ? TILE_CHEVRON : 0;
   return {
-    minimum: tileMinimumWidth(Math.max(titleWidth(title), WIDEST_LIGHT_STATE), TILE_GLYPH_COLUMN, end, strip),
-    floor: tileMinimumWidth(TILE_TEXT_FLOOR, TILE_GLYPH_COLUMN, end, strip),
+    minimum: tileMinimumWidth(Math.max(titleWidth(title), WIDEST_LIGHT_STATE), glyph, end, strip),
+    floor: tileMinimumWidth(TILE_TEXT_FLOOR, glyph, end, strip),
   };
+}
+
+/** `UKBrightnessTileView` on the Custom Lights and navigation faces: the leading glyph remains part of the tile. */
+export function lightTileWidths(title: string, chevron: boolean): TileWidths {
+  return lightWidths(title, TILE_GLYPH_COLUMN, chevron);
+}
+
+/** `UKLightGroupTileView`: the trailing power disc carries the glyph, so the group face has no leading glyph column. */
+export function groupLightTileWidths(title: string): TileWidths {
+  return lightWidths(title, 0, false);
 }
 
 /**
@@ -40,11 +46,11 @@ export function lightTileWidths(title: string, chevron: boolean): TileWidths {
 export function nodeMinimumWidth(node: CompositionNode): number {
   // A state tile with buttons reports the width its buttons need (`sh.tile-parts@1`); the grid then widens it when its automatic width is unset.
   if (node.type === 'state-tile') {
-    if (node.binding.projection === 'light-level@1') return lightTileWidths(node.title, false).minimum;
+    if (node.binding.projection === 'light-level@1') return groupLightTileWidths(node.title).minimum;
     if (node.props.overviewFace?.powerSourceId) return discTileWidths(node.title, 1).minimum;
     return node.props.discs?.length ? discTileWidths(node.title, node.props.discs.length).minimum : 0;
   }
-  if (node.type === 'light-group-tile') return lightTileWidths(node.title, false).minimum;
+  if (node.type === 'light-group-tile') return groupLightTileWidths(node.title).minimum;
   if (node.type === 'room-overview-tile' && node.props.powerSourceId) return discTileWidths(node.title, 1).minimum;
   if (node.type === 'custom-light-control') return node.props.kind === 'brightness' ? lightTileWidths(node.title, Boolean(node.props.action)).minimum : 0;
   if (node.type !== 'vacuum-control' || node.props.primitive.kind !== 'card') return 0;

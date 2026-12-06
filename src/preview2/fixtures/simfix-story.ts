@@ -27,6 +27,7 @@ const robot = (id: string, title: string, span?: number) => ({
 });
 const primitive = (id: string, title: string, body: Record<string, unknown>) => ({ id, title, type: 'vacuum-control', layout: { span: 1 }, props: { sourceId: 'demo-vacuum', primitive: body } });
 const map = (id: string, overlay: 'rooms' | 'autoClean') => primitive(id, 'Map', { kind: 'map', overlay, height: 260, runtimeHeight: 320, label: 'Main Floor map', loadingText: 'Loading map', unavailableText: 'Map unavailable', locate: true });
+const autoCleanRoom = (id: string, title: string, entityId: string) => primitive(id, title, { kind: 'choice', selection: 'autoClean', entityId });
 const entitySource = (id: string, entityId: string) => ({ id, kind: 'ha-entity', entityId: { type: 'literal', value: entityId } });
 const card = (id: string, title: string, sourceId: string, kind: string, icon: string, props: Record<string, unknown> = {}) => ({
   id, title, type: 'room-card', layout: { span: 1 }, icon: symbol(icon), binding: { sourceId, projection: 'room-state@1' },
@@ -69,7 +70,9 @@ export function simfixStory(): { document: CompositionDocument; house: House } {
     basePage('page-sim-sheet', 'Vacuum sheet', [{ id: 'sim-tabs', title: 'Vacuum sheet', type: 'local-tabs', layout: { span: 1 }, props: { stateId: 'sim-tab', transition: 'canonical-swap@1' }, tabs: [
       { id: 'controls', label: 'Controls', children: [map('sim-map-rooms', 'rooms'), primitive('sim-status', 'Status', { kind: 'status', metric: 'status' })] },
       { id: 'rooms', label: 'Rooms', children: [primitive('sim-notices', 'Notices', { kind: 'notices' })] },
-      { id: 'to-clean', label: 'To Clean', children: [map('sim-map-auto', 'autoClean')] },
+      { id: 'to-clean', label: 'To Clean', children: [
+        map('sim-map-auto', 'autoClean'), autoCleanRoom('sim-auto-kitchen', 'Kitchen', 'switch.demo_skip_kitchen'), autoCleanRoom('sim-auto-media', 'Media Room', 'switch.demo_skip_media'),
+      ] },
     ] }]),
     basePage('page-sim-rooms', 'Rooms', [
       grid('sim-cards', 'Room cards', 2, [

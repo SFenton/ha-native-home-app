@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fidtilesStory } from '../src/preview2/fixtures/fidtiles-story';
 import { createEnvironment, emptyOverlay, houseFrom, projectSource } from '../src/preview2/projections';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
-import { lightTileWidths, nodeMinimumWidth } from '../src/preview2/nodes/tile-minimum';
+import { groupLightTileWidths, lightTileWidths, nodeMinimumWidth } from '../src/preview2/nodes/tile-minimum';
 import { isDimmable, lightPercent } from '../src/preview2/nodes/light-tile';
 import { roomCardLine } from '../src/preview2/nodes/tiles';
 import { familyLook } from '../src/preview2/room-face';
@@ -12,7 +12,7 @@ import { tileMinimumWidth, tileStrip, TILE_CHEVRON, TILE_GLYPH_COLUMN } from '..
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 import type { NativeState } from '../src/shared/native-state';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const story = fidtilesStory();
 const literalOf = (entityId: unknown) => (entityId as { value?: string })?.value;
@@ -101,6 +101,26 @@ describe('the overview tile is lit by its family (item 1)', () => {
     expect(line(container, 'fid-lights-living')).toBe('Unavailable');
     expect(tileOf(container, 'fid-lights-living').className).not.toContain('sh-lit');
   });
+  it('shows and separately speaks a climate member count without changing passive or action semantics', () => {
+    const missing = houseFrom({ states: [...story.house.states!.values()].filter(state => !['sensor.demo_fid_temp_a', 'sensor.demo_fid_temp_b'].includes(state.entityId)) });
+    const document = structuredClone(story.document);
+    const node = nodes([...document.pages, ...document.modals]).find(node => node.id === 'fid-ov-sensors');
+    if (node?.type !== 'room-overview-tile') throw new Error('Expected the climate overview tile');
+    delete node.action;
+    node.props.words = { unavailable: 'Offline' };
+    const passive = mount({ kind: 'page', id: 'page-fid-overview' }, { document, house: missing });
+    expect(line(passive.container, 'fid-ov-sensors')).toBe('2 sensors');
+    expect(frame(passive.container, 'fid-ov-sensors').querySelector('[data-testid="overview-missing-spoken"]')?.textContent).toBe(', 2 Offline');
+    expect(tileOf(passive.container, 'fid-ov-sensors').tagName).toBe('DIV');
+    cleanup();
+    const onSurfaceChange = vi.fn();
+    const actionable = mount({ kind: 'page', id: 'page-fid-overview' }, { house: missing, onSurfaceChange });
+    expect(frame(actionable.container, 'fid-ov-sensors').querySelector('[data-testid="overview-missing-spoken"]')?.textContent).toBe(', 2 sensors unavailable');
+    const button = tileOf(actionable.container, 'fid-ov-sensors');
+    expect(button.tagName).toBe('BUTTON');
+    fireEvent.click(button);
+    expect(onSurfaceChange).toHaveBeenCalledWith({ kind: 'page', id: 'page-fid-room' });
+  });
 });
 
 describe('the family look (TileFaceStyle.resolve)', () => {
@@ -171,6 +191,7 @@ describe('the light group tile draws the app\'s tile (items 2 and 3)', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-room' });
     const dim = frame(container, 'fid-room-dim');
     expect(dim.querySelector('.sh-dv-lighttile-band')).not.toBeNull();
+    expect(dim.querySelector('.sh-dv-lighttile-glyph')).toBeNull();
     expect(dim.querySelector('.sh-row-copy span')!.textContent).toBe('50%');
     expect(dim.querySelectorAll('.sh-dv-disc')).toHaveLength(1);
     expect(dim.querySelector<HTMLElement>('.sh-dv-lighttile')!.style.getPropertyValue('--level')).toBe('50%');
@@ -179,6 +200,7 @@ describe('the light group tile draws the app\'s tile (items 2 and 3)', () => {
     expect(line(container, 'fid-room-plain')).toBe('On');
     expect(tileOf(container, 'fid-room-plain').className).toContain('sh-lit-warm');
     expect(frame(container, 'fid-room-plain').querySelectorAll('.sh-tile-disc')).toHaveLength(1);
+    expect(frame(container, 'fid-room-plain').querySelector('.sh-tile-glyph')).toBeNull();
     expect(line(container, 'fid-room-dead')).toBe('Unavailable');
     expect(frame(container, 'fid-room-dead').querySelector('.sh-tile-disc')!.hasAttribute('disabled')).toBe(true);
   });
@@ -189,11 +211,21 @@ describe('the light group tile draws the app\'s tile (items 2 and 3)', () => {
     expect(calls.join(' ')).toMatch(/turn off/i);
     expect(calls.join(' ')).not.toMatch(/toggle/i);
   });
+  it('keeps one disabled power target for unavailable light groups, and makes no call during render or for a disabled press', () => {
+    const calls: string[] = [];
+    const { container } = mount({ kind: 'page', id: 'page-fid-room' }, { onSimulatedCall: summary => calls.push(summary) });
+    const dead = frame(container, 'fid-room-dead');
+    const power = dead.querySelector<HTMLButtonElement>('.sh-tile-disc')!;
+    expect(dead.querySelectorAll('button')).toHaveLength(1);
+    expect(power.disabled).toBe(true);
+    power.click();
+    expect(calls).toEqual([]);
+  });
 });
 
 describe('the grid is asked for the width a light tile needs (item 3)', () => {
   const strip = tileStrip(1);
-  it('adds the glyph column, the name, the disc and, when it opens details, the chevron', () => {
+  it('keeps the glyph column for Custom Lights, with the chevron when it opens details', () => {
     const title = 'Bedroom Reading Light';
     expect(lightTileWidths(title, true).minimum).toBe(tileMinimumWidth(Math.ceil(title.length * 9.2), TILE_GLYPH_COLUMN, TILE_CHEVRON, strip));
     expect(lightTileWidths(title, false).minimum).toBe(tileMinimumWidth(Math.ceil(title.length * 9.2), TILE_GLYPH_COLUMN, 0, strip));
@@ -201,10 +233,17 @@ describe('the grid is asked for the width a light tile needs (item 3)', () => {
     // A short name still gets the room for the widest state ("Didn't Respond").
     expect(lightTileWidths('Lamp', false).minimum).toBe(tileMinimumWidth(96, TILE_GLYPH_COLUMN, 0, strip));
   });
-  it('answers for a brightness tile and a light group tile, and for no other custom light control', () => {
+  it('answers with glyph-free widths for both group wire forms, while Custom Lights keeps its old width', () => {
     expect(nodeMinimumWidth(nodeById('fid-cl-bed'))).toBe(lightTileWidths('Bedroom Reading Light', true).minimum);
     expect(nodeMinimumWidth(nodeById('fid-cl-dead'))).toBe(lightTileWidths('Hall Sconce', false).minimum);
-    expect(nodeMinimumWidth(nodeById('fid-room-dim'))).toBe(lightTileWidths('Living Room Lights', false).minimum);
+    expect(groupLightTileWidths('Lamp').minimum).toBe(172);
+    expect(lightTileWidths('Lamp', false).minimum).toBe(214);
+    expect(nodeMinimumWidth(nodeById('fid-room-dim'))).toBe(groupLightTileWidths('Living Room Lights').minimum);
+    const projected = {
+      ...nodeById('fid-room-plain'), id: 'projected-light', type: 'state-tile',
+      binding: { sourceId: 'fid-light-plain', projection: 'light-level@1' }, props: {},
+    } as CompositionNode;
+    expect(nodeMinimumWidth(projected)).toBe(groupLightTileWidths('Porch Light').minimum);
     const manual = { ...nodeById('fid-cl-bed'), props: { sourceId: 'fid-custom-lights', kind: 'manual' } } as CompositionNode;
     expect(nodeMinimumWidth(manual)).toBe(0);
     expect(nodeMinimumWidth(nodeById('fid-lights-living'))).toBe(0);
@@ -213,6 +252,20 @@ describe('the grid is asked for the width a light tile needs (item 3)', () => {
     // The 354 point iPhone page holds two 171 point tracks: 286 points does not fit one, so the tile takes both.
     expect(lightTileWidths('Living Room Lamp', true).minimum).toBeGreaterThan(171);
     expect(lightTileWidths('Office Lamp', true).minimum).toBeGreaterThan(171);
+  });
+  it('puts one automatic legacy and one projected short group on two 176 point tracks in 364 points with a 12 point gap', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(364);
+    const calls: string[] = [];
+    const { container } = mount({ kind: 'page', id: 'page-fid-pair' }, { onSimulatedCall: summary => calls.push(summary) });
+    const grid = container.querySelector<HTMLElement>('[data-sel="node:fid-pair-grid"] .sh-grid')!;
+    expect(grid.getAttribute('data-columns')).toBe('2');
+    expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+    for (const id of ['fid-pair-legacy', 'fid-pair-projected']) {
+      const tile = frame(container, id);
+      expect(tile.style.gridColumn).toBe('span 1');
+      expect(tile.querySelectorAll('.sh-dv-disc, .sh-tile-disc')).toHaveLength(1);
+    }
+    expect(calls).toEqual([]);
   });
 });
 

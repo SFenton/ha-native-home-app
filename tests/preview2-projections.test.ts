@@ -91,6 +91,44 @@ describe('home-status', () => {
     expect(project('hc-status-climate', house(entity('input_text.demo_entity_127', '68-72'))).fields.stateText).toBe('68-72');
     expect(project('hc-air-0', house(entity('sensor.demo_entity_206', '42'), entity('sensor.demo_entity_210', '9.1', { unit: 'µg/m³' }))).fields.stateText).toBe('42 • 9.1 µg/m³');
   });
+  it.each(['room', 'detail'] as const)('falls back through climate %s helper, unitless sensors and the configured member count', format => {
+    const base = structuredClone(source('hc-status-climate'));
+    if (base.kind !== 'model' || base.model !== 'home-status@1') throw new Error('Expected the climate source');
+    const low = 'sensor.demo_low', high = 'sensor.demo_high', vent = 'cover.demo_vent', helper = 'input_text.demo_range';
+    const configured = {
+      ...base,
+      inputs: { ...base.inputs, format, entityIds: [low, high, vent].map(value => ({ type: 'literal' as const, value })),
+        rangeEntityId: { type: 'literal' as const, value: helper } },
+    };
+    const run = (states: NativeState[], h = house(...states)) => projectSource(configured, h, emptyOverlay, literalOf);
+    const readings = [entity(low, '69.87'), entity(high, '74.56'), entity(vent, '100')];
+    expect(run([entity(helper, '65.18°F - 70.94°F'), ...readings]).fields).toMatchObject({
+      stateText: '65.1°F - 70.9°F', state: 'idle', phase: 'ready',
+    });
+    expect(run([entity(helper, 'unknown'), ...readings]).fields).toMatchObject({
+      stateText: '69.8 - 74.5', state: 'idle', phase: 'ready',
+    });
+    expect(run([entity(helper, 'unknown'), entity(low, '69.87'), entity(high, 'unavailable'), entity(vent, '100')]).fields.stateText).toBe('69.8');
+    expect(run([entity(helper, 'unknown')]).fields).toMatchObject({
+      stateText: '3 sensors', state: 'idle', phase: 'ready', total: 3, unavailableCount: 3,
+    });
+  });
+  it('keeps climate loading, empty, item and summary unavailable behaviour', () => {
+    const base = structuredClone(source('hc-status-climate'));
+    if (base.kind !== 'model' || base.model !== 'home-status@1') throw new Error('Expected the climate source');
+    const sensor = 'sensor.demo_only';
+    const configured = (format: 'room' | 'item' | 'summary', ids: string[] = [sensor]) => ({
+      ...base, labels: { ...base.labels, unavailable: 'Offline' },
+      inputs: { ...base.inputs, format, entityIds: ids.map(value => ({ type: 'literal' as const, value })), rangeEntityId: undefined },
+    });
+    expect(projectSource(configured('room'), {}, emptyOverlay, literalOf)).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading' } });
+    expect(projectSource(configured('room', []), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'ready', fields: { state: 'empty', stateText: 'No configured sensors' } });
+    for (const format of ['item', 'summary'] as const) {
+      expect(projectSource(configured(format), house(), emptyOverlay, literalOf)).toMatchObject({
+        phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Offline' },
+      });
+    }
+  });
 });
 
 describe('home-light', () => {

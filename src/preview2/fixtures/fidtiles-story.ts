@@ -5,9 +5,9 @@ import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
 
 /**
- * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and five pages
+ * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and six pages
  * added to the device-controls fixture for the Lights overview, the other overviews (occupancy, contacts, air quality, climate), a room page,
- * the Custom Lights page and the Quick Links. Synthetic `demo_fid` ids only. Open it at `/?preview2=1&fixture=fidtiles&surface=page:page-fid-lights`.
+ * a compact light pair, the Custom Lights page and the Quick Links. Synthetic `demo_fid` ids only. Open it at `/?preview2=1&fixture=fidtiles&surface=page:page-fid-lights`.
  */
 
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
@@ -50,6 +50,9 @@ const roomCard = (id: string, title: string, sourceId: string, kind: string, ico
 });
 /** The light tiles leave `layout.span` unset, so the grid gives each the tracks its content needs. */
 const lightTile = (id: string, title: string, sourceId: string) => ({ id, title, type: 'light-group-tile', layout: {}, props: { sourceId } });
+const projectedLightTile = (id: string, title: string, sourceId: string) => ({
+  id, title, type: 'state-tile', layout: {}, binding: { sourceId, projection: 'light-level@1' }, props: {},
+});
 const brightness = (id: string, title: string, entityId: string, withAction: boolean) => ({
   id, title, type: 'custom-light-control', layout: {},
   props: { sourceId: 'fid-custom-lights', kind: 'brightness', entityId, ...(withAction ? { action: { type: 'present', modalId: 'modal-demo', arguments: {}, ifPresented: 'reject' } } : {}) },
@@ -100,7 +103,7 @@ export const fidtilesStates: NativeState[] = [
   { entityId: 'alarm_control_panel.demo_fid', state: 'armed_away', name: 'Alarm' },
 ];
 
-/** The device-controls document with the five story pages added, and the house they read. */
+/** The device-controls document with the story pages added, and the house they read. */
 export function fidtilesStory(): { document: CompositionDocument; house: House } {
   const document = structuredClone(deviceControls.document) as unknown as CompositionDocument & Record<string, unknown>;
   const pages = [
@@ -110,6 +113,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
       overview('fid-ov-contact', 'Contacts', 'fid-st-contact', 'door.left.hand.open', true), overview('fid-ov-contact-shown', 'Contacts shown', 'fid-st-contact', 'door.left.hand.open'),
       overview('fid-ov-air', 'Air Quality', 'fid-st-air', 'aqi.medium'), overview('fid-ov-range', 'Climate range', 'fid-st-range', 'thermometer.medium'),
       overview('fid-ov-sensors', 'Climate sensors', 'fid-st-sensors', 'thermometer.medium'),
+      { ...overview('fid-ov-missing', 'Climate with no readings', 'fid-st-missing', 'thermometer.medium'), action: undefined },
     ])]),
     basePage('page-fid-room', 'Room', [
       grid('fid-room-lights', 'Lights', [
@@ -124,6 +128,12 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
         roomCard('fid-contact-closed', 'Closed window', 'fid-contact-closed-source', 'contact', 'window.vertical.open', { showState: true }),
         roomCard('fid-light-card', 'Lamp', 'fid-lamp-source', 'light', 'lightbulb'),
         roomCard('fid-source-line', 'Vent with a line', 'fid-vent-open-source', 'vent', 'wind', { showState: false, subtitleSourceIds: ['fid-vent-open-source'], activeStates: ['open'] }),
+      ], 'tile@1', 2),
+    ]),
+    basePage('page-fid-pair', 'Light Pair', [
+      grid('fid-pair-grid', 'Light Pair', [
+        lightTile('fid-pair-legacy', 'Lamp', 'fid-light-dim'),
+        projectedLightTile('fid-pair-projected', 'Desk', 'fid-light-plain'),
       ], 'tile@1', 2),
     ]),
     basePage('page-fid-custom-lights', 'Custom Lights', [grid('fid-custom-grid', 'Custom Lights', [
@@ -149,6 +159,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
     homeStatus('fid-st-air', { projection: 'air-quality', entityIds: ['sensor.demo_fid_aqi'], secondaryEntityId: literal('sensor.demo_fid_pm25'), colorEntityId: literal('input_text.demo_fid_aqi_color') }),
     homeStatus('fid-st-range', { projection: 'climate', entityIds: ['sensor.demo_fid_temp_a'], rangeEntityId: literal('input_text.demo_fid_range') }),
     homeStatus('fid-st-sensors', { projection: 'climate', entityIds: ['sensor.demo_fid_temp_a', 'sensor.demo_fid_temp_b'] }),
+    homeStatus('fid-st-missing', { projection: 'climate', entityIds: ['sensor.demo_fid_temp_missing_a', 'sensor.demo_fid_temp_missing_b'] }),
     lightSource('fid-light-dim', 'light.demo_fid_dimmer'), lightSource('fid-light-plain', 'light.demo_fid_plain'), lightSource('fid-light-off', 'light.demo_fid_office'), lightSource('fid-light-dead', 'light.demo_fid_dead'),
     entitySource('fid-vent-open-source', 'cover.demo_fid_vent_open'), entitySource('fid-vent-closed-source', 'cover.demo_fid_vent_closed'),
     entitySource('fid-contact-card-source', 'binary_sensor.contact_demo_fid_card'), entitySource('fid-contact-closed-source', 'binary_sensor.contact_demo_fid_card_closed'),
