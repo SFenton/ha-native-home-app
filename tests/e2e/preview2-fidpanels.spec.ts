@@ -39,6 +39,29 @@ const overlap = (a: { x: number; y: number; width: number; height: number }, b: 
 /** The `::after` box of an element, as the browser computes it: `none` when nothing is drawn. */
 const afterContent = (locator: Locator) => locator.evaluate(node => getComputedStyle(node, '::after').content);
 
+for (const view of views) {
+  test(`legacy forecasts stay readable and keyboard-scrollable (${view.name})`, async ({ page }) => {
+    await open(page, view, 'dark', 'modal:modal-fid-weather', '&mode=use');
+    const hourly = page.getByRole('group', { name: 'Next 24 Hours', exact: true });
+    const daily = page.getByRole('region', { name: 'Next Seven Days', exact: true });
+    await expect(hourly.getByRole('group')).toHaveCount(24);
+    await expect(hourly.getByRole('group', { name: 'Now Sunny 12°C' })).toContainText('12°');
+    await expect(daily.getByRole('group')).toHaveCount(7);
+    await expect(daily.getByRole('group', { name: 'Mon Sunny H:18° L:11°' })).toContainText('11°');
+
+    await page.locator('[data-preview-root]').evaluate(root => (root as HTMLElement).style.setProperty('--sh-text-scale', '2'));
+    const last = hourly.getByRole('group', { name: '11 AM Sunny 35°C' });
+    expect(await last.locator('.sh-wx-forecast-primary').evaluate(node => getComputedStyle(node).fontSize)).toBe('30px');
+    expect(await daily.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await hourly.focus();
+    await expect(hourly).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => hourly.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+    await last.scrollIntoViewIfNeeded();
+    expect(overlap(await rect(hourly), await rect(last))).toBe(true);
+  });
+}
+
 for (const view of views) for (const scheme of ['light', 'dark'] as const) {
   const tag = `${scheme}-${view.name}`;
 

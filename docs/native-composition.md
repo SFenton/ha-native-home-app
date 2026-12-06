@@ -327,9 +327,11 @@ the existing source-level selection and declares no new capability. The scope
 is valid for fitted and full sheets, with or without adaptive presentation;
 other values and locations are structural errors. Sheet settings expose it as
 **Reset forecast mode on each open** with the standard pending-app notice.
-The specialized forecast panels in Studio Preview still draw static
-skeletons and do not model the native presentation's selection or adaptive
-movement.
+Legacy Hourly and Daily panels in Studio Preview read the existing forecast
+snapshot and render up to 24 hours and seven days in each panel's authored
+initial mode. Pending data shows a skeleton; a missing or empty forecast
+shows the panel's corresponding notice. Preview does not fetch forecasts or
+model the native presentation's shared mode selection or adaptive movement.
 
 Text and rules can read a `home-weather@1` source directly under the
 `sh.weather-current-reads@1` capability. Reuse the page's Weather source or add
@@ -1821,6 +1823,10 @@ labels also write `tabBar`. A container's choice field in `localState` must list
 **`layout.span` is optional.** Unset means Automatic: the grid decides. A written span, 1 included, is the author's and wins. Old documents stay valid.
 
 **Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.
+
+Preview shows the authored heading and scales tile tracks with the text size
+in legacy Room Sections too. Grill faces stay unfilled unless their reading is
+available, active and not disabled; an idle face can still open its detail.
 
 **Pictures.** `GET /api/live/picture/:entityId` serves only `image.*` and `camera.*` entities the draft names, with the server's token, no redirects, an 8 second
 timeout, a byte cap, a magic-byte type check, at most 8 in flight and `no-store`. Pictures come only from Home Assistant entities.

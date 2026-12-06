@@ -96,16 +96,26 @@ for (const view of viewports) {
     await expect(maps).toHaveCount(1);
   });
 
-  test(`H8 E12 a vent fills in its family while open, a hidden room card and section are not drawn in Use (${view.name})`, async ({ page }) => {
+  test(`H8 E12 room headings, activity fills and visibility match Native (${view.name})`, async ({ page }) => {
     await open(page, view, 'fixture=simfix&mode=use&surface=page:page-sim-rooms');
     await shot(page, 'h8-rooms', view);
     if (!checks) return;
     const fill = (id: string) => page.locator(`[data-sel="node:${id}"] .sh-tile`).evaluate(node => getComputedStyle(node).getPropertyValue('--fill').trim());
     expect(await fill('sim-vent-open')).toBe('#3B58B8');
     expect(await fill('sim-vent-closed')).toBe('');
+    const cooking = page.getByRole('region', { name: 'Cooking', exact: true });
+    const heading = cooking.getByRole('heading', { name: 'Cooking', level: 2 });
+    await expect(heading).toBeVisible();
+    const grill = cooking.getByRole('button', { name: /Grill.*Idle/ });
+    await expect(grill).toBeEnabled();
+    expect((await rect(heading)).y).toBeLessThan((await rect(grill)).y);
+    expect(await fill('sim-grill-idle')).toBe('');
+    expect(await fill('sim-grill-warming')).toBe('#A8420E');
+    expect(await fill('sim-grill-disabled')).toBe('');
     await expect(page.locator('[data-sel="node:sim-guest"]')).toBeVisible();
     await expect(page.locator('[data-sel="node:sim-party"]')).toHaveCount(0);
     await expect(page.locator('[data-sel="node:sim-section-hidden"]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Party section' })).toHaveCount(0);
   });
 
   test(`H8 the thermostat readout is centred on its ring (${view.name})`, async ({ page }) => {
