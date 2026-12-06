@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.31
+
+- Reset to Default now updates the Background Blur preview.
+- HDMI input previews show each input’s own connection and availability.
+- Studio can import room light sheets and preview an optional weather backdrop on supported native readers.
+
 ## 0.3.30
 
 - Maintenance and internal changes.
