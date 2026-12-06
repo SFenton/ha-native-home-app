@@ -1,4 +1,5 @@
 import type { NativeState } from '../shared/native-state';
+import type { Json } from '../shared/types';
 import type { Viewer } from './evaluate';
 import type { House } from './projections';
 
@@ -7,6 +8,7 @@ export const READY_KEY = '\u0000ready';
 /** The key a reader holds when it depends on the signed-in person. */
 export const VIEWER_KEY = '\u0000viewer';
 export const TIME_ZONE_KEY = '\u0000time-zone';
+export const HOUSE_CONFIG_KEY = '\u0000house-config';
 /** The key a reader holds when it looked at every entity (a scan, a size or an iteration). */
 export const ALL_KEY = '\u0000all';
 
@@ -52,25 +54,32 @@ export class LiveHouse {
   private readonly streamed = new Set<string>();
   private viewerValue?: Viewer;
   private timeZoneValue?: string;
+  private houseConfigValue?: Readonly<Record<string, Json>>;
   private isReady = false;
   private global = 0;
 
   constructor() {
     const store = this;
-    this.house = { get states() { return store.isReady ? store.states : undefined; }, get viewer() { return store.viewerValue; }, get timeZone() { return store.timeZoneValue; } };
+    this.house = {
+      get states() { return store.isReady ? store.states : undefined; },
+      get viewer() { return store.viewerValue; },
+      get timeZone() { return store.timeZoneValue; },
+      get houseConfig() { return store.houseConfigValue; },
+    };
   }
   /** Whether the first house has arrived. */
   get ready() { return this.isReady; }
   /** The signed-in person, once known. */
   get viewer() { return this.viewerValue; }
   get timeZone() { return this.timeZoneValue; }
+  get houseConfig() { return this.houseConfigValue; }
   /** A number that rises whenever the key's value changes. {@link ALL_KEY} rises on every change. */
   versionOf(key: string): number { return key === ALL_KEY ? this.global : this.versions.get(key) ?? 0; }
   /** Listens to commits; returns the way to stop. */
   subscribe(listener: LiveListener): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
 
   /** Applies snapshot states, viewer and zone. Entities the stream owns keep the stream's fields. */
-  applySnapshot(states: readonly NativeState[], viewer?: Viewer, timeZone?: string) {
+  applySnapshot(states: readonly NativeState[], viewer?: Viewer, timeZone?: string, houseConfig?: Readonly<Record<string, Json>>) {
     const changed: string[] = [];
     const seen = new Set<string>();
     for (const incoming of states) {
@@ -85,6 +94,10 @@ export class LiveHouse {
     }
     if (JSON.stringify(viewer ?? null) !== JSON.stringify(this.viewerValue ?? null)) { this.viewerValue = viewer; changed.push(VIEWER_KEY); }
     if (timeZone !== this.timeZoneValue) { this.timeZoneValue = timeZone; changed.push(TIME_ZONE_KEY); }
+    if (JSON.stringify(houseConfig ?? null) !== JSON.stringify(this.houseConfigValue ?? null)) {
+      this.houseConfigValue = houseConfig;
+      changed.push(HOUSE_CONFIG_KEY);
+    }
     if (!this.isReady) { this.isReady = true; changed.push(READY_KEY); }
     this.commit(changed);
   }

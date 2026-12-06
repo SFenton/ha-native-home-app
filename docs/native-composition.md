@@ -667,6 +667,10 @@ Rules the corpus pins down:
   built-in list or new flow removes the projection. Preview can force an ordinary list state but otherwise reports
   unavailability rather than manufacturing activity data or making an HA request. The mounted projection derives
   `sh.row-humidifier-activities@1`; that requirement is not a presentation approval.
+- **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
+  body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
+  The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
+  state behavior.
 - **Remote commands** (`media-remote-config@1`) may call any domain, service or script. Only the shape is checked
   (`src/shared/composition/service-vocabulary.ts`, mirroring the app's `ServerUIServiceVocabulary.allows`): a target must
   start with the called domain and a `script` call has no target. The per-slot service tables and the publish-time
@@ -747,6 +751,8 @@ Wake `alarm-delete` questions offer `messageFormat: "wake-alarm"` through
 and non-wake draft sources are rejected. Omit the format for literal copy.
 
 ## Configured live adapters
+
+In Use mode, `settings-control` / `solo-return` shows a read-only house-local return time below the traveler choices only when the Away provider's configured status sensor reports `solo_trip` and supplies a valid `ends_at`. A missing role or unavailable input draws no field or gap. Edit mode keeps the node selectable. This preview uses only attributes already available to the draft; it does not request additional data or update a schedule.
 
 ### Atomic vacuums
 

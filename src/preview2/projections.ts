@@ -4,6 +4,7 @@ import { initialLocalValue, type LocalValue } from '../shared/composition/shell'
 import { isWeatherSource, weatherBriefingFields, weatherSummaryFields } from '../shared/composition/model-reads';
 import type { NativeCurrentUser, NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
+import { isDateTimeText } from '../shared/composition/pipeline/dates';
 import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
 import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
@@ -25,6 +26,7 @@ export interface House {
   states?: ReadonlyMap<string, NativeState>;
   viewer?: Viewer;
   timeZone?: string;
+  houseConfig?: Readonly<Record<string, Json>>;
 }
 /** Simulated changes laid over the house. A call updates this, never a device. */
 export interface Overlay {
@@ -39,12 +41,18 @@ export type Phase = 'loading' | 'unavailable' | 'ready';
 export interface Projection { model: string; phase: Phase; fields: Readonly<Record<string, Json>> }
 
 /** Builds a house from a `/api/native-home` snapshot. */
-export function houseFrom(snapshot: { states: NativeState[]; currentUser?: NativeCurrentUser; timeZone?: string }): House {
+export function houseFrom(snapshot: {
+  states: NativeState[];
+  currentUser?: NativeCurrentUser;
+  timeZone?: string;
+  houseConfig?: { config: Record<string, Json> };
+}): House {
   const user = snapshot.currentUser;
   return {
     states: new Map(snapshot.states.map(state => [state.entityId, state])),
     viewer: user ? { userId: user.id, isAdmin: user.isAdmin, personEntityId: user.personEntityId } : undefined,
     timeZone: snapshot.timeZone,
+    houseConfig: snapshot.houseConfig?.config,
   };
 }
 
@@ -55,6 +63,23 @@ const isDead = (state: string | undefined) => !state || ['unavailable', 'unknown
 export function shownEntity(house: House, overlay: Overlay, entityId: string): NativeState | undefined {
   const base = house.states?.get(entityId), change = overlay.entities[entityId];
   return base && change ? { ...base, ...change } : base ?? (change ? { entityId, state: 'unknown', name: entityId, ...change } : undefined);
+}
+
+const jsonRecord = (value: Json | undefined): Record<string, Json> | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+
+/** The bound Away sensor's valid, already-available end time, never another sensor or a suggested date. */
+export function soloReturnMinute(source: CompositionDocument['dataSources'][number] | undefined,
+                                 house: House, overlay: Overlay): string | undefined {
+  if (source?.kind !== 'model' || source.model !== 'settings-provider@1' || source.inputs.domain !== 'away') return undefined;
+  const bedroom = jsonRecord(house.houseConfig?.bedroom);
+  const id = bedroom?.householdAwayEntityId;
+  if (typeof id !== 'string' || !id.startsWith('sensor.')) return undefined;
+  const status = shownEntity(house, overlay, id);
+  if (!status || isDead(status.state) || attributeOf(status, 'mode') !== 'solo_trip') return undefined;
+  const end = attributeOf(status, 'ends_at');
+  if (typeof end !== 'string' || !isDateTimeText(end.trim())) return undefined;
+  return end.trim().slice(0, 16).replace(' ', 'T');
 }
 const domainOf = (entityId: string) => entityId.split('.')[0];
 const titleCase = (text: string) => text.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());

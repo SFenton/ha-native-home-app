@@ -3,7 +3,7 @@ import { act, cleanup, render, renderHook, waitFor } from '@testing-library/reac
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { request } from '../src/api';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
-import { LiveHouse, VIEWER_KEY } from '../src/preview2/live-house';
+import { HOUSE_CONFIG_KEY, LiveHouse, VIEWER_KEY } from '../src/preview2/live-house';
 import { connectLiveStates, type StreamSource } from '../src/preview2/live-stream';
 import { createEnvironment, emptyOverlay, shownEntity } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
@@ -38,6 +38,15 @@ describe('LiveHouse', () => {
     live.applyStream([light('light.demo_b', 'on')]);
     expect(heard).toEqual([['light.demo_b']]);
     expect(live.versionOf('light.demo_b')).toBeGreaterThan(live.versionOf('light.demo_a'));
+  });
+
+  it('notifies readers when the configured Away sensor changes', () => {
+    const live = new LiveHouse();
+    live.applySnapshot([], undefined, undefined, { bedroom: { householdAwayEntityId: 'sensor.demo_trip' } });
+    const heard: string[] = [];
+    live.subscribe(keys => heard.push(...keys));
+    live.applySnapshot([], undefined, undefined, { bedroom: { householdAwayEntityId: 'sensor.demo_other' } });
+    expect(heard).toEqual([HOUSE_CONFIG_KEY]);
   });
 
   it('lets the stream own an entity: a stale snapshot never wins, and list and forecast fields survive a stream update', () => {

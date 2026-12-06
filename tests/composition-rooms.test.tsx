@@ -35,13 +35,14 @@ function fixture(): CompositionDocument {
           action: { type: 'dismiss-then-push', destination: { type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } } },
       ] },
   ];
-  const card: CompositionNode = {
+  const card: Extract<CompositionNode, { type: 'room-card' }> = {
     id: 'demo-card', title: 'Demo device', type: 'room-card', layout: { span: 1 }, icon,
     binding: { sourceId: 'source-state', projection: 'room-state@1' },
     props: { kind: 'power', showState: true, subtitleSourceIds: [], activeStates: ['on'], disabledStates: ['locked'],
       stateLabels: [{ state: 'on', label: 'Running' }], visibility: { sourceId: 'source-visible', states: ['on'] },
       action: { type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
-      power: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } } },
+      power: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy',
+        confirmation: { type: 'policy' }, icon: { type: 'sf-symbol', name: 'bolt.fill', rendering: 'canonical', unavailable: 'fallback' } } },
   };
   document.pages[0].components = [
     { id: 'demo-section', title: 'Devices', type: 'room-section', layout: { span: 1 },
@@ -70,11 +71,23 @@ it('compiles exact room capability closure, targets, labels, separate body/disc 
   expect(legacyManifest(capabilities)).toEqual([
     'sh.actions.navigation@1', 'sh.backdrop@1', 'sh.bindings@1', 'sh.chrome@1', 'sh.composition@1',
     'sh.grid@1', 'sh.page@1', 'sh.power-toggle@1', 'sh.room-card@1', 'sh.room-chip@1',
-    'sh.room-navigation@1', 'sh.room-section@1', 'sh.room-visibility@1', 'sh.shell@1', 'sh.symbols@1', 'sh.tiles@1',
+    'sh.room-navigation@1', 'sh.room-power-icon@1', 'sh.room-section@1', 'sh.room-visibility@1',
+    'sh.shell@1', 'sh.symbols@1', 'sh.tiles@1',
   ]);
   expect(document.dataSources[3]).toMatchObject({ model: 'room-navigation@1', ranking: 'visits-descending-configured-ties@1',
     items: [{ visitKey: 'demo-a', action: { type: 'dismiss-then-push' } }] });
+  const section = document.pages[0].components[0];
+  if (section.type !== 'room-section') throw Error('Expected room section');
+  expect(section.children[0]).toMatchObject({ props: { power: { icon: { name: 'bolt.fill' } } } });
   expect(componentLocations(document).map(item => item.node.id)).toEqual(['demo-section', 'demo-card', 'demo-chip', 'demo-navigation']);
+});
+
+it('keeps an iconless room Power action inside the original capability closure', () => {
+  const document = fixture();
+  const section = document.pages[0].components[0];
+  if (section.type !== 'room-section' || section.children[0].type !== 'room-card') throw Error('Expected room card');
+  delete section.children[0].props.power?.icon;
+  expect(compileCompositionDocument(document).capabilities).not.toContain('sh.room-power-icon@1');
 });
 
 it('converts the room navigation grid and lets a generic grid choose its collection without editing route data', () => {

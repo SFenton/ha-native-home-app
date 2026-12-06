@@ -4,6 +4,7 @@ import { EyeOff } from 'lucide-react';
 import { Link2 } from 'lucide-react';
 import type { PlainNode } from '../model';
 import { nodeIsShown } from '../evaluate';
+import { soloReturnMinute } from '../projections';
 import type { SelectionKey } from '../model';
 import { renderProbe } from '../probe';
 import { useIsCopy } from '../flow-records';
@@ -36,6 +37,9 @@ export const NodeFrame = memo(function NodeFrame({ node, linked, linkedId, order
   const visible = nodeIsShown(node, ctx.env, ctx.previous.get(node.id));
   ctx.previous.set(node.id, visible);
   if (!visible && ctx.mode === 'use') return null;
+  if (ctx.mode === 'use' && node.type === 'settings-control' && node.props.kind === 'feedback-stop') return null;
+  if (ctx.mode === 'use' && node.type === 'settings-control' && node.props.kind === 'solo-return'
+    && !soloReturnMinute(ctx.sources?.find(source => source.id === node.props.sourceId), ctx.house, ctx.overlay)) return null;
   const Draw = registry[node.type] as ((props: { node: PlainNode }) => React.JSX.Element) | undefined;
   const selectedInEdit = selected && ctx.mode === 'edit' && !copy;
   return <div className="sh-node" data-sel={copy ? undefined : key} data-copy={copy ? '' : undefined} inert={copy && ctx.mode === 'edit' ? true : undefined} data-group-item={grouped ? node.id : undefined} data-type={node.type} style={{ ...(lineStyle(placed) ?? { gridColumn: `span ${node.layout.span ?? 1}` }), ...(order !== undefined ? { order } : {}) }}

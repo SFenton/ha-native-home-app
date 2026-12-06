@@ -63,6 +63,10 @@ describe('the device-controls fixture', () => {
       const { container, unmount } = mount(typeOnPage(type), { mode });
       for (const node of nodes.filter(item => item.type === type)) {
         const el = frame(container, node.id);
+        if (mode === 'use' && node.type === 'settings-control' && ['feedback-stop', 'solo-return'].includes(node.props.kind)) {
+          expect(el).toBeNull();
+          continue;
+        }
         expect(el, `${type}/${kindOf(node)} ${node.id} in ${mode}`).not.toBeNull();
         expect(el.querySelector('.sh-placeholder'), `${node.id} is not a placeholder`).toBeNull();
         expect(el.textContent!.length + el.querySelectorAll('svg, input, button').length, `${node.id} draws something`).toBeGreaterThan(0);
@@ -137,6 +141,30 @@ describe('settings-control', () => {
     fireEvent.click(frame(container, 'set-app-icon-choice-tealMint').querySelector('button')!);
     expect(frame(container, 'set-app-icon-choice-tealMint').querySelector('[aria-label=Selected]')).not.toBeNull();
     expect(frame(container, 'set-app-icon-choice-navySky').querySelector('[aria-label=Selected]')).toBeNull();
+  });
+
+  it('only shows Solo Return for the bound Away sensor with a valid end time', () => {
+    const id = 'sensor.demo_trip', end = '2035-04-13T18:00:00-07:00';
+    const house = (mode: string, endsAt: string, sensor = id) => houseFrom({
+      houseConfig: { config: { bedroom: { householdAwayEntityId: sensor } } },
+      states: [{ entityId: id, name: 'Fictional trip', state: 'active', attributes: { mode, ends_at: endsAt } }],
+    });
+    const view = mount('page-settings', { mode: 'use', house: house('none', end) });
+    const slot = () => frame(view.container, 'set-solo-return');
+    expect(slot()).toBeNull();
+    for (const [mode, time, sensor] of [
+      ['solo_trip', '', id],
+      ['solo_trip', '2035-02-31 18:00', id],
+      ['solo_trip', end, 'sensor.demo_other'],
+    ]) {
+      view.rerender(<Preview2 {...view.props} house={house(mode, time, sensor)}/>);
+      expect(slot()).toBeNull();
+    }
+    view.rerender(<Preview2 {...view.props} house={house('solo_trip', end)}/>);
+    expect(slot().querySelector('time')?.dateTime).toBe('2035-04-13T18:00');
+    expect(slot().querySelector('input, button, [role="button"]')).toBeNull();
+    view.rerender(<Preview2 {...view.props} house={house('solo_trip', '')} mode="edit"/>);
+    expect(slot()).not.toBeNull();
   });
 });
 
