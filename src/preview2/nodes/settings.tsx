@@ -8,6 +8,7 @@ import { Glyph, Pressable, type NodeOf } from './shared';
 /** The kinds whose native row carries the document's glyph; the rest are plain rows the schema fills with a stand-in symbol. */
 const glyphKinds: readonly SettingsKind[] = ['household-toggle', 'household-recovery', 'household-read-only', 'presence-room', 'presence-choice', 'vacation-toggle', 'solo-toggle',
   'solo-traveler', 'location-account', 'location-action', 'sign-out', 'app-icon-choice', 'away-restore', 'profile-person', 'ha-web'];
+const defaultBackgroundBlur = 50;
 const appIcons: Record<string, [string, string]> = {
   navySky: ['#1B2A5C', '#5AB0FF'], tealMint: ['#0E5E63', '#7FE8C8'], plumLilac: ['#4B1F5E', '#C9A0F0'], forestGreen: ['#14461F', '#6FCB7A'],
   burgundyRose: ['#5C1428', '#F08AA6'], indigoPeriwinkle: ['#2A1F73', '#9FA8FF'], espressoAmber: ['#3A2418', '#F0A94A'], midnightGold: ['#0E1230', '#E8C35A'],
@@ -21,7 +22,7 @@ export function SettingsControlNode({ node }: { node: NodeOf<'settings-control'>
   const send = useSimulate();
   const { house } = useRender();
   const [local, setLocal] = usePreviewValue<boolean | undefined>(undefined);
-  const [slider, setSlider] = usePreviewValue(50);
+  const [slider, setSlider] = useSharedPreview(`settings:${props.sourceId}:background-blur`, defaultBackgroundBlur);
   const [draft, setDraft] = usePreviewValue('');
   const [picked, setPicked] = useSharedPreview<string | undefined>(`${props.sourceId}:${kind}`, undefined);
   const glyph = glyphKinds.includes(kind) ? <span className="sh-row-glyph"><Glyph symbol={node.icon} size={20}/></span> : null;
@@ -63,7 +64,7 @@ export function SettingsControlNode({ node }: { node: NodeOf<'settings-control'>
     }
     case 'vacation-dates': case 'solo-dates': case 'solo-return': return row(<>{copy()}<span className="sh-dv-date">Choose a date</span></>);
     case 'vacation-confirm': case 'solo-confirm': case 'feedback-submit': case 'location-action': return button('prominent');
-    case 'reset-background-blur': return row(<UseButton className="sh-dv-button sh-dv-accent" onPress={() => setSlider(50)} disabled={slider === 50}>{node.title}</UseButton>, { className: 'sh-dv-center' });
+    case 'reset-background-blur': return row(<UseButton className="sh-dv-button sh-dv-accent" onPress={() => setSlider(defaultBackgroundBlur)} disabled={slider === defaultBackgroundBlur}>{node.title}</UseButton>, { className: 'sh-dv-center' });
     case 'feedback-stop': return button('danger', false);
     case 'sign-out': return button('danger');
     case 'performance-action': return button(['reset', 'clear-images'].includes(props.item) ? 'danger' : 'accent', false);

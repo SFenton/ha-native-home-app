@@ -236,11 +236,19 @@ No Home Assistant requests/actions are added by this workspace.
 | `POST /native/api/publish` | JSON `{expectedRevision}`; revalidates draft/manifest/assets and selects immutable snapshot |
 | `GET /native/api/published` | Exact 2.0 publication envelope, private ETag revalidation and 304 support. Debug preview only; Studio authentication required |
 | `GET /native/api/ha/publication` | Home Assistant's current and history entries (`revision`, `publishedAt`, `publishedBy`, `envelopeSha256`, `capabilities`) and `storedAssets`; never an envelope |
+| `GET /native/api/ha/live-publication?epoch=...&revision=N&envelopeSha256=...` | Attachment `{epoch,revision,envelopeSha256,envelope}` from one matching current-HA observation; validates the envelope, rejects missing or stale selection, and never changes the draft or publication |
 | `POST /native/api/ha/publish` | JSON `{expectedRevision}`; freezes that draft as the local publication, then publishes it. Returns `{epoch, revision, envelopeSha256}` |
 | `POST /native/api/ha/rollback` | JSON `{revision}` from the history; Home Assistant makes it current under a new revision. Returns `{epoch, revision, envelopeSha256}` |
 | `GET /native/api/schema` | Generated closed structural JSON Schema, not a replacement for compilation |
 | `GET /native/api/export?source=draft\|published` | Saved document JSON (not publisher metadata or embedded image bytes) |
 | `GET /native/api/assets/<sha256>.<png\|jpg>` | Verified bytes, correct MIME, private immutable caching and ETag/304 |
+
+The Live download binds the selected epoch, revision and `envelopeSha256` to the
+same Home Assistant `get` observation that supplies the envelope. The outer
+revision is Home Assistant's; rollback can make an older Studio envelope live
+under a new revision. The hash is the integration's reported server identity;
+Studio does not recompute it from the download's JSON bytes. This download is
+for verifying or replaying the served layout, not for importing a Studio draft.
 
 JSON write bodies are bounded to 2 MiB plus 64 KiB of envelope space and scanned
 for duplicate decoded keys and invalid UTF-8 before JSON parsing. The document

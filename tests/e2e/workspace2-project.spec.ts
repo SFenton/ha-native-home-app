@@ -84,6 +84,31 @@ test('Publish History lists revisions with Live on the current one, asks before 
   await expect(history.locator('li').first().getByText('Live')).toBeVisible();
 });
 
+test('Publish History downloads the selected live snapshot without replacing the draft', async ({ page, request }) => {
+  const mutations = await stubHomeAssistant(page);
+  const draft = await (await request.get('/native/api/draft')).json();
+  const snapshot = { epoch: 'e2e', revision: 12, envelopeSha256: entry(12, '14').envelopeSha256,
+    envelope: { revision: 5, document: { name: 'Live example' } } };
+  await page.route(url => url.pathname.endsWith('/native/api/ha/live-publication'), route => {
+    const url = new URL(route.request().url());
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      epoch: snapshot.epoch, revision: String(snapshot.revision), envelopeSha256: snapshot.envelopeSha256,
+    });
+    expect(route.request().method()).toBe('GET');
+    return route.fulfill({ json: snapshot });
+  });
+  await openWorkspace(page);
+  await project(page, 'Publish History');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download Live Revision 12' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('studio-live-publication.json');
+  expect(JSON.parse(readFileSync(await download.path(), 'utf8'))).toEqual(snapshot);
+  expect(await (await request.get('/native/api/draft')).json()).toEqual(draft);
+  expect(mutations).toEqual([]);
+});
+
 test('a failed roll back stays on the confirm with the reason and Try Again, and nothing says it worked', async ({ page }) => {
   await stubHomeAssistant(page, { rollbackFails: 'Revision 11 is no longer in the Home Assistant history' });
   await openWorkspace(page);
