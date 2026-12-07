@@ -773,8 +773,24 @@ export const providerFormProps = object({ providerId: id, saveLabel: label, sele
 });
 const flowFormProps = object({ flow: formFlowSchema, fallback: providerFormProps.optional() });
 /** A single strict shape that keeps the two authored form variants' diagnostic pointers stable. */
-type ProviderFormProps = z.infer<typeof providerFormProps>;
-type FormProps = ProviderFormProps & { flow?: FormFlow; fallback?: ProviderFormProps };
+export type ProviderFormProps = z.infer<typeof providerFormProps>;
+export type FlowFormProps = { flow: FormFlow; fallback?: ProviderFormProps };
+// Symbol-only sentinels make the exclusive props JSON-compatible without admitting the opposite variant's values.
+declare const incompatibleFormProp: unique symbol;
+type IncompatibleFormProp = { readonly [incompatibleFormProp]: true };
+type ExclusiveFlowFormProps = FlowFormProps & {
+  providerId?: IncompatibleFormProp; saveLabel?: IncompatibleFormProp; selectionOnly?: IncompatibleFormProp;
+  fields?: IncompatibleFormProp; presentation?: IncompatibleFormProp;
+};
+export type FormProps =
+  | (ProviderFormProps & { flow?: IncompatibleFormProp; fallback?: IncompatibleFormProp })
+  | ExclusiveFlowFormProps;
+export function isFlowFormProps(props: FormProps): props is ExclusiveFlowFormProps {
+  return props.flow !== undefined;
+}
+export function providerFormPropsOf(props: FormProps): ProviderFormProps | undefined {
+  return isFlowFormProps(props) ? props.fallback : props;
+}
 /** Outer keys whose present values the outer shape validates with the same schema as `providerFormProps`. */
 const OUTER_CHECKED = new Set(['providerId', 'saveLabel', 'selectionOnly', 'presentation']);
 const formProps = object({

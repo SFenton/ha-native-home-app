@@ -6,6 +6,8 @@ import {
   formFlowCapabilities, formFlowSampleKey, lowerFormFlows, type FormFlow,
 } from '../src/shared/composition/form-flow';
 import { CompositionValidationError } from '../src/shared/composition/json';
+import type { CompositionNode, FormProps, ProviderFormProps } from '../src/shared/composition/schema';
+import type { Json } from '../src/shared/types';
 import type { FormFlowOperand } from '../src/shared/composition/expression';
 import { compositionWarnings } from '../src/shared/composition/lints';
 import { formFlowSpecFirstIssues } from '../scripts/form-flow-corpus-expectations';
@@ -24,6 +26,25 @@ const firstIssue = (document: unknown) => {
 };
 
 describe('form-flow contract', () => {
+  it('exports an exclusive form-props union that remains JSON-compatible', () => {
+    const flow: FormFlow = minimal().document.pages[2].components[0].props.flow;
+    const provider: ProviderFormProps = {
+      providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
+      fields: [{ key: 'title', label: 'Title', control: 'text' }],
+    };
+    const flowOnly: FormProps = { flow };
+    const withFallback: FormProps = { flow, fallback: provider };
+    const node: Extract<CompositionNode, { type: 'form' }> = {
+      id: 'flow-form', title: 'Flow', type: 'form', layout: { span: 1 }, props: flowOnly,
+    };
+    const json: Json = node;
+    // @ts-expect-error provider and flow properties cannot be authored together
+    const invalid: FormProps = { ...provider, flow };
+    expect(withFallback.fallback).toEqual(provider);
+    expect(json).toBe(node);
+    void invalid;
+  });
+
   it('compiles a pending flow and negotiates its own capability', () => {
     const envelope = minimal();
     expect(compile(envelope.document).capabilities).toEqual(expect.arrayContaining([

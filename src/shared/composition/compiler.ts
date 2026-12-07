@@ -12,7 +12,7 @@ import { baseTextStyles, compositionChildren, compositionDocumentSchema, type Co
   humidifierFaultInlineAlertSchema, isClimateAwayInlineAlert, isClimateMenusControlNode, isClimateToggleControlNode,
   humidifierBooleanControlNodeSchema, humidifierDialControlNodeSchema, isBedSideDialControlNode, isHumidifierBooleanControlNode,
   humidifierChoiceControlNodeSchema, isHumidifierChoiceControlNode,
-  humidifierTimerControlNodeSchema, isHumidifierTimerControlNode,
+  humidifierTimerControlNodeSchema, isHumidifierTimerControlNode, isFlowFormProps,
   isHumidifierDialControlNode, isHumidifierInfoStatusPillNode, humidifierInfoStatusPillNodeSchema, type CompositionActionSlot,
   type CompositionNode, type ComponentEntry, type ComponentRefNode,
   type CompositionRead, type CompositionValue, type LegacyBoundControlNode, type RepeatNode } from './schema';
@@ -1890,7 +1890,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           break;
         case 'form': {
           require('form');
-          if (item.props.flow !== undefined) {
+          if (isFlowFormProps(item.props)) {
             formFlowCapabilities(item.props.flow).forEach(capability => capabilities.add(capability));
             checkFormFlow(item.props.flow, `${p}/props/flow`, issues, {
               sourceIds: new Set(sources.keys()),
