@@ -771,7 +771,6 @@ export const providerFormProps = object({ providerId: id, saveLabel: label, sele
     submitOnReturn: z.literal(true).optional(),
   }).refine(value => Object.keys(value).length > 0, 'Add at least one presentation setting').optional(),
 });
-const flowFormProps = object({ flow: formFlowSchema, fallback: providerFormProps.optional() });
 /** A single strict shape that keeps the two authored form variants' diagnostic pointers stable. */
 export type ProviderFormProps = z.infer<typeof providerFormProps>;
 export type FlowFormProps = { flow: FormFlow; fallback?: ProviderFormProps };
@@ -793,62 +792,80 @@ export function providerFormPropsOf(props: FormProps): ProviderFormProps | undef
 }
 /** Outer keys whose present values the outer shape validates with the same schema as `providerFormProps`. */
 const OUTER_CHECKED = new Set(['providerId', 'saveLabel', 'selectionOnly', 'presentation']);
+/** Outer keys `providerFormProps` does not have, so the outer shape never reports them as unknown. */
+const OUTER_ONLY = new Set(['flow', 'fallback']);
+/**
+ * The outer form props' `fallback`: any value, so a provider-only form refuses it as an unknown key alone. The editor draws it as
+ * `providerFormProps` (`composition-editor.ts`), and the refinement below checks it against that schema beside a `flow`.
+ */
+export const formFallbackField = z.unknown();
+function isPlainRecord(value: unknown): value is object {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+/** Reports one `providerFormProps` issue in the composition vocabulary, at its own path below the form props `root`. */
+function replayProviderIssue(context: z.core.$RefinementCtx, issue: z.core.$ZodIssue, root: unknown): void {
+  if (issue.code === 'custom') {
+    context.addIssue({ code: 'custom', path: issue.path, message: issue.message, params: issue.params });
+  } else if (issue.code === 'unrecognized_keys') {
+    issue.keys.forEach(key => context.addIssue({
+      code: 'custom', path: [...issue.path, key], message: 'unknown_field', params: { shCode: 'unknown_field' },
+    }));
+  } else {
+    let value = root;
+    for (const part of issue.path) value = value !== null && typeof value === 'object' ? Reflect.get(value, part) : undefined;
+    const code = value === undefined ? 'missing_required'
+      : issue.code === 'too_big' || issue.code === 'too_small' ? 'limit_exceeded'
+        : issue.code === 'invalid_union' || issue.code === 'invalid_value' ? 'unknown_variant' : 'invalid_value';
+    context.addIssue({ code: 'custom', path: issue.path, message: code, params: { shCode: code } });
+  }
+}
 const formProps = object({
   providerId: id.optional(), saveLabel: label.optional(), selectionOnly: z.boolean().optional(),
   fields: z.unknown().optional(),
   presentation: providerFormProps.shape.presentation.optional(),
-  flow: formFlowSchema.optional(), fallback: providerFormProps.optional(),
+  // `fallback` is checked only beside a `flow` (below); without one it stays an unknown key, exactly as before flows existed.
+  flow: formFlowSchema.optional(), fallback: formFallbackField.optional(),
 }).superRefine((props, context) => {
-  const replay = (issue: z.core.$ZodIssue, root: unknown) => {
-    if (issue.code === 'custom') {
-      context.addIssue({ code: 'custom', path: issue.path, message: issue.message, params: issue.params });
-    } else if (issue.code === 'unrecognized_keys') {
-      issue.keys.forEach(key => context.addIssue({
-        code: 'custom', path: [...issue.path, key], message: 'unknown_field', params: { shCode: 'unknown_field' },
-      }));
-    } else {
-      let value = root;
-      for (const part of issue.path) value = value !== null && typeof value === 'object' ? Reflect.get(value, part) : undefined;
-      const code = value === undefined ? 'missing_required'
-        : issue.code === 'too_big' || issue.code === 'too_small' ? 'limit_exceeded'
-          : issue.code === 'invalid_union' || issue.code === 'invalid_value' ? 'unknown_variant' : 'invalid_value';
-      context.addIssue({ code: 'custom', path: issue.path, message: code, params: { shCode: code } });
-    }
-  };
-  if (props.flow !== undefined) {
-    const providerFields = props.providerId !== undefined || props.saveLabel !== undefined || props.selectionOnly !== undefined || props.fields !== undefined;
-    if (providerFields)
-      context.addIssue({ code: 'custom', path: ['flow'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
-    if (props.presentation !== undefined)
-      context.addIssue({ code: 'custom', path: ['presentation'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
-    if (!providerFields && props.presentation === undefined) {
-      const parsed = flowFormProps.safeParse(props);
-      if (!parsed.success) parsed.error.issues.forEach(issue => replay(issue, props));
-    }
-    return;
-  }
+  // A flow's fallback reports at its own pointers whatever else failed, as an outer `providerFormProps` field would.
+  const parsed = providerFormProps.safeParse(props.fallback);
+  if (!parsed.success) parsed.error.issues.forEach(issue =>
+    replayProviderIssue(context, { ...issue, path: ['fallback', ...issue.path] }, props));
+}, { when: payload => isPlainRecord(payload.value) && Reflect.get(payload.value, 'flow') !== undefined
+  && Reflect.get(payload.value, 'fallback') !== undefined,
+}).superRefine((props, context) => {
+  const providerFields = props.providerId !== undefined || props.saveLabel !== undefined || props.selectionOnly !== undefined || props.fields !== undefined;
+  if (providerFields)
+    context.addIssue({ code: 'custom', path: ['flow'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+  if (props.presentation !== undefined)
+    context.addIssue({ code: 'custom', path: ['presentation'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+}, {
+  // A flow document refines only a well-formed outer shape, fallback included.
+  when: payload => isPlainRecord(payload.value) && Reflect.get(payload.value, 'flow') !== undefined && payload.issues.length === 0,
+}).superRefine((props, context) => {
   const parsed = providerFormProps.safeParse(props);
   if (parsed.success) return;
   parsed.error.issues.forEach(issue => {
-    // The outer shape already reported its own failures for these present keys and for unknown keys, exactly as here.
+    // The outer shape already reported its own failures for these present keys and for keys it does not know, exactly as
+    // here; `fallback` (and `flow`) are outer keys a provider-only form must still refuse as unknown.
     const top = issue.path[0];
-    if (issue.code === 'unrecognized_keys' && issue.path.length === 0) return;
+    if (issue.code === 'unrecognized_keys' && issue.path.length === 0) {
+      issue.keys.filter(key => OUTER_ONLY.has(key)).forEach(key => context.addIssue({
+        code: 'custom', path: [key], message: 'unknown_field', params: { shCode: 'unknown_field' },
+      }));
+      return;
+    }
     if (typeof top === 'string' && OUTER_CHECKED.has(top) && Reflect.get(props, top) !== undefined) return;
     const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number'
       && Array.isArray(props.fields) ? props.fields[issue.path[1]] : undefined;
     const control = field !== null && typeof field === 'object' ? Reflect.get(field, 'control') : undefined;
     if (issue.path.at(-1) === 'control' && (control === 'barcode-scanner' || control === 'photo-capture')) {
       context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
-    } else replay(issue, props);
+    } else replayProviderIssue(context, issue, props);
   });
 }, {
   // A document without `flow` must report every provider-form diagnostic it did before flows existed, even when an outer
-  // key also failed; a flow document keeps the default (refine only a well-formed outer shape).
-  when: payload => {
-    const value = payload.value;
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-    return Reflect.get(value, 'flow') === undefined || payload.issues.length === 0;
-  },
+  // key also failed.
+  when: payload => isPlainRecord(payload.value) && Reflect.get(payload.value, 'flow') === undefined,
 }) as z.ZodType<FormProps>;
 const recordForm = object({
   ...node, type: z.literal('form'), props: formProps,

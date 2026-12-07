@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { compositionDocumentSchema, type CompositionDocument, type CompositionNode } from './shared/composition/schema';
+import { compositionDocumentSchema, formFallbackField, providerFormProps, type CompositionDocument, type CompositionNode } from './shared/composition/schema';
 import { compileCompositionDocument } from './shared/composition/compiler';
 import { canonicalCompositionJSON, CompositionValidationError, MAX_COMPOSITION_ENVELOPE_BYTES, type CompositionIssue } from './shared/composition/json';
 import { omitFoldSide } from './shared/composition/fold-sides';
@@ -74,7 +74,11 @@ function pruneUnauthored(node: unknown): void {
   }
   Object.values(record).forEach(pruneUnauthored);
 }
-const generated = z.toJSONSchema(compositionDocumentSchema, { target: 'draft-7' });
+const { $schema: _providerFormDialect, ...providerFormJSON } = z.toJSONSchema(providerFormProps, { target: 'draft-7' });
+const generated = z.toJSONSchema(compositionDocumentSchema, {
+  target: 'draft-7',
+  override: ({ zodSchema, jsonSchema }) => { if (zodSchema === formFallbackField) Object.assign(jsonSchema, structuredClone(providerFormJSON)); },
+});
 pruneUnauthored(generated);
 export const compositionEditorSchema = schemaField.parse(generated);
 /** The generated definition of a composition node (the recursive union every container's children share). */

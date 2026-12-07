@@ -1050,6 +1050,35 @@ layout is embedded in Studio or the publication.
 | Operations | 0–16 calls to `domain.service`, `fire` or `response`, with a required 1–60 second timeout, blocking or background mode, data, optional target, assigns, `then`, status, reuse, idempotency key and failure copy |
 | Submit and exit | One blocking submit operation, optional ensure/requires/refresh rules, confirm or dismiss completion, and cancel/confirm behavior while busy and with draft changes |
 
+The grammar, key by key (`src/shared/composition/form-flow.ts`). Every object is
+strict; `?` marks an optional key; "operand" and "predicate" are flow-scoped
+expressions.
+
+| Object | Keys |
+|---|---|
+| `props` (flow variant) | `flow`, `fallback?` (a provider form; Studio-only) |
+| `flow` | `title?` (text ≤ 80), `subtitle?` operand, `draft` (1–32), `steps` (1–8), `operations?` (≤ 16), `submit`, `exit?`, `unavailableText?` (text ≤ 200) |
+| draft key | `key`, `kind` (`text`, `number`, `boolean`, `date`, `choice`), `initial?` operand, `maxLength?` (1–2000, text only), `bounds?` `{min, max, step?}` (number only, `min ≤ max`), `options?` (1–24 `{value, label}`, required for and only for choice) |
+| step | `id`, `title?`, `instructions?` (≤ 3 operands), `groups` (1–8), `primary` step action, `secondary?` step action, `onEnter?` (≤ 4 actions) |
+| step action | `label` operand, `do` (1–6 actions, ending in exactly one `next`, `goto` or `submit`), `enabledWhen?` |
+| group | `id`, `title?`, `footer?`, `visibleWhen?`, `fields` (1–12) |
+| field | `id?` (required without `key`), `key?` (required for input controls), `label`, `control`, `placeholder?`, `required?`, `visibleWhen?`, `enabledWhen?`, `value?` (note), `presets?` (1–8 `{label, add: {days 0–3650} or {months 1–120}}`, date presets), `also?` (≤ 2 actions, date presets), `do?` (1–6 actions, button), `role?` (`default`, `destructive`; button), `scanner?`, `capture?` |
+| `scanner` | `symbologies` (1–8 of `ean-13`, `ean-8`, `upc-e`, `upc-a`, `code-128`, `code-39`, `qr`, `data-matrix`), `cooldownMs` (250–5000), `armedWhen?`, `onValue` (≤ 6 actions); required on and only on a barcode scanner |
+| `capture` | `maxSide` (640–2048), `quality` (0.3–0.95), `shutterLabel` (text ≤ 40), `onCapture` (1–6 actions, running an operation that reads `input`); photo capture binds no key |
+| action | `{set, key, value}`, `{run, operation}`, `{cancel, operation}`, `{next}`, `{goto, step}`, `{back}`, `{submit}`; a set value is `{clear}`, `{operand, value}` or `{today, add?}` with `days` ±3650 or `months` ±120 |
+| operation | `id`, `kind` (`response`, `fire`), `service` (`domain.service`), `target?`, `data` (≤ 32 entries: `{key, value, when?}` or `{pick, from: {operation, path}}`), `timeoutSeconds` (1–60), `mode` (`blocking`, `background`), `busyText?`, `when?`, `reuse?` (`same-input`), `idempotencyKey?`, `failWhen?`, `failureText`, `blocksSubmit?`, `assign?` (response only; ≤ 16 `{key, value, policy: always or untouched, when?}`), `then?` (≤ 4 ids), `status?` (1–4 `{when?, text, severity}`), `exitWhileBusy?` (`cancel`, `confirm`) |
+| `submit` | `operation` (a blocking operation), `ensure?` (≤ 4 ids), `requires?` with `requiresText`, `done` `{mode: confirm or dismiss, title, message?}`, `refresh?` (≤ 8 `{providerId}` collections or `{sourceId}` Data Flows) |
+| `exit` | `whileBusy` (`cancel`, `confirm`), `confirm?` `{title, message, confirmLabel}` (required whenever `whileBusy` or an operation's `exitWhileBusy` is `confirm`), `withChanges?` (`discard`, `confirm`) |
+
+| Flow-scoped form | Shape | Value |
+|---|---|---|
+| Draft read | `{"type":"read","from":{"type":"draft","key":"name"},…}` | The draft value; a date or choice reads as text, a cleared key is unavailable |
+| Result read | `{"type":"read","from":{"type":"result","operation":"resolve","path":["product","name"]},…}` | The operation's last successful response at `path`; unavailable while idle, running, failed or skipped |
+| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by `capture.onCapture`: a JPEG data URL |
+| Step | `{"type":"step","part":"number"\|"count"\|"id"}` | The 1-based current step, the step count or the step id |
+| Touched predicate | `{"type":"touched","key":"location"}` | The user edited the key since open or its last `set clear` |
+| Operation predicate | `{"type":"operation","id":"prepare","is":["running","failed"]}` | The operation is in one of `idle`, `running`, `succeeded`, `failed`, `skipped` |
+
 Flow-scoped expressions extend the ordinary tagged operand language. A `read`
 may use `from: {type: "draft", key}`, `result` with an operation and path, or
 `input`; `step` supplies the current step number, count or id. Predicates add
@@ -1079,7 +1108,8 @@ form. `fallback` is Studio-only: lowering removes both `flow` and `fallback` and
 publishes the provider props, while a flow without fallback is refused with
 “Add a fallback form, or wait until the app supports form flows.” A target that
 lists `sh.form-flow@1` keeps the flow and strips `fallback`. A raw publication
-that still carries `fallback` is rejected at `.../props/fallback`; promotion is
+that still carries `fallback` is rejected at `.../props/fallback`, and a provider
+form without `flow` refuses `fallback` as an unknown field; promotion is
 the pending-capability edit, not a draft rewrite. `form-flow-capability-missing`
 is a manifest-mismatch reject, not a pending-capability case, so it carries no
 `pending: true` or `studioIssue` metadata.

@@ -683,6 +683,198 @@
      "pointer": "/document/pages/2/components/1/props/selectionOnly"
     }
    ]
+  },
+  {
+   "name": "provider-only fallback valid",
+   "props": {
+    "providerId": "entry-provider",
+    "saveLabel": "Save",
+    "selectionOnly": false,
+    "fields": [
+     {
+      "key": "title",
+      "label": "Title",
+      "control": "text"
+     }
+    ],
+    "fallback": {
+     "providerId": "entry-provider",
+     "saveLabel": "Save",
+     "selectionOnly": false,
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "control": "text"
+      }
+     ]
+    }
+   },
+   "issues": [
+    {
+     "code": "unknown_field",
+     "pointer": "/document/pages/2/components/1/props/fallback"
+    }
+   ]
+  },
+  {
+   "name": "provider-only fallback null",
+   "props": {
+    "providerId": "entry-provider",
+    "saveLabel": "Save",
+    "selectionOnly": false,
+    "fields": [
+     {
+      "key": "title",
+      "label": "Title",
+      "control": "text"
+     }
+    ],
+    "fallback": null
+   },
+   "issues": [
+    {
+     "code": "unknown_field",
+     "pointer": "/document/pages/2/components/1/props/fallback"
+    }
+   ]
+  },
+  {
+   "name": "provider-only fallback + extra",
+   "props": {
+    "providerId": "entry-provider",
+    "saveLabel": "Save",
+    "selectionOnly": false,
+    "fields": [
+     {
+      "key": "title",
+      "label": "Title",
+      "control": "text"
+     }
+    ],
+    "fallback": {
+     "providerId": "entry-provider",
+     "saveLabel": "Save",
+     "selectionOnly": false,
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "control": "text"
+      }
+     ]
+    },
+    "extra": 1
+   },
+   "issues": [
+    {
+     "code": "unknown_field",
+     "pointer": "/document/pages/2/components/1/props/extra"
+    },
+    {
+     "code": "unknown_field",
+     "pointer": "/document/pages/2/components/1/props/fallback"
+    }
+   ]
+  },
+  {
+   "name": "provider-only fallback + bad providerId",
+   "props": {
+    "providerId": null,
+    "saveLabel": "Save",
+    "selectionOnly": false,
+    "fields": [
+     {
+      "key": "title",
+      "label": "Title",
+      "control": "text"
+     }
+    ],
+    "fallback": {
+     "providerId": "entry-provider",
+     "saveLabel": "Save",
+     "selectionOnly": false,
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "control": "text"
+      }
+     ]
+    }
+   },
+   "issues": [
+    {
+     "code": "unknown_field",
+     "pointer": "/document/pages/2/components/1/props/fallback"
+    },
+    {
+     "code": "invalid_value",
+     "pointer": "/document/pages/2/components/1/props/providerId"
+    }
+   ]
+  },
+  {
+   "name": "provider-only fallback + bad label",
+   "props": {
+    "providerId": "entry-provider",
+    "saveLabel": "Save",
+    "selectionOnly": false,
+    "fields": [
+     {
+      "key": "title",
+      "label": null,
+      "control": "text"
+     }
+    ],
+    "fallback": {}
+   },
+   "issues": [
+    {
+     "code": "unknown_field",
+     "pointer": "/document/pages/2/components/1/props/fallback"
+    },
+    {
+     "code": "invalid_value",
+     "pointer": "/document/pages/2/components/1/props/fields/0/label"
+    }
+   ]
+  },
+  {
+   "name": "provider-only fallback + missing saveLabel",
+   "props": {
+    "providerId": "p",
+    "selectionOnly": false,
+    "fields": [
+     {
+      "key": "title",
+      "label": "Title",
+      "control": "text"
+     }
+    ],
+    "fallback": {
+     "providerId": "entry-provider",
+     "saveLabel": "Save",
+     "selectionOnly": false,
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "control": "text"
+      }
+     ]
+    }
+   },
+   "issues": [
+    {
+     "code": "unknown_field",
+     "pointer": "/document/pages/2/components/1/props/fallback"
+    },
+    {
+     "code": "missing_required",
+     "pointer": "/document/pages/2/components/1/props/saveLabel"
+    }
+   ]
   }
  ]
 }

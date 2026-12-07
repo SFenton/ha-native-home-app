@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app';
+import { decodeCompositionPublication, validateCompositionPublication } from '../server/composition';
 import { HaPublicationClient } from '../server/ha-publication';
 import { StudioStore } from '../server/store';
 import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
@@ -15,6 +16,7 @@ import { authoredNavigationGrid } from '../src/shared/composition/navigation-gri
 import { compileCompositionDocument, INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { servedDocument, shippedCompositionCapabilities, unloweredWords } from '../src/shared/composition/publish-target';
+import { CompositionValidationError } from '../src/shared/composition/json';
 import type { CompositionDraft } from '../src/shared/composition/workspace';
 import { corpusCaseFile } from './corpusCase';
 import { fakeHomeAssistant } from './fake-ha-publication';
@@ -157,6 +159,24 @@ describe('form-flow lowering', () => {
     const served = servedDocument(document, [...shippedCompositionCapabilities, FORM_FLOW_CAPABILITY]);
     expect(served.document.pages[2].components[0].props.flow).toEqual(document.pages[2].components[0].props.flow);
     expect(served.document.pages[2].components[0].props).not.toHaveProperty('fallback');
+  });
+
+  it('refuses a fallback on a provider-only form when compiling, decoding and publishing', () => {
+    const envelope = JSON.parse(readFileSync('contract/corpus/accept/collection-pull-to-refresh-false.json', 'utf8'));
+    const props = envelope.document.pages[2].components[1].props;
+    envelope.document.pages[2].components[1].props = { ...props, fallback: structuredClone(props) };
+    const refused = [{ code: 'unknown_field', pointer: '/document/pages/2/components/1/props/fallback' }];
+    const issues = (attempt: () => unknown) => {
+      try { attempt(); return []; } catch (error) {
+        if (!(error instanceof CompositionValidationError)) throw error;
+        return error.issues;
+      }
+    };
+    expect(issues(() => compileCompositionDocument(envelope.document))).toEqual(refused);
+    expect(issues(() => decodeCompositionPublication(new TextEncoder().encode(JSON.stringify(envelope))))).toEqual(refused);
+    const prepared = new HaPublicationClient({}).prepare(envelope.document, envelope.capabilities);
+    expect((prepared.document.pages[2].components[1] as J).props).toHaveProperty('fallback');
+    expect(issues(() => validateCompositionPublication({ ...envelope, ...prepared }))).toEqual(refused);
   });
 });
 
