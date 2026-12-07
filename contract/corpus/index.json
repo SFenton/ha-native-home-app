@@ -16550,7 +16550,7 @@
       "note": "Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
+        "pointer": "/capabilities/8",
         "capability": "sh.form-flow@1"
       },
       "pending": true

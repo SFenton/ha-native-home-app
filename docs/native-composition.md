@@ -1080,7 +1080,9 @@ publishes the provider props, while a flow without fallback is refused with
 “Add a fallback form, or wait until the app supports form flows.” A target that
 lists `sh.form-flow@1` keeps the flow and strips `fallback`. A raw publication
 that still carries `fallback` is rejected at `.../props/fallback`; promotion is
-the pending-capability edit, not a draft rewrite.
+the pending-capability edit, not a draft rewrite. `form-flow-capability-missing`
+is a manifest-mismatch reject, not a pending-capability case, so it carries no
+`pending: true` or `studioIssue` metadata.
 
 Service availability and a missing submit idempotency key are authoring
 warnings. Preview calls are always simulated in the contract: the Studio and

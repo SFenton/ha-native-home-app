@@ -28,12 +28,11 @@ const step = (id: string, terminal: unknown) => ({
   id,
   groups: [{ id: 'main', fields: [
     { key: 'title', label: 'Title', control: 'text' },
-    { key: 'done', label: 'Done', control: 'toggle' },
   ] }],
   primary: { label: L('Continue'), do: [terminal] },
 });
 const minimalFlow = () => ({
-  draft: [{ key: 'title', kind: 'text' }, { key: 'done', kind: 'boolean' }],
+  draft: [{ key: 'title', kind: 'text' }],
   steps: [step('details', { type: 'submit' })],
   operations: [fire('save')],
   submit: { operation: 'save', done: { mode: 'dismiss', title: L('Done') } },
@@ -59,12 +58,67 @@ const flowRoot = '/document/pages/2/components/0/props/flow';
 const pointer = (suffix = '') => `${flowRoot}${suffix}`;
 const issue = (code: string, at: string) => ({ code, pointer: at });
 const specFirstIssues: Record<string, J> = {
+  'form-flow-provider-and-flow': issue('invalid_combination', '/document/pages/2/components/0/props/flow'),
+  'form-flow-with-presentation': issue('invalid_combination', '/document/pages/2/components/0/props/presentation'),
+  'form-flow-fallback-in-publication': issue('unknown_field', '/document/pages/2/components/0/props/fallback'),
+  'form-flow-unknown-key': issue('unknown_field', pointer('/wizard')),
+  'form-flow-duplicate-draft-key': issue('duplicate_id', pointer('/draft/1/key')),
+  'form-flow-duplicate-step-id': issue('duplicate_id', pointer('/steps/1/id')),
+  'form-flow-duplicate-op-id': issue('duplicate_id', pointer('/operations/1/id')),
+  'form-flow-duplicate-field-id': issue('duplicate_id', pointer('/steps/0/groups/0/fields/1/id')),
+  'form-flow-unknown-bind': issue('invalid_reference', pointer('/steps/0/groups/0/fields/0/key')),
   'form-flow-bind-kind-mismatch': issue('binding_type', pointer('/steps/0/groups/0/fields/0/control')),
   'form-flow-choice-without-options': issue('missing_required', pointer('/draft/0/options')),
   'form-flow-bounds-inverted': issue('invalid_value', pointer('/draft/0/bounds')),
+  'form-flow-missing-timeout': issue('missing_required', pointer('/operations/0/timeoutSeconds')),
+  'form-flow-timeout-zero': issue('invalid_value', pointer('/operations/0/timeoutSeconds')),
+  'form-flow-timeout-over-60': issue('invalid_value', pointer('/operations/0/timeoutSeconds')),
+  'form-flow-service-malformed': issue('invalid_value', pointer('/operations/0/service')),
+  'form-flow-assign-on-fire': issue('invalid_combination', pointer('/operations/0/assign')),
+  'form-flow-assign-unknown-key': issue('invalid_reference', pointer('/operations/0/assign/0/key')),
+  'form-flow-assign-policy-unknown': issue('unknown_variant', pointer('/operations/0/assign/0/policy')),
+  'form-flow-then-unknown': issue('invalid_reference', pointer('/operations/0/then/0')),
+  'form-flow-then-cycle': issue('invalid_reference', pointer('/operations/1/then/0')),
+  'form-flow-then-too-deep': issue('limit_exceeded', pointer('/operations/4/then/0')),
+  'form-flow-result-unknown-op': issue('invalid_reference', pointer('/operations/0/failureText/from/operation')),
+  'form-flow-result-path-bad': issue('invalid_value', pointer('/operations/0/failureText/from/path/0')),
+  'form-flow-input-outside-capture': issue('invalid_combination', pointer('/operations/0/data/0/value/from')),
   'form-flow-draft-read-outside-flow': issue('invalid_combination', '/document/pages/0/components/0/children/1/props/subtitle/value/from'),
+  'form-flow-step-operand-outside-flow': issue('invalid_combination', '/document/pages/1/components/0/props/value/value'),
+  'form-flow-touched-unknown-key': issue('invalid_reference', pointer('/steps/0/groups/0/fields/0/visibleWhen/key')),
+  'form-flow-operation-predicate-unknown-state': issue('unknown_variant', pointer('/steps/0/groups/0/fields/0/visibleWhen/is/0')),
+  'form-flow-step-action-no-terminal': issue('invalid_value', pointer('/steps/0/primary/do')),
+  'form-flow-step-action-two-terminals': issue('invalid_value', pointer('/steps/0/primary/do/1')),
   'form-flow-next-on-last-step': issue('invalid_reference', pointer('/steps/1/primary/do/0')),
+  'form-flow-goto-unknown': issue('invalid_reference', pointer('/steps/0/primary/do/0/step')),
+  'form-flow-unreachable-step': issue('invalid_reference', pointer('/steps/2/id')),
+  'form-flow-no-submit-path': issue('invalid_reference', pointer('/submit')),
+  'form-flow-submit-op-unknown': issue('invalid_reference', pointer('/submit/operation')),
+  'form-flow-submit-background': issue('invalid_combination', pointer('/submit/operation')),
+  'form-flow-requires-without-text': issue('missing_required', pointer('/submit/requiresText')),
+  'form-flow-idempotency-collides': issue('invalid_combination', pointer('/operations/0/idempotencyKey')),
+  'form-flow-refresh-unknown': issue('invalid_reference', pointer('/submit/refresh/0/providerId')),
+  'form-flow-exit-confirm-without-copy': issue('missing_required', pointer('/exit/confirm')),
+  'form-flow-success-push': issue('invalid_combination', '/document/pages/2/components/0/success'),
+  'form-flow-draft-limit': issue('limit_exceeded', pointer('/draft')),
+  'form-flow-steps-limit': issue('limit_exceeded', pointer('/steps')),
+  'form-flow-ops-limit': issue('limit_exceeded', pointer('/operations')),
+  'form-flow-data-limit': issue('limit_exceeded', pointer('/operations/0/data')),
+  'form-flow-presets-on-text': issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/presets')),
+  'form-flow-button-with-key': issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/key')),
+  'form-flow-two-forms': issue('invalid_combination', '/document/pages/2/components/1'),
+  'barcode-scanner-outside-flow': issue('invalid_combination', '/document/pages/2/components/0/props/fields/0/control'),
+  'barcode-scanner-missing-config': issue('missing_required', pointer('/steps/0/groups/0/fields/0/scanner')),
+  'barcode-scanner-unknown-symbology': issue('unknown_variant', pointer('/steps/0/groups/0/fields/0/scanner/symbologies/0')),
+  'barcode-scanner-cooldown-range': issue('invalid_value', pointer('/steps/0/groups/0/fields/0/scanner/cooldownMs')),
   'barcode-scanner-bound-non-text': issue('binding_type', pointer('/steps/0/groups/0/fields/0/control')),
+  'photo-capture-with-key': issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/key')),
+  'photo-capture-no-run': issue('invalid_value', pointer('/steps/0/groups/0/fields/0/capture/onCapture')),
+  'photo-capture-size-range': issue('invalid_value', pointer('/steps/0/groups/0/fields/0/capture/maxSide')),
+  'form-flow-capability-missing': issue('capability_manifest_mismatch', '/capabilities'),
+  'form-flow-also-on-text': issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/also')),
+  'form-flow-exit-busy-background': issue('invalid_combination', pointer('/operations/0/exitWhileBusy')),
+  'form-flow-status-limit': issue('limit_exceeded', pointer('/operations/0/status')),
 };
 function firstIssue(copy: J, publication = false): { code: string; pointer: string } {
   try {
@@ -94,10 +148,10 @@ function reject(name: string, note: string, mutate: (copy: J) => void, expected:
   if (JSON.stringify(found) !== JSON.stringify(expected))
     throw new Error(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(found)}`);
   const spec = specFirstIssues[name];
-  if (spec && JSON.stringify(spec) !== JSON.stringify(expected))
-    throw new Error(`${name}: corpus expectation disagrees with the independently transcribed spec table`);
+  if (spec === undefined || JSON.stringify(spec) !== JSON.stringify(expected))
+    throw new Error(`${name}: corpus expectation disagrees with the independently transcribed §2.1 table`);
   const refusal = shippedIssue(shippedCapabilities(root), copy.capabilities);
-  // This case deliberately remains an ordinary reject: its manifest removes the pending id, so the shipped refusal is undefined and pending metadata would claim a refusal that cannot occur.
+  // This manifest-mismatch case is not a pending-capability case: no shipped refusal means it carries neither pending nor studioIssue metadata.
   if (name === 'form-flow-capability-missing' && refusal !== undefined)
     throw new Error('form-flow-capability-missing must remain an ordinary manifest reject');
   const placed = placeCase(name, note, 'reject', refusal, found);
@@ -112,6 +166,13 @@ const field = (copy: J, stepIndex = 0, groupIndex = 0, fieldIndex = 0): J => flo
 const addOperation = (copy: J, id: string) => { flow(copy).operations.push(fire(id)); return op(copy, flow(copy).operations.length - 1); };
 const addStep = (value: J, id: string, terminal: unknown = { type: 'submit' }) => { value.steps.push(step(id, terminal)); return value.steps.at(-1); };
 const terminal = (type: string) => ({ type });
+const inventoryProvider = (copy: J, providerId: string, index: number) => {
+  copy.document.pages[0].components.push({
+    id: `inventory-${index}`, title: 'Inventory', type: 'collection', layout: { span: 1 },
+    props: { providerId, template: 'inventory', loadingText: 'Loading', emptyText: 'Empty' },
+  });
+};
+const inventoryProviders = (ids: string[]) => (copy: J) => ids.forEach((id, index) => inventoryProvider(copy, id, index));
 
 accept('form-flow-minimal', 'A one-step text form runs one fire operation as its submit.', minimalFlow());
 
@@ -301,10 +362,16 @@ addItem.submit = {
   operation: 'add', ensure: ['prepare'], requires: exists(D('name')),
   requiresText: format('Product name is required before adding to {loc}.', { loc: locationTitles }),
   done: { mode: 'confirm', title: L('Item Added'), message: format('Added to {loc}', { loc: locationTitles }) },
-  refresh: [{ providerId: 'source-power' }, { sourceId: 'source-entity' }],
+  refresh: [
+    { providerId: 'records-inventory-pantry' }, { providerId: 'records-inventory-all-food' },
+    { providerId: 'records-inventory-fridge' }, { providerId: 'records-inventory-freezer' },
+    { providerId: 'records-inventory-spice-rack' }, { providerId: 'records-inventory-cabinet' },
+  ],
 };
 addItem.exit = { whileBusy: 'cancel', confirm: { title: 'Stop Waiting?', message: 'The item may still be added.', confirmLabel: 'Stop' }, withChanges: 'confirm' };
-accept('form-flow-add-item', 'The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback.', addItem);
+const addItemProviders = addItem.submit.refresh.map((target: J) => target.providerId);
+accept('form-flow-add-item', 'The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback.', addItem,
+  inventoryProviders(addItemProviders));
 
 const navigation = minimalFlow();
 navigation.steps = [step('first', terminal('next')), step('second', terminal('goto'))];
@@ -314,11 +381,11 @@ navigation.steps[1].primary.do = [{ type: 'back' }, { type: 'submit' }];
 accept('form-flow-step-navigation', 'Step actions use next, goto, back, a secondary Skip and onEnter.', navigation);
 
 const kinds = minimalFlow();
-kinds.draft.push({ key: 'quantity', kind: 'number', bounds: { min: 1, max: 10, step: 1 } },
+kinds.draft.push({ key: 'done', kind: 'boolean' }, { key: 'quantity', kind: 'number', bounds: { min: 1, max: 10, step: 1 } },
   { key: 'expires', kind: 'date', initial: { type: 'clock', part: 'today' } }, { key: 'location', kind: 'choice', options: [{ value: 'home', label: 'Home' }] });
 kinds.draft[0].maxLength = 200;
 kinds.steps[0].groups[0].fields.push(
-  { key: 'quantity', label: 'Quantity', control: 'number' }, { key: 'expires', label: 'Expires', control: 'date' },
+  { key: 'done', label: 'Done', control: 'toggle' }, { key: 'quantity', label: 'Quantity', control: 'number' }, { key: 'expires', label: 'Expires', control: 'date' },
   { key: 'location', label: 'Location', control: 'choice' });
 accept('form-flow-draft-kinds', 'All five scalar draft kinds carry their bounds, limits and choice options.', kinds);
 
@@ -337,6 +404,7 @@ predicates.operations[0].failWhen = any(touched('title'), operationState('save',
 accept('form-flow-predicates', 'Touched and operation predicates compose in all, any and not.', predicates);
 
 const policies = minimalFlow();
+policies.draft.push({ key: 'done', kind: 'boolean' });
 policies.operations[0].kind = 'response';
 policies.operations[0].assign = [
   { key: 'title', value: R('save', ['title']), policy: 'always' },
@@ -359,16 +427,17 @@ fullSubmit.operations[0].idempotencyKey = 'idempotency_key';
 fullSubmit.operations.push(fire('ensure'));
 fullSubmit.submit = { operation: 'save', ensure: ['ensure'], requires: exists(D('title')), requiresText: L('Title required.'),
   idempotencyKey: 'ignored', done: { mode: 'confirm', title: L('Saved'), message: L('The item is saved.') },
-  refresh: [{ providerId: 'source-power' }, { sourceId: 'source-entity' }] };
+  refresh: [{ providerId: 'records-inventory-pantry' }, { sourceId: 'source-entity' }] };
 delete fullSubmit.submit.idempotencyKey;
-accept('form-flow-submit-full', 'Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds.', fullSubmit);
+accept('form-flow-submit-full', 'Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds.', fullSubmit,
+  inventoryProviders(['records-inventory-pantry']));
 
 const exit = minimalFlow();
 exit.exit = { whileBusy: 'confirm', confirm: { title: 'Stop?', message: 'A call is still running.', confirmLabel: 'Stop' }, withChanges: 'confirm' };
 accept('form-flow-exit-confirm', 'Exit guards confirm while busy and when the draft has changes.', exit);
 
 const presets = minimalFlow();
-presets.draft.push({ key: 'expiry', kind: 'date' });
+presets.draft.push({ key: 'done', kind: 'boolean' }, { key: 'expiry', kind: 'date' });
 presets.steps[0].groups[0].fields.push({ key: 'expiry', label: 'Quick Dates', control: 'date-presets', presets: [
   { label: 'Today', add: { days: 0 } }, { label: 'Next Month', add: { months: 1 } },
 ], also: [set('done', L(true))] });
@@ -397,10 +466,12 @@ reject('form-flow-fallback-in-publication', 'The Studio-only fallback is strippe
   node(copy).props.fallback = legacyProps();
 }, issue('unknown_field', '/document/pages/2/components/0/props/fallback'), true);
 reject('form-flow-unknown-key', 'A flow is a strict object.', changed(value => { value.wizard = true; }), issue('unknown_field', pointer('/wizard')));
-reject('form-flow-duplicate-draft-key', 'Draft keys are unique.', changed(value => { value.draft[1].key = 'title'; }), issue('duplicate_id', pointer('/draft/1/key')));
+reject('form-flow-duplicate-draft-key', 'Draft keys are unique.', changed(value => { value.draft.push({ ...value.draft[0] }); }), issue('duplicate_id', pointer('/draft/1/key')));
 reject('form-flow-duplicate-step-id', 'Step ids are unique.', changed(value => { addStep(value, 'details'); }), issue('duplicate_id', pointer('/steps/1/id')));
 reject('form-flow-duplicate-op-id', 'Operation ids are unique.', changed(value => { value.operations.push(fire('save')); }), issue('duplicate_id', pointer('/operations/1/id')));
-reject('form-flow-duplicate-field-id', 'Field ids default to their key and are unique within a step.', changed(value => { value.steps[0].groups[0].fields[1].id = 'title'; }), issue('duplicate_id', pointer('/steps/0/groups/0/fields/1/id')));
+reject('form-flow-duplicate-field-id', 'Field ids default to their key and are unique within a step.', changed(value => {
+  value.steps[0].groups[0].fields.push({ key: 'title', label: 'Duplicate', control: 'text' });
+}), issue('duplicate_id', pointer('/steps/0/groups/0/fields/1/id')));
 reject('form-flow-unknown-bind', 'A field must bind a declared draft key.', copy => { field(copy).key = 'missing'; }, issue('invalid_reference', pointer('/steps/0/groups/0/fields/0/key')));
 reject('form-flow-bind-kind-mismatch', 'A toggle cannot bind a text key.', copy => { field(copy).control = 'toggle'; }, specFirstIssues['form-flow-bind-kind-mismatch']);
 reject('form-flow-choice-without-options', 'A choice draft requires options.', changed(value => { value.draft[0].kind = 'choice'; }), specFirstIssues['form-flow-choice-without-options']);
@@ -459,6 +530,7 @@ reject('form-flow-ops-limit', 'A flow holds at most sixteen operations.', change
 reject('form-flow-data-limit', 'An operation holds at most 32 data entries.', copy => { op(copy).data = Array.from({ length: 33 }, (_, index) => ({ key: `data${index}`, value: L(index) })); }, issue('limit_exceeded', pointer('/operations/0/data')));
 reject('form-flow-presets-on-text', 'Date presets stand only on date-presets controls.', copy => { field(copy).presets = [{ label: 'Today', add: { days: 0 } }]; }, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/presets')));
 reject('form-flow-button-with-key', 'A button carries an id, not a draft key.', copy => {
+  flow(copy).draft.push({ key: 'done', kind: 'boolean' });
   field(copy).control = 'button'; field(copy).do = [set('done', L(true))];
 }, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/key')));
 reject('form-flow-two-forms', 'A surface still holds only one form.', copy => {
@@ -475,6 +547,7 @@ reject('barcode-scanner-cooldown-range', 'Barcode cooldown starts at 250 millise
   field(copy).control = 'barcode-scanner'; field(copy).scanner = { symbologies: ['qr'], cooldownMs: 100, onValue: [] };
 }, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/scanner/cooldownMs')));
 reject('barcode-scanner-bound-non-text', 'A barcode scanner binds a text draft key.', copy => {
+  flow(copy).draft.push({ key: 'done', kind: 'boolean' });
   const target = field(copy); target.id = 'barcode'; target.key = 'done'; target.control = 'barcode-scanner';
   target.scanner = { symbologies: ['qr'], cooldownMs: 500, onValue: [] };
 }, specFirstIssues['barcode-scanner-bound-non-text']);
@@ -492,7 +565,9 @@ reject('photo-capture-size-range', 'Photo maximum side stops at 2048.', copy => 
 reject('form-flow-capability-missing', 'The publication manifest declares form-flow when its document uses one.', copy => {
   copy.capabilities = copy.capabilities.filter((capability: string) => capability !== 'sh.form-flow@1');
 }, issue('capability_manifest_mismatch', '/capabilities'), true);
-reject('form-flow-also-on-text', 'Preset follow-up actions stand only on date-presets.', copy => { field(copy).also = [set('done', L(true))]; }, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/also')));
+reject('form-flow-also-on-text', 'Preset follow-up actions stand only on date-presets.', copy => {
+  flow(copy).draft.push({ key: 'done', kind: 'boolean' }); field(copy).also = [set('done', L(true))];
+}, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/also')));
 reject('form-flow-exit-busy-background', 'Exit while busy policy applies only to blocking operations.', copy => { op(copy).mode = 'background'; op(copy).exitWhileBusy = 'confirm'; }, issue('invalid_combination', pointer('/operations/0/exitWhileBusy')));
 reject('form-flow-status-limit', 'An operation holds at most four status entries.', copy => {
   op(copy).status = Array.from({ length: 5 }, () => ({ text: L('Status'), severity: 'info' }));
