@@ -463,7 +463,9 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
             const carriesInput = runs.some(action => ops.get(action.operation)?.entry.data.some(entry => {
               if (!('value' in entry)) return false;
               let found = false;
-              walkOperand(entry.value, '', operand => { if (operand.type === 'read' && operand.from.type === 'input') found = true; });
+              const readsInput = (operand: FormFlowOperand) => { if (operand.type === 'read' && operand.from.type === 'input') found = true; };
+              walkOperand(entry.value, '', readsInput);
+              if (entry.when) walkPredicate(entry.when, '', () => {}, readsInput);
               return found;
             }));
             if (!runs.length || !carriesInput) add('invalid_value', at(fieldPath, 'capture', 'onCapture'));

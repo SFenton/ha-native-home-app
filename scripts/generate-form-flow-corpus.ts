@@ -331,7 +331,7 @@ accept('form-flow-draft-kinds', 'All five scalar draft kinds carry their bounds,
 const operands = minimalFlow();
 operands.steps[0].instructions = [{ type: 'format', pattern: '{draft} {result} {step}', args: { draft: D('title'), result: R('save', ['name']), step: { type: 'step', part: 'id' } } }];
 operands.operations[0].data.push({ key: 'choice', value: { type: 'choose', cases: [{ when: touched('title'), then: D('title') }], otherwise: L('none') } });
-operands.operations[0].target = { type: 'object', fields: { count: { type: 'math', op: 'add', args: [L(1), L(2)] }, date: { type: 'date', op: 'days-between', from: L('2026-01-01'), to: L('2026-01-02') } } };
+operands.operations[0].target = { type: 'object', fields: { count: { type: 'math', op: 'add', args: [{ type: 'step', part: 'number' }, R('save', ['count'], 'number')] }, date: { type: 'date', op: 'days-between', from: D('title'), to: R('save', ['expires']) } } };
 operands.operations[0].data.push({ key: 'source', value: { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'string', missing: 'unavailable' } });
 accept('form-flow-operands', 'Draft, result, step and source reads compose through format, choose, math and date.', operands);
 

@@ -1091,6 +1091,8 @@ reads a Data Flow refuses (`raw-state`, `last-changed`, `list-count`,
 `list-includes` and `count`); each still needs its own capability id. The
 `now-second` clock stays outside a form flow, which evaluates on its own changes
 rather than a 1 Hz tick, and so do `item` and `index`.
+A form-flow predicate keeps the document limits (64 nodes with its operands,
+depth 8), not a Data Flow condition's 32 nodes and 6 levels.
 
 The compiler refuses duplicate draft, step, operation and field ids; unknown
 key, operation and step references; incompatible control bindings; terminal or

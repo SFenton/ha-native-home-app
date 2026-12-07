@@ -327,6 +327,34 @@ describe('form-flow contract', () => {
     });
   });
 
+  it('counts a capture input read only in a data guard as carrying the input', () => {
+    const input = { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' };
+    const envelope = addItem();
+    form(envelope).props.flow.operations[3].data[0] = {
+      key: 'image', when: { type: 'exists', value: input }, value: { type: 'literal', value: 'captured' },
+    };
+    expect(firstIssue(envelope.document)).toBeUndefined();
+    form(envelope).props.flow.operations[3].data[0].when = { type: 'exists', value: { type: 'literal', value: 'x' } };
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'invalid_value', pointer: expect.stringMatching(/\/capture\/onCapture$/),
+    });
+  });
+
+  it('keeps Data Flow condition budgets out of form-flow predicates', () => {
+    const leaf: FormFlowPredicate = { type: 'exists', value: { type: 'literal', value: 'x' } };
+    let deep: FormFlowPredicate = leaf;
+    for (let level = 0; level < 6; level++) deep = { type: 'not', of: deep };
+    const wide: FormFlowPredicate = { type: 'any', of: Array.from({ length: 11 }, (): FormFlowPredicate => ({ type: 'not', of: { type: 'not', of: leaf } })) };
+    for (const observer of [undefined, () => {}]) for (const predicate of [deep, wide]) {
+      expect(checkPredicate(predicate, '', false, undefined, observer).issues).toEqual([]);
+      expect(checkPredicate(predicate, '', 'form', undefined, observer).issues).toEqual([]);
+      expect(checkPredicate(predicate, '', true, undefined, observer).issues).toContainEqual(expect.objectContaining({ code: 'limit_exceeded' }));
+    }
+    const envelope = minimal();
+    form(envelope).props.flow.steps[0].primary.enabledWhen = deep;
+    expect(firstIssue(envelope.document)).toBeUndefined();
+  });
+
   it('lets a form flow read document sources that a Data Flow refuses', () => {
     const source = 'source-entity', options = { type: 'source' as const, sourceId: source, path: ['attributes', 'options'] };
     const reads: FormFlowOperand[] = [{ type: 'raw-state', sourceId: source }, { type: 'last-changed', sourceId: source },

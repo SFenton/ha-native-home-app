@@ -998,10 +998,10 @@ function observedOperand(checker: Checker, value: FormFlowOperand, pointer: stri
 export function checkPredicate(value: FormFlowPredicate, pointer: string, flow: boolean | 'form' = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
   if (observer) return observedPredicate(new Checker(false, flow, scope), value, pointer, flow, observer);
   const checker = new PlainChecker(false, flow, scope);
-  checker.start(MAX_EXPRESSION_NODES, pointer); if (flow) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); return checker;
+  checker.start(MAX_EXPRESSION_NODES, pointer); if (flow === true) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); return checker;
 }
 function observedPredicate(checker: Checker, value: FormFlowPredicate, pointer: string, flow: boolean | 'form', observer: BudgetAccountingObserver) {
-  observing(checker, observer, () => { checker.start(MAX_EXPRESSION_NODES, pointer); if (flow) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); });
+  observing(checker, observer, () => { checker.start(MAX_EXPRESSION_NODES, pointer); if (flow === true) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); });
   return observedFacts(checker);
 }
 /** Checks one `call-service` action. */
