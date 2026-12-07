@@ -353,9 +353,9 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
         issues.push(...expressionPathIssues(entry.from.path, at(path, 'from', 'path'), 'invalid_value'));
       }
     });
+    if (operation.assign !== undefined && operation.kind === 'fire') add('invalid_combination', at(base, 'assign'));
     operation.assign?.forEach((assignment, offset) => {
       const path = at(base, 'assign', offset);
-      if (operation.kind === 'fire') add('invalid_combination', at(base, 'assign'));
       if (!drafts.has(assignment.key)) add('invalid_reference', at(path, 'key'));
       if (assignment.when) checkPredicateAt(assignment.when, at(path, 'when'));
       checkOperandAt(assignment.value, at(path, 'value'));
