@@ -6,8 +6,9 @@ import { overflowNotices } from './surface-controls-fit';
 import { dialControlWarnings } from './dial-control-edit';
 import type { CompositionDocument } from './schema';
 import { lowerSheetLevels, PAGE_CHROME_HIDE_CAPABILITY, PAGE_WIDE_OPEN_CAPABILITY, TABS_VISIBILITY_CAPABILITY } from './global-chrome';
+import { lowerFormFlows } from './form-flow';
 
-export interface CompositionWarning { pointer: string; message: string; /** The capability the warning is about, when it is one the target build lacks. */ capability?: string }
+export interface CompositionWarning { pointer: string; message: string; code?: 'form_flow_submit_without_idempotency' | 'form_flow_service_unknown' | 'form_flow_mutating_preview' | 'form_flow_title_ignored'; /** The capability the warning is about, when it is one the target build lacks. */ capability?: string }
 
 /** Domains whose actions should ask first. */
 export const confirmedDomains = ['lock', 'alarm_control_panel', 'cover'] as const;
@@ -42,10 +43,13 @@ export function emptyOtherwiseWarnings(operand: unknown, pointer = ''): Composit
 export interface WarningOptions {
   /** The capability ids of the build the document is published to. Absent: the target is not known, so no "Needs a newer app" lint is made. */
   target?: readonly string[];
+  /** Connected Home Assistant service names. Omit while offline so unknown-service lints do not guess. */
+  serviceNames?: ReadonlySet<string>;
 }
 
 /** The lint's words for a saved component that pushes from inside a sheet; a publication to a build without levels is refused with the same words. */
-export const unloweredWords = 'Needs a newer app. This saved component opens a page from inside a sheet, and the app build this publishes to would open it inside the sheet instead of closing the sheet first. Use it on a page, or write the link as Close Sheet, Then Open.';
+export const formFlowUnloweredWords = 'Add a fallback form, or wait until the app supports form flows.';
+export const unloweredWords = 'Needs a newer app. This saved component opens a page from inside a sheet, and the app build this publishes to would open it inside the sheet instead of closing the sheet first. Use it on a page, or write the link as Close Sheet, Then Open. ' + formFlowUnloweredWords;
 
 const newerApp = (what: string) => `Needs a newer app. The app build this publishes to ${what}, and it refuses a publication that uses the setting until it updates.`;
 
@@ -67,6 +71,49 @@ export function chromeCapabilityWarnings(document: CompositionDocument, target: 
     warnings.push({ pointer: '/document/navigation/tabsVisibility', capability: TABS_VISIBILITY_CAPABILITY, message: newerApp('does not know when the tab bar shows') });
   for (const pointer of lowerSheetLevels(document, target).unlowered)
     warnings.push({ pointer, message: unloweredWords });
+  for (const pointer of lowerFormFlows(document, target).unlowered)
+    warnings.push({ pointer, message: formFlowUnloweredWords });
+  return warnings;
+}
+
+/** Contract warnings for authored form flows. They never make a valid configuration unpublishable. */
+export function formFlowWarnings(document: unknown, options: WarningOptions = {}): CompositionWarning[] {
+  if (!document || typeof document !== 'object') return [];
+  const warnings: CompositionWarning[] = [];
+  const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const visit = (value: unknown, pointer: string, modal: boolean): void => {
+    if (Array.isArray(value)) { value.forEach((item, index) => visit(item, `${pointer}/${index}`, modal)); return; }
+    if (!isRecord(value)) return;
+    const props = isRecord(value.props) ? value.props : undefined;
+    const flow = value.type === 'form' && props && isRecord(props.flow) ? props.flow : undefined;
+    if (flow) {
+      const flowPointer = `${pointer}/props/flow`;
+      if (modal && flow.title !== undefined) warnings.push({ pointer: `${flowPointer}/title`, message: 'The sheet title replaces this flow title, so this copy will not show.', code: 'form_flow_title_ignored' });
+      const operations = Array.isArray(flow.operations) ? flow.operations.filter(isRecord) : [];
+      const submit = isRecord(flow.submit) ? flow.submit : undefined;
+      const submitOperation = operations.find(operation => operation.id === submit?.operation);
+      if (submitOperation && submitOperation.idempotencyKey === undefined) warnings.push({
+        pointer: `${flowPointer}/operations/${operations.indexOf(submitOperation)}/idempotencyKey`,
+        message: 'The submit operation has no idempotency key. Add one if its service accepts an idempotency field.',
+        code: 'form_flow_submit_without_idempotency',
+      });
+      operations.forEach((operation, index) => {
+        if (typeof operation.service !== 'string') return;
+        if (options.serviceNames && !options.serviceNames.has(operation.service)) warnings.push({
+          pointer: `${flowPointer}/operations/${index}/service`, message: `Home Assistant does not list ${operation.service}. Check the service name before publishing.`,
+          code: 'form_flow_service_unknown',
+        });
+        warnings.push({ pointer: `${flowPointer}/operations/${index}/service`,
+          message: `Preview simulates ${operation.service}; it does not change the house.`, code: 'form_flow_mutating_preview' });
+      });
+    }
+    for (const [key, child] of Object.entries(value)) visit(child, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, modal);
+  };
+  const draft = document as CompositionDocument;
+  draft.pages?.forEach((page, index) => visit(page.components, `/document/pages/${index}/components`, false));
+  draft.modals?.forEach((modal, index) => visit(modal.components, `/document/modals/${index}/components`, true));
+  draft.levels?.forEach((level, index) => visit(level.components, `/document/levels/${index}/components`, false));
+  draft.componentLibrary?.forEach((entry, index) => visit(entry.node, `/document/componentLibrary/${index}/node`, false));
   return warnings;
 }
 
@@ -89,6 +136,9 @@ export function compositionWarnings(document: unknown, options: WarningOptions =
     for (const [key, child] of Object.entries(record)) walk(child, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`);
   };
   walk(document, '/document');
-  if (options.target && document && typeof document === 'object' && Array.isArray((document as CompositionDocument).pages)) warnings.push(...chromeCapabilityWarnings(document as CompositionDocument, options.target));
+  if (document && typeof document === 'object' && Array.isArray((document as CompositionDocument).pages)) {
+    warnings.push(...formFlowWarnings(document, options));
+    if (options.target) warnings.push(...chromeCapabilityWarnings(document as CompositionDocument, options.target));
+  }
   return warnings;
 }

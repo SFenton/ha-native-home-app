@@ -4,7 +4,6 @@ import { servedCapabilities, servedDocument, shippedCompositionCapabilities, unl
 import type { CompositionPublication } from '../src/shared/composition/schema';
 import { canonicalCompositionJSON, CompositionValidationError } from '../src/shared/composition/json';
 import { INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
-import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
 import { HttpError } from './store';
 import { validateCompositionPublication } from './composition';
 
@@ -158,7 +157,7 @@ export class HaPublicationClient {
   prepare(document: CompositionPublication['document'], declared: readonly string[], expectedContentSha256?: string) {
     const served = servedDocument(document, this.target);
     if (served.unlowered.length) throw new HttpError(422, unloweredWords, { pointers: served.unlowered, liveWrite: 'not_written' });
-    const lowered = document.levels !== undefined && !this.target.includes(SHEET_LEVELS_CAPABILITY);
+    const lowered = served.document !== document;
     const worked = lowered ? servedCapabilities(served.document) : [...declared];
     const capabilities = declared.includes(INK_DEFAULT_CAPABILITY) ? worked : legacyManifest(worked);
     const unsupported = capabilities.filter(id => !this.target.includes(id));

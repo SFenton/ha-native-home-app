@@ -92,6 +92,7 @@ function walkOperand(operand: PipelineOperand, scope: TypeScope, at: string, fac
   budget.nodes -= 1;
   accounting?.enter(at, depth, true, budget.nodes);
   const sub = (child: PipelineOperand, ...parts: (string | number)[]) => walkOperand(child, scope, parts.reduce<string>(join, at), facts, budget, depth + 1, accounting);
+  if ((operand as { type: string }).type === 'step') { report(facts, 'invalid_combination', at); return ANY; }
   switch (operand.type) {
     case 'literal': {
       const value = operand.value;
@@ -100,11 +101,14 @@ function walkOperand(operand: PipelineOperand, scope: TypeScope, at: string, fac
       if (!size(value, 1)) report(facts, 'limit_exceeded', join(at, 'value'));
       return inferLiteral(value);
     }
-    case 'read':
-      if (!scope.allowRead) report(facts, 'invalid_combination', at);
-      checkSegments(operand.from.path, join(join(at, 'from'), 'path'), facts);
+    case 'read': {
+      const from = operand.from as { type: string; path?: readonly string[] };
+      if (!scope.allowRead || from.type !== 'source') report(facts, 'invalid_combination', at);
+      if (from.type !== 'source' || !from.path) return orNull(parameterShape(operand.as));
+      checkSegments(from.path, join(join(at, 'from'), 'path'), facts);
       facts.reads.push({ read: operand, pointer: at });
       return orNull(parameterShape(operand.as));
+    }
     case 'viewer':
       if (!scope.allowViewer) report(facts, 'invalid_combination', at);
       return operand.field === 'isAdmin' ? orNull(BOOLEAN) : orNull(operand.field === 'personEntityId' ? entityIdFormat : STRING);
@@ -270,6 +274,8 @@ function walkWhere(where: Where, scope: TypeScope, at: string, facts: TypeFacts,
   counter.nodes -= 1;
   accounting?.enter(at, depth, true, counter.nodes);
   const operand = (value: PipelineOperand, ...parts: string[]) => typeOperand(value, scope, parts.reduce(join, at), facts, undefined, 1, accounting?.observer);
+  const flowPredicate = (where as { type: string }).type;
+  if (flowPredicate === 'touched' || flowPredicate === 'operation') { report(facts, 'invalid_combination', at); return; }
   switch (where.type) {
     case 'all': case 'any': where.of.forEach((part, index) => walkWhere(part, scope, join(join(at, 'of'), index), facts, counter, depth + 1, accounting)); return;
     case 'not': walkWhere(where.of, scope, join(at, 'of'), facts, counter, depth + 1, accounting); return;

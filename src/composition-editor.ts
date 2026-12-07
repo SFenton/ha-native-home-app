@@ -124,6 +124,10 @@ export function defaultField(schema: SchemaField, document: CompositionDocument,
   // An ink (`sh.text-style@1`) added to a part starts as the system grey, which reads on a light and a dark surface alike.
   if ((schema.oneOf || schema.anyOf) && fieldVariants(schema).some(variant => variant.properties?.type?.const === 'rgba')) return { type: 'solid-rgb', red: 142, green: 142, blue: 147 };
   if (schema.oneOf || schema.anyOf) return defaultField(fieldVariants(schema)[0], document, key);
+  if (key === 'props' && schema.properties?.flow && schema.properties?.providerId) return {
+    providerId: 'sample-provider', saveLabel: 'Save', selectionOnly: false,
+    fields: [{ key: 'sample-field', label: 'Field', control: 'text' }],
+  };
   if (schema.enum) return schema.enum[0];
   if (schema.type === 'object') {
     const fields = Object.fromEntries(Object.entries(schema.properties ?? {})

@@ -38,6 +38,7 @@ import { HUMIDIFIER_ACTIVITIES_PROJECTION } from './humidifier-activities';
 import {
   HUMIDIFIER_INFO_PROJECTION, humidifierInfoBindingSchema, humidifierInfoProblems, humidifierInfoPropsSchema,
 } from './humidifier-info';
+import { formFlowSchema, type FormFlow } from './form-flow';
 
 export { badgeSchema };
 
@@ -757,21 +758,67 @@ const collection = object({
     bedroomLinks: z.array(object({ side: z.enum(['left', 'right']), label: title, action: navigationAction })).min(1).max(2).optional() }),
   selection: navigationAction.optional(),
 });
+export const providerFormProps = object({ providerId: id, saveLabel: label, selectionOnly: z.boolean(),
+  fields: z.array(object({ key: id, label, control: z.enum([
+    'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'scan-camera', 'schedule-date-time',
+  ]) })).min(1).max(32),
+  /** Native-owned presentation of provider-authored form copy (`sh.form-presentation@1`); an omitted object preserves the existing renderer. */
+  presentation: object({
+    initialFocus: id.optional(),
+    sectionHeader: title.optional(),
+    sectionFooter: textUtf8(500).optional(),
+    subtitle: title.optional(),
+    submitOnReturn: z.literal(true).optional(),
+  }).refine(value => Object.keys(value).length > 0, 'Add at least one presentation setting').optional(),
+});
+const flowFormProps = object({ flow: formFlowSchema, fallback: providerFormProps.optional() });
+const diagnosticProviderField = object({ key: id.optional(), label: label.optional(), control: z.string().optional() });
+/** A single strict shape that keeps the two authored form variants' diagnostic pointers stable. */
+type ProviderFormProps = z.infer<typeof providerFormProps>;
+type FormProps = ProviderFormProps & { flow?: FormFlow; fallback?: ProviderFormProps };
+const formProps = object({
+  providerId: id.optional(), saveLabel: label.optional(), selectionOnly: z.boolean().optional(),
+  fields: z.array(diagnosticProviderField).min(1).max(32).optional(),
+  presentation: providerFormProps.shape.presentation.optional(),
+  flow: formFlowSchema.optional(), fallback: providerFormProps.optional(),
+}).superRefine((props, context) => {
+  const replay = (issue: z.core.$ZodIssue) => {
+    if (issue.code === 'custom') {
+      context.addIssue({ code: 'custom', path: issue.path, message: issue.message, params: issue.params });
+    } else if (issue.code === 'unrecognized_keys') {
+      issue.keys.forEach(key => context.addIssue({
+        code: 'custom', path: [...issue.path, key], message: 'unknown_field', params: { shCode: 'unknown_field' },
+      }));
+    } else {
+      const code = issue.code === 'invalid_type' ? 'missing_required'
+        : issue.code === 'too_big' || issue.code === 'too_small' ? 'limit_exceeded'
+          : issue.code === 'invalid_union' || issue.code === 'invalid_value' ? 'unknown_variant' : 'invalid_value';
+      context.addIssue({ code: 'custom', path: issue.path, message: code, params: { shCode: code } });
+    }
+  };
+  if (props.flow !== undefined) {
+    const providerFields = props.providerId !== undefined || props.saveLabel !== undefined || props.selectionOnly !== undefined || props.fields !== undefined;
+    if (providerFields)
+      context.addIssue({ code: 'custom', path: ['flow'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+    if (props.presentation !== undefined)
+      context.addIssue({ code: 'custom', path: ['presentation'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+    if (!providerFields && props.presentation === undefined) {
+      const parsed = flowFormProps.safeParse(props);
+      if (!parsed.success) parsed.error.issues.forEach(replay);
+    }
+    return;
+  }
+  const parsed = providerFormProps.safeParse(props);
+  if (parsed.success) return;
+  parsed.error.issues.forEach(issue => {
+    const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number' ? props.fields?.[issue.path[1]] : undefined;
+    if (issue.path.at(-1) === 'control' && (field?.control === 'barcode-scanner' || field?.control === 'photo-capture')) {
+      context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+    } else replay(issue);
+  });
+}) as z.ZodType<FormProps>;
 const recordForm = object({
-  ...node, type: z.literal('form'),
-  props: object({ providerId: id, saveLabel: label, selectionOnly: z.boolean(),
-    fields: z.array(object({ key: id, label, control: z.enum([
-      'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'scan-camera', 'schedule-date-time',
-    ]) })).min(1).max(32),
-    /** Native-owned presentation of provider-authored form copy (`sh.form-presentation@1`); an omitted object preserves the existing renderer. */
-    presentation: object({
-      initialFocus: id.optional(),
-      sectionHeader: title.optional(),
-      sectionFooter: textUtf8(500).optional(),
-      subtitle: title.optional(),
-      submitOnReturn: z.literal(true).optional(),
-    }).refine(value => Object.keys(value).length > 0, 'Add at least one presentation setting').optional(),
-  }),
+  ...node, type: z.literal('form'), props: formProps,
   success: compositionActionSchema.optional(),
 });
 const recipePart = object({
@@ -1660,11 +1707,31 @@ export const compositionDocumentSchema = object({
     })).length(3),
   }).optional(),
 });
+const compositionPublicationDocumentSchema = compositionDocumentSchema.superRefine((document, context) => {
+  const inspectNode = (node: CompositionNode, path: (string | number)[]): void => {
+    if (node.type === 'form' && node.props.flow !== undefined && node.props.fallback !== undefined) context.addIssue({
+      code: 'custom', path: [...path, 'props', 'fallback'], message: 'unknown_field', params: { shCode: 'unknown_field' },
+    });
+    if (node.type === 'local-tabs') {
+      node.tabs.forEach((tab, tabIndex) => tab.children.forEach((child, index) => inspectNode(child, [...path, 'tabs', tabIndex, 'children', index])));
+      node.blocks?.forEach((block, blockIndex) => block.children.forEach((child, index) => inspectNode(child, [...path, 'blocks', blockIndex, 'children', index])));
+    } else if ('children' in node && node.children) node.children.forEach((child, index) =>
+      inspectNode(child, [...path, 'children', index]));
+  };
+  document.pages.forEach((page, index) => page.components.forEach((node, offset) =>
+    inspectNode(node, ['pages', index, 'components', offset])));
+  document.modals.forEach((modal, index) => modal.components.forEach((node, offset) =>
+    inspectNode(node, ['modals', index, 'components', offset])));
+  document.levels?.forEach((level, index) => level.components.forEach((node, offset) =>
+    inspectNode(node, ['levels', index, 'components', offset])));
+  document.componentLibrary?.forEach((entry, index) => inspectNode(entry.node, ['componentLibrary', index, 'node']));
+});
 export const compositionPublicationSchema = object({
   envelopeVersion: z.literal('2.0'), publisherId: id, revision: integer(1, Number.MAX_SAFE_INTEGER),
   updatedAt: text(40), publishedAt: text(40), capabilities: z.array(text(160)).max(1000),
-  assetManifestSha256: hash, document: compositionDocumentSchema,
+  assetManifestSha256: hash, document: compositionPublicationDocumentSchema,
 });
+export const compositionDraftPublicationSchema = compositionPublicationSchema.omit({ document: true }).extend({ document: compositionDocumentSchema });
 export type CompositionDocument = z.infer<typeof compositionDocumentSchema>;
 export type CompositionPublication = z.infer<typeof compositionPublicationSchema>;
 export { type Operand, type Predicate, type CallService } from './expression';

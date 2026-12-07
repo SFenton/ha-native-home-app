@@ -65,6 +65,7 @@ import { readStudioCanvas, type DraftCanvasLayout } from './studio-logic/layout'
 import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
 import { SHEET_REVEAL_CAPABILITY, supportsSheetReveal } from './sheet-reveal';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
+import { checkFormFlow, formFlowCapabilities } from './form-flow';
 import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 
@@ -1624,9 +1625,12 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (roots.filter(item => item.type === 'local-tabs' && item.props.scopeProviderId).length > 1) add('invalid_combination', path);
       const pinnedTabs = roots.filter(item => item.type === 'local-tabs' && item.props.pinned).length;
       if (pinnedTabs > 1 || (pinnedTabs > 0 && roots.some(item => item.type === 'pinned-actions' || item.type === 'form'))) add('invalid_combination', path);
-      for (const kind of ['form', 'pinned-actions']) {
-        if (roots.filter(item => item.type === kind).length > 1) add('invalid_combination', path);
+      const formIndexes = roots.flatMap((item, index) => item.type === 'form' ? [index] : []);
+      if (formIndexes.length > 1) {
+        const flowForms = formIndexes.filter(index => roots[index].type === 'form' && roots[index].props.flow !== undefined);
+        add('invalid_combination', flowForms.length ? `${path}/${formIndexes[1]}` : path);
       }
+      if (roots.filter(item => item.type === 'pinned-actions').length > 1) add('invalid_combination', path);
     }
     items.forEach((item, index) => {
       const p = single ? path : `${path}/${index}`;
@@ -1882,26 +1886,36 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             item.props.bedroomLinks.forEach((link, index) => action(link.action, `${p}/props/bedroomLinks/${index}/action`));
           }
           break;
-        case 'form':
-          if (item.props.fields.some(field => field.control === 'schedule-date-time')) require('schedule-date-fields');
+        case 'form': {
           require('form');
-          if (new Set(item.props.fields.map(field => field.key)).size !== item.props.fields.length)
-            add('duplicate_id', `${p}/props/fields`);
-          if (item.props.presentation) {
-            capabilities.add(FORM_PRESENTATION_CAPABILITY);
-            const presentation = item.props.presentation;
-            if (presentation.initialFocus !== undefined) {
-              const focused = item.props.fields.find(field => field.key === presentation.initialFocus);
-              if (!focused || focused.control !== 'text') add('invalid_combination', `${p}/props/presentation/initialFocus`);
+          if (item.props.flow !== undefined) {
+            formFlowCapabilities(item.props.flow).forEach(capability => capabilities.add(capability));
+            checkFormFlow(item.props.flow, `${p}/props/flow`, issues, {
+              sourceIds: new Set(sources.keys()), providerIds: new Set(sources.keys()),
+              expression: facts => absorb(facts), accountingObserver,
+            });
+          } else {
+            const fields = item.props.fields ?? [];
+            if (fields.some(field => field.control === 'schedule-date-time')) require('schedule-date-fields');
+            if (new Set(fields.map(field => field.key)).size !== fields.length)
+              add('duplicate_id', `${p}/props/fields`);
+            if (item.props.presentation) {
+              capabilities.add(FORM_PRESENTATION_CAPABILITY);
+              const presentation = item.props.presentation;
+              if (presentation.initialFocus !== undefined) {
+                const focused = fields.find(field => field.key === presentation.initialFocus);
+                if (!focused || focused.control !== 'text') add('invalid_combination', `${p}/props/presentation/initialFocus`);
+              }
+              if (presentation.submitOnReturn && (presentation.initialFocus === undefined || item.props.selectionOnly))
+                add('invalid_combination', `${p}/props/presentation/submitOnReturn`);
             }
-            if (presentation.submitOnReturn && (presentation.initialFocus === undefined || item.props.selectionOnly))
-              add('invalid_combination', `${p}/props/presentation/submitOnReturn`);
           }
           if (item.success) {
             if (!['back', 'dismiss', 'dismiss-then-push'].includes(item.success.type)) add('invalid_combination', `${p}/success`);
             action(item.success, `${p}/success`);
           }
           break;
+        }
         case 'recipe-part': require('recipe-part'); break;
         case 'pinned-actions':
           require('pinned-actions');
