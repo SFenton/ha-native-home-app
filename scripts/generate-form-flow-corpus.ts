@@ -1,0 +1,351 @@
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { decodeCompositionPublication } from '../server/composition';
+import { compileCompositionDocument } from '../src/shared/composition/compiler';
+import { CompositionValidationError } from '../src/shared/composition/json';
+import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+
+const root = path.resolve(import.meta.dirname, '../contract/corpus');
+const indexPath = path.join(root, 'index.json');
+type J = Record<string, any>;
+const fixture = () => JSON.parse(readFileSync(path.join(root, 'accept/fixture-composition-first-slice.json'), 'utf8')) as J;
+const L = (value: unknown) => ({ type: 'literal', value });
+const D = (key: string, as = 'string') => ({ type: 'read', from: { type: 'draft', key }, as, missing: 'unavailable' });
+const R = (operation: string, segments: string[], as = 'string') => ({ type: 'read', from: { type: 'result', operation, path: segments }, as, missing: 'unavailable' });
+const exists = (value: unknown) => ({ type: 'exists', value });
+const compare = (left: unknown, right: unknown, op = 'eq') => ({ type: 'compare', op, left, right });
+const all = (...of: unknown[]) => ({ type: 'all', of });
+const any = (...of: unknown[]) => ({ type: 'any', of });
+const not = (of: unknown) => ({ type: 'not', of });
+const touched = (key: string) => ({ type: 'touched', key });
+const operationState = (id: string, ...is: string[]) => ({ type: 'operation', id, is });
+const set = (key: string, value: unknown) => ({ type: 'set', key, value: { type: 'operand', value } });
+const fire = (id: string, mode = 'blocking') => ({
+  id, kind: 'fire', service: `script.form_flow_fixture_${id}`, data: [{ key: 'title', value: D('title') }],
+  timeoutSeconds: 5, mode, failureText: L(`Unable to ${id}.`),
+});
+const step = (id: string, terminal: unknown) => ({
+  id,
+  groups: [{ id: 'main', fields: [
+    { key: 'title', label: 'Title', control: 'text' },
+    { key: 'done', label: 'Done', control: 'toggle' },
+  ] }],
+  primary: { label: L('Continue'), do: [terminal] },
+});
+const minimalFlow = () => ({
+  draft: [{ key: 'title', kind: 'text' }, { key: 'done', kind: 'boolean' }],
+  steps: [step('details', { type: 'submit' })],
+  operations: [fire('save')],
+  submit: { operation: 'save', done: { mode: 'dismiss', title: L('Done') } },
+});
+const legacyProps = () => ({
+  providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
+  fields: [{ key: 'title', label: 'Title', control: 'text' }, { key: 'done', label: 'Done', control: 'toggle' }],
+});
+const envelope = (flow: J = minimalFlow()) => {
+  const copy = fixture();
+  copy.document.pages[2].components = [{
+    id: 'form-flow-fixture', title: 'Flow', type: 'form', layout: { span: 1 },
+    props: { flow }, success: { type: 'back' },
+  }];
+  return copy;
+};
+const capabilities = (copy: J) => compileCompositionDocument(copy.document, {
+  tileInkDefault: copy.capabilities.includes('sh.tile-ink-default@1'),
+}).capabilities;
+const pendingBase = envelope();
+const baseCapabilities = capabilities(pendingBase);
+const flowRoot = '/document/pages/2/components/0/props/flow';
+const pointer = (suffix = '') => `${flowRoot}${suffix}`;
+const issue = (code: string, at: string) => ({ code, pointer: at });
+function firstIssue(copy: J, publication = false): { code: string; pointer: string } {
+  try {
+    if (publication) decodeCompositionPublication(Buffer.from(JSON.stringify(copy)));
+    else compileCompositionDocument(copy.document, { tileInkDefault: copy.capabilities.includes('sh.tile-ink-default@1') });
+    throw new Error('Expected Studio to reject the case.');
+  } catch (error) {
+    if (!(error instanceof CompositionValidationError)) throw error;
+    const [first] = error.issues;
+    return issue(first.code, first.pointer);
+  }
+}
+const entries: J[] = [];
+function accept(name: string, note: string, flow: J, prepare?: (copy: J) => void) {
+  const copy = envelope(flow);
+  prepare?.(copy);
+  copy.capabilities = capabilities(copy);
+  const placed = placeCase(name, note, 'accept', shippedIssue(shippedCapabilities(root), copy.capabilities), undefined);
+  writeFileSync(path.join(root, placed.file), `${JSON.stringify(copy)}\n`);
+  entries.push(placed.entry);
+}
+function reject(name: string, note: string, mutate: (copy: J) => void, expected: J, publication = false) {
+  const copy = envelope();
+  copy.capabilities = [...baseCapabilities];
+  mutate(copy);
+  const found = firstIssue(copy, publication);
+  if (JSON.stringify(found) !== JSON.stringify(expected))
+    throw new Error(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(found)}`);
+  const refusal = shippedIssue(shippedCapabilities(root), copy.capabilities);
+  const placed = placeCase(name, note, 'reject', refusal, found);
+  writeFileSync(path.join(root, placed.file), `${JSON.stringify(copy)}\n`);
+  entries.push(placed.entry);
+}
+const node = (copy: J): J => copy.document.pages[2].components[0];
+const flow = (copy: J): J => node(copy).props.flow;
+const changed = (change: (value: J) => void) => (copy: J) => { change(flow(copy)); };
+const op = (copy: J, index = 0): J => flow(copy).operations[index];
+const field = (copy: J, stepIndex = 0, groupIndex = 0, fieldIndex = 0): J => flow(copy).steps[stepIndex].groups[groupIndex].fields[fieldIndex];
+const addOperation = (copy: J, id: string) => { flow(copy).operations.push(fire(id)); return op(copy, flow(copy).operations.length - 1); };
+const addStep = (value: J, id: string, terminal: unknown = { type: 'submit' }) => { value.steps.push(step(id, terminal)); return value.steps.at(-1); };
+const terminal = (type: string) => ({ type });
+
+accept('form-flow-minimal', 'A one-step text form runs one fire operation as its submit.', minimalFlow());
+
+const addItem = minimalFlow();
+addItem.unavailableText = "EverShelf isn't available right now.";
+addItem.subtitle = { type: 'format', pattern: '{title} · Step {n} of {count}', args: {
+  title: { type: 'step', part: 'id' }, n: { type: 'step', part: 'number' }, count: { type: 'step', part: 'count' },
+} };
+addItem.draft = [
+  { key: 'barcode', kind: 'text', maxLength: 64 }, { key: 'manual', kind: 'boolean', initial: L(false) },
+  { key: 'name', kind: 'text', maxLength: 200 }, { key: 'brand', kind: 'text', maxLength: 200 },
+  { key: 'quantity', kind: 'number', initial: L(1), bounds: { min: 1, max: 999, step: 1 } },
+  { key: 'hasExpiry', kind: 'boolean', initial: L(false) }, { key: 'expiry', kind: 'date' },
+  { key: 'prepared', kind: 'boolean', initial: L(false) }, { key: 'productId', kind: 'number' },
+  { key: 'location', kind: 'choice', initial: L('dispensa'), options: [
+    { value: 'dispensa', label: 'Pantry' }, { value: 'frigo', label: 'Fridge' }, { value: 'freezer', label: 'Freezer' },
+  ] },
+];
+addItem.operations = [
+  { id: 'resolve', kind: 'response', service: 'evershelf.resolve_barcode', timeoutSeconds: 15, mode: 'blocking',
+    busyText: L('Looking Up Product'), data: [{ key: 'barcode', value: D('barcode') }], failureText: L('Unable to resolve barcode.'),
+    assign: [{ key: 'name', value: R('resolve', ['product', 'name']), policy: 'always' }], then: ['prepare'] },
+  { id: 'prepare', kind: 'response', service: 'evershelf.prepare_scanned_product', timeoutSeconds: 15, mode: 'background', reuse: 'same-input',
+    blocksSubmit: true, when: exists(D('name')), data: [{ key: 'name', value: D('name') }, { key: 'barcode', value: D('barcode') }],
+    failureText: L("Couldn't save this product."), then: ['suggest'] },
+  { id: 'suggest', kind: 'response', service: 'evershelf.suggest_location', timeoutSeconds: 10, mode: 'background', reuse: 'same-input',
+    when: not(touched('location')), data: [{ key: 'name', value: D('name') }], failureText: L(''),
+    assign: [{ key: 'location', value: R('suggest', ['location']), policy: 'untouched', when: compare(R('suggest', ['location']), L('unknown'), 'ne') }] },
+  { id: 'readExpiry', kind: 'response', service: 'evershelf.read_expiry_image', timeoutSeconds: 45, mode: 'blocking',
+    busyText: L('Reading Expiration Date'), data: [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }],
+    failureText: L('Unable to read expiration date.'), assign: [{ key: 'expiry', value: R('readExpiry', ['expiry_date']), policy: 'always' }] },
+  { id: 'add', kind: 'response', service: 'evershelf.add_scanned_item', timeoutSeconds: 20, mode: 'blocking', idempotencyKey: 'idempotency_key',
+    exitWhileBusy: 'confirm', data: [{ key: 'name', value: D('name') }, { key: 'location', value: D('location') },
+      { key: 'quantity', value: D('quantity', 'number') }, { key: 'expiry_date', value: D('expiry'), when: compare(D('hasExpiry', 'boolean'), L(true)) }],
+    failureText: L('Unable to add this item.'), failWhen: compare(R('add', ['success'], 'boolean'), L(false)) },
+];
+addItem.steps = [
+  { id: 'barcode', groups: [
+    { id: 'camera', fields: [{ key: 'barcode', label: 'Barcode', control: 'barcode-scanner', scanner: {
+      symbologies: ['ean-13', 'ean-8', 'upc-e', 'upc-a', 'code-128'], cooldownMs: 800, onValue: [{ type: 'run', operation: 'resolve' }],
+    } }] },
+    { id: 'item', fields: [{ key: 'name', label: 'Product Name', control: 'text', required: true },
+      { id: 'manual', label: 'Enter Manually', control: 'button', do: [set('manual', L(true))] }] },
+  ], primary: { label: L('Next'), do: [{ type: 'run', operation: 'prepare' }, { type: 'next' }] } },
+  { id: 'expiry', groups: [{ id: 'camera', fields: [
+    { id: 'photo', label: 'Expiration Date', control: 'photo-capture', capture: { maxSide: 1600, quality: 0.8, shutterLabel: 'Read Date', onCapture: [{ type: 'run', operation: 'readExpiry' }] } },
+    { key: 'hasExpiry', label: 'Expiration Date', control: 'toggle' }, { key: 'expiry', label: 'Expires', control: 'date' },
+    { id: 'expiryQuick', key: 'expiry', label: 'Quick Dates', control: 'date-presets', presets: [{ label: '3 Days', add: { days: 3 } }, { label: '1 Month', add: { months: 1 } }], also: [set('hasExpiry', L(true))] },
+  ] }], primary: { label: L('Next'), do: [{ type: 'next' }] } },
+  { id: 'review', groups: [
+    { id: 'item', fields: [{ key: 'name', label: 'Product Name', control: 'text', required: true }, { key: 'quantity', label: 'Quantity', control: 'number' }] },
+    { id: 'location', fields: [{ key: 'location', label: 'Location', control: 'choice' }] },
+  ], primary: { label: L('Add Item'), do: [{ type: 'submit' }] } },
+];
+addItem.submit = { operation: 'add', ensure: ['prepare'], requires: exists(D('name')), requiresText: L('A product name is required.'),
+  done: { mode: 'confirm', title: L('Item Added') }, refresh: [{ providerId: 'source-power' }, { sourceId: 'source-entity' }] };
+addItem.exit = { whileBusy: 'cancel', withChanges: 'confirm' };
+accept('form-flow-add-item', 'The Add Item reference: five operations, three steps, a barcode scanner and photo capture, without the Studio-only fallback.', addItem);
+
+const navigation = minimalFlow();
+navigation.steps = [step('first', terminal('next')), step('second', terminal('goto'))];
+navigation.steps[0].onEnter = [{ type: 'run', operation: 'save' }];
+navigation.steps[0].secondary = { label: L('Skip'), do: [{ type: 'goto', step: 'second' }] };
+navigation.steps[1].primary.do = [{ type: 'back' }, { type: 'submit' }];
+accept('form-flow-step-navigation', 'Step actions use next, goto, back, a secondary Skip and onEnter.', navigation);
+
+const kinds = minimalFlow();
+kinds.draft.push({ key: 'quantity', kind: 'number', bounds: { min: 1, max: 10, step: 1 } },
+  { key: 'expires', kind: 'date' }, { key: 'location', kind: 'choice', options: [{ value: 'home', label: 'Home' }] });
+kinds.steps[0].groups[0].fields.push(
+  { key: 'quantity', label: 'Quantity', control: 'number' }, { key: 'expires', label: 'Expires', control: 'date' },
+  { key: 'location', label: 'Location', control: 'choice' });
+accept('form-flow-draft-kinds', 'All five scalar draft kinds carry their bounds, limits and choice options.', kinds);
+
+const operands = minimalFlow();
+operands.steps[0].instructions = [{ type: 'format', pattern: '{draft} {result} {step}', args: { draft: D('title'), result: R('save', ['name']), step: { type: 'step', part: 'id' } } }];
+operands.operations[0].data.push({ key: 'choice', value: { type: 'choose', cases: [{ when: touched('title'), then: D('title') }], otherwise: L('none') } });
+operands.operations[0].target = { type: 'object', fields: { count: { type: 'math', op: 'add', args: [L(1), L(2)] }, date: { type: 'date', op: 'days-between', from: L('2026-01-01'), to: L('2026-01-02') } } };
+operands.operations[0].data.push({ key: 'source', value: { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'string', missing: 'unavailable' } });
+accept('form-flow-operands', 'Draft, result, step and source reads compose through format, choose, math and date.', operands);
+
+const predicates = minimalFlow();
+predicates.steps[0].groups[0].visibleWhen = all(any(touched('title'), operationState('save', 'running')), not(operationState('save', 'failed')));
+accept('form-flow-predicates', 'Touched and operation predicates compose in all, any and not.', predicates);
+
+const policies = minimalFlow();
+policies.operations[0].kind = 'response';
+policies.operations[0].assign = [
+  { key: 'title', value: R('save', ['title']), policy: 'always' },
+  { key: 'done', value: R('save', ['done'], 'boolean'), policy: 'untouched', when: exists(R('save', ['done'], 'boolean')) },
+];
+accept('form-flow-assign-policies', 'A response operation assigns always and only while untouched, with a conditional assignment.', policies);
+
+const thenChain = minimalFlow();
+thenChain.operations = Array.from({ length: 4 }, (_, index) => ({ ...fire(`op${index}`), ...(index < 3 ? { then: [`op${index + 1}`] } : {}) }));
+thenChain.submit.operation = 'op0';
+accept('form-flow-then-chain', 'A form permits an acyclic A to B to C to D operation chain at depth four.', thenChain);
+
+const pick = minimalFlow();
+pick.operations[0].kind = 'response';
+pick.operations[0].data = [{ pick: ['title', 'quantity'], from: { operation: 'save', path: ['product'] } }, { key: 'title', value: D('title'), when: touched('title') }];
+accept('form-flow-pick-entry', 'A result pick forwards present paths alongside a conditional plain entry.', pick);
+
+const fullSubmit = minimalFlow();
+fullSubmit.operations[0].idempotencyKey = 'idempotency_key';
+fullSubmit.operations.push(fire('ensure'));
+fullSubmit.submit = { operation: 'save', ensure: ['ensure'], requires: exists(D('title')), requiresText: L('Title required.'),
+  idempotencyKey: 'ignored', done: { mode: 'confirm', title: L('Saved'), message: L('The item is saved.') },
+  refresh: [{ providerId: 'source-power' }, { sourceId: 'source-entity' }] };
+delete fullSubmit.submit.idempotencyKey;
+accept('form-flow-submit-full', 'Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds.', fullSubmit);
+
+const exit = minimalFlow();
+exit.exit = { whileBusy: 'confirm', confirm: { title: 'Stop?', message: 'A call is still running.', confirmLabel: 'Stop' }, withChanges: 'confirm' };
+accept('form-flow-exit-confirm', 'Exit guards confirm while busy and when the draft has changes.', exit);
+
+const presets = minimalFlow();
+presets.draft.push({ key: 'expiry', kind: 'date' });
+presets.steps[0].groups[0].fields.push({ key: 'expiry', label: 'Quick Dates', control: 'date-presets', presets: [
+  { label: 'Today', add: { days: 0 } }, { label: 'Next Month', add: { months: 1 } },
+], also: [set('done', L(true))] });
+accept('form-flow-date-presets', 'Date presets cover days and months and run a follow-up action.', presets);
+
+const scanner = minimalFlow();
+scanner.steps[0].groups[0].fields[0].control = 'barcode-scanner';
+scanner.steps[0].groups[0].fields[0].scanner = { symbologies: ['ean-13', 'qr', 'data-matrix'], cooldownMs: 500,
+  armedWhen: compare(D('title'), L('')), onValue: [{ type: 'set', key: 'title', value: { type: 'operand', value: L('scanned') } }] };
+accept('barcode-scanner-basic', 'A flow barcode scanner declares symbologies, cooldown, arming and onValue actions.', scanner);
+
+const capture = minimalFlow();
+capture.steps[0].groups[0].fields.push({ id: 'photo', label: 'Photo', control: 'photo-capture', capture: {
+  maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }],
+} });
+capture.operations[0].data = [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }];
+accept('photo-capture-basic', 'Photo capture runs an operation whose data reads the scoped input image.', capture);
+
+reject('form-flow-provider-and-flow', 'Flow and provider props are mutually exclusive.', copy => {
+  node(copy).props = { ...legacyProps(), flow: minimalFlow() };
+}, issue('invalid_combination', '/document/pages/2/components/0/props/flow'));
+reject('form-flow-with-presentation', 'A flow has its own header and cannot carry provider presentation.', copy => {
+  node(copy).props.presentation = { subtitle: 'Provider copy' };
+}, issue('invalid_combination', '/document/pages/2/components/0/props/presentation'));
+reject('form-flow-fallback-in-publication', 'The Studio-only fallback is stripped before a flow is served.', copy => {
+  node(copy).props.fallback = legacyProps();
+}, issue('unknown_field', '/document/pages/2/components/0/props/fallback'), true);
+reject('form-flow-unknown-key', 'A flow is a strict object.', changed(value => { value.wizard = true; }), issue('unknown_field', pointer('/wizard')));
+reject('form-flow-duplicate-draft-key', 'Draft keys are unique.', changed(value => { value.draft[1].key = 'title'; }), issue('duplicate_id', pointer('/draft/1/key')));
+reject('form-flow-duplicate-step-id', 'Step ids are unique.', changed(value => { addStep(value, 'details'); }), issue('duplicate_id', pointer('/steps/1/id')));
+reject('form-flow-duplicate-op-id', 'Operation ids are unique.', changed(value => { value.operations.push(fire('save')); }), issue('duplicate_id', pointer('/operations/1/id')));
+reject('form-flow-duplicate-field-id', 'Field ids default to their key and are unique within a step.', changed(value => { value.steps[0].groups[0].fields[1].id = 'title'; }), issue('duplicate_id', pointer('/steps/0/groups/0/fields/1/id')));
+reject('form-flow-unknown-bind', 'A field must bind a declared draft key.', copy => { field(copy).key = 'missing'; }, issue('invalid_reference', pointer('/steps/0/groups/0/fields/0/key')));
+reject('form-flow-bind-kind-mismatch', 'A toggle cannot bind a text key.', copy => { field(copy, 0, 0, 1).control = 'toggle'; field(copy, 0, 0, 1).key = 'title'; }, issue('binding_type', pointer('/steps/0/groups/0/fields/1/control')));
+reject('form-flow-choice-without-options', 'A choice draft requires options.', changed(value => { value.draft.push({ key: 'location', kind: 'choice' }); }), issue('missing_required', pointer('/draft/2/options')));
+reject('form-flow-bounds-inverted', 'Number bounds cannot be inverted.', changed(value => { value.draft.push({ key: 'quantity', kind: 'number', bounds: { min: 3, max: 2 } }); }), issue('invalid_value', pointer('/draft/2/bounds')));
+reject('form-flow-missing-timeout', 'Every operation names a timeout.', copy => { delete op(copy).timeoutSeconds; }, issue('missing_required', pointer('/operations/0/timeoutSeconds')));
+reject('form-flow-timeout-zero', 'Operation timeout starts at one second.', copy => { op(copy).timeoutSeconds = 0; }, issue('invalid_value', pointer('/operations/0/timeoutSeconds')));
+reject('form-flow-timeout-over-60', 'Operation timeout stops at sixty seconds.', copy => { op(copy).timeoutSeconds = 61; }, issue('invalid_value', pointer('/operations/0/timeoutSeconds')));
+reject('form-flow-service-malformed', 'Operation services use domain.service.', copy => { op(copy).service = 'evershelf'; }, issue('invalid_value', pointer('/operations/0/service')));
+reject('form-flow-assign-on-fire', 'A fire operation cannot assign response data.', copy => { op(copy).assign = [{ key: 'title', value: L('x'), policy: 'always' }]; }, issue('invalid_combination', pointer('/operations/0/assign')));
+reject('form-flow-assign-unknown-key', 'An assignment names a declared draft key.', copy => { op(copy).kind = 'response'; op(copy).assign = [{ key: 'missing', value: L('x'), policy: 'always' }]; }, issue('invalid_reference', pointer('/operations/0/assign/0/key')));
+reject('form-flow-assign-policy-unknown', 'Assignment policy is always or untouched.', copy => { op(copy).kind = 'response'; op(copy).assign = [{ key: 'title', value: L('x'), policy: 'block' }]; }, issue('unknown_variant', pointer('/operations/0/assign/0/policy')));
+reject('form-flow-then-unknown', 'A then edge names an operation.', copy => { op(copy).then = ['missing']; }, issue('invalid_reference', pointer('/operations/0/then/0')));
+reject('form-flow-then-cycle', 'Operation then edges are acyclic.', changed(value => {
+  value.operations.push(fire('next')); value.operations[0].then = ['next']; value.operations[1].then = ['save'];
+}), issue('invalid_reference', pointer('/operations/1/then/0')));
+reject('form-flow-then-too-deep', 'Operation chains stop at depth four.', changed(value => {
+  value.operations = Array.from({ length: 6 }, (_, index) => ({ ...fire(`op${index}`), ...(index < 5 ? { then: [`op${index + 1}`] } : {}) }));
+  value.submit.operation = 'op0';
+}), issue('limit_exceeded', pointer('/operations/4/then/0')));
+reject('form-flow-result-unknown-op', 'A result read names an operation.', copy => { op(copy).failureText = R('missing', ['message']); }, issue('invalid_reference', pointer('/operations/0/failureText/from/operation')));
+reject('form-flow-result-path-bad', 'Result paths reject reserved prototype segments.', copy => { op(copy).failureText = R('save', ['__proto__']); }, issue('invalid_value', pointer('/operations/0/failureText/from/path/0')));
+reject('form-flow-input-outside-capture', 'An input read stands only in data for an onCapture operation.', copy => { op(copy).data[0].value = { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' }; }, issue('invalid_combination', pointer('/operations/0/data/0/value/from')));
+reject('form-flow-draft-read-outside-flow', 'A draft read stands only inside a flow.', copy => {
+  copy.document.pages[1].components[0].props.value = { type: 'expr', value: D('title') };
+}, issue('invalid_combination', '/document/pages/1/components/0/props/value/value/from'));
+reject('form-flow-step-operand-outside-flow', 'A step operand stands only inside a flow.', copy => {
+  copy.document.pages[1].components[0].props.value = { type: 'expr', value: { type: 'step', part: 'number' } };
+}, issue('invalid_combination', '/document/pages/1/components/0/props/value/value'));
+reject('form-flow-touched-unknown-key', 'Touched predicates name a draft key.', copy => { field(copy).visibleWhen = touched('missing'); }, issue('invalid_reference', pointer('/steps/0/groups/0/fields/0/visibleWhen/key')));
+reject('form-flow-operation-predicate-unknown-state', 'Operation states come from the closed state list.', copy => { field(copy).visibleWhen = operationState('save', 'busy'); }, issue('unknown_variant', pointer('/steps/0/groups/0/fields/0/visibleWhen/is/0')));
+reject('form-flow-step-action-no-terminal', 'A step action ends in next, goto or submit.', copy => { flow(copy).steps[0].primary.do = [{ type: 'run', operation: 'save' }]; }, issue('invalid_value', pointer('/steps/0/primary/do')));
+reject('form-flow-step-action-two-terminals', 'A step action has exactly one terminal action.', copy => { flow(copy).steps[0].primary.do = [{ type: 'goto', step: 'details' }, { type: 'submit' }]; }, issue('invalid_value', pointer('/steps/0/primary/do/1')));
+reject('form-flow-next-on-last-step', 'The last step cannot go next.', copy => { flow(copy).steps[0].primary.do = [{ type: 'next' }]; }, issue('invalid_reference', pointer('/steps/0/primary/do/0')));
+reject('form-flow-goto-unknown', 'A goto names a step.', copy => { flow(copy).steps[0].primary.do = [{ type: 'goto', step: 'missing' }]; }, issue('invalid_reference', pointer('/steps/0/primary/do/0/step')));
+reject('form-flow-unreachable-step', 'Every step is reachable from step one by next or goto.', changed(value => {
+  addStep(value, 'second'); addStep(value, 'third');
+  value.steps[0].primary.do = [{ type: 'next' }]; value.steps[1].primary.do = [{ type: 'submit' }];
+}), issue('invalid_reference', pointer('/steps/2/id')));
+reject('form-flow-no-submit-path', 'A reachable step can submit the flow.', changed(value => {
+  addStep(value, 'second', { type: 'goto', step: 'details' }); value.steps[0].primary.do = [{ type: 'next' }];
+}), issue('invalid_reference', pointer('/submit')));
+reject('form-flow-submit-op-unknown', 'Submit names an operation.', copy => { flow(copy).submit.operation = 'missing'; }, issue('invalid_reference', pointer('/submit/operation')));
+reject('form-flow-submit-background', 'Submit is a blocking operation.', copy => { op(copy).mode = 'background'; }, issue('invalid_combination', pointer('/submit/operation')));
+reject('form-flow-requires-without-text', 'A submit requirement includes refusal copy.', copy => { flow(copy).submit.requires = exists(D('title')); }, issue('missing_required', pointer('/submit/requiresText')));
+reject('form-flow-idempotency-collides', 'Idempotency keys do not collide with service data keys.', copy => { op(copy).idempotencyKey = 'title'; }, issue('invalid_combination', pointer('/operations/0/idempotencyKey')));
+reject('form-flow-refresh-unknown', 'A refresh target names a known provider.', copy => { flow(copy).submit.refresh = [{ providerId: 'missing-provider' }]; }, issue('invalid_reference', pointer('/submit/refresh/0/providerId')));
+reject('form-flow-exit-confirm-without-copy', 'A confirming busy exit supplies copy.', copy => { flow(copy).exit = { whileBusy: 'confirm' }; }, issue('missing_required', pointer('/exit/confirm')));
+reject('form-flow-success-push', 'Form success remains back, dismiss or dismiss-then-push.', copy => { node(copy).success = { type: 'push', pageId: 'page-echo', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' }; }, issue('invalid_combination', '/document/pages/2/components/0/success'));
+reject('form-flow-draft-limit', 'A flow holds at most 32 draft keys.', changed(value => { value.draft = Array.from({ length: 33 }, (_, index) => ({ key: `key${index}`, kind: 'text' })); }), issue('limit_exceeded', pointer('/draft')));
+reject('form-flow-steps-limit', 'A flow holds at most eight steps.', changed(value => {
+  value.steps = Array.from({ length: 9 }, (_, index) => step(`step${index}`, { type: 'submit' }));
+}), issue('limit_exceeded', pointer('/steps')));
+reject('form-flow-ops-limit', 'A flow holds at most sixteen operations.', changed(value => { value.operations = Array.from({ length: 17 }, (_, index) => fire(`op${index}`)); }), issue('limit_exceeded', pointer('/operations')));
+reject('form-flow-data-limit', 'An operation holds at most 32 data entries.', copy => { op(copy).data = Array.from({ length: 33 }, (_, index) => ({ key: `data${index}`, value: L(index) })); }, issue('limit_exceeded', pointer('/operations/0/data')));
+reject('form-flow-presets-on-text', 'Date presets stand only on date-presets controls.', copy => { field(copy).presets = [{ label: 'Today', add: { days: 0 } }]; }, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/presets')));
+reject('form-flow-button-with-key', 'A button carries an id, not a draft key.', copy => {
+  field(copy).control = 'button'; field(copy).do = [set('done', L(true))];
+}, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/key')));
+reject('form-flow-two-forms', 'A surface still holds only one form.', copy => {
+  copy.document.pages[2].components.push({ ...structuredClone(node(copy)), id: 'second-form' });
+}, issue('invalid_combination', '/document/pages/2/components/1'));
+reject('barcode-scanner-outside-flow', 'A barcode scanner cannot stand on a provider form.', copy => {
+  node(copy).props = { ...legacyProps(), fields: [{ key: 'title', label: 'Barcode', control: 'barcode-scanner' }] };
+}, issue('invalid_combination', '/document/pages/2/components/0/props/fields/0/control'));
+reject('barcode-scanner-missing-config', 'A barcode scanner requires scanner settings.', copy => { field(copy).control = 'barcode-scanner'; }, issue('missing_required', pointer('/steps/0/groups/0/fields/0/scanner')));
+reject('barcode-scanner-unknown-symbology', 'Barcode symbologies come from the closed capability list.', copy => {
+  field(copy).control = 'barcode-scanner'; field(copy).scanner = { symbologies: ['pdf-417'], cooldownMs: 500, onValue: [] };
+}, issue('unknown_variant', pointer('/steps/0/groups/0/fields/0/scanner/symbologies/0')));
+reject('barcode-scanner-cooldown-range', 'Barcode cooldown starts at 250 milliseconds.', copy => {
+  field(copy).control = 'barcode-scanner'; field(copy).scanner = { symbologies: ['qr'], cooldownMs: 100, onValue: [] };
+}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/scanner/cooldownMs')));
+reject('barcode-scanner-bound-non-text', 'A barcode scanner binds a text draft key.', copy => {
+  field(copy, 0, 0, 1).control = 'barcode-scanner'; field(copy, 0, 0, 1).scanner = { symbologies: ['qr'], cooldownMs: 500, onValue: [] };
+}, issue('binding_type', pointer('/steps/0/groups/0/fields/1/control')));
+reject('photo-capture-with-key', 'Photo capture never binds a draft key.', copy => {
+  field(copy).control = 'photo-capture'; field(copy).capture = { maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }] };
+  op(copy).data = [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }];
+}, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/key')));
+reject('photo-capture-no-run', 'Capture actions include a run operation.', copy => {
+  delete field(copy).key; field(copy).id = 'photo'; field(copy).control = 'photo-capture'; field(copy).capture = { maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'cancel', operation: 'save' }] };
+}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/capture/onCapture')));
+reject('photo-capture-size-range', 'Photo maximum side stops at 2048.', copy => {
+  delete field(copy).key; field(copy).id = 'photo'; field(copy).control = 'photo-capture'; field(copy).capture = { maxSide: 4096, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }] };
+  op(copy).data = [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }];
+}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/capture/maxSide')));
+reject('form-flow-capability-missing', 'The publication manifest declares form-flow when its document uses one.', copy => {
+  copy.capabilities = copy.capabilities.filter((capability: string) => capability !== 'sh.form-flow@1');
+}, issue('capability_manifest_mismatch', '/capabilities'), true);
+reject('form-flow-also-on-text', 'Preset follow-up actions stand only on date-presets.', copy => { field(copy).also = [set('done', L(true))]; }, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/also')));
+reject('form-flow-exit-busy-background', 'Exit while busy policy applies only to blocking operations.', copy => { op(copy).mode = 'background'; op(copy).exitWhileBusy = 'confirm'; }, issue('invalid_combination', pointer('/operations/0/exitWhileBusy')));
+reject('form-flow-status-limit', 'An operation holds at most four status entries.', copy => {
+  op(copy).status = Array.from({ length: 5 }, () => ({ text: L('Status'), severity: 'info' }));
+}, issue('limit_exceeded', pointer('/operations/0/status')));
+
+const index = JSON.parse(readFileSync(indexPath, 'utf8'));
+const next = new Set(entries.map(entry => entry.file));
+for (const { file } of index.cases)
+  if (/^reject\/(?:pending-)?(?:form-flow|barcode-scanner|photo-capture)-/.test(file) && !next.has(file)) unlinkSync(path.join(root, file));
+index.cases = index.cases.filter((item: J) => !/^(?:accept|reject)\/(?:pending-)?(?:form-flow|barcode-scanner|photo-capture)-/.test(item.file));
+index.cases.push(...entries);
+writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
