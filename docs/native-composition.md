@@ -1034,6 +1034,59 @@ omit the presentation and its capability. The Studio preview remains the existin
 structural form placeholder and does not fake provider data, focus, keyboard or
 Return behavior.
 
+### Form flows (`sh.form-flow@1`, pending)
+
+A modal form may be provider-backed or flow-backed. `form.props.flow` is the
+flow variant; `providerId` and `presentation` are invalid with it. Its strict
+grammar is authored data: no executable code, template expression, or route
+layout is embedded in Studio or the publication.
+
+| Part | Closed contract |
+|---|---|
+| Draft | 1–32 scalar keys (`text`, `number`, `boolean`, `date`, `choice`), optional initial value, text length, number bounds and choice options |
+| Steps | 1–8 steps, each with 1–8 groups and 1–12 fields; each primary or secondary action list ends in exactly one `next`, `goto`, or `submit` |
+| Fields | text, multiline, number, toggle, choice, date, time, percent, segmented, date presets, button, note, barcode scanner and photo capture; duplicate draft bindings are allowed only with distinct field ids |
+| Actions | `set`, `run`, `cancel`, `next`, `goto`, `back`, `submit`; set values may clear, use an operand, or use today plus a calendar offset |
+| Operations | 0–16 calls to `domain.service`, `fire` or `response`, with a required 1–60 second timeout, blocking or background mode, data, optional target, assigns, `then`, status, reuse, idempotency key and failure copy |
+| Submit and exit | One blocking submit operation, optional ensure/requires/refresh rules, confirm or dismiss completion, and cancel/confirm behavior while busy and with draft changes |
+
+Flow-scoped expressions extend the ordinary tagged operand language. A `read`
+may use `from: {type: "draft", key}`, `result` with an operation and path, or
+`input`; `step` supplies the current step number, count or id. Predicates add
+`touched` and `operation` state checks. These forms are `invalid_combination`
+outside `props.flow`. Result paths remain arrays of at most eight safe segments.
+A draft `initial` sees only open-time source, viewer, clock and parameter values,
+never draft, result, step, touched or operation state.
+
+The compiler refuses duplicate draft, step, operation and field ids; unknown
+key, operation and step references; incompatible control bindings; terminal or
+reachability errors; operation `then` cycles and excess depth; submit to a
+non-blocking or unknown operation; capture runs without image input; and
+colliding idempotency/data keys. Totals are bounded to 64 fields, 16 assigns
+per operation, 32 data entries, four `then` edges/depth, four status entries,
+eight refresh targets, four ensure operations and 128 operand nodes across an
+operation's target, conditions and data.
+
+`sh.form-flow@1` covers all actions, operands, predicates, flow copy and the
+button, note and date-preset controls. `sh.barcode-scanner@1` is added for a
+barcode field; `sh.photo-capture@1` is added for photo capture. Conditions and
+ordinary operands retain their existing capability ids. `sh.form-presentation@1`
+is rejected on a flow because the flow owns each step's header.
+
+While the three ids are pending, Studio keeps the form in its draft but serves a
+target that lacks `sh.form-flow@1` through `props.fallback`, an authored provider
+form. `fallback` is Studio-only: lowering removes both `flow` and `fallback` and
+publishes the provider props, while a flow without fallback is refused with
+“Add a fallback form, or wait until the app supports form flows.” A target that
+lists `sh.form-flow@1` keeps the flow and strips `fallback`. A raw publication
+that still carries `fallback` is rejected at `.../props/fallback`; promotion is
+the pending-capability edit, not a draft rewrite.
+
+Service availability and a missing submit idempotency key are authoring
+warnings. Preview calls are always simulated in the contract: the Studio and
+publication corpus do not turn a form operation into an execution path on a
+real device or Home Assistant service.
+
 ### Alarm navigation (`sh.alarm-mode@1`)
 
 Add a source (the target is literal-only and must be `alarm_control_panel.*`):

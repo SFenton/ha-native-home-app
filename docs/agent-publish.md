@@ -47,6 +47,8 @@ Removing the lock does not clear an unconfirmed write in the record.
 
 Ship Native first. Before enabling a new Studio publisher or promoting capabilities, verify its shipped target against the installed reader, not the Native branch or the Studio compiler. Compare the entire manifest returned by `check --json` with that reader's supported IDs. Studio refuses publication if any served ID is outside its shipped target, even though its editor can compile pending IDs. After publishing, verify that the reader adopted the exact live revision and envelope hash; a working layout can be its last-good revision.
 
+A flow form needs an authored provider `fallback` while `sh.form-flow@1` is pending. Studio lowers an unsupported target to that fallback and refuses a flow without one; the raw publication must never contain `fallback`. Once Native ships the form-flow, barcode and photo ids, remove them from the pending list only after the shipped target has been verified—the draft itself stays unchanged.
+
 Rehearse the saved prior draft with the candidate publisher before switching. A change to lowering (such as enabling `sh.sheet-levels@1`) can change the served document without a draft edit. If the prior draft no longer produces the live document **and** manifest, stop; do not bypass `draftIsLive` or republish the prior draft as an equivalent restore. Keep a single configured publisher during the transition: live preconditions are serialized by one Studio server, not across multiple writers.
 
 ## Rollback
