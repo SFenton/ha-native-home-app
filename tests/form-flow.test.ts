@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import {
   BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
-  formFlowCapabilities, formFlowSampleKey,
+  formFlowCapabilities, formFlowSampleKey, lowerFormFlows,
 } from '../src/shared/composition/form-flow';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { compositionWarnings } from '../src/shared/composition/lints';
@@ -33,7 +33,8 @@ describe('form-flow contract', () => {
   it('requires scanner and capture capabilities only when their controls exist', () => {
     const envelope = addItem();
     expect(formFlowCapabilities(form(envelope).props.flow)).toEqual([
-      BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
+      BARCODE_SCANNER_CAPABILITY, 'sh.conditions@1', 'sh.enabled-when@1', FORM_FLOW_CAPABILITY,
+      PHOTO_CAPTURE_CAPABILITY, 'sh.visible-when@1',
     ]);
     expect(compile(envelope.document).capabilities).toEqual(expect.arrayContaining([
       BARCODE_SCANNER_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
@@ -79,6 +80,168 @@ describe('form-flow contract', () => {
     expect(lowered.unlowered).toEqual([]);
     expect(form({ document: lowered.document }).props).not.toHaveProperty('fallback');
     expect(form({ document: lowered.document }).props.flow).toBeDefined();
+  });
+
+  it('preserves missing-control diagnostics on ordinary provider forms', () => {
+    const envelope = minimal();
+    form(envelope).props = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
+      fields: [{ key: 'title', label: 'Title' }] };
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'missing_required', pointer: '/document/pages/2/components/0/props/fields/0/control',
+    });
+  });
+
+  it('checks every initial predicate edge for flow-scope references', () => {
+    const initial = form(minimal()).props.flow.draft[0].initial;
+    expect(initial).toBeUndefined();
+    const prefix = '/document/pages/2/components/0/props/flow/draft/0/initial/cases/0/when';
+    const cases = [
+      [{ type: 'exists', value: { type: 'read', from: { type: 'draft', key: 'title' }, as: 'string', missing: 'unavailable' } }, `${prefix}/value`],
+      [{ type: 'exists', value: { type: 'read', from: { type: 'result', operation: 'save', path: ['name'] }, as: 'string', missing: 'unavailable' } }, `${prefix}/value`],
+      [{ type: 'touched', key: 'title' }, prefix],
+      [{ type: 'operation', id: 'save', is: ['running'] }, prefix],
+    ] as const;
+    cases.forEach(([when, pointer]) => {
+      const envelope = minimal();
+      form(envelope).props.flow.draft[0].initial = {
+        type: 'choose', cases: [{ when, then: { type: 'literal', value: 'yes' } }], otherwise: { type: 'literal', value: 'no' },
+      };
+      expect(firstIssue(envelope.document)).toEqual({ code: 'invalid_combination', pointer });
+    });
+  });
+
+  it.each([false, true])('enforces then depth independent of operation array order (reversed=%s)', reversed => {
+    const envelope = minimal();
+    const ids = Array.from({ length: 6 }, (_, index) => `op${index}`);
+    const operations = ids.map((id, index) => ({
+      id, kind: 'fire', service: ['script', `form_flow_${id}`].join('.'), data: [], timeoutSeconds: 5, mode: 'blocking',
+      failureText: { type: 'literal', value: 'Failed' }, ...(index < ids.length - 1 ? { then: [ids[index + 1]] } : {}),
+    }));
+    const flowValue = form(envelope).props.flow;
+    flowValue.operations = reversed ? [...operations].reverse() : operations;
+    flowValue.submit.operation = 'op0';
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'limit_exceeded', pointer: `/document/pages/2/components/0/props/flow/operations/${reversed ? 1 : 4}/then/0`,
+    });
+  });
+
+  it.each(['__proto__', '0', 'bad.path'])('rejects an unsafe pick result path segment %s', segment => {
+    const envelope = minimal();
+    form(envelope).props.flow.operations[0].data = [{ pick: ['title'], from: { operation: 'save', path: [segment] } }];
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'invalid_value', pointer: '/document/pages/2/components/0/props/flow/operations/0/data/0/from/path/0',
+    });
+  });
+
+  it('includes picked service-data keys in idempotency collisions', () => {
+    const envelope = minimal();
+    const operation = form(envelope).props.flow.operations[0];
+    operation.idempotencyKey = 'title';
+    operation.data = [{ pick: ['title'], from: { operation: 'save', path: ['product'] } }];
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/flow/operations/0/idempotencyKey',
+    });
+  });
+
+  it('keeps field identities unique across every group in a step', () => {
+    const envelope = minimal();
+    const step = form(envelope).props.flow.steps[0];
+    step.groups = [
+      { id: 'first', fields: [step.groups[0].fields[0]] },
+      { id: 'second', fields: [structuredClone(step.groups[0].fields[0])] },
+    ];
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'duplicate_id', pointer: '/document/pages/2/components/0/props/flow/steps/0/groups/1/fields/0/id',
+    });
+  });
+
+  it('enforces the draft-key grammar on declarations and references', () => {
+    const mutations = [
+      (envelope: any) => { form(envelope).props.flow.draft[0].key = '1bad.key'; },
+      (envelope: any) => { form(envelope).props.flow.steps[0].groups[0].fields[0].key = 'bad-key'; },
+      (envelope: any) => { form(envelope).props.flow.operations[0].data[0].value.from.key = 'a'.repeat(41); },
+      (envelope: any) => { form(envelope).props.flow.steps[0].groups[0].visibleWhen = { type: 'touched', key: 'bad.key' }; },
+    ];
+    mutations.forEach(mutate => {
+      const envelope = minimal();
+      mutate(envelope);
+      expect(firstIssue(envelope.document)?.code).toBe('invalid_value');
+    });
+    const envelope = minimal();
+    form(envelope).props.flow.draft[0].key = 'A' + 'b'.repeat(39);
+    form(envelope).props.flow.steps[0].groups[0].fields[0].key = 'A' + 'b'.repeat(39);
+    form(envelope).props.flow.operations[0].data[0].value.from.key = 'A' + 'b'.repeat(39);
+    expect(firstIssue(envelope.document)).toBeUndefined();
+  });
+
+  it('checks secondary step actions and their enablement', () => {
+    const envelope = minimal();
+    form(envelope).props.flow.steps[0].secondary = {
+      label: { type: 'literal', value: 'Cancel' },
+      enabledWhen: { type: 'operation', id: 'save', is: ['idle'] },
+      do: [{ type: 'back' }, { type: 'submit' }],
+    };
+    expect(firstIssue(envelope.document)).toBeUndefined();
+  });
+
+  it('requires the exact predicate and presentation-slot capability closure', () => {
+    const flowIds = new Set(['sh.form-flow@1', 'sh.conditions@1', 'sh.visible-when@1', 'sh.enabled-when@1',
+      'sh.barcode-scanner@1', 'sh.photo-capture@1']);
+    const envelope = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-predicates.json', 'utf8'));
+    expect(compile(envelope.document).capabilities.filter((capability: string) => flowIds.has(capability))).toEqual([
+      'sh.conditions@1', 'sh.enabled-when@1', 'sh.form-flow@1', 'sh.visible-when@1',
+    ]);
+    const reference = addItem();
+    expect(formFlowCapabilities(form(reference).props.flow).sort()).toEqual([
+      'sh.barcode-scanner@1', 'sh.conditions@1', 'sh.enabled-when@1', 'sh.form-flow@1',
+      'sh.photo-capture@1', 'sh.visible-when@1',
+    ]);
+  });
+
+  it('lowers only real flow nodes through nested UI child lists and saved components', () => {
+    const flowNode = () => {
+      const envelope = minimal();
+      const node = form(envelope);
+      node.props.fallback = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
+        fields: [{ key: 'title', label: 'Title', control: 'text' }] };
+      return node;
+    };
+    const document = { pages: [{ components: [
+      { type: 'local-tabs', tabs: [{ children: [flowNode()] }], blocks: [{ children: [flowNode()] }] },
+      { type: 'section', children: [flowNode()] },
+    ] }], modals: [], levels: [{ components: [flowNode()] }], componentLibrary: [{ node: flowNode() }] };
+    const result = lowerFormFlows(document, shippedCompositionCapabilities);
+    const fallback = flowNode().props.fallback;
+    const localTabs = result.document.pages[0].components[0], section = result.document.pages[0].components[1];
+    if (localTabs.type !== 'local-tabs' || localTabs.blocks === undefined || section.type !== 'section' || section.children === undefined)
+      throw new Error('Expected the authored child-list fixtures.');
+    expect(localTabs.tabs[0].children[0].props).toEqual(fallback);
+    expect(localTabs.blocks[0].children[0].props).toEqual(fallback);
+    expect(section.children[0].props).toEqual(fallback);
+    expect(result.document.levels[0].components[0].props).toEqual(fallback);
+    expect(result.document.componentLibrary[0].node.props).toEqual(fallback);
+    expect(result.unlowered).toEqual([]);
+    const supported = lowerFormFlows(document, [...shippedCompositionCapabilities, FORM_FLOW_CAPABILITY]);
+    const supportedSection = supported.document.pages[0].components[1];
+    if (supportedSection.type !== 'section' || supportedSection.children === undefined) throw new Error('Expected the section fixture.');
+    expect(supportedSection.children[0].props).not.toHaveProperty('fallback');
+    expect(lowerFormFlows(null, shippedCompositionCapabilities)).toEqual({ document: null, unlowered: [] });
+  });
+
+  it('never lowers a form-shaped literal in non-flow service data', () => {
+    const envelope = minimal();
+    const fallback = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
+      fields: [{ key: 'title', label: 'Title', control: 'text' }] };
+    form(envelope).props.fallback = fallback;
+    const literalForm = { type: 'form', props: { flow: { draft: [] }, fallback: { providerId: 'literal-provider' } } };
+    const button = { id: 'literal-payload', title: 'Run', type: 'primary-button', layout: { span: 1 }, props: {},
+      action: { type: 'call-service', domain: 'script', service: 'fixture', data: { type: 'object', fields: {
+        payload: { type: 'literal', value: literalForm },
+      } } } };
+    envelope.document.pages[0].components.push(button);
+    const served = servedDocument(envelope.document, shippedCompositionCapabilities).document;
+    expect(served.pages[0].components.at(-1).action.data.fields.payload.value).toEqual(literalForm);
+    expect(served.pages[2].components[0].props).toEqual(fallback);
   });
 
   it('exposes stable sample keys and the four non-blocking authoring warnings', () => {

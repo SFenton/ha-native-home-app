@@ -13,6 +13,7 @@ import { attachSchemaAccounting, beginSchemaAccounting, reportAccounting } from 
  */
 const object = z.strictObject;
 const id = identifierSchema;
+export const formFlowDraftKeySchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/, 'Use 1-40 letters, numbers or underscores, starting with a letter');
 const text = (maximum: number, blank = false) => z.string().max(maximum).refine(value => blank || Boolean(value.trim()));
 
 export const MAX_EXPRESSION_DEPTH = 8;
@@ -267,6 +268,15 @@ export type BudgetAccountingEvent =
   | { readonly type: 'schema-limit'; readonly pointer: string; readonly count: number; readonly limit: number;
     readonly direction: 'minimum' | 'maximum'; readonly partial: true };
 export type BudgetAccountingObserver = (event: BudgetAccountingEvent) => void;
+
+export function expressionPathIssues(path: readonly string[], pointer: string, code: CompositionIssue['code'] = 'invalid_reference'): CompositionIssue[] {
+  const issues: CompositionIssue[] = [];
+  path.forEach((segment, index) => {
+    if (new TextEncoder().encode(segment).length > 160 || ['__proto__', 'prototype', 'constructor'].includes(segment)
+      || !/^[A-Za-z0-9_-]+$/.test(segment) || /^\d+$/.test(segment)) issues.push({ code, pointer: `${pointer}/${index}` });
+  });
+  return issues;
+}
 
 /** Observer-only state shared by the expression and flow checkers. Never constructed on the unobserved path. */
 export class BudgetAccountingScope {
@@ -545,10 +555,7 @@ class Checker implements ExpressionFacts {
     for (const [key, item] of entries) this.literal(item, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, depth + 1);
   }
   private path(path: string[], pointer: string, code: CompositionIssue['code'] = 'invalid_reference') {
-    path.forEach((segment, index) => {
-      if (new TextEncoder().encode(segment).length > 160 || ['__proto__', 'prototype', 'constructor'].includes(segment)
-        || !/^[A-Za-z0-9_-]+$/.test(segment) || /^\d+$/.test(segment)) this.add(code, `${pointer}/${index}`);
-    });
+    this.issues.push(...expressionPathIssues(path, pointer, code));
   }
   predicate(value: FormFlowPredicate, pointer: string, depth: number, conditionDepth = 1) {
     if (!this.enter(pointer, depth)) return;
@@ -597,9 +604,11 @@ class Checker implements ExpressionFacts {
         break;
       case 'exists': this.needs.add('conditions'); this.operand(value.value, `${pointer}/value`, depth + 1); break;
       case 'touched':
+        this.needs.add('conditions');
         if (this.flow !== 'form') this.add('invalid_combination', pointer);
         break;
       case 'operation':
+        this.needs.add('conditions');
         if (this.flow !== 'form') this.add('invalid_combination', pointer);
         break;
     }
@@ -851,10 +860,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
     for (const [key, item] of entries) this.literal(item, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, depth + 1);
   }
   private path(path: string[], pointer: string, code: CompositionIssue['code'] = 'invalid_reference') {
-    path.forEach((segment, index) => {
-      if (new TextEncoder().encode(segment).length > 160 || ['__proto__', 'prototype', 'constructor'].includes(segment)
-        || !/^[A-Za-z0-9_-]+$/.test(segment) || /^\d+$/.test(segment)) this.add(code, `${pointer}/${index}`);
-    });
+    this.issues.push(...expressionPathIssues(path, pointer, code));
   }
   predicate(value: FormFlowPredicate, pointer: string, depth: number, conditionDepth = 1) {
     if (!this.enter(pointer, depth)) return;
@@ -900,9 +906,11 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'exists': this.needs.add('conditions'); this.operand(value.value, `${pointer}/value`, depth + 1); break;
       case 'touched':
+        this.needs.add('conditions');
         if (this.flow !== 'form') this.add('invalid_combination', pointer);
         break;
       case 'operation':
+        this.needs.add('conditions');
         if (this.flow !== 'form') this.add('invalid_combination', pointer);
         break;
     }

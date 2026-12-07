@@ -10,6 +10,7 @@ import { HaPublicationClient } from '../server/ha-publication';
 import { StudioStore } from '../server/store';
 import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
 import { FORM_FLOW_CAPABILITY } from '../src/shared/composition/form-flow';
+import { formFlowUnloweredWords } from '../src/shared/composition/lints';
 import { authoredNavigationGrid } from '../src/shared/composition/navigation-grid';
 import { compileCompositionDocument, INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
@@ -141,7 +142,9 @@ describe('form-flow lowering', () => {
     const document = withFlowForm();
     const { document: served, unlowered } = servedDocument(document, shippedCompositionCapabilities);
     expect(unlowered).toEqual([]);
-    expect(served.pages[2].components[0].props).toEqual(document.pages[2].components[0].props.fallback);
+    const fallbackOnly = structuredClone(document);
+    fallbackOnly.pages[2].components[0].props = fallbackOnly.pages[2].components[0].props.fallback;
+    expect(served).toEqual(fallbackOnly);
     expect(compileCompositionDocument(served).capabilities).not.toContain(FORM_FLOW_CAPABILITY);
     expect(document.pages[2].components[0].props.flow).toBeDefined();
   });
@@ -278,7 +281,12 @@ describe('publication compatibility', () => {
     const draft = await blocked.save(withFlowForm(false));
     const published = await blocked.request('/native/api/ha/publish', 'POST', { expectedRevision: draft.revision });
     expect(published.status).toBe(422);
-    expect(JSON.stringify(await published.json())).toContain('Add a fallback form');
+    expect(await published.json()).toEqual({
+      error: formFlowUnloweredWords,
+      code: 'unlowered_form_flow',
+      pointers: ['/document/pages/2/components/0/props/flow'],
+      liveWrite: 'not_written',
+    });
     expect(sentEnvelope(blocked)).toBeUndefined();
   });
 

@@ -782,7 +782,7 @@ const formProps = object({
   presentation: providerFormProps.shape.presentation.optional(),
   flow: formFlowSchema.optional(), fallback: providerFormProps.optional(),
 }).superRefine((props, context) => {
-  const replay = (issue: z.core.$ZodIssue) => {
+  const replay = (issue: z.core.$ZodIssue, root: unknown) => {
     if (issue.code === 'custom') {
       context.addIssue({ code: 'custom', path: issue.path, message: issue.message, params: issue.params });
     } else if (issue.code === 'unrecognized_keys') {
@@ -790,7 +790,9 @@ const formProps = object({
         code: 'custom', path: [...issue.path, key], message: 'unknown_field', params: { shCode: 'unknown_field' },
       }));
     } else {
-      const code = issue.code === 'invalid_type' ? 'missing_required'
+      let value = root;
+      for (const part of issue.path) value = value !== null && typeof value === 'object' ? Reflect.get(value, part) : undefined;
+      const code = issue.code === 'invalid_type' || (issue.code === 'invalid_value' && value === undefined) ? 'missing_required'
         : issue.code === 'too_big' || issue.code === 'too_small' ? 'limit_exceeded'
           : issue.code === 'invalid_union' || issue.code === 'invalid_value' ? 'unknown_variant' : 'invalid_value';
       context.addIssue({ code: 'custom', path: issue.path, message: code, params: { shCode: code } });
@@ -804,7 +806,7 @@ const formProps = object({
       context.addIssue({ code: 'custom', path: ['presentation'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
     if (!providerFields && props.presentation === undefined) {
       const parsed = flowFormProps.safeParse(props);
-      if (!parsed.success) parsed.error.issues.forEach(replay);
+      if (!parsed.success) parsed.error.issues.forEach(issue => replay(issue, props));
     }
     return;
   }
@@ -814,7 +816,7 @@ const formProps = object({
     const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number' ? props.fields?.[issue.path[1]] : undefined;
     if (issue.path.at(-1) === 'control' && (field?.control === 'barcode-scanner' || field?.control === 'photo-capture')) {
       context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
-    } else replay(issue);
+    } else replay(issue, props);
   });
 }) as z.ZodType<FormProps>;
 const recordForm = object({

@@ -58,6 +58,14 @@ const baseCapabilities = capabilities(pendingBase);
 const flowRoot = '/document/pages/2/components/0/props/flow';
 const pointer = (suffix = '') => `${flowRoot}${suffix}`;
 const issue = (code: string, at: string) => ({ code, pointer: at });
+const specFirstIssues: Record<string, J> = {
+  'form-flow-bind-kind-mismatch': issue('binding_type', pointer('/steps/0/groups/0/fields/0/control')),
+  'form-flow-choice-without-options': issue('missing_required', pointer('/draft/0/options')),
+  'form-flow-bounds-inverted': issue('invalid_value', pointer('/draft/0/bounds')),
+  'form-flow-draft-read-outside-flow': issue('invalid_combination', '/document/pages/0/components/0/children/1/props/subtitle/value/from'),
+  'form-flow-next-on-last-step': issue('invalid_reference', pointer('/steps/1/primary/do/0')),
+  'barcode-scanner-bound-non-text': issue('binding_type', pointer('/steps/0/groups/0/fields/0/control')),
+};
 function firstIssue(copy: J, publication = false): { code: string; pointer: string } {
   try {
     if (publication) decodeCompositionPublication(Buffer.from(JSON.stringify(copy)));
@@ -85,7 +93,13 @@ function reject(name: string, note: string, mutate: (copy: J) => void, expected:
   const found = firstIssue(copy, publication);
   if (JSON.stringify(found) !== JSON.stringify(expected))
     throw new Error(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(found)}`);
+  const spec = specFirstIssues[name];
+  if (spec && JSON.stringify(spec) !== JSON.stringify(expected))
+    throw new Error(`${name}: corpus expectation disagrees with the independently transcribed spec table`);
   const refusal = shippedIssue(shippedCapabilities(root), copy.capabilities);
+  // This case deliberately remains an ordinary reject: its manifest removes the pending id, so the shipped refusal is undefined and pending metadata would claim a refusal that cannot occur.
+  if (name === 'form-flow-capability-missing' && refusal !== undefined)
+    throw new Error('form-flow-capability-missing must remain an ordinary manifest reject');
   const placed = placeCase(name, note, 'reject', refusal, found);
   writeFileSync(path.join(root, placed.file), `${JSON.stringify(copy)}\n`);
   entries.push(placed.entry);
@@ -101,61 +115,196 @@ const terminal = (type: string) => ({ type });
 
 accept('form-flow-minimal', 'A one-step text form runs one fire operation as its submit.', minimalFlow());
 
+const B = (key: string) => compare(D(key, 'boolean'), L(true));
+const BR = (operation: string, key: string) => compare(R(operation, [key], 'boolean'), L(true));
+const choice = (cases: { when: unknown; then: unknown }[], otherwise: unknown) => ({ type: 'choose', cases, otherwise });
+const format = (pattern: string, args: Record<string, unknown>) => ({ type: 'format', pattern, args });
+const location = (values: Record<string, string>) => ({ type: 'map', of: D('location'),
+  cases: Object.entries(values).map(([equals, value]) => ({ equals, then: L(value) })), otherwise: L(values.altro) });
+const locationTitles = location({ dispensa: 'Pantry', frigo: 'Fridge', freezer: 'Freezer', spice_rack: 'Spice Rack', cabinet: 'Cabinet', altro: 'Library' });
+const locationPhrases = location({ dispensa: 'pantry', frigo: 'fridge', freezer: 'freezer', spice_rack: 'spice rack', cabinet: 'cabinet', altro: 'library' });
+const expiryFound = all(any(BR('readExpiry', 'success'), BR('readExpiry', 'found')),
+  any(exists(R('readExpiry', ['expiry_date'])), exists(R('readExpiry', ['date']))));
 const addItem = minimalFlow();
-addItem.unavailableText = "EverShelf isn't available right now.";
-addItem.subtitle = { type: 'format', pattern: '{title} · Step {n} of {count}', args: {
-  title: { type: 'step', part: 'id' }, n: { type: 'step', part: 'number' }, count: { type: 'step', part: 'count' },
-} };
+addItem.unavailableText = "EverShelf isn't set up in Home Assistant.";
+addItem.subtitle = format('{title} · Step {n} of {c}', {
+  n: { type: 'step', part: 'number' }, c: { type: 'step', part: 'count' },
+  title: { type: 'map', of: { type: 'step', part: 'id' }, cases: [
+    { equals: 'barcode', then: choice([{ when: B('manual'), then: L('Enter Product Name') }], L('Scan Barcode')) },
+    { equals: 'expiry', then: L('Expiration Date') },
+  ], otherwise: L('Review Item') },
+});
 addItem.draft = [
-  { key: 'barcode', kind: 'text', maxLength: 64 }, { key: 'manual', kind: 'boolean', initial: L(false) },
-  { key: 'name', kind: 'text', maxLength: 200 }, { key: 'brand', kind: 'text', maxLength: 200 },
+  { key: 'barcode', kind: 'text', maxLength: 64 },
+  { key: 'manual', kind: 'boolean', initial: L(false) },
+  { key: 'name', kind: 'text', maxLength: 200 },
+  { key: 'brand', kind: 'text', maxLength: 200 },
   { key: 'quantity', kind: 'number', initial: L(1), bounds: { min: 1, max: 999, step: 1 } },
-  { key: 'hasExpiry', kind: 'boolean', initial: L(false) }, { key: 'expiry', kind: 'date' },
-  { key: 'prepared', kind: 'boolean', initial: L(false) }, { key: 'productId', kind: 'number' },
+  { key: 'expiryManual', kind: 'boolean', initial: L(false) },
+  { key: 'hasExpiry', kind: 'boolean', initial: L(false) },
+  { key: 'expiry', kind: 'date' },
+  { key: 'prepared', kind: 'boolean', initial: L(false) },
+  { key: 'productId', kind: 'number' },
   { key: 'location', kind: 'choice', initial: L('dispensa'), options: [
     { value: 'dispensa', label: 'Pantry' }, { value: 'frigo', label: 'Fridge' }, { value: 'freezer', label: 'Freezer' },
+    { value: 'spice_rack', label: 'Spice Rack' }, { value: 'cabinet', label: 'Cabinet' }, { value: 'altro', label: 'Library' },
   ] },
 ];
 addItem.operations = [
   { id: 'resolve', kind: 'response', service: 'evershelf.resolve_barcode', timeoutSeconds: 15, mode: 'blocking',
     busyText: L('Looking Up Product'), data: [{ key: 'barcode', value: D('barcode') }], failureText: L('Unable to resolve barcode.'),
-    assign: [{ key: 'name', value: R('resolve', ['product', 'name']), policy: 'always' }], then: ['prepare'] },
+    assign: [
+      { key: 'name', policy: 'always', when: BR('resolve', 'found'), value: choice([
+        { when: exists(R('resolve', ['product', 'name'])), then: R('resolve', ['product', 'name']) },
+        { when: exists(R('resolve', ['product', 'product_name'])), then: R('resolve', ['product', 'product_name']) },
+      ], R('resolve', ['product', 'title'])) },
+      { key: 'brand', policy: 'always', when: BR('resolve', 'found'), value: choice([
+        { when: exists(R('resolve', ['product', 'brand'])), then: R('resolve', ['product', 'brand']) },
+      ], R('resolve', ['product', 'brands'])) },
+      { key: 'prepared', policy: 'untouched', when: BR('resolve', 'found'), value: R('resolve', ['product', 'prepared_food'], 'boolean') },
+      { key: 'productId', policy: 'always', when: BR('resolve', 'found'), value: R('resolve', ['product', 'id'], 'number') },
+    ],
+    status: [
+      { when: all(BR('resolve', 'found'), exists(D('name'))), severity: 'info', text: format('Found {name}.', { name: D('name') }) },
+      { severity: 'warning', text: format('No barcode match found for {code}.', { code: D('barcode') }) },
+    ], then: ['prepare'] },
   { id: 'prepare', kind: 'response', service: 'evershelf.prepare_scanned_product', timeoutSeconds: 15, mode: 'background', reuse: 'same-input',
-    blocksSubmit: true, when: exists(D('name')), data: [{ key: 'name', value: D('name') }, { key: 'barcode', value: D('barcode') }],
-    failureText: L("Couldn't save this product."), then: ['suggest'] },
+    blocksSubmit: true, when: exists(D('name')), data: [
+      { pick: ['barcode', 'category', 'image_url', 'default_quantity', 'unit', 'notes', 'package_unit', 'nutriments'], from: { operation: 'resolve', path: ['product'] } },
+      { key: 'barcode', value: D('barcode') }, { key: 'brand', value: D('brand') }, { key: 'name', value: D('name') },
+      { key: 'prepared_food', value: D('prepared', 'boolean'), when: touched('prepared') },
+      { key: 'product_id', value: D('productId', 'number') },
+    ], failWhen: any(compare(R('prepare', ['success'], 'boolean'), L(false)), not(exists(R('prepare', ['id']))), not(exists(R('prepare', ['product_fingerprint'])))),
+    failureText: choice([{ when: exists(R('prepare', ['message'])), then: R('prepare', ['message']) }], L("Couldn't save this product. Try again.")),
+    assign: [
+      { key: 'productId', policy: 'always', value: R('prepare', ['id'], 'number') },
+      { key: 'prepared', policy: 'untouched', value: R('prepare', ['prepared_food'], 'boolean') },
+    ], then: ['suggest'] },
   { id: 'suggest', kind: 'response', service: 'evershelf.suggest_location', timeoutSeconds: 10, mode: 'background', reuse: 'same-input',
-    when: not(touched('location')), data: [{ key: 'name', value: D('name') }], failureText: L(''),
-    assign: [{ key: 'location', value: R('suggest', ['location']), policy: 'untouched', when: compare(R('suggest', ['location']), L('unknown'), 'ne') }] },
+    when: not(touched('location')), data: [
+      { key: 'mode', value: choice([{ when: B('manual'), then: L('manual') }], L('barcode')) },
+      { key: 'name', value: D('name') }, { key: 'barcode', value: D('barcode') },
+      { key: 'category', value: R('resolve', ['product', 'category']) }, { key: 'product_id', value: D('productId', 'number') },
+      { key: 'product_fingerprint', value: R('prepare', ['product_fingerprint']) },
+    ], failWhen: any(compare(R('suggest', ['success'], 'boolean'), L(false)), not({ type: 'in', value: R('suggest', ['location']),
+      in: ['dispensa', 'frigo', 'freezer', 'spice_rack', 'cabinet', 'altro', 'unknown'].map(L) })),
+    failureText: L(''), assign: [
+      { key: 'location', policy: 'untouched', value: R('suggest', ['location']),
+        when: compare(R('suggest', ['location']), L('unknown'), 'ne') },
+    ] },
   { id: 'readExpiry', kind: 'response', service: 'evershelf.read_expiry_image', timeoutSeconds: 45, mode: 'blocking',
     busyText: L('Reading Expiration Date'), data: [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }],
-    failureText: L('Unable to read expiration date.'), assign: [{ key: 'expiry', value: R('readExpiry', ['expiry_date']), policy: 'always' }] },
+    failWhen: all(not(expiryFound), exists(R('readExpiry', ['error']))),
+    failureText: choice([
+      { when: compare(R('readExpiry', ['http_code'], 'number'), L(429)),
+        then: L('AI-based expiration date parsing is unavailable. Please enter the expiration date manually or try again later.') },
+      { when: exists(R('readExpiry', ['error'])), then: R('readExpiry', ['error']) },
+    ], L('Unable to read expiration date.')),
+    assign: [
+      { key: 'hasExpiry', policy: 'always', when: expiryFound, value: L(true) },
+      { key: 'expiry', policy: 'always', when: expiryFound,
+        value: choice([{ when: exists(R('readExpiry', ['expiry_date'])), then: R('readExpiry', ['expiry_date']) }], R('readExpiry', ['date'])) },
+    ], status: [
+      { when: expiryFound, severity: 'info', text: format('Expiration date read: {date}.', { date: D('expiry') }) },
+      { severity: 'warning', text: L('No expiration date found in that image.') },
+    ] },
   { id: 'add', kind: 'response', service: 'evershelf.add_scanned_item', timeoutSeconds: 20, mode: 'blocking', idempotencyKey: 'idempotency_key',
-    exitWhileBusy: 'confirm', data: [{ key: 'name', value: D('name') }, { key: 'location', value: D('location') },
-      { key: 'quantity', value: D('quantity', 'number') }, { key: 'expiry_date', value: D('expiry'), when: compare(D('hasExpiry', 'boolean'), L(true)) }],
-    failureText: L('Unable to add this item.'), failWhen: compare(R('add', ['success'], 'boolean'), L(false)) },
+    exitWhileBusy: 'confirm', busyText: L('Adding Item'), data: [
+      { pick: ['category', 'image_url', 'default_quantity', 'unit', 'notes', 'package_unit', 'nutriments'], from: { operation: 'resolve', path: ['product'] } },
+      { key: 'barcode', value: D('barcode') }, { key: 'brand', value: D('brand') }, { key: 'location', value: D('location') },
+      { key: 'name', value: D('name') }, { key: 'quantity', value: D('quantity', 'number') },
+      { key: 'expiry_date', value: D('expiry'), when: B('hasExpiry') },
+      { key: 'expiry_user_set', value: L(true), when: all(B('hasExpiry'), exists(D('expiry'))) },
+      { key: 'prepared_food', value: D('prepared', 'boolean'), when: touched('prepared') },
+      { key: 'product_id', value: D('productId', 'number') },
+    ], failWhen: compare(R('add', ['success'], 'boolean'), L(false)),
+    failureText: choice([
+      { when: exists(R('add', ['message'])), then: R('add', ['message']) },
+      { when: exists(R('add', ['error'])), then: R('add', ['error']) },
+    ], format('Unable to add this item to {loc}.', { loc: locationTitles })) },
 ];
 addItem.steps = [
-  { id: 'barcode', groups: [
-    { id: 'camera', fields: [{ key: 'barcode', label: 'Barcode', control: 'barcode-scanner', scanner: {
-      symbologies: ['ean-13', 'ean-8', 'upc-e', 'upc-a', 'code-128'], cooldownMs: 800, onValue: [{ type: 'run', operation: 'resolve' }],
-    } }] },
-    { id: 'item', fields: [{ key: 'name', label: 'Product Name', control: 'text', required: true },
-      { id: 'manual', label: 'Enter Manually', control: 'button', do: [set('manual', L(true))] }] },
-  ], primary: { label: L('Next'), do: [{ type: 'run', operation: 'prepare' }, { type: 'next' }] } },
-  { id: 'expiry', groups: [{ id: 'camera', fields: [
-    { id: 'photo', label: 'Expiration Date', control: 'photo-capture', capture: { maxSide: 1600, quality: 0.8, shutterLabel: 'Read Date', onCapture: [{ type: 'run', operation: 'readExpiry' }] } },
-    { key: 'hasExpiry', label: 'Expiration Date', control: 'toggle' }, { key: 'expiry', label: 'Expires', control: 'date' },
-    { id: 'expiryQuick', key: 'expiry', label: 'Quick Dates', control: 'date-presets', presets: [{ label: '3 Days', add: { days: 3 } }, { label: '1 Month', add: { months: 1 } }], also: [set('hasExpiry', L(true))] },
-  ] }], primary: { label: L('Next'), do: [{ type: 'next' }] } },
-  { id: 'review', groups: [
-    { id: 'item', fields: [{ key: 'name', label: 'Product Name', control: 'text', required: true }, { key: 'quantity', label: 'Quantity', control: 'number' }] },
-    { id: 'location', fields: [{ key: 'location', label: 'Location', control: 'choice' }] },
+  { id: 'barcode', instructions: [
+    choice([{ when: any(B('manual'), exists(D('barcode'))), then: L('Review or enter the product name before continuing.') }], L('Use the product barcode to look up item details.')),
+    choice([{ when: any(B('manual'), exists(D('barcode'))), then: L('') }], L('Center the barcode inside the camera window and hold steady.')),
+  ], groups: [
+    { id: 'camera', visibleWhen: all(not(B('manual')), not(exists(D('barcode')))), fields: [
+      { key: 'barcode', label: 'Barcode', control: 'barcode-scanner', scanner: {
+        symbologies: ['ean-13', 'ean-8', 'upc-e', 'upc-a', 'code-128'], cooldownMs: 800, onValue: [{ type: 'run', operation: 'resolve' }],
+      } },
+      { id: 'manualName', label: 'Manually Enter Name', control: 'button', do: [set('manual', L(true))] },
+    ] },
+    { id: 'item', visibleWhen: any(B('manual'), exists(D('barcode'))), fields: [
+      { key: 'name', label: 'Product Name', control: 'text', required: true },
+      { id: 'scanAgain', label: 'Scan Barcode Again', control: 'button', do: [
+        { type: 'cancel', operation: 'resolve' }, { type: 'cancel', operation: 'prepare' },
+        { type: 'set', key: 'barcode', value: { type: 'clear' } }, { type: 'set', key: 'name', value: { type: 'clear' } },
+        { type: 'set', key: 'productId', value: { type: 'clear' } }, set('manual', L(false)),
+      ] },
+    ] },
+  ], primary: {
+    label: choice([{ when: any(B('manual'), exists(D('barcode')), exists(D('name'))), then: L('Next') }], L('Skip Barcode')),
+    enabledWhen: all(not(operationState('resolve', 'running')), any(not(B('manual')), exists(D('name')))),
+    do: [{ type: 'run', operation: 'prepare' }, { type: 'next' }],
+  } },
+  { id: 'expiry', instructions: [
+    choice([
+      { when: all(not(B('expiryManual')), not(B('hasExpiry'))), then: L('Take a clear photo of the printed expiration date.') },
+      { when: operationState('readExpiry', 'succeeded'), then: L('Review or adjust the expiration date before continuing.') },
+    ], L('Enter the expiration date manually, or read it from the camera.')),
+    choice([{ when: all(not(B('expiryManual')), not(B('hasExpiry'))), then: L('Center it inside the camera window and keep the label flat.') }], L('')),
+  ], groups: [
+    { id: 'camera', visibleWhen: all(not(B('expiryManual')), not(B('hasExpiry'))), fields: [
+      { id: 'photo', label: 'Expiration Date', control: 'photo-capture', capture: {
+        maxSide: 1600, quality: 0.8, shutterLabel: 'Read Expiration Date', onCapture: [{ type: 'run', operation: 'readExpiry' }],
+      } },
+      { id: 'manualDate', label: 'Manually Enter Expiration Date', control: 'button', do: [set('expiryManual', L(true))] },
+    ] },
+    { id: 'expiration', visibleWhen: any(B('expiryManual'), B('hasExpiry')), fields: [
+      { key: 'hasExpiry', label: 'Expiration Date', control: 'toggle' },
+      { key: 'expiry', label: 'Expires', control: 'date', visibleWhen: B('hasExpiry') },
+      { id: 'readAgain', label: 'Read Expiration Date', control: 'button', do: [set('expiryManual', L(false)), set('hasExpiry', L(false))] },
+    ] },
+    { id: 'quick', title: L('Quick Expiration Dates'), visibleWhen: any(B('expiryManual'), B('hasExpiry')), fields: [
+      { key: 'expiry', id: 'expiryQuick', label: 'Expires In', control: 'date-presets', presets: [
+        { label: '3 Days', add: { days: 3 } }, { label: '1 Week', add: { days: 7 } }, { label: '1 Month', add: { months: 1 } },
+        { label: '6 Months', add: { months: 6 } }, { label: '1 Year', add: { months: 12 } },
+      ], also: [set('hasExpiry', L(true))] },
+    ] },
+  ], primary: {
+    label: choice([{ when: any(B('expiryManual'), exists(D('expiry'))), then: L('Next') }], L('Skip Expiration')),
+    enabledWhen: all(not(operationState('readExpiry', 'running')), any(not(B('expiryManual')), not(B('hasExpiry')), exists(D('expiry')))),
+    do: [{ type: 'next' }],
+  } },
+  { id: 'review', instructions: [format('Confirm the item details before adding it to your {loc}.', { loc: locationPhrases })], groups: [
+    { id: 'item', fields: [
+      { key: 'name', label: 'Product Name', control: 'text', required: true }, { key: 'quantity', label: 'Quantity', control: 'number' },
+    ] },
+    { id: 'location', title: L('Where should it be stored?'), footer: choice([
+      { when: touched('location'), then: L('Location selected manually.') },
+      { when: any(operationState('prepare', 'running'), operationState('suggest', 'running')), then: L('Checking previous items and the best storage location…') },
+      { when: compare(R('suggest', ['location']), L('unknown')), then: L('No confident match; using the app default.') },
+      { when: { type: 'in', value: R('suggest', ['source']), in: [L('history_barcode'), L('history_name')] }, then: L('Selected from your previous EverShelf entries.') },
+      { when: operationState('suggest', 'succeeded'), then: L('Suggested for this product by EverShelf.') },
+      { when: operationState('suggest', 'failed'), then: L('Storage suggestion unavailable; using the app default.') },
+    ], L('Using the app default until EverShelf finds a better match.')), fields: [
+      { key: 'location', label: 'Location', control: 'choice' },
+    ] },
+    { id: 'expiration', fields: [
+      { key: 'hasExpiry', label: 'Expiration Date', control: 'toggle' },
+      { key: 'expiry', label: 'Expires', control: 'date', visibleWhen: B('hasExpiry') },
+    ] },
+    { id: 'prepared', fields: [{ key: 'prepared', label: 'Prepared Food', control: 'toggle' }] },
   ], primary: { label: L('Add Item'), do: [{ type: 'submit' }] } },
 ];
-addItem.submit = { operation: 'add', ensure: ['prepare'], requires: exists(D('name')), requiresText: L('A product name is required.'),
-  done: { mode: 'confirm', title: L('Item Added') }, refresh: [{ providerId: 'source-power' }, { sourceId: 'source-entity' }] };
-addItem.exit = { whileBusy: 'cancel', withChanges: 'confirm' };
-accept('form-flow-add-item', 'The Add Item reference: five operations, three steps, a barcode scanner and photo capture, without the Studio-only fallback.', addItem);
+addItem.submit = {
+  operation: 'add', ensure: ['prepare'], requires: exists(D('name')),
+  requiresText: format('Product name is required before adding to {loc}.', { loc: locationTitles }),
+  done: { mode: 'confirm', title: L('Item Added'), message: format('Added to {loc}', { loc: locationTitles }) },
+  refresh: [{ providerId: 'source-power' }, { sourceId: 'source-entity' }],
+};
+addItem.exit = { whileBusy: 'cancel', confirm: { title: 'Stop Waiting?', message: 'The item may still be added.', confirmLabel: 'Stop' }, withChanges: 'confirm' };
+accept('form-flow-add-item', 'The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback.', addItem);
 
 const navigation = minimalFlow();
 navigation.steps = [step('first', terminal('next')), step('second', terminal('goto'))];
@@ -166,7 +315,8 @@ accept('form-flow-step-navigation', 'Step actions use next, goto, back, a second
 
 const kinds = minimalFlow();
 kinds.draft.push({ key: 'quantity', kind: 'number', bounds: { min: 1, max: 10, step: 1 } },
-  { key: 'expires', kind: 'date' }, { key: 'location', kind: 'choice', options: [{ value: 'home', label: 'Home' }] });
+  { key: 'expires', kind: 'date', initial: { type: 'clock', part: 'today' } }, { key: 'location', kind: 'choice', options: [{ value: 'home', label: 'Home' }] });
+kinds.draft[0].maxLength = 200;
 kinds.steps[0].groups[0].fields.push(
   { key: 'quantity', label: 'Quantity', control: 'number' }, { key: 'expires', label: 'Expires', control: 'date' },
   { key: 'location', label: 'Location', control: 'choice' });
@@ -181,6 +331,9 @@ accept('form-flow-operands', 'Draft, result, step and source reads compose throu
 
 const predicates = minimalFlow();
 predicates.steps[0].groups[0].visibleWhen = all(any(touched('title'), operationState('save', 'running')), not(operationState('save', 'failed')));
+predicates.steps[0].groups[0].fields[0].enabledWhen = operationState('save', 'idle');
+predicates.operations[0].kind = 'response';
+predicates.operations[0].failWhen = any(touched('title'), operationState('save', 'failed'));
 accept('form-flow-predicates', 'Touched and operation predicates compose in all, any and not.', predicates);
 
 const policies = minimalFlow();
@@ -224,7 +377,7 @@ accept('form-flow-date-presets', 'Date presets cover days and months and run a f
 const scanner = minimalFlow();
 scanner.steps[0].groups[0].fields[0].control = 'barcode-scanner';
 scanner.steps[0].groups[0].fields[0].scanner = { symbologies: ['ean-13', 'qr', 'data-matrix'], cooldownMs: 500,
-  armedWhen: compare(D('title'), L('')), onValue: [{ type: 'set', key: 'title', value: { type: 'operand', value: L('scanned') } }] };
+  armedWhen: compare(D('title'), L('')), onValue: [{ type: 'run', operation: 'save' }] };
 accept('barcode-scanner-basic', 'A flow barcode scanner declares symbologies, cooldown, arming and onValue actions.', scanner);
 
 const capture = minimalFlow();
@@ -249,9 +402,9 @@ reject('form-flow-duplicate-step-id', 'Step ids are unique.', changed(value => {
 reject('form-flow-duplicate-op-id', 'Operation ids are unique.', changed(value => { value.operations.push(fire('save')); }), issue('duplicate_id', pointer('/operations/1/id')));
 reject('form-flow-duplicate-field-id', 'Field ids default to their key and are unique within a step.', changed(value => { value.steps[0].groups[0].fields[1].id = 'title'; }), issue('duplicate_id', pointer('/steps/0/groups/0/fields/1/id')));
 reject('form-flow-unknown-bind', 'A field must bind a declared draft key.', copy => { field(copy).key = 'missing'; }, issue('invalid_reference', pointer('/steps/0/groups/0/fields/0/key')));
-reject('form-flow-bind-kind-mismatch', 'A toggle cannot bind a text key.', copy => { field(copy, 0, 0, 1).control = 'toggle'; field(copy, 0, 0, 1).key = 'title'; }, issue('binding_type', pointer('/steps/0/groups/0/fields/1/control')));
-reject('form-flow-choice-without-options', 'A choice draft requires options.', changed(value => { value.draft.push({ key: 'location', kind: 'choice' }); }), issue('missing_required', pointer('/draft/2/options')));
-reject('form-flow-bounds-inverted', 'Number bounds cannot be inverted.', changed(value => { value.draft.push({ key: 'quantity', kind: 'number', bounds: { min: 3, max: 2 } }); }), issue('invalid_value', pointer('/draft/2/bounds')));
+reject('form-flow-bind-kind-mismatch', 'A toggle cannot bind a text key.', copy => { field(copy).control = 'toggle'; }, specFirstIssues['form-flow-bind-kind-mismatch']);
+reject('form-flow-choice-without-options', 'A choice draft requires options.', changed(value => { value.draft[0].kind = 'choice'; }), specFirstIssues['form-flow-choice-without-options']);
+reject('form-flow-bounds-inverted', 'Number bounds cannot be inverted.', changed(value => { value.draft[0].kind = 'number'; value.draft[0].bounds = { min: 3, max: 2 }; }), specFirstIssues['form-flow-bounds-inverted']);
 reject('form-flow-missing-timeout', 'Every operation names a timeout.', copy => { delete op(copy).timeoutSeconds; }, issue('missing_required', pointer('/operations/0/timeoutSeconds')));
 reject('form-flow-timeout-zero', 'Operation timeout starts at one second.', copy => { op(copy).timeoutSeconds = 0; }, issue('invalid_value', pointer('/operations/0/timeoutSeconds')));
 reject('form-flow-timeout-over-60', 'Operation timeout stops at sixty seconds.', copy => { op(copy).timeoutSeconds = 61; }, issue('invalid_value', pointer('/operations/0/timeoutSeconds')));
@@ -271,8 +424,8 @@ reject('form-flow-result-unknown-op', 'A result read names an operation.', copy 
 reject('form-flow-result-path-bad', 'Result paths reject reserved prototype segments.', copy => { op(copy).failureText = R('save', ['__proto__']); }, issue('invalid_value', pointer('/operations/0/failureText/from/path/0')));
 reject('form-flow-input-outside-capture', 'An input read stands only in data for an onCapture operation.', copy => { op(copy).data[0].value = { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' }; }, issue('invalid_combination', pointer('/operations/0/data/0/value/from')));
 reject('form-flow-draft-read-outside-flow', 'A draft read stands only inside a flow.', copy => {
-  copy.document.pages[1].components[0].props.value = { type: 'expr', value: D('title') };
-}, issue('invalid_combination', '/document/pages/1/components/0/props/value/value/from'));
+  copy.document.pages[0].components[0].children[1].props.subtitle = { type: 'expr', value: D('title') };
+}, specFirstIssues['form-flow-draft-read-outside-flow']);
 reject('form-flow-step-operand-outside-flow', 'A step operand stands only inside a flow.', copy => {
   copy.document.pages[1].components[0].props.value = { type: 'expr', value: { type: 'step', part: 'number' } };
 }, issue('invalid_combination', '/document/pages/1/components/0/props/value/value'));
@@ -280,7 +433,9 @@ reject('form-flow-touched-unknown-key', 'Touched predicates name a draft key.', 
 reject('form-flow-operation-predicate-unknown-state', 'Operation states come from the closed state list.', copy => { field(copy).visibleWhen = operationState('save', 'busy'); }, issue('unknown_variant', pointer('/steps/0/groups/0/fields/0/visibleWhen/is/0')));
 reject('form-flow-step-action-no-terminal', 'A step action ends in next, goto or submit.', copy => { flow(copy).steps[0].primary.do = [{ type: 'run', operation: 'save' }]; }, issue('invalid_value', pointer('/steps/0/primary/do')));
 reject('form-flow-step-action-two-terminals', 'A step action has exactly one terminal action.', copy => { flow(copy).steps[0].primary.do = [{ type: 'goto', step: 'details' }, { type: 'submit' }]; }, issue('invalid_value', pointer('/steps/0/primary/do/1')));
-reject('form-flow-next-on-last-step', 'The last step cannot go next.', copy => { flow(copy).steps[0].primary.do = [{ type: 'next' }]; }, issue('invalid_reference', pointer('/steps/0/primary/do/0')));
+reject('form-flow-next-on-last-step', 'The last step cannot go next.', changed(value => {
+  value.steps[0].primary.do = [{ type: 'next' }]; addStep(value, 'review', { type: 'next' });
+}), specFirstIssues['form-flow-next-on-last-step']);
 reject('form-flow-goto-unknown', 'A goto names a step.', copy => { flow(copy).steps[0].primary.do = [{ type: 'goto', step: 'missing' }]; }, issue('invalid_reference', pointer('/steps/0/primary/do/0/step')));
 reject('form-flow-unreachable-step', 'Every step is reachable from step one by next or goto.', changed(value => {
   addStep(value, 'second'); addStep(value, 'third');
@@ -320,8 +475,9 @@ reject('barcode-scanner-cooldown-range', 'Barcode cooldown starts at 250 millise
   field(copy).control = 'barcode-scanner'; field(copy).scanner = { symbologies: ['qr'], cooldownMs: 100, onValue: [] };
 }, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/scanner/cooldownMs')));
 reject('barcode-scanner-bound-non-text', 'A barcode scanner binds a text draft key.', copy => {
-  field(copy, 0, 0, 1).control = 'barcode-scanner'; field(copy, 0, 0, 1).scanner = { symbologies: ['qr'], cooldownMs: 500, onValue: [] };
-}, issue('binding_type', pointer('/steps/0/groups/0/fields/1/control')));
+  const target = field(copy); target.id = 'barcode'; target.key = 'done'; target.control = 'barcode-scanner';
+  target.scanner = { symbologies: ['qr'], cooldownMs: 500, onValue: [] };
+}, specFirstIssues['barcode-scanner-bound-non-text']);
 reject('photo-capture-with-key', 'Photo capture never binds a draft key.', copy => {
   field(copy).control = 'photo-capture'; field(copy).capture = { maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }] };
   op(copy).data = [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }];

@@ -2,13 +2,14 @@ import { z } from 'zod/v4';
 import { identifierSchema } from '../validation';
 import type { CompositionIssue } from './json';
 import {
-  checkOperand, checkPredicate, operandKind, operandBase, predicateBase,
+  checkOperand, checkPredicate, expressionPathIssues, formFlowDraftKeySchema, operandKind, operandBase, predicateBase,
   type ExpressionFacts, type FormFlowOperand, type FormFlowPredicate, type Operand, type Predicate,
 } from './expression';
 import { text } from './slots';
 
 const object = z.strictObject;
 const id = identifierSchema;
+const flowKey = formFlowDraftKeySchema;
 const integer = (minimum: number, maximum: number) => z.number().int().superRefine((value, context) => {
   if (value < minimum || value > maximum) context.addIssue({
     code: 'custom', message: 'invalid_value', params: { shCode: 'invalid_value' },
@@ -34,7 +35,7 @@ const resultRef = object({ operation: id, path: z.array(text(160)).min(1).max(8)
 export type ResultRef = z.infer<typeof resultRef>;
 
 export const draftKeySchema = object({
-  key: id,
+  key: flowKey,
   kind: z.enum(['text', 'number', 'boolean', 'date', 'choice']),
   initial: operandBase.optional(),
   maxLength: integer(1, 2000).optional(),
@@ -62,7 +63,7 @@ const setValueSchema = z.discriminatedUnion('type', [
 ]);
 
 export const flowActionSchema = z.discriminatedUnion('type', [
-  object({ type: z.literal('set'), key: id, value: setValueSchema }),
+  object({ type: z.literal('set'), key: flowKey, value: setValueSchema }),
   object({ type: z.literal('run'), operation: id }),
   object({ type: z.literal('cancel'), operation: id }),
   object({ type: z.literal('next') }),
@@ -95,7 +96,7 @@ export const operationSchema = object({
   failureText: operandBase,
   blocksSubmit: z.boolean().optional(),
   assign: z.array(object({
-    key: id, value: operandBase, policy: z.enum(['always', 'untouched']), when: predicateBase.optional(),
+    key: flowKey, value: operandBase, policy: z.enum(['always', 'untouched']), when: predicateBase.optional(),
   })).max(FORM_FLOW_LIMITS.assigns).optional(),
   then: z.array(id).max(FORM_FLOW_LIMITS.then).optional(),
   status: z.array(object({
@@ -121,7 +122,7 @@ const captureSchema = object({
 
 export const flowFieldSchema = object({
   id: id.optional(),
-  key: id.optional(),
+  key: flowKey.optional(),
   label: text80,
   control: z.enum(['text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'percent', 'segmented',
     'date-presets', 'button', 'note', 'barcode-scanner', 'photo-capture']),
@@ -241,13 +242,13 @@ function walkPredicate(value: FormFlowPredicate, pointer: string, visit: (value:
   visit(value, pointer);
   switch (value.type) {
     case 'numeric':
-      if (value.above) walkOperand(value.above, at(pointer, 'above'), visitOperand);
-      if (value.below) walkOperand(value.below, at(pointer, 'below'), visitOperand); break;
+      if (value.above) walkOperand(value.above, at(pointer, 'above'), visitOperand, visit);
+      if (value.below) walkOperand(value.below, at(pointer, 'below'), visitOperand, visit); break;
     case 'all': case 'any': value.of.forEach((part, index) => walkPredicate(part, at(pointer, 'of', index), visit, visitOperand)); break;
     case 'not': walkPredicate(value.of, at(pointer, 'of'), visit, visitOperand); break;
-    case 'compare': walkOperand(value.left, at(pointer, 'left'), visitOperand); walkOperand(value.right, at(pointer, 'right'), visitOperand); break;
-    case 'in': walkOperand(value.value, at(pointer, 'value'), visitOperand); value.in.forEach((part, index) => walkOperand(part, at(pointer, 'in', index), visitOperand)); break;
-    case 'exists': walkOperand(value.value, at(pointer, 'value'), visitOperand); break;
+    case 'compare': walkOperand(value.left, at(pointer, 'left'), visitOperand, visit); walkOperand(value.right, at(pointer, 'right'), visitOperand, visit); break;
+    case 'in': walkOperand(value.value, at(pointer, 'value'), visitOperand, visit); value.in.forEach((part, index) => walkOperand(part, at(pointer, 'in', index), visitOperand, visit)); break;
+    case 'exists': walkOperand(value.value, at(pointer, 'value'), visitOperand, visit); break;
   }
 }
 
@@ -265,8 +266,10 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
 
   const inspectPredicate = (predicate: FormFlowPredicate, found: string, initial = false) => {
     if (predicate.type === 'touched') {
+      const validKey = formFlowDraftKeySchema.safeParse(predicate.key).success;
+      if (!validKey) add('invalid_value', at(found, 'key'));
       if (initial) add('invalid_combination', found);
-      if (!drafts.has(predicate.key)) add('invalid_reference', at(found, 'key'));
+      if (validKey && !drafts.has(predicate.key)) add('invalid_reference', at(found, 'key'));
     }
     if (predicate.type === 'operation') {
       if (initial) add('invalid_combination', found);
@@ -280,10 +283,12 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
         return;
       }
       if (operand.from.type === 'draft') {
+        const validKey = formFlowDraftKeySchema.safeParse(operand.from.key).success;
+        if (!validKey) add('invalid_value', at(found, 'from', 'key'));
         if (scope === 'initial') add('invalid_combination', found);
         const draft = drafts.get(operand.from.key);
-        if (!draft) add('invalid_reference', at(found, 'from', 'key'));
-        else if (operandKind(operand) && operandKind(operand) !== (draft.entry.kind === 'boolean' ? 'boolean' : draft.entry.kind === 'number' ? 'number' : 'string'))
+        if (validKey && !draft) add('invalid_reference', at(found, 'from', 'key'));
+        else if (draft && operandKind(operand) && operandKind(operand) !== (draft.entry.kind === 'boolean' ? 'boolean' : draft.entry.kind === 'number' ? 'number' : 'string'))
           add('binding_type', at(found, 'as'));
       } else if (operand.from.type === 'result') {
         if (scope === 'initial') add('invalid_combination', found);
@@ -339,7 +344,10 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
       if ('key' in entry) {
         if (entry.when) checkPredicateAt(entry.when, at(path, 'when'));
         checkOperandAt(entry.value, at(path, 'value'), captureOps.has(operation.id) ? 'capture' : 'flow');
-      } else if (!ops.has(entry.from.operation)) add('invalid_reference', at(path, 'from', 'operation'));
+      } else {
+        if (!ops.has(entry.from.operation)) add('invalid_reference', at(path, 'from', 'operation'));
+        issues.push(...expressionPathIssues(entry.from.path, at(path, 'from', 'path'), 'invalid_value'));
+      }
     });
     operation.assign?.forEach((assignment, offset) => {
       const path = at(base, 'assign', offset);
@@ -354,7 +362,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
       checkOperandAt(entry.text, at(base, 'status', offset, 'text'));
     });
     if (operation.exitWhileBusy !== undefined && operation.mode !== 'blocking') add('invalid_combination', at(base, 'exitWhileBusy'));
-    if (operation.idempotencyKey && operation.data.some(entry => 'key' in entry && entry.key === operation.idempotencyKey))
+    if (operation.idempotencyKey && operation.data.some(entry => 'key' in entry ? entry.key === operation.idempotencyKey : entry.pick.includes(operation.idempotencyKey!)))
       add('invalid_combination', at(base, 'idempotencyKey'));
     const roots = [operation.target, operation.when, operation.failWhen, ...operation.data.flatMap(entry => 'value' in entry ? [entry.value, entry.when] : [])].filter(Boolean) as (Operand | Predicate)[];
     if (roots.reduce((total, root) => total + operandNodes(root), 0) > FORM_FLOW_LIMITS.operationOperandNodes)
@@ -389,14 +397,18 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
     }
     terminalActions.set(stepIndex, terminals);
     checkActions(step.onEnter ?? [], at(base, 'onEnter'));
+    const seenFieldIds = new Set<string>();
     step.groups.forEach((group, groupIndex) => {
       const groupPath = at(base, 'groups', groupIndex);
       if (group.title) checkOperandAt(group.title, at(groupPath, 'title'));
       if (group.footer) checkOperandAt(group.footer, at(groupPath, 'footer'));
       if (group.visibleWhen) checkPredicateAt(group.visibleWhen, at(groupPath, 'visibleWhen'));
-      duplicate(group.fields.filter(item => item.id !== undefined || item.key !== undefined),
-        index => at(groupPath, 'fields', group.fields.indexOf(group.fields.filter(item => item.id !== undefined || item.key !== undefined)[index]), 'id'),
-        item => item.id ?? item.key!);
+      group.fields.forEach((field, fieldIndex) => {
+        const identity = field.id ?? field.key;
+        if (identity === undefined) return;
+        if (seenFieldIds.has(identity)) add('duplicate_id', at(groupPath, 'fields', fieldIndex, 'id'));
+        else seenFieldIds.add(identity);
+      });
       group.fields.forEach((field, fieldIndex) => {
         const fieldPath = at(groupPath, 'fields', fieldIndex);
         if ((field.id === undefined && field.key === undefined) || ((field.id ?? field.key) === '')) add('missing_required', at(fieldPath, 'id'));
@@ -478,29 +490,67 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
   });
 
   const visiting = new Set<string>(), visited = new Set<string>();
-  const visitOperation = (id: string, depth: number, edge?: string) => {
-    if (depth > FORM_FLOW_LIMITS.thenDepth + 1) { if (edge) add('limit_exceeded', edge); return; }
-    if (visiting.has(id)) { if (edge) add('invalid_reference', edge); return; }
+  let cyclic = false;
+  const findCycles = (id: string, edge?: string) => {
+    if (visiting.has(id)) { cyclic = true; if (edge) add('invalid_reference', edge); return; }
     if (visited.has(id)) return;
     visiting.add(id);
     const operation = ops.get(id)?.entry;
     operation?.then?.forEach((next, index) => {
-      if (!ops.has(next)) return;
-      visitOperation(next, depth + 1, at(pointer, 'operations', ops.get(id)!.index, 'then', index));
+      if (ops.has(next)) findCycles(next, at(pointer, 'operations', ops.get(id)!.index, 'then', index));
     });
     visiting.delete(id); visited.add(id);
   };
-  operations.forEach(operation => visitOperation(operation.id, 1));
+  operations.forEach(operation => findCycles(operation.id));
+  if (!cyclic) {
+    const longest = new Map<string, number>();
+    const longestPath = (id: string): number => {
+      const known = longest.get(id);
+      if (known !== undefined) return known;
+      const operation = ops.get(id)?.entry;
+      const length = Math.max(0, ...(operation?.then ?? []).filter(next => ops.has(next)).map(next => 1 + longestPath(next)));
+      longest.set(id, length);
+      return length;
+    };
+    operations.forEach(operation => longestPath(operation.id));
+    const reportedEdges = new Set<string>();
+    const checkDepth = (id: string, depth: number, edge?: string) => {
+      if (depth > FORM_FLOW_LIMITS.thenDepth + 1) {
+        if (edge && !reportedEdges.has(edge)) { reportedEdges.add(edge); add('limit_exceeded', edge); }
+        return;
+      }
+      if (depth - 1 + (longest.get(id) ?? 0) <= FORM_FLOW_LIMITS.thenDepth) return;
+      const operation = ops.get(id)?.entry;
+      operation?.then?.forEach((next, index) => {
+        if (ops.has(next)) checkDepth(next, depth + 1, at(pointer, 'operations', ops.get(id)!.index, 'then', index));
+      });
+    };
+    operations.forEach(operation => checkDepth(operation.id, 1));
+  }
   return facts;
 }
 
 /** Capability ids a flow needs in addition to the existing operand, condition and navigation closure. */
 export function formFlowCapabilities(flow: FormFlow): string[] {
   const capabilities = new Set<string>([FORM_FLOW_CAPABILITY]);
-  if (flow.steps.some(step => step.groups.some(group => group.fields.some(field => field.control === 'barcode-scanner'))))
-    capabilities.add(BARCODE_SCANNER_CAPABILITY);
-  if (flow.steps.some(step => step.groups.some(group => group.fields.some(field => field.control === 'photo-capture'))))
-    capabilities.add(PHOTO_CAPTURE_CAPABILITY);
+  const fields = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields));
+  if (fields.some(field => field.control === 'barcode-scanner')) capabilities.add(BARCODE_SCANNER_CAPABILITY);
+  if (fields.some(field => field.control === 'photo-capture')) capabilities.add(PHOTO_CAPTURE_CAPABILITY);
+  const predicateTypes = new Set(['state', 'numeric', 'viewer', 'viewer-person', 'all', 'any', 'not', 'compare', 'in', 'exists', 'touched', 'operation']);
+  const hasPredicate = (value: unknown): boolean => {
+    if (value === null || typeof value !== 'object') return false;
+    if (Array.isArray(value)) return value.some(hasPredicate);
+    const record = value as Record<string, unknown>;
+    if (record.type === 'literal') return false;
+    const tagged = typeof record.type === 'string' && predicateTypes.has(record.type)
+      && !(record.type === 'viewer' && Object.hasOwn(record, 'field'));
+    return tagged || Object.values(record).some(hasPredicate);
+  };
+  if (hasPredicate(flow)) capabilities.add('sh.conditions@1');
+  if (flow.steps.some(step => step.groups.some(group => group.visibleWhen !== undefined || group.fields.some(field => field.visibleWhen !== undefined))))
+    capabilities.add('sh.visible-when@1');
+  if (flow.steps.some(step => step.primary.enabledWhen !== undefined || step.secondary?.enabledWhen !== undefined
+    || step.groups.some(group => group.fields.some(field => field.enabledWhen !== undefined)))) capabilities.add('sh.enabled-when@1');
   return [...capabilities].sort();
 }
 
@@ -514,28 +564,69 @@ export function lowerFormFlows<T>(document: T, target: readonly string[]): FormF
   const unlowered: string[] = [];
   const supported = target.includes(FORM_FLOW_CAPABILITY);
   let changed = false;
-  const lower = (value: unknown, path: string): unknown => {
-    if (Array.isArray(value)) {
-      const values = value.map((entry, index) => lower(entry, at(path, index)));
-      return values.some((entry, index) => entry !== value[index]) ? values : value;
-    }
-    if (!isRecord(value)) return value;
-    if (value.type === 'form' && isRecord(value.props) && value.props.flow !== undefined) {
+  const lowerNode = (node: unknown, path: string): unknown => {
+    if (!isRecord(node)) return node;
+    let next = node;
+    if (node.type === 'form' && isRecord(node.props) && node.props.flow !== undefined) {
       if (!supported) {
-        if (!isRecord(value.props.fallback)) { unlowered.push(at(path, 'props', 'flow')); return value; }
+        if (!isRecord(node.props.fallback)) { unlowered.push(at(path, 'props', 'flow')); return node; }
         changed = true;
-        return { ...value, props: value.props.fallback };
+        return { ...node, props: node.props.fallback };
       }
-      if (value.props.fallback !== undefined) {
+      if (node.props.fallback !== undefined) {
         changed = true;
-        const { fallback: _fallback, ...props } = value.props;
-        return { ...value, props };
+        const { fallback: _fallback, ...props } = node.props;
+        next = { ...node, props };
       }
     }
-    const entries = Object.entries(value).map(([key, child]) => [key, lower(child, at(path, key))] as const);
-    return entries.some(([, child], index) => child !== Object.values(value)[index])
-      ? Object.fromEntries(entries) : value;
+    const lowerNodes = (nodes: unknown, nodesPath: string): unknown => {
+      if (!Array.isArray(nodes)) return nodes;
+      const nextNodes = nodes.map((child, index) => lowerNode(child, at(nodesPath, index)));
+      return nextNodes.some((child, index) => child !== (nodes as unknown[])[index]) ? nextNodes : nodes;
+    };
+    if (node.type === 'local-tabs') {
+      const nextTabs = Array.isArray(node.tabs) ? node.tabs.map((tab, index) => {
+        if (!isRecord(tab)) return tab;
+        const children = lowerNodes(tab.children, at(path, 'tabs', index, 'children'));
+        return children === tab.children ? tab : { ...tab, children };
+      }) : node.tabs;
+      const nextBlocks = Array.isArray(node.blocks) ? node.blocks.map((block, index) => {
+        if (!isRecord(block)) return block;
+        const children = lowerNodes(block.children, at(path, 'blocks', index, 'children'));
+        return children === block.children ? block : { ...block, children };
+      }) : node.blocks;
+      if (nextTabs !== node.tabs || nextBlocks !== node.blocks) return { ...next, ...(nextTabs !== node.tabs ? { tabs: nextTabs } : {}), ...(nextBlocks !== node.blocks ? { blocks: nextBlocks } : {}) };
+      return next;
+    }
+    if ('children' in node && Array.isArray(node.children)) {
+      const children = lowerNodes(node.children, at(path, 'children'));
+      if (children !== node.children) return { ...next, children };
+    }
+    return next;
   };
-  const lowered = lower(document, '/document');
-  return { document: (changed ? lowered : document) as T, unlowered };
+  const lowerSurfaces = (surfaces: unknown, path: string): unknown => {
+    if (!Array.isArray(surfaces)) return surfaces;
+    const next = surfaces.map((surface, index) => {
+      if (!isRecord(surface) || !Array.isArray(surface.components)) return surface;
+      const existing = surface.components;
+      const components = existing.map((node, offset) => lowerNode(node, at(path, index, 'components', offset)));
+      return components.some((node, offset) => node !== existing[offset]) ? { ...surface, components } : surface;
+    });
+    return next.some((surface, index) => surface !== surfaces[index]) ? next : surfaces;
+  };
+  if (!isRecord(document)) return { document, unlowered };
+  const pages = lowerSurfaces(document.pages, '/document/pages');
+  const modals = lowerSurfaces(document.modals, '/document/modals');
+  const levels = lowerSurfaces(document.levels, '/document/levels');
+  const componentLibrary = Array.isArray(document.componentLibrary) ? document.componentLibrary.map((entry, index) => {
+    if (!isRecord(entry)) return entry;
+    const node = lowerNode(entry.node, at('/document/componentLibrary', index, 'node'));
+    return node === entry.node ? entry : { ...entry, node };
+  }) : document.componentLibrary;
+  if (changed) return { document: { ...document,
+    ...(pages !== document.pages ? { pages } : {}), ...(modals !== document.modals ? { modals } : {}),
+    ...(levels !== document.levels ? { levels } : {}),
+    ...(Array.isArray(document.componentLibrary) && componentLibrary !== document.componentLibrary ? { componentLibrary } : {}),
+  } as T, unlowered };
+  return { document, unlowered };
 }
