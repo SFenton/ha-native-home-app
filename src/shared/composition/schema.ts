@@ -791,7 +791,7 @@ const formProps = object({
     } else {
       let value = root;
       for (const part of issue.path) value = value !== null && typeof value === 'object' ? Reflect.get(value, part) : undefined;
-      const code = issue.code === 'invalid_type' || (issue.code === 'invalid_value' && value === undefined) ? 'missing_required'
+      const code = value === undefined ? 'missing_required'
         : issue.code === 'too_big' || issue.code === 'too_small' ? 'limit_exceeded'
           : issue.code === 'invalid_union' || issue.code === 'invalid_value' ? 'unknown_variant' : 'invalid_value';
       context.addIssue({ code: 'custom', path: issue.path, message: code, params: { shCode: code } });

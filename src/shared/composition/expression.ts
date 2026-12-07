@@ -76,15 +76,14 @@ export const mathArity: Record<typeof mathOperations[number], [number, number]> 
  * viewer filter. With `viewer`, the entry is considered only while the signed-in person is one of the listed `person.*` entities, so one list can give
  * each person a different count.
  */
-export type CountEntry = { test: Predicate; viewer?: { personEntityIds: string[] } };
+export type CountEntry<TPredicate = Predicate> = { test: TPredicate; viewer?: { personEntityIds: string[] } };
 
-export type Operand =
+type OperandLeaf =
   | { type: 'literal'; value: Json }
   | { type: 'read'; from: { type: 'source'; sourceId: string; path: string[] }; as: 'string' | 'number' | 'boolean' | 'entity-id'; missing: 'unavailable' }
   /** The value a control is sending. Inside a dial control's one call, `stopper` names which stopper's value (`sh.dial-control@1`). */
   | { type: 'control'; stopper?: string }
   | { type: 'viewer'; field: 'userId' | 'isAdmin' | 'personEntityId' }
-  | { type: 'format'; pattern: string; args: Record<string, Operand>; formats?: Record<string, FormatSpec> }
   // Reads of an entity that the plain `read` cannot give. Never inside a flow.
   /** The state text of an `ha-entity` source exactly as Home Assistant reports it, `unknown` and `unavailable` included (`sh.raw-state@1`). */
   | { type: 'raw-state'; sourceId: string }
@@ -92,6 +91,14 @@ export type Operand =
   | { type: 'last-changed'; sourceId: string }
   /** How many items the list attribute of an `ha-entity` source holds (`sh.list-read@1`): a number. */
   | { type: 'list-count'; from: { type: 'source'; sourceId: string; path: string[] } }
+  // Flow variants, gated by `sh.pipeline-operands@1`; `item` and `param` stand only inside a flow (the compiler's rule).
+  | { type: 'item'; path: string[] }
+  | { type: 'param'; name: string }
+  | { type: 'clock'; part: typeof clockParts[number] }
+  /** The 0-based position of the item a step or a repeat is looking at (`sh.repeat@1`). */
+  | { type: 'index' };
+export type Operand = OperandLeaf
+  | { type: 'format'; pattern: string; args: Record<string, Operand>; formats?: Record<string, FormatSpec> }
   /** Whether the list attribute of an `ha-entity` source holds an item equal to `value` (`sh.list-read@1`): yes or no. */
   | { type: 'list-includes'; from: { type: 'source'; sourceId: string; path: string[] }; value: Operand }
   /**
@@ -104,21 +111,16 @@ export type Operand =
   | { type: 'math'; op: typeof mathOperations[number]; args: Operand[] }
   | { type: 'object'; fields: Record<string, Operand> }
   | { type: 'list'; items: Operand[] }
-  // Flow variants, gated by `sh.pipeline-operands@1`; `item` and `param` stand only inside a flow (the compiler's rule).
-  | { type: 'item'; path: string[] }
-  | { type: 'param'; name: string }
-  | { type: 'clock'; part: typeof clockParts[number] }
   | { type: 'date'; op: typeof dateOperations[number]; from: Operand; to: Operand }
-  /** The 0-based position of the item a step or a repeat is looking at (`sh.repeat@1`). */
-  | { type: 'index' }
   // The rule value, gated by `sh.rules@1`: the first case whose condition holds, else `otherwise`.
   | { type: 'choose'; cases: { when: Predicate; then: Operand }[]; otherwise: Operand };
 export type ObjectOperand = Extract<Operand, { type: 'object' }>;
-export type Predicate =
+type PredicateLeaf =
   | { type: 'state'; sourceId: string; path: string[]; in: string[] }
-  | { type: 'numeric'; sourceId: string; path: string[]; above?: Operand; below?: Operand }
   | { type: 'viewer'; isAdmin?: boolean; userIds?: string[] }
-  | { type: 'viewer-person'; in: string[] }
+  | { type: 'viewer-person'; in: string[] };
+export type Predicate = PredicateLeaf
+  | { type: 'numeric'; sourceId: string; path: string[]; above?: Operand; below?: Operand }
   | { type: 'all' | 'any'; of: Predicate[] }
   | { type: 'not'; of: Predicate }
   // Leaves over operands, gated by `sh.conditions@1` outside a flow.
@@ -127,18 +129,36 @@ export type Predicate =
   | { type: 'exists'; value: Operand };
 /** A condition: the one name for a predicate, wherever it stands (`visibleWhen`, a flow's `where`, a rule's `when`). */
 export type Condition = Predicate;
-export type FormFlowOperand = Operand | {
-  type: 'read'; from: { type: 'draft'; key: string } | { type: 'result'; operation: string; path: string[] } | { type: 'input' };
+type FormFlowOperandLeaf = Exclude<OperandLeaf, { type: 'read' }> | {
+  type: 'read'; from: { type: 'source'; sourceId: string; path: string[] } | { type: 'draft'; key: string }
+    | { type: 'result'; operation: string; path: string[] } | { type: 'input' };
   as: 'string' | 'number' | 'boolean' | 'entity-id'; missing: 'unavailable';
 } | { type: 'step'; part: 'number' | 'count' | 'id' };
-export type FormFlowPredicate = Predicate | { type: 'touched'; key: string }
+export type FormFlowOperand = FormFlowOperandLeaf
+  | { type: 'format'; pattern: string; args: Record<string, FormFlowOperand>; formats?: Record<string, FormatSpec> }
+  | { type: 'list-includes'; from: { type: 'source'; sourceId: string; path: string[] }; value: FormFlowOperand }
+  | { type: 'count'; of: CountEntry<FormFlowPredicate>[] }
+  | { type: 'map'; of: FormFlowOperand; cases: { equals: string | number | boolean; then: FormFlowOperand }[]; otherwise: FormFlowOperand }
+  | { type: 'math'; op: typeof mathOperations[number]; args: FormFlowOperand[] }
+  | { type: 'object'; fields: Record<string, FormFlowOperand> }
+  | { type: 'list'; items: FormFlowOperand[] }
+  | { type: 'date'; op: typeof dateOperations[number]; from: FormFlowOperand; to: FormFlowOperand }
+  | { type: 'choose'; cases: { when: FormFlowPredicate; then: FormFlowOperand }[]; otherwise: FormFlowOperand };
+export type FormFlowPredicate = PredicateLeaf
+  | { type: 'numeric'; sourceId: string; path: string[]; above?: FormFlowOperand; below?: FormFlowOperand }
+  | { type: 'all' | 'any'; of: FormFlowPredicate[] }
+  | { type: 'not'; of: FormFlowPredicate }
+  | { type: 'compare'; op: typeof compareOperations[number]; left: FormFlowOperand; right: FormFlowOperand }
+  | { type: 'in'; value: FormFlowOperand; in: FormFlowOperand[] }
+  | { type: 'exists'; value: FormFlowOperand }
+  | { type: 'touched'; key: string }
   | { type: 'operation'; id: string; is: ('idle' | 'running' | 'succeeded' | 'failed' | 'skipped')[] };
 export type WhenUnknown = typeof whenUnknownPolicies[number];
 
 // MARK: Structure
 
 const sourcePath = z.array(z.string().max(160)).min(1).max(8);
-export const operandBase: z.ZodType<Operand> = z.lazy(() => z.discriminatedUnion('type', [
+export const formFlowOperandBase: z.ZodType<FormFlowOperand> = z.lazy(() => z.discriminatedUnion('type', [
   object({ type: z.literal('literal'), value: z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.json()), z.record(z.string(), z.json())]) }),
   object({
     type: z.literal('read'), from: z.discriminatedUnion('type', [
@@ -152,7 +172,7 @@ export const operandBase: z.ZodType<Operand> = z.lazy(() => z.discriminatedUnion
   object({ type: z.literal('control'), stopper: id.optional() }),
   object({ type: z.literal('viewer'), field: z.enum(['userId', 'isAdmin', 'personEntityId']) }),
   object({
-    type: z.literal('format'), pattern: z.string().max(2000), args: z.record(z.string(), operandBase),
+    type: z.literal('format'), pattern: z.string().max(2000), args: z.record(z.string(), formFlowOperandBase),
     formats: z.record(z.string(), z.union([
       object({ number: object({ maximumFractionDigits: z.number().int().min(0).max(6), minimumFractionDigits: z.number().int().min(0).max(6).optional() }) }),
       object({ date: object({ style: z.enum(dateStyles) }) }),
@@ -163,46 +183,49 @@ export const operandBase: z.ZodType<Operand> = z.lazy(() => z.discriminatedUnion
   object({ type: z.literal('raw-state'), sourceId: id }),
   object({ type: z.literal('last-changed'), sourceId: id }),
   object({ type: z.literal('list-count'), from: object({ type: z.literal('source'), sourceId: id, path: sourcePath }) }),
-  object({ type: z.literal('list-includes'), from: object({ type: z.literal('source'), sourceId: id, path: sourcePath }), value: operandBase }),
+  object({ type: z.literal('list-includes'), from: object({ type: z.literal('source'), sourceId: id, path: sourcePath }), value: formFlowOperandBase }),
   object({
     type: z.literal('count'),
     of: z.array(object({
-      test: predicateBase,
+      test: formFlowPredicateBase,
       viewer: object({ personEntityIds: z.array(z.string().min(1).max(255)).min(1).max(MAX_COUNT_ENTRIES) }).optional(),
     })).min(1).max(MAX_COUNT_ENTRIES),
   }),
   object({
-    type: z.literal('map'), of: operandBase,
-    cases: z.array(object({ equals: z.union([z.string(), z.number(), z.boolean()]), then: operandBase })).max(32),
-    otherwise: operandBase,
+    type: z.literal('map'), of: formFlowOperandBase,
+    cases: z.array(object({ equals: z.union([z.string(), z.number(), z.boolean()]), then: formFlowOperandBase })).max(32),
+    otherwise: formFlowOperandBase,
   }),
-  object({ type: z.literal('math'), op: z.enum(mathOperations), args: z.array(operandBase).max(8) }),
-  object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) }),
-  object({ type: z.literal('list'), items: z.array(operandBase).max(64) }),
+  object({ type: z.literal('math'), op: z.enum(mathOperations), args: z.array(formFlowOperandBase).max(8) }),
+  object({ type: z.literal('object'), fields: z.record(z.string(), formFlowOperandBase) }),
+  object({ type: z.literal('list'), items: z.array(formFlowOperandBase).max(64) }),
   object({ type: z.literal('item'), path: z.array(z.string().max(64)).min(0).max(8) }),
   object({ type: z.literal('param'), name: parameterName }),
   object({ type: z.literal('clock'), part: z.enum(clockParts) }),
-  object({ type: z.literal('date'), op: z.enum(dateOperations), from: operandBase, to: operandBase }),
+  object({ type: z.literal('date'), op: z.enum(dateOperations), from: formFlowOperandBase, to: formFlowOperandBase }),
   object({ type: z.literal('index') }),
   object({ type: z.literal('step'), part: z.enum(['number', 'count', 'id']) }),
   object({
-    type: z.literal('choose'), cases: z.array(object({ when: predicateBase, then: operandBase })).min(1).max(MAX_RULE_CASES), otherwise: operandBase,
+    type: z.literal('choose'), cases: z.array(object({ when: formFlowPredicateBase, then: formFlowOperandBase })).min(1).max(MAX_RULE_CASES), otherwise: formFlowOperandBase,
   }),
-])) as z.ZodType<Operand>;
-const objectOperand = object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) });
-export const predicateBase: z.ZodType<Predicate> = z.lazy(() => z.discriminatedUnion('type', [
+]));
+export const formFlowPredicateBase: z.ZodType<FormFlowPredicate> = z.lazy(() => z.discriminatedUnion('type', [
   object({ type: z.literal('state'), sourceId: id, path: sourcePath, in: z.array(text(160)).min(1).max(32) }),
-  object({ type: z.literal('numeric'), sourceId: id, path: sourcePath, above: operandBase.optional(), below: operandBase.optional() }),
+  object({ type: z.literal('numeric'), sourceId: id, path: sourcePath, above: formFlowOperandBase.optional(), below: formFlowOperandBase.optional() }),
   object({ type: z.literal('viewer'), isAdmin: z.boolean().optional(), userIds: z.array(text(160)).min(1).max(32).optional() }),
   object({ type: z.literal('viewer-person'), in: z.array(text(160)).min(1).max(32) }),
-  object({ type: z.enum(['all', 'any']), of: z.array(predicateBase).min(1).max(16) }),
-  object({ type: z.literal('not'), of: predicateBase }),
-  object({ type: z.literal('compare'), op: z.enum(compareOperations), left: operandBase, right: operandBase }),
-  object({ type: z.literal('in'), value: operandBase, in: z.array(operandBase).min(1).max(16) }),
-  object({ type: z.literal('exists'), value: operandBase }),
+  object({ type: z.enum(['all', 'any']), of: z.array(formFlowPredicateBase).min(1).max(16) }),
+  object({ type: z.literal('not'), of: formFlowPredicateBase }),
+  object({ type: z.literal('compare'), op: z.enum(compareOperations), left: formFlowOperandBase, right: formFlowOperandBase }),
+  object({ type: z.literal('in'), value: formFlowOperandBase, in: z.array(formFlowOperandBase).min(1).max(16) }),
+  object({ type: z.literal('exists'), value: formFlowOperandBase }),
   object({ type: z.literal('touched'), key: id }),
   object({ type: z.literal('operation'), id, is: z.array(z.enum(['idle', 'running', 'succeeded', 'failed', 'skipped'])).min(1).max(5) }),
-])) as z.ZodType<Predicate>;
+]));
+// The shared shape intentionally accepts flow-only tags so the semantic checker can report invalid_combination at the native parser's pointer.
+export const operandBase = formFlowOperandBase as z.ZodType<Operand>;
+export const predicateBase = formFlowPredicateBase as z.ZodType<Predicate>;
+const objectOperand = object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) });
 const confirmationSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('policy') }),
   object({

@@ -731,6 +731,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     ...(entry.flows ?? []).map((source, offset) => ({ source: { ...source, id: derivedId(entry.id, source.id) } as DocumentSource, path: `/document/componentLibrary/${index}/flows/${offset}` })),
   ]);
   const sources = new Map([...document.dataSources, ...privateSources.map(item => item.source)].map(source => [source.id, source]));
+  const refreshSourceIds = new Set([...sources].filter(([, source]) => source.kind === 'model' && source.model === 'pipeline@1').map(([id]) => id));
   const collected = new CompositionReferences(document, sources, references);
   /** The node a reference stands for where its body's root decides something (a placement rule, a sibling count); the reference itself when the entry is missing. */
   const view = (item: CompositionNode): CompositionNode => item.type === 'component-ref' ? library.get(item.componentId)?.node ?? item : item;
@@ -1893,6 +1894,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             formFlowCapabilities(item.props.flow).forEach(capability => capabilities.add(capability));
             checkFormFlow(item.props.flow, `${p}/props/flow`, issues, {
               sourceIds: new Set(sources.keys()),
+              refreshSourceIds,
               providerReference: (id, path) => flowProviderRefs.push({ id, path }),
               expression: facts => absorb(facts), accountingObserver,
             });

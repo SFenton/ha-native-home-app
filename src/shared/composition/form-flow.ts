@@ -2,8 +2,8 @@ import { z } from 'zod/v4';
 import { identifierSchema } from '../validation';
 import type { CompositionIssue } from './json';
 import {
-  checkOperand, checkPredicate, expressionPathIssues, formFlowDraftKeySchema, operandKind, operandBase, predicateBase,
-  type ExpressionFacts, type FormFlowOperand, type FormFlowPredicate, type Operand, type Predicate,
+  checkOperand, checkPredicate, expressionPathIssues, formFlowDraftKeySchema, formFlowOperandBase, formFlowPredicateBase, operandKind,
+  type ExpressionFacts, type FormFlowOperand, type FormFlowPredicate,
 } from './expression';
 import { text } from './slots';
 
@@ -37,7 +37,7 @@ export type ResultRef = z.infer<typeof resultRef>;
 export const draftKeySchema = object({
   key: flowKey,
   kind: z.enum(['text', 'number', 'boolean', 'date', 'choice']),
-  initial: operandBase.optional(),
+  initial: formFlowOperandBase.optional(),
   maxLength: integer(1, 2000).optional(),
   bounds: object({ min: z.number(), max: z.number(), step: numberRange(Number.MIN_VALUE, Number.POSITIVE_INFINITY).optional() }).optional(),
   options: z.array(object({ value: id, label: text80 })).min(1).max(24).optional(),
@@ -55,7 +55,7 @@ export type FormFlowDraftKey = z.infer<typeof draftKeySchema>;
 
 const setValueSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('clear') }),
-  object({ type: z.literal('operand'), value: operandBase }),
+  object({ type: z.literal('operand'), value: formFlowOperandBase }),
   object({ type: z.literal('today'), add: z.union([
     object({ days: integer(-3650, 3650) }),
     object({ months: integer(-120, 120) }),
@@ -75,7 +75,7 @@ export type FormFlowAction = z.infer<typeof flowActionSchema>;
 
 const actionList = z.array(flowActionSchema).min(1).max(6);
 export const dataEntrySchema = z.union([
-  object({ key: text(64), value: operandBase, when: predicateBase.optional() }),
+  object({ key: text(64), value: formFlowOperandBase, when: formFlowPredicateBase.optional() }),
   object({ pick: z.array(text(64)).min(1).max(16), from: resultRef }),
 ]);
 export type FormFlowDataEntry = z.infer<typeof dataEntrySchema>;
@@ -84,23 +84,23 @@ export const operationSchema = object({
   id,
   kind: z.enum(['response', 'fire']),
   service: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
-  target: operandBase.optional(),
+  target: formFlowOperandBase.optional(),
   data: z.array(dataEntrySchema).max(FORM_FLOW_LIMITS.data),
   timeoutSeconds: integer(1, 60),
   mode: z.enum(['blocking', 'background']),
-  busyText: operandBase.optional(),
-  when: predicateBase.optional(),
+  busyText: formFlowOperandBase.optional(),
+  when: formFlowPredicateBase.optional(),
   reuse: z.literal('same-input').optional(),
   idempotencyKey: id.optional(),
-  failWhen: predicateBase.optional(),
-  failureText: operandBase,
+  failWhen: formFlowPredicateBase.optional(),
+  failureText: formFlowOperandBase,
   blocksSubmit: z.boolean().optional(),
   assign: z.array(object({
-    key: flowKey, value: operandBase, policy: z.enum(['always', 'untouched']), when: predicateBase.optional(),
+    key: flowKey, value: formFlowOperandBase, policy: z.enum(['always', 'untouched']), when: formFlowPredicateBase.optional(),
   })).max(FORM_FLOW_LIMITS.assigns).optional(),
   then: z.array(id).max(FORM_FLOW_LIMITS.then).optional(),
   status: z.array(object({
-    when: predicateBase.optional(), text: operandBase, severity: z.enum(['info', 'warning', 'error']),
+    when: formFlowPredicateBase.optional(), text: formFlowOperandBase, severity: z.enum(['info', 'warning', 'error']),
   })).min(1).max(FORM_FLOW_LIMITS.status).optional(),
   exitWhileBusy: z.enum(['cancel', 'confirm']).optional(),
 });
@@ -110,7 +110,7 @@ const scannerSchema = object({
   symbologies: z.array(z.enum(['ean-13', 'ean-8', 'upc-e', 'upc-a', 'code-128', 'code-39', 'qr', 'data-matrix']))
     .min(1).max(FORM_FLOW_LIMITS.symbologies),
   cooldownMs: integer(250, 5000),
-  armedWhen: predicateBase.optional(),
+  armedWhen: formFlowPredicateBase.optional(),
   onValue: z.array(flowActionSchema).max(6),
 });
 const captureSchema = object({
@@ -128,9 +128,9 @@ export const flowFieldSchema = object({
     'date-presets', 'button', 'note', 'barcode-scanner', 'photo-capture']),
   placeholder: text80.optional(),
   required: z.boolean().optional(),
-  visibleWhen: predicateBase.optional(),
-  enabledWhen: predicateBase.optional(),
-  value: operandBase.optional(),
+  visibleWhen: formFlowPredicateBase.optional(),
+  enabledWhen: formFlowPredicateBase.optional(),
+  value: formFlowOperandBase.optional(),
   presets: z.array(object({ label: text(40), add: z.union([
     object({ days: integer(0, 3650) }),
     object({ months: integer(1, 120) }),
@@ -143,15 +143,15 @@ export const flowFieldSchema = object({
 });
 export type FormFlowField = z.infer<typeof flowFieldSchema>;
 
-const stepActionSchema = object({ label: operandBase, do: actionList, enabledWhen: predicateBase.optional() });
+const stepActionSchema = object({ label: formFlowOperandBase, do: actionList, enabledWhen: formFlowPredicateBase.optional() });
 const groupSchema = object({
-  id, title: operandBase.optional(), footer: operandBase.optional(), visibleWhen: predicateBase.optional(),
+  id, title: formFlowOperandBase.optional(), footer: formFlowOperandBase.optional(), visibleWhen: formFlowPredicateBase.optional(),
   fields: z.array(flowFieldSchema).min(1).max(FORM_FLOW_LIMITS.groupFields),
 });
 export const stepSchema = object({
   id,
   title: text80.optional(),
-  instructions: z.array(operandBase).max(FORM_FLOW_LIMITS.instructions).optional(),
+  instructions: z.array(formFlowOperandBase).max(FORM_FLOW_LIMITS.instructions).optional(),
   groups: z.array(groupSchema).min(1).max(FORM_FLOW_LIMITS.groups),
   primary: stepActionSchema,
   secondary: stepActionSchema.optional(),
@@ -162,9 +162,9 @@ export type FormFlowStep = z.infer<typeof stepSchema>;
 export const submitSchema = object({
   operation: id,
   ensure: z.array(id).max(FORM_FLOW_LIMITS.ensure).optional(),
-  requires: predicateBase.optional(),
-  requiresText: operandBase.optional(),
-  done: object({ mode: z.enum(['confirm', 'dismiss']), title: operandBase, message: operandBase.optional() }),
+  requires: formFlowPredicateBase.optional(),
+  requiresText: formFlowOperandBase.optional(),
+  done: object({ mode: z.enum(['confirm', 'dismiss']), title: formFlowOperandBase, message: formFlowOperandBase.optional() }),
   refresh: z.array(z.union([object({ providerId: id }), object({ sourceId: id })])).max(FORM_FLOW_LIMITS.refresh).optional(),
 }).superRefine((submit, context) => {
   if (submit.requires !== undefined && submit.requiresText === undefined) context.addIssue({
@@ -183,7 +183,7 @@ export const exitSchema = object({
 
 export const formFlowSchema = object({
   title: text80.optional(),
-  subtitle: operandBase.optional(),
+  subtitle: formFlowOperandBase.optional(),
   draft: z.array(draftKeySchema).min(1).max(FORM_FLOW_LIMITS.draft),
   steps: z.array(stepSchema).min(1).max(FORM_FLOW_LIMITS.steps),
   operations: z.array(operationSchema).max(FORM_FLOW_LIMITS.operations).optional(),
@@ -195,6 +195,7 @@ export type FormFlow = z.infer<typeof formFlowSchema>;
 
 export interface FormFlowCheckOptions {
   sourceIds?: ReadonlySet<string>;
+  refreshSourceIds?: ReadonlySet<string>;
   providerIds?: ReadonlySet<string>;
   providerReference?(id: string, pointer: string): void;
   expression?(facts: ExpressionFacts): void;
@@ -203,19 +204,6 @@ export interface FormFlowCheckOptions {
 
 const at = (base: string, ...parts: (string | number)[]) => parts.reduce<string>((path, part) =>
   `${path}/${String(part).replace(/~/g, '~0').replace(/\//g, '~1')}`, base);
-
-function operandNodes(value: Operand | Predicate, count = 0): number {
-  let found = count + 1;
-  if (value.type === 'literal') return found;
-  const visit = (child: unknown) => {
-    if (child !== null && typeof child === 'object' && !Array.isArray(child) && typeof (child as { type?: unknown }).type === 'string') {
-      found = operandNodes(child as Operand | Predicate, found);
-    } else if (Array.isArray(child)) child.forEach(visit);
-    else if (child !== null && typeof child === 'object') Object.values(child).forEach(visit);
-  };
-  Object.values(value).forEach(visit);
-  return found;
-}
 
 function walkOperand(value: FormFlowOperand, pointer: string, visit: (value: FormFlowOperand, pointer: string) => void,
   visitPredicate: (value: FormFlowPredicate, pointer: string) => void = () => {}): void {
@@ -253,6 +241,17 @@ function walkPredicate(value: FormFlowPredicate, pointer: string, visit: (value:
     case 'exists': walkOperand(value.value, at(pointer, 'value'), visitOperand, visit); break;
   }
 }
+
+const operandNodeCount = (value: FormFlowOperand) => {
+  let count = 0;
+  walkOperand(value, '', () => { count += 1; }, () => { count += 1; });
+  return count;
+};
+const predicateNodeCount = (value: FormFlowPredicate) => {
+  let count = 0;
+  walkPredicate(value, '', () => { count += 1; }, () => { count += 1; });
+  return count;
+};
 
 /** The flow's own semantic checks; shape and expression budgets are checked by the shared schemas and parser. */
 export function checkFormFlow(flow: FormFlow, pointer: string, issues: CompositionIssue[], options: FormFlowCheckOptions = {}): ExpressionFacts[] {
@@ -369,8 +368,14 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
     if (operation.exitWhileBusy !== undefined && operation.mode !== 'blocking') add('invalid_combination', at(base, 'exitWhileBusy'));
     if (operation.idempotencyKey && operation.data.some(entry => 'key' in entry ? entry.key === operation.idempotencyKey : entry.pick.includes(operation.idempotencyKey!)))
       add('invalid_combination', at(base, 'idempotencyKey'));
-    const roots = [operation.target, operation.when, operation.failWhen, ...operation.data.flatMap(entry => 'value' in entry ? [entry.value, entry.when] : [])].filter(Boolean) as (Operand | Predicate)[];
-    if (roots.reduce((total, root) => total + operandNodes(root), 0) > FORM_FLOW_LIMITS.operationOperandNodes)
+    const operandRoots = [operation.target, ...operation.data.flatMap(entry => 'value' in entry ? [entry.value] : [])]
+      .filter((value): value is FormFlowOperand => value !== undefined);
+    const predicateRoots = [operation.when, operation.failWhen,
+      ...operation.data.flatMap(entry => 'value' in entry ? [entry.when] : [])]
+      .filter((value): value is FormFlowPredicate => value !== undefined);
+    const nodeCount = operandRoots.reduce((total, root) => total + operandNodeCount(root), 0)
+      + predicateRoots.reduce((total, root) => total + predicateNodeCount(root), 0);
+    if (nodeCount > FORM_FLOW_LIMITS.operationOperandNodes)
       add('limit_exceeded', base);
   });
 
@@ -499,7 +504,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
       if (options.providerIds && !options.providerIds.has(refresh.providerId)) add('invalid_reference', path);
       else options.providerReference?.(refresh.providerId, path);
     }
-    if ('sourceId' in refresh && options.sourceIds && !options.sourceIds.has(refresh.sourceId))
+    if ('sourceId' in refresh && options.refreshSourceIds && !options.refreshSourceIds.has(refresh.sourceId))
       add('invalid_reference', at(pointer, 'submit', 'refresh', index, 'sourceId'));
   });
 

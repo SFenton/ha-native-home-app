@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import {
   BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
-  formFlowCapabilities, formFlowSampleKey, lowerFormFlows,
+  formFlowCapabilities, formFlowSampleKey, lowerFormFlows, type FormFlow,
 } from '../src/shared/composition/form-flow';
 import { CompositionValidationError } from '../src/shared/composition/json';
+import type { FormFlowOperand } from '../src/shared/composition/expression';
 import { compositionWarnings } from '../src/shared/composition/lints';
+import { formFlowSpecFirstIssues } from '../scripts/form-flow-corpus-expectations';
 import { servedDocument, shippedCompositionCapabilities } from '../src/shared/composition/publish-target';
 
 const minimal = () => JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8'));
@@ -96,7 +98,90 @@ describe('form-flow contract', () => {
     });
   });
 
-  it('resolves refresh providers separately from Data Sources', () => {
+  it('preserves base diagnostics for malformed non-flow provider fields', () => {
+    const root = '/document/pages/2/components/0/props';
+    const variants = (missing: string, wrong: string, object: string | undefined = wrong, unknown = undefined) => [
+      ['absent', undefined, missing], ['null', null, wrong], ['number', 42, wrong], ['boolean', true, wrong],
+      ['array', [], object], ['object', {}, object], ['unknown string', 'future-value', unknown],
+    ] as const;
+    const expected = [
+      { path: ['providerId'], pointer: `${root}/providerId`, cases: variants('missing_required', 'invalid_value', 'invalid_value', undefined) },
+      { path: ['saveLabel'], pointer: `${root}/saveLabel`, cases: variants('missing_required', 'invalid_value', 'invalid_value', undefined) },
+      { path: ['selectionOnly'], pointer: `${root}/selectionOnly`, cases: [
+        ['absent', undefined, 'missing_required'], ['null', null, 'invalid_value'], ['number', 42, 'invalid_value'],
+        ['boolean', true, undefined], ['array', [], 'invalid_value'], ['object', {}, 'invalid_value'],
+        ['unknown string', 'future-value', 'invalid_value'],
+      ] as const },
+      { path: ['fields'], pointer: `${root}/fields`, cases: [
+        ['absent', undefined, 'missing_required'], ['null', null, 'invalid_value'], ['number', 42, 'invalid_value'],
+        ['boolean', true, 'invalid_value'], ['array', [], 'limit_exceeded'], ['object', {}, 'invalid_value'],
+        ['unknown string', 'future-value', 'invalid_value'],
+      ] as const },
+      { path: ['fields', 0, 'key'], pointer: `${root}/fields/0/key`, cases: variants('missing_required', 'invalid_value') },
+      { path: ['fields', 0, 'label'], pointer: `${root}/fields/0/label`, cases: variants('missing_required', 'invalid_value') },
+      { path: ['fields', 0, 'control'], pointer: `${root}/fields/0/control`, cases: [
+        ['absent', undefined, 'missing_required'], ['null', null, 'unknown_variant'], ['number', 42, 'unknown_variant'],
+        ['boolean', true, 'unknown_variant'], ['array', [], 'unknown_variant'], ['object', {}, 'unknown_variant'],
+        ['unknown string', 'future-value', 'unknown_variant'],
+      ] as const },
+    ] as const;
+    const set = (props: object, path: readonly (string | number)[], value: unknown) => {
+      let owner = props;
+      for (const part of path.slice(0, -1)) {
+        const child = Reflect.get(owner, part);
+        if (child === null || typeof child !== 'object') throw new Error(`Expected object at ${path.join('.')}.`);
+        owner = child;
+      }
+      const key = path.at(-1)!;
+      if (value === undefined) Reflect.deleteProperty(owner, key); else Reflect.set(owner, key, value);
+    };
+    for (const target of expected) for (const [variant, value, code] of target.cases) {
+      const envelope = minimal();
+      const props = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
+        fields: [{ key: 'title', label: 'Title', control: 'text' }] };
+      set(props, target.path, value);
+      form(envelope).props = props;
+      expect(firstIssue(envelope.document), `${target.path.join('.')} ${variant}`).toEqual(code === undefined ? undefined : { code, pointer: target.pointer });
+    }
+
+    const entries = [
+      ['null', null, 'invalid_value'], ['number', 42, 'invalid_value'], ['boolean', true, 'invalid_value'],
+      ['array', [], 'invalid_value'], ['object', {}, 'missing_required'], ['unknown string', 'future-value', 'invalid_value'],
+    ] as const;
+    for (const [variant, entry, code] of entries) {
+      const envelope = minimal();
+      form(envelope).props = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false, fields: [entry] };
+      expect(firstIssue(envelope.document), `fields.0 ${variant}`).toEqual({
+        code, pointer: variant === 'object' ? `${root}/fields/0/control` : `${root}/fields/0`,
+      });
+    }
+  });
+
+  it('pins the spec first-issue table against the committed corpus metadata', () => {
+    const index: { cases: { file: string; issue?: { code: string; pointer: string }; studioIssue?: { code: string; pointer: string } }[] } =
+      JSON.parse(readFileSync('contract/corpus/index.json', 'utf8'));
+    const cases = new Map(index.cases.map(entry => [entry.file, entry]));
+    expect(Object.keys(formFlowSpecFirstIssues)).toHaveLength(61);
+    for (const [name, expected] of Object.entries(formFlowSpecFirstIssues)) {
+      const entry = cases.get(`reject/${name}.json`);
+      expect(entry, name).toBeDefined();
+      expect(entry?.studioIssue ?? entry?.issue, name).toEqual(expected);
+    }
+  });
+
+  it('types direct and nested flow expressions without casts', () => {
+    const draftRead: FormFlowOperand = {
+      type: 'read', from: { type: 'draft', key: 'title' }, as: 'string', missing: 'unavailable',
+    };
+    const directFailureText: NonNullable<FormFlow['operations']>[number]['failureText'] = draftRead;
+    const nestedFormat: FormFlowOperand = {
+      type: 'format', pattern: 'Unable to save {title}.', args: { title: draftRead },
+    };
+    expect(directFailureText).toBe(draftRead);
+    expect(nestedFormat).toEqual(expect.objectContaining({ type: 'format' }));
+  });
+
+  it('resolves refresh providers and pipeline sources in separate namespaces', () => {
     const envelope = minimal();
     envelope.document.pages[0].components.push({
       id: 'inventory', title: 'Inventory', type: 'collection', layout: { span: 1 },
@@ -109,6 +194,20 @@ describe('form-flow contract', () => {
     expect(firstIssue(envelope.document)).toEqual({
       code: 'invalid_reference', pointer: '/document/pages/2/components/0/props/flow/submit/refresh/0/providerId',
     });
+
+    for (const sourceId of ['source-entity', 'source-power']) {
+      form(envelope).props.flow.submit.refresh = [{ sourceId }];
+      expect(firstIssue(envelope.document)).toEqual({
+        code: 'invalid_reference', pointer: '/document/pages/2/components/0/props/flow/submit/refresh/0/sourceId',
+      });
+    }
+
+    envelope.document.dataSources.push({ id: 'source-refresh', kind: 'model', model: 'pipeline@1', inputs: {
+      title: 'Refresh fixture', parameters: [], request: { type: 'service-response', domain: 'script', service: 'form_flow_refresh', timeoutSeconds: 5, responseShape: { kind: 'string' } },
+      steps: [], output: { kind: 'scalar' }, schema: { kind: 'string' }, refresh: { on: ['manual'], staleAfterSeconds: 60 },
+    } });
+    form(envelope).props.flow.submit.refresh = [{ sourceId: 'source-refresh' }];
+    expect(firstIssue(envelope.document)).toBeUndefined();
   });
 
   it('checks every initial predicate edge for flow-scope references', () => {
@@ -127,6 +226,27 @@ describe('form-flow contract', () => {
         type: 'choose', cases: [{ when, then: { type: 'literal', value: 'yes' } }], otherwise: { type: 'literal', value: 'no' },
       };
       expect(firstIssue(envelope.document)).toEqual({ code: 'invalid_combination', pointer });
+    });
+  });
+
+  it.each([
+    ['draft', { type: 'read', from: { type: 'draft', key: 'title' }, as: 'string', missing: 'unavailable' }],
+    ['result', { type: 'read', from: { type: 'result', operation: 'save', path: ['name'] }, as: 'string', missing: 'unavailable' }],
+    ['source', { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'string', missing: 'unavailable' }],
+  ])('counts exactly 128 real AST nodes with %s reads and rejects 129', (_name, read) => {
+    const envelope = minimal();
+    const operation = form(envelope).props.flow.operations[0];
+    const fixture = (extra: boolean) => Array.from({ length: 32 }, (_, index) => ({
+      key: `entry${index}`, value: { type: 'object', fields: {
+        read, first: { type: 'literal', value: index }, second: { type: 'literal', value: String(index) },
+        ...(extra && index === 0 ? { third: { type: 'literal', value: true } } : {}),
+      } },
+    }));
+    operation.data = fixture(false);
+    expect(firstIssue(envelope.document)).toBeUndefined();
+    operation.data = fixture(true);
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'limit_exceeded', pointer: '/document/pages/2/components/0/props/flow/operations/0',
     });
   });
 
