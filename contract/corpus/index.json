@@ -16459,7 +16459,7 @@
     {
       "file": "reject/pending-form-flow-add-item.json",
       "outcome": "reject",
-      "note": "The Add Item reference: five operations, three steps, a barcode scanner and photo capture, without the Studio-only fallback.",
+      "note": "The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback.",
       "issue": {
         "code": "unsupported_capability",
         "pointer": "/capabilities/3",
@@ -16495,7 +16495,7 @@
       "note": "Draft, result, step and source reads compose through format, choose, math and date.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
+        "pointer": "/capabilities/7",
         "capability": "sh.form-flow@1"
       },
       "pending": true
@@ -16506,7 +16506,7 @@
       "note": "Touched and operation predicates compose in all, any and not.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
+        "pointer": "/capabilities/8",
         "capability": "sh.form-flow@1"
       },
       "pending": true
@@ -16539,7 +16539,7 @@
       "note": "A result pick forwards present paths alongside a conditional plain entry.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
+        "pointer": "/capabilities/7",
         "capability": "sh.form-flow@1"
       },
       "pending": true
@@ -16746,7 +16746,7 @@
       "pending": true,
       "studioIssue": {
         "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/1/control"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/control"
       }
     },
     {
@@ -16761,7 +16761,7 @@
       "pending": true,
       "studioIssue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/flow/draft/2/options"
+        "pointer": "/document/pages/2/components/0/props/flow/draft/0/options"
       }
     },
     {
@@ -16776,7 +16776,7 @@
       "pending": true,
       "studioIssue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/flow/draft/2/bounds"
+        "pointer": "/document/pages/2/components/0/props/flow/draft/0/bounds"
       }
     },
     {
@@ -16986,7 +16986,7 @@
       "pending": true,
       "studioIssue": {
         "code": "invalid_combination",
-        "pointer": "/document/pages/1/components/0/props/value/value/from"
+        "pointer": "/document/pages/0/components/0/children/1/props/subtitle/value/from"
       }
     },
     {
@@ -17076,7 +17076,7 @@
       "pending": true,
       "studioIssue": {
         "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/primary/do/0"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/1/primary/do/0"
       }
     },
     {
@@ -17406,7 +17406,7 @@
       "pending": true,
       "studioIssue": {
         "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/1/control"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/control"
       }
     },
     {
