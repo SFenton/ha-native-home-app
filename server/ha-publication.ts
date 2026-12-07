@@ -158,11 +158,11 @@ export class HaPublicationClient {
   prepare(document: CompositionPublication['document'], declared: readonly string[], expectedContentSha256?: string) {
     const served = servedDocument(document, this.target);
     if (served.unlowered.length) {
-      const formFlows = served.unlowered.filter(pointer => pointer.endsWith('/props/flow'));
-      if (formFlows.length) throw new HttpError(422, formFlowUnloweredWords, {
-        code: 'unlowered_form_flow', pointers: served.unlowered, liveWrite: 'not_written',
+      const formFlows = served.unlowered.filter(pointer => pointer.endsWith('/props/flow')).length;
+      const words = [served.unlowered.length > formFlows ? unloweredWords : '', formFlows ? formFlowUnloweredWords : ''].filter(Boolean).join(' ');
+      throw new HttpError(422, words, {
+        ...(formFlows ? { code: 'unlowered_form_flow' } : {}), pointers: served.unlowered, liveWrite: 'not_written',
       });
-      throw new HttpError(422, unloweredWords, { pointers: served.unlowered, liveWrite: 'not_written' });
     }
     const lowered = served.document !== document;
     const worked = lowered ? servedCapabilities(served.document) : [...declared];

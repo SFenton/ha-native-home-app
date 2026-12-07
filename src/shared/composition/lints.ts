@@ -49,7 +49,7 @@ export interface WarningOptions {
 
 /** The lint's words for a saved component that pushes from inside a sheet; a publication to a build without levels is refused with the same words. */
 export const formFlowUnloweredWords = 'Add a fallback form, or wait until the app supports form flows.';
-export const unloweredWords = 'Needs a newer app. This saved component opens a page from inside a sheet, and the app build this publishes to would open it inside the sheet instead of closing the sheet first. Use it on a page, or write the link as Close Sheet, Then Open. ' + formFlowUnloweredWords;
+export const unloweredWords = 'Needs a newer app. This saved component opens a page from inside a sheet, and the app build this publishes to would open it inside the sheet instead of closing the sheet first. Use it on a page, or write the link as Close Sheet, Then Open.';
 
 const newerApp = (what: string) => `Needs a newer app. The app build this publishes to ${what}, and it refuses a publication that uses the setting until it updates.`;
 

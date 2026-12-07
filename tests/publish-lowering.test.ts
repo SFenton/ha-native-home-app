@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app';
 import { decodeCompositionPublication, validateCompositionPublication } from '../server/composition';
 import { HaPublicationClient } from '../server/ha-publication';
-import { StudioStore } from '../server/store';
+import { HttpError, StudioStore } from '../server/store';
 import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
 import { FORM_FLOW_CAPABILITY } from '../src/shared/composition/form-flow';
 import { formFlowUnloweredWords } from '../src/shared/composition/lints';
@@ -310,12 +310,22 @@ describe('publication compatibility', () => {
     expect(sentEnvelope(blocked)).toBeUndefined();
   });
 
+  it('names both reasons when a publication has an unlowered saved component and a flow without fallback', () => {
+    const document = withUnloweredUse();
+    document.pages[0].components.push(withFlowForm(false).pages[2].components[0]);
+    const refusal = (() => { try { new HaPublicationClient({}, targetWithoutLevels).prepare(document as Parameters<HaPublicationClient['prepare']>[0], []); } catch (error) { return error as HttpError; } })();
+    expect(refusal?.status).toBe(422);
+    expect(refusal?.message).toBe(`${unloweredWords} ${formFlowUnloweredWords}`);
+    expect(refusal?.details).toEqual({ code: 'unlowered_form_flow', pointers: [expect.any(String), expect.stringMatching(/\/props\/flow$/)], liveWrite: 'not_written' });
+  });
+
   it('refuses a saved component that cannot be lowered, in the lint\'s words, and publishes nothing', async () => {
     const f = await lab(targetWithoutLevels);
     const saved = await f.save(withUnloweredUse());
     const published = await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision });
     expect(published.status).toBe(422);
-    expect(JSON.stringify(await published.json())).toContain(unloweredWords.slice(0, 60));
+    expect(await published.json()).toEqual({ error: unloweredWords, pointers: [expect.any(String)], liveWrite: 'not_written' });
+    expect(unloweredWords).not.toContain(formFlowUnloweredWords);
     expect(sentEnvelope(f)).toBeUndefined();
     await expectNothingRecorded(f, saved);
   });
