@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { compositionDocumentSchema, formFallbackField, providerFormProps, type CompositionDocument, type CompositionNode } from './shared/composition/schema';
+import { compositionDocumentSchema, formFallbackField, formFieldsField, providerFormProps, type CompositionDocument, type CompositionNode } from './shared/composition/schema';
 import { compileCompositionDocument } from './shared/composition/compiler';
 import { canonicalCompositionJSON, CompositionValidationError, MAX_COMPOSITION_ENVELOPE_BYTES, type CompositionIssue } from './shared/composition/json';
 import { omitFoldSide } from './shared/composition/fold-sides';
@@ -74,10 +74,18 @@ function pruneUnauthored(node: unknown): void {
   }
   Object.values(record).forEach(pruneUnauthored);
 }
-const { $schema: _providerFormDialect, ...providerFormJSON } = z.toJSONSchema(providerFormProps, { target: 'draft-7' });
+/** Fields the schema takes as any value so its refinements can report them; the editor draws each as the schema it is checked against. */
+const editorShapes = new Map<unknown, Record<string, unknown>>(([[formFallbackField, providerFormProps], [formFieldsField, providerFormProps.shape.fields]] as const)
+  .map(([field, shape]) => {
+    const { $schema: _dialect, ...json } = z.toJSONSchema(shape, { target: 'draft-7' });
+    return [field, json] as const;
+  }));
 const generated = z.toJSONSchema(compositionDocumentSchema, {
   target: 'draft-7',
-  override: ({ zodSchema, jsonSchema }) => { if (zodSchema === formFallbackField) Object.assign(jsonSchema, structuredClone(providerFormJSON)); },
+  override: ({ zodSchema, jsonSchema }) => {
+    const shape = editorShapes.get(zodSchema);
+    if (shape) Object.assign(jsonSchema, structuredClone(shape));
+  },
 });
 pruneUnauthored(generated);
 export const compositionEditorSchema = schemaField.parse(generated);

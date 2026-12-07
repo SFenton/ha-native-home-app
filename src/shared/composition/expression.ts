@@ -445,17 +445,17 @@ class Checker implements ExpressionFacts {
       }
       case 'raw-state':
         this.needs.add('raw-state');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'raw' });
         break;
       case 'last-changed':
         this.needs.add('entity-time');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'changed' });
         break;
       case 'list-count': case 'list-includes':
         this.needs.add('list-read');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.path(value.from.path, at('from', 'path'));
         this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: 'string', entityOnly: 'list' });
         if (value.type === 'list-includes') {
@@ -466,8 +466,8 @@ class Checker implements ExpressionFacts {
         break;
       case 'count': {
         this.needs.add('count');
-        // The tests read sources of the document, which a flow does not have: its reads are its own.
-        if (this.flow) this.add('invalid_combination', pointer);
+        // The tests read sources of the document, which a Data Flow does not have: its reads are its own. A form flow has them.
+        if (this.flow === true) this.add('invalid_combination', pointer);
         if (!value.of.length || value.of.length > MAX_COUNT_ENTRIES) this.add('limit_exceeded', at('of'));
         const outer = this.conditionBudget;
         const accounting = accountingChecker === this ? checkerAccounting : undefined;
@@ -535,7 +535,8 @@ class Checker implements ExpressionFacts {
         break;
       case 'clock':
         this.needs.add('pipeline-operands');
-        // The second clock is the page's own 1 Hz tick; a flow runs once on the minute clock it is given.
+        // The second clock is the page's own 1 Hz tick; a Data Flow runs once on the minute clock it is given, and a form flow
+        // evaluates on its own changes, never on a tick.
         if (value.part === 'now-second') { this.needs.add('countdown'); if (this.flow) this.add('invalid_combination', pointer); }
         break;
       case 'date':
@@ -759,17 +760,17 @@ const PlainChecker = class Checker implements ExpressionFacts {
       }
       case 'raw-state':
         this.needs.add('raw-state');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'raw' });
         break;
       case 'last-changed':
         this.needs.add('entity-time');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'changed' });
         break;
       case 'list-count': case 'list-includes':
         this.needs.add('list-read');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.path(value.from.path, at('from', 'path'));
         this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: 'string', entityOnly: 'list' });
         if (value.type === 'list-includes') {
@@ -780,8 +781,8 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'count': {
         this.needs.add('count');
-        // The tests read sources of the document, which a flow does not have: its reads are its own.
-        if (this.flow) this.add('invalid_combination', pointer);
+        // The tests read sources of the document, which a Data Flow does not have: its reads are its own. A form flow has them.
+        if (this.flow === true) this.add('invalid_combination', pointer);
         if (!value.of.length || value.of.length > MAX_COUNT_ENTRIES) this.add('limit_exceeded', at('of'));
         const outer = this.conditionBudget;
         value.of.forEach((entry, index) => {
@@ -842,7 +843,8 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'clock':
         this.needs.add('pipeline-operands');
-        // The second clock is the page's own 1 Hz tick; a flow runs once on the minute clock it is given.
+        // The second clock is the page's own 1 Hz tick; a Data Flow runs once on the minute clock it is given, and a form flow
+        // evaluates on its own changes, never on a tick.
         if (value.part === 'now-second') { this.needs.add('countdown'); if (this.flow) this.add('invalid_combination', pointer); }
         break;
       case 'date':

@@ -790,6 +790,25 @@ export function isFlowFormProps(props: FormProps): props is ExclusiveFlowFormPro
 export function providerFormPropsOf(props: FormProps): ProviderFormProps | undefined {
   return isFlowFormProps(props) ? props.fallback : props;
 }
+/** Provider keys a form without a `flow` must author; the outer form props leave them optional so a flow form can omit them. */
+const providerFormRequired = new Set(Object.entries(providerFormProps.shape)
+  .filter(([, field]) => !field.safeParse(undefined).success).map(([name]) => name));
+/** The form props of `node` with whether they carry a `flow`, or undefined for any node but a form. */
+function formShape(node: unknown): { flow: boolean } | undefined {
+  if (!isPlainRecord(node)) return undefined;
+  const { type, props } = node as { type?: unknown; props?: unknown };
+  return type === 'form' ? { flow: isPlainRecord(props) && (props as { flow?: unknown }).flow !== undefined } : undefined;
+}
+/** Whether the editor marks `name` required on the props of `node`: a provider key of a form that has no `flow`. */
+export function providerFormPropRequired(node: unknown, name: string): boolean {
+  return providerFormRequired.has(name) && formShape(node)?.flow === false;
+}
+const flowFormOwnKeys = new Set(['flow', 'fallback']);
+/** Whether the editor leaves `name` off the props of `node`: a form is a provider form or a flow form, never both, so neither offers the other's keys. */
+export function formPropExcluded(node: unknown, name: string): boolean {
+  const form = formShape(node);
+  return form !== undefined && form.flow !== flowFormOwnKeys.has(name);
+}
 /** Outer keys whose present values the outer shape validates with the same schema as `providerFormProps`. */
 const OUTER_CHECKED = new Set(['providerId', 'saveLabel', 'selectionOnly', 'presentation']);
 /** Outer keys `providerFormProps` does not have, so the outer shape never reports them as unknown. */
@@ -799,6 +818,11 @@ const OUTER_ONLY = new Set(['flow', 'fallback']);
  * `providerFormProps` (`composition-editor.ts`), and the refinement below checks it against that schema beside a `flow`.
  */
 export const formFallbackField = z.unknown();
+/**
+ * The outer form props' `fields`: any value, so the provider refinement below reports a malformed list exactly as before flows
+ * existed. The editor draws it as `providerFormProps.shape.fields` (`composition-editor.ts`).
+ */
+export const formFieldsField = z.unknown();
 function isPlainRecord(value: unknown): value is object {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -821,7 +845,7 @@ function replayProviderIssue(context: z.core.$RefinementCtx, issue: z.core.$ZodI
 }
 const formProps = object({
   providerId: id.optional(), saveLabel: label.optional(), selectionOnly: z.boolean().optional(),
-  fields: z.unknown().optional(),
+  fields: formFieldsField.optional(),
   presentation: providerFormProps.shape.presentation.optional(),
   // `fallback` is checked only beside a `flow` (below); without one it stays an unknown key, exactly as before flows existed.
   flow: formFlowSchema.optional(), fallback: formFallbackField.optional(),

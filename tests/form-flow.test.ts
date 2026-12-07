@@ -8,7 +8,7 @@ import {
 import { CompositionValidationError } from '../src/shared/composition/json';
 import type { CompositionNode, FormProps, ProviderFormProps } from '../src/shared/composition/schema';
 import type { Json } from '../src/shared/types';
-import type { FormFlowOperand } from '../src/shared/composition/expression';
+import { checkOperand, checkPredicate, type FormFlowOperand, type FormFlowPredicate } from '../src/shared/composition/expression';
 import { compositionWarnings } from '../src/shared/composition/lints';
 import { formFlowSpecFirstIssues } from '../scripts/form-flow-corpus-expectations';
 import { servedDocument, shippedCompositionCapabilities } from '../src/shared/composition/publish-target';
@@ -312,6 +312,41 @@ describe('form-flow contract', () => {
     expect(firstIssue(envelope.document)).toEqual({
       code: 'limit_exceeded', pointer: `/document/pages/2/components/0/props/flow/operations/${reversed ? 1 : 4}/then/0`,
     });
+  });
+
+  it('reads the capture input in a capture operation data guard and nowhere else', () => {
+    const input = { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' };
+    const guard = { type: 'not', of: { type: 'compare', op: 'eq', left: input, right: { type: 'literal', value: '' } } };
+    const captured = addItem();
+    form(captured).props.flow.operations[3].data[0].when = guard;
+    expect(compile(captured.document).document.pages[2].components[0]).toEqual(form(captured));
+    const elsewhere = addItem();
+    form(elsewhere).props.flow.operations[0].data[0].when = guard;
+    expect(firstIssue(elsewhere.document)).toEqual({
+      code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/flow/operations/0/data/0/when/of/left/from',
+    });
+  });
+
+  it('lets a form flow read document sources that a Data Flow refuses', () => {
+    const source = 'source-entity', options = { type: 'source' as const, sourceId: source, path: ['attributes', 'options'] };
+    const reads: FormFlowOperand[] = [{ type: 'raw-state', sourceId: source }, { type: 'last-changed', sourceId: source },
+      { type: 'list-count', from: options }, { type: 'list-includes', from: options, value: { type: 'literal', value: 'a' } },
+      { type: 'count', of: [{ test: { type: 'exists', value: { type: 'raw-state', sourceId: source } } }] }];
+    const envelope = minimal(), flowValue = form(envelope).props.flow;
+    flowValue.subtitle = reads[0];
+    flowValue.steps[0].instructions = reads.slice(1, 3);
+    flowValue.steps[0].primary.enabledWhen = { type: 'all', of: reads.slice(3).map(value => ({ type: 'exists', value })) };
+    expect(compile(envelope.document).capabilities).toEqual(expect.arrayContaining(
+      ['sh.count@1', 'sh.entity-time@1', 'sh.list-read@1', 'sh.raw-state@1']));
+    for (const observer of [undefined, () => {}]) for (const value of reads) {
+      const exists: FormFlowPredicate = { type: 'exists', value };
+      expect(checkOperand(value, '', false, 'form', undefined, observer).issues).toEqual([]);
+      expect(checkPredicate(exists, '', 'form', undefined, observer).issues).toEqual([]);
+      expect(checkOperand(value, '', false, true, undefined, observer).issues).toContainEqual({ code: 'invalid_combination', pointer: '' });
+      expect(checkPredicate(exists, '', true, undefined, observer).issues).toContainEqual({ code: 'invalid_combination', pointer: '/value' });
+    }
+    flowValue.subtitle = { type: 'clock', part: 'now-second' };
+    expect(firstIssue(envelope.document)).toEqual({ code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/flow/subtitle' });
   });
 
   it('rejects an empty assign list on a fire operation', () => {

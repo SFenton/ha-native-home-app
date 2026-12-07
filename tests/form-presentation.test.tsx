@@ -11,6 +11,10 @@ import { RowsProvider, ObjectRows } from '../src/workspace2/rows';
 import { useState } from 'react';
 import { FormPresentationRow } from '../src/workspace2/FormPresentationRow';
 import { compilerIssues, sentenceFor } from '../src/workspace2/checks';
+import { nodeDefinition, resolveField, type SchemaField } from '../src/composition-editor';
+
+const nodeVariant = (type: string) => (nodeDefinition().anyOf ?? nodeDefinition().oneOf)!.map(resolveField)
+  .find(variant => variant.properties?.type?.const === type)!;
 
 afterEach(cleanup);
 const formPath = ['pages', 2, 'components', 0] as const;
@@ -112,6 +116,24 @@ describe('form presentation contract', () => {
       <FormPresentationRow nodePath={[...formPath]} fieldPath={[...formPath, 'props', 'presentation']} label="Presentation"/>
     </RowsProvider>);
     expect(container.childElementCount).toBe(0);
+  });
+
+  it('edits a provider form field list as a required list, never as text', () => {
+    const props = resolveField(resolveField(nodeVariant('form').properties!.props));
+    const fields = resolveField(props.properties!.fields);
+    expect(fields.type).toBe('array');
+    expect(Object.keys(resolveField(fields.items as SchemaField).properties ?? {})).toEqual(expect.arrayContaining(['key', 'label', 'control']));
+    const { container } = render(<FormRows value={document()} seen={() => {}}/>);
+    expect(container.querySelector('[data-disclosure="pages/2/components/0/props/fields"]')).not.toBeNull();
+    expect([...container.querySelectorAll('input')].map(input => input.value)).not.toContain('[object Object]');
+    for (const name of ['Save Label', 'Fields', 'Provider', 'Flow', 'Fallback'])
+      expect(screen.queryByRole('button', { name: new RegExp(`^(Remove|Add|Include) ${name}`) })).toBeNull();
+    cleanup();
+    const flowDocument = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document as CompositionDocument;
+    const flowRows = render(<FormRows value={flowDocument} seen={() => {}}/>);
+    expect(screen.getByRole('button', { name: 'Add Fallback' })).toBeTruthy();
+    for (const name of ['providerId', 'saveLabel', 'selectionOnly', 'fields', 'presentation'])
+      expect(flowRows.container.querySelector(`[data-field-path="pages/2/components/0/props/${name}"]`)).toBeNull();
   });
 
   it('authors presentation through the form Inspector without a preview substitute', () => {

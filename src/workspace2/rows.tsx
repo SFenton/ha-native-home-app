@@ -1,6 +1,6 @@
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import type { CompositionDocument } from '../shared/composition/schema';
+import { formPropExcluded, providerFormPropRequired, type CompositionDocument } from '../shared/composition/schema';
 import { Disclosure } from './Disclosure';
 import { useRows } from './rowsContext';
 import type { Json } from '../shared/types';
@@ -82,6 +82,7 @@ function editableSingleChoice(path: EditorPath, name: string, resolved: SchemaFi
 }
 function entryRequired(document: CompositionDocument, path: EditorPath, name: string, required: boolean): boolean {
   if (required) return true;
+  if (path.at(-1) === 'props' && providerFormPropRequired(valueAt(document, path.slice(0, -1)), name)) return true;
   if (path.at(-1) === 'props' && (name === 'family' || name === 'actionOrder')) {
     const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
     if (node?.type === 'action-tile' && node.binding.projection === 'power-tile@1') return true;
@@ -137,6 +138,7 @@ export function gatherEntries(document: CompositionDocument, path: EditorPath, s
     if (isEmptyObject(resolved)) continue;
     const childPath = [...path, name], childRel = [...rel, name];
     if (skip?.(childPath)) continue;
+    if (path.at(-1) === 'props' && formPropExcluded(valueAt(document, path.slice(0, -1)), name)) continue;
     const present = Object.hasOwn(value, name), childValue = value[name];
     const formPresentation = name === 'presentation' && resolved.properties?.submitOnReturn !== undefined;
     const plain = present && !formPresentation && fieldVariants(child).length === 1 && resolved.type === 'object' && Object.keys(resolved.properties ?? {}).length > 0 && !opaque.has(name) && !isColorField(child) && !resolved.xValue

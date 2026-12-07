@@ -302,14 +302,14 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
     issues.push(...parsed.issues); facts.push(parsed); options.expression?.(parsed);
     inspectOperand(value, path, scope);
   };
-  const inspectPredicateAt = (value: FormFlowPredicate, path: string) => {
+  const inspectPredicateAt = (value: FormFlowPredicate, path: string, scope: 'flow' | 'capture' = 'flow') => {
     walkPredicate(value, path, (predicate, found) => inspectPredicate(predicate, found),
-      (operand, found) => inspectOperand(operand, found));
+      (operand, found) => inspectOperand(operand, found, scope));
   };
-  const checkPredicateAt = (value: FormFlowPredicate, path: string) => {
+  const checkPredicateAt = (value: FormFlowPredicate, path: string, scope: 'flow' | 'capture' = 'flow') => {
     const parsed = checkPredicate(value, path, 'form', undefined, options.accountingObserver);
     issues.push(...parsed.issues); facts.push(parsed); options.expression?.(parsed);
-    inspectPredicateAt(value, path);
+    inspectPredicateAt(value, path, scope);
   };
   const checkAction = (action: FormFlowAction, path: string) => {
     if (action.type === 'set') {
@@ -346,8 +346,9 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
     operation.data.forEach((entry, offset) => {
       const path = at(base, 'data', offset);
       if ('key' in entry) {
-        if (entry.when) checkPredicateAt(entry.when, at(path, 'when'));
-        checkOperandAt(entry.value, at(path, 'value'), captureOps.has(operation.id) ? 'capture' : 'flow');
+        const scope = captureOps.has(operation.id) ? 'capture' : 'flow';
+        if (entry.when) checkPredicateAt(entry.when, at(path, 'when'), scope);
+        checkOperandAt(entry.value, at(path, 'value'), scope);
       } else {
         if (!ops.has(entry.from.operation)) add('invalid_reference', at(path, 'from', 'operation'));
         issues.push(...expressionPathIssues(entry.from.path, at(path, 'from', 'path'), 'invalid_value'));

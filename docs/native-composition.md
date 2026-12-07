@@ -1074,7 +1074,7 @@ expressions.
 |---|---|---|
 | Draft read | `{"type":"read","from":{"type":"draft","key":"name"},…}` | The draft value; a date or choice reads as text, a cleared key is unavailable |
 | Result read | `{"type":"read","from":{"type":"result","operation":"resolve","path":["product","name"]},…}` | The operation's last successful response at `path`; unavailable while idle, running, failed or skipped |
-| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by `capture.onCapture`: a JPEG data URL |
+| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by `capture.onCapture`, in an entry's `value` or `when`: a JPEG data URL |
 | Step | `{"type":"step","part":"number"\|"count"\|"id"}` | The 1-based current step, the step count or the step id |
 | Touched predicate | `{"type":"touched","key":"location"}` | The user edited the key since open or its last `set clear` |
 | Operation predicate | `{"type":"operation","id":"prepare","is":["running","failed"]}` | The operation is in one of `idle`, `running`, `succeeded`, `failed`, `skipped` |
@@ -1086,6 +1086,11 @@ may use `from: {type: "draft", key}`, `result` with an operation and path, or
 outside `props.flow`. Result paths remain arrays of at most eight safe segments.
 A draft `initial` sees only open-time source, viewer, clock and parameter values,
 never draft, result, step, touched or operation state.
+Every ordinary operand also works inside a form flow, including the document
+reads a Data Flow refuses (`raw-state`, `last-changed`, `list-count`,
+`list-includes` and `count`); each still needs its own capability id. The
+`now-second` clock stays outside a form flow, which evaluates on its own changes
+rather than a 1 Hz tick, and so do `item` and `index`.
 
 The compiler refuses duplicate draft, step, operation and field ids; unknown
 key, operation and step references; incompatible control bindings; terminal or

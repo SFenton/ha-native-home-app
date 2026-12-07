@@ -1,4 +1,4 @@
-import type { CompositionDocument } from './shared/composition/schema';
+import { formPropExcluded, providerFormPropRequired, type CompositionDocument } from './shared/composition/schema';
 import type { Json } from './shared/types';
 import { defaultField, fieldVariants, removeCompositionItem, reorderCompositionItem, replaceAt, resolveField, selectedVariant, valueAt, variantName, type EditorPath, type SchemaField } from './composition-editor';
 import { Field, NumberField, SelectField, TextField } from './ui';
@@ -70,6 +70,7 @@ const relationship = (key: string, document: CompositionDocument, plain = false)
 const fieldKey = (path: EditorPath) => path.at(-2) === 'subtitleSourceIds' ? 'sourceId' : String(path.at(-1) ?? '');
 function fieldRequired(document: CompositionDocument, path: EditorPath, name: string, required: string[] | undefined) {
   if (required?.includes(name)) return true;
+  if (path.at(-1) === 'props' && providerFormPropRequired(valueAt(document, path.slice(0, -1)), name)) return true;
   if (name === 'options' && path.at(-1) === 'props') {
     const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
     return node?.type === 'room-device-control' && node.props.control !== 'humidifier-fault-notice';
@@ -85,6 +86,7 @@ function fieldRequired(document: CompositionDocument, path: EditorPath, name: st
 function fieldHidden(document: CompositionDocument, path: EditorPath, name: string) {
   if (path.at(-1) !== 'props') return false;
   const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
+  if (node?.type === 'form') return formPropExcluded(node, name);
   if (node?.type !== 'room-device-control') return false;
   if (name === 'faultFeedback') return !isHumidifierSuppressor(node.props.control);
   return node.props.control === 'humidifier-fault-notice'
