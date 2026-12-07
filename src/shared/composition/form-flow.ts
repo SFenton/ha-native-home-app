@@ -196,6 +196,7 @@ export type FormFlow = z.infer<typeof formFlowSchema>;
 export interface FormFlowCheckOptions {
   sourceIds?: ReadonlySet<string>;
   providerIds?: ReadonlySet<string>;
+  providerReference?(id: string, pointer: string): void;
   expression?(facts: ExpressionFacts): void;
   accountingObserver?: Parameters<typeof checkOperand>[5];
 }
@@ -205,6 +206,7 @@ const at = (base: string, ...parts: (string | number)[]) => parts.reduce<string>
 
 function operandNodes(value: Operand | Predicate, count = 0): number {
   let found = count + 1;
+  if (value.type === 'literal') return found;
   const visit = (child: unknown) => {
     if (child !== null && typeof child === 'object' && !Array.isArray(child) && typeof (child as { type?: unknown }).type === 'string') {
       found = operandNodes(child as Operand | Predicate, found);
@@ -328,6 +330,9 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
   duplicate(flow.draft, index => at(pointer, 'draft', index, 'key'), value => value.key);
   duplicate(flow.steps, index => at(pointer, 'steps', index, 'id'), value => value.id);
   duplicate(operations, index => at(pointer, 'operations', index, 'id'), value => value.id);
+  if (flow.exit?.confirm === undefined && operations.some(operation => operation.mode === 'blocking'
+    && (operation.exitWhileBusy ?? flow.exit?.whileBusy) === 'confirm'))
+    add('missing_required', at(pointer, 'exit', 'confirm'));
 
   flow.draft.forEach((draft, index) => { if (draft.initial) checkOperandAt(draft.initial, at(pointer, 'draft', index, 'initial'), 'initial'); });
   if (flow.subtitle) checkOperandAt(flow.subtitle, at(pointer, 'subtitle'));
@@ -376,16 +381,22 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
     const base = at(pointer, 'steps', stepIndex);
     step.instructions?.forEach((instruction, index) => checkOperandAt(instruction, at(base, 'instructions', index)));
     const terminals: FormFlowAction[] = [];
-    const checkStepActions = (actions: readonly FormFlowAction[], path: string) => {
+    const checkNavigation = (actions: readonly FormFlowAction[], path: string) => {
+      actions.forEach((action, index) => {
+        if (action.type === 'next' && stepIndex === flow.steps.length - 1) add('invalid_reference', at(path, index));
+        if (action.type === 'submit') submitSteps.add(stepIndex);
+        if (action.type === 'next' || action.type === 'goto' || action.type === 'submit') terminals.push(action);
+      });
+    };
+    const checkActionList = (actions: readonly FormFlowAction[], path: string) => {
       checkActions(actions, path);
+      checkNavigation(actions, path);
+    };
+    const checkStepActions = (actions: readonly FormFlowAction[], path: string) => {
+      checkActionList(actions, path);
       const found = actions.map((action, index) => ({ action, index })).filter(item => ['next', 'goto', 'submit'].includes(item.action.type));
       if (found.length === 0) add('invalid_value', path);
       else if (found.length > 1 || found[0].index !== actions.length - 1) add('invalid_value', at(path, found[1]?.index ?? found[0].index));
-      for (const item of found) {
-        if (item.action.type === 'next' && stepIndex === flow.steps.length - 1) add('invalid_reference', at(path, item.index));
-        if (item.action.type === 'submit') submitSteps.add(stepIndex);
-        terminals.push(item.action);
-      }
     };
     checkStepActions(step.primary.do, at(base, 'primary', 'do'));
     if (step.primary.enabledWhen) checkPredicateAt(step.primary.enabledWhen, at(base, 'primary', 'enabledWhen'));
@@ -396,7 +407,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
       checkOperandAt(step.secondary.label, at(base, 'secondary', 'label'));
     }
     terminalActions.set(stepIndex, terminals);
-    checkActions(step.onEnter ?? [], at(base, 'onEnter'));
+    checkActionList(step.onEnter ?? [], at(base, 'onEnter'));
     const seenFieldIds = new Set<string>();
     step.groups.forEach((group, groupIndex) => {
       const groupPath = at(base, 'groups', groupIndex);
@@ -416,10 +427,10 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
         if (field.enabledWhen) checkPredicateAt(field.enabledWhen, at(fieldPath, 'enabledWhen'));
         if (field.value) checkOperandAt(field.value, at(fieldPath, 'value'));
         if (field.scanner?.armedWhen) checkPredicateAt(field.scanner.armedWhen, at(fieldPath, 'scanner', 'armedWhen'));
-        checkActions(field.scanner?.onValue ?? [], at(fieldPath, 'scanner', 'onValue'));
-        checkActions(field.capture?.onCapture ?? [], at(fieldPath, 'capture', 'onCapture'));
-        checkActions(field.do ?? [], at(fieldPath, 'do'));
-        checkActions(field.also ?? [], at(fieldPath, 'also'));
+        checkActionList(field.scanner?.onValue ?? [], at(fieldPath, 'scanner', 'onValue'));
+        checkActionList(field.capture?.onCapture ?? [], at(fieldPath, 'capture', 'onCapture'));
+        checkActionList(field.do ?? [], at(fieldPath, 'do'));
+        checkActionList(field.also ?? [], at(fieldPath, 'also'));
         const draft = field.key === undefined ? undefined : drafts.get(field.key)?.entry;
         const expected = field.control === 'toggle' ? 'boolean' : ['number', 'percent'].includes(field.control) ? 'number'
           : ['choice', 'segmented'].includes(field.control) ? 'choice' : ['date', 'time', 'date-presets'].includes(field.control) ? 'date' : 'text';
@@ -483,8 +494,11 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
   checkOperandAt(submit.done.title, at(pointer, 'submit', 'done', 'title'));
   if (submit.done.message) checkOperandAt(submit.done.message, at(pointer, 'submit', 'done', 'message'));
   submit.refresh?.forEach((refresh, index) => {
-    if ('providerId' in refresh && options.providerIds && !options.providerIds.has(refresh.providerId))
-      add('invalid_reference', at(pointer, 'submit', 'refresh', index, 'providerId'));
+    if ('providerId' in refresh) {
+      const path = at(pointer, 'submit', 'refresh', index, 'providerId');
+      if (options.providerIds && !options.providerIds.has(refresh.providerId)) add('invalid_reference', path);
+      else options.providerReference?.(refresh.providerId, path);
+    }
     if ('sourceId' in refresh && options.sourceIds && !options.sourceIds.has(refresh.sourceId))
       add('invalid_reference', at(pointer, 'submit', 'refresh', index, 'sourceId'));
   });

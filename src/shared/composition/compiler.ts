@@ -762,6 +762,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const reads: { read: CompositionRead; path: string }[] = [];
   /** Nodes that name a source as their provider; a Data Flow (`pipeline@1`) must be a rows flow. */
   const providerRefs: { id: string; node: { type: 'row-collection' | 'collection'; template?: string; refreshable?: boolean; projection?: typeof HUMIDIFIER_ACTIVITIES_PROJECTION }; path: string }[] = [];
+  const flowProviderRefs: { id: string; path: string }[] = [];
   let pipelines = 0;
   const expressionRefs: ExpressionFacts['references'] = [];
   const optimisticRefs: ExpressionFacts['optimisticReferences'] = [];
@@ -1891,7 +1892,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.props.flow !== undefined) {
             formFlowCapabilities(item.props.flow).forEach(capability => capabilities.add(capability));
             checkFormFlow(item.props.flow, `${p}/props/flow`, issues, {
-              sourceIds: new Set(sources.keys()), providerIds: new Set(sources.keys()),
+              sourceIds: new Set(sources.keys()),
+              providerReference: (id, path) => flowProviderRefs.push({ id, path }),
               expression: facts => absorb(facts), accountingObserver,
             });
           } else {
@@ -2346,6 +2348,9 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     });
   }
   surfaceKind = 'page';
+  const collectionProviderIds = new Set(providerRefs.map(ref => ref.id));
+  for (const ref of flowProviderRefs)
+    if (!collectionProviderIds.has(ref.id)) add('invalid_reference', ref.path);
   if (document.pages.length + document.modals.length + (document.levels?.length ?? 0) > 512) add('limit_exceeded', '/document/pages');
   if (document.modals.length) require('sheet');
   if (document.modals.some(modal => modal.presentation.height.type === 'fitted')) require('sheet-fit');

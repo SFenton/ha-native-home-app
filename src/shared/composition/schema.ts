@@ -772,13 +772,12 @@ export const providerFormProps = object({ providerId: id, saveLabel: label, sele
   }).refine(value => Object.keys(value).length > 0, 'Add at least one presentation setting').optional(),
 });
 const flowFormProps = object({ flow: formFlowSchema, fallback: providerFormProps.optional() });
-const diagnosticProviderField = object({ key: id.optional(), label: label.optional(), control: z.string().optional() });
 /** A single strict shape that keeps the two authored form variants' diagnostic pointers stable. */
 type ProviderFormProps = z.infer<typeof providerFormProps>;
 type FormProps = ProviderFormProps & { flow?: FormFlow; fallback?: ProviderFormProps };
 const formProps = object({
   providerId: id.optional(), saveLabel: label.optional(), selectionOnly: z.boolean().optional(),
-  fields: z.array(diagnosticProviderField).min(1).max(32).optional(),
+  fields: z.unknown().optional(),
   presentation: providerFormProps.shape.presentation.optional(),
   flow: formFlowSchema.optional(), fallback: providerFormProps.optional(),
 }).superRefine((props, context) => {
@@ -813,8 +812,10 @@ const formProps = object({
   const parsed = providerFormProps.safeParse(props);
   if (parsed.success) return;
   parsed.error.issues.forEach(issue => {
-    const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number' ? props.fields?.[issue.path[1]] : undefined;
-    if (issue.path.at(-1) === 'control' && (field?.control === 'barcode-scanner' || field?.control === 'photo-capture')) {
+    const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number'
+      && Array.isArray(props.fields) ? props.fields[issue.path[1]] : undefined;
+    const control = field !== null && typeof field === 'object' ? Reflect.get(field, 'control') : undefined;
+    if (issue.path.at(-1) === 'control' && (control === 'barcode-scanner' || control === 'photo-capture')) {
       context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
     } else replay(issue, props);
   });

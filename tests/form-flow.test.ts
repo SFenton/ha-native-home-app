@@ -32,6 +32,7 @@ describe('form-flow contract', () => {
 
   it('requires scanner and capture capabilities only when their controls exist', () => {
     const envelope = addItem();
+    delete form(envelope).props.flow.submit.refresh;
     expect(formFlowCapabilities(form(envelope).props.flow)).toEqual([
       BARCODE_SCANNER_CAPABILITY, 'sh.conditions@1', 'sh.enabled-when@1', FORM_FLOW_CAPABILITY,
       PHOTO_CAPTURE_CAPABILITY, 'sh.visible-when@1',
@@ -82,12 +83,31 @@ describe('form-flow contract', () => {
     expect(form({ document: lowered.document }).props.flow).toBeDefined();
   });
 
-  it('preserves missing-control diagnostics on ordinary provider forms', () => {
+  it.each([
+    ['missing', undefined, 'missing_required'], ['null', null, 'unknown_variant'], ['boolean', true, 'unknown_variant'],
+    ['number', 42, 'unknown_variant'], ['object', {}, 'unknown_variant'], ['array', [], 'unknown_variant'],
+    ['unknown string', 'future-control', 'unknown_variant'],
+  ])('preserves the provider control diagnostic for %s values', (_label, control, code) => {
     const envelope = minimal();
-    form(envelope).props = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
-      fields: [{ key: 'title', label: 'Title' }] };
+    const field = { key: 'title', label: 'Title', ...(control === undefined ? {} : { control }) };
+    form(envelope).props = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false, fields: [field] };
     expect(firstIssue(envelope.document)).toEqual({
-      code: 'missing_required', pointer: '/document/pages/2/components/0/props/fields/0/control',
+      code, pointer: '/document/pages/2/components/0/props/fields/0/control',
+    });
+  });
+
+  it('resolves refresh providers separately from Data Sources', () => {
+    const envelope = minimal();
+    envelope.document.pages[0].components.push({
+      id: 'inventory', title: 'Inventory', type: 'collection', layout: { span: 1 },
+      props: { providerId: 'records-inventory-pantry', template: 'inventory', loadingText: 'Loading', emptyText: 'Empty' },
+    });
+    form(envelope).props.flow.submit.refresh = [{ providerId: 'records-inventory-pantry' }];
+    expect(firstIssue(envelope.document)).toBeUndefined();
+
+    form(envelope).props.flow.submit.refresh = [{ providerId: 'source-power' }];
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'invalid_reference', pointer: '/document/pages/2/components/0/props/flow/submit/refresh/0/providerId',
     });
   });
 
@@ -107,6 +127,34 @@ describe('form-flow contract', () => {
         type: 'choose', cases: [{ when, then: { type: 'literal', value: 'yes' } }], otherwise: { type: 'literal', value: 'no' },
       };
       expect(firstIssue(envelope.document)).toEqual({ code: 'invalid_combination', pointer });
+    });
+  });
+
+  it('does not count tagged literal payload records as expression nodes', () => {
+    for (const tag of ['type', 'kind']) {
+      const envelope = minimal();
+      form(envelope).props.flow.operations[0].data = Array.from({ length: 8 }, (_, index) => ({
+        key: `record${index}`, value: { type: 'literal', value: Array.from({ length: 20 }, (_value, offset) => ({
+          [tag]: 'record', offset,
+        })) },
+      }));
+      expect(firstIssue(envelope.document)).toBeUndefined();
+    }
+  });
+
+  it('checks nested initial predicate scopes through choose and exists operands', () => {
+    const envelope = minimal();
+    form(envelope).props.flow.draft[0].initial = {
+      type: 'choose', cases: [{
+        when: { type: 'exists', value: {
+          type: 'choose', cases: [{ when: { type: 'touched', key: 'title' }, then: { type: 'literal', value: 'yes' } }],
+          otherwise: { type: 'literal', value: 'no' },
+        } }, then: { type: 'literal', value: 'yes' },
+      }], otherwise: { type: 'literal', value: 'no' },
+    };
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'invalid_combination',
+      pointer: '/document/pages/2/components/0/props/flow/draft/0/initial/cases/0/when/value/cases/0/when',
     });
   });
 
@@ -182,6 +230,40 @@ describe('form-flow contract', () => {
       do: [{ type: 'back' }, { type: 'submit' }],
     };
     expect(firstIssue(envelope.document)).toBeUndefined();
+  });
+
+  it('checks navigation and submit actions from buttons in the flow graph', () => {
+    const lastStep = minimal();
+    form(lastStep).props.flow.steps[0].groups[0].fields.push({
+      id: 'advance', label: 'Advance', control: 'button', do: [{ type: 'next' }],
+    });
+    const buttonIndex = form(lastStep).props.flow.steps[0].groups[0].fields.length - 1;
+    expect(firstIssue(lastStep.document)).toEqual({
+      code: 'invalid_reference', pointer: `/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/${buttonIndex}/do/0`,
+    });
+
+    const reachable = minimal();
+    const flowValue = form(reachable).props.flow;
+    flowValue.steps.push(structuredClone(flowValue.steps[0]));
+    flowValue.steps[1].id = 'review';
+    flowValue.steps[0].groups[0].fields.push({
+      id: 'review', label: 'Review', control: 'button', do: [{ type: 'goto', step: 'review' }],
+    });
+    flowValue.steps[1].primary.do = [{ type: 'goto', step: 'details' }];
+    flowValue.steps[1].groups[0].fields.push({
+      id: 'save', label: 'Save', control: 'button', do: [{ type: 'submit' }],
+    });
+    expect(firstIssue(reachable.document)).toBeUndefined();
+  });
+
+  it.each([undefined, { whileBusy: 'cancel' }])('requires exit copy for confirming per-operation policy %#', exit => {
+    const envelope = minimal();
+    const flowValue = form(envelope).props.flow;
+    if (exit !== undefined) flowValue.exit = exit;
+    flowValue.operations[0].exitWhileBusy = 'confirm';
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'missing_required', pointer: '/document/pages/2/components/0/props/flow/exit/confirm',
+    });
   });
 
   it('requires the exact predicate and presentation-slot capability closure', () => {
