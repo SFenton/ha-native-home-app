@@ -293,6 +293,34 @@ describe('form-flow contract', () => {
     });
   });
 
+  it('rejects an empty assign list on a fire operation', () => {
+    const envelope = minimal();
+    form(envelope).props.flow.operations[0].assign = [];
+    expect(firstIssue(envelope.document)).toEqual({
+      code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/flow/operations/0/assign',
+    });
+  });
+
+  it('reports the full base issue list for paired non-flow provider malformations', () => {
+    const parity = JSON.parse(readFileSync('tests/fixtures/form-provider-diagnostic-parity.json', 'utf8'));
+    const envelope = JSON.parse(readFileSync(parity.source, 'utf8'));
+    const issues = (document: unknown) => {
+      try { compile(document); return []; }
+      catch (error) {
+        if (!(error instanceof CompositionValidationError)) throw error;
+        return error.issues;
+      }
+    };
+    expect(parity.cases.length).toBeGreaterThan(20);
+    for (const entry of parity.cases) {
+      const document = structuredClone(envelope.document);
+      let owner = document;
+      for (const part of String(parity.form).split('/').slice(1)) owner = owner[part];
+      owner.props = entry.props;
+      expect(issues(document), entry.name).toEqual(entry.issues);
+    }
+  });
+
   it.each(['__proto__', '0', 'bad.path'])('rejects an unsafe pick result path segment %s', segment => {
     const envelope = minimal();
     form(envelope).props.flow.operations[0].data = [{ pick: ['title'], from: { operation: 'save', path: [segment] } }];

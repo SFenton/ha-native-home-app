@@ -775,6 +775,8 @@ const flowFormProps = object({ flow: formFlowSchema, fallback: providerFormProps
 /** A single strict shape that keeps the two authored form variants' diagnostic pointers stable. */
 type ProviderFormProps = z.infer<typeof providerFormProps>;
 type FormProps = ProviderFormProps & { flow?: FormFlow; fallback?: ProviderFormProps };
+/** Outer keys whose present values the outer shape validates with the same schema as `providerFormProps`. */
+const OUTER_CHECKED = new Set(['providerId', 'saveLabel', 'selectionOnly', 'presentation']);
 const formProps = object({
   providerId: id.optional(), saveLabel: label.optional(), selectionOnly: z.boolean().optional(),
   fields: z.unknown().optional(),
@@ -812,6 +814,10 @@ const formProps = object({
   const parsed = providerFormProps.safeParse(props);
   if (parsed.success) return;
   parsed.error.issues.forEach(issue => {
+    // The outer shape already reported its own failures for these present keys and for unknown keys, exactly as here.
+    const top = issue.path[0];
+    if (issue.code === 'unrecognized_keys' && issue.path.length === 0) return;
+    if (typeof top === 'string' && OUTER_CHECKED.has(top) && Reflect.get(props, top) !== undefined) return;
     const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number'
       && Array.isArray(props.fields) ? props.fields[issue.path[1]] : undefined;
     const control = field !== null && typeof field === 'object' ? Reflect.get(field, 'control') : undefined;
@@ -819,6 +825,14 @@ const formProps = object({
       context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
     } else replay(issue, props);
   });
+}, {
+  // A document without `flow` must report every provider-form diagnostic it did before flows existed, even when an outer
+  // key also failed; a flow document keeps the default (refine only a well-formed outer shape).
+  when: payload => {
+    const value = payload.value;
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+    return Reflect.get(value, 'flow') === undefined || payload.issues.length === 0;
+  },
 }) as z.ZodType<FormProps>;
 const recordForm = object({
   ...node, type: z.literal('form'), props: formProps,
