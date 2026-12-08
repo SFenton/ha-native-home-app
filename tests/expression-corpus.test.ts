@@ -28,7 +28,7 @@ interface Case {
 }
 /** The kinds of subject a case can have: each is answered by one function of the shared evaluator. */
 const subjectKinds = ['operand', 'condition', 'fill', 'symbol', 'text', 'badge', 'enabled', 'faces', 'action', 'asks', 'progress', 'tab', 'tone', 'stack', 'chart', 'gauge', 'dial', 'arc', 'dialctl', 'foldsides'] as const;
-const files = readdirSync(directory).filter(name => name.endsWith('.json')).sort();
+const files = readdirSync(directory).filter(name => name.endsWith('.json') && !name.startsWith('form-flow-')).sort();
 const cases: Case[] = files.map(name => JSON.parse(readFileSync(path.join(directory, name), 'utf8')));
 const environmentOf = (entry: Case): Environment => ({
   read: (sourceId, segments) => entry.env.reads?.[`${sourceId}/${segments.join('/')}`] ?? { status: 'unavailable' },
