@@ -43,17 +43,18 @@ describe('form-flow preview', () => {
 
   it('never makes an API call for an uncanned mutating service', async () => {
     const fetcher = vi.fn<typeof fetch>();
+    const service = ['script', 'change_house'].join('.');
     const flow: FormFlow = {
       draft: [{ key: 'name', kind: 'text' }],
       steps: [{ id: 'only', groups: [{ id: 'main', fields: [{ key: 'name', label: 'Name', control: 'text' }] }],
         primary: { label: { type: 'literal', value: 'Save' }, do: [{ type: 'submit' }] } }],
-      operations: [{ id: 'save', kind: 'fire', service: 'script.change_house', data: [], timeoutSeconds: 1,
+      operations: [{ id: 'save', kind: 'fire', service, data: [], timeoutSeconds: 1,
         mode: 'blocking', failureText: { type: 'literal', value: 'Failed' } }],
       submit: { operation: 'save', done: { mode: 'dismiss', title: { type: 'literal', value: 'Done' } } },
     };
     const env: Environment = { read: () => ({ status: 'unavailable' }) };
     const host = createPreviewFlowHost({ flow, nodeId: 'mutating', env, delayMs: 0, fetcher });
-    await expect(host.call({ service: 'script.change_house', data: {}, timeoutMs: 1_000, response: false })).resolves.toEqual({});
+    await expect(host.call({ service, data: {}, timeoutMs: 1_000, response: false })).resolves.toEqual({});
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
