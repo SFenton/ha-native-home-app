@@ -230,7 +230,7 @@ export class HomeAssistantClient {
 /** One field of a Home Assistant service, as the picker shows it. */
 export interface HaServiceField { name: string; description?: string; required?: boolean; kind: 'number' | 'boolean' | 'choice' | 'text'; unit?: string; min?: number; max?: number; step?: number; options?: string[] }
 /** One service of a domain. */
-export interface HaService { service: string; name?: string; description?: string; fields: Record<string, HaServiceField>; target: boolean }
+export interface HaService { service: string; name?: string; description?: string; fields: Record<string, HaServiceField>; target: boolean; readOnly: boolean }
 /** A domain and its services. */
 export interface HaServiceDomain { domain: string; services: HaService[] }
 
@@ -259,7 +259,9 @@ export function reduceServices(raw: unknown): HaServiceDomain[] {
           unit: clip(number.unit_of_measurement, 16), min: finite(number.min), max: finite(number.max), step: finite(number.step), options: kind === 'select' ? options : undefined,
         };
       }
-      services.push({ service, name: clip(body.name, 120), description: clip(body.description), fields, target: body.target !== undefined });
+      const response = record(body.response);
+      services.push({ service, name: clip(body.name, 120), description: clip(body.description), fields,
+        target: body.target !== undefined, readOnly: response.optional === false });
     }
     domains.push({ domain, services });
   }

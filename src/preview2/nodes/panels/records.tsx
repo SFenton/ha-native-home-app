@@ -4,7 +4,8 @@ import { Glyph, Pressable, useOperand, type NodeOf } from '../shared';
 import { useRender } from '../../render-context';
 import { TodoSections, todoSource } from './todo-sections';
 import { HUMIDIFIER_ACTIVITIES_PROJECTION } from '../../../shared/composition/humidifier-activities';
-import { providerFormPropsOf, type ProviderFormProps } from '../../../shared/composition/schema';
+import { isFlowFormProps, providerFormPropsOf, type ProviderFormProps } from '../../../shared/composition/schema';
+import FlowFormPreview from '../../form-flow/FlowFormPreview';
 
 /** A skeleton line: the app's static placeholder bar, never an invented value. */
 const Bar = ({ width }: { width: string }) => <i className="sh-skel" style={{ width }} aria-hidden="true"/>;
@@ -73,6 +74,7 @@ function FieldControl({ control, label }: { control: ProviderFormProps['fields']
 }
 /** `form`: its fields as labelled rows in one module, then the save button; a selection-only form has no save. */
 export function FormNode({ node }: { node: NodeOf<'form'> }) {
+  if (isFlowFormProps(node.props)) return <FlowFormPreview flow={node.props.flow} nodeId={node.id}/>;
   const props = providerFormPropsOf(node.props);
   if (!props) return <form className="sh-form" aria-label={node.title} data-form-flow-placeholder="" onSubmit={event => event.preventDefault()}>
     <div className="sh-section-module-list" aria-hidden="true"><div className="sh-section-body"><SkeletonRow/><SkeletonRow/></div></div>

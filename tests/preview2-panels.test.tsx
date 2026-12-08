@@ -907,7 +907,7 @@ describe('node types of the panels, rooms, cameras and records', () => {
     expect(container.querySelectorAll('.sh-form-row')).toHaveLength(hit.node.props.fields.length);
   });
 
-  it('uses a flow form fallback or a neutral placeholder without drawing provider fields directly', () => {
+  it('draws a flow form interactively instead of substituting provider fields or a fallback', () => {
     const provider = firstOf('form')!;
     if (provider.node.type !== 'form' || isFlowFormProps(provider.node.props)) throw new Error('Expected provider form');
     const envelope = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-form-flow-minimal.json'), 'utf8'));
@@ -915,12 +915,15 @@ describe('node types of the panels, rooms, cameras and records', () => {
     if (flow.type !== 'form' || !isFlowFormProps(flow.props)) throw new Error('Expected flow form');
     flow.props.fallback = structuredClone(provider.node.props);
     const view = mount(provider.document, flow);
-    expect(screen.getByText(provider.node.props.fields[0].label)).toBeTruthy();
-    expect(screen.getByText(provider.node.props.saveLabel)).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Title' })).toBeTruthy();
+    expect(screen.getByTestId('formflow.primary').textContent).toContain('Continue');
+    expect(screen.queryByText(provider.node.props.fields[0].label)).toBeNull();
+    expect(screen.queryByText(provider.node.props.saveLabel)).toBeNull();
 
     view.updateNodes([{ ...flow, id: 'flow-without-fallback', props: { flow: flow.props.flow } }]);
-    expect(view.container.querySelector('[data-form-flow-placeholder]')).toBeTruthy();
-    expect(view.container.querySelectorAll('.sh-form-row')).toHaveLength(0);
+    expect(view.container.querySelector('[data-form-flow-placeholder]')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Title' })).toBeTruthy();
+    expect(view.container.querySelectorAll('.sh-form-row')).toHaveLength(1);
   });
 });
 

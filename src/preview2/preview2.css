@@ -456,6 +456,32 @@
   .sh-recipe-image, .sh-recipe-hero { display: grid; place-items: center; aspect-ratio: 4 / 3; background: rgba(128, 128, 128, .2); color: var(--ink-3); } .sh-recipe-hero { border-radius: 22px; }
   .sh-bedroom-links { display: flex; gap: 12px; } .sh-bedroom-links > * { flex: 1; }
   .sh-form { display: flex; flex-direction: column; gap: 16px; } .sh-form-row { justify-content: space-between; } .sh-form-row .sh-field-box, .sh-form-row .sh-segments { flex: 1; max-width: 55%; }
+  /* A form-flow preview is data-driven, with generic sheet rows and explicit simulated camera controls. */
+  .sh-flow-form { min-height: 100%; gap: 12px; padding-bottom: calc(var(--sh-safe-bottom, 0px) + 8px); }
+  .sh-flow-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 8px; border-radius: 14px; background: rgba(118, 118, 128, .18); font-size: 12px; }
+  .sh-flow-toolbar > span { margin-right: auto; color: var(--ink-2); } .sh-flow-toolbar label { display: flex; align-items: center; gap: 4px; }
+  .sh-flow-toolbar select, .sh-flow-toolbar button { min-height: 30px; padding: 4px 8px; border-radius: 10px; background: var(--module); }
+  .sh-flow-header { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 8px; }
+  .sh-flow-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 32px; color: var(--action); }
+  .sh-flow-subtitle { font: 600 15px/1.25 var(--sh-font); color: var(--ink-2); } .sh-flow-instructions { font-size: 15px; white-space: pre-line; }
+  .sh-flow-groups, .sh-flow-footer { display: flex; flex-direction: column; gap: 12px; }
+  .sh-flow-groups .sh-section-title { margin: 0; padding: 0 8px 4px; color: var(--ink-2); font: 600 13px/1.2 var(--sh-font); }
+  .sh-flow-status { padding: 10px 12px; border-radius: 14px; background: var(--module); font-size: 14px; }
+  .sh-flow-status-warning { color: var(--warn); } .sh-flow-status-error { color: var(--danger); } .sh-flow-status-info { color: var(--ink-2); }
+  .sh-flow-busy { min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--ink-2); text-align: center; }
+  .sh-spinner { width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, .18); border-top-color: var(--action); border-radius: 50%; animation: sh-spin .8s linear infinite; }
+  .sh-flow-camera { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: rgba(0, 0, 0, .42); }
+  .sh-flow-camera-label { color: var(--ink-2); font-size: 13px; } .sh-flow-camera input { min-height: 40px; padding: 8px 10px; border-radius: 10px; background: rgba(118, 118, 128, .2); }
+  .sh-flow-camera button, .sh-flow-presets button, .sh-flow-action-row { min-height: 44px; padding: 8px 12px; border-radius: 14px; background: rgba(118, 118, 128, .24); color: var(--action); text-align: center; font-weight: 600; }
+  .sh-flow-camera[data-armed] .sh-flow-camera-label { color: var(--ok); }
+  .sh-flow-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px; }
+  .sh-flow-note, .sh-section-footer { padding: 8px; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
+  .sh-flow-destructive { color: var(--danger); } .sh-flow-footer { margin-top: auto; padding: 4px 0; } .sh-flow-footer button { width: 100%; }
+  .sh-flow-form .sh-form-row input:not([type=checkbox]), .sh-flow-form .sh-form-row textarea, .sh-flow-form .sh-form-row select { min-width: 0; max-width: 58%; min-height: 36px; padding: 6px 8px; border-radius: 9px; background: rgba(118, 118, 128, .2); text-align: right; }
+  .sh-flow-form .sh-form-row textarea { min-height: 70px; text-align: left; }
+  .sh-flow-done { min-height: 360px; align-items: center; justify-content: center; padding: 32px; text-align: center; }
+  .sh-flow-done svg { color: var(--ok); } .sh-flow-done h3 { margin: 8px 0 0; font-size: 28px; } .sh-flow-done p { color: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .sh-spinner { animation: none; border-color: var(--action); } }
   /* The pinned action bar: over the page's bottom edge, above the floating tab bar (22 + 62 + 6 = 90 pt up), else on the bottom safe area. */
   .sh-screen { --sh-dock-bottom: max(12px, calc(var(--sh-safe-bottom) - 8px)); }
   .sh-screen:not([data-rail]):not([data-tabs-top]):not([data-tabs-hidden]) { --sh-dock-bottom: 90px; }
@@ -487,6 +513,7 @@
 @keyframes sh-bar-out { from { translate: 0 0; opacity: 1; } to { translate: var(--bar-dx) var(--bar-dy); opacity: 0; } } @keyframes sh-bar-in { from { translate: var(--bar-dx) var(--bar-dy); opacity: 0; } to { translate: 0 0; opacity: 1; } }
 @keyframes sh-flyout-in { from { transform: translateX(-120%); } }
 @keyframes sh-scrim-in { from { opacity: 0; } }
+@keyframes sh-spin { to { transform: rotate(360deg); } }
 
 /* The alert before an action that asks first (studio-ux2, pick 5). 270 pt wide over a 42% dim; 150 ms fade. */
 .sh-preview2 {

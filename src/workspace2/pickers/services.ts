@@ -3,7 +3,7 @@ import { request } from '../../api';
 /** One field of a service, as the server reduces it. */
 export interface ServiceField { name: string; description?: string; required?: boolean; kind: 'number' | 'boolean' | 'choice' | 'text'; unit?: string; min?: number; max?: number; step?: number; options?: string[] }
 /** One service. */
-export interface ServiceRow { domain: string; service: string; name: string; description?: string; fields: Record<string, ServiceField>; target: boolean }
+export interface ServiceRow { domain: string; service: string; name: string; description?: string; fields: Record<string, ServiceField>; target: boolean; readOnly?: boolean }
 
 /** `Light: Turn on` for `light.turn_on` when Home Assistant gave no name. */
 const words = (text: string) => { const spaced = text.replace(/_/g, ' '); return spaced.charAt(0).toUpperCase() + spaced.slice(1); };
@@ -28,8 +28,9 @@ export const sampleServices: ServiceRow[] = Object.entries(sample).flatMap(([dom
 let cache: Promise<ServiceRow[] | undefined> | undefined;
 /** Home Assistant's services through the Studio's server, or undefined when it is not connected. Fetched once. */
 export function loadServices(): Promise<ServiceRow[] | undefined> {
-  cache ??= request<{ domain: string; services: { service: string; name?: string; description?: string; fields: Record<string, ServiceField>; target: boolean }[] }[]>('/native/api/ha/services')
-    .then(domains => domains.flatMap(item => item.services.map(service => ({ domain: item.domain, service: service.service, name: service.name ?? words(service.service), description: service.description, fields: service.fields, target: service.target }))))
+  cache ??= request<{ domain: string; services: { service: string; name?: string; description?: string; fields: Record<string, ServiceField>; target: boolean; readOnly?: boolean }[] }[]>('/native/api/ha/services')
+    .then(domains => domains.flatMap(item => item.services.map(service => ({ domain: item.domain, service: service.service, name: service.name ?? words(service.service),
+      description: service.description, fields: service.fields, target: service.target, readOnly: service.readOnly }))))
     .catch(() => { cache = undefined; return undefined; });
   return cache;
 }

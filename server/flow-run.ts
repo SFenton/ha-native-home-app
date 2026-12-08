@@ -4,6 +4,8 @@ import type { Json } from '../src/shared/types';
 import { entityRows, evaluatePipeline, pipelineInputsSchema, resolveServiceCall, type FlowContext, type PipelineInputs } from '../src/shared/composition/pipeline';
 import { HubRequestError, type LiveEntityHub } from './ha-live';
 import { HttpError } from './store';
+import { REFUSED_DOMAINS } from '../src/shared/composition/form-flow-services';
+export { REFUSED_DOMAINS } from '../src/shared/composition/form-flow-services';
 
 /**
  * Runs a draft Data Flow against live Home Assistant, for the Studio's Data tab. Read only, by construction:
@@ -16,12 +18,14 @@ import { HttpError } from './store';
  */
 export const FLOW_RUN_LIMITS = { concurrent: 3, listItems: 200, responseBytes: 512 * 1024, servicesTtlMs: 60_000, connectMs: 8000 } as const;
 /** Domains whose services answer with data but also act (a voice command runs an intent), so no run may call them. */
-export const REFUSED_DOMAINS: ReadonlySet<string> = new Set(['conversation', 'homeassistant', 'script', 'shell_command', 'rest_command', 'hassio']);
-
 const clockSchema = z.strictObject({ now: z.string().max(40), utcOffsetMinutes: z.number().int().min(-1440).max(1440) });
 const viewerSchema = z.strictObject({ userId: z.string().max(128).optional(), isAdmin: z.boolean().optional(), personEntityId: z.string().max(160).optional() });
 /** The body of a run: the draft flow's inputs, and the clock and viewer its operands read (the browser's own, else the server's). */
 export const flowRunBodySchema = z.strictObject({ inputs: pipelineInputsSchema, clock: clockSchema.optional(), viewer: viewerSchema.optional() });
+export const serviceRunBodySchema = z.strictObject({
+  service: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
+  target: z.record(z.string(), z.json()).optional(), data: z.record(z.string(), z.json()),
+});
 
 /** What a successful run gives the page. */
 export interface FlowRunAnswer {
@@ -79,6 +83,25 @@ export class FlowRunner {
     this.inFlight += 1;
     try { return await this.runOne(parsed.data.inputs, parsed.data.clock, parsed.data.viewer); }
     finally { this.inFlight -= 1; }
+  }
+
+  /** Runs one response-only service for a form-flow preview. The existing read-only decision is made before Home Assistant is called. */
+  async sample(body: unknown): Promise<{ source: 'live'; response: Json }> {
+    const parsed = serviceRunBodySchema.safeParse(body);
+    if (!parsed.success) throw fail(422, 'unfinished', "This form operation isn't finished, so it can't run yet.");
+    if (this.inFlight >= FLOW_RUN_LIMITS.concurrent)
+      throw fail(429, 'busy', 'Home Assistant is already answering other runs. Try again in a moment.');
+    this.inFlight += 1;
+    try {
+      const separator = parsed.data.service.indexOf('.');
+      const domain = parsed.data.service.slice(0, separator), service = parsed.data.service.slice(separator + 1);
+      const answer = await this.call(domain, service, parsed.data.target ?? {}, parsed.data.data, 30);
+      const cut = cutLists(answer as Json, FLOW_RUN_LIMITS.listItems).value;
+      const text = JSON.stringify(cut);
+      if (text.length > FLOW_RUN_LIMITS.responseBytes) throw fail(422, 'too-big', "Home Assistant's answer is too big for a preview. Paste a sample instead.");
+      if (this.credentials.some(credential => credential && text.includes(credential))) throw fail(502, 'refused', "Home Assistant couldn't run that. Paste a sample instead.");
+      return { source: 'live', response: cut };
+    } finally { this.inFlight -= 1; }
   }
 
   private async runOne(inputs: PipelineInputs, clock: FlowContext['clock'] | undefined, viewer: FlowContext['viewer']): Promise<FlowRunAnswer> {
@@ -175,5 +198,6 @@ export class FlowRunner {
 export function registerFlowRun(app: Express, hub: LiveEntityHub | undefined, credentials: readonly string[]): FlowRunner {
   const runner = new FlowRunner(hub, credentials);
   app.post('/native/api/ha/flow-run', async (req, res) => { res.json(await runner.run(req.body)); });
+  app.post('/api/form-flow/sample', async (req, res) => { res.json(await runner.sample(req.body)); });
   return runner;
 }
