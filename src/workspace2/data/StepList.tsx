@@ -10,6 +10,20 @@ import StepPage from './StepPage';
 import { useWorkspaceFlowData } from '../logic-fields/live';
 import { useFieldDraft, useLogicFields } from '../logic-fields/LogicFields';
 
+/** The shared ordered-step row face, also used by form-flow editing. */
+export function StepListFace({ index, name, summary, count, broken, onOpen }: {
+  index: number; name: string; summary: string; count?: string; broken?: boolean; onOpen: () => void;
+}) {
+  return <button type="button" className="w2-data-step-button"
+    aria-label={`Step ${index + 1}, ${name}, ${broken ? 'does not fit the data before it' : summary}${count ? `, ${count}` : ''}`} onClick={onOpen}>
+    <GripVertical size={14} aria-hidden className="w2-data-grip"/>
+    <span className="w2-data-num" data-bad={broken || undefined} aria-hidden>{index + 1}</span>
+    <span className="w2-data-step-text"><span className="w2-data-step-name">{name}</span>
+      <span className="w2-data-step-sum">{broken ? 'Does not fit the data before it' : summary}</span></span>
+    {count && <span className="w2-data-step-count" aria-hidden>{count}</span>}<ChevronRight size={16} aria-hidden/>
+  </button>;
+}
+
 /**
  * The Steps section (studio-pipes D1, "a step list"): a row for each step with its number, name, a line in words and what it did to the data ("42 → 18"),
  * a More menu with Move Up, Move Down and Remove Step, and Add Step, which lists only the steps that fit what arrives. A step that no longer fits has a red number and the
@@ -38,12 +52,8 @@ export default function StepList({ flowId, inputs }: { flowId: string; inputs: P
       return <li key={step.id} className="w2-data-step-row" data-bad={broken || undefined}>
         <EditorRow label={name} title={name} summary="" itemName={inputs.title} document={document} onApply={onChange}
           remove={{ label: 'Remove Step', run: draft => draft.set(updateFlow(draft.get(), flowId, value => ({ ...value, steps: value.steps.filter(item => item.id !== step.id) }))) }}
-          head={start => <button type="button" className="w2-data-step-button" aria-label={`Step ${index + 1}, ${name}, ${broken ? 'does not fit the data before it' : stepSummary(step)}${count ? `, ${count}` : ''}`}
-            onClick={() => { setFlowFocus({ flowId, step: index }); start(); }}>
-            <GripVertical size={14} aria-hidden className="w2-data-grip"/><span className="w2-data-num" data-bad={broken || undefined} aria-hidden>{index + 1}</span>
-            <span className="w2-data-step-text"><span className="w2-data-step-name">{name}</span><span className="w2-data-step-sum">{broken ? 'Does not fit the data before it' : stepSummary(step)}</span></span>
-            {count && <span className="w2-data-step-count" aria-hidden>{count}</span>}<ChevronRight size={16} aria-hidden/>
-          </button>}>
+          head={start => <StepListFace index={index} name={name} summary={stepSummary(step)} count={count} broken={broken}
+            onOpen={() => { setFlowFocus({ flowId, step: index }); start(); }}/>}>
           {draft => <StepPage ctx={{ draft, flowId, stepId: step.id, arriving, params: inputs.parameters.map(item => ({ name: item.name, type: item.type })) }}/>}
         </EditorRow>
         <MoreMenu label={`More for step ${index + 1}, ${name}`} commands={[

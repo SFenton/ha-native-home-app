@@ -22,6 +22,9 @@ import { TemplatePicker } from '../logic-fields/TemplatePicker';
 import { expandLogic } from '../../shared/composition/logic-library';
 import { operandKind } from '../../shared/composition/expression';
 import { useLogicFields } from '../logic-fields/LogicFields';
+import { useFormFlowScope } from '../flow-form/scope';
+import { flowSampleVariants } from '../flow-form/sampleVariants';
+import { formFlowTokenGroups } from './tokens';
 
 /** What a pick makes: the draft's document (it may hold a source the pick created) and the value, in one step. */
 export interface Picked {
@@ -48,9 +51,11 @@ const flowGroups: readonly PickerGroup[] = ['item', 'inputs', 'time'];
 export default function ValuePicker({ draft, groups: asked, onPick, conditions, itemKind, height = 260 }: { draft: Draft; groups?: readonly PickerGroup[]; onPick: (picked: Picked) => void; /** The pick is a condition (a person test), not a value. */ conditions?: boolean; itemKind?: ValueKind; height?: number }) {
   const { entities } = useWorkspaceData();
   const flow = useFlowScope(), scope = useLogicScope(), canvas = useLogicFields();
+  const form = useFormFlowScope();
   // In a cell of a repeat (`sh.repeat@1`) the record's fields and its position are offered beside everything a page reads.
   const repeat = useRepeatScope();
-  const groups = asked ?? (flow ? flowGroups : repeat ? ['item', ...all] as readonly PickerGroup[] : all);
+  const groups = asked ?? (form ? ['form', 'results', 'step', 'time'] as readonly PickerGroup[] : flow ? flowGroups
+    : repeat ? ['item', ...all] as readonly PickerGroup[] : all);
   const [query, setQuery] = useState('');
   // How a picked entity is read: its state, when it last changed (`sh.entity-time@1`), the seconds until a time its state holds, or the seconds since it changed (`sh.countdown@1`).
   const [mode, setMode] = useState<'state' | 'changed' | 'until' | 'since'>('state');
@@ -61,6 +66,36 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
   const match = (label: string) => !text || label.toLowerCase().includes(text);
   const rows = useMemo(() => {
     const out: { group: PickerGroup; label: string; note?: string; make: () => Picked }[] = [];
+    if (form) {
+      const samples = Object.fromEntries((form.flow.operations ?? []).map(operation =>
+        [operation.id, flowSampleVariants(form.nodeId, operation.id).map(variant => variant.json)]));
+      for (const token of formFlowTokenGroups(form.flow, samples)) if (groups.includes(token.group))
+        out.push({
+          group: token.group, label: token.label,
+          make: () => ({ document: draft.get(), operand: token.operand as Operand, kind: token.kind }),
+        });
+      if (conditions) for (const item of form.flow.draft)
+        out.push({
+          group: 'form', label: `${item.key} was touched`,
+          make: () => ({
+            document: draft.get(),
+            operand: { type: 'literal', value: true },
+            kind: 'yesno', predicate: { type: 'touched', key: item.key } as unknown as Predicate,
+          }),
+        });
+      if (conditions) for (const operation of form.flow.operations ?? [])
+        out.push({
+          group: 'results', label: `${operation.id} is running`,
+          make: () => ({
+            document: draft.get(), operand: { type: 'literal', value: true }, kind: 'yesno',
+            predicate: { type: 'operation', id: operation.id, is: ['running'] } as unknown as Predicate,
+          }),
+        });
+      out.push({ group: 'time', label: 'Today', make: () => ({
+        document: draft.get(), operand: { type: 'clock', part: 'today' }, kind: 'date',
+      }) });
+      return out.filter(row => match(row.label));
+    }
     // Inside a logic template's editor the first group is its settings; everywhere else it is the templates themselves (a body holds no use of another).
     const own = scope ? libraryOf(document).find(entry => entry.id === scope.entryId) : undefined;
     if (own && !flow) for (const param of own.params) {
@@ -138,7 +173,7 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
       } else out.push({ group: 'person', label: 'Person Using the App', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text' }) });
     }
     return out.filter(row => match(row.label));
-  }, [document, groups, text, entities, conditions, flow, repeat, scope, canvas, itemKind]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [document, groups, text, entities, conditions, flow, form, repeat, scope, canvas, itemKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const order = (Object.keys(groupTitles) as PickerGroup[]).filter(group => group !== 'entities' && groups.includes(group));
   const first = order.filter(group => group === 'templateSettings' || group === 'logic'), later = order.filter(group => group !== 'templateSettings' && group !== 'logic');
   const section = (group: PickerGroup) => {

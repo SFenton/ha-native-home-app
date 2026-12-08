@@ -128,6 +128,7 @@ describe('form presentation contract', () => {
     expect([...container.querySelectorAll('input')].map(input => input.value)).not.toContain('[object Object]');
     for (const name of ['Save Label', 'Fields', 'Provider', 'Flow', 'Fallback'])
       expect(screen.queryByRole('button', { name: new RegExp(`^(Remove|Add|Include) ${name}`) })).toBeNull();
+    expect(screen.getByRole('button', { name: /Make It a Flow/ })).toBeTruthy();
     cleanup();
     const flowDocument = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document as CompositionDocument;
     const flowRows = render(<FormRows value={flowDocument} seen={() => {}}/>);
