@@ -92,17 +92,17 @@ export default function FlowFormPreview({ flow, nodeId, onDone }: {
     onSimulated: service => setSimulated(`Simulated: ${service}`),
   }), [flow, nodeId, formFlowSamples]);
   const sessionSerial = useRef(0);
-  const [runtime, setRuntime] = useState<{ key: number; session: FlowSession; snapshot: FlowSnapshot }>();
+  const [runtime, setRuntime] = useState<{ flow: FormFlow; key: number; session: FlowSession; snapshot: FlowSnapshot }>();
   useEffect(() => {
     const session = createFlowSession(flow, () => envRef.current, host);
     const key = ++sessionSerial.current;
-    const refresh = () => setRuntime({ key, session, snapshot: session.snapshot() });
+    const refresh = () => setRuntime({ flow, key, session, snapshot: session.snapshot() });
     refresh();
     const unsubscribe = session.subscribe(refresh);
     return () => { unsubscribe(); session.close(); };
   }, [flow, host]);
-  if (!runtime) return null;
-  return <FlowSessionPreview key={runtime.key} flow={flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
+  if (!runtime || runtime.flow !== flow) return null;
+  return <FlowSessionPreview key={runtime.key} flow={runtime.flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
     simulated={simulated} onDone={onDone}/>;
 }
 

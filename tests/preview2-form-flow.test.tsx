@@ -98,6 +98,31 @@ describe('form-flow preview', () => {
     expect(screen.getByRole('textbox', { name: 'Edited field' })).toBeTruthy();
   });
 
+  it('restarts without crashing when the flow removes the current step', async () => {
+    vi.useFakeTimers();
+    const story = formflowStory();
+    const document = {
+      ...story.document, navigation: { ...story.document.navigation, tabs: [], initialPageId: story.document.pages[2].id, initialTabId: null },
+      pages: [story.document.pages[2]], modals: [],
+    } as CompositionDocument;
+    const props = { mode: 'use' as const, surface: { kind: 'page' as const, id: story.document.pages[2].id },
+      onSurfaceChange: vi.fn(), onSelect: vi.fn(), window: previewWindows[0], bezel: false,
+      house: story.house, formFlowSamples: formflowStorySamples, overlay: emptyOverlay, onOverlayChange: vi.fn() };
+    const { rerender } = render(<Preview2 document={document} {...props}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Manually Enter Name' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Product Name' }), { target: { value: 'Loose Tomatoes' } });
+    fireEvent.click(screen.getByTestId('formflow.primary'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(900); });
+    expect(screen.getByRole('button', { name: 'Read Expiration Date' })).toBeTruthy();
+
+    const edited = structuredClone(document);
+    const form = edited.pages[0].components[0] as CompositionNode;
+    if (form.type !== 'form' || !form.props.flow || !('draft' in form.props.flow)) throw new Error('expected flow form');
+    form.props.flow.steps.splice(1, 1);
+    expect(() => rerender(<Preview2 document={edited} {...props}/>)).not.toThrow();
+    expect(screen.getByRole('button', { name: 'Manually Enter Name' })).toBeTruthy();
+  });
+
   it('guards Close after a flow edit and closes only after discard confirmation', () => {
     const { document, house } = modalStory();
     const onSurfaceChange = vi.fn();
