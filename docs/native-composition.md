@@ -1134,11 +1134,14 @@ value until the rest of its canonical JSON changes. Invalid assignments are
 skipped one by one, while an unavailable data entry is omitted. Blocking
 operations replace the fields with the busy row; a stale call cannot assign. A
 non-empty failure text replaces the status/error, while an empty failure text
-leaves them untouched. **(amended fix round 3)** Submit first evaluates
+leaves them untouched. **(amended fix round 4)** Submit first evaluates
 `requires`: a false value, including empty or whitespace-only text, refuses with
 `requiresText`. Otherwise it checks `required: true` fields on visited steps in
-flow order; the first missing, empty or whitespace-only value refuses with
-`"<label> is required."` and never `requiresText`. The primary remains enabled.
+flow order. A field counts only while it is visible at submit time: its
+`visibleWhen` and its group's `visibleWhen` are absent or true. The first visible
+field with a missing, empty or whitespace-only value refuses with
+`"<label> is required."` and never `requiresText`; a hidden field never refuses.
+The primary remains enabled.
 Only then do ensure operations and failed `blocksSubmit` operations run. Refresh
 targets run in parallel with a ten-second
 best-effort bound. Date offsets use calendar months, so January 31 plus one

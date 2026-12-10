@@ -431,8 +431,10 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     for (let index = 0; index < flow.steps.length; index++) {
       if (!visitedSteps.has(index)) continue;
       for (const group of flow.steps[index].groups) {
+        if (group.visibleWhen && !condition(group.visibleWhen)) continue;
         for (const field of group.fields)
-          if (field.required && field.key && !requiredPresent(draft[field.key])) return field;
+          if (field.required && field.key && (!field.visibleWhen || condition(field.visibleWhen))
+            && !requiredPresent(draft[field.key])) return field;
       }
     }
     return undefined;

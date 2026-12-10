@@ -674,6 +674,54 @@ requiredField.steps[0].groups[0].fields[0].required = true;
 evaluation('form-flow-submit-required-field', 'A missing required field on a visited step refuses the call with field-specific generic copy.', requiredField,
   [{ press: 'primary' }]);
 
+const hiddenRequired = evalFlow([evalOperation('save', { mode: 'blocking' })], {
+  draft: [
+    { key: 'showRequired', kind: 'boolean', initial: L(true) },
+    { key: 'title', kind: 'text' },
+    { key: 'details', kind: 'text' },
+  ],
+  steps: [evalStep('details', { type: 'submit' }, [
+    { key: 'showRequired', label: 'Show required', control: 'toggle' },
+    { key: 'title', label: 'Conditional title', control: 'text', required: true, visibleWhen: B('showRequired') },
+  ])],
+});
+hiddenRequired.steps[0].groups.push({ id: 'conditional', visibleWhen: B('showRequired'), fields: [
+  { key: 'details', label: 'Conditional details', control: 'text', required: true },
+] });
+evaluation('form-flow-submit-required-hidden', 'Required fields hidden at submit time do not refuse submit, including fields in a hidden group.', hiddenRequired, [
+  { set: { key: 'showRequired', value: false } }, { press: 'primary' }, { settle: 'save' },
+], evalEnv({ save: [{ after: 0, json: {} }] }));
+
+const unvisitedRequired = evalFlow([evalOperation('save', { mode: 'blocking' })], { steps: [
+  evalStep('start', { type: 'goto', step: 'review' }, [
+    { id: 'start-note', label: 'Start', control: 'note', value: L('Start') },
+  ]),
+  evalStep('skipped', { type: 'next' }, [
+    { key: 'title', label: 'Skipped title', control: 'text', required: true },
+  ]),
+  evalStep('review', { type: 'submit' }, [
+    { id: 'review-note', label: 'Review', control: 'note', value: L('Review') },
+  ]),
+] });
+evaluation('form-flow-submit-required-unvisited', 'Goto skips a step with a blank required field, which does not refuse submit.', unvisitedRequired, [
+  { press: 'primary' }, { press: 'primary' }, { settle: 'save' },
+], evalEnv({ save: [{ after: 0, json: {} }] }));
+
+const firstRequired = evalFlow([evalOperation('save', { mode: 'blocking' })], {
+  draft: [{ key: 'title', kind: 'text' }, { key: 'details', kind: 'text' }],
+  steps: [
+    evalStep('first', { type: 'next' }, [
+      { key: 'title', label: 'Zulu title', control: 'text', required: true },
+    ]),
+    evalStep('review', { type: 'submit' }, [
+      { key: 'details', label: 'Alpha details', control: 'text', required: true },
+    ]),
+  ],
+});
+evaluation('form-flow-submit-required-first', 'Two blank required fields on visited steps refuse with the first field in flow order.', firstRequired, [
+  { press: 'primary' }, { press: 'primary' },
+]);
+
 const ensure = evalFlow([evalOperation('prepare', { reuse: 'same-input' }), evalOperation('save', { mode: 'blocking' })]);
 ensure.submit = { operation: 'save', ensure: ['prepare'], done: { mode: 'confirm', title: L('Saved') } };
 evaluation('form-flow-submit-ensure-reuses', 'Submit awaits and reuses an unchanged in-flight ensure operation.', ensure, [
