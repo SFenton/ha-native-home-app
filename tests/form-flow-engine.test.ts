@@ -77,6 +77,36 @@ describe('form-flow engine', () => {
     await vi.waitFor(() => expect(session.snapshot().draft.title).toBe('Fresh'));
   });
 
+  it('keeps a settled status when a chained operation is skipped', async () => {
+    const value = flow([
+      operation('first', { mode: 'background', status: [{ text: literal('Found it.'), severity: 'info' }], then: ['second'] }),
+      operation('second', { mode: 'background', when: { type: 'exists', value: draft('missing') }, failureText: literal('Failed') }),
+    ]);
+    value.steps[0].groups[0].fields.push({ id: 'run', label: 'Run', control: 'button', do: [{ type: 'run', operation: 'first' }] });
+    const session = createFlowSession(value, environment, hostOf(async () => ({})));
+    await session.press('run');
+    await vi.waitFor(() => expect(session.snapshot().ops.second).toBe('skipped'));
+    expect(session.snapshot().status).toEqual({ text: 'Found it.', severity: 'info' });
+  });
+
+  it('abandons an in-flight rerun when its when predicate skips', async () => {
+    const late = deferred<Json>();
+    const value = flow([operation('lookup', {
+      mode: 'background', when: { type: 'exists', value: draft('title') },
+      assign: [{ key: 'title', policy: 'always', value: result('lookup', ['title']) }],
+    })]);
+    value.steps[0].groups[0].fields.push({ id: 'run', label: 'Run', control: 'button', do: [{ type: 'run', operation: 'lookup' }] });
+    const session = createFlowSession(value, environment, hostOf(() => late.promise));
+    session.set('title', 'Current');
+    await session.press('run');
+    session.clear('title');
+    await session.press('run');
+    expect(session.snapshot().ops.lookup).toBe('skipped');
+    late.resolve({ title: 'Late' });
+    await vi.waitFor(() => expect(session.snapshot().ops.lookup).toBe('skipped'));
+    expect(session.snapshot().draft.title).toBeUndefined();
+  });
+
   it('times out calls and reports authored failure copy with fake timers', async () => {
     vi.useFakeTimers();
     const value = flow();
@@ -315,6 +345,20 @@ describe('form-flow engine', () => {
     await session.press('primary');
     expect(session.snapshot().done).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('refuses empty and whitespace required text with requiresText', async () => {
+    const value = flow();
+    value.steps[0].primary.do = [{ type: 'submit' }];
+    value.submit.requires = { type: 'exists', value: draft('title') };
+    value.submit.requiresText = literal('A title is required.');
+    const calls = vi.fn(async () => ({}));
+    const session = createFlowSession(value, environment, hostOf(calls));
+    session.set('title', '   ');
+    await session.press('primary');
+    expect(session.snapshot()).toMatchObject({ error: 'A title is required.', ops: { save: 'idle' } });
+    expect(session.snapshot().status).toEqual({ text: 'A title is required.', severity: 'error' });
+    expect(calls).not.toHaveBeenCalled();
   });
 
   it('refuses a required submit and bounds refresh work to ten seconds', async () => {

@@ -3467,7 +3467,10 @@
             }
           }
         ],
-        "status": null,
+        "status": {
+          "text": "Found Tomatoes.",
+          "severity": "info"
+        },
         "error": null,
         "busy": false,
         "canSubmit": true,
@@ -3621,7 +3624,10 @@
             }
           }
         ],
-        "status": null,
+        "status": {
+          "text": "Found Beans.",
+          "severity": "info"
+        },
         "error": null,
         "busy": false,
         "canSubmit": true,

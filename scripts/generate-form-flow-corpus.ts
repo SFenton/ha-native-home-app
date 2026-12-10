@@ -536,6 +536,7 @@ type EvaluationEvent =
   | { scan: string }
   | { capture: string }
   | { settle: string }
+  | { clear: string }
   | { tick: number }
   | { reopen: true }
   | { exit: true; confirmed?: boolean; decision?: ExitDecision };
@@ -582,9 +583,11 @@ async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
   let now = Date.parse(entry.env.clock);
   const responses = new Map(Object.entries(entry.env.responses).map(([id, list]) => [id, [...list]]));
   const waiting = new Map<string, { resolve: (json: Json) => void; reject: (error: unknown) => void }[]>();
+  const activeDeadlines = new Map<string, number>();
   const host: FlowHost = {
     async call(call) {
       const id = call.id;
+      activeDeadlines.set(id, now + call.timeoutMs);
       return await new Promise<Json>((resolve, reject) => {
         const list = waiting.get(id) ?? [];
         list.push({ resolve, reject });
@@ -611,13 +614,23 @@ async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
     else if ('press' in event) { void session.press(event.press); }
     else if ('scan' in event) { void session.scan(event.scan); }
     else if ('capture' in event) { void session.capture(event.capture); }
-    else if ('tick' in event) now += event.tick;
+    else if ('clear' in event) session.clear(event.clear);
+    else if ('tick' in event) {
+      const nearest = Math.min(...activeDeadlines.values());
+      if (nearest !== Infinity && now + event.tick >= nearest) {
+        const states = session.snapshot().ops;
+        if ([...activeDeadlines].some(([id, deadline]) => states[id] === 'running' && now + event.tick >= deadline))
+          throw new Error(`${entry.name}: tick reaches an active operation timeout`);
+      }
+      now += event.tick;
+    }
     else if ('reopen' in event) {
       session.close();
       session = createFlowSession(entry.subject.formflow, environment, host);
     } else if ('settle' in event) {
       const response = responses.get(event.settle)?.shift();
       const call = waiting.get(event.settle)?.shift();
+      activeDeadlines.delete(event.settle);
       if (!response || !call) throw new Error(`${entry.name}: no scripted response or call for ${event.settle}; waiting=${[...waiting].map(([id, list]) => `${id}:${list.length}`).join(',')}; last=${JSON.stringify(snapshots.at(-1))}`);
       if ('error' in response) call.reject(new FlowCallError(response.error));
       else call.resolve(response.json);
@@ -658,6 +671,10 @@ editTouches.submit.operation = 'save';
 editTouches.steps[0].groups[0].fields.push({ id: 'clear', label: 'Clear', control: 'button', do: [{ type: 'set', key: 'title', value: { type: 'clear' } }] });
 evaluation('form-flow-edit-touches', 'User edits and user set actions touch a key; set clear untouches it.', editTouches,
   [{ set: { key: 'title', value: 'Edited' } }, { press: 'clear' }]);
+
+const clearEvent = evalFlow([evalOperation('save')]);
+evaluation('form-flow-clear-event', 'The clear session method removes a draft value and marks it touched.', clearEvent,
+  [{ set: { key: 'title', value: 'Remove me' } }, { clear: 'title' }]);
 
 const untouched = evalFlow([evalOperation('assign', {
   assign: [{ key: 'title', value: R('assign', ['title']), policy: 'untouched' }],
@@ -704,6 +721,13 @@ const canceled = evalFlow([evalOperation('lookup', {
 canceled.steps[0].groups[0].fields.push({ id: 'cancel-lookup', label: 'Cancel', control: 'button', do: [{ type: 'cancel', operation: 'lookup' }] });
 evaluation('form-flow-cancel-drops', 'Cancel drops an in-flight operation and restores idle without assigning.', canceled,
   [{ press: 'run-lookup' }, { press: 'cancel-lookup' }, { settle: 'lookup' }], evalEnv({ lookup: [{ after: 0, json: { title: 'Late' } }] }));
+
+const skippedRerun = evalFlow([evalOperation('lookup', {
+  when: exists(D('title')), assign: [{ key: 'title', value: R('lookup', ['title']), policy: 'always' }],
+})]);
+evaluation('form-flow-when-skipped-cancels', 'A skipped rerun cancels the in-flight generation and discards its late response.', skippedRerun,
+  [{ set: { key: 'title', value: 'One' } }, { press: 'run-lookup' }, { clear: 'title' }, { press: 'run-lookup' }, { settle: 'lookup' }],
+  evalEnv({ lookup: [{ after: 0, json: { title: 'Late' } }] }));
 
 const fail = evalFlow([evalOperation('check', {
   failWhen: compare(R('check', ['success'], 'boolean'), L(false)),
@@ -831,6 +855,12 @@ const happyEvents: EvaluationEvent[] = [
 evaluation('form-flow-add-item-happy', 'The Add Item flow walks barcode, prepare, suggest, capture, review and successful completion.',
   addItemEvaluation(), happyEvents, evalEnv(Object.fromEntries(Object.entries(addHappy).map(([id, json]) =>
     [id, [{ after: 0, json }]]))));
+
+const requiredName = addItemEvaluation();
+evaluation('form-flow-add-item-required-name', 'Clearing the required product name refuses Add with requiresText and makes no call.', requiredName, [
+  { press: 'manualName' }, { set: { key: 'name', value: 'Loose Tomatoes' } }, { press: 'primary' },
+  { settle: 'prepare' }, { settle: 'suggest' }, { press: 'primary' }, { clear: 'name' }, { press: 'primary' },
+], evalEnv({ prepare: [{ after: 0, json: addHappy.prepare }], suggest: [{ after: 0, json: addHappy.suggest }] }));
 
 const barcodeUsed = addItemEvaluation();
 evaluation('form-flow-add-item-barcode-used', 'A prepare barcode_already_used response blocks Add and preserves the message.', barcodeUsed, [

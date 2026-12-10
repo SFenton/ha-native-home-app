@@ -130,14 +130,14 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   });
   const changed = () => { listeners.forEach(listener => listener()); };
 
-  const environment = (input?: Json, current?: { id: string; response: Json }): Environment => {
+  const environment = (input?: Json, current?: { id: string; response: Json }, draftValues = draft): Environment => {
     const source = typeof base === 'function' ? base() : base;
     const ops = operationState();
     if (current) ops[current.id] = 'succeeded';
     return {
       ...source,
       flow: {
-        draft, touched, results: current ? { ...results, [current.id]: current.response } : results,
+        draft: draftValues, touched, results: current ? { ...results, [current.id]: current.response } : results,
         ops, step: stepIndex, stepCount: flow.steps.length, input,
         stepId: flow.steps[stepIndex].id,
       },
@@ -282,16 +282,19 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     changed();
   };
 
-  const startOperation = (id: string, input?: Json, sameInput = false): Promise<void> => {
+  const startOperation = (id: string, input?: Json, sameInput = false, clearStatus = true): Promise<void> => {
     const operation = operations.get(id);
     if (!operation) return Promise.resolve();
+    if (clearStatus) { status = null; error = null; }
     if (operation.when && !condition(operation.when)) {
+      abandon(id);
+      generations[id] = (generations[id] ?? 0) + 1;
       states[id] = 'skipped';
+      delete inFlight[id];
       delete failureMessages[id];
       changed();
       return Promise.resolve();
     }
-    status = null; error = null;
     delete failureMessages[id];
     const evaluated = operationInput(operation, input);
     if (evaluated instanceof Error) {
@@ -366,7 +369,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         const matched = (operation.status ?? []).find(entry => !entry.when || condition(entry.when, current));
         if (matched) status = { text: text(matched.text, current), severity: matched.severity };
         changed();
-        for (const next of operation.then ?? []) void startOperation(next, input);
+        for (const next of operation.then ?? []) void startOperation(next, input, false, false);
       },
     });
     const promise = work.then(() => {
@@ -420,23 +423,31 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
 
   const blockingBusy = () => (flow.operations ?? []).some(operation => operation.mode === 'blocking' && states[operation.id] === 'running');
+  const requiredPresent = (value: Json | undefined) => present(value)
+    && (typeof value !== 'string' || value.trim().length > 0);
   const missingRequired = () => flow.steps.flatMap(step => step.groups.flatMap(group => group.fields))
     .filter(field => field.required && field.key)
-    .some(field => !present(draft[field.key!]));
+    .some(field => !requiredPresent(draft[field.key!]));
   const blockedOperation = () => (flow.operations ?? []).find(operation => operation.blocksSubmit
     && states[operation.id] === 'failed');
+  const requiresSatisfied = () => {
+    if (!flow.submit.requires) return true;
+    const values = Object.fromEntries(Object.entries(draft).filter((entry): entry is [string, Json] =>
+      typeof entry[1] !== 'string' || entry[1].trim().length > 0));
+    return evaluatePredicate(flow.submit.requires, environment(undefined, undefined, values)) === 'yes';
+  };
   const submitReady = () => !blockingBusy() && !missingRequired()
-    && (!flow.submit.requires || condition(flow.submit.requires)) && !blockedOperation();
+    && requiresSatisfied() && !blockedOperation();
 
   const submit = async () => {
-    if (!flow.submit.requires || condition(flow.submit.requires)) {
-      if (missingRequired()) { error = null; status = null; changed(); return; }
-    } else {
+    const requiredMissing = missingRequired();
+    if (flow.submit.requires && (!requiresSatisfied() || requiredMissing)) {
       error = flow.submit.requiresText ? text(flow.submit.requiresText) : '';
       status = error ? { text: error, severity: 'error' } : null;
       changed();
       return;
     }
+    if (requiredMissing) { error = null; status = null; changed(); return; }
     for (const id of flow.submit.ensure ?? []) await startOperation(id, undefined, true);
     const blocked = blockedOperation();
     if (blocked) {
