@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "form-flow-add-item-required-name",
-  "note": "Clearing the required product name refuses Add with requiresText and makes no call.",
+  "note": "Setting the required product name to an empty string refuses Add with requiresText and makes no call.",
   "subject": {
     "formflow": {
       "draft": [
@@ -3372,7 +3372,10 @@
         "press": "primary"
       },
       {
-        "clear": "name"
+        "set": {
+          "key": "name",
+          "value": ""
+        }
       },
       {
         "press": "primary"
@@ -3403,7 +3406,7 @@
         "status": null,
         "error": null,
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
         "visibleFields": [
           "name",
           "scanAgain"
@@ -3609,6 +3612,7 @@
           "hasExpiry": false,
           "prepared": false,
           "location": "dispensa",
+          "name": "",
           "productId": 42
         },
         "touched": [
@@ -3626,7 +3630,7 @@
         "status": null,
         "error": null,
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
         "visibleFields": [
           "name",
           "quantity",
@@ -3645,6 +3649,7 @@
           "hasExpiry": false,
           "prepared": false,
           "location": "dispensa",
+          "name": "",
           "productId": 42
         },
         "touched": [
@@ -3665,7 +3670,7 @@
         },
         "error": "Product name is required before adding to Pantry.",
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
         "visibleFields": [
           "name",
           "quantity",

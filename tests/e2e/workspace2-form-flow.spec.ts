@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import type { CompositionDocument } from '../../src/shared/composition/schema';
+import type { CompositionDocument, CompositionNode } from '../../src/shared/composition/schema';
 import { openWorkspace, previewRoot, seed } from './workspace2-helpers';
 
 const home = JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8'))
@@ -16,6 +16,24 @@ const formDocument = (): CompositionDocument => {
     },
   }];
   return { ...document, navigation: { ...document.navigation, tabs: [], initialTabId: null, initialPageId: page.id }, pages: [page], modals: [] };
+};
+
+const simpleFlowDocument = (requires: boolean): CompositionDocument => {
+  const document = formDocument();
+  const service = ['script', 'save'].join('.');
+  const form = document.pages[0].components[0] as Extract<CompositionNode, { type: 'form' }>;
+  form.props = { flow: {
+    draft: [{ key: 'title', kind: 'text' }],
+    steps: [{ id: 'details', groups: [{ id: 'main', fields: [{ key: 'title', label: 'Title', control: 'text', required: true }] }],
+      primary: { label: { type: 'literal', value: 'Save' }, do: [{ type: 'submit' }] } }],
+    operations: [{ id: 'save', kind: 'fire', service, data: [], timeoutSeconds: 5, mode: 'blocking',
+      failureText: { type: 'literal', value: 'Unable to save.' } }],
+    submit: { operation: 'save', ...(requires ? {
+      requires: { type: 'exists', value: { type: 'read', from: { type: 'draft', key: 'title' }, as: 'string', missing: 'unavailable' } },
+      requiresText: { type: 'literal', value: 'Enter a title.' },
+    } : {}), done: { mode: 'confirm', title: { type: 'literal', value: 'Saved' } } },
+  } };
+  return document;
 };
 
 const panel = (page: Page) => page.getByLabel('Properties');
@@ -70,4 +88,49 @@ test('converts, authors a two-step flow and fires a simulated scan; publish need
   await expect(publish.getByRole('alert')).toContainText('app refuses a publication');
   await publish.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Add a fallback form, or wait until the app supports form flows.')).toBeVisible();
+});
+
+
+test('refuses a failed requirement, completes and restarts the preview after an edit', async ({ page, request }) => {
+  test.skip((page.viewportSize()?.width ?? 1440) < 700, 'The flow editor inspection is covered on the desktop authoring canvas.');
+  await seed(request, simpleFlowDocument(true));
+  await openWorkspace(page);
+  const preview = previewRoot(page);
+  await preview.getByRole('textbox', { name: 'Title' }).click();
+  const properties = panel(page);
+  await expect(properties.getByRole('heading', { name: 'Add Entry' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  const primary = preview.getByTestId('formflow.primary');
+  await expect(primary).toBeEnabled();
+  await primary.click();
+  await expect(preview.getByTestId('formflow.status')).toContainText('Enter a title.');
+  await expect(primary).toBeEnabled();
+  await preview.getByRole('textbox', { name: 'Title' }).fill('Ready');
+  await primary.click();
+  await expect(preview.getByTestId('formflow.completion')).toContainText('Saved');
+  await preview.getByTestId('formflow.done').click();
+  await expect(preview.getByTestId('formflow.completion')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const advanced = properties.getByRole('button', { name: 'Advanced', exact: true });
+  if (await advanced.count()) await advanced.click();
+  await properties.getByText('1 steps · 1 operations', { exact: true }).click();
+  await properties.getByRole('button', { name: 'Add Draft Key' }).click();
+  await properties.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(preview.getByRole('textbox', { name: 'Title' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect(preview.getByRole('textbox', { name: 'Title' })).toBeVisible();
+});
+
+test('uses the engine copy for a missing required field without an authored requirement', async ({ page, request }) => {
+  await seed(request, simpleFlowDocument(false));
+  await openWorkspace(page);
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  const preview = previewRoot(page);
+  const primary = preview.getByTestId('formflow.primary');
+  await expect(primary).toBeEnabled();
+  await primary.click();
+  await expect(preview.getByTestId('formflow.status')).toContainText('Title is required.');
+  await expect(primary).toBeEnabled();
 });

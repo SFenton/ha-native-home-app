@@ -583,11 +583,13 @@ async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
   let now = Date.parse(entry.env.clock);
   const responses = new Map(Object.entries(entry.env.responses).map(([id, list]) => [id, [...list]]));
   const waiting = new Map<string, { resolve: (json: Json) => void; reject: (error: unknown) => void }[]>();
-  const activeDeadlines = new Map<string, number>();
+  const activeDeadlines = new Map<string, number[]>();
   const host: FlowHost = {
     async call(call) {
       const id = call.id;
-      activeDeadlines.set(id, now + call.timeoutMs);
+      const deadlines = activeDeadlines.get(id) ?? [];
+      deadlines.push(now + call.timeoutMs);
+      activeDeadlines.set(id, deadlines);
       return await new Promise<Json>((resolve, reject) => {
         const list = waiting.get(id) ?? [];
         list.push({ resolve, reject });
@@ -616,10 +618,11 @@ async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
     else if ('capture' in event) { void session.capture(event.capture); }
     else if ('clear' in event) session.clear(event.clear);
     else if ('tick' in event) {
-      const nearest = Math.min(...activeDeadlines.values());
+      const nearest = Math.min(...[...activeDeadlines.values()].flat());
       if (nearest !== Infinity && now + event.tick >= nearest) {
         const states = session.snapshot().ops;
-        if ([...activeDeadlines].some(([id, deadline]) => states[id] === 'running' && now + event.tick >= deadline))
+        if ([...activeDeadlines].some(([id, deadlines]) => states[id] === 'running'
+          && deadlines.some(deadline => now + event.tick >= deadline)))
           throw new Error(`${entry.name}: tick reaches an active operation timeout`);
       }
       now += event.tick;
@@ -630,7 +633,9 @@ async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
     } else if ('settle' in event) {
       const response = responses.get(event.settle)?.shift();
       const call = waiting.get(event.settle)?.shift();
-      activeDeadlines.delete(event.settle);
+      const deadlines = activeDeadlines.get(event.settle);
+      deadlines?.shift();
+      if (deadlines?.length === 0) activeDeadlines.delete(event.settle);
       if (!response || !call) throw new Error(`${entry.name}: no scripted response or call for ${event.settle}; waiting=${[...waiting].map(([id, list]) => `${id}:${list.length}`).join(',')}; last=${JSON.stringify(snapshots.at(-1))}`);
       if ('error' in response) call.reject(new FlowCallError(response.error));
       else call.resolve(response.json);
@@ -715,6 +720,13 @@ evaluation('form-flow-generation-drops-stale', 'A later run owns the generation;
   { press: 'run-lookup' }, { settle: 'lookup' }, { settle: 'lookup' },
 ], evalEnv({ lookup: [{ after: 0, json: { title: 'Stale' } }, { after: 0, json: { title: 'Fresh' } }] }));
 
+const staleDeadline = evalFlow([evalOperation('lookup')]);
+evaluation('form-flow-stale-settle-keeps-new-deadline', 'Settling a superseded call leaves the newer pending call guarded by its own deadline.', staleDeadline, [
+  { set: { key: 'title', value: 'One' } }, { press: 'run-lookup' }, { tick: 1_000 },
+  { set: { key: 'title', value: 'Two' } }, { press: 'run-lookup' }, { settle: 'lookup' },
+  { tick: 3_999 }, { settle: 'lookup' },
+], evalEnv({ lookup: [{ after: 0, json: { title: 'Stale' } }, { after: 0, json: { title: 'Fresh' } }] }));
+
 const canceled = evalFlow([evalOperation('lookup', {
   assign: [{ key: 'title', value: R('lookup', ['title']), policy: 'always' }],
 })]);
@@ -755,6 +767,11 @@ const requiredSubmit = evalFlow([evalOperation('save', { mode: 'blocking' })]);
 requiredSubmit.submit.requires = exists(D('title'));
 requiredSubmit.submit.requiresText = L('A title is required.');
 evaluation('form-flow-submit-requires', 'A false submit requirement refuses the call with its copy.', requiredSubmit, [{ press: 'primary' }]);
+
+const requiredField = evalFlow([evalOperation('save', { mode: 'blocking' })]);
+requiredField.steps[0].groups[0].fields[0].required = true;
+evaluation('form-flow-submit-required-field', 'A missing required field on a visited step refuses the call with field-specific generic copy.', requiredField,
+  [{ press: 'primary' }]);
 
 const ensure = evalFlow([evalOperation('prepare', { reuse: 'same-input' }), evalOperation('save', { mode: 'blocking' })]);
 ensure.submit = { operation: 'save', ensure: ['prepare'], done: { mode: 'confirm', title: L('Saved') } };
@@ -857,9 +874,15 @@ evaluation('form-flow-add-item-happy', 'The Add Item flow walks barcode, prepare
     [id, [{ after: 0, json }]]))));
 
 const requiredName = addItemEvaluation();
-evaluation('form-flow-add-item-required-name', 'Clearing the required product name refuses Add with requiresText and makes no call.', requiredName, [
+evaluation('form-flow-add-item-required-name', 'Setting the required product name to an empty string refuses Add with requiresText and makes no call.', requiredName, [
   { press: 'manualName' }, { set: { key: 'name', value: 'Loose Tomatoes' } }, { press: 'primary' },
-  { settle: 'prepare' }, { settle: 'suggest' }, { press: 'primary' }, { clear: 'name' }, { press: 'primary' },
+  { settle: 'prepare' }, { settle: 'suggest' }, { press: 'primary' }, { set: { key: 'name', value: '' } }, { press: 'primary' },
+], evalEnv({ prepare: [{ after: 0, json: addHappy.prepare }], suggest: [{ after: 0, json: addHappy.suggest }] }));
+
+const requiredNameWhitespace = addItemEvaluation();
+evaluation('form-flow-add-item-required-name-whitespace', 'Setting the required product name to whitespace refuses Add with requiresText and makes no call.', requiredNameWhitespace, [
+  { press: 'manualName' }, { set: { key: 'name', value: 'Loose Tomatoes' } }, { press: 'primary' },
+  { settle: 'prepare' }, { settle: 'suggest' }, { press: 'primary' }, { set: { key: 'name', value: '   ' } }, { press: 'primary' },
 ], evalEnv({ prepare: [{ after: 0, json: addHappy.prepare }], suggest: [{ after: 0, json: addHappy.suggest }] }));
 
 const barcodeUsed = addItemEvaluation();

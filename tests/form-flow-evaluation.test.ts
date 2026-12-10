@@ -38,7 +38,7 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 describe('form-flow evaluation corpus', () => {
   it('records every normative case', () => {
     expect(cases.map(entry => `${entry.name}.json`)).toEqual(files);
-    expect(cases).toHaveLength(37);
+    expect(cases).toHaveLength(40);
   });
 
   it.each(cases.map(entry => [entry.name, entry] as const))('%s agrees with its recorded snapshots', async (_name, entry) => {
@@ -46,11 +46,13 @@ describe('form-flow evaluation corpus', () => {
     let now = Date.parse(entry.env.clock);
     const responses = new Map(Object.entries(entry.env.responses).map(([id, list]) => [id, [...list]]));
     const waiting = new Map<string, { resolve: (json: Json) => void; reject: (error: unknown) => void }[]>();
-    const activeDeadlines = new Map<string, number>();
+    const activeDeadlines = new Map<string, number[]>();
     const host: FlowHost = {
       async call(call) {
         const id = call.id;
-        activeDeadlines.set(id, now + call.timeoutMs);
+        const deadlines = activeDeadlines.get(id) ?? [];
+        deadlines.push(now + call.timeoutMs);
+        activeDeadlines.set(id, deadlines);
         return await new Promise<Json>((resolve, reject) => {
           const pending = waiting.get(id) ?? [];
           pending.push({ resolve, reject });
@@ -79,10 +81,11 @@ describe('form-flow evaluation corpus', () => {
       else if ('capture' in event) void session.capture(event.capture);
       else if ('clear' in event) session.clear(event.clear);
       else if ('tick' in event) {
-        const nearest = Math.min(...activeDeadlines.values());
+        const nearest = Math.min(...[...activeDeadlines.values()].flat());
         if (nearest !== Infinity && now + event.tick >= nearest) {
           const states = session.snapshot().ops;
-          if ([...activeDeadlines].some(([id, deadline]) => states[id] === 'running' && now + event.tick >= deadline))
+          if ([...activeDeadlines].some(([id, deadlines]) => states[id] === 'running'
+            && deadlines.some(deadline => now + event.tick >= deadline)))
             throw new Error(`${entry.name}: tick reaches an active operation timeout`);
         }
         now += event.tick;
@@ -95,7 +98,9 @@ describe('form-flow evaluation corpus', () => {
       else if ('settle' in event) {
         const response = responses.get(event.settle)?.shift();
         const call = waiting.get(event.settle)?.shift();
-        activeDeadlines.delete(event.settle);
+        const deadlines = activeDeadlines.get(event.settle);
+        deadlines?.shift();
+        if (deadlines?.length === 0) activeDeadlines.delete(event.settle);
         expect(response, `${entry.name}: response for ${event.settle}`).toBeDefined();
         expect(call, `${entry.name}: call for ${event.settle}`).toBeDefined();
         if ('error' in response!) call!.reject(new FlowCallError(response.error));

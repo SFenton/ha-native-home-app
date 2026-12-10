@@ -82,10 +82,15 @@ describe('form-flow engine', () => {
       operation('first', { mode: 'background', status: [{ text: literal('Found it.'), severity: 'info' }], then: ['second'] }),
       operation('second', { mode: 'background', when: { type: 'exists', value: draft('missing') }, failureText: literal('Failed') }),
     ]);
-    value.steps[0].groups[0].fields.push({ id: 'run', label: 'Run', control: 'button', do: [{ type: 'run', operation: 'first' }] });
+    value.steps[0].groups[0].fields.push(
+      { id: 'run', label: 'Run', control: 'button', do: [{ type: 'run', operation: 'first' }] },
+      { id: 'run-second', label: 'Run second', control: 'button', do: [{ type: 'run', operation: 'second' }] },
+    );
     const session = createFlowSession(value, environment, hostOf(async () => ({})));
     await session.press('run');
     await vi.waitFor(() => expect(session.snapshot().ops.second).toBe('skipped'));
+    expect(session.snapshot().status).toEqual({ text: 'Found it.', severity: 'info' });
+    await session.press('run-second');
     expect(session.snapshot().status).toEqual({ text: 'Found it.', severity: 'info' });
   });
 
@@ -350,18 +355,34 @@ describe('form-flow engine', () => {
   it('refuses empty and whitespace required text with requiresText', async () => {
     const value = flow();
     value.steps[0].primary.do = [{ type: 'submit' }];
+    value.steps[0].groups[0].fields[0].required = true;
     value.submit.requires = { type: 'exists', value: draft('title') };
-    value.submit.requiresText = literal('A title is required.');
+    value.submit.requiresText = literal('Enter a title.');
     const calls = vi.fn(async () => ({}));
     const session = createFlowSession(value, environment, hostOf(calls));
     session.set('title', '   ');
     await session.press('primary');
-    expect(session.snapshot()).toMatchObject({ error: 'A title is required.', ops: { save: 'idle' } });
-    expect(session.snapshot().status).toEqual({ text: 'A title is required.', severity: 'error' });
+    expect(session.snapshot()).toMatchObject({ error: 'Enter a title.', ops: { save: 'idle' }, canSubmit: true });
+    expect(session.snapshot().status).toEqual({ text: 'Enter a title.', severity: 'error' });
     expect(calls).not.toHaveBeenCalled();
   });
 
-  it('refuses a required submit and bounds refresh work to ten seconds', async () => {
+  it('ignores required fields on steps the user has not visited', async () => {
+    const value = flow();
+    value.steps[0].primary.do = [{ type: 'submit' }];
+    value.steps.push({
+      id: 'later', groups: [{ id: 'later-main', fields: [{ key: 'other', label: 'Other', control: 'text', required: true }] }],
+      primary: { label: literal('Save'), do: [{ type: 'submit' }] },
+    });
+    value.draft.push({ key: 'other', kind: 'text' });
+    const calls = vi.fn(async () => ({}));
+    const session = createFlowSession(value, environment, hostOf(calls));
+    await session.press('primary');
+    expect(session.snapshot()).toMatchObject({ done: true, error: null });
+    expect(calls).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a required submit with generic copy and bounds refresh work to ten seconds', async () => {
     vi.useFakeTimers();
     const value = flow([operation('save')]);
     value.steps[0].groups[0].fields[0].required = true;
@@ -371,7 +392,8 @@ describe('form-flow engine', () => {
     host.refresh = vi.fn(() => new Promise(() => {}));
     const session = createFlowSession(value, environment, host);
     await session.press('primary');
-    expect(session.snapshot()).toMatchObject({ error: null, ops: { save: 'idle' } });
+    expect(session.snapshot()).toMatchObject({ error: 'Title is required.', ops: { save: 'idle' }, canSubmit: true });
+    expect(session.snapshot().status).toEqual({ text: 'Title is required.', severity: 'error' });
     session.set('title', 'Ready');
     const pressed = session.press('primary');
     await vi.advanceTimersByTimeAsync(10_100);

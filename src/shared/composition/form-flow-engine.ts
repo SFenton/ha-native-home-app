@@ -115,6 +115,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   const uuidNumbers = new Map<string, number>();
   const pendingCalls: FlowCallSnapshot[] = [];
   const history: number[] = [];
+  const visitedSteps = new Set<number>([0]);
   let stepIndex = 0;
   let status: FlowStatus | null = null;
   let error: string | null = null;
@@ -285,7 +286,6 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   const startOperation = (id: string, input?: Json, sameInput = false, clearStatus = true): Promise<void> => {
     const operation = operations.get(id);
     if (!operation) return Promise.resolve();
-    if (clearStatus) { status = null; error = null; }
     if (operation.when && !condition(operation.when)) {
       abandon(id);
       generations[id] = (generations[id] ?? 0) + 1;
@@ -295,6 +295,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       changed();
       return Promise.resolve();
     }
+    if (clearStatus) { status = null; error = null; }
     delete failureMessages[id];
     const evaluated = operationInput(operation, input);
     if (evaluated instanceof Error) {
@@ -381,6 +382,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
 
   const enterStep = async (index: number) => {
     stepIndex = index;
+    visitedSteps.add(index);
     status = null; error = null;
     const step = flow.steps[stepIndex];
     changed();
@@ -425,9 +427,16 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   const blockingBusy = () => (flow.operations ?? []).some(operation => operation.mode === 'blocking' && states[operation.id] === 'running');
   const requiredPresent = (value: Json | undefined) => present(value)
     && (typeof value !== 'string' || value.trim().length > 0);
-  const missingRequired = () => flow.steps.flatMap(step => step.groups.flatMap(group => group.fields))
-    .filter(field => field.required && field.key)
-    .some(field => !requiredPresent(draft[field.key!]));
+  const missingRequired = () => {
+    for (let index = 0; index < flow.steps.length; index++) {
+      if (!visitedSteps.has(index)) continue;
+      for (const group of flow.steps[index].groups) {
+        for (const field of group.fields)
+          if (field.required && field.key && !requiredPresent(draft[field.key])) return field;
+      }
+    }
+    return undefined;
+  };
   const blockedOperation = () => (flow.operations ?? []).find(operation => operation.blocksSubmit
     && states[operation.id] === 'failed');
   const requiresSatisfied = () => {
@@ -436,18 +445,22 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       typeof entry[1] !== 'string' || entry[1].trim().length > 0));
     return evaluatePredicate(flow.submit.requires, environment(undefined, undefined, values)) === 'yes';
   };
-  const submitReady = () => !blockingBusy() && !missingRequired()
-    && requiresSatisfied() && !blockedOperation();
+  const submitReady = () => !blockingBusy() && !blockedOperation();
 
   const submit = async () => {
-    const requiredMissing = missingRequired();
-    if (flow.submit.requires && (!requiresSatisfied() || requiredMissing)) {
+    if (flow.submit.requires && !requiresSatisfied()) {
       error = flow.submit.requiresText ? text(flow.submit.requiresText) : '';
       status = error ? { text: error, severity: 'error' } : null;
       changed();
       return;
     }
-    if (requiredMissing) { error = null; status = null; changed(); return; }
+    const requiredMissing = missingRequired();
+    if (requiredMissing) {
+      error = `${requiredMissing.label} is required.`;
+      status = { text: error, severity: 'error' };
+      changed();
+      return;
+    }
     for (const id of flow.submit.ensure ?? []) await startOperation(id, undefined, true);
     const blocked = blockedOperation();
     if (blocked) {

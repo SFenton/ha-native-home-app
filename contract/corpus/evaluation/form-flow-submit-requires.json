@@ -130,7 +130,7 @@
         },
         "error": "A title is required.",
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
         "visibleFields": [
           "title",
           "run-save"

@@ -3505,7 +3505,7 @@
         "status": null,
         "error": null,
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
         "visibleFields": [
           "barcode",
           "manualName"
@@ -3537,7 +3537,7 @@
         "status": null,
         "error": null,
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
         "visibleFields": [
           "barcode",
           "manualName"
