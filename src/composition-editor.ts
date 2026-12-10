@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { compositionDocumentSchema, type CompositionDocument, type CompositionNode } from './shared/composition/schema';
+import { compositionDocumentSchema, formFallbackField, formFieldsField, providerFormProps, type CompositionDocument, type CompositionNode } from './shared/composition/schema';
 import { compileCompositionDocument } from './shared/composition/compiler';
 import { canonicalCompositionJSON, CompositionValidationError, MAX_COMPOSITION_ENVELOPE_BYTES, type CompositionIssue } from './shared/composition/json';
 import { omitFoldSide } from './shared/composition/fold-sides';
@@ -74,7 +74,19 @@ function pruneUnauthored(node: unknown): void {
   }
   Object.values(record).forEach(pruneUnauthored);
 }
-const generated = z.toJSONSchema(compositionDocumentSchema, { target: 'draft-7' });
+/** Fields the schema takes as any value so its refinements can report them; the editor draws each as the schema it is checked against. */
+const editorShapes = new Map<unknown, Record<string, unknown>>(([[formFallbackField, providerFormProps], [formFieldsField, providerFormProps.shape.fields]] as const)
+  .map(([field, shape]) => {
+    const { $schema: _dialect, ...json } = z.toJSONSchema(shape, { target: 'draft-7' });
+    return [field, json] as const;
+  }));
+const generated = z.toJSONSchema(compositionDocumentSchema, {
+  target: 'draft-7',
+  override: ({ zodSchema, jsonSchema }) => {
+    const shape = editorShapes.get(zodSchema);
+    if (shape) Object.assign(jsonSchema, structuredClone(shape));
+  },
+});
 pruneUnauthored(generated);
 export const compositionEditorSchema = schemaField.parse(generated);
 /** The generated definition of a composition node (the recursive union every container's children share). */
@@ -124,6 +136,10 @@ export function defaultField(schema: SchemaField, document: CompositionDocument,
   // An ink (`sh.text-style@1`) added to a part starts as the system grey, which reads on a light and a dark surface alike.
   if ((schema.oneOf || schema.anyOf) && fieldVariants(schema).some(variant => variant.properties?.type?.const === 'rgba')) return { type: 'solid-rgb', red: 142, green: 142, blue: 147 };
   if (schema.oneOf || schema.anyOf) return defaultField(fieldVariants(schema)[0], document, key);
+  if (key === 'props' && schema.properties?.flow && schema.properties?.providerId) return {
+    providerId: 'sample-provider', saveLabel: 'Save', selectionOnly: false,
+    fields: [{ key: 'sample-field', label: 'Field', control: 'text' }],
+  };
   if (schema.enum) return schema.enum[0];
   if (schema.type === 'object') {
     const fields = Object.fromEntries(Object.entries(schema.properties ?? {})

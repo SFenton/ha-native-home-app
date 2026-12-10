@@ -2,21 +2,21 @@ import { createHash } from 'node:crypto';
 import { compileCompositionDocument, supportedCompositionCapabilities, parseCompositionShape, legacyManifest } from '../src/shared/composition/compiler';
 import { assertCompositionBounds, canonicalCompositionJSON, MAX_COMPOSITION_ENVELOPE_BYTES, parseCompositionJSON, reject } from '../src/shared/composition/json';
 import { assertNoLogic } from '../src/shared/composition/logic-library';
-import { compositionPublicationSchema, type CompositionDocument, type CompositionPublication } from '../src/shared/composition/schema';
+import { compositionDraftPublicationSchema, compositionPublicationSchema, type CompositionDocument, type CompositionPublication } from '../src/shared/composition/schema';
 
 export function compositionAssetManifestHash(assets: CompositionDocument['assets']): string {
   return createHash('sha256').update(canonicalCompositionJSON(assets)).digest('hex');
 }
 
 /** Server publication gate; the browser's document compiler never needs secure-context crypto. */
-export function validateCompositionPublication(input: unknown): CompositionPublication {
+export function validateCompositionPublication(input: unknown, draftFallback = false): CompositionPublication {
   assertCompositionBounds(input);
   // The library is the draft's; a publication holds only what it worked out into.
   if (input && typeof input === 'object' && 'document' in input) assertNoLogic(input.document);
   if (input && typeof input === 'object' && 'envelopeVersion' in input && input.envelopeVersion !== '2.0') reject('unsupported_schema', '/envelopeVersion');
   if (input && typeof input === 'object' && 'document' in input && input.document && typeof input.document === 'object'
     && 'schemaVersion' in input.document && input.document.schemaVersion !== '2.0') reject('unsupported_schema', '/document/schemaVersion');
-  const publication = parseCompositionShape(compositionPublicationSchema, input);
+  const publication = parseCompositionShape(draftFallback ? compositionDraftPublicationSchema : compositionPublicationSchema, input);
   const compiled = compileCompositionDocument(publication.document, { tileInkDefault: true });
   const timestamp = (value: string, path: string) => {
     if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z$/.test(value) || value.startsWith('0000')) reject('invalid_value', path);

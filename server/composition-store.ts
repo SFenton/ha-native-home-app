@@ -73,7 +73,7 @@ export class CompositionStore {
       store.draft = store.validateDraft(state.draft as CompositionDraft);
       if (state.publishedRevision !== null) {
         store.published = validateCompositionPublication(parseCompositionJSON(await boundedRead(
-          path.join(store.directory, 'revisions', `${state.publishedRevision}.json`), MAX_COMPOSITION_ENVELOPE_BYTES)));
+          path.join(store.directory, 'revisions', `${state.publishedRevision}.json`), MAX_COMPOSITION_ENVELOPE_BYTES)), true);
         if (store.published.publisherId !== store.draft.publisherId || store.published.document.id !== store.draft.document.id
           || store.published.revision !== state.publishedRevision || store.published.revision > store.draft.revision)
           throw new Error('Native publication identity or revision does not match stored state');
@@ -107,7 +107,7 @@ export class CompositionStore {
     const state = parseCompositionShape(migrationStateSchema, parseCompositionJSON(bytes));
     if (state.publishedRevision !== null) {
       validateCompositionPublication(parseCompositionJSON(await boundedRead(
-        path.join(store.directory, 'revisions', `${state.publishedRevision}.json`), MAX_COMPOSITION_ENVELOPE_BYTES)));
+        path.join(store.directory, 'revisions', `${state.publishedRevision}.json`), MAX_COMPOSITION_ENVELOPE_BYTES)), true);
     }
     const rewritten = transform(structuredClone(state.draft.document));
     if (canonicalCompositionJSON(rewritten) === canonicalCompositionJSON(state.draft.document)) return null;
@@ -121,7 +121,7 @@ export class CompositionStore {
    * (library and uses included); {@link published} is the published form.
    */
   private validateDraft(draft: CompositionDraft): CompositionDraft {
-    const publication = validateCompositionPublication({ ...draft, document: publishedDocument(draft.document), publishedAt: draft.updatedAt });
+    const publication = validateCompositionPublication({ ...draft, document: publishedDocument(draft.document), publishedAt: draft.updatedAt }, true);
     const { publishedAt: _publishedAt, document: _document, ...validated } = publication;
     return { ...validated, document: draft.document };
   }
@@ -237,8 +237,8 @@ export class CompositionStore {
       const worked: CompositionDraft = { ...draft, document: publishedDocument(draft.document) };
       const file = path.join(this.directory, 'revisions', `${expected}.json`);
       const existing = await optionalRead(file, MAX_COMPOSITION_ENVELOPE_BYTES);
-      const next = existing ? validateCompositionPublication(parseCompositionJSON(existing))
-        : validateCompositionPublication({ ...worked, publishedAt: new Date().toISOString() });
+      const next = existing ? validateCompositionPublication(parseCompositionJSON(existing), true)
+        : validateCompositionPublication({ ...worked, publishedAt: new Date().toISOString() }, true);
       if (canonicalCompositionJSON({ ...next, publishedAt: draft.updatedAt }) !== canonicalCompositionJSON({ ...worked, publishedAt: draft.updatedAt }))
         throw new Error('Immutable native publication conflicts with draft');
       if (!existing) await immutableWrite(file, Buffer.from(canonicalCompositionJSON(next)));

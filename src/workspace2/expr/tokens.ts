@@ -1,4 +1,8 @@
 import type { DateStyle, DurationStyle, DurationUnit, FormatSpec, Operand, Predicate, TextCase } from '../../shared/composition/expression';
+import type { FormFlowOperand } from '../../shared/composition/expression';
+import type { FormFlow } from '../../shared/composition/form-flow';
+import type { Json } from '../../shared/types';
+import type { ValueKind } from './condition';
 import { rebuiltFrom } from '../editors/provenance';
 
 /**
@@ -111,7 +115,49 @@ export function slotOperand(slot: { type: string } & Record<string, unknown>): O
     return operand as unknown as Operand;
   }
   if (slot.type === 'expr') return slot.value as Operand;
+  if (['format', 'map', 'math', 'object', 'list', 'date', 'choose', 'control', 'viewer', 'raw-state', 'last-changed', 'list-count', 'list-includes', 'count', 'item', 'param', 'clock', 'index', 'step'].includes(slot.type))
+    return slot as unknown as Operand;
   return undefined;
+}
+
+export interface FormFlowToken {
+  group: 'form' | 'results' | 'step';
+  label: string;
+  operand: FormFlowOperand;
+  kind: ValueKind;
+}
+/** Token groups only supplied inside a form-flow editor. Result paths come from kept operation samples. */
+export function formFlowTokenGroups(flow: FormFlow, samples: Readonly<Record<string, readonly Json[]>>): FormFlowToken[] {
+  const out: FormFlowToken[] = [];
+  for (const item of flow.draft) {
+    const as = item.kind === 'number' ? 'number' : item.kind === 'boolean' ? 'boolean' : 'string';
+    out.push({
+      group: 'form', label: item.key, operand: { type: 'read', from: { type: 'draft', key: item.key }, as, missing: 'unavailable' },
+      kind: as === 'number' ? 'number' : as === 'boolean' ? 'yesno' : 'text',
+    });
+  }
+  const walk = (operation: string, value: Json, path: string[], depth: number) => {
+    if (depth > 4 || out.length > 200) return;
+    if (Array.isArray(value)) return value.slice(0, 1).forEach(item => walk(operation, item, path, depth + 1));
+    if (value !== null && typeof value === 'object')
+      return Object.entries(value).forEach(([name, child]) => walk(operation, child, [...path, name], depth + 1));
+    const as = typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : 'string';
+    out.push({
+      group: 'results', label: `${operation} · ${path.join(' > ')}`,
+      operand: { type: 'read', from: { type: 'result', operation, path }, as, missing: 'unavailable' },
+      kind: as === 'number' ? 'number' : as === 'boolean' ? 'yesno' : 'text',
+    });
+  };
+  for (const operation of flow.operations ?? []) {
+    const sample = samples[operation.id]?.find(value => value !== null);
+    if (sample !== undefined) walk(operation.id, sample, [], 0);
+  }
+  out.push(
+    { group: 'step', label: 'Step Number', operand: { type: 'step', part: 'number' }, kind: 'number' },
+    { group: 'step', label: 'Step Count', operand: { type: 'step', part: 'count' }, kind: 'number' },
+    { group: 'step', label: 'Step Id', operand: { type: 'step', part: 'id' }, kind: 'text' },
+  );
+  return out;
 }
 /** Keeps text-slot settings at the root, wrapping even a literal when those settings must survive an edit. */
 export function operandSlot(operand: Operand, previous?: unknown): { type: string } & Record<string, unknown> {

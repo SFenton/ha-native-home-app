@@ -1034,6 +1034,163 @@ omit the presentation and its capability. The Studio preview remains the existin
 structural form placeholder and does not fake provider data, focus, keyboard or
 Return behavior.
 
+### Form flows (`sh.form-flow@1`, pending)
+
+A modal form may be provider-backed or flow-backed. `form.props.flow` is the
+flow variant; `providerId` and `presentation` are invalid with it. Its strict
+grammar is authored data: no executable code, template expression, or route
+layout is embedded in Studio or the publication.
+
+| Part | Closed contract |
+|---|---|
+| Draft | 1–32 scalar keys (`text`, `number`, `boolean`, `date`, `choice`), optional initial value, text length, number bounds and choice options |
+| Steps | 1–8 steps, each with 1–8 groups and 1–12 fields; each primary or secondary action list ends in exactly one `next`, `goto`, or `submit` |
+| Fields | text, multiline, number, toggle, choice, date, time, percent, segmented, date presets, button, note, barcode scanner and photo capture; duplicate draft bindings are allowed only with distinct field ids |
+| Actions | `set`, `run`, `cancel`, `next`, `goto`, `back`, `submit`; set values may clear, use an operand, or use today plus a calendar offset |
+| Operations | 0–16 calls to `domain.service`, `fire` or `response`, with a required 1–60 second timeout, blocking or background mode, data, optional target, assigns, `then`, status, reuse, idempotency key and failure copy |
+| Submit and exit | One blocking submit operation, optional ensure/requires/refresh rules, confirm or dismiss completion, and cancel/confirm behavior while busy and with draft changes |
+
+The grammar, key by key (`src/shared/composition/form-flow.ts`). Every object is
+strict; `?` marks an optional key; "operand" and "predicate" are flow-scoped
+expressions.
+
+| Object | Keys |
+|---|---|
+| `props` (flow variant) | `flow`, `fallback?` (a provider form; Studio-only) |
+| `flow` | `title?` (text ≤ 80), `subtitle?` operand, `draft` (1–32), `steps` (1–8), `operations?` (≤ 16), `submit`, `exit?`, `unavailableText?` (text ≤ 200) |
+| draft key | `key`, `kind` (`text`, `number`, `boolean`, `date`, `choice`), `initial?` operand, `maxLength?` (1–2000, text only), `bounds?` `{min, max, step?}` (number only, `min ≤ max`), `options?` (1–24 `{value, label}`, required for and only for choice) |
+| step | `id`, `title?`, `instructions?` (≤ 3 operands), `groups` (1–8), `primary` step action, `secondary?` step action, `onEnter?` (≤ 4 actions) |
+| step action | `label` operand, `do` (1–6 actions, ending in exactly one `next`, `goto` or `submit`), `enabledWhen?` |
+| group | `id`, `title?`, `footer?`, `visibleWhen?`, `fields` (1–12) |
+| field | `id?` (required without `key`), `key?` (required for input controls), `label`, `control`, `placeholder?`, `required?`, `visibleWhen?`, `enabledWhen?`, `value?` (note), `presets?` (1–8 `{label, add: {days 0–3650} or {months 1–120}}`, date presets), `also?` (≤ 2 actions, date presets), `do?` (1–6 actions, button), `role?` (`default`, `destructive`; button), `scanner?`, `capture?` |
+| `scanner` | `symbologies` (1–8 of `ean-13`, `ean-8`, `upc-e`, `upc-a`, `code-128`, `code-39`, `qr`, `data-matrix`), `cooldownMs` (250–5000), `armedWhen?`, `onValue` (≤ 6 actions); required on and only on a barcode scanner |
+| `capture` | `maxSide` (640–2048), `quality` (0.3–0.95), `shutterLabel` (text ≤ 40), `onCapture` (1–6 actions, running an operation that reads `input`); photo capture binds no key |
+| action | `{set, key, value}`, `{run, operation}`, `{cancel, operation}`, `{next}`, `{goto, step}`, `{back}`, `{submit}`; a set value is `{clear}`, `{operand, value}` or `{today, add?}` with `days` ±3650 or `months` ±120 |
+| operation | `id`, `kind` (`response`, `fire`), `service` (`domain.service`), `target?`, `data` (≤ 32 entries: `{key, value, when?}` or `{pick, from: {operation, path}}`), `timeoutSeconds` (1–60), `mode` (`blocking`, `background`), `busyText?`, `when?`, `reuse?` (`same-input`), `idempotencyKey?`, `failWhen?`, `failureText`, `blocksSubmit?`, `assign?` (response only; ≤ 16 `{key, value, policy: always or untouched, when?}`), `then?` (≤ 4 ids), `status?` (1–4 `{when?, text, severity}`), `exitWhileBusy?` (`cancel`, `confirm`) |
+| `submit` | `operation` (a blocking operation), `ensure?` (≤ 4 ids), `requires?` with `requiresText`, `done` `{mode: confirm or dismiss, title, message?}`, `refresh?` (≤ 8 `{providerId}` collections or `{sourceId}` Data Flows) |
+| `exit` | `whileBusy` (`cancel`, `confirm`), `confirm?` `{title, message, confirmLabel}` (required whenever `whileBusy` or an operation's `exitWhileBusy` is `confirm`), `withChanges?` (`discard`, `confirm`) |
+
+| Flow-scoped form | Shape | Value |
+|---|---|---|
+| Draft read | `{"type":"read","from":{"type":"draft","key":"name"},…}` | The draft value; a date or choice reads as text, a cleared key is unavailable |
+| Result read | `{"type":"read","from":{"type":"result","operation":"resolve","path":["product","name"]},…}` | The operation's last successful response at `path`; unavailable while idle, running, failed or skipped |
+| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by `capture.onCapture`, in an entry's `value` or `when`: a JPEG data URL |
+| Step | `{"type":"step","part":"number"\|"count"\|"id"}` | The 1-based current step, the step count or the step id |
+| Touched predicate | `{"type":"touched","key":"location"}` | The user edited the key since open or its last `set clear` |
+| Operation predicate | `{"type":"operation","id":"prepare","is":["running","failed"]}` | The operation is in one of `idle`, `running`, `succeeded`, `failed`, `skipped` |
+
+Flow-scoped expressions extend the ordinary tagged operand language. A `read`
+may use `from: {type: "draft", key}`, `result` with an operation and path, or
+`input`; `step` supplies the current step number, count or id. Predicates add
+`touched` and `operation` state checks. These forms are `invalid_combination`
+outside `props.flow`. Result paths remain arrays of at most eight safe segments.
+A draft `initial` sees only open-time source, viewer, clock and parameter values,
+never draft, result, step, touched or operation state.
+Every ordinary operand also works inside a form flow, including the document
+reads a Data Flow refuses (`raw-state`, `last-changed`, `list-count`,
+`list-includes` and `count`); each still needs its own capability id. The
+`now-second` clock stays outside a form flow, which evaluates on its own changes
+rather than a 1 Hz tick, and so do `item` and `index`.
+A form-flow predicate keeps the document limits (64 nodes with its operands,
+depth 8), not a Data Flow condition's 32 nodes and 6 levels.
+
+The compiler refuses duplicate draft, step, operation and field ids; unknown
+key, operation and step references; incompatible control bindings; terminal or
+reachability errors; operation `then` cycles and excess depth; submit to a
+non-blocking or unknown operation; capture runs without image input; and
+colliding idempotency/data keys. Totals are bounded to 64 fields, 16 assigns
+per operation, 32 data entries, four `then` edges/depth, four status entries,
+eight refresh targets, four ensure operations and 128 operand nodes across an
+operation's target, conditions and data.
+
+`sh.form-flow@1` covers all actions, operands, predicates, flow copy and the
+button, note and date-preset controls. `sh.barcode-scanner@1` is added for a
+barcode field; `sh.photo-capture@1` is added for photo capture. Conditions and
+ordinary operands retain their existing capability ids. `sh.form-presentation@1`
+is rejected on a flow because the flow owns each step's header.
+
+While the three ids are pending, Studio keeps the form in its draft but serves a
+target that lacks `sh.form-flow@1` through `props.fallback`, an authored provider
+form. `fallback` is Studio-only: lowering removes both `flow` and `fallback` and
+publishes the provider props, while a flow without fallback is refused with
+“Add a fallback form, or wait until the app supports form flows.” A target that
+lists `sh.form-flow@1` keeps the flow and strips `fallback`. A raw publication
+that still carries `fallback` is rejected at `.../props/fallback`, and a provider
+form without `flow` refuses `fallback` as an unknown field; promotion is
+the pending-capability edit, not a draft rewrite. `form-flow-capability-missing`
+is a manifest-mismatch reject, not a pending-capability case, so it carries no
+`pending: true` or `studioIssue` metadata.
+
+Studio's pure `form-flow-engine.ts` is the preview and corpus runtime. It
+evaluates initials once, clears touched and operation state on open, queues at
+most four operations, and drops a settle whose generation no longer owns the
+operation. Result reads and `pick` entries are available only while their
+operation is `succeeded`. An operation's `reuse: "same-input"`, or an `ensure`
+run, reuses equal successful or in-flight input; an ordinary rerun starts a new
+generation. A false `when` on a rerun abandons the in-flight generation and a
+late answer cannot assign. A chained `then` start keeps the current status; a
+user start or a new matching status replaces it. Submit carries a UUID idempotency
+value until the rest of its canonical JSON changes. Invalid assignments are
+skipped one by one, while an unavailable data entry is omitted. Blocking
+operations replace the fields with the busy row; a stale call cannot assign. A
+non-empty failure text replaces the status/error, while an empty failure text
+leaves them untouched. **(amended fix round 4)** Submit first evaluates
+`requires`: a false value, including empty or whitespace-only text, refuses with
+`requiresText`. Otherwise it checks `required: true` fields on visited steps in
+flow order. A field counts only while it is visible at submit time: its
+`visibleWhen` and its group's `visibleWhen` are absent or true. The first visible
+field with a missing, empty or whitespace-only value refuses with
+`"<label> is required."` and never `requiresText`; a hidden field never refuses.
+The primary remains enabled.
+Only then do ensure operations and failed `blocksSubmit` operations run. Refresh
+targets run in parallel with a ten-second
+best-effort bound. Date offsets use calendar months, so January 31 plus one
+month clamps to February's last day. A confirmed or direct close abandons every
+still-running generation but does not recall a call already sent.
+`FlowHost.call` carries the operation `id`; `FlowSession` exposes `clear`,
+`canGoBack`, `presetSelected`, `close` and `exit(options)`, and an exit discard
+confirmation is `{reason: "discard"}`. **(amended fix round 2)**
+
+The `contract/corpus/evaluation/form-flow-*.json` files are the cross-runtime
+answers for those semantics. Each case records the flow, the environment and
+scripted service answers, then one draft/touched/operation/call/status snapshot
+per event. `clear` calls the session method; `reopen` starts a fresh session;
+`exit.confirmed` drives close after confirmation and `exit.decision` asserts the
+required answer. These are contract events the native runner implements. A tick
+that reaches the next active timeout is rejected by both runners; deadlines are
+tracked per pending call, so a stale settle removes only its own deadline.
+`scripts/generate-form-flow-corpus.ts --record` is the recording path; ordinary
+generation verifies the committed answers. **(amended fix round 2)**
+
+The form inspector is a pushed **Flow → Step → Group → Field** or **Flow →
+Operation** editor. It reuses the Data Flow step row and menu grammar. **Make It
+a Flow** is one undoable document edit: it retains the provider props as
+`fallback`, creates a one-step flow from the provider fields and adds a visible
+placeholder submit operation for the maker to replace. Draft-key rename sweeps
+bindings, reads, touched checks, actions and assignments; deletion is refused
+while those uses remain. Operation samples are local Studio samples under
+`form-flow:<nodeId>:<operationId>`, including named variants, and never enter the
+document, export or publication.
+
+The preview uses the same flow session with simulated scanner and capture
+controls. It creates the session inside the effect so React StrictMode keeps a
+live session, reads changing preview environment values by reference, and closes
+the previous session when it is replaced. A presented flow owns the sheet's
+leading Close/Back and trailing submit or Done control, including the exit guard.
+It never requests camera permission or operates a physical device. **(amended
+fix round 2)**
+An operation uses a canned variant keyed by operation id first; fixture answers
+are injected explicitly rather than inferred from a form node id. For uncanned
+operations it can ask
+the server to sample a service only when Home Assistant describes that service
+with `response.optional === false` and its domain is not in the existing
+`REFUSED_DOMAINS`; every other operation returns an empty result and is marked
+**Simulated**. `POST /api/form-flow/sample` is the relative, authenticated
+route. It accepts only `{service, target?, data}`, reuses that refusal rule and
+the existing response/call limits, and never introduces a second allow-list.
+Service availability and a missing submit idempotency key remain authoring
+warnings.
+
 ### Alarm navigation (`sh.alarm-mode@1`)
 
 Add a source (the target is literal-only and must be `alarm_control_panel.*`):

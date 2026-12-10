@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
-import { compositionChildren, compositionDocumentSchema, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
+import { compositionChildren, compositionDocumentSchema, isFlowFormProps, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
 import { compositionEditorSchema, defaultField, fieldVariants } from '../src/composition-editor';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from '../src/shared/composition/collection-list-appearance';
 import { CompositionValidationError } from '../src/shared/composition/json';
@@ -76,7 +76,7 @@ describe('record composition contracts', () => {
     const atoms: CompositionNode[] = JSON.parse(readFileSync('tests/fixtures/composition-shell-atoms.json', 'utf8'));
     document.pages[2].components.push(...atoms);
     const form = document.pages[2].components[1];
-    if (form.type !== 'form') throw Error('Expected form');
+    if (form.type !== 'form' || isFlowFormProps(form.props)) throw Error('Expected provider form');
     form.props.fields.push({ key: 'start', label: 'Starts', control: 'schedule-date-time' });
     expect(compileCompositionDocument(document).capabilities).toEqual(expect.arrayContaining([
       'sh.info-box@1', 'sh.status-pill@1', 'sh.paged-row@1', 'sh.schedule-date-fields@1',
@@ -210,7 +210,7 @@ describe('record composition contracts', () => {
   it('rejects unknown form controls, open properties, duplicate fields and unsafe success actions', () => {
     const document = fixture();
     const form = document.pages[2].components[1];
-    if (form.type !== 'form') throw Error('Expected form');
+    if (form.type !== 'form' || isFlowFormProps(form.props)) throw Error('Expected provider form');
     form.props.fields.push(form.props.fields[0]);
     expect(() => compileCompositionDocument(document)).toThrow();
     form.props.fields.pop();

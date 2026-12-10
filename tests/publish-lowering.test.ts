@@ -6,13 +6,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app';
+import { decodeCompositionPublication, validateCompositionPublication } from '../server/composition';
 import { HaPublicationClient } from '../server/ha-publication';
-import { StudioStore } from '../server/store';
+import { HttpError, StudioStore } from '../server/store';
 import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
+import { FORM_FLOW_CAPABILITY } from '../src/shared/composition/form-flow';
+import { formFlowUnloweredWords } from '../src/shared/composition/lints';
 import { authoredNavigationGrid } from '../src/shared/composition/navigation-grid';
 import { compileCompositionDocument, INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { servedDocument, shippedCompositionCapabilities, unloweredWords } from '../src/shared/composition/publish-target';
+import { CompositionValidationError } from '../src/shared/composition/json';
 import type { CompositionDraft } from '../src/shared/composition/workspace';
 import { corpusCaseFile } from './corpusCase';
 import { fakeHomeAssistant } from './fake-ha-publication';
@@ -34,6 +38,14 @@ function withLevels(): J {
   const { navigation: _navigation, ...surface } = structuredClone(document.pages[2]);
   document.levels = [{ ...surface, id: 'demo_level_a', title: 'demo_level_a', toolbar: { type: 'replace', groups: [] }, components: [tile('demo_tile_out', push('page-echo'))] }];
   document.modals[0].components[1] = tile('demo_tile_in', push('demo_level_a'));
+  return document;
+}
+function withFlowForm(fallback = true): J {
+  const document = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document;
+  if (fallback) document.pages[2].components[0].props.fallback = {
+    providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
+    fields: [{ key: 'title', label: 'Title', control: 'text' }],
+  };
   return document;
 }
 /** A saved component that pushes, used inside the sheet: it cannot be written two ways. */
@@ -124,6 +136,47 @@ describe('servedDocument', () => {
 
   it('reports a saved component that cannot be lowered', () => {
     expect(servedDocument(withUnloweredUse(), targetWithoutLevels).unlowered).toEqual(['/document/modals/0/components/1']);
+  });
+});
+
+describe('form-flow lowering', () => {
+  it('serves fallback-only provider props for the shipped target', () => {
+    const document = withFlowForm();
+    const { document: served, unlowered } = servedDocument(document, shippedCompositionCapabilities);
+    expect(unlowered).toEqual([]);
+    const fallbackOnly = structuredClone(document);
+    fallbackOnly.pages[2].components[0].props = fallbackOnly.pages[2].components[0].props.fallback;
+    expect(served).toEqual(fallbackOnly);
+    expect(compileCompositionDocument(served).capabilities).not.toContain(FORM_FLOW_CAPABILITY);
+    expect(document.pages[2].components[0].props.flow).toBeDefined();
+  });
+
+  it('refuses a flow without fallback and removes fallback for a supporting target', () => {
+    expect(servedDocument(withFlowForm(false), shippedCompositionCapabilities).unlowered).toEqual([
+      '/document/pages/2/components/0/props/flow',
+    ]);
+    const document = withFlowForm();
+    const served = servedDocument(document, [...shippedCompositionCapabilities, FORM_FLOW_CAPABILITY]);
+    expect(served.document.pages[2].components[0].props.flow).toEqual(document.pages[2].components[0].props.flow);
+    expect(served.document.pages[2].components[0].props).not.toHaveProperty('fallback');
+  });
+
+  it('refuses a fallback on a provider-only form when compiling, decoding and publishing', () => {
+    const envelope = JSON.parse(readFileSync('contract/corpus/accept/collection-pull-to-refresh-false.json', 'utf8'));
+    const props = envelope.document.pages[2].components[1].props;
+    envelope.document.pages[2].components[1].props = { ...props, fallback: structuredClone(props) };
+    const refused = [{ code: 'unknown_field', pointer: '/document/pages/2/components/1/props/fallback' }];
+    const issues = (attempt: () => unknown) => {
+      try { attempt(); return []; } catch (error) {
+        if (!(error instanceof CompositionValidationError)) throw error;
+        return error.issues;
+      }
+    };
+    expect(issues(() => compileCompositionDocument(envelope.document))).toEqual(refused);
+    expect(issues(() => decodeCompositionPublication(new TextEncoder().encode(JSON.stringify(envelope))))).toEqual(refused);
+    const prepared = new HaPublicationClient({}).prepare(envelope.document, envelope.capabilities);
+    expect((prepared.document.pages[2].components[1] as J).props).toHaveProperty('fallback');
+    expect(issues(() => validateCompositionPublication({ ...envelope, ...prepared }))).toEqual(refused);
   });
 });
 
@@ -236,12 +289,43 @@ describe('publication compatibility', () => {
     expect((draft.document as J).levels).toHaveLength(1);
   });
 
+  it('publishes the lowered provider form and refuses a pending flow without fallback', async () => {
+    const compatible = await lab();
+    const saved = await compatible.save(withFlowForm());
+    expect(saved.capabilities).toContain(FORM_FLOW_CAPABILITY);
+    expect((await compatible.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision })).status).toBe(200);
+    expect(sentEnvelope(compatible)!.document.pages[2].components[0].props).not.toHaveProperty('flow');
+    expect(sentEnvelope(compatible)!.capabilities).not.toContain(FORM_FLOW_CAPABILITY);
+
+    const blocked = await lab();
+    const draft = await blocked.save(withFlowForm(false));
+    const published = await blocked.request('/native/api/ha/publish', 'POST', { expectedRevision: draft.revision });
+    expect(published.status).toBe(422);
+    expect(await published.json()).toEqual({
+      error: formFlowUnloweredWords,
+      code: 'unlowered_form_flow',
+      pointers: ['/document/pages/2/components/0/props/flow'],
+      liveWrite: 'not_written',
+    });
+    expect(sentEnvelope(blocked)).toBeUndefined();
+  });
+
+  it('names both reasons when a publication has an unlowered saved component and a flow without fallback', () => {
+    const document = withUnloweredUse();
+    document.pages[0].components.push(withFlowForm(false).pages[2].components[0]);
+    const refusal = (() => { try { new HaPublicationClient({}, targetWithoutLevels).prepare(document as Parameters<HaPublicationClient['prepare']>[0], []); } catch (error) { return error as HttpError; } })();
+    expect(refusal?.status).toBe(422);
+    expect(refusal?.message).toBe(`${unloweredWords} ${formFlowUnloweredWords}`);
+    expect(refusal?.details).toEqual({ code: 'unlowered_form_flow', pointers: [expect.any(String), expect.stringMatching(/\/props\/flow$/)], liveWrite: 'not_written' });
+  });
+
   it('refuses a saved component that cannot be lowered, in the lint\'s words, and publishes nothing', async () => {
     const f = await lab(targetWithoutLevels);
     const saved = await f.save(withUnloweredUse());
     const published = await f.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision });
     expect(published.status).toBe(422);
-    expect(JSON.stringify(await published.json())).toContain(unloweredWords.slice(0, 60));
+    expect(await published.json()).toEqual({ error: unloweredWords, pointers: [expect.any(String)], liveWrite: 'not_written' });
+    expect(unloweredWords).not.toContain(formFlowUnloweredWords);
     expect(sentEnvelope(f)).toBeUndefined();
     await expectNothingRecorded(f, saved);
   });

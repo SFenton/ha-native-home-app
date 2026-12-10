@@ -1,5 +1,7 @@
 import type { Json } from '../types';
-import type { EnabledWhen, Operand, Predicate } from './expression';
+import type {
+  EnabledWhen, FormFlowOperand, FormFlowPredicate, Operand, Predicate,
+} from './expression';
 import { clampedColor, parseColor, type ColorRole } from './color';
 import { formatDate } from './date-format';
 import { formatDuration } from './duration-format';
@@ -14,8 +16,8 @@ import { finiteNumber, formatNumber, roundHalfAwayFromZero, scalarText, textEqua
  * nothing throws except the budget hook a flow installs.
  *
  * Conditions give yes, no or unknown (Kleene logic). `compare`, `in` and `exists` give unknown only when an operand is `loading` or
- * `unavailable`; a value, null or wrongly typed, gives no. A flow runs the same definition in `flow` mode: there is no `loading` or
- * `unavailable` (a missing value is `null`, so a condition is yes or no), and an `object` or `list` keeps a null part as null.
+ * `unavailable`; a value, null or wrongly typed, gives no. A structured form flow uses the same operand results as every other consumer;
+ * a predicate with an unavailable value answers `no`, while operation data omits that value. The boolean Data Flow mode keeps its null gaps.
  * Text equality, text order, number text and rounding are the rules of `pipeline/text.ts`, which the app follows too.
  */
 
@@ -32,9 +34,9 @@ export interface ObservedRead {
   readonly answer: ReadResult;
 }
 export type EvaluationEvent = (
-  | { readonly kind: 'operand'; readonly node: Operand; readonly result: ReadResult; readonly item?: Json; readonly index?: number }
-  | { readonly kind: 'condition'; readonly node: Predicate; readonly result: Tri; readonly item?: Json; readonly index?: number }
-  | { readonly kind: 'count-entry'; readonly node: Extract<Operand, { type: 'count' }>; readonly index: number; readonly reads?: readonly ObservedRead[]; readonly result?: Tri; readonly reason: 'tested' | 'viewer-excluded' | 'viewer-loading' }
+  | { readonly kind: 'operand'; readonly node: Operand | FormFlowOperand; readonly result: ReadResult; readonly item?: Json; readonly index?: number }
+  | { readonly kind: 'condition'; readonly node: Predicate | FormFlowPredicate; readonly result: Tri; readonly item?: Json; readonly index?: number }
+  | { readonly kind: 'count-entry'; readonly node: { readonly type: 'count'; readonly of: readonly unknown[] }; readonly index: number; readonly reads?: readonly ObservedRead[]; readonly result?: Tri; readonly reason: 'tested' | 'viewer-excluded' | 'viewer-loading' }
 ) & { readonly cost?: { readonly used: number; readonly limit: number } };
 /** Observers are read-only Studio diagnostics, never an evaluator or budget hook. */
 export type EvaluationObserver = (event: EvaluationEvent) => void;
@@ -76,8 +78,20 @@ export interface Environment {
   index?: number;
   /** The evaluated parameters of a flow (`param` operands). */
   params?: { get(name: string): Json | undefined };
-  /** Flow mode (see above). */
-  flow?: boolean;
+  /**
+   * Data Flow mode (`true`), or the live state a form flow exposes to its expressions.
+   * The boolean remains for pipeline evaluation; form flows always use the structured form.
+   */
+  flow?: boolean | {
+    draft: Readonly<Record<string, Json | undefined>>;
+    touched: ReadonlySet<string>;
+    results: Readonly<Record<string, Json | undefined>>;
+    ops: Readonly<Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'>>;
+    step: number;
+    stepCount: number;
+    stepId: string;
+    input?: Json;
+  };
   /** Whether the app draws a symbol of this name (`UIImage(systemName:)`); absent means every well-formed name is drawn. */
   hasSymbol?(name: string): boolean;
   /** Called once for every operand and condition node evaluated; a flow's budget throws from here. */
@@ -166,15 +180,16 @@ function compute(op: Extract<Operand, { type: 'math' }>['op'], n: number[]): num
 }
 
 /** Evaluates an operand against `env`. */
-export function evaluateOperand(operand: Operand, env: Environment): ReadResult {
+export function evaluateOperand(operand: Operand, env: Environment): ReadResult;
+export function evaluateOperand(operand: FormFlowOperand, env: Environment): ReadResult;
+export function evaluateOperand(operand: Operand | FormFlowOperand, env: Environment): ReadResult {
   env.spend?.();
   const result = operandResult(operand, env);
-  // A flow has no loading or unavailable: a gap is null.
-  const answer = env.flow && result.status !== 'value' ? value(null) : result;
+  const answer = env.flow === true && result.status !== 'value' ? value(null) : result;
   if (env.observe) notifyEvaluation(env.observe, { kind: 'operand', node: operand, result: answer, item: env.item, index: env.index, cost: env.observationCost ? { used: env.observationCost.spent, limit: env.observationCost.limit } : undefined });
   return answer;
 }
-function operandResult(operand: Operand, env: Environment): ReadResult {
+function operandResult(operand: Operand | FormFlowOperand, env: Environment): ReadResult {
   switch (operand.type) {
     case 'literal': return value(operand.value);
     case 'control': {
@@ -187,7 +202,20 @@ function operandResult(operand: Operand, env: Environment): ReadResult {
       return field === undefined ? unavailable : value(field);
     }
     case 'read': {
-      const result = env.read(operand.from.sourceId, operand.from.path);
+      const from = operand.from;
+      let result: ReadResult;
+      if (from.type === 'source') result = env.read(from.sourceId, from.path);
+      else if (from.type === 'draft') {
+        const flow = typeof env.flow === 'object' ? env.flow : undefined;
+        result = flow && Object.hasOwn(flow.draft, from.key) ? value(flow.draft[from.key] as Json) : unavailable;
+      } else if (from.type === 'result') {
+        const flow = typeof env.flow === 'object' ? env.flow : undefined;
+        const found = flow?.ops[from.operation] === 'succeeded' ? flow.results[from.operation] : undefined;
+        result = found === undefined ? unavailable : value(valueAt(found, from.path));
+      } else {
+        const found = typeof env.flow === 'object' ? env.flow.input : undefined;
+        result = found === undefined ? unavailable : value(found);
+      }
       if (result.status !== 'value') return result;
       const coerced = coerce(result.value, operand.as);
       return coerced === undefined ? unavailable : value(coerced);
@@ -269,6 +297,11 @@ function operandResult(operand: Operand, env: Environment): ReadResult {
       const clock = env.clock;
       if (!clock || !clockTime(clock)) return unavailable;
       return value(operand.part === 'today' ? clockToday(clock)! : clock.now);
+    }
+    case 'step': {
+      const flow = typeof env.flow === 'object' ? env.flow : undefined;
+      if (!flow) return unavailable;
+      return value(operand.part === 'number' ? flow.step + 1 : operand.part === 'count' ? flow.stepCount : flow.stepId);
     }
     case 'date': {
       const from = evaluateOperand(operand.from, env), to = evaluateOperand(operand.to, env);
@@ -373,14 +406,16 @@ function instantOf(v: Json, env: Environment): number | undefined {
 const scalarValue = (v: Json): boolean => v !== null && typeof v !== 'object';
 
 /** Evaluates a condition to yes, no or unknown (Kleene logic: one `no` settles `all`, one `yes` settles `any`). */
-export function evaluatePredicate(predicate: Predicate, env: Environment): Tri {
+export function evaluatePredicate(predicate: Predicate, env: Environment): Tri;
+export function evaluatePredicate(predicate: FormFlowPredicate, env: Environment): Tri;
+export function evaluatePredicate(predicate: Predicate | FormFlowPredicate, env: Environment): Tri {
   env.spend?.();
   const answer = predicateResult(predicate, env);
   const result = env.flow && answer === 'unknown' ? 'no' : answer;
   if (env.observe) notifyEvaluation(env.observe, { kind: 'condition', node: predicate, result, item: env.item, index: env.index, cost: env.observationCost ? { used: env.observationCost.spent, limit: env.observationCost.limit } : undefined });
   return result;
 }
-function predicateResult(predicate: Predicate, env: Environment): Tri {
+function predicateResult(predicate: Predicate | FormFlowPredicate, env: Environment): Tri {
   switch (predicate.type) {
     case 'state': {
       const read = env.read(predicate.sourceId, predicate.path);
@@ -410,6 +445,15 @@ function predicateResult(predicate: Predicate, env: Environment): Tri {
     case 'viewer-person': {
       const read = env.viewerPersonState?.();
       return read?.status === 'value' ? member(predicate.in, read.value) : 'unknown';
+    }
+    case 'touched': {
+      const flow = typeof env.flow === 'object' ? env.flow : undefined;
+      return flow?.touched.has(predicate.key) ? 'yes' : 'no';
+    }
+    case 'operation': {
+      const flow = typeof env.flow === 'object' ? env.flow : undefined;
+      const state = flow?.ops[predicate.id] ?? 'idle';
+      return predicate.is.includes(state) ? 'yes' : 'no';
     }
     case 'all': return all(predicate.of.map(part => evaluatePredicate(part, env)));
     case 'any': return any(predicate.of.map(part => evaluatePredicate(part, env)));
@@ -615,7 +659,7 @@ export function resolveAction<A extends { type: string }>(rule: A | ConditionalA
  * Whether an action asks first (`sh.confirm-when@1`): with no `when` it always asks; a `when` that holds asks, one that does not holds back the
  * question, and one that cannot be answered asks, so a gap never skips a question the author wanted.
  */
-export function asksFirst(when: Predicate | undefined, env: Environment): boolean {
+export function asksFirst(when: Predicate | FormFlowPredicate | undefined, env: Environment): boolean {
   return when === undefined || evaluatePredicate(when, env) !== 'no';
 }
 

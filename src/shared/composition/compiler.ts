@@ -12,7 +12,7 @@ import { baseTextStyles, compositionChildren, compositionDocumentSchema, type Co
   humidifierFaultInlineAlertSchema, isClimateAwayInlineAlert, isClimateMenusControlNode, isClimateToggleControlNode,
   humidifierBooleanControlNodeSchema, humidifierDialControlNodeSchema, isBedSideDialControlNode, isHumidifierBooleanControlNode,
   humidifierChoiceControlNodeSchema, isHumidifierChoiceControlNode,
-  humidifierTimerControlNodeSchema, isHumidifierTimerControlNode,
+  humidifierTimerControlNodeSchema, isHumidifierTimerControlNode, isFlowFormProps,
   isHumidifierDialControlNode, isHumidifierInfoStatusPillNode, humidifierInfoStatusPillNodeSchema, type CompositionActionSlot,
   type CompositionNode, type ComponentEntry, type ComponentRefNode,
   type CompositionRead, type CompositionValue, type LegacyBoundControlNode, type RepeatNode } from './schema';
@@ -65,6 +65,7 @@ import { readStudioCanvas, type DraftCanvasLayout } from './studio-logic/layout'
 import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
 import { SHEET_REVEAL_CAPABILITY, supportsSheetReveal } from './sheet-reveal';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
+import { checkFormFlow, formFlowCapabilities } from './form-flow';
 import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 
@@ -730,6 +731,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     ...(entry.flows ?? []).map((source, offset) => ({ source: { ...source, id: derivedId(entry.id, source.id) } as DocumentSource, path: `/document/componentLibrary/${index}/flows/${offset}` })),
   ]);
   const sources = new Map([...document.dataSources, ...privateSources.map(item => item.source)].map(source => [source.id, source]));
+  const refreshSourceIds = new Set([...sources].filter(([, source]) => source.kind === 'model' && source.model === 'pipeline@1').map(([id]) => id));
   const collected = new CompositionReferences(document, sources, references);
   /** The node a reference stands for where its body's root decides something (a placement rule, a sibling count); the reference itself when the entry is missing. */
   const view = (item: CompositionNode): CompositionNode => item.type === 'component-ref' ? library.get(item.componentId)?.node ?? item : item;
@@ -761,6 +763,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const reads: { read: CompositionRead; path: string }[] = [];
   /** Nodes that name a source as their provider; a Data Flow (`pipeline@1`) must be a rows flow. */
   const providerRefs: { id: string; node: { type: 'row-collection' | 'collection'; template?: string; refreshable?: boolean; projection?: typeof HUMIDIFIER_ACTIVITIES_PROJECTION }; path: string }[] = [];
+  const flowProviderRefs: { id: string; path: string }[] = [];
   let pipelines = 0;
   const expressionRefs: ExpressionFacts['references'] = [];
   const optimisticRefs: ExpressionFacts['optimisticReferences'] = [];
@@ -1624,9 +1627,12 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (roots.filter(item => item.type === 'local-tabs' && item.props.scopeProviderId).length > 1) add('invalid_combination', path);
       const pinnedTabs = roots.filter(item => item.type === 'local-tabs' && item.props.pinned).length;
       if (pinnedTabs > 1 || (pinnedTabs > 0 && roots.some(item => item.type === 'pinned-actions' || item.type === 'form'))) add('invalid_combination', path);
-      for (const kind of ['form', 'pinned-actions']) {
-        if (roots.filter(item => item.type === kind).length > 1) add('invalid_combination', path);
+      const formIndexes = roots.flatMap((item, index) => item.type === 'form' ? [index] : []);
+      if (formIndexes.length > 1) {
+        const flowForms = formIndexes.filter(index => roots[index].type === 'form' && roots[index].props.flow !== undefined);
+        add('invalid_combination', flowForms.length ? `${path}/${formIndexes[1]}` : path);
       }
+      if (roots.filter(item => item.type === 'pinned-actions').length > 1) add('invalid_combination', path);
     }
     items.forEach((item, index) => {
       const p = single ? path : `${path}/${index}`;
@@ -1882,26 +1888,38 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             item.props.bedroomLinks.forEach((link, index) => action(link.action, `${p}/props/bedroomLinks/${index}/action`));
           }
           break;
-        case 'form':
-          if (item.props.fields.some(field => field.control === 'schedule-date-time')) require('schedule-date-fields');
+        case 'form': {
           require('form');
-          if (new Set(item.props.fields.map(field => field.key)).size !== item.props.fields.length)
-            add('duplicate_id', `${p}/props/fields`);
-          if (item.props.presentation) {
-            capabilities.add(FORM_PRESENTATION_CAPABILITY);
-            const presentation = item.props.presentation;
-            if (presentation.initialFocus !== undefined) {
-              const focused = item.props.fields.find(field => field.key === presentation.initialFocus);
-              if (!focused || focused.control !== 'text') add('invalid_combination', `${p}/props/presentation/initialFocus`);
+          if (isFlowFormProps(item.props)) {
+            formFlowCapabilities(item.props.flow).forEach(capability => capabilities.add(capability));
+            checkFormFlow(item.props.flow, `${p}/props/flow`, issues, {
+              sourceIds: new Set(sources.keys()),
+              refreshSourceIds,
+              providerReference: (id, path) => flowProviderRefs.push({ id, path }),
+              expression: facts => absorb(facts), accountingObserver,
+            });
+          } else {
+            const fields = item.props.fields ?? [];
+            if (fields.some(field => field.control === 'schedule-date-time')) require('schedule-date-fields');
+            if (new Set(fields.map(field => field.key)).size !== fields.length)
+              add('duplicate_id', `${p}/props/fields`);
+            if (item.props.presentation) {
+              capabilities.add(FORM_PRESENTATION_CAPABILITY);
+              const presentation = item.props.presentation;
+              if (presentation.initialFocus !== undefined) {
+                const focused = fields.find(field => field.key === presentation.initialFocus);
+                if (!focused || focused.control !== 'text') add('invalid_combination', `${p}/props/presentation/initialFocus`);
+              }
+              if (presentation.submitOnReturn && (presentation.initialFocus === undefined || item.props.selectionOnly))
+                add('invalid_combination', `${p}/props/presentation/submitOnReturn`);
             }
-            if (presentation.submitOnReturn && (presentation.initialFocus === undefined || item.props.selectionOnly))
-              add('invalid_combination', `${p}/props/presentation/submitOnReturn`);
           }
           if (item.success) {
             if (!['back', 'dismiss', 'dismiss-then-push'].includes(item.success.type)) add('invalid_combination', `${p}/success`);
             action(item.success, `${p}/success`);
           }
           break;
+        }
         case 'recipe-part': require('recipe-part'); break;
         case 'pinned-actions':
           require('pinned-actions');
@@ -2332,6 +2350,9 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     });
   }
   surfaceKind = 'page';
+  const collectionProviderIds = new Set(providerRefs.map(ref => ref.id));
+  for (const ref of flowProviderRefs)
+    if (!collectionProviderIds.has(ref.id)) add('invalid_reference', ref.path);
   if (document.pages.length + document.modals.length + (document.levels?.length ?? 0) > 512) add('limit_exceeded', '/document/pages');
   if (document.modals.length) require('sheet');
   if (document.modals.some(modal => modal.presentation.height.type === 'fitted')) require('sheet-fit');

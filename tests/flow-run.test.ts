@@ -210,6 +210,27 @@ describe('FlowRunner', () => {
     const answer = await run(new FlowRunner(undefined), flow({ type: 'none', value: { type: 'literal', value: 7 } }, [], { kind: 'scalar' }));
     expect(answer.output).toBe(7);
   });
+
+  it('runs only read-only form-flow samples and refuses a changing service before Home Assistant', async () => {
+    const safe = fakeHub();
+    const answer = await new FlowRunner(safe.hub).sample({
+      service: ['todo', 'get_items'].join('.'), target: { entity_id: 'todo.demo_chores' }, data: {},
+    });
+    expect(answer.source).toBe('live');
+    expect(safe.calls.find(item => item.type === 'call_service')).toMatchObject({
+      domain: 'todo', service: 'get_items', return_response: true,
+    });
+    safe.hub.stop();
+
+    const changing = fakeHub();
+    const error = await failure(new FlowRunner(changing.hub).sample({
+      service: 'light.turn_on', data: {}, target: { entity_id: 'light.demo_flow' },
+    }));
+    expect(error.status).toBe(422);
+    expect(error.details.code).toBe('can-change-things');
+    expect(changing.calls.filter(item => item.type === 'call_service')).toEqual([]);
+    changing.hub.stop();
+  });
 });
 
 describe('POST /native/api/ha/flow-run', () => {
@@ -228,6 +249,11 @@ describe('POST /native/api/ha/flow-run', () => {
       const signedIn = await post({ Authorization: 'Bearer synthetic-flow-run-token-0000' });
       expect(signedIn.status).toBe(503);
       expect(await signedIn.json()).toEqual({ error: "Home Assistant isn't connected.", code: 'not-connected' });
+      const sample = await fetch(`${base}/api/form-flow/sample`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer synthetic-flow-run-token-0000' },
+        body: JSON.stringify({ service: ['todo', 'get_items'].join('.'), data: {} }),
+      });
+      expect(sample.status).toBe(503);
     } finally { close(); server.close(); await rm(directory, { recursive: true, force: true }); }
   });
 });

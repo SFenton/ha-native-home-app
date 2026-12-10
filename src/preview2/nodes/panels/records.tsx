@@ -4,6 +4,8 @@ import { Glyph, Pressable, useOperand, type NodeOf } from '../shared';
 import { useRender } from '../../render-context';
 import { TodoSections, todoSource } from './todo-sections';
 import { HUMIDIFIER_ACTIVITIES_PROJECTION } from '../../../shared/composition/humidifier-activities';
+import { isFlowFormProps, providerFormPropsOf, type ProviderFormProps } from '../../../shared/composition/schema';
+import FlowFormPreview from '../../form-flow/FlowFormPreview';
 
 /** A skeleton line: the app's static placeholder bar, never an invented value. */
 const Bar = ({ width }: { width: string }) => <i className="sh-skel" style={{ width }} aria-hidden="true"/>;
@@ -61,7 +63,7 @@ export function CollectionNode({ node }: { node: NodeOf<'collection'> }) {
 }
 
 /** The form control a field draws, by kind. */
-function FieldControl({ control, label }: { control: NodeOf<'form'>['props']['fields'][number]['control']; label: string }) {
+function FieldControl({ control, label }: { control: ProviderFormProps['fields'][number]['control']; label: string }) {
   switch (control) {
     case 'toggle': return <span className="sh-switch" role="switch" aria-checked={false} aria-label={label}><span/></span>;
     case 'segmented': case 'weekdays': case 'options': return <span className="sh-segments" aria-hidden="true"><span>&nbsp;</span><span>&nbsp;</span><span>&nbsp;</span></span>;
@@ -72,7 +74,14 @@ function FieldControl({ control, label }: { control: NodeOf<'form'>['props']['fi
 }
 /** `form`: its fields as labelled rows in one module, then the save button; a selection-only form has no save. */
 export function FormNode({ node }: { node: NodeOf<'form'> }) {
-  const { fields, saveLabel, selectionOnly } = node.props;
+  const { run } = useRender();
+  if (isFlowFormProps(node.props)) return <FlowFormPreview flow={node.props.flow} nodeId={node.id}
+    onDone={() => node.success && run(node.success)}/>;
+  const props = providerFormPropsOf(node.props);
+  if (!props) return <form className="sh-form" aria-label={node.title} data-form-flow-placeholder="" onSubmit={event => event.preventDefault()}>
+    <div className="sh-section-module-list" aria-hidden="true"><div className="sh-section-body"><SkeletonRow/><SkeletonRow/></div></div>
+  </form>;
+  const { fields, saveLabel, selectionOnly } = props;
   return <form className="sh-form" aria-label={node.title} onSubmit={event => event.preventDefault()}>
     <div className="sh-section-module-list"><div className="sh-section-body">{fields.map(field => <div key={field.key} className="sh-row sh-form-row">
       <span className="sh-row-primary">{field.label}</span><FieldControl control={field.control} label={field.label}/></div>)}</div></div>

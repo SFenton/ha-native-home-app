@@ -21,6 +21,7 @@ import { RecordsFromRow } from '../data/RecordsFrom';
 import { FormPresentationRow } from '../FormPresentationRow';
 import { isOverviewPowerPair } from '../../shared/composition/overview-tile-edit';
 import type { CompositionNode, RepeatNode, RepeatPaging } from '../../shared/composition/schema';
+import { FormFlowFallbackRow, FormFlowRow } from '../flow-form/FormFlowRow';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
 const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'], 'light-group-tile': ['light', 'switch', 'input_boolean'] };
@@ -131,6 +132,8 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
     } : {}),
     ...(node?.type === 'form' ? {
       'props.presentation': ({ path: at, label }) => <FormPresentationRow nodePath={path} fieldPath={at} label={label}/>,
+      'props.flow': ({ path: at, label }) => <FormFlowRow nodePath={path} fieldPath={at} label="Form Flow"/>,
+      'props.fallback': ({ path: at, label }) => <FormFlowFallbackRow nodePath={path} fieldPath={at} label={label}/>,
     } : {}),
     ...(stack ? {
       'props.actionScope': ({ label }: { label: string }) => !stack.action ? null : <SelectField

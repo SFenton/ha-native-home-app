@@ -13,6 +13,7 @@ import { deliverCall } from './live-calls';
 import type { LiveHouse } from './live-house';
 import { RenderCtx, type RenderContext, type StatePreview } from './render-context';
 import type { ItemScope, UseRecords } from './flow-records';
+import type { FormFlowSampleVariant } from '../workspace2/flow-form/sampleVariants';
 import { Screen } from './Screen';
 import { SelectionLayer } from './SelectionLayer';
 import { createSelectionStore } from './selection-store';
@@ -78,6 +79,8 @@ export interface Preview2Props {
   appearance?: 'light' | 'dark';
   /** Overrides the shared workspace ink. Without a provider, the shipped primary default is used (`tile-ink-gate.ts`). */
   ink?: PreviewInk;
+  /** Canned form-flow answers supplied by an explicit fixture or host, never selected by node id. */
+  formFlowSamples?: Readonly<Record<string, readonly FormFlowSampleVariant[]>>;
   /** Runs the flow of a source and gives its records, for `repeat` (`sh.repeat@1`). Absent: a repeat draws its placeholder. A hook, so it must not change between renders. */
   records?: UseRecords;
   /** An alert to draw over the screen as a preview (Edit): the words of the Ask First page while a field has focus. */
@@ -160,11 +163,11 @@ export default function Preview2(props: Preview2Props) {
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
-    mode, env, house: resolvedHouse, overlay, run, navigate, store, previous, kept, stateStyles, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
+    mode, env, house: resolvedHouse, overlay, run, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
     live: live ? { store: live, dataSources } : undefined,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),
-  }), [mode, env, resolvedHouse, overlay, run, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.appearance, props.textScale, props.records, live, dataSources, document.dataSources]);
+  }), [mode, env, resolvedHouse, overlay, run, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
 
   // Selection lives in the store; a local tab that holds the selection or the reveal target must show it.
   const tabs = useMemo(() => {

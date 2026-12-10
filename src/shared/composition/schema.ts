@@ -38,6 +38,7 @@ import { HUMIDIFIER_ACTIVITIES_PROJECTION } from './humidifier-activities';
 import {
   HUMIDIFIER_INFO_PROJECTION, humidifierInfoBindingSchema, humidifierInfoProblems, humidifierInfoPropsSchema,
 } from './humidifier-info';
+import { formFlowSchema, type FormFlow } from './form-flow';
 
 export { badgeSchema };
 
@@ -757,21 +758,141 @@ const collection = object({
     bedroomLinks: z.array(object({ side: z.enum(['left', 'right']), label: title, action: navigationAction })).min(1).max(2).optional() }),
   selection: navigationAction.optional(),
 });
+export const providerFormProps = object({ providerId: id, saveLabel: label, selectionOnly: z.boolean(),
+  fields: z.array(object({ key: id, label, control: z.enum([
+    'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'scan-camera', 'schedule-date-time',
+  ]) })).min(1).max(32),
+  /** Native-owned presentation of provider-authored form copy (`sh.form-presentation@1`); an omitted object preserves the existing renderer. */
+  presentation: object({
+    initialFocus: id.optional(),
+    sectionHeader: title.optional(),
+    sectionFooter: textUtf8(500).optional(),
+    subtitle: title.optional(),
+    submitOnReturn: z.literal(true).optional(),
+  }).refine(value => Object.keys(value).length > 0, 'Add at least one presentation setting').optional(),
+});
+/** A single strict shape that keeps the two authored form variants' diagnostic pointers stable. */
+export type ProviderFormProps = z.infer<typeof providerFormProps>;
+export type FlowFormProps = { flow: FormFlow; fallback?: ProviderFormProps };
+// Symbol-only sentinels make the exclusive props JSON-compatible without admitting the opposite variant's values.
+declare const incompatibleFormProp: unique symbol;
+type IncompatibleFormProp = { readonly [incompatibleFormProp]: true };
+type ExclusiveFlowFormProps = FlowFormProps & {
+  providerId?: IncompatibleFormProp; saveLabel?: IncompatibleFormProp; selectionOnly?: IncompatibleFormProp;
+  fields?: IncompatibleFormProp; presentation?: IncompatibleFormProp;
+};
+export type FormProps =
+  | (ProviderFormProps & { flow?: IncompatibleFormProp; fallback?: IncompatibleFormProp })
+  | ExclusiveFlowFormProps;
+export function isFlowFormProps(props: FormProps): props is ExclusiveFlowFormProps {
+  return props.flow !== undefined;
+}
+export function providerFormPropsOf(props: FormProps): ProviderFormProps | undefined {
+  return isFlowFormProps(props) ? props.fallback : props;
+}
+/** Provider keys a form without a `flow` must author; the outer form props leave them optional so a flow form can omit them. */
+const providerFormRequired = new Set(Object.entries(providerFormProps.shape)
+  .filter(([, field]) => !field.safeParse(undefined).success).map(([name]) => name));
+/** The form props of `node` with whether they carry a `flow`, or undefined for any node but a form. */
+function formShape(node: unknown): { flow: boolean } | undefined {
+  if (!isPlainRecord(node)) return undefined;
+  const { type, props } = node as { type?: unknown; props?: unknown };
+  return type === 'form' ? { flow: isPlainRecord(props) && (props as { flow?: unknown }).flow !== undefined } : undefined;
+}
+/** Whether the editor marks `name` required on the props of `node`: a provider key of a form that has no `flow`. */
+export function providerFormPropRequired(node: unknown, name: string): boolean {
+  return providerFormRequired.has(name) && formShape(node)?.flow === false;
+}
+const flowFormOwnKeys = new Set(['flow', 'fallback']);
+/** Whether the editor leaves `name` off the props of `node`: a form is a provider form or a flow form, never both, so neither offers the other's keys. */
+export function formPropExcluded(node: unknown, name: string): boolean {
+  const form = formShape(node);
+  return form !== undefined && form.flow !== flowFormOwnKeys.has(name);
+}
+/** Outer keys whose present values the outer shape validates with the same schema as `providerFormProps`. */
+const OUTER_CHECKED = new Set(['providerId', 'saveLabel', 'selectionOnly', 'presentation']);
+/** Outer keys `providerFormProps` does not have, so the outer shape never reports them as unknown. */
+const OUTER_ONLY = new Set(['flow', 'fallback']);
+/**
+ * The outer form props' `fallback`: any value, so a provider-only form refuses it as an unknown key alone. The editor draws it as
+ * `providerFormProps` (`composition-editor.ts`), and the refinement below checks it against that schema beside a `flow`.
+ */
+export const formFallbackField = z.unknown();
+/**
+ * The outer form props' `fields`: any value, so the provider refinement below reports a malformed list exactly as before flows
+ * existed. The editor draws it as `providerFormProps.shape.fields` (`composition-editor.ts`).
+ */
+export const formFieldsField = z.unknown();
+function isPlainRecord(value: unknown): value is object {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+/** Reports one `providerFormProps` issue in the composition vocabulary, at its own path below the form props `root`. */
+function replayProviderIssue(context: z.core.$RefinementCtx, issue: z.core.$ZodIssue, root: unknown): void {
+  if (issue.code === 'custom') {
+    context.addIssue({ code: 'custom', path: issue.path, message: issue.message, params: issue.params });
+  } else if (issue.code === 'unrecognized_keys') {
+    issue.keys.forEach(key => context.addIssue({
+      code: 'custom', path: [...issue.path, key], message: 'unknown_field', params: { shCode: 'unknown_field' },
+    }));
+  } else {
+    let value = root;
+    for (const part of issue.path) value = value !== null && typeof value === 'object' ? Reflect.get(value, part) : undefined;
+    const code = value === undefined ? 'missing_required'
+      : issue.code === 'too_big' || issue.code === 'too_small' ? 'limit_exceeded'
+        : issue.code === 'invalid_union' || issue.code === 'invalid_value' ? 'unknown_variant' : 'invalid_value';
+    context.addIssue({ code: 'custom', path: issue.path, message: code, params: { shCode: code } });
+  }
+}
+const formProps = object({
+  providerId: id.optional(), saveLabel: label.optional(), selectionOnly: z.boolean().optional(),
+  fields: formFieldsField.optional(),
+  presentation: providerFormProps.shape.presentation.optional(),
+  // `fallback` is checked only beside a `flow` (below); without one it stays an unknown key, exactly as before flows existed.
+  flow: formFlowSchema.optional(), fallback: formFallbackField.optional(),
+}).superRefine((props, context) => {
+  // A flow's fallback reports at its own pointers whatever else failed, as an outer `providerFormProps` field would.
+  const parsed = providerFormProps.safeParse(props.fallback);
+  if (!parsed.success) parsed.error.issues.forEach(issue =>
+    replayProviderIssue(context, { ...issue, path: ['fallback', ...issue.path] }, props));
+}, { when: payload => isPlainRecord(payload.value) && Reflect.get(payload.value, 'flow') !== undefined
+  && Reflect.get(payload.value, 'fallback') !== undefined,
+}).superRefine((props, context) => {
+  const providerFields = props.providerId !== undefined || props.saveLabel !== undefined || props.selectionOnly !== undefined || props.fields !== undefined;
+  if (providerFields)
+    context.addIssue({ code: 'custom', path: ['flow'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+  if (props.presentation !== undefined)
+    context.addIssue({ code: 'custom', path: ['presentation'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+}, {
+  // A flow document refines only a well-formed outer shape, fallback included.
+  when: payload => isPlainRecord(payload.value) && Reflect.get(payload.value, 'flow') !== undefined && payload.issues.length === 0,
+}).superRefine((props, context) => {
+  const parsed = providerFormProps.safeParse(props);
+  if (parsed.success) return;
+  parsed.error.issues.forEach(issue => {
+    // The outer shape already reported its own failures for these present keys and for keys it does not know, exactly as
+    // here; `fallback` (and `flow`) are outer keys a provider-only form must still refuse as unknown.
+    const top = issue.path[0];
+    if (issue.code === 'unrecognized_keys' && issue.path.length === 0) {
+      issue.keys.filter(key => OUTER_ONLY.has(key)).forEach(key => context.addIssue({
+        code: 'custom', path: [key], message: 'unknown_field', params: { shCode: 'unknown_field' },
+      }));
+      return;
+    }
+    if (typeof top === 'string' && OUTER_CHECKED.has(top) && Reflect.get(props, top) !== undefined) return;
+    const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number'
+      && Array.isArray(props.fields) ? props.fields[issue.path[1]] : undefined;
+    const control = field !== null && typeof field === 'object' ? Reflect.get(field, 'control') : undefined;
+    if (issue.path.at(-1) === 'control' && (control === 'barcode-scanner' || control === 'photo-capture')) {
+      context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+    } else replayProviderIssue(context, issue, props);
+  });
+}, {
+  // A document without `flow` must report every provider-form diagnostic it did before flows existed, even when an outer
+  // key also failed.
+  when: payload => isPlainRecord(payload.value) && Reflect.get(payload.value, 'flow') === undefined,
+}) as z.ZodType<FormProps>;
 const recordForm = object({
-  ...node, type: z.literal('form'),
-  props: object({ providerId: id, saveLabel: label, selectionOnly: z.boolean(),
-    fields: z.array(object({ key: id, label, control: z.enum([
-      'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'scan-camera', 'schedule-date-time',
-    ]) })).min(1).max(32),
-    /** Native-owned presentation of provider-authored form copy (`sh.form-presentation@1`); an omitted object preserves the existing renderer. */
-    presentation: object({
-      initialFocus: id.optional(),
-      sectionHeader: title.optional(),
-      sectionFooter: textUtf8(500).optional(),
-      subtitle: title.optional(),
-      submitOnReturn: z.literal(true).optional(),
-    }).refine(value => Object.keys(value).length > 0, 'Add at least one presentation setting').optional(),
-  }),
+  ...node, type: z.literal('form'), props: formProps,
   success: compositionActionSchema.optional(),
 });
 const recipePart = object({
@@ -1660,11 +1781,31 @@ export const compositionDocumentSchema = object({
     })).length(3),
   }).optional(),
 });
+const compositionPublicationDocumentSchema = compositionDocumentSchema.superRefine((document, context) => {
+  const inspectNode = (node: CompositionNode, path: (string | number)[]): void => {
+    if (node.type === 'form' && node.props.flow !== undefined && node.props.fallback !== undefined) context.addIssue({
+      code: 'custom', path: [...path, 'props', 'fallback'], message: 'unknown_field', params: { shCode: 'unknown_field' },
+    });
+    if (node.type === 'local-tabs') {
+      node.tabs.forEach((tab, tabIndex) => tab.children.forEach((child, index) => inspectNode(child, [...path, 'tabs', tabIndex, 'children', index])));
+      node.blocks?.forEach((block, blockIndex) => block.children.forEach((child, index) => inspectNode(child, [...path, 'blocks', blockIndex, 'children', index])));
+    } else if ('children' in node && node.children) node.children.forEach((child, index) =>
+      inspectNode(child, [...path, 'children', index]));
+  };
+  document.pages.forEach((page, index) => page.components.forEach((node, offset) =>
+    inspectNode(node, ['pages', index, 'components', offset])));
+  document.modals.forEach((modal, index) => modal.components.forEach((node, offset) =>
+    inspectNode(node, ['modals', index, 'components', offset])));
+  document.levels?.forEach((level, index) => level.components.forEach((node, offset) =>
+    inspectNode(node, ['levels', index, 'components', offset])));
+  document.componentLibrary?.forEach((entry, index) => inspectNode(entry.node, ['componentLibrary', index, 'node']));
+});
 export const compositionPublicationSchema = object({
   envelopeVersion: z.literal('2.0'), publisherId: id, revision: integer(1, Number.MAX_SAFE_INTEGER),
   updatedAt: text(40), publishedAt: text(40), capabilities: z.array(text(160)).max(1000),
-  assetManifestSha256: hash, document: compositionDocumentSchema,
+  assetManifestSha256: hash, document: compositionPublicationDocumentSchema,
 });
+export const compositionDraftPublicationSchema = compositionPublicationSchema.omit({ document: true }).extend({ document: compositionDocumentSchema });
 export type CompositionDocument = z.infer<typeof compositionDocumentSchema>;
 export type CompositionPublication = z.infer<typeof compositionPublicationSchema>;
 export { type Operand, type Predicate, type CallService } from './expression';

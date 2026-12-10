@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
 import { FORM_PRESENTATION_CAPABILITY } from '../shared/composition/form-presentation';
-import type { CompositionNode } from '../shared/composition/schema';
+import { isFlowFormProps, type CompositionNode } from '../shared/composition/schema';
 import { SelectField } from '../ui';
 import { Disclosure } from './Disclosure';
 import { newerAppCaption } from './navigation/chromeRules';
@@ -18,7 +18,7 @@ export function FormPresentationRow({ nodePath, fieldPath, label }: { nodePath: 
   const { document, onChange } = context;
   const [adding, setAdding] = useState(false);
   const form = valueAt(document, nodePath) as FormNode | undefined;
-  if (!form || form.type !== 'form') return null;
+  if (!form || form.type !== 'form' || isFlowFormProps(form.props)) return null;
   const authored = form.props.presentation;
   if (!authored && !adding) {
     return <button type="button" className="w2-add-row" data-field-path={fieldPath.join('/')} aria-label={`Add ${label}`}

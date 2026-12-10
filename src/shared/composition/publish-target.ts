@@ -5,6 +5,7 @@
 import type { CompositionDocument } from './schema';
 import { compileCompositionDocument, supportedCompositionCapabilities } from './compiler';
 import { lowerSheetLevels } from './global-chrome';
+import { lowerFormFlows } from './form-flow';
 import { publishedDocument } from './logic-library';
 import { unloweredWords } from './lints';
 import { pendingCompositionCapabilities } from './pending';
@@ -27,8 +28,9 @@ export interface ServedDocument<T> {
  * Only this copy is lowered: the saved draft keeps its levels.
  */
 export function servedDocument<T>(document: T, target: readonly string[] = shippedCompositionCapabilities): ServedDocument<T> {
-  const lowered = lowerSheetLevels(publishedDocument(document) as CompositionDocument, target);
-  return { document: lowered.document as T, unlowered: lowered.unlowered };
+  const sheets = lowerSheetLevels(publishedDocument(document) as CompositionDocument, target);
+  const flows = lowerFormFlows(sheets.document, target);
+  return { document: flows.document as T, unlowered: [...sheets.unlowered, ...flows.unlowered] };
 }
 
 /** The capability manifest of a served document: what its own text needs, as a draft's is worked out. */

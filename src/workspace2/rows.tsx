@@ -1,6 +1,6 @@
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import type { CompositionDocument } from '../shared/composition/schema';
+import { formPropExcluded, providerFormPropRequired, type CompositionDocument } from '../shared/composition/schema';
 import { Disclosure } from './Disclosure';
 import { useRows } from './rowsContext';
 import type { Json } from '../shared/types';
@@ -60,7 +60,7 @@ export function ChooseRow({ choose, rel, below, children }: { choose: ChooseRows
 /** One field to show: where it is, what governs it and how it sits among its neighbours. */
 interface Entry { path: EditorPath; rel: EditorPath; schema: SchemaField; required: boolean; present: boolean; value: Json }
 
-const opaque = new Set(['action', 'onAction', 'offAction', 'quickLinksAction', 'profileAction', 'visibleWhen', 'selectedWhen', 'isOn', 'enabledWhen']);
+const opaque = new Set(['action', 'onAction', 'offAction', 'quickLinksAction', 'profileAction', 'visibleWhen', 'selectedWhen', 'isOn', 'enabledWhen', 'flow']);
 /** A free color: a `solid-rgb` fill, alone or beside the standard one. It is one control, never rows for its channels. */
 export const isColorField = (schema: SchemaField) => fieldVariants(schema).some(variant => variantName(variant) === 'solid-rgb');
 const isEmptyObject = (schema: SchemaField) => schema.type === 'object' && !Object.keys(schema.properties ?? {}).length && typeof schema.additionalProperties !== 'object';
@@ -82,6 +82,7 @@ function editableSingleChoice(path: EditorPath, name: string, resolved: SchemaFi
 }
 function entryRequired(document: CompositionDocument, path: EditorPath, name: string, required: boolean): boolean {
   if (required) return true;
+  if (path.at(-1) === 'props' && providerFormPropRequired(valueAt(document, path.slice(0, -1)), name)) return true;
   if (path.at(-1) === 'props' && (name === 'family' || name === 'actionOrder')) {
     const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
     if (node?.type === 'action-tile' && node.binding.projection === 'power-tile@1') return true;
@@ -137,9 +138,12 @@ export function gatherEntries(document: CompositionDocument, path: EditorPath, s
     if (isEmptyObject(resolved)) continue;
     const childPath = [...path, name], childRel = [...rel, name];
     if (skip?.(childPath)) continue;
+    if (path.at(-1) === 'props' && formPropExcluded(valueAt(document, path.slice(0, -1)), name) && name !== 'flow') continue;
     const present = Object.hasOwn(value, name), childValue = value[name];
     const formPresentation = name === 'presentation' && resolved.properties?.submitOnReturn !== undefined;
-    const plain = present && !formPresentation && fieldVariants(child).length === 1 && resolved.type === 'object' && Object.keys(resolved.properties ?? {}).length > 0 && !opaque.has(name) && !isColorField(child) && !resolved.xValue
+    const formFallback = name === 'fallback' && path.at(-1) === 'props'
+      && (valueAt(document, path.slice(0, -1)) as { type?: string; props?: { flow?: unknown } } | undefined)?.props?.flow !== undefined;
+    const plain = present && !formPresentation && !formFallback && fieldVariants(child).length === 1 && resolved.type === 'object' && Object.keys(resolved.properties ?? {}).length > 0 && !opaque.has(name) && !isColorField(child) && !resolved.xValue
       && childValue !== null && typeof childValue === 'object' && !Array.isArray(childValue);
     if (plain) { gatherEntries(document, childPath, skip, childRel, out); continue; }
     out.push({ path: childPath, rel: childRel, schema: child, required: entryRequired(document, path, name, Boolean(schema.required?.includes(name))), present, value: childValue ?? null });
@@ -228,7 +232,7 @@ export function ObjectRows({ path, owner, skip, overrides = {}, extra, groups = 
   const entries = gatherEntries(document, path, skip).map((entry, at) => {
     const mapped = labelFor(owner, entry.rel);
     return { entry, mapped, at, group: (mapped ? mapped.group ?? 'what' : 'advanced') as FieldGroup, label: mapped?.label ?? mechanicalLabel(String(entry.rel.at(-1))) };
-  }).filter(item => !item.mapped?.hidden);
+  }).filter(item => !item.mapped?.hidden || overrides[mapPath(item.entry.rel)] !== undefined);
   // A row the person just set from "None" opens, so the empty value and the form it becomes are one gesture.
   const [justAdded, setJustAdded] = useState<string>();
   const drawn = (item: typeof entries[number]) => overrides[mapPath(item.entry.rel)]?.({ path: item.entry.path, value: item.entry.value, label: item.label });

@@ -13,6 +13,7 @@ import { attachSchemaAccounting, beginSchemaAccounting, reportAccounting } from 
  */
 const object = z.strictObject;
 const id = identifierSchema;
+export const formFlowDraftKeySchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/, 'Use 1-40 letters, numbers or underscores, starting with a letter');
 const text = (maximum: number, blank = false) => z.string().max(maximum).refine(value => blank || Boolean(value.trim()));
 
 export const MAX_EXPRESSION_DEPTH = 8;
@@ -75,15 +76,14 @@ export const mathArity: Record<typeof mathOperations[number], [number, number]> 
  * viewer filter. With `viewer`, the entry is considered only while the signed-in person is one of the listed `person.*` entities, so one list can give
  * each person a different count.
  */
-export type CountEntry = { test: Predicate; viewer?: { personEntityIds: string[] } };
+export type CountEntry<TPredicate = Predicate> = { test: TPredicate; viewer?: { personEntityIds: string[] } };
 
-export type Operand =
+type OperandLeaf =
   | { type: 'literal'; value: Json }
   | { type: 'read'; from: { type: 'source'; sourceId: string; path: string[] }; as: 'string' | 'number' | 'boolean' | 'entity-id'; missing: 'unavailable' }
   /** The value a control is sending. Inside a dial control's one call, `stopper` names which stopper's value (`sh.dial-control@1`). */
   | { type: 'control'; stopper?: string }
   | { type: 'viewer'; field: 'userId' | 'isAdmin' | 'personEntityId' }
-  | { type: 'format'; pattern: string; args: Record<string, Operand>; formats?: Record<string, FormatSpec> }
   // Reads of an entity that the plain `read` cannot give. Never inside a flow.
   /** The state text of an `ha-entity` source exactly as Home Assistant reports it, `unknown` and `unavailable` included (`sh.raw-state@1`). */
   | { type: 'raw-state'; sourceId: string }
@@ -91,6 +91,14 @@ export type Operand =
   | { type: 'last-changed'; sourceId: string }
   /** How many items the list attribute of an `ha-entity` source holds (`sh.list-read@1`): a number. */
   | { type: 'list-count'; from: { type: 'source'; sourceId: string; path: string[] } }
+  // Flow variants, gated by `sh.pipeline-operands@1`; `item` and `param` stand only inside a flow (the compiler's rule).
+  | { type: 'item'; path: string[] }
+  | { type: 'param'; name: string }
+  | { type: 'clock'; part: typeof clockParts[number] }
+  /** The 0-based position of the item a step or a repeat is looking at (`sh.repeat@1`). */
+  | { type: 'index' };
+export type Operand = OperandLeaf
+  | { type: 'format'; pattern: string; args: Record<string, Operand>; formats?: Record<string, FormatSpec> }
   /** Whether the list attribute of an `ha-entity` source holds an item equal to `value` (`sh.list-read@1`): yes or no. */
   | { type: 'list-includes'; from: { type: 'source'; sourceId: string; path: string[] }; value: Operand }
   /**
@@ -103,21 +111,16 @@ export type Operand =
   | { type: 'math'; op: typeof mathOperations[number]; args: Operand[] }
   | { type: 'object'; fields: Record<string, Operand> }
   | { type: 'list'; items: Operand[] }
-  // Flow variants, gated by `sh.pipeline-operands@1`; `item` and `param` stand only inside a flow (the compiler's rule).
-  | { type: 'item'; path: string[] }
-  | { type: 'param'; name: string }
-  | { type: 'clock'; part: typeof clockParts[number] }
   | { type: 'date'; op: typeof dateOperations[number]; from: Operand; to: Operand }
-  /** The 0-based position of the item a step or a repeat is looking at (`sh.repeat@1`). */
-  | { type: 'index' }
   // The rule value, gated by `sh.rules@1`: the first case whose condition holds, else `otherwise`.
   | { type: 'choose'; cases: { when: Predicate; then: Operand }[]; otherwise: Operand };
 export type ObjectOperand = Extract<Operand, { type: 'object' }>;
-export type Predicate =
+type PredicateLeaf =
   | { type: 'state'; sourceId: string; path: string[]; in: string[] }
-  | { type: 'numeric'; sourceId: string; path: string[]; above?: Operand; below?: Operand }
   | { type: 'viewer'; isAdmin?: boolean; userIds?: string[] }
-  | { type: 'viewer-person'; in: string[] }
+  | { type: 'viewer-person'; in: string[] };
+export type Predicate = PredicateLeaf
+  | { type: 'numeric'; sourceId: string; path: string[]; above?: Operand; below?: Operand }
   | { type: 'all' | 'any'; of: Predicate[] }
   | { type: 'not'; of: Predicate }
   // Leaves over operands, gated by `sh.conditions@1` outside a flow.
@@ -126,21 +129,50 @@ export type Predicate =
   | { type: 'exists'; value: Operand };
 /** A condition: the one name for a predicate, wherever it stands (`visibleWhen`, a flow's `where`, a rule's `when`). */
 export type Condition = Predicate;
+type FormFlowOperandLeaf = Exclude<OperandLeaf, { type: 'read' }> | {
+  type: 'read'; from: { type: 'source'; sourceId: string; path: string[] } | { type: 'draft'; key: string }
+    | { type: 'result'; operation: string; path: string[] } | { type: 'input' };
+  as: 'string' | 'number' | 'boolean' | 'entity-id'; missing: 'unavailable';
+} | { type: 'step'; part: 'number' | 'count' | 'id' };
+export type FormFlowOperand = FormFlowOperandLeaf
+  | { type: 'format'; pattern: string; args: Record<string, FormFlowOperand>; formats?: Record<string, FormatSpec> }
+  | { type: 'list-includes'; from: { type: 'source'; sourceId: string; path: string[] }; value: FormFlowOperand }
+  | { type: 'count'; of: CountEntry<FormFlowPredicate>[] }
+  | { type: 'map'; of: FormFlowOperand; cases: { equals: string | number | boolean; then: FormFlowOperand }[]; otherwise: FormFlowOperand }
+  | { type: 'math'; op: typeof mathOperations[number]; args: FormFlowOperand[] }
+  | { type: 'object'; fields: Record<string, FormFlowOperand> }
+  | { type: 'list'; items: FormFlowOperand[] }
+  | { type: 'date'; op: typeof dateOperations[number]; from: FormFlowOperand; to: FormFlowOperand }
+  | { type: 'choose'; cases: { when: FormFlowPredicate; then: FormFlowOperand }[]; otherwise: FormFlowOperand };
+export type FormFlowPredicate = PredicateLeaf
+  | { type: 'numeric'; sourceId: string; path: string[]; above?: FormFlowOperand; below?: FormFlowOperand }
+  | { type: 'all' | 'any'; of: FormFlowPredicate[] }
+  | { type: 'not'; of: FormFlowPredicate }
+  | { type: 'compare'; op: typeof compareOperations[number]; left: FormFlowOperand; right: FormFlowOperand }
+  | { type: 'in'; value: FormFlowOperand; in: FormFlowOperand[] }
+  | { type: 'exists'; value: FormFlowOperand }
+  | { type: 'touched'; key: string }
+  | { type: 'operation'; id: string; is: ('idle' | 'running' | 'succeeded' | 'failed' | 'skipped')[] };
 export type WhenUnknown = typeof whenUnknownPolicies[number];
 
 // MARK: Structure
 
 const sourcePath = z.array(z.string().max(160)).min(1).max(8);
-export const operandBase: z.ZodType<Operand> = z.lazy(() => z.discriminatedUnion('type', [
+export const formFlowOperandBase: z.ZodType<FormFlowOperand> = z.lazy(() => z.discriminatedUnion('type', [
   object({ type: z.literal('literal'), value: z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.json()), z.record(z.string(), z.json())]) }),
   object({
-    type: z.literal('read'), from: object({ type: z.literal('source'), sourceId: id, path: sourcePath }),
+    type: z.literal('read'), from: z.discriminatedUnion('type', [
+      object({ type: z.literal('source'), sourceId: id, path: sourcePath }),
+      object({ type: z.literal('draft'), key: id }),
+      object({ type: z.literal('result'), operation: id, path: sourcePath }),
+      object({ type: z.literal('input') }),
+    ]),
     as: z.enum(['string', 'number', 'boolean', 'entity-id']), missing: z.literal('unavailable'),
   }),
   object({ type: z.literal('control'), stopper: id.optional() }),
   object({ type: z.literal('viewer'), field: z.enum(['userId', 'isAdmin', 'personEntityId']) }),
   object({
-    type: z.literal('format'), pattern: z.string().max(2000), args: z.record(z.string(), operandBase),
+    type: z.literal('format'), pattern: z.string().max(2000), args: z.record(z.string(), formFlowOperandBase),
     formats: z.record(z.string(), z.union([
       object({ number: object({ maximumFractionDigits: z.number().int().min(0).max(6), minimumFractionDigits: z.number().int().min(0).max(6).optional() }) }),
       object({ date: object({ style: z.enum(dateStyles) }) }),
@@ -151,43 +183,49 @@ export const operandBase: z.ZodType<Operand> = z.lazy(() => z.discriminatedUnion
   object({ type: z.literal('raw-state'), sourceId: id }),
   object({ type: z.literal('last-changed'), sourceId: id }),
   object({ type: z.literal('list-count'), from: object({ type: z.literal('source'), sourceId: id, path: sourcePath }) }),
-  object({ type: z.literal('list-includes'), from: object({ type: z.literal('source'), sourceId: id, path: sourcePath }), value: operandBase }),
+  object({ type: z.literal('list-includes'), from: object({ type: z.literal('source'), sourceId: id, path: sourcePath }), value: formFlowOperandBase }),
   object({
     type: z.literal('count'),
     of: z.array(object({
-      test: predicateBase,
+      test: formFlowPredicateBase,
       viewer: object({ personEntityIds: z.array(z.string().min(1).max(255)).min(1).max(MAX_COUNT_ENTRIES) }).optional(),
     })).min(1).max(MAX_COUNT_ENTRIES),
   }),
   object({
-    type: z.literal('map'), of: operandBase,
-    cases: z.array(object({ equals: z.union([z.string(), z.number(), z.boolean()]), then: operandBase })).max(32),
-    otherwise: operandBase,
+    type: z.literal('map'), of: formFlowOperandBase,
+    cases: z.array(object({ equals: z.union([z.string(), z.number(), z.boolean()]), then: formFlowOperandBase })).max(32),
+    otherwise: formFlowOperandBase,
   }),
-  object({ type: z.literal('math'), op: z.enum(mathOperations), args: z.array(operandBase).max(8) }),
-  object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) }),
-  object({ type: z.literal('list'), items: z.array(operandBase).max(64) }),
+  object({ type: z.literal('math'), op: z.enum(mathOperations), args: z.array(formFlowOperandBase).max(8) }),
+  object({ type: z.literal('object'), fields: z.record(z.string(), formFlowOperandBase) }),
+  object({ type: z.literal('list'), items: z.array(formFlowOperandBase).max(64) }),
   object({ type: z.literal('item'), path: z.array(z.string().max(64)).min(0).max(8) }),
   object({ type: z.literal('param'), name: parameterName }),
   object({ type: z.literal('clock'), part: z.enum(clockParts) }),
-  object({ type: z.literal('date'), op: z.enum(dateOperations), from: operandBase, to: operandBase }),
+  object({ type: z.literal('date'), op: z.enum(dateOperations), from: formFlowOperandBase, to: formFlowOperandBase }),
   object({ type: z.literal('index') }),
+  object({ type: z.literal('step'), part: z.enum(['number', 'count', 'id']) }),
   object({
-    type: z.literal('choose'), cases: z.array(object({ when: predicateBase, then: operandBase })).min(1).max(MAX_RULE_CASES), otherwise: operandBase,
+    type: z.literal('choose'), cases: z.array(object({ when: formFlowPredicateBase, then: formFlowOperandBase })).min(1).max(MAX_RULE_CASES), otherwise: formFlowOperandBase,
   }),
 ]));
-const objectOperand = object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) });
-export const predicateBase: z.ZodType<Predicate> = z.lazy(() => z.discriminatedUnion('type', [
+export const formFlowPredicateBase: z.ZodType<FormFlowPredicate> = z.lazy(() => z.discriminatedUnion('type', [
   object({ type: z.literal('state'), sourceId: id, path: sourcePath, in: z.array(text(160)).min(1).max(32) }),
-  object({ type: z.literal('numeric'), sourceId: id, path: sourcePath, above: operandBase.optional(), below: operandBase.optional() }),
+  object({ type: z.literal('numeric'), sourceId: id, path: sourcePath, above: formFlowOperandBase.optional(), below: formFlowOperandBase.optional() }),
   object({ type: z.literal('viewer'), isAdmin: z.boolean().optional(), userIds: z.array(text(160)).min(1).max(32).optional() }),
   object({ type: z.literal('viewer-person'), in: z.array(text(160)).min(1).max(32) }),
-  object({ type: z.enum(['all', 'any']), of: z.array(predicateBase).min(1).max(16) }),
-  object({ type: z.literal('not'), of: predicateBase }),
-  object({ type: z.literal('compare'), op: z.enum(compareOperations), left: operandBase, right: operandBase }),
-  object({ type: z.literal('in'), value: operandBase, in: z.array(operandBase).min(1).max(16) }),
-  object({ type: z.literal('exists'), value: operandBase }),
+  object({ type: z.enum(['all', 'any']), of: z.array(formFlowPredicateBase).min(1).max(16) }),
+  object({ type: z.literal('not'), of: formFlowPredicateBase }),
+  object({ type: z.literal('compare'), op: z.enum(compareOperations), left: formFlowOperandBase, right: formFlowOperandBase }),
+  object({ type: z.literal('in'), value: formFlowOperandBase, in: z.array(formFlowOperandBase).min(1).max(16) }),
+  object({ type: z.literal('exists'), value: formFlowOperandBase }),
+  object({ type: z.literal('touched'), key: id }),
+  object({ type: z.literal('operation'), id, is: z.array(z.enum(['idle', 'running', 'succeeded', 'failed', 'skipped'])).min(1).max(5) }),
 ]));
+// The shared shape intentionally accepts flow-only tags so the semantic checker can report invalid_combination at the native parser's pointer.
+export const operandBase = formFlowOperandBase as z.ZodType<Operand>;
+export const predicateBase = formFlowPredicateBase as z.ZodType<Predicate>;
+const objectOperand = object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) });
 const confirmationSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('policy') }),
   object({
@@ -254,6 +292,15 @@ export type BudgetAccountingEvent =
     readonly direction: 'minimum' | 'maximum'; readonly partial: true };
 export type BudgetAccountingObserver = (event: BudgetAccountingEvent) => void;
 
+export function expressionPathIssues(path: readonly string[], pointer: string, code: CompositionIssue['code'] = 'invalid_reference'): CompositionIssue[] {
+  const issues: CompositionIssue[] = [];
+  path.forEach((segment, index) => {
+    if (new TextEncoder().encode(segment).length > 160 || ['__proto__', 'prototype', 'constructor'].includes(segment)
+      || !/^[A-Za-z0-9_-]+$/.test(segment) || /^\d+$/.test(segment)) issues.push({ code, pointer: `${pointer}/${index}` });
+  });
+  return issues;
+}
+
 /** Observer-only state shared by the expression and flow checkers. Never constructed on the unobserved path. */
 export class BudgetAccountingScope {
   readonly id: string;
@@ -295,12 +342,12 @@ class Checker implements ExpressionFacts {
   private budget = 0;
   /** Nodes left for the condition being walked; unlimited for a document predicate, whose shipped limits are the operand ones. */
   private conditionBudget = Number.POSITIVE_INFINITY;
-  /** `flow` is true inside a Data Flow, where `item` and `param` may stand and `control` may not. */
+  /** `flow` is true inside a Data Flow; `"form"` is the form-flow scope with its draft/result/input expressions. */
   /**
    * `controlStoppers` is the stopper ids of a dial control's one call (`sh.dial-control@1`): there every `control` names one of them. `'any'` is the
    * schema's own pass, which leaves that to the compiler. Absent, a `control` names none (a bound control, a swipe, or a stopper's own call).
    */
-  constructor(private readonly allowControl: boolean, private readonly flow = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
+  constructor(private readonly allowControl: boolean, private readonly flow: boolean | 'form' = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
   add(code: CompositionIssue['code'], pointer: string) { this.issues.push({ code, pointer }); }
   start(nodes: number, pointer: string) {
     this.budget = nodes;
@@ -330,15 +377,20 @@ class Checker implements ExpressionFacts {
     accounting?.expression!.enter(pointer, depth, true, this.budget);
     return true;
   }
-  operand(value: Operand, pointer: string, depth: number) {
+  operand(value: FormFlowOperand, pointer: string, depth: number) {
     if (!this.enter(pointer, depth)) return;
     this.usedOperands = true;
     const at = (...parts: (string | number)[]) => parts.reduce<string>((base, part) => `${base}/${String(part).replace(/~/g, '~0').replace(/\//g, '~1')}`, pointer);
     switch (value.type) {
       case 'literal': this.literal(value.value, at('value'), 1); break;
       case 'read':
-        this.path(value.from.path, at('from', 'path'));
-        this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
+        if (value.from.type === 'source') {
+          this.path(value.from.path, at('from', 'path'));
+          this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
+        } else {
+          if (this.flow !== 'form') this.add('invalid_combination', at('from'));
+          if (value.from.type === 'result') this.path(value.from.path, at('from', 'path'), 'invalid_value');
+        }
         break;
       case 'control':
         if (!this.allowControl || this.flow) this.add('invalid_combination', pointer);
@@ -393,17 +445,17 @@ class Checker implements ExpressionFacts {
       }
       case 'raw-state':
         this.needs.add('raw-state');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'raw' });
         break;
       case 'last-changed':
         this.needs.add('entity-time');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'changed' });
         break;
       case 'list-count': case 'list-includes':
         this.needs.add('list-read');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.path(value.from.path, at('from', 'path'));
         this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: 'string', entityOnly: 'list' });
         if (value.type === 'list-includes') {
@@ -414,8 +466,8 @@ class Checker implements ExpressionFacts {
         break;
       case 'count': {
         this.needs.add('count');
-        // The tests read sources of the document, which a flow does not have: its reads are its own.
-        if (this.flow) this.add('invalid_combination', pointer);
+        // The tests read sources of the document, which a Data Flow does not have: its reads are its own. A form flow has them.
+        if (this.flow === true) this.add('invalid_combination', pointer);
         if (!value.of.length || value.of.length > MAX_COUNT_ENTRIES) this.add('limit_exceeded', at('of'));
         const outer = this.conditionBudget;
         const accounting = accountingChecker === this ? checkerAccounting : undefined;
@@ -464,7 +516,8 @@ class Checker implements ExpressionFacts {
         break;
       case 'item':
         this.needs.add('pipeline-operands');
-        if (this.flow) { /* a flow's own scope */ }
+        if (this.flow === true) { /* a Data Flow's own scope */ }
+        else if (this.flow === 'form') this.add('invalid_combination', pointer);
         else if (this.scope === 'lenient') this.needs.add('repeat');
         else if (this.scope) {
           this.needs.add('repeat');
@@ -474,7 +527,7 @@ class Checker implements ExpressionFacts {
         break;
       case 'index':
         this.needs.add('repeat');
-        if (!this.flow && !this.scope) this.add('invalid_combination', pointer);
+        if (this.flow === 'form' || (!this.flow && !this.scope)) this.add('invalid_combination', pointer);
         break;
       case 'param':
         this.needs.add('pipeline-operands');
@@ -482,7 +535,8 @@ class Checker implements ExpressionFacts {
         break;
       case 'clock':
         this.needs.add('pipeline-operands');
-        // The second clock is the page's own 1 Hz tick; a flow runs once on the minute clock it is given.
+        // The second clock is the page's own 1 Hz tick; a Data Flow runs once on the minute clock it is given, and a form flow
+        // evaluates on its own changes, never on a tick.
         if (value.part === 'now-second') { this.needs.add('countdown'); if (this.flow) this.add('invalid_combination', pointer); }
         break;
       case 'date':
@@ -491,6 +545,9 @@ class Checker implements ExpressionFacts {
         if (value.op === 'seconds-between') this.needs.add('countdown');
         this.operand(value.from, at('from'), depth + 1);
         this.operand(value.to, at('to'), depth + 1);
+        break;
+      case 'step':
+        if (this.flow !== 'form') this.add('invalid_combination', pointer);
         break;
       case 'choose': {
         this.needs.add('rules');
@@ -521,13 +578,10 @@ class Checker implements ExpressionFacts {
     if (depth > 4 || entries.length > 64) { this.add('limit_exceeded', pointer); return; }
     for (const [key, item] of entries) this.literal(item, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, depth + 1);
   }
-  private path(path: string[], pointer: string) {
-    path.forEach((segment, index) => {
-      if (new TextEncoder().encode(segment).length > 160 || ['__proto__', 'prototype', 'constructor'].includes(segment)
-        || !/^[A-Za-z0-9_-]+$/.test(segment) || /^\d+$/.test(segment)) this.add('invalid_reference', `${pointer}/${index}`);
-    });
+  private path(path: string[], pointer: string, code: CompositionIssue['code'] = 'invalid_reference') {
+    this.issues.push(...expressionPathIssues(path, pointer, code));
   }
-  predicate(value: Predicate, pointer: string, depth: number, conditionDepth = 1) {
+  predicate(value: FormFlowPredicate, pointer: string, depth: number, conditionDepth = 1) {
     if (!this.enter(pointer, depth)) return;
     const accounting = accountingChecker === this ? checkerAccounting : undefined;
     if (this.conditionBudget !== Number.POSITIVE_INFINITY && (conditionDepth > MAX_CONDITION_DEPTH || this.conditionBudget <= 0)) {
@@ -573,6 +627,14 @@ class Checker implements ExpressionFacts {
         value.in.forEach((part, index) => this.operand(part, `${pointer}/in/${index}`, depth + 1));
         break;
       case 'exists': this.needs.add('conditions'); this.operand(value.value, `${pointer}/value`, depth + 1); break;
+      case 'touched':
+        this.needs.add('conditions');
+        if (this.flow !== 'form') this.add('invalid_combination', pointer);
+        break;
+      case 'operation':
+        this.needs.add('conditions');
+        if (this.flow !== 'form') this.add('invalid_combination', pointer);
+        break;
     }
   }
   call(value: CallService, pointer: string) {
@@ -610,12 +672,12 @@ const PlainChecker = class Checker implements ExpressionFacts {
   private budget = 0;
   /** Nodes left for the condition being walked; unlimited for a document predicate, whose shipped limits are the operand ones. */
   private conditionBudget = Number.POSITIVE_INFINITY;
-  /** `flow` is true inside a Data Flow, where `item` and `param` may stand and `control` may not. */
+  /** `flow` is true inside a Data Flow; `"form"` is the form-flow scope with its draft/result/input expressions. */
   /**
    * `controlStoppers` is the stopper ids of a dial control's one call (`sh.dial-control@1`): there every `control` names one of them. `'any'` is the
    * schema's own pass, which leaves that to the compiler. Absent, a `control` names none (a bound control, a swipe, or a stopper's own call).
    */
-  constructor(private readonly allowControl: boolean, private readonly flow = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
+  constructor(private readonly allowControl: boolean, private readonly flow: boolean | 'form' = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
   add(code: CompositionIssue['code'], pointer: string) { this.issues.push({ code, pointer }); }
   start(nodes: number, pointer: string) {
     this.budget = nodes;
@@ -630,15 +692,20 @@ const PlainChecker = class Checker implements ExpressionFacts {
     this.budget -= 1;
     return true;
   }
-  operand(value: Operand, pointer: string, depth: number) {
+  operand(value: FormFlowOperand, pointer: string, depth: number) {
     if (!this.enter(pointer, depth)) return;
     this.usedOperands = true;
     const at = (...parts: (string | number)[]) => parts.reduce<string>((base, part) => `${base}/${String(part).replace(/~/g, '~0').replace(/\//g, '~1')}`, pointer);
     switch (value.type) {
       case 'literal': this.literal(value.value, at('value'), 1); break;
       case 'read':
-        this.path(value.from.path, at('from', 'path'));
-        this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
+        if (value.from.type === 'source') {
+          this.path(value.from.path, at('from', 'path'));
+          this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
+        } else {
+          if (this.flow !== 'form') this.add('invalid_combination', at('from'));
+          if (value.from.type === 'result') this.path(value.from.path, at('from', 'path'), 'invalid_value');
+        }
         break;
       case 'control':
         if (!this.allowControl || this.flow) this.add('invalid_combination', pointer);
@@ -693,17 +760,17 @@ const PlainChecker = class Checker implements ExpressionFacts {
       }
       case 'raw-state':
         this.needs.add('raw-state');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'raw' });
         break;
       case 'last-changed':
         this.needs.add('entity-time');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.references.push({ sourceId: value.sourceId, path: ['state'], pointer, kind: undefined, entityOnly: 'changed' });
         break;
       case 'list-count': case 'list-includes':
         this.needs.add('list-read');
-        if (this.flow) this.add('invalid_combination', pointer);
+        if (this.flow === true) this.add('invalid_combination', pointer);
         this.path(value.from.path, at('from', 'path'));
         this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: 'string', entityOnly: 'list' });
         if (value.type === 'list-includes') {
@@ -714,8 +781,8 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'count': {
         this.needs.add('count');
-        // The tests read sources of the document, which a flow does not have: its reads are its own.
-        if (this.flow) this.add('invalid_combination', pointer);
+        // The tests read sources of the document, which a Data Flow does not have: its reads are its own. A form flow has them.
+        if (this.flow === true) this.add('invalid_combination', pointer);
         if (!value.of.length || value.of.length > MAX_COUNT_ENTRIES) this.add('limit_exceeded', at('of'));
         const outer = this.conditionBudget;
         value.of.forEach((entry, index) => {
@@ -757,7 +824,8 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'item':
         this.needs.add('pipeline-operands');
-        if (this.flow) { /* a flow's own scope */ }
+        if (this.flow === true) { /* a Data Flow's own scope */ }
+        else if (this.flow === 'form') this.add('invalid_combination', pointer);
         else if (this.scope === 'lenient') this.needs.add('repeat');
         else if (this.scope) {
           this.needs.add('repeat');
@@ -767,7 +835,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'index':
         this.needs.add('repeat');
-        if (!this.flow && !this.scope) this.add('invalid_combination', pointer);
+        if (this.flow === 'form' || (!this.flow && !this.scope)) this.add('invalid_combination', pointer);
         break;
       case 'param':
         this.needs.add('pipeline-operands');
@@ -775,7 +843,8 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'clock':
         this.needs.add('pipeline-operands');
-        // The second clock is the page's own 1 Hz tick; a flow runs once on the minute clock it is given.
+        // The second clock is the page's own 1 Hz tick; a Data Flow runs once on the minute clock it is given, and a form flow
+        // evaluates on its own changes, never on a tick.
         if (value.part === 'now-second') { this.needs.add('countdown'); if (this.flow) this.add('invalid_combination', pointer); }
         break;
       case 'date':
@@ -784,6 +853,9 @@ const PlainChecker = class Checker implements ExpressionFacts {
         if (value.op === 'seconds-between') this.needs.add('countdown');
         this.operand(value.from, at('from'), depth + 1);
         this.operand(value.to, at('to'), depth + 1);
+        break;
+      case 'step':
+        if (this.flow !== 'form') this.add('invalid_combination', pointer);
         break;
       case 'choose': {
         this.needs.add('rules');
@@ -812,13 +884,10 @@ const PlainChecker = class Checker implements ExpressionFacts {
     if (depth > 4 || entries.length > 64) { this.add('limit_exceeded', pointer); return; }
     for (const [key, item] of entries) this.literal(item, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, depth + 1);
   }
-  private path(path: string[], pointer: string) {
-    path.forEach((segment, index) => {
-      if (new TextEncoder().encode(segment).length > 160 || ['__proto__', 'prototype', 'constructor'].includes(segment)
-        || !/^[A-Za-z0-9_-]+$/.test(segment) || /^\d+$/.test(segment)) this.add('invalid_reference', `${pointer}/${index}`);
-    });
+  private path(path: string[], pointer: string, code: CompositionIssue['code'] = 'invalid_reference') {
+    this.issues.push(...expressionPathIssues(path, pointer, code));
   }
-  predicate(value: Predicate, pointer: string, depth: number, conditionDepth = 1) {
+  predicate(value: FormFlowPredicate, pointer: string, depth: number, conditionDepth = 1) {
     if (!this.enter(pointer, depth)) return;
     if (this.conditionBudget !== Number.POSITIVE_INFINITY && (conditionDepth > MAX_CONDITION_DEPTH || this.conditionBudget <= 0)) {
       this.add('limit_exceeded', pointer); return;
@@ -861,6 +930,14 @@ const PlainChecker = class Checker implements ExpressionFacts {
         value.in.forEach((part, index) => this.operand(part, `${pointer}/in/${index}`, depth + 1));
         break;
       case 'exists': this.needs.add('conditions'); this.operand(value.value, `${pointer}/value`, depth + 1); break;
+      case 'touched':
+        this.needs.add('conditions');
+        if (this.flow !== 'form') this.add('invalid_combination', pointer);
+        break;
+      case 'operation':
+        this.needs.add('conditions');
+        if (this.flow !== 'form') this.add('invalid_combination', pointer);
+        break;
     }
   }
   call(value: CallService, pointer: string) {
@@ -889,13 +966,14 @@ const PlainChecker = class Checker implements ExpressionFacts {
 // END GENERATED PLAIN CHECKER
 
 /** The kind an operand gives when it can be told without typing (`undefined` when it cannot): used for the rule and comparison checks. */
-export function operandKind(value: Operand): 'string' | 'number' | 'boolean' | 'structure' | undefined {
+export function operandKind(value: FormFlowOperand): 'string' | 'number' | 'boolean' | 'structure' | undefined {
   switch (value.type) {
     case 'literal': return typeof value.value === 'string' ? 'string' : typeof value.value === 'number' ? 'number' : typeof value.value === 'boolean' ? 'boolean' : value.value === null ? undefined : 'structure';
     case 'read': return value.as === 'entity-id' ? 'string' : value.as;
     case 'viewer': return value.field === 'isAdmin' ? 'boolean' : 'string';
     case 'format': case 'clock': case 'raw-state': case 'last-changed': return 'string';
     case 'math': case 'date': case 'list-count': case 'count': case 'index': return 'number';
+    case 'step': return value.part === 'id' ? 'string' : 'number';
     case 'list-includes': return 'boolean';
     case 'object': case 'list': return 'structure';
     case 'map': return operandKind(value.otherwise);
@@ -907,23 +985,23 @@ const isIdentifier = (value: unknown) => typeof value === 'string' ? value.lengt
   : Array.isArray(value) && value.length > 0 && value.every(item => typeof item === 'string' && item.length > 0);
 
 /** Checks one operand the way the app's parser does. `allowControl` is true only inside a control's own call. */
-export function checkOperand(value: Operand, pointer: string, allowControl = false, flow = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
+export function checkOperand(value: FormFlowOperand, pointer: string, allowControl = false, flow: boolean | 'form' = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
   if (observer) return observedOperand(new Checker(allowControl, flow, scope), value, pointer, observer);
   const checker = new PlainChecker(allowControl, flow, scope);
   checker.start(MAX_EXPRESSION_NODES, pointer); checker.operand(value, pointer, 1); return checker;
 }
-function observedOperand(checker: Checker, value: Operand, pointer: string, observer: BudgetAccountingObserver) {
+function observedOperand(checker: Checker, value: FormFlowOperand, pointer: string, observer: BudgetAccountingObserver) {
   observing(checker, observer, () => { checker.start(MAX_EXPRESSION_NODES, pointer); checker.operand(value, pointer, 1); });
   return observedFacts(checker);
 }
 /** Checks one predicate. */
-export function checkPredicate(value: Predicate, pointer: string, flow = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
+export function checkPredicate(value: FormFlowPredicate, pointer: string, flow: boolean | 'form' = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
   if (observer) return observedPredicate(new Checker(false, flow, scope), value, pointer, flow, observer);
   const checker = new PlainChecker(false, flow, scope);
-  checker.start(MAX_EXPRESSION_NODES, pointer); if (flow) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); return checker;
+  checker.start(MAX_EXPRESSION_NODES, pointer); if (flow === true) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); return checker;
 }
-function observedPredicate(checker: Checker, value: Predicate, pointer: string, flow: boolean, observer: BudgetAccountingObserver) {
-  observing(checker, observer, () => { checker.start(MAX_EXPRESSION_NODES, pointer); if (flow) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); });
+function observedPredicate(checker: Checker, value: FormFlowPredicate, pointer: string, flow: boolean | 'form', observer: BudgetAccountingObserver) {
+  observing(checker, observer, () => { checker.start(MAX_EXPRESSION_NODES, pointer); if (flow === true) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); });
   return observedFacts(checker);
 }
 /** Checks one `call-service` action. */

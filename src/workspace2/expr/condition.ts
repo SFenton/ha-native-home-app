@@ -1,4 +1,4 @@
-import { MAX_CONDITION_DEPTH, MAX_CONDITION_NODES, MAX_EXPRESSION_DEPTH, MAX_EXPRESSION_NODES, operandKind, type Operand, type Predicate } from '../../shared/composition/expression';
+import { MAX_CONDITION_DEPTH, MAX_CONDITION_NODES, MAX_EXPRESSION_DEPTH, MAX_EXPRESSION_NODES, operandKind, type FormFlowOperand, type Operand, type Predicate } from '../../shared/composition/expression';
 import type { Tri } from '../../shared/composition/evaluator';
 import type { Json } from '../../shared/types';
 import { isUse } from '../data/logic/logicModel';
@@ -36,12 +36,16 @@ const titleCase = (text: string) => text.replace(/[_-]/g, ' ').replace(/([a-z])(
 /** "21:00" as minutes of the day is 1260; "9:00 PM" is what it reads as. */
 export const timeWords = (minutes: number) => { const hour = Math.floor(minutes / 60) % 24, minute = minutes % 60; return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`; };
 
-/** The source an operand reads, when it is a read. */
-export const readOf = (operand: Operand | undefined) => operand?.type === 'read' ? operand : undefined;
+/** The entity source an operand reads, when it is a source read. Form-flow draft, result and input reads have no source path. */
+export function readOf(operand: Operand | FormFlowOperand | undefined): Extract<Operand, { type: 'read' }> | undefined {
+  if (operand?.type !== 'read' || operand.from.type !== 'source') return undefined;
+  const { sourceId, path } = operand.from;
+  return { type: 'read', from: { type: 'source', sourceId, path }, as: operand.as, missing: 'unavailable' };
+}
 /** The source an operand reads an entity through: a `read`, a `raw-state` or a list read (`sh.raw-state@1`, `sh.list-read@1`). */
-export function sourceOfOperand(operand: Operand | undefined): string | undefined {
+export function sourceOfOperand(operand: Operand | FormFlowOperand | undefined): string | undefined {
   if (!operand) return undefined;
-  if (operand.type === 'read') return operand.from.sourceId;
+  if (operand.type === 'read') return operand.from.type === 'source' ? operand.from.sourceId : undefined;
   if (operand.type === 'raw-state' || operand.type === 'last-changed') return operand.sourceId;
   return operand.type === 'list-count' || operand.type === 'list-includes' ? operand.from.sourceId : undefined;
 }
@@ -53,15 +57,16 @@ export function sourceOfOperand(operand: Operand | undefined): string | undefine
  */
 export type ReadChoice = 'state' | 'raw' | 'changed' | `a:${string}` | `c:${string}` | `i:${string}`;
 /** The choice an operand is, or undefined when it is not a read of an entity (or reads a path the pop-up has no word for). */
-export function readChoiceOf(operand: Operand | undefined): ReadChoice | undefined {
+export function readChoiceOf(operand: Operand | FormFlowOperand | undefined): ReadChoice | undefined {
   if (!operand) return undefined;
+  if (operand.type === 'read' && operand.from.type !== 'source') return undefined;
   if (operand.type === 'raw-state') return 'raw';
   if (operand.type === 'last-changed') return 'changed';
   if (operand.type === 'list-count' || operand.type === 'list-includes') {
     const { path } = operand.from;
     return path[0] === 'attributes' && path.length === 2 ? `${operand.type === 'list-count' ? 'c' : 'i'}:${path[1]}` : undefined;
   }
-  if (operand.type !== 'read') return undefined;
+  if (operand.type !== 'read' || operand.from.type !== 'source') return undefined;
   const { path } = operand.from;
   return path.length === 1 && path[0] === 'state' ? 'state' : path[0] === 'attributes' && path.length === 2 ? `a:${path[1]}` : undefined;
 }
@@ -97,12 +102,15 @@ export function entityOfSource(ctx: NameContext, sourceId: string): string | und
 }
 
 /** The short name of what an operand gives: "Garage Door", "Garage Door · temperature", "Time", or its fixed text. */
-export function operandName(operand: Operand, ctx: NameContext): string {
+export function operandName(operand: Operand | FormFlowOperand, ctx: NameContext): string {
   const special = logicOperandName(operand, ctx.logic);
   if (special !== undefined) return special;
   switch (operand.type) {
     case 'literal': return typeof operand.value === 'string' ? operand.value : String(JSON.stringify(operand.value));
     case 'read': {
+      if (operand.from.type === 'draft') return titleCase(operand.from.key);
+      if (operand.from.type === 'result') return `${titleCase(operand.from.operation)} · ${operand.from.path.map(titleCase).join(' · ')}`;
+      if (operand.from.type === 'input') return 'Input';
       const { sourceId, path } = operand.from, source = ctx.document.dataSources.find(item => item.id === sourceId);
       const entity = entityOfSource(ctx, sourceId);
       if (entity) {
@@ -137,15 +145,21 @@ export function operandName(operand: Operand, ctx: NameContext): string {
     case 'item': return operand.path.join('.') || 'This item';
     case 'index': return 'Position';
     case 'param': return operand.name;
+    case 'step': return operand.part === 'number' ? 'Step Number' : operand.part === 'count' ? 'Step Count' : 'Step Id';
     default: return 'a value';
   }
 }
 
 /** The kind of value an operand gives, in the words the comparisons follow. */
 export type ValueKind = 'text' | 'number' | 'yesno' | 'date';
-export function kindOf(operand: Operand, ctx?: NameContext): ValueKind {
+export function kindOf(operand: Operand | FormFlowOperand, ctx?: NameContext): ValueKind {
   if (operand.type === 'clock' || operand.type === 'last-changed') return 'date';
-  if (operand.type === 'read' && ctx && operand.from.path.at(-1) === 'today' && ctx.document.dataSources.find(item => item.id === operand.from.sourceId)?.model === 'app-state@1') return 'date';
+  if (operand.type === 'step') return operand.part === 'id' ? 'text' : 'number';
+  if (operand.type === 'read' && operand.from.type === 'source' && ctx) {
+    const { sourceId, path } = operand.from;
+    const source = ctx.document.dataSources.find(item => item.id === sourceId);
+    if (path.at(-1) === 'today' && source?.model === 'app-state@1') return 'date';
+  }
   const kind = operandKind(operand);
   return kind === 'number' ? 'number' : kind === 'boolean' ? 'yesno' : 'text';
 }
@@ -193,8 +207,8 @@ export function openLeaf(predicate: Predicate): Leaf | undefined {
 }
 
 /** Whether a read is of an entity's state or one of its attributes, which the shipped leaves can hold. */
-const entityRead = (operand: Operand, isEntity: (sourceId: string) => boolean) =>
-  operand.type === 'read' && isEntity(operand.from.sourceId) && (operand.from.path.length === 1 && operand.from.path[0] === 'state' || operand.from.path[0] === 'attributes' && operand.from.path.length === 2);
+const entityRead = (operand: Operand | FormFlowOperand, isEntity: (sourceId: string) => boolean) =>
+  operand.type === 'read' && operand.from.type === 'source' && isEntity(operand.from.sourceId) && (operand.from.path.length === 1 && operand.from.path[0] === 'state' || operand.from.path[0] === 'attributes' && operand.from.path.length === 2);
 
 /**
  * Closes a comparison into the stored condition (D6): an entity's state or attribute against fixed values is the shipped `state`,
@@ -339,7 +353,7 @@ export function sentence(predicate: Predicate, ctx: NameContext): string {
   const answer = leaf.right[0];
   if (leaf.left.type === 'list-includes' && leaf.comparison === 'is' && answer?.type === 'literal' && typeof answer.value === 'boolean')
     return answer.value ? name : name.replace(' includes ', ' does not include ');
-  const time = leaf.left.type === 'read' && leaf.left.from.path.at(-1) === 'minuteOfDay';
+  const time = leaf.left.type === 'read' && leaf.left.from.type === 'source' && leaf.left.from.path.at(-1) === 'minuteOfDay';
   const right = time && leaf.right[0]?.type === 'literal' && typeof leaf.right[0].value === 'number' ? timeWords(leaf.right[0].value) : joined(leaf.right, ctx);
   return `${name} ${comparisonWords[leaf.comparison]}${right ? ` ${right}` : ''}`;
 }
@@ -376,7 +390,7 @@ export function missingEntity(predicate: Predicate | undefined, ctx: NameContext
 export function inputsOf(predicate: Predicate | undefined): { sourceId: string; path: string[] }[] {
   const found = new Map<string, { sourceId: string; path: string[] }>();
   const operand = (item: Operand): void => {
-    if (item.type === 'read') found.set(`${item.from.sourceId}|${item.from.path.join('/')}`, { sourceId: item.from.sourceId, path: item.from.path });
+    if (item.type === 'read' && item.from.type === 'source') found.set(`${item.from.sourceId}|${item.from.path.join('/')}`, { sourceId: item.from.sourceId, path: item.from.path });
     else if (item.type === 'raw-state' || item.type === 'last-changed') found.set(`${item.sourceId}|state`, { sourceId: item.sourceId, path: ['state'] });
     else if (item.type === 'list-count') found.set(`${item.from.sourceId}|${item.from.path.join('/')}`, { sourceId: item.from.sourceId, path: item.from.path });
     else if (item.type === 'list-includes') { found.set(`${item.from.sourceId}|${item.from.path.join('/')}`, { sourceId: item.from.sourceId, path: item.from.path }); operand(item.value); }

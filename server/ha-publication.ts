@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { HaLivePublicationSnapshot } from '../src/ha-publication';
 import { servedCapabilities, servedDocument, shippedCompositionCapabilities, unloweredWords } from '../src/shared/composition/publish-target';
+import { formFlowUnloweredWords } from '../src/shared/composition/lints';
 import type { CompositionPublication } from '../src/shared/composition/schema';
 import { canonicalCompositionJSON, CompositionValidationError } from '../src/shared/composition/json';
 import { INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
-import { SHEET_LEVELS_CAPABILITY } from '../src/shared/composition/global-chrome';
 import { HttpError } from './store';
 import { validateCompositionPublication } from './composition';
 
@@ -157,8 +157,14 @@ export class HaPublicationClient {
    */
   prepare(document: CompositionPublication['document'], declared: readonly string[], expectedContentSha256?: string) {
     const served = servedDocument(document, this.target);
-    if (served.unlowered.length) throw new HttpError(422, unloweredWords, { pointers: served.unlowered, liveWrite: 'not_written' });
-    const lowered = document.levels !== undefined && !this.target.includes(SHEET_LEVELS_CAPABILITY);
+    if (served.unlowered.length) {
+      const formFlows = served.unlowered.filter(pointer => pointer.endsWith('/props/flow')).length;
+      const words = [served.unlowered.length > formFlows ? unloweredWords : '', formFlows ? formFlowUnloweredWords : ''].filter(Boolean).join(' ');
+      throw new HttpError(422, words, {
+        ...(formFlows ? { code: 'unlowered_form_flow' } : {}), pointers: served.unlowered, liveWrite: 'not_written',
+      });
+    }
+    const lowered = served.document !== document;
     const worked = lowered ? servedCapabilities(served.document) : [...declared];
     const capabilities = declared.includes(INK_DEFAULT_CAPABILITY) ? worked : legacyManifest(worked);
     const unsupported = capabilities.filter(id => !this.target.includes(id));
