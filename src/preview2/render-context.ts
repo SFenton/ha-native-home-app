@@ -17,6 +17,14 @@ import type { FormFlowSampleVariant } from '../workspace2/flow-form/sampleVarian
 /** A state the Studio forces on one state tile while it is selected: a state of the style, or a phase of the tap that follows. */
 export interface StatePreview { nodeId: string; state: string; phase?: 'sending' | 'failed' }
 
+/** The part of a presented sheet chrome a live form flow owns while it is on show. */
+export interface FormFlowChrome {
+  leading?: 'close' | 'back';
+  close(hostClose: () => void): void;
+  back(): void;
+  action?: { label: string; disabled: boolean; press(): void };
+}
+
 /** What every drawn node reads. Its identity changes with the house, the overlay and the mode, never with a node edit. */
 export interface RenderContext {
   mode: 'edit' | 'use';
@@ -36,6 +44,8 @@ export interface RenderContext {
   stateStyles?: StateStyleLibrary;
   /** The canned operation answers explicitly supplied by a fixture or preview harness. */
   formFlowSamples?: Readonly<Record<string, readonly FormFlowSampleVariant[]>>;
+  /** A sheet's local form-flow registration point; page previews have none. */
+  formFlowHost?: { register(chrome: FormFlowChrome): () => void };
   /** The document's sources as authored, for what a node draws from a source's own settings even while its data is loading (a map's flips). */
   sources?: CompositionDocument['dataSources'];
   /** The state forced on a state tile in Edit (the States group's "Show state"). */

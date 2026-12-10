@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildDocumentIndex } from '../src/preview2/model';
 import type { FormFlow } from '../src/shared/composition/form-flow';
-import type { ProviderFormProps } from '../src/shared/composition/schema';
+import { isFlowFormProps, type CompositionDocument, type ProviderFormProps } from '../src/shared/composition/schema';
+import { resetAdvancedFold } from '../src/workspace2/AdvancedFold';
+import PropertiesPanel from '../src/workspace2/PropertiesPanel';
+import { Project } from './support/workspace2-surfaces';
 import { resetSamples } from '../src/workspace2/data/samples';
 import { formFlowTokenGroups } from '../src/workspace2/expr/tokens';
 import {
@@ -13,7 +18,8 @@ import { flowSampleVariants, keepFlowSample } from '../src/workspace2/flow-form/
 const minimal = () => JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8'))
   .document.pages[2].components[0].props.flow as FormFlow;
 
-beforeEach(() => { localStorage.clear(); resetSamples(); });
+beforeEach(() => { localStorage.clear(); resetSamples(); resetAdvancedFold(); });
+afterEach(cleanup);
 
 describe('form-flow workspace model', () => {
   it('converts provider fields into one editable step and keeps the provider as fallback', () => {
@@ -61,6 +67,26 @@ describe('form-flow workspace model', () => {
     const removed = deleteDraftKey(withUnused, unused);
     expect(removed.uses).toEqual([]);
     expect(removed.flow.draft.some(item => item.key === unused)).toBe(false);
+  });
+
+  it('opens Advanced with a draft-key submit requirement without crashing', () => {
+    const copy = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document as CompositionDocument;
+    const form = copy.pages[2].components[0];
+    if (form.type !== 'form' || !isFlowFormProps(form.props)) throw new Error('expected flow form');
+    form.props.flow.submit.requires = {
+      type: 'exists', value: { type: 'read', from: { type: 'draft', key: 'title' }, as: 'string', missing: 'unavailable' },
+    };
+    form.props.flow.submit.requiresText = { type: 'literal', value: 'Title is required.' };
+    const entry = [...buildDocumentIndex(copy).entries.values()].find(item => item.node?.id === form.id)!;
+    render(<PropertiesPanel ws={Project.workspace(copy, { kind: 'node', key: entry.key, path: entry.path })}
+      onClose={() => {}} onOpenProject={() => {}} onError={() => {}}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.click(screen.getByRole('button', { name: /Form Flow/ }));
+    const requires = screen.getByRole('button', { name: /Requires: Title has a value\./ });
+    fireEvent.click(requires);
+    expect(screen.getByTestId('condition-editor')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('condition-row').querySelector('button')!);
+    expect(screen.getAllByText('has a value')).toHaveLength(2);
   });
 
   it('adds a reachable step and keeps the terminal action last', () => {

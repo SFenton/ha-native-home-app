@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 import type { FormFlow } from '../src/shared/composition/form-flow';
@@ -11,7 +12,32 @@ import type { Environment } from '../src/shared/composition/evaluator';
 
 afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
+const modalStory = () => {
+  const story = formflowStory();
+  const source = story.document.pages[2];
+  const modal = { ...story.document.modals[0], id: 'add-item', title: 'Add Item', components: source.components };
+  const document = {
+    ...story.document, navigation: { ...story.document.navigation, tabs: [], initialTabId: null, initialPageId: source.id },
+    pages: [source], modals: [modal],
+  } as CompositionDocument;
+  return { document, house: story.house };
+};
+
 describe('form-flow preview', () => {
+  it('keeps a new preview session active under StrictMode effect replay', () => {
+    vi.useFakeTimers();
+    const story = formflowStory();
+    const document = {
+      ...story.document, navigation: { ...story.document.navigation, tabs: [], initialTabId: null },
+      pages: [story.document.pages[2]], modals: [],
+    } as CompositionDocument;
+    render(<StrictMode><Preview2 document={document} mode="use" surface={{ kind: 'page', id: story.document.pages[2].id }}
+      onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      house={story.house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/></StrictMode>);
+    fireEvent.click(screen.getByTestId('scan.simulate'));
+    expect(screen.getByTestId('formflow.busy').textContent).toContain('Looking Up Product');
+  });
+
   it('walks the Add Item story through scan, capture, review and done', async () => {
     vi.useFakeTimers();
     const story = formflowStory();
@@ -31,6 +57,8 @@ describe('form-flow preview', () => {
       house={{ ...story.house }} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
     expect(screen.getByTestId('formflow.busy').textContent).toContain('Looking Up Product');
     await act(async () => { await vi.advanceTimersByTimeAsync(1_500); });
+    expect(screen.getByTestId('formflow.status').textContent).toContain('Found Garden Tomatoes.');
+    expect(screen.getByTestId('formflow.status').querySelector('svg')).toBeTruthy();
     fireEvent.click(screen.getByTestId('formflow.primary'));
     expect(screen.getByText(/Take a clear photo of the printed expiration date/)).toBeTruthy();
     expect(screen.queryByText(/^Step \d+ of \d+$/)).toBeNull();
@@ -54,6 +82,38 @@ describe('form-flow preview', () => {
     expect(screen.getByTestId('formflow.done').textContent).toContain('Item Added');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByTestId('formflow.done')).toBeNull();
+  });
+
+  it('guards Close after a flow edit and closes only after discard confirmation', () => {
+    const { document, house } = modalStory();
+    const onSurfaceChange = vi.fn();
+    render(<Preview2 document={document} mode="use" surface={{ kind: 'modal', id: 'add-item' }}
+      onSurfaceChange={onSurfaceChange} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      house={house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Manually Enter Name' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect(screen.getByText('Discard Changes?')).toBeTruthy();
+    expect(onSurfaceChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(onSurfaceChange).toHaveBeenCalled();
+  });
+
+  it('uses sheet chrome for leading navigation and the final submit action', () => {
+    const { document, house } = modalStory();
+    render(<Preview2 document={document} mode="use" surface={{ kind: 'modal', id: 'add-item' }}
+      onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      house={house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Manually Enter Name' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Product Name' }), { target: { value: 'Loose Tomatoes' } });
+    fireEvent.click(screen.getByTestId('formflow.primary'));
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByTestId('formflow.back')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('formflow.primary'));
+    const add = screen.getByTestId('formflow.primary');
+    expect(add.textContent).toBe('Add Item');
+    expect(add.closest('.sh-sheet-bar')).toBeTruthy();
   });
 
   it('shows requires copy, number clearing and a selected date preset without invented step copy', async () => {

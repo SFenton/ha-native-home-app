@@ -466,7 +466,8 @@
   .sh-flow-subtitle { font: 600 15px/1.25 var(--sh-font); color: var(--ink-2); } .sh-flow-instructions { font-size: 15px; white-space: pre-line; }
   .sh-flow-groups, .sh-flow-footer { display: flex; flex-direction: column; gap: 12px; }
   .sh-flow-groups .sh-section-title { margin: 0; padding: 0 8px 4px; color: var(--ink-2); font: 600 13px/1.2 var(--sh-font); }
-  .sh-flow-status { padding: 10px 12px; border-radius: 14px; background: var(--module); font-size: 14px; }
+  .sh-flow-status { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--module); font-size: 14px; }
+  .sh-flow-status svg { flex: none; margin-top: 1px; } .sh-flow-confirm { width: auto; min-width: 68px; min-height: 36px; padding: 6px 14px; }
   .sh-flow-status-warning { color: var(--warn); } .sh-flow-status-error { color: var(--danger); } .sh-flow-status-info { color: var(--ink-2); }
   .sh-flow-busy { min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--ink-2); text-align: center; }
   .sh-spinner { width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, .18); border-top-color: var(--action); border-radius: 50%; animation: sh-spin .8s linear infinite; }

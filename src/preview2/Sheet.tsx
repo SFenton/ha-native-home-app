@@ -1,9 +1,9 @@
 import { ChevronLeft } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CompositionDocument } from '../shared/composition/schema';
 import { CloseButton } from './Chrome';
 import { PageBody } from './PageView';
-import { useRender } from './render-context';
+import { RenderCtx, useRender, type FormFlowChrome } from './render-context';
 import { useIsSelected } from './selection-store';
 import type { SheetFrame } from './sheet-frame';
 import { sheetAppearance } from './sheet-appearance';
@@ -44,6 +44,13 @@ export interface SheetViewProps {
  */
 export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo, rail, top, onClose, onBack }: SheetViewProps) {
   const ctx = useRender();
+  const [flowChrome, setFlowChrome] = useState<FormFlowChrome>();
+  const registerFlow = useCallback((chrome: FormFlowChrome) => {
+    setFlowChrome(chrome);
+    return () => setFlowChrome(current => current === chrome ? undefined : current);
+  }, []);
+  const sheetContext = useMemo(() => ({ ...ctx, formFlowHost: { register: registerFlow } }), [ctx, registerFlow]);
+  const closeSheet = useCallback(() => flowChrome ? flowChrome.close(onClose) : onClose(), [flowChrome, onClose]);
   // A level on show is the surface: a click on its bar or empty area selects the level (its Level Settings), not the sheet it is shown in. A page pushed in a sheet of a document without levels is the sheet's.
   const ownKey = (alone || closeAlways) && page ? `level:${page.id}` as const : `modal:${modal.id}` as const;
   const selected = useIsSelected(ctx.store, ownKey);
@@ -71,18 +78,27 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
       data-height={presentation.height.type} data-full-screen={presentation.fullScreen ? '' : undefined} data-fills-height={frame.fillsHeight ? '' : undefined} data-appearance={sheetAppearance(presentation.appearance, ctx.appearance)} data-atmosphere={atmosphere} data-rail-side={rail?.side} data-animate={animate ? '' : undefined}>
       <div className="sh-grabber" aria-hidden="true"/>
       <div className="sh-sheet-bar">
-        <div className="sh-bar-side">{page && (back ?? !alone) && !rail && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}</div>
+        <div className="sh-bar-side">{flowChrome
+          ? !rail && (flowChrome.leading === 'close' ? <CloseButton onClose={closeSheet}/> : flowChrome.leading === 'back'
+            ? <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-testid="formflow.back" data-passthrough="" onClick={flowChrome.back}><ChevronLeft size={22}/></button> : null)
+          : page && (back ?? !alone) && !rail && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}</div>
         <div className="sh-sheet-heading">
           <h2 className="sh-sheet-title">{surface.title}</h2>
           {!page && subtitle && <p className="sh-sheet-subtitle">{subtitle}</p>}
         </div>
-        <div className="sh-bar-side sh-trailing">{!rail && (closeAlways || presentation.close.visibility === 'all-depths' || !page) && <CloseButton onClose={onClose}/>}</div>
+        <div className="sh-bar-side sh-trailing">{flowChrome
+          ? flowChrome.action && <button type="button" className="sh-flow-confirm sh-primary-button" data-testid={flowChrome.action.label === 'Done' ? undefined : 'formflow.primary'}
+              disabled={flowChrome.action.disabled} onClick={flowChrome.action.press}>{flowChrome.action.label}</button>
+          : !rail && (closeAlways || presentation.close.visibility === 'all-depths' || !page) && <CloseButton onClose={onClose}/>}</div>
       </div>
-      <PageBody key={surface.id} surface={surface} largeTitle={false}/>
+      <RenderCtx.Provider value={sheetContext}><PageBody key={surface.id} surface={surface} largeTitle={false}/></RenderCtx.Provider>
     </section>
     {rail && <div className="sh-sheet-rail" data-side={rail.side} data-appearance={sheetAppearance(presentation.appearance, ctx.appearance)} style={{ left: rail.centre, top: rail.top } as React.CSSProperties}>
-      {rail.back && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-leading="back" data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}
-      {(closeAlways || presentation.close.visibility === 'all-depths' || !page) && <CloseButton onClose={onClose}/>}
+      {flowChrome ? flowChrome.leading === 'back'
+        ? <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-testid="formflow.back" data-leading="back" data-passthrough="" onClick={flowChrome.back}><ChevronLeft size={22}/></button>
+        : flowChrome.leading === 'close' ? <CloseButton onClose={closeSheet}/> : null
+        : rail.back && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-leading="back" data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}
+      {!flowChrome && (closeAlways || presentation.close.visibility === 'all-depths' || !page) && <CloseButton onClose={onClose}/>}
     </div>}
   </div>;
 }

@@ -1127,24 +1127,33 @@ most four operations, and drops a settle whose generation no longer owns the
 operation. Result reads and `pick` entries are available only while their
 operation is `succeeded`. An operation's `reuse: "same-input"`, or an `ensure`
 run, reuses equal successful or in-flight input; an ordinary rerun starts a new
-generation. Submit carries a UUID idempotency value until the rest of its
-canonical JSON changes. Invalid assignments are skipped one by one, while an
-unavailable data entry is omitted. Blocking operations replace the fields with
-the busy row; a stale call cannot assign. A non-empty failure text replaces the
-status/error, while an empty failure text leaves them untouched. Submit checks
-`requires`, required fields, ensure operations and failed `blocksSubmit`
-operations in that order, then refreshes targets in parallel with a ten-second
+generation. A false `when` on a rerun abandons the in-flight generation and a
+late answer cannot assign. A chained `then` start keeps the current status; a
+user start or a new matching status replaces it. Submit carries a UUID idempotency
+value until the rest of its canonical JSON changes. Invalid assignments are
+skipped one by one, while an unavailable data entry is omitted. Blocking
+operations replace the fields with the busy row; a stale call cannot assign. A
+non-empty failure text replaces the status/error, while an empty failure text
+leaves them untouched. Submit checks `requires`, required fields, ensure
+operations and failed `blocksSubmit` operations in that order. An empty or
+whitespace-only required text is missing and refuses with `requiresText`; the
+primary remains enabled. Refresh targets run in parallel with a ten-second
 best-effort bound. Date offsets use calendar months, so January 31 plus one
 month clamps to February's last day. A confirmed or direct close abandons every
 still-running generation but does not recall a call already sent.
+`FlowHost.call` carries the operation `id`; `FlowSession` exposes `clear`,
+`canGoBack`, `presetSelected`, `close` and `exit(options)`, and an exit discard
+confirmation is `{reason: "discard"}`. **(amended fix round 2)**
 
 The `contract/corpus/evaluation/form-flow-*.json` files are the cross-runtime
 answers for those semantics. Each case records the flow, the environment and
 scripted service answers, then one draft/touched/operation/call/status snapshot
-per event. Exit events assert the decision; the runner-only `reopen` event starts
-a fresh session so one case can cover multiple exit policies.
+per event. `clear` calls the session method; `reopen` starts a fresh session;
+`exit.confirmed` drives close after confirmation and `exit.decision` asserts the
+required answer. These are contract events the native runner implements. A tick
+that reaches the next active timeout is rejected by both runners.
 `scripts/generate-form-flow-corpus.ts --record` is the recording path; ordinary
-generation verifies the committed answers.
+generation verifies the committed answers. **(amended fix round 2)**
 
 The form inspector is a pushed **Flow → Step → Group → Field** or **Flow →
 Operation** editor. It reuses the Data Flow step row and menu grammar. **Make It
@@ -1157,9 +1166,12 @@ while those uses remain. Operation samples are local Studio samples under
 document, export or publication.
 
 The preview uses the same flow session with simulated scanner and capture
-controls. The session is keyed by the flow and node, reads changing preview
-environment values by reference, and closes the previous session when it is
-replaced. It never requests camera permission or operates a physical device.
+controls. It creates the session inside the effect so React StrictMode keeps a
+live session, reads changing preview environment values by reference, and closes
+the previous session when it is replaced. A presented flow owns the sheet's
+leading Close/Back and trailing submit or Done control, including the exit guard.
+It never requests camera permission or operates a physical device. **(amended
+fix round 2)**
 An operation uses a canned variant keyed by operation id first; fixture answers
 are injected explicitly rather than inferred from a form node id. For uncanned
 operations it can ask
