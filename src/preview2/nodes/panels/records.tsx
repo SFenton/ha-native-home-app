@@ -74,7 +74,9 @@ function FieldControl({ control, label }: { control: ProviderFormProps['fields']
 }
 /** `form`: its fields as labelled rows in one module, then the save button; a selection-only form has no save. */
 export function FormNode({ node }: { node: NodeOf<'form'> }) {
-  if (isFlowFormProps(node.props)) return <FlowFormPreview flow={node.props.flow} nodeId={node.id}/>;
+  const { run } = useRender();
+  if (isFlowFormProps(node.props)) return <FlowFormPreview flow={node.props.flow} nodeId={node.id}
+    onDone={() => node.success && run(node.success)}/>;
   const props = providerFormPropsOf(node.props);
   if (!props) return <form className="sh-form" aria-label={node.title} data-form-flow-placeholder="" onSubmit={event => event.preventDefault()}>
     <div className="sh-section-module-list" aria-hidden="true"><div className="sh-section-body"><SkeletonRow/><SkeletonRow/></div></div>

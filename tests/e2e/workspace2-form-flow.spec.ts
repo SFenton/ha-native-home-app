@@ -62,7 +62,8 @@ test('converts, authors a two-step flow and fires a simulated scan; publish need
   await page.getByRole('button', { name: 'Use', exact: true }).click();
   await expect(preview.getByTestId('scan.simulate')).toBeVisible();
   await preview.getByTestId('scan.simulate').click();
-  await expect(preview.getByText('Step 2 of 2').first()).toBeVisible({ timeout: 5_000 });
+  await expect(preview.getByText('Step 2 of 2')).toHaveCount(0);
+  await expect(preview.getByTestId('formflow.back')).toBeVisible({ timeout: 5_000 });
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const publish = page.getByRole('dialog', { name: 'Publish to the App?' });

@@ -5,7 +5,6 @@ import { FlowCallError, type FlowHost } from '../../shared/composition/form-flow
 import type { Json } from '../../shared/types';
 import type { ServiceRow } from '../../workspace2/pickers/services';
 import { flowSampleVariants, type FormFlowSampleVariant } from '../../workspace2/flow-form/sampleVariants';
-import { formflowStorySamples } from '../fixtures/formflow-story';
 
 export interface PreviewFlowHost extends FlowHost {
   setVariant(name: string): void;
@@ -15,11 +14,12 @@ export interface PreviewFlowHostOptions {
   flow: FormFlow;
   nodeId: string;
   env: Environment;
+  getEnv?(): Environment;
   variant?: string;
   delayMs?: number;
   fetcher?: typeof fetch;
   onSimulated?(service: string): void;
-  canned?: Record<string, FormFlowSampleVariant[]>;
+  canned?: Readonly<Record<string, readonly FormFlowSampleVariant[]>>;
 }
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const randomUuid = () => {
@@ -34,23 +34,21 @@ const randomUuid = () => {
 export function createPreviewFlowHost(options: PreviewFlowHostOptions): PreviewFlowHost {
   let variant = options.variant ?? 'Default', live: readonly ServiceRow[] = [];
   const fetcher = options.fetcher ?? fetch;
-  const operations = new Map(options.flow.operations?.map(operation => [operation.service, operation.id]));
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const currentEnv = () => options.getEnv?.() ?? options.env;
   const cannedFor = (operationId: string) => {
     const authored = flowSampleVariants(options.nodeId, operationId);
-    const fixture = options.nodeId === 'scan-item' ? formflowStorySamples[operationId] : undefined;
     const supplied = options.canned?.[operationId];
-    return supplied?.length ? supplied : authored.length ? authored : fixture ?? [];
+    return supplied?.length ? supplied : authored;
   };
   return {
     setVariant(name) { variant = name; },
     setLiveServices(services) { live = services; },
-    now: () => options.env.clock ? new Date(options.env.clock.now) : new Date(),
+    now: () => currentEnv().clock ? new Date(currentEnv().clock!.now) : new Date(),
     timeZone: zone,
     uuid: randomUuid,
     async call(op) {
-      const operationId = operations.get(op.service);
-      const samples = operationId ? cannedFor(operationId) : [];
+      const samples = cannedFor(op.id);
       const sample = samples.find(item => item.name === variant) ?? samples.find(item => item.name === 'Default') ?? samples[0];
       if (sample) {
         await wait(options.delayMs ?? 400);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft } from 'lucide-react';
 import type { FormFlow, FormFlowField } from '../../shared/composition/form-flow';
 import {
@@ -8,7 +8,6 @@ import type { FormFlowOperand } from '../../shared/composition/expression';
 import { scalarText } from '../../shared/composition/evaluator';
 import { loadServices } from '../../workspace2/pickers/services';
 import { flowSampleVariants } from '../../workspace2/flow-form/sampleVariants';
-import { formflowStorySamples } from '../fixtures/formflow-story';
 import { useRender } from '../render-context';
 import { createPreviewFlowHost, type PreviewFlowHost } from './previewHost';
 import SimulatedScanner from './SimulatedScanner';
@@ -17,8 +16,8 @@ import SimulatedCapture from './SimulatedCapture';
 const operandText = (session: FlowSession, operand: FormFlowOperand | undefined, fallback = '') =>
   operand ? scalarText(evaluateFlowOperand(session, operand) ?? null) ?? fallback : fallback;
 
-function Field({ field, flow, session, snapshot, onSimulate }: {
-  field: FormFlowField; flow: FormFlow; session: FlowSession; snapshot: FlowSnapshot; onSimulate: (text: string) => void;
+function Field({ field, flow, session, snapshot }: {
+  field: FormFlowField; flow: FormFlow; session: FlowSession; snapshot: FlowSnapshot;
 }) {
   const id = field.id ?? field.key ?? '';
   const enabled = !snapshot.busy && (!field.enabledWhen || evaluateFlowPredicate(session, field.enabledWhen));
@@ -37,8 +36,12 @@ function Field({ field, flow, session, snapshot, onSimulate }: {
   if (field.control === 'photo-capture') return <SimulatedCapture label={field.capture?.shutterLabel ?? 'Capture'}
     disabled={!enabled} onCapture={data => void session.capture(data)}/>;
   if (field.control === 'date-presets') return <div className="sh-flow-presets" aria-label={field.label}>
-    {field.presets?.map((preset, index) => <button type="button" key={preset.label} onClick={() => void session.press(`${id}:${index}`)}>
-      {preset.label}</button>)}
+    {field.presets?.map((preset, index) => {
+      const selected = session.presetSelected(id, index);
+      return <button type="button" key={preset.label} disabled={!enabled} aria-pressed={selected}
+        onClick={() => void session.press(`${id}:${index}`)}>
+        {selected && <Check size={14} aria-hidden/>}{preset.label}</button>;
+    })}
   </div>;
   const label = <span className="sh-row-primary">{field.label}{field.required ? <span aria-label="required"> *</span> : null}</span>;
   if (field.control === 'toggle') return <label className="sh-row sh-form-row">
@@ -61,8 +64,11 @@ function Field({ field, flow, session, snapshot, onSimulate }: {
           value={typeof current === 'string' || typeof current === 'number' ? current : ''}
           placeholder={field.placeholder} onChange={event => {
             if (!field.key) return;
-            const value = type === 'number' ? Number(event.target.value) : event.target.value;
-            session.set(field.key, Number.isNaN(value as number) ? '' : value);
+            if (type === 'number' && event.target.value === '') session.clear(field.key);
+            else {
+              const value = type === 'number' ? Number(event.target.value) : event.target.value;
+              session.set(field.key, Number.isNaN(value as number) ? '' : value);
+            }
           }}/>}
   </label>;
 }
@@ -74,23 +80,30 @@ function completion(flow: FormFlow, session: FlowSession) {
   };
 }
 
-export default function FlowFormPreview({ flow, nodeId }: { flow: FormFlow; nodeId: string }) {
-  const { env } = useRender();
+export default function FlowFormPreview({ flow, nodeId, onDone }: {
+  flow: FormFlow; nodeId: string; onDone?(): void;
+}) {
+  const { env, formFlowSamples } = useRender();
+  const envRef = useRef(env);
+  envRef.current = env;
   const [simulated, setSimulated] = useState<string>();
   const host: PreviewFlowHost = useMemo(() => createPreviewFlowHost({
-    flow, nodeId, env, onSimulated: service => setSimulated(`Simulated: ${service}`),
-  }), [flow, nodeId, env]);
-  const session = useMemo(() => createFlowSession(flow, env, host), [flow, env, host]);
+    flow, nodeId, env: envRef.current, getEnv: () => envRef.current, canned: formFlowSamples,
+    onSimulated: service => setSimulated(`Simulated: ${service}`),
+  }), [flow, nodeId, formFlowSamples]);
+  const session = useMemo(() => createFlowSession(flow, () => envRef.current, host), [flow, host]);
   const [snapshot, setSnapshot] = useState<FlowSnapshot>(() => session.snapshot());
   const [variant, setVariant] = useState('Default');
+  const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
+    setDismissed(false);
     setSnapshot(session.snapshot());
-    return session.subscribe(() => setSnapshot(session.snapshot()));
+    const unsubscribe = session.subscribe(() => setSnapshot(session.snapshot()));
+    return () => { unsubscribe(); session.close(); };
   }, [session]);
   useEffect(() => host.setVariant(variant), [host, variant]);
   const step = flow.steps.find(item => item.id === snapshot.step)!;
-  const stepIndex = flow.steps.indexOf(step);
-  const subtitle = operandText(session, flow.subtitle, `Step ${stepIndex + 1} of ${flow.steps.length}`);
+  const subtitle = operandText(session, flow.subtitle);
   const instructions = (step.instructions ?? []).map(item => operandText(session, item)).filter(Boolean).join('\n\n');
   const runningBlocking = (flow.operations ?? []).find(operation => snapshot.ops[operation.id] === 'running'
     && operation.mode === 'blocking');
@@ -98,22 +111,30 @@ export default function FlowFormPreview({ flow, nodeId }: { flow: FormFlow; node
   const primary = step.primary;
   const primaryLabel = operandText(session, primary.label, 'Continue');
   const secondary = step.secondary;
-  const submits = primary.do.some(action => action.type === 'submit');
-  const primaryEnabled = !snapshot.busy && (!submits || snapshot.canSubmit)
+  const primaryEnabled = !snapshot.busy
     && (!primary.enabledWhen || evaluateFlowPredicate(session, primary.enabledWhen));
   const done = completion(flow, session);
   const variants = [...new Set((flow.operations ?? []).flatMap(operation => {
     const saved = flowSampleVariants(nodeId, operation.id);
-    const fixture = nodeId === 'scan-item' ? formflowStorySamples[operation.id] ?? [] : [];
-    return (saved.length ? saved : fixture).map(item => item.name);
+    const fixture = formFlowSamples?.[operation.id] ?? [];
+    return (fixture.length ? fixture : saved).map(item => item.name);
   }))];
+  const finish = useCallback(() => {
+    setDismissed(true);
+    session.close();
+    onDone?.();
+  }, [onDone, session]);
+  useEffect(() => {
+    if (snapshot.done && flow.submit.done.mode === 'dismiss') finish();
+  }, [finish, flow.submit.done.mode, snapshot.done]);
+  if (dismissed) return null;
   if (snapshot.done) return <div className="sh-form sh-flow-done" data-testid="formflow.done">
     <Check size={48} aria-hidden/><h3>{done.title}</h3>{done.message && <p>{done.message}</p>}
-    {flow.submit.done.mode === 'confirm' && <button type="button" className="sh-primary-button">Done</button>}
+    {flow.submit.done.mode === 'confirm' && <button type="button" className="sh-primary-button"
+      onClick={finish}>Done</button>}
   </div>;
   return <form className="sh-form sh-flow-form" aria-label={flow.title ?? 'Form flow'} onSubmit={event => event.preventDefault()}>
     <div className="sh-flow-toolbar">
-      <span>Step {stepIndex + 1} of {flow.steps.length}</span>
       <label>Simulate <select aria-label="Form flow response variant" value={variant} onChange={event => {
         host.setVariant(event.target.value); setVariant(event.target.value);
       }}>
@@ -122,7 +143,7 @@ export default function FlowFormPreview({ flow, nodeId }: { flow: FormFlow; node
       <button type="button" onClick={async () => { const services = await loadServices(); if (services) host.setLiveServices(services); }}>Run live</button>
     </div>
     <header className="sh-flow-header">
-      {stepIndex > 0 && <button type="button" className="sh-flow-back" data-testid="formflow.back"
+      {session.canGoBack() && <button type="button" className="sh-flow-back" data-testid="formflow.back"
         onClick={() => void session.press('__flow-back__')}><ChevronLeft size={18} aria-hidden/>Back</button>}
       {subtitle && <p className="sh-flow-subtitle">{subtitle}</p>}
       {instructions && <p className="sh-flow-instructions">{instructions}</p>}
@@ -138,7 +159,7 @@ export default function FlowFormPreview({ flow, nodeId }: { flow: FormFlow; node
           {group.title && <h3 className="sh-section-title">{operandText(session, group.title)}</h3>}
           <div className="sh-section-body">{group.fields.filter(field => snapshot.visibleFields.includes(field.id ?? field.key ?? ''))
             .map((field, index) => <Field key={field.id ?? field.key ?? index} field={field} flow={flow}
-              session={session} snapshot={snapshot} onSimulate={setSimulated}/>)}</div>
+              session={session} snapshot={snapshot}/>)}</div>
           {group.footer && <p className="sh-section-footer">{operandText(session, group.footer)}</p>}
         </section>)}</div>}
     {!snapshot.busy && <div className="sh-flow-footer">

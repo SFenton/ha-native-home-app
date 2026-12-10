@@ -1124,22 +1124,27 @@ is a manifest-mismatch reject, not a pending-capability case, so it carries no
 Studio's pure `form-flow-engine.ts` is the preview and corpus runtime. It
 evaluates initials once, clears touched and operation state on open, queues at
 most four operations, and drops a settle whose generation no longer owns the
-operation. A `same-input` success or in-flight call is reused; submit carries a
-UUID idempotency value until the rest of its canonical JSON changes. Invalid
-assignments are skipped one by one, while an unavailable data entry is omitted.
-Blocking operations replace the fields with the busy row; a failure retains the
-authored status/error and a stale call cannot assign. Submit checks required
-fields, `requires`, ensure operations and failed `blocksSubmit` operations in
-that order, then refreshes targets in parallel with a ten-second best-effort
-bound. Date offsets use calendar months, so January 31 plus one month clamps to
-February's last day. Closing cancels every still-running generation but does not
-recall a call already sent.
+operation. Result reads and `pick` entries are available only while their
+operation is `succeeded`. An operation's `reuse: "same-input"`, or an `ensure`
+run, reuses equal successful or in-flight input; an ordinary rerun starts a new
+generation. Submit carries a UUID idempotency value until the rest of its
+canonical JSON changes. Invalid assignments are skipped one by one, while an
+unavailable data entry is omitted. Blocking operations replace the fields with
+the busy row; a stale call cannot assign. A non-empty failure text replaces the
+status/error, while an empty failure text leaves them untouched. Submit checks
+`requires`, required fields, ensure operations and failed `blocksSubmit`
+operations in that order, then refreshes targets in parallel with a ten-second
+best-effort bound. Date offsets use calendar months, so January 31 plus one
+month clamps to February's last day. A confirmed or direct close abandons every
+still-running generation but does not recall a call already sent.
 
 The `contract/corpus/evaluation/form-flow-*.json` files are the cross-runtime
 answers for those semantics. Each case records the flow, the environment and
 scripted service answers, then one draft/touched/operation/call/status snapshot
-per event. `scripts/generate-form-flow-corpus.ts --record` is the recording
-path; ordinary generation verifies the committed answers.
+per event. Exit events assert the decision; the runner-only `reopen` event starts
+a fresh session so one case can cover multiple exit policies.
+`scripts/generate-form-flow-corpus.ts --record` is the recording path; ordinary
+generation verifies the committed answers.
 
 The form inspector is a pushed **Flow → Step → Group → Field** or **Flow →
 Operation** editor. It reuses the Data Flow step row and menu grammar. **Make It
@@ -1152,8 +1157,12 @@ while those uses remain. Operation samples are local Studio samples under
 document, export or publication.
 
 The preview uses the same flow session with simulated scanner and capture
-controls. It never requests camera permission or operates a physical device.
-An operation uses a canned variant first. For uncanned operations it can ask
+controls. The session is keyed by the flow and node, reads changing preview
+environment values by reference, and closes the previous session when it is
+replaced. It never requests camera permission or operates a physical device.
+An operation uses a canned variant keyed by operation id first; fixture answers
+are injected explicitly rather than inferred from a form node id. For uncanned
+operations it can ask
 the server to sample a service only when Home Assistant describes that service
 with `response.optional === false` and its domain is not in the existing
 `REFUSED_DOMAINS`; every other operation returns an empty result and is marked
