@@ -143,9 +143,7 @@
           {
             "id": "check",
             "service": "fixture.check",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

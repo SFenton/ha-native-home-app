@@ -3467,10 +3467,7 @@
             "id": "prepare",
             "service": "evershelf.prepare_scanned_product",
             "data": {
-              "barcode": null,
-              "brand": null,
-              "name": "Manual item",
-              "product_id": null
+              "name": "Manual item"
             }
           }
         ],
@@ -3514,8 +3511,6 @@
             "data": {
               "mode": "manual",
               "name": "Manual item",
-              "barcode": null,
-              "category": null,
               "product_id": 42,
               "product_fingerprint": "fp-42"
             }

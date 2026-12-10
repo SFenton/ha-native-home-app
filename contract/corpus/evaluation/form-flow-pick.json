@@ -178,9 +178,7 @@
           {
             "id": "source",
             "service": "fixture.source",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

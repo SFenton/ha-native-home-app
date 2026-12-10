@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "form-flow-exit-per-op",
-  "note": "Exit silently cancels a default operation; the add operation requires confirmation.",
+  "note": "Exit silently cancels a default operation, then Add requires and accepts confirmation.",
   "subject": {
     "formflow": {
       "draft": [
@@ -3339,6 +3339,59 @@
               "prepared_food": false
             }
           }
+        },
+        {
+          "after": 0,
+          "json": {
+            "found": true,
+            "product": {
+              "id": 42,
+              "name": "Tomatoes",
+              "brand": "Garden",
+              "category": "canned",
+              "barcode": "12345",
+              "prepared_food": false
+            }
+          }
+        }
+      ],
+      "prepare": [
+        {
+          "after": 0,
+          "json": {
+            "success": true,
+            "id": "42",
+            "product_fingerprint": "fp-42",
+            "prepared_food": false
+          }
+        }
+      ],
+      "suggest": [
+        {
+          "after": 0,
+          "json": {
+            "success": true,
+            "location": "dispensa",
+            "source": "history_barcode"
+          }
+        }
+      ],
+      "readExpiry": [
+        {
+          "after": 0,
+          "json": {
+            "success": true,
+            "found": true,
+            "expiry_date": "2027-01-31"
+          }
+        }
+      ],
+      "add": [
+        {
+          "after": 0,
+          "json": {
+            "success": true
+          }
         }
       ]
     }
@@ -3349,10 +3402,59 @@
         "scan": "12345"
       },
       {
-        "exit": true
+        "exit": true,
+        "decision": {
+          "action": "close"
+        }
       },
       {
         "settle": "resolve"
+      },
+      {
+        "reopen": true
+      },
+      {
+        "scan": "12345"
+      },
+      {
+        "settle": "resolve"
+      },
+      {
+        "settle": "prepare"
+      },
+      {
+        "settle": "suggest"
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "capture": "data:image/jpeg;base64,AAA="
+      },
+      {
+        "settle": "readExpiry"
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "exit": true,
+        "decision": {
+          "action": "confirm",
+          "title": "Stop Waiting?",
+          "message": "The item may still be added.",
+          "confirmLabel": "Stop"
+        }
+      },
+      {
+        "exit": true,
+        "confirmed": true,
+        "decision": {
+          "action": "close"
+        }
       }
     ],
     "snapshots": [
@@ -3411,13 +3513,114 @@
           "barcode"
         ],
         "ops": {
-          "resolve": "running",
+          "resolve": "idle",
           "prepare": "idle",
           "suggest": "idle",
           "readExpiry": "idle",
           "add": "idle"
         },
         "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": false,
+        "visibleFields": [
+          "name",
+          "scanAgain"
+        ],
+        "done": false
+      },
+      {
+        "step": "barcode",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "idle",
+          "prepare": "idle",
+          "suggest": "idle",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": false,
+        "visibleFields": [
+          "name",
+          "scanAgain"
+        ],
+        "done": false
+      },
+      {
+        "step": "barcode",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa"
+        },
+        "touched": [],
+        "ops": {
+          "resolve": "idle",
+          "prepare": "idle",
+          "suggest": "idle",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": false,
+        "visibleFields": [
+          "barcode",
+          "manualName"
+        ],
+        "done": false
+      },
+      {
+        "step": "barcode",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "running",
+          "prepare": "idle",
+          "suggest": "idle",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [
+          {
+            "id": "resolve",
+            "service": "evershelf.resolve_barcode",
+            "data": {
+              "barcode": "12345"
+            }
+          }
+        ],
         "status": null,
         "error": null,
         "busy": true,
@@ -3472,6 +3675,385 @@
         "visibleFields": [
           "name",
           "scanAgain"
+        ],
+        "done": false
+      },
+      {
+        "step": "barcode",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "running",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [
+          {
+            "id": "suggest",
+            "service": "evershelf.suggest_location",
+            "data": {
+              "mode": "barcode",
+              "name": "Tomatoes",
+              "barcode": "12345",
+              "category": "canned",
+              "product_id": 42,
+              "product_fingerprint": "fp-42"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "name",
+          "scanAgain"
+        ],
+        "done": false
+      },
+      {
+        "step": "barcode",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "name",
+          "scanAgain"
+        ],
+        "done": false
+      },
+      {
+        "step": "expiry",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "photo",
+          "manualDate"
+        ],
+        "done": false
+      },
+      {
+        "step": "expiry",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "running",
+          "add": "idle"
+        },
+        "calls": [
+          {
+            "id": "readExpiry",
+            "service": "evershelf.read_expiry_image",
+            "data": {
+              "image": "data:image/jpeg;base64,AAA="
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "photo",
+          "manualDate"
+        ],
+        "done": false
+      },
+      {
+        "step": "expiry",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": true,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42,
+          "expiry": "2027-01-31"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "succeeded",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": {
+          "text": "Expiration date read: 2027-01-31.",
+          "severity": "info"
+        },
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "hasExpiry",
+          "expiry",
+          "readAgain",
+          "expiryQuick"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": true,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42,
+          "expiry": "2027-01-31"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "succeeded",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "name",
+          "quantity",
+          "location",
+          "hasExpiry",
+          "expiry",
+          "prepared"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": true,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42,
+          "expiry": "2027-01-31"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "succeeded",
+          "add": "running"
+        },
+        "calls": [
+          {
+            "id": "add",
+            "service": "evershelf.add_scanned_item",
+            "data": {
+              "category": "canned",
+              "barcode": "12345",
+              "brand": "Garden",
+              "location": "dispensa",
+              "name": "Tomatoes",
+              "quantity": 1,
+              "expiry_date": "2027-01-31",
+              "expiry_user_set": true,
+              "product_id": 42,
+              "idempotency_key": "<uuid:1>"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "name",
+          "quantity",
+          "location",
+          "hasExpiry",
+          "expiry",
+          "prepared"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": true,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42,
+          "expiry": "2027-01-31"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "succeeded",
+          "add": "running"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "name",
+          "quantity",
+          "location",
+          "hasExpiry",
+          "expiry",
+          "prepared"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": true,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42,
+          "expiry": "2027-01-31"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "succeeded",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "name",
+          "quantity",
+          "location",
+          "hasExpiry",
+          "expiry",
+          "prepared"
         ],
         "done": false
       }

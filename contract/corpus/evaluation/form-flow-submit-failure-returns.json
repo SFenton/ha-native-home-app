@@ -123,7 +123,6 @@
             "id": "save",
             "service": "fixture.save",
             "data": {
-              "title": null,
               "request_id": "<uuid:1>"
             }
           }

@@ -219,9 +219,7 @@
           {
             "id": "first",
             "service": "fixture.first",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
@@ -249,9 +247,7 @@
           {
             "id": "second",
             "service": "fixture.second",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
@@ -279,9 +275,7 @@
           {
             "id": "third",
             "service": "fixture.third",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

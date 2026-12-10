@@ -5,7 +5,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
 import { formFlowSpecFirstIssues as specFirstIssues } from './form-flow-corpus-expectations';
-import { createFlowSession, FlowCallError, type FlowHost, type FlowSnapshot } from '../src/shared/composition/form-flow-engine';
+import { createFlowSession, FlowCallError, type ExitDecision, type FlowHost, type FlowSnapshot } from '../src/shared/composition/form-flow-engine';
 import type { Environment } from '../src/shared/composition/evaluator';
 import type { Json } from '../src/shared/types';
 
@@ -537,7 +537,8 @@ type EvaluationEvent =
   | { capture: string }
   | { settle: string }
   | { tick: number }
-  | { exit: true };
+  | { reopen: true }
+  | { exit: true; confirmed?: boolean; decision?: ExitDecision };
 interface EvaluationCase {
   format: 1;
   name: string;
@@ -575,19 +576,15 @@ const evalEnv = (responses: EvaluationCase['env']['responses'] = {}, extra: Part
 const evaluation = (name: string, note: string, formflow: J, events: EvaluationEvent[], env = evalEnv()) => {
   evalCases.push({ format: 1, name, note, subject: { formflow }, env, expected: { events, snapshots: [] } });
 };
-const flush = async () => {
-  for (let at = 0; at < 40; at++) await Promise.resolve();
-  await new Promise<void>(resolve => setImmediate(resolve));
-};
+const flush = async () => await new Promise<void>(resolve => setImmediate(resolve));
 
 async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
   let now = Date.parse(entry.env.clock);
   const responses = new Map(Object.entries(entry.env.responses).map(([id, list]) => [id, [...list]]));
-  const services = new Map((entry.subject.formflow.operations ?? []).map((item: J) => [item.service, item.id]));
   const waiting = new Map<string, { resolve: (json: Json) => void; reject: (error: unknown) => void }[]>();
   const host: FlowHost = {
     async call(call) {
-      const id = services.get(call.service) as string;
+      const id = call.id;
       return await new Promise<Json>((resolve, reject) => {
         const list = waiting.get(id) ?? [];
         list.push({ resolve, reject });
@@ -607,7 +604,7 @@ async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
       return { now: date.toISOString().slice(0, 19), utcOffsetMinutes: 0 };
     })(),
   };
-  const session = createFlowSession(entry.subject.formflow, environment, host);
+  let session = createFlowSession(entry.subject.formflow, environment, host);
   const snapshots: FlowSnapshot[] = [];
   for (const event of entry.expected.events) {
     if ('set' in event) session.set(event.set.key, event.set.value);
@@ -615,17 +612,24 @@ async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
     else if ('scan' in event) { void session.scan(event.scan); }
     else if ('capture' in event) { void session.capture(event.capture); }
     else if ('tick' in event) now += event.tick;
-    else if ('settle' in event) {
+    else if ('reopen' in event) {
+      session.close();
+      session = createFlowSession(entry.subject.formflow, environment, host);
+    } else if ('settle' in event) {
       const response = responses.get(event.settle)?.shift();
       const call = waiting.get(event.settle)?.shift();
       if (!response || !call) throw new Error(`${entry.name}: no scripted response or call for ${event.settle}; waiting=${[...waiting].map(([id, list]) => `${id}:${list.length}`).join(',')}; last=${JSON.stringify(snapshots.at(-1))}`);
       if ('error' in response) call.reject(new FlowCallError(response.error));
       else call.resolve(response.json);
-    } else session.exit();
+    } else {
+      const decision = session.exit(event.confirmed ? { confirmed: true } : undefined);
+      if (event.decision && JSON.stringify(decision) !== JSON.stringify(event.decision))
+        throw new Error(`${entry.name}: expected exit ${JSON.stringify(event.decision)}, got ${JSON.stringify(decision)}`);
+    }
     await flush();
     snapshots.push(session.snapshot());
   }
-  session.exit();
+  session.close();
   await flush();
   return snapshots;
 }
@@ -743,8 +747,10 @@ evaluation('form-flow-submit-ensure-reruns', 'Changed ensure input runs again be
 const blocked = evalFlow([evalOperation('prepare', { failWhen: exists(R('prepare', ['message'])), blocksSubmit: true }), evalOperation('save', { mode: 'blocking' })]);
 blocked.submit = { operation: 'save', ensure: ['prepare'], done: { mode: 'confirm', title: L('Saved') } };
 evaluation('form-flow-submit-blocked', 'A failed blocksSubmit operation refuses submission with that operation failure.', blocked, [
-  { press: 'run-prepare' }, { settle: 'prepare' }, { press: 'primary' },
-], evalEnv({ prepare: [{ after: 0, json: { message: 'Already saved.' } }] }));
+  { press: 'run-prepare' }, { settle: 'prepare' }, { press: 'primary' }, { settle: 'prepare' },
+], evalEnv({ prepare: [
+  { after: 0, json: { message: 'Already saved.' } }, { after: 0, json: { message: 'Already saved.' } },
+] }));
 
 const idempotent = evalFlow([evalOperation('save', { mode: 'blocking', idempotencyKey: 'request_id' })]);
 idempotent.submit.operation = 'save';
@@ -799,8 +805,8 @@ scannerFlow.steps = [{ ...evalStep('scan', { type: 'submit' }, [
   { id: 'clear', label: 'Clear', control: 'button', do: [{ type: 'set', key: 'barcode', value: { type: 'clear' } }] },
 ]) }];
 evaluation('form-flow-scanner-armed', 'A scan is ignored when its key is set; within cooldown a fresh scan is ignored too.', scannerFlow, [
-  { set: { key: 'barcode', value: 'Existing' } }, { scan: 'First' }, { press: 'clear' }, { scan: 'Second' }, { scan: 'Third' },
-  { tick: 900 }, { scan: 'Fourth' },
+  { set: { key: 'barcode', value: 'Existing' } }, { scan: 'First' }, { press: 'clear' }, { scan: 'Second' },
+  { settle: 'resolve' }, { press: 'clear' }, { scan: 'Third' }, { tick: 900 }, { scan: 'Fourth' }, { settle: 'resolve' },
 ], evalEnv({ resolve: [{ after: 0, json: {} }, { after: 0, json: {} }] }));
 
 const picked = evalFlow([evalOperation('source'), evalOperation('consume')]);
@@ -828,9 +834,13 @@ evaluation('form-flow-add-item-happy', 'The Add Item flow walks barcode, prepare
 
 const barcodeUsed = addItemEvaluation();
 evaluation('form-flow-add-item-barcode-used', 'A prepare barcode_already_used response blocks Add and preserves the message.', barcodeUsed, [
-  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { press: 'primary' }, { press: 'primary' }, { press: 'primary' },
+  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { press: 'primary' }, { press: 'primary' },
+  { press: 'primary' }, { settle: 'prepare' },
 ], evalEnv({
-  resolve: [{ after: 0, json: addHappy.resolve }], prepare: [{ after: 0, json: { success: false, message: 'Barcode is already used.' } }],
+  resolve: [{ after: 0, json: addHappy.resolve }], prepare: [
+    { after: 0, json: { success: false, message: 'Barcode is already used.' } },
+    { after: 0, json: { success: false, message: 'Barcode is already used.' } },
+  ],
 }));
 
 const manual = addItemEvaluation();
@@ -845,6 +855,19 @@ evaluation('form-flow-add-item-scan-again', 'Scan Again clears barcode and produ
 ], evalEnv({ resolve: [
   { after: 0, json: addHappy.resolve }, { after: 0, json: { ...addHappy.resolve, product: { ...addHappy.resolve.product, id: 84, name: 'Beans' } } },
 ], prepare: [{ after: 0, json: addHappy.prepare }] }));
+
+const scanAgainManual = addItemEvaluation();
+evaluation('form-flow-add-item-scan-again-manual', 'Scan Again followed by a manual name cannot carry result data from the cancelled barcode lookup.', scanAgainManual, [
+  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
+  { press: 'scanAgain' }, { press: 'manualName' }, { set: { key: 'name', value: 'Loose Apples' } },
+  { press: 'primary' }, { settle: 'prepare' }, { settle: 'suggest' },
+], evalEnv({
+  resolve: [{ after: 0, json: addHappy.resolve }], prepare: [
+    { after: 0, json: addHappy.prepare }, { after: 0, json: { ...addHappy.prepare, product_fingerprint: 'manual-apples' } },
+  ], suggest: [
+    { after: 0, json: addHappy.suggest }, { after: 0, json: { ...addHappy.suggest, location: 'frigo' } },
+  ],
+}));
 
 const firstStatus = addItemEvaluation();
 evaluation('form-flow-status-first-match', 'Resolve uses the first matching warning status and a later edit clears the line.', firstStatus, [
@@ -866,9 +889,17 @@ evaluation('form-flow-presets-also', 'Choosing a date preset touches expiry and 
 ], evalEnv({ prepare: [{ after: 0, json: addHappy.prepare }], suggest: [{ after: 0, json: addHappy.suggest }] }));
 
 const exits = addItemEvaluation();
-evaluation('form-flow-exit-per-op', 'Exit silently cancels a default operation; the add operation requires confirmation.', exits, [
-  { scan: '12345' }, { exit: true }, { settle: 'resolve' },
-], evalEnv({ resolve: [{ after: 0, json: addHappy.resolve }] }));
+evaluation('form-flow-exit-per-op', 'Exit silently cancels a default operation, then Add requires and accepts confirmation.', exits, [
+  { scan: '12345' }, { exit: true, decision: { action: 'close' } }, { settle: 'resolve' }, { reopen: true },
+  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
+  { press: 'primary' }, { capture: 'data:image/jpeg;base64,AAA=' }, { settle: 'readExpiry' },
+  { press: 'primary' }, { press: 'primary' }, { exit: true, decision: {
+    action: 'confirm', title: 'Stop Waiting?', message: 'The item may still be added.', confirmLabel: 'Stop',
+  } }, { exit: true, confirmed: true, decision: { action: 'close' } },
+], evalEnv({
+  ...Object.fromEntries(Object.entries(addHappy).map(([id, json]) => [id, [{ after: 0, json }]])),
+  resolve: [{ after: 0, json: addHappy.resolve }, { after: 0, json: addHappy.resolve }],
+}));
 
 const evaluationFiles = await Promise.all(evalCases.map(async entry => {
   const actual = await runEvaluation(entry);

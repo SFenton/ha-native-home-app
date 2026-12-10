@@ -90,7 +90,7 @@ describe('form-flow engine', () => {
   it('reuses equal ensure input while in flight and awaits it before submit', async () => {
     const prepare = deferred<Json>(), save = deferred<Json>();
     const value = flow([
-      operation('prepare', { mode: 'background', reuse: 'same-input', data: [] }),
+      operation('prepare', { mode: 'background', data: [] }),
       operation('save', { data: [] }),
     ]);
     value.submit = {
@@ -110,6 +110,54 @@ describe('form-flow engine', () => {
     save.resolve({});
     await submitted;
     expect(session.snapshot().done).toBe(true);
+  });
+
+  it('restarts equal in-flight work unless reuse or ensure explicitly permits joining', async () => {
+    const waits = [deferred<Json>(), deferred<Json>()];
+    const value = flow([operation('lookup', { mode: 'background', data: [] })]);
+    value.steps[0].primary.do = [{ type: 'run', operation: 'lookup' }];
+    let call = 0;
+    const started: Json[] = [];
+    const session = createFlowSession(value, environment, hostOf(request => {
+      started.push(request.data);
+      return waits[call++].promise;
+    }));
+    await session.press('primary');
+    await session.press('primary');
+    expect(started).toHaveLength(2);
+    waits[0].resolve({ stale: true });
+    waits[1].resolve({ fresh: true });
+  });
+
+  it('omits unavailable operands and hides stale result data while an operation reruns', async () => {
+    const source = [deferred<Json>(), deferred<Json>()];
+    const value = flow([
+      operation('source', { mode: 'background', data: [] }),
+      operation('consume', { mode: 'background', data: [
+        { key: 'missing', value: draft('missing') },
+        { key: 'category', value: result('source', ['product', 'category']) },
+        { pick: ['category'], from: { operation: 'source', path: ['product'] } },
+      ] }),
+    ]);
+    value.draft.push({ key: 'missing', kind: 'text' });
+    value.steps[0].groups[0].fields.push(
+      { id: 'run-source', label: 'Source', control: 'button', do: [{ type: 'run', operation: 'source' }] },
+      { id: 'run-consume', label: 'Consume', control: 'button', do: [{ type: 'run', operation: 'consume' }] },
+    );
+    let sourceCall = 0;
+    const consumed: Json[] = [];
+    const session = createFlowSession(value, environment, hostOf(request => {
+      if (request.id === 'source') return source[sourceCall++].promise;
+      consumed.push(request.data);
+      return Promise.resolve({});
+    }));
+    await session.press('run-source');
+    source[0].resolve({ product: { category: 'canned' } });
+    await vi.waitFor(() => expect(session.snapshot().ops.source).toBe('succeeded'));
+    await session.press('run-source');
+    await session.press('run-consume');
+    await vi.waitFor(() => expect(consumed).toEqual([{}]));
+    source[1].resolve({ product: { category: 'fresh' } });
   });
 
   it('reuses idempotency UUIDs until evaluated submit data changes', async () => {
@@ -158,6 +206,8 @@ describe('form-flow engine', () => {
       do: [{ type: 'set', key: 'title', value: { type: 'operand', value: literal('Secondary') } }],
     };
     value.steps[0].groups[0].fields.push({
+      id: 'photo', label: 'Photo note', control: 'note', value: literal('Not a capture field'),
+    }, {
       id: 'picture-input', label: 'Picture', control: 'photo-capture',
       capture: { maxSide: 1600, quality: 0.8, shutterLabel: 'Read', onCapture: [{ type: 'run', operation: 'save' }] },
     });
@@ -165,17 +215,70 @@ describe('form-flow engine', () => {
       type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable',
     } }];
     const call = deferred<Json>();
-    const session = createFlowSession(value, environment, hostOf(() => call.promise));
+    const called = vi.fn(() => call.promise);
+    const host = hostOf(called);
+    const session = createFlowSession(value, environment, host);
     const listener = vi.fn();
     const unsubscribe = session.subscribe(listener);
     await session.press('secondary');
     expect(listener).toHaveBeenCalled();
     unsubscribe();
     await session.capture('data:image/jpeg;base64,AAA=');
+    await vi.waitFor(() => expect(called).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'save', data: { image: 'data:image/jpeg;base64,AAA=' },
+    })));
     expect(session.exit()).toEqual({ action: 'close' });
     expect(session.snapshot().ops.save).toBe('idle');
     expect(session.exit()).toEqual({ action: 'close' });
     session.set('title', 'Ignored');
+  });
+
+  it('confirms a busy exit and abandons the operation only after close', async () => {
+    const wait = deferred<Json>();
+    const value = flow([operation('save', {
+      assign: [{ key: 'title', policy: 'always', value: result('save', ['title']) }],
+      exitWhileBusy: 'confirm',
+    })]);
+    value.exit = {
+      whileBusy: 'cancel',
+      confirm: { title: 'Stop Waiting?', message: 'The item may still save.', confirmLabel: 'Stop' },
+      withChanges: 'confirm',
+    };
+    const session = createFlowSession(value, environment, hostOf(() => wait.promise));
+    const pressed = session.press('primary');
+    await vi.waitFor(() => expect(session.snapshot().busy).toBe(true));
+    expect(session.exit()).toEqual({
+      action: 'confirm', title: 'Stop Waiting?', message: 'The item may still save.', confirmLabel: 'Stop',
+    });
+    expect(session.snapshot().ops.save).toBe('running');
+    expect(session.exit({ confirmed: true })).toEqual({ action: 'close' });
+    expect(session.snapshot().ops.save).toBe('idle');
+    wait.resolve({ title: 'Late' });
+    await pressed;
+    expect(session.snapshot().draft.title).toBeUndefined();
+    expect(session.exit()).toEqual({ action: 'close' });
+  });
+
+  it('keeps an existing status when a silent background failure settles', async () => {
+    const quiet = deferred<Json>();
+    const value = flow([
+      operation('quiet', { mode: 'background', data: [], failureText: literal('') }),
+      operation('message', { mode: 'background', data: [], status: [{ text: literal('Kept'), severity: 'info' }] }),
+    ]);
+    value.steps[0].groups[0].fields.push(
+      { id: 'quiet', label: 'Quiet', control: 'button', do: [{ type: 'run', operation: 'quiet' }] },
+      { id: 'message', label: 'Message', control: 'button', do: [{ type: 'run', operation: 'message' }] },
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const session = createFlowSession(value, environment, hostOf(request =>
+      request.id === 'quiet' ? quiet.promise : Promise.resolve({})));
+    await session.press('quiet');
+    await session.press('message');
+    await vi.waitFor(() => expect(session.snapshot().status).toEqual({ text: 'Kept', severity: 'info' }));
+    quiet.reject(new Error('transport'));
+    await vi.waitFor(() => expect(session.snapshot().ops.quiet).toBe('failed'));
+    expect(session.snapshot().status).toEqual({ text: 'Kept', severity: 'info' });
+    expect(warn).toHaveBeenCalled();
   });
 
   it('refuses invalid targets and payloads larger than the flow limits', async () => {
@@ -201,6 +304,19 @@ describe('form-flow engine', () => {
     expect(responseSession.snapshot().ops.response).toBe('failed');
   });
 
+  it('clears a refresh timeout as soon as refresh succeeds', async () => {
+    vi.useFakeTimers();
+    const value = flow([operation('save')]);
+    value.steps[0].primary.do = [{ type: 'submit' }];
+    value.submit.refresh = [{ sourceId: 'inventory' }];
+    const host = hostOf(async () => ({}));
+    host.refresh = vi.fn(async () => {});
+    const session = createFlowSession(value, environment, host);
+    await session.press('primary');
+    expect(session.snapshot().done).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('refuses a required submit and bounds refresh work to ten seconds', async () => {
     vi.useFakeTimers();
     const value = flow([operation('save')]);
@@ -211,12 +327,13 @@ describe('form-flow engine', () => {
     host.refresh = vi.fn(() => new Promise(() => {}));
     const session = createFlowSession(value, environment, host);
     await session.press('primary');
-    expect(session.snapshot()).toMatchObject({ error: 'Complete the required fields.', ops: { save: 'idle' } });
+    expect(session.snapshot()).toMatchObject({ error: null, ops: { save: 'idle' } });
     session.set('title', 'Ready');
     const pressed = session.press('primary');
     await vi.advanceTimersByTimeAsync(10_100);
     await pressed;
     expect(session.snapshot().done).toBe(true);
     expect(host.refresh).toHaveBeenCalledWith({ sourceId: 'inventory' });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

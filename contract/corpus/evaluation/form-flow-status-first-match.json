@@ -3424,7 +3424,10 @@
           "add": "idle"
         },
         "calls": [],
-        "status": null,
+        "status": {
+          "text": "No barcode match found for missing.",
+          "severity": "warning"
+        },
         "error": null,
         "busy": false,
         "canSubmit": false,

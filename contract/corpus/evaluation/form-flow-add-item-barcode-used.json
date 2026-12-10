@@ -3348,6 +3348,13 @@
             "success": false,
             "message": "Barcode is already used."
           }
+        },
+        {
+          "after": 0,
+          "json": {
+            "success": false,
+            "message": "Barcode is already used."
+          }
         }
       ]
     }
@@ -3371,6 +3378,9 @@
       },
       {
         "press": "primary"
+      },
+      {
+        "settle": "prepare"
       }
     ],
     "snapshots": [
@@ -3613,6 +3623,47 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "visibleFields": [
+          "name",
+          "quantity",
+          "location",
+          "hasExpiry",
+          "prepared"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {
+          "manual": false,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "barcode": "12345",
+          "name": "Tomatoes",
+          "brand": "Garden",
+          "productId": 42
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded",
+          "prepare": "failed",
+          "suggest": "idle",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": {
+          "text": "Barcode is already used.",
+          "severity": "error"
+        },
+        "error": "Barcode is already used.",
+        "busy": false,
+        "canSubmit": false,
         "visibleFields": [
           "name",
           "quantity",

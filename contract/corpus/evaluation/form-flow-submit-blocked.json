@@ -153,6 +153,12 @@
           "json": {
             "message": "Already saved."
           }
+        },
+        {
+          "after": 0,
+          "json": {
+            "message": "Already saved."
+          }
         }
       ]
     }
@@ -167,6 +173,9 @@
       },
       {
         "press": "primary"
+      },
+      {
+        "settle": "prepare"
       }
     ],
     "snapshots": [
@@ -182,9 +191,7 @@
           {
             "id": "prepare",
             "service": "fixture.prepare",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
@@ -233,15 +240,36 @@
           {
             "id": "prepare",
             "service": "fixture.prepare",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "prepare": "failed",
+          "save": "idle"
+        },
+        "calls": [],
+        "status": {
+          "text": "Unable to prepare.",
+          "severity": "error"
+        },
+        "error": "Unable to prepare.",
+        "busy": false,
+        "canSubmit": false,
         "visibleFields": [
           "title",
           "run-prepare",

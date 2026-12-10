@@ -11,7 +11,7 @@ export class FlowCallError extends Error {
 }
 
 export interface FlowHost {
-  call(op: { service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
+  call(op: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
   now(): Date;
   timeZone: string;
   uuid(): string;
@@ -36,15 +36,20 @@ export interface FlowSnapshot {
 }
 export type ExitDecision =
   | { action: 'close' }
-  | { action: 'confirm'; title: string; message: string; confirmLabel: string };
+  | { action: 'confirm'; title: string; message: string; confirmLabel: string }
+  | { action: 'confirm'; reason: 'discard' };
 
 export interface FlowSession {
   snapshot(): FlowSnapshot;
   set(key: string, value: Json): void;
+  clear(key: string): void;
   press(target: 'primary' | 'secondary' | string): Promise<void>;
   scan(code: string): Promise<void>;
   capture(dataUrl: string): Promise<void>;
-  exit(): ExitDecision;
+  canGoBack(): boolean;
+  presetSelected(fieldId: string, presetIndex: number): boolean;
+  exit(options?: { confirmed?: boolean }): ExitDecision;
+  close(): void;
   subscribe(fn: () => void): () => void;
 }
 const flowEvaluators = new WeakMap<FlowSession, {
@@ -93,7 +98,7 @@ function addDays(date: string, days: number): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
-export function createFlowSession(flow: FormFlow, base: Environment, host: FlowHost): FlowSession {
+export function createFlowSession(flow: FormFlow, base: Environment | (() => Environment), host: FlowHost): FlowSession {
   const listeners = new Set<() => void>();
   const drafts = new Map(flow.draft.map(draft => [draft.key, draft]));
   const operations = new Map((flow.operations ?? []).map(operation => [operation.id, operation]));
@@ -125,15 +130,19 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
   });
   const changed = () => { listeners.forEach(listener => listener()); };
 
-  const environment = (input?: Json, current?: { id: string; response: Json }): Environment => ({
-    ...base,
-    read: base.read,
-    flow: {
-      draft, touched, results: current ? { ...results, [current.id]: current.response } : results,
-      ops: operationState(), step: stepIndex, stepCount: flow.steps.length, input,
-      stepId: flow.steps[stepIndex].id,
-    },
-  });
+  const environment = (input?: Json, current?: { id: string; response: Json }): Environment => {
+    const source = typeof base === 'function' ? base() : base;
+    const ops = operationState();
+    if (current) ops[current.id] = 'succeeded';
+    return {
+      ...source,
+      flow: {
+        draft, touched, results: current ? { ...results, [current.id]: current.response } : results,
+        ops, step: stepIndex, stepCount: flow.steps.length, input,
+        stepId: flow.steps[stepIndex].id,
+      },
+    };
+  };
   const evaluate = (operand: FormFlowOperand, input?: Json, current?: { id: string; response: Json }): Json | undefined => {
     const result = evaluateOperand(operand, environment(input, current));
     return result.status === 'value' ? result.value : undefined;
@@ -210,6 +219,19 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
       running.reject();
     }
   };
+  const close = () => {
+    if (closed) return;
+    for (const operation of flow.operations ?? []) {
+      if (states[operation.id] !== 'running') continue;
+      abandon(operation.id);
+      generations[operation.id] += 1;
+      states[operation.id] = 'idle';
+      delete inFlight[operation.id];
+      delete failureMessages[operation.id];
+    }
+    closed = true;
+    changed();
+  };
 
   const valueAtPath = (value: Json | undefined, path: readonly string[]): Json | undefined => {
     let found = value;
@@ -229,7 +251,8 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
         const found = evaluate(entry.value, input);
         if (found !== undefined) data[entry.key] = found;
       } else {
-        const baseValue = valueAtPath(results[entry.from.operation], entry.from.path);
+        const baseValue = states[entry.from.operation] === 'succeeded'
+          ? valueAtPath(results[entry.from.operation], entry.from.path) : undefined;
         if (!isRecord(baseValue)) continue;
         for (const key of entry.pick) if (own(baseValue, key) && present(baseValue[key])) data[key] = baseValue[key];
       }
@@ -254,23 +277,21 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
     if (message) {
       error = message;
       status = { text: message, severity: 'error' };
-    } else {
-      error = null;
-      status = null;
     }
     if (cause) console.warn(`Form flow operation ${operation.id} failed:`, cause instanceof Error ? cause.message : cause);
     changed();
   };
 
-  const startOperation = (id: string, input?: Json): Promise<void> => {
+  const startOperation = (id: string, input?: Json, sameInput = false): Promise<void> => {
     const operation = operations.get(id);
     if (!operation) return Promise.resolve();
-    status = null; error = null;
     if (operation.when && !condition(operation.when)) {
       states[id] = 'skipped';
+      delete failureMessages[id];
       changed();
       return Promise.resolve();
     }
+    status = null; error = null;
     delete failureMessages[id];
     const evaluated = operationInput(operation, input);
     if (evaluated instanceof Error) {
@@ -279,9 +300,10 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
       failed(operation, generation);
       return Promise.resolve();
     }
+    const reusesInput = sameInput || operation.reuse === 'same-input';
     const existing = inFlight[id];
-    if (existing?.fingerprint === evaluated.fingerprint) return existing.promise;
-    if (operation.reuse === 'same-input' && lastSuccess[id] === evaluated.fingerprint) {
+    if (reusesInput && existing?.fingerprint === evaluated.fingerprint) return existing.promise;
+    if (reusesInput && lastSuccess[id] === evaluated.fingerprint) {
       states[id] = 'succeeded';
       changed();
       return Promise.resolve();
@@ -306,6 +328,7 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
             });
             return await Promise.race([
               host.call({
+                id: operation.id,
                 service: operation.service, ...(callInput.target === undefined ? {} : { target: callInput.target }),
                 data, timeoutMs: operation.timeoutSeconds * 1000, response: operation.kind === 'response',
               }),
@@ -407,14 +430,14 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
 
   const submit = async () => {
     if (!flow.submit.requires || condition(flow.submit.requires)) {
-      if (missingRequired()) { error = 'Complete the required fields.'; status = null; changed(); return; }
+      if (missingRequired()) { error = null; status = null; changed(); return; }
     } else {
       error = flow.submit.requiresText ? text(flow.submit.requiresText) : '';
       status = error ? { text: error, severity: 'error' } : null;
       changed();
       return;
     }
-    for (const id of flow.submit.ensure ?? []) await startOperation(id);
+    for (const id of flow.submit.ensure ?? []) await startOperation(id, undefined, true);
     const blocked = blockedOperation();
     if (blocked) {
       error = failureMessages[blocked.id] ?? text(blocked.failureText);
@@ -426,19 +449,20 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
     await startOperation(flow.submit.operation);
     if (states[flow.submit.operation] !== 'succeeded') { stepIndex = submittedFrom; changed(); return; }
     await Promise.all((flow.submit.refresh ?? []).map(async target => {
-      try { await Promise.race([host.refresh(target), new Promise<never>((_resolve, reject) =>
-        setTimeout(() => reject(new Error('refresh-timeout')), 10_000))]); }
-      catch { /* Refresh is best effort; submission remains successful. */ }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          host.refresh(target),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(() => reject(new Error('refresh-timeout')), 10_000);
+            (timer as unknown as { unref?: () => void }).unref?.();
+          }),
+        ]);
+      } catch { /* Refresh is best effort; submission remains successful. */ }
+      finally { if (timer !== undefined) clearTimeout(timer); }
     }));
     done = true;
-    if (flow.submit.done.mode === 'dismiss') closed = true;
-    if (closed) for (const operation of flow.operations ?? []) {
-      if (states[operation.id] !== 'running') continue;
-      abandon(operation.id);
-      generations[operation.id] += 1;
-      states[operation.id] = 'idle';
-      delete failureMessages[operation.id];
-    }
+    if (flow.submit.done.mode === 'dismiss') close();
     changed();
   };
 
@@ -482,6 +506,12 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
       assignDraft(key, value, true);
       status = null; error = null; changed();
     },
+    clear(key) {
+      if (closed) return;
+      delete draft[key];
+      touched.add(key);
+      status = null; error = null; changed();
+    },
     async press(target) {
       if (closed) return;
       if (target === '__flow-back__') await runActions([{ type: 'back' }], true);
@@ -514,28 +544,40 @@ export function createFlowSession(flow: FormFlow, base: Environment, host: FlowH
       await runActions(field.scanner.onValue, true);
     },
     async capture(dataUrl) {
-      const field = fieldById('photo') ?? flow.steps[stepIndex].groups.flatMap(group => group.fields)
+      const field = flow.steps[stepIndex].groups.flatMap(group => group.fields)
         .find(item => item.control === 'photo-capture');
       if (closed || !field?.capture) return;
       await runActions(field.capture.onCapture, true, dataUrl);
     },
-    exit() {
-      const running = (flow.operations ?? []).find(operation => states[operation.id] === 'running'
-        && operation.mode === 'blocking' && (operation.exitWhileBusy ?? flow.exit?.whileBusy) === 'confirm');
-      if (running && flow.exit?.confirm) return { action: 'confirm', ...flow.exit.confirm };
-      if (flow.exit?.withChanges === 'confirm' && touched.size)
-        return { action: 'confirm', title: 'Discard changes?', message: 'Your entries will be lost.', confirmLabel: 'Discard' };
-      for (const operation of flow.operations ?? []) {
-        if (states[operation.id] === 'running') {
-          abandon(operation.id);
-          generations[operation.id] += 1;
-          states[operation.id] = 'idle';
-        }
+    canGoBack() { return history.length > 0; },
+    presetSelected(fieldId, presetIndex) {
+      const field = fieldById(fieldId);
+      const preset = field?.control === 'date-presets' ? field.presets?.[presetIndex] : undefined;
+      if (!field?.key || !preset) return false;
+      const today = clockToday(host);
+      const date = 'days' in preset.add ? addDays(today, preset.add.days) : addCalendarMonths(today, preset.add.months);
+      return draft[field.key] === date;
+    },
+    exit(options) {
+      if (closed) return { action: 'close' };
+      if (options?.confirmed) {
+        close();
+        return { action: 'close' };
       }
-      closed = true;
-      changed();
+      const running = (flow.operations ?? []).find(operation => states[operation.id] === 'running'
+        && operation.mode === 'blocking');
+      if (running) {
+        const policy = running.exitWhileBusy ?? flow.exit?.whileBusy;
+        if (policy === 'confirm' && flow.exit?.confirm) return { action: 'confirm', ...flow.exit.confirm };
+        close();
+        return { action: 'close' };
+      }
+      if (flow.exit?.withChanges === 'confirm' && touched.size)
+        return { action: 'confirm', reason: 'discard' };
+      close();
       return { action: 'close' };
     },
+    close,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
   flowEvaluators.set(session, { operand: value => evaluate(value), predicate: value => condition(value) });

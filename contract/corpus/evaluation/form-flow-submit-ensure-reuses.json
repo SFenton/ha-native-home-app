@@ -174,9 +174,7 @@
           {
             "id": "prepare",
             "service": "fixture.prepare",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
@@ -222,9 +220,7 @@
           {
             "id": "save",
             "service": "fixture.save",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

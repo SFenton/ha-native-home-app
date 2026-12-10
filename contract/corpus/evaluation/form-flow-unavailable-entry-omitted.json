@@ -133,7 +133,6 @@
             "id": "omit",
             "service": "fixture.omit",
             "data": {
-              "missing": null,
               "literal": null
             }
           }

@@ -155,9 +155,7 @@
           {
             "id": "lookup",
             "service": "fixture.lookup",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

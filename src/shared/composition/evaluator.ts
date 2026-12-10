@@ -16,8 +16,8 @@ import { finiteNumber, formatNumber, roundHalfAwayFromZero, scalarText, textEqua
  * nothing throws except the budget hook a flow installs.
  *
  * Conditions give yes, no or unknown (Kleene logic). `compare`, `in` and `exists` give unknown only when an operand is `loading` or
- * `unavailable`; a value, null or wrongly typed, gives no. A flow runs the same definition in `flow` mode: there is no `loading` or
- * `unavailable` (a missing value is `null`, so a condition is yes or no), and an `object` or `list` keeps a null part as null.
+ * `unavailable`; a value, null or wrongly typed, gives no. A structured form flow uses the same operand results as every other consumer;
+ * a predicate with an unavailable value answers `no`, while operation data omits that value. The boolean Data Flow mode keeps its null gaps.
  * Text equality, text order, number text and rounding are the rules of `pipeline/text.ts`, which the app follows too.
  */
 
@@ -185,8 +185,7 @@ export function evaluateOperand(operand: FormFlowOperand, env: Environment): Rea
 export function evaluateOperand(operand: Operand | FormFlowOperand, env: Environment): ReadResult {
   env.spend?.();
   const result = operandResult(operand, env);
-  // A flow has no loading or unavailable: a gap is null.
-  const answer = env.flow && result.status !== 'value' ? value(null) : result;
+  const answer = env.flow === true && result.status !== 'value' ? value(null) : result;
   if (env.observe) notifyEvaluation(env.observe, { kind: 'operand', node: operand, result: answer, item: env.item, index: env.index, cost: env.observationCost ? { used: env.observationCost.spent, limit: env.observationCost.limit } : undefined });
   return answer;
 }
@@ -211,7 +210,7 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
         result = flow && Object.hasOwn(flow.draft, from.key) ? value(flow.draft[from.key] as Json) : unavailable;
       } else if (from.type === 'result') {
         const flow = typeof env.flow === 'object' ? env.flow : undefined;
-        const found = flow?.results[from.operation];
+        const found = flow?.ops[from.operation] === 'succeeded' ? flow.results[from.operation] : undefined;
         result = found === undefined ? unavailable : value(valueAt(found, from.path));
       } else {
         const found = typeof env.flow === 'object' ? env.flow.input : undefined;

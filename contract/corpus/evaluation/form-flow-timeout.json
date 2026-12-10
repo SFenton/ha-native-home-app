@@ -121,9 +121,7 @@
           {
             "id": "slow",
             "service": "fixture.slow",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

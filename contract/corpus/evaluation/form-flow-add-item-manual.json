@@ -3461,10 +3461,7 @@
             "id": "prepare",
             "service": "evershelf.prepare_scanned_product",
             "data": {
-              "barcode": null,
-              "brand": null,
-              "name": "Loose Tomatoes",
-              "product_id": null
+              "name": "Loose Tomatoes"
             }
           }
         ],
@@ -3508,8 +3505,6 @@
             "data": {
               "mode": "manual",
               "name": "Loose Tomatoes",
-              "barcode": null,
-              "category": null,
               "product_id": 42,
               "product_fingerprint": "fp-42"
             }

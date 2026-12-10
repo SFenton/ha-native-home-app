@@ -152,6 +152,12 @@
         "scan": "Second"
       },
       {
+        "settle": "resolve"
+      },
+      {
+        "press": "clear"
+      },
+      {
         "scan": "Third"
       },
       {
@@ -159,6 +165,9 @@
       },
       {
         "scan": "Fourth"
+      },
+      {
+        "settle": "resolve"
       }
     ],
     "snapshots": [
@@ -239,9 +248,7 @@
           {
             "id": "resolve",
             "service": "fixture.resolve",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
@@ -263,7 +270,61 @@
           "barcode"
         ],
         "ops": {
-          "resolve": "running"
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "resolve": "succeeded"
         },
         "calls": [],
         "status": null,
@@ -279,7 +340,7 @@
       {
         "step": "scan",
         "draft": {
-          "barcode": "Second"
+          "barcode": "Fourth"
         },
         "touched": [
           "barcode"
@@ -287,7 +348,13 @@
         "ops": {
           "resolve": "running"
         },
-        "calls": [],
+        "calls": [
+          {
+            "id": "resolve",
+            "service": "fixture.resolve",
+            "data": {}
+          }
+        ],
         "status": null,
         "error": null,
         "busy": false,
@@ -301,13 +368,13 @@
       {
         "step": "scan",
         "draft": {
-          "barcode": "Second"
+          "barcode": "Fourth"
         },
         "touched": [
           "barcode"
         ],
         "ops": {
-          "resolve": "running"
+          "resolve": "succeeded"
         },
         "calls": [],
         "status": null,

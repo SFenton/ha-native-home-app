@@ -125,9 +125,7 @@
           {
             "id": "save",
             "service": "fixture.save",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

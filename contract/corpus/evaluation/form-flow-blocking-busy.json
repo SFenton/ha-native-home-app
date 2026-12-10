@@ -171,9 +171,7 @@
           {
             "id": "block",
             "service": "fixture.block",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
@@ -219,9 +217,7 @@
           {
             "id": "background",
             "service": "fixture.background",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,

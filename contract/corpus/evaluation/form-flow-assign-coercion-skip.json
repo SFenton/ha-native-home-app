@@ -161,9 +161,7 @@
           {
             "id": "assign",
             "service": "fixture.assign",
-            "data": {
-              "title": null
-            }
+            "data": {}
           }
         ],
         "status": null,
