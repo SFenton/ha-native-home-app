@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.32
+
+- Maintenance and internal changes.
+
 ## 0.3.31
 
 - Reset to Default now updates the Background Blur preview.
