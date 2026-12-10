@@ -708,7 +708,8 @@ evaluation('form-flow-submit-required-unvisited', 'Goto skips a step with a blan
 ], evalEnv({ save: [{ after: 0, json: {} }] }));
 
 const firstRequired = evalFlow([evalOperation('save', { mode: 'blocking' })], {
-  draft: [{ key: 'title', kind: 'text' }, { key: 'details', kind: 'text' }],
+  // Draft order is the reverse of step order, so draft-order selection would name the wrong field.
+  draft: [{ key: 'details', kind: 'text' }, { key: 'title', kind: 'text' }],
   steps: [
     evalStep('first', { type: 'next' }, [
       { key: 'title', label: 'Zulu title', control: 'text', required: true },

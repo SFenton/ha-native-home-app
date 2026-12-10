@@ -6,11 +6,11 @@
     "formflow": {
       "draft": [
         {
-          "key": "title",
+          "key": "details",
           "kind": "text"
         },
         {
-          "key": "details",
+          "key": "title",
           "kind": "text"
         }
       ],
