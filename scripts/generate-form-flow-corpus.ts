@@ -5,9 +5,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
 import { formFlowSpecFirstIssues as specFirstIssues } from './form-flow-corpus-expectations';
-import { createFlowSession, FlowCallError, type ExitDecision, type FlowHost, type FlowSnapshot } from '../src/shared/composition/form-flow-engine';
-import type { Environment } from '../src/shared/composition/evaluator';
-import type { Json } from '../src/shared/types';
+import { runEvaluation, type EvaluationCase, type EvaluationEvent } from './form-flow-evaluation-runner';
 
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
 const indexPath = path.join(root, 'index.json');
@@ -530,28 +528,6 @@ writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
 
 // MARK: Evaluation corpus
 
-type EvaluationEvent =
-  | { set: { key: string; value: Json } }
-  | { press: string }
-  | { scan: string }
-  | { capture: string }
-  | { settle: string }
-  | { clear: string }
-  | { tick: number }
-  | { reopen: true }
-  | { exit: true; confirmed?: boolean; decision?: ExitDecision };
-interface EvaluationCase {
-  format: 1;
-  name: string;
-  note: string;
-  subject: { formflow: J };
-  env: {
-    params?: Record<string, Json>; sources?: Record<string, { status: 'value'; value: Json }>;
-    viewer?: Environment['viewer']; clock: string; timeZone?: string;
-    responses: Record<string, ({ after: number; json: Json } | { after: number; error: 'timeout' | 'transport' })[]>;
-  };
-  expected: { events: EvaluationEvent[]; snapshots: FlowSnapshot[] };
-}
 const evalDir = path.join(root, 'evaluation');
 const evalCases: EvaluationCase[] = [];
 const evalLiteral = (value: Json) => L(value);
@@ -577,81 +553,6 @@ const evalEnv = (responses: EvaluationCase['env']['responses'] = {}, extra: Part
 const evaluation = (name: string, note: string, formflow: J, events: EvaluationEvent[], env = evalEnv()) => {
   evalCases.push({ format: 1, name, note, subject: { formflow }, env, expected: { events, snapshots: [] } });
 };
-const flush = async () => await new Promise<void>(resolve => setImmediate(resolve));
-
-async function runEvaluation(entry: EvaluationCase): Promise<FlowSnapshot[]> {
-  let now = Date.parse(entry.env.clock);
-  const responses = new Map(Object.entries(entry.env.responses).map(([id, list]) => [id, [...list]]));
-  const waiting = new Map<string, { resolve: (json: Json) => void; reject: (error: unknown) => void }[]>();
-  const activeDeadlines = new Map<string, number[]>();
-  const host: FlowHost = {
-    async call(call) {
-      const id = call.id;
-      const deadlines = activeDeadlines.get(id) ?? [];
-      deadlines.push(now + call.timeoutMs);
-      activeDeadlines.set(id, deadlines);
-      return await new Promise<Json>((resolve, reject) => {
-        const list = waiting.get(id) ?? [];
-        list.push({ resolve, reject });
-        waiting.set(id, list);
-      });
-    },
-    now: () => new Date(now), timeZone: entry.env.timeZone ?? 'UTC',
-    uuid: (() => { let count = 0; return () => `00000000-0000-4000-8000-${String(++count).padStart(12, '0')}`; })(),
-    async refresh() {},
-  };
-  const environment: Environment = {
-    read: (sourceId, segments) => entry.env.sources?.[`${sourceId}/${segments.join('/')}`] ?? unavailable,
-    viewer: entry.env.viewer,
-    params: entry.env.params ? { get: key => entry.env.params![key] } : undefined,
-    clock: (() => {
-      const date = new Date(entry.env.clock);
-      return { now: date.toISOString().slice(0, 19), utcOffsetMinutes: 0 };
-    })(),
-  };
-  let session = createFlowSession(entry.subject.formflow, environment, host);
-  const snapshots: FlowSnapshot[] = [];
-  for (const event of entry.expected.events) {
-    if ('set' in event) session.set(event.set.key, event.set.value);
-    else if ('press' in event) { void session.press(event.press); }
-    else if ('scan' in event) { void session.scan(event.scan); }
-    else if ('capture' in event) { void session.capture(event.capture); }
-    else if ('clear' in event) session.clear(event.clear);
-    else if ('tick' in event) {
-      const nearest = Math.min(...[...activeDeadlines.values()].flat());
-      if (nearest !== Infinity && now + event.tick >= nearest) {
-        const states = session.snapshot().ops;
-        if ([...activeDeadlines].some(([id, deadlines]) => states[id] === 'running'
-          && deadlines.some(deadline => now + event.tick >= deadline)))
-          throw new Error(`${entry.name}: tick reaches an active operation timeout`);
-      }
-      now += event.tick;
-    }
-    else if ('reopen' in event) {
-      session.close();
-      session = createFlowSession(entry.subject.formflow, environment, host);
-    } else if ('settle' in event) {
-      const response = responses.get(event.settle)?.shift();
-      const call = waiting.get(event.settle)?.shift();
-      const deadlines = activeDeadlines.get(event.settle);
-      deadlines?.shift();
-      if (deadlines?.length === 0) activeDeadlines.delete(event.settle);
-      if (!response || !call) throw new Error(`${entry.name}: no scripted response or call for ${event.settle}; waiting=${[...waiting].map(([id, list]) => `${id}:${list.length}`).join(',')}; last=${JSON.stringify(snapshots.at(-1))}`);
-      if ('error' in response) call.reject(new FlowCallError(response.error));
-      else call.resolve(response.json);
-    } else {
-      const decision = session.exit(event.confirmed ? { confirmed: true } : undefined);
-      if (event.decision && JSON.stringify(decision) !== JSON.stringify(event.decision))
-        throw new Error(`${entry.name}: expected exit ${JSON.stringify(event.decision)}, got ${JSON.stringify(decision)}`);
-    }
-    await flush();
-    snapshots.push(session.snapshot());
-  }
-  session.close();
-  await flush();
-  return snapshots;
-}
-
 const unavailable = { status: 'unavailable' as const };
 const initial = evalFlow([], { draft: [
   { key: 'fromParam', kind: 'text', initial: { type: 'param', name: 'name' } },
