@@ -1134,10 +1134,13 @@ value until the rest of its canonical JSON changes. Invalid assignments are
 skipped one by one, while an unavailable data entry is omitted. Blocking
 operations replace the fields with the busy row; a stale call cannot assign. A
 non-empty failure text replaces the status/error, while an empty failure text
-leaves them untouched. Submit checks `requires`, required fields, ensure
-operations and failed `blocksSubmit` operations in that order. An empty or
-whitespace-only required text is missing and refuses with `requiresText`; the
-primary remains enabled. Refresh targets run in parallel with a ten-second
+leaves them untouched. **(amended fix round 3)** Submit first evaluates
+`requires`: a false value, including empty or whitespace-only text, refuses with
+`requiresText`. Otherwise it checks `required: true` fields on visited steps in
+flow order; the first missing, empty or whitespace-only value refuses with
+`"<label> is required."` and never `requiresText`. The primary remains enabled.
+Only then do ensure operations and failed `blocksSubmit` operations run. Refresh
+targets run in parallel with a ten-second
 best-effort bound. Date offsets use calendar months, so January 31 plus one
 month clamps to February's last day. A confirmed or direct close abandons every
 still-running generation but does not recall a call already sent.
@@ -1151,7 +1154,8 @@ scripted service answers, then one draft/touched/operation/call/status snapshot
 per event. `clear` calls the session method; `reopen` starts a fresh session;
 `exit.confirmed` drives close after confirmation and `exit.decision` asserts the
 required answer. These are contract events the native runner implements. A tick
-that reaches the next active timeout is rejected by both runners.
+that reaches the next active timeout is rejected by both runners; deadlines are
+tracked per pending call, so a stale settle removes only its own deadline.
 `scripts/generate-form-flow-corpus.ts --record` is the recording path; ordinary
 generation verifies the committed answers. **(amended fix round 2)**
 
