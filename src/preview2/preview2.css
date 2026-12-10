@@ -248,6 +248,7 @@
   .sh-sheet-subtitle { margin-top: 1px; color: var(--ink-2); font: 500 12px/1.2 var(--sh-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sh-sheet-bar .sh-bar-side { min-width: 44px; } .sh-sheet-bar .sh-trailing { order: 2; justify-content: flex-end; }
   .sh-sheet .sh-circle { background: rgba(118, 118, 128, .24); border: 0; box-shadow: none; backdrop-filter: none; color: var(--ink); }
+  .sh-flow-cancel { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--action); font: 500 17px/1.2 var(--sh-font); }
   .sh-sheet .sh-scroll { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; padding-top: 4px; mask-image: none; -webkit-mask-image: none; }
   .sh-sheet .sh-text, .sh-sheet .sh-tile, .sh-sheet .sh-chip, .sh-sheet .sh-row, .sh-sheet .sh-control { color: var(--ink); }
   .sh-sheet .sh-section-header { color: var(--ink); }
@@ -481,7 +482,8 @@
   .sh-flow-form .sh-form-row input:not([type=checkbox]), .sh-flow-form .sh-form-row textarea, .sh-flow-form .sh-form-row select { min-width: 0; max-width: 58%; min-height: 36px; padding: 6px 8px; border-radius: 9px; background: rgba(118, 118, 128, .2); text-align: right; }
   .sh-flow-form .sh-form-row textarea { min-height: 70px; text-align: left; }
   .sh-flow-done { min-height: 360px; align-items: center; justify-content: center; padding: 32px; text-align: center; }
-  .sh-flow-done svg { color: var(--ok); } .sh-flow-done h3 { margin: 8px 0 0; font-size: 28px; } .sh-flow-done p { color: var(--ink-2); }
+  .sh-flow-completion-mark { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: var(--ok); }
+  .sh-flow-completion-mark svg { color: #fff; } .sh-flow-done h3 { margin: 8px 0 0; font-size: 28px; } .sh-flow-done p { color: var(--ink-2); }
   @media (prefers-reduced-motion: reduce) { .sh-spinner { animation: none; border-color: var(--action); } }
   /* The pinned action bar: over the page's bottom edge, above the floating tab bar (22 + 62 + 6 = 90 pt up), else on the bottom safe area. */
   .sh-screen { --sh-dock-bottom: max(12px, calc(var(--sh-safe-bottom) - 8px)); }

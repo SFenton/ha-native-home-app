@@ -91,16 +91,18 @@ export default function FlowFormPreview({ flow, nodeId, onDone }: {
     flow, nodeId, env: envRef.current, getEnv: () => envRef.current, canned: formFlowSamples,
     onSimulated: service => setSimulated(`Simulated: ${service}`),
   }), [flow, nodeId, formFlowSamples]);
-  const [runtime, setRuntime] = useState<{ session: FlowSession; snapshot: FlowSnapshot }>();
+  const sessionSerial = useRef(0);
+  const [runtime, setRuntime] = useState<{ key: number; session: FlowSession; snapshot: FlowSnapshot }>();
   useEffect(() => {
     const session = createFlowSession(flow, () => envRef.current, host);
-    const refresh = () => setRuntime({ session, snapshot: session.snapshot() });
+    const key = ++sessionSerial.current;
+    const refresh = () => setRuntime({ key, session, snapshot: session.snapshot() });
     refresh();
     const unsubscribe = session.subscribe(refresh);
     return () => { unsubscribe(); session.close(); };
   }, [flow, host]);
   if (!runtime) return null;
-  return <FlowSessionPreview flow={flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
+  return <FlowSessionPreview key={runtime.key} flow={flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
     simulated={simulated} onDone={onDone}/>;
 }
 
@@ -143,13 +145,14 @@ function FlowSessionPreview({ flow, nodeId, host, session, snapshot, simulated, 
   }, [ask, session]);
   const submitAction = primary.do.at(-1)?.type === 'submit';
   const action = useMemo(() => snapshot.done && flow.submit.done.mode === 'confirm'
-    ? { label: 'Done', disabled: false, press: finish }
-    : submitAction ? { label: primaryLabel, disabled: !primaryEnabled, press: () => { void session.press('primary'); } }
+    ? { label: 'Done', disabled: false, testId: 'formflow.done' as const, press: finish }
+    : submitAction ? { label: primaryLabel, disabled: !primaryEnabled, testId: 'formflow.primary' as const,
+        press: () => { void session.press('primary'); } }
       : undefined, [finish, flow.submit.done.mode, primaryEnabled, primaryLabel, session, snapshot.done, submitAction]);
   useEffect(() => {
     if (!formFlowHost) return;
     return formFlowHost.register({
-      leading: snapshot.done ? undefined : session.canGoBack() ? 'back' : 'close',
+      leading: snapshot.done ? undefined : session.canGoBack() ? 'back' : 'cancel',
       close: requestClose,
       back: () => { void session.press('__flow-back__'); },
       action,
@@ -159,10 +162,11 @@ function FlowSessionPreview({ flow, nodeId, host, session, snapshot, simulated, 
     if (snapshot.done && flow.submit.done.mode === 'dismiss') finish();
   }, [finish, flow.submit.done.mode, snapshot.done]);
   if (dismissed) return null;
-  if (snapshot.done) return <div className="sh-form sh-flow-done" data-testid="formflow.done">
-    <Check size={48} aria-hidden/><h3>{done.title}</h3>{done.message && <p>{done.message}</p>}
+  if (snapshot.done) return <div className="sh-form sh-flow-done" data-testid="formflow.completion">
+    <span className="sh-flow-completion-mark" aria-hidden="true"><Check size={32}/></span>
+    <h3>{done.title}</h3>{done.message && <p>{done.message}</p>}
     {flow.submit.done.mode === 'confirm' && !formFlowHost && <button type="button" className="sh-primary-button"
-      onClick={finish}>Done</button>}
+      data-testid="formflow.done" onClick={finish}>Done</button>}
   </div>;
   const StatusIcon = snapshot.status?.severity === 'warning' ? TriangleAlert
     : snapshot.status?.severity === 'error' ? CircleAlert : Info;

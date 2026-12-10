@@ -19,10 +19,10 @@ export interface StatePreview { nodeId: string; state: string; phase?: 'sending'
 
 /** The part of a presented sheet chrome a live form flow owns while it is on show. */
 export interface FormFlowChrome {
-  leading?: 'close' | 'back';
+  leading?: 'cancel' | 'back';
   close(hostClose: () => void): void;
   back(): void;
-  action?: { label: string; disabled: boolean; press(): void };
+  action?: { label: string; disabled: boolean; testId: 'formflow.done' | 'formflow.primary'; press(): void };
 }
 
 /** What every drawn node reads. Its identity changes with the house, the overlay and the mode, never with a node edit. */

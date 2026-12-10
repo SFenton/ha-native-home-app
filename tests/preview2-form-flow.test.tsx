@@ -79,9 +79,23 @@ describe('form-flow preview', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(screen.getByTestId('formflow.busy').textContent).toContain('Adding Item');
     await act(async () => { await vi.advanceTimersByTimeAsync(500); });
-    expect(screen.getByTestId('formflow.done').textContent).toContain('Item Added');
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.queryByTestId('formflow.done')).toBeNull();
+    expect(screen.getByTestId('formflow.completion').textContent).toContain('Item Added');
+    expect(screen.getByTestId('formflow.completion').querySelector('.sh-flow-completion-mark')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('formflow.done'));
+    expect(screen.queryByTestId('formflow.completion')).toBeNull();
+    rerender(<Preview2 document={document} mode="edit" surface={{ kind: 'page', id: story.document.pages[2].id }}
+      onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      house={story.house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    const edited = structuredClone(document);
+    const editedForm = edited.pages[0].components[0] as CompositionNode;
+    if (editedForm.type !== 'form' || !editedForm.props.flow || !('draft' in editedForm.props.flow))
+      throw new Error('expected flow form');
+    editedForm.props.flow.draft.push({ key: 'edited', kind: 'text' });
+    editedForm.props.flow.steps[0].groups[0].fields.push({ key: 'edited', label: 'Edited field', control: 'text' });
+    rerender(<Preview2 document={edited} mode="edit" surface={{ kind: 'page', id: story.document.pages[2].id }}
+      onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      house={story.house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    expect(screen.getByRole('textbox', { name: 'Edited field' })).toBeTruthy();
   });
 
   it('guards Close after a flow edit and closes only after discard confirmation', () => {
@@ -91,7 +105,7 @@ describe('form-flow preview', () => {
       onSurfaceChange={onSurfaceChange} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
       house={house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
     fireEvent.click(screen.getByRole('button', { name: 'Manually Enter Name' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(screen.getByText('Discard Changes?')).toBeTruthy();
     expect(onSurfaceChange).not.toHaveBeenCalled();
@@ -104,11 +118,11 @@ describe('form-flow preview', () => {
     render(<Preview2 document={document} mode="use" surface={{ kind: 'modal', id: 'add-item' }}
       onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
       house={house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
-    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Manually Enter Name' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Product Name' }), { target: { value: 'Loose Tomatoes' } });
     fireEvent.click(screen.getByTestId('formflow.primary'));
-    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
     expect(screen.getByTestId('formflow.back')).toBeTruthy();
     fireEvent.click(screen.getByTestId('formflow.primary'));
     const add = screen.getByTestId('formflow.primary');
@@ -151,6 +165,7 @@ describe('form-flow preview', () => {
     expect(screen.queryByText(/^Step \d+ of \d+$/)).toBeNull();
     expect(screen.getByTestId('formflow.primary').hasAttribute('disabled')).toBe(false);
     fireEvent.click(screen.getByTestId('formflow.primary'));
+    expect(screen.getByTestId('formflow.primary').hasAttribute('disabled')).toBe(false);
     expect(screen.getByTestId('formflow.status').textContent).toBe('Choose a required value.');
   });
 

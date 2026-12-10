@@ -16,7 +16,8 @@ test('walks the form-flow story on iPhone, Duo and iPad', async ({ page }, info)
     await expect(page.getByRole('textbox', { name: 'Product Name' })).toBeVisible();
     await page.getByTestId('formflow.primary').click();
     await expect(page.getByTestId('formflow.busy')).toContainText('Adding Item');
-    await expect(page.getByTestId('formflow.done')).toContainText('Item Added', { timeout: 5_000 });
+    await expect(page.getByTestId('formflow.completion')).toContainText('Item Added', { timeout: 5_000 });
+    await expect(page.getByTestId('formflow.done')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`formflow-${file}.png`), animations: 'disabled' });
   }
 });

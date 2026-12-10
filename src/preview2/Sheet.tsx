@@ -14,6 +14,11 @@ import { useOperand } from './nodes/shared';
 type Modal = CompositionDocument['modals'][number];
 type Page = CompositionDocument['pages'][number] | NonNullable<CompositionDocument['levels']>[number];
 
+function FlowCancelButton({ onClose }: { onClose: () => void }) {
+  const { mode } = useRender();
+  return <button type="button" className="sh-flow-cancel" onClick={() => { if (mode === 'use') onClose(); }}>Cancel</button>;
+}
+
 /** Props of {@link SheetView}. */
 export interface SheetViewProps {
   modal: Modal;
@@ -79,7 +84,7 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
       <div className="sh-grabber" aria-hidden="true"/>
       <div className="sh-sheet-bar">
         <div className="sh-bar-side">{flowChrome
-          ? !rail && (flowChrome.leading === 'close' ? <CloseButton onClose={closeSheet}/> : flowChrome.leading === 'back'
+          ? !rail && (flowChrome.leading === 'cancel' ? <FlowCancelButton onClose={closeSheet}/> : flowChrome.leading === 'back'
             ? <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-testid="formflow.back" data-passthrough="" onClick={flowChrome.back}><ChevronLeft size={22}/></button> : null)
           : page && (back ?? !alone) && !rail && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}</div>
         <div className="sh-sheet-heading">
@@ -87,7 +92,7 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
           {!page && subtitle && <p className="sh-sheet-subtitle">{subtitle}</p>}
         </div>
         <div className="sh-bar-side sh-trailing">{flowChrome
-          ? flowChrome.action && <button type="button" className="sh-flow-confirm sh-primary-button" data-testid={flowChrome.action.label === 'Done' ? undefined : 'formflow.primary'}
+          ? flowChrome.action && <button type="button" className="sh-flow-confirm sh-primary-button" data-testid={flowChrome.action.testId}
               disabled={flowChrome.action.disabled} onClick={flowChrome.action.press}>{flowChrome.action.label}</button>
           : !rail && (closeAlways || presentation.close.visibility === 'all-depths' || !page) && <CloseButton onClose={onClose}/>}</div>
       </div>
@@ -96,7 +101,7 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
     {rail && <div className="sh-sheet-rail" data-side={rail.side} data-appearance={sheetAppearance(presentation.appearance, ctx.appearance)} style={{ left: rail.centre, top: rail.top } as React.CSSProperties}>
       {flowChrome ? flowChrome.leading === 'back'
         ? <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-testid="formflow.back" data-leading="back" data-passthrough="" onClick={flowChrome.back}><ChevronLeft size={22}/></button>
-        : flowChrome.leading === 'close' ? <CloseButton onClose={closeSheet}/> : null
+        : flowChrome.leading === 'cancel' ? <FlowCancelButton onClose={closeSheet}/> : null
         : rail.back && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-leading="back" data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}
       {!flowChrome && (closeAlways || presentation.close.visibility === 'all-depths' || !page) && <CloseButton onClose={onClose}/>}
     </div>}
