@@ -65,6 +65,18 @@ export default function OperationPage({ draft, flow, nodeId, path }: {
         <TextInput label="Timeout seconds" number value={String(operation.timeoutSeconds)} onCommit={raw => {
           const timeoutSeconds = Math.min(60, Math.max(1, Number(raw) || 1)); set({ ...operation, timeoutSeconds });
         }}/></div>
+      {operation.busyText
+        ? <ValueField label="Busy Text" path={[...path, 'busyText']} kind="text" itemName={operation.id}/>
+        : <div className="w2-picker-row"><span className="w2-row-label">Busy Text</span><button type="button" className="w2-expr-add"
+            aria-label="Add Busy Text" onClick={() => set({ ...operation, busyText: { type: 'literal', value: 'Working...' } })}>Add Text</button></div>}
+      <div className="w2-picker-row"><span className="w2-row-label">Exit While Busy</span>
+        <SelectMenu label="Exit While Busy" value={operation.exitWhileBusy ?? 'inherit'}
+          options={[{ value: 'inherit', label: 'Use Flow Default' }, { value: 'cancel', label: 'Cancel' }, { value: 'confirm', label: 'Confirm' }]}
+          onChange={exitWhileBusy => {
+            if (exitWhileBusy === 'inherit') {
+              const { exitWhileBusy: _exitWhileBusy, ...withoutExitWhileBusy } = operation; set(withoutExitWhileBusy);
+            } else set({ ...operation, exitWhileBusy: exitWhileBusy as 'cancel' | 'confirm' });
+          }}/></div>
       <Switch label="Blocks Submit" checked={Boolean(operation.blocksSubmit)} onChange={blocksSubmit => set({ ...operation, blocksSubmit })}/>
       <ConditionField label="Run When" path={[...path, 'when']} place="show" itemName={operation.id}/>
       <ConditionField label="Fail When" path={[...path, 'failWhen']} place="show" itemName={operation.id}/>

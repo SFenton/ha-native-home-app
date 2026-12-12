@@ -4,6 +4,8 @@ import type { FormFlow } from '../../shared/composition/form-flow';
 import type { Draft } from '../editors/draft';
 import { useDraftDocument } from '../editors/draft';
 import { TextInput } from '../editors/controls';
+import ConditionField from '../expr/ConditionField';
+import ValueField from '../expr/ValueField';
 import { usePush } from '../kit';
 import ActionList from './ActionList';
 import GroupPage from './GroupPage';
@@ -38,12 +40,23 @@ export default function StepPage({ draft, flow, nodeId, path }: {
         }}><Plus size={14} aria-hidden/>Add Group</button>
       </section>
       <h3 className="w2-group-title">Primary Action</h3>
-      <ActionList draft={draft} path={[...path, 'primary', 'do']} actions={step.primary.do} stepAction operations={ops} steps={ids} draftKeys={keys}/>
+      <ValueField label="Primary Label" path={[...path, 'primary', 'label']} kind="text" itemName={step.title ?? step.id}/>
+      <ConditionField label="Primary Enable When" path={[...path, 'primary', 'enabledWhen']} place="enable" itemName={step.title ?? step.id}/>
+      <ActionList draft={draft} path={[...path, 'primary', 'do']} actions={step.primary.do} stepAction operations={ops} steps={ids}
+        draftKeys={keys} draftDefs={flow.draft}/>
       {step.secondary
-        ? <><h3 className="w2-group-title">Secondary Action</h3><ActionList draft={draft} path={[...path, 'secondary', 'do']}
-            actions={step.secondary.do} stepAction operations={ops} steps={ids} draftKeys={keys}/></>
+        ? <><h3 className="w2-group-title">Secondary Action</h3>
+            <ValueField label="Secondary Label" path={[...path, 'secondary', 'label']} kind="text" itemName={step.title ?? step.id}/>
+            <ConditionField label="Secondary Enable When" path={[...path, 'secondary', 'enabledWhen']} place="enable" itemName={step.title ?? step.id}/>
+            <ActionList draft={draft} path={[...path, 'secondary', 'do']} actions={step.secondary.do} stepAction allowBack
+              operations={ops} steps={ids} draftKeys={keys} draftDefs={flow.draft}/>
+            <button type="button" className="w2-danger" onClick={() => {
+              const { secondary: _secondary, ...withoutSecondary } = step; set(withoutSecondary);
+            }}>Remove Secondary Action</button></>
         : <button type="button" className="w2-link" onClick={() => set({
-          ...step, secondary: { label: { type: 'literal', value: 'Back' }, do: [{ type: 'back' }] },
+          ...step, secondary: { label: { type: 'literal', value: 'Back' }, do: [
+            { type: 'back' }, ...step.primary.do.filter(action => ['next', 'goto', 'submit'].includes(action.type)).slice(-1),
+          ] as NonNullable<typeof step.secondary>['do'], },
         })}>Add Secondary Action</button>}
     </div>
   </FormFlowScopeProvider>;
