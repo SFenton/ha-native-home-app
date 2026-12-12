@@ -13,10 +13,11 @@ import { compositionWarnings } from '../src/shared/composition/lints';
 import { formFlowSpecFirstIssues } from '../scripts/form-flow-corpus-expectations';
 import { servedDocument, shippedCompositionCapabilities } from '../src/shared/composition/publish-target';
 
-const minimal = () => JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8'));
-const addItem = () => JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-add-item.json', 'utf8'));
+const minimal = () => JSON.parse(readFileSync('contract/corpus/accept/form-flow-minimal.json', 'utf8'));
+const addItem = () => JSON.parse(readFileSync('contract/corpus/accept/form-flow-add-item.json', 'utf8'));
 const form = (envelope: ReturnType<typeof minimal>) => envelope.document.pages[2].components[0];
 const compile = (document: unknown) => compileCompositionDocument(document);
+const targetWithoutFormFlow = shippedCompositionCapabilities.filter(id => id !== FORM_FLOW_CAPABILITY);
 const firstIssue = (document: unknown) => {
   try { compile(document); return undefined; }
   catch (error) {
@@ -45,12 +46,14 @@ describe('form-flow contract', () => {
     void invalid;
   });
 
-  it('compiles a pending flow and negotiates its own capability', () => {
+  it('compiles a shipped flow and lists all of its capabilities on the target', () => {
     const envelope = minimal();
     expect(compile(envelope.document).capabilities).toEqual(expect.arrayContaining([
       FORM_FLOW_CAPABILITY, 'sh.form@1', 'sh.operands@1',
     ]));
-    expect(shippedCompositionCapabilities).not.toContain(FORM_FLOW_CAPABILITY);
+    expect(shippedCompositionCapabilities).toEqual(expect.arrayContaining([
+      BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
+    ]));
   });
 
   it('requires scanner and capture capabilities only when their controls exist', () => {
@@ -85,7 +88,7 @@ describe('form-flow contract', () => {
       fields: [{ key: 'title', label: 'Title', control: 'text' }] };
     form(envelope).props.fallback = fallback;
     const original = structuredClone(envelope.document);
-    const lowered = servedDocument(envelope.document, shippedCompositionCapabilities);
+    const lowered = servedDocument(envelope.document, targetWithoutFormFlow);
     expect(lowered.unlowered).toEqual([]);
     expect(form({ document: lowered.document }).props).toEqual(fallback);
     expect(envelope.document).toEqual(original);
@@ -96,11 +99,11 @@ describe('form-flow contract', () => {
     const envelope = minimal();
     const fallback = { providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
       fields: [{ key: 'title', label: 'Title', control: 'text' }] };
-    expect(servedDocument(envelope.document, shippedCompositionCapabilities).unlowered).toEqual([
+    expect(servedDocument(envelope.document, targetWithoutFormFlow).unlowered).toEqual([
       '/document/pages/2/components/0/props/flow',
     ]);
     form(envelope).props.fallback = fallback;
-    const lowered = servedDocument(envelope.document, [...shippedCompositionCapabilities, FORM_FLOW_CAPABILITY]);
+    const lowered = servedDocument(envelope.document, shippedCompositionCapabilities);
     expect(lowered.unlowered).toEqual([]);
     expect(form({ document: lowered.document }).props).not.toHaveProperty('fallback');
     expect(form({ document: lowered.document }).props.flow).toBeDefined();
@@ -501,7 +504,7 @@ describe('form-flow contract', () => {
   it('requires the exact predicate and presentation-slot capability closure', () => {
     const flowIds = new Set(['sh.form-flow@1', 'sh.conditions@1', 'sh.visible-when@1', 'sh.enabled-when@1',
       'sh.barcode-scanner@1', 'sh.photo-capture@1']);
-    const envelope = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-predicates.json', 'utf8'));
+    const envelope = JSON.parse(readFileSync('contract/corpus/accept/form-flow-predicates.json', 'utf8'));
     expect(compile(envelope.document).capabilities.filter((capability: string) => flowIds.has(capability))).toEqual([
       'sh.conditions@1', 'sh.enabled-when@1', 'sh.form-flow@1', 'sh.visible-when@1',
     ]);
@@ -524,7 +527,7 @@ describe('form-flow contract', () => {
       { type: 'local-tabs', tabs: [{ children: [flowNode()] }], blocks: [{ children: [flowNode()] }] },
       { type: 'section', children: [flowNode()] },
     ] }], modals: [], levels: [{ components: [flowNode()] }], componentLibrary: [{ node: flowNode() }] };
-    const result = lowerFormFlows(document, shippedCompositionCapabilities);
+    const result = lowerFormFlows(document, targetWithoutFormFlow);
     const fallback = flowNode().props.fallback;
     const localTabs = result.document.pages[0].components[0], section = result.document.pages[0].components[1];
     if (localTabs.type !== 'local-tabs' || localTabs.blocks === undefined || section.type !== 'section' || section.children === undefined)
@@ -535,11 +538,11 @@ describe('form-flow contract', () => {
     expect(result.document.levels[0].components[0].props).toEqual(fallback);
     expect(result.document.componentLibrary[0].node.props).toEqual(fallback);
     expect(result.unlowered).toEqual([]);
-    const supported = lowerFormFlows(document, [...shippedCompositionCapabilities, FORM_FLOW_CAPABILITY]);
+    const supported = lowerFormFlows(document, shippedCompositionCapabilities);
     const supportedSection = supported.document.pages[0].components[1];
     if (supportedSection.type !== 'section' || supportedSection.children === undefined) throw new Error('Expected the section fixture.');
     expect(supportedSection.children[0].props).not.toHaveProperty('fallback');
-    expect(lowerFormFlows(null, shippedCompositionCapabilities)).toEqual({ document: null, unlowered: [] });
+    expect(lowerFormFlows(null, targetWithoutFormFlow)).toEqual({ document: null, unlowered: [] });
   });
 
   it('never lowers a form-shaped literal in non-flow service data', () => {
@@ -553,7 +556,7 @@ describe('form-flow contract', () => {
         payload: { type: 'literal', value: literalForm },
       } } } };
     envelope.document.pages[0].components.push(button);
-    const served = servedDocument(envelope.document, shippedCompositionCapabilities).document;
+    const served = servedDocument(envelope.document, targetWithoutFormFlow).document;
     expect(served.pages[0].components.at(-1).action.data.fields.payload.value).toEqual(literalForm);
     expect(served.pages[2].components[0].props).toEqual(fallback);
   });

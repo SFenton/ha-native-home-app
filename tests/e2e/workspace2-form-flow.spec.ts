@@ -43,7 +43,7 @@ const back = async (page: Page, name: string) => {
 
 test.beforeEach(async ({ request }) => { await seed(request, formDocument()); });
 
-test('converts, authors a two-step flow and fires a simulated scan; publish needs fallback while pending', async ({ page }) => {
+test('converts, authors and publishes a two-step flow while simulating a scan', async ({ page }) => {
   await openWorkspace(page);
   await previewRoot(page).getByText('Barcode', { exact: true }).click();
   const properties = panel(page);
@@ -83,11 +83,15 @@ test('converts, authors a two-step flow and fires a simulated scan; publish need
   await expect(preview.getByText('Step 2 of 2')).toHaveCount(0);
   await expect(preview.getByTestId('formflow.back')).toBeVisible({ timeout: 5_000 });
 
+  await page.route('**/native/api/ha/publish', route => route.fulfill({
+    json: { epoch: 'e2e', revision: 1, envelopeSha256: 'b'.repeat(64) },
+  }));
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const publish = page.getByRole('dialog', { name: 'Publish to the App?' });
-  await expect(publish.getByRole('alert')).toContainText('app refuses a publication');
+  await expect(publish.getByRole('alert')).toHaveCount(0);
   await publish.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Add a fallback form, or wait until the app supports form flows.')).toBeVisible();
+  await expect(page.getByText('Published', { exact: true })).toBeVisible();
+  await expect(publish).toHaveCount(0);
 });
 
 

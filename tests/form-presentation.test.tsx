@@ -111,7 +111,7 @@ describe('form presentation contract', () => {
   });
 
   it('does not offer provider presentation for a flow form', () => {
-    const value = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document as CompositionDocument;
+    const value = JSON.parse(readFileSync('contract/corpus/accept/form-flow-minimal.json', 'utf8')).document as CompositionDocument;
     const { container } = render(<RowsProvider value={{ document: value, onChange: () => {}, onError: () => {} }}>
       <FormPresentationRow nodePath={[...formPath]} fieldPath={[...formPath, 'props', 'presentation']} label="Presentation"/>
     </RowsProvider>);
@@ -130,7 +130,7 @@ describe('form presentation contract', () => {
       expect(screen.queryByRole('button', { name: new RegExp(`^(Remove|Add|Include) ${name}`) })).toBeNull();
     expect(screen.getByRole('button', { name: /Make It a Flow/ })).toBeTruthy();
     cleanup();
-    const flowDocument = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document as CompositionDocument;
+    const flowDocument = JSON.parse(readFileSync('contract/corpus/accept/form-flow-minimal.json', 'utf8')).document as CompositionDocument;
     const flowRows = render(<FormRows value={flowDocument} seen={() => {}}/>);
     expect(screen.getByRole('button', { name: 'Add Fallback' })).toBeTruthy();
     for (const name of ['providerId', 'saveLabel', 'selectionOnly', 'fields', 'presentation'])

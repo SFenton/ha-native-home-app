@@ -15,7 +15,7 @@ import {
 } from '../src/workspace2/flow-form/flowModel';
 import { flowSampleVariants, keepFlowSample } from '../src/workspace2/flow-form/sampleVariants';
 
-const minimal = () => JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8'))
+const minimal = () => JSON.parse(readFileSync('contract/corpus/accept/form-flow-minimal.json', 'utf8'))
   .document.pages[2].components[0].props.flow as FormFlow;
 
 beforeEach(() => { localStorage.clear(); resetSamples(); resetAdvancedFold(); });
@@ -70,7 +70,7 @@ describe('form-flow workspace model', () => {
   });
 
   it('opens Advanced with a draft-key submit requirement without crashing', () => {
-    const copy = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document as CompositionDocument;
+    const copy = JSON.parse(readFileSync('contract/corpus/accept/form-flow-minimal.json', 'utf8')).document as CompositionDocument;
     const form = copy.pages[2].components[0];
     if (form.type !== 'form' || !isFlowFormProps(form.props)) throw new Error('expected flow form');
     form.props.flow.submit.requires = {

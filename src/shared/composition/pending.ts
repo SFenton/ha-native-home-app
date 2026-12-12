@@ -1,6 +1,5 @@
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
-import { BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY } from './form-flow';
 import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
 
 /**
@@ -13,8 +12,8 @@ import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
  * An id is mutable until a publication that uses it has been served: changes fold into `@1`. Afterwards a change of meaning is `@2`.
  */
 export const pendingCompositionCapabilities: readonly string[] = [
-  'sh.avatar@1', 'sh.badge-nodes@1', 'sh.badge-spoken@1', BARCODE_SCANNER_CAPABILITY, COLLECTION_LIST_APPEARANCE_CAPABILITY,
-  'sh.component-values@1', 'sh.dial-text-place@1', FORM_FLOW_CAPABILITY, FORM_PRESENTATION_CAPABILITY,
-  'sh.page-chrome-hide@1', 'sh.page-wide-open@1', PHOTO_CAPTURE_CAPABILITY, 'sh.pinned-create-actions@1', 'sh.room-device-expressions@1',
+  'sh.avatar@1', 'sh.badge-nodes@1', 'sh.badge-spoken@1', COLLECTION_LIST_APPEARANCE_CAPABILITY,
+  'sh.component-values@1', 'sh.dial-text-place@1', FORM_PRESENTATION_CAPABILITY,
+  'sh.page-chrome-hide@1', 'sh.page-wide-open@1', 'sh.pinned-create-actions@1', 'sh.room-device-expressions@1',
   'sh.shell-profile@1', 'sh.surface-ground@1', 'sh.tabs-visibility@1', 'sh.wake-tile-face@1', WEATHER_MODE_SCOPE_CAPABILITY,
 ];

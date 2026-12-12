@@ -41,7 +41,7 @@ function withLevels(): J {
   return document;
 }
 function withFlowForm(fallback = true): J {
-  const document = JSON.parse(readFileSync('contract/corpus/reject/pending-form-flow-minimal.json', 'utf8')).document;
+  const document = JSON.parse(readFileSync('contract/corpus/accept/form-flow-minimal.json', 'utf8')).document;
   if (fallback) document.pages[2].components[0].props.fallback = {
     providerId: 'entry-provider', saveLabel: 'Save', selectionOnly: false,
     fields: [{ key: 'title', label: 'Title', control: 'text' }],
@@ -87,6 +87,8 @@ describe('the shipped target', () => {
 });
 
 const targetWithoutLevels = shippedCompositionCapabilities.filter(id => id !== SHEET_LEVELS_CAPABILITY);
+const targetWithoutFormFlow = shippedCompositionCapabilities.filter(id => id !== FORM_FLOW_CAPABILITY);
+const targetWithoutLevelsOrFormFlow = targetWithoutLevels.filter(id => id !== FORM_FLOW_CAPABILITY);
 
 describe('servedDocument', () => {
   it('writes every level as a pushed page and drops the `levels` key', () => {
@@ -140,9 +142,9 @@ describe('servedDocument', () => {
 });
 
 describe('form-flow lowering', () => {
-  it('serves fallback-only provider props for the shipped target', () => {
+  it('serves fallback-only provider props for a legacy target', () => {
     const document = withFlowForm();
-    const { document: served, unlowered } = servedDocument(document, shippedCompositionCapabilities);
+    const { document: served, unlowered } = servedDocument(document, targetWithoutFormFlow);
     expect(unlowered).toEqual([]);
     const fallbackOnly = structuredClone(document);
     fallbackOnly.pages[2].components[0].props = fallbackOnly.pages[2].components[0].props.fallback;
@@ -152,11 +154,11 @@ describe('form-flow lowering', () => {
   });
 
   it('refuses a flow without fallback and removes fallback for a supporting target', () => {
-    expect(servedDocument(withFlowForm(false), shippedCompositionCapabilities).unlowered).toEqual([
+    expect(servedDocument(withFlowForm(false), targetWithoutFormFlow).unlowered).toEqual([
       '/document/pages/2/components/0/props/flow',
     ]);
     const document = withFlowForm();
-    const served = servedDocument(document, [...shippedCompositionCapabilities, FORM_FLOW_CAPABILITY]);
+    const served = servedDocument(document, shippedCompositionCapabilities);
     expect(served.document.pages[2].components[0].props.flow).toEqual(document.pages[2].components[0].props.flow);
     expect(served.document.pages[2].components[0].props).not.toHaveProperty('fallback');
   });
@@ -289,15 +291,17 @@ describe('publication compatibility', () => {
     expect((draft.document as J).levels).toHaveLength(1);
   });
 
-  it('publishes the lowered provider form and refuses a pending flow without fallback', async () => {
+  it('publishes the shipped flow directly and preserves legacy fallback refusal', async () => {
     const compatible = await lab();
-    const saved = await compatible.save(withFlowForm());
+    const authored = withFlowForm();
+    const saved = await compatible.save(authored);
     expect(saved.capabilities).toContain(FORM_FLOW_CAPABILITY);
     expect((await compatible.request('/native/api/ha/publish', 'POST', { expectedRevision: saved.revision })).status).toBe(200);
-    expect(sentEnvelope(compatible)!.document.pages[2].components[0].props).not.toHaveProperty('flow');
-    expect(sentEnvelope(compatible)!.capabilities).not.toContain(FORM_FLOW_CAPABILITY);
+    expect(sentEnvelope(compatible)!.document.pages[2].components[0].props.flow).toEqual(authored.pages[2].components[0].props.flow);
+    expect(sentEnvelope(compatible)!.document.pages[2].components[0].props).not.toHaveProperty('fallback');
+    expect(sentEnvelope(compatible)!.capabilities).toContain(FORM_FLOW_CAPABILITY);
 
-    const blocked = await lab();
+    const blocked = await lab(targetWithoutFormFlow);
     const draft = await blocked.save(withFlowForm(false));
     const published = await blocked.request('/native/api/ha/publish', 'POST', { expectedRevision: draft.revision });
     expect(published.status).toBe(422);
@@ -313,7 +317,7 @@ describe('publication compatibility', () => {
   it('names both reasons when a publication has an unlowered saved component and a flow without fallback', () => {
     const document = withUnloweredUse();
     document.pages[0].components.push(withFlowForm(false).pages[2].components[0]);
-    const refusal = (() => { try { new HaPublicationClient({}, targetWithoutLevels).prepare(document as Parameters<HaPublicationClient['prepare']>[0], []); } catch (error) { return error as HttpError; } })();
+    const refusal = (() => { try { new HaPublicationClient({}, targetWithoutLevelsOrFormFlow).prepare(document as Parameters<HaPublicationClient['prepare']>[0], []); } catch (error) { return error as HttpError; } })();
     expect(refusal?.status).toBe(422);
     expect(refusal?.message).toBe(`${unloweredWords} ${formFlowUnloweredWords}`);
     expect(refusal?.details).toEqual({ code: 'unlowered_form_flow', pointers: [expect.any(String), expect.stringMatching(/\/props\/flow$/)], liveWrite: 'not_written' });

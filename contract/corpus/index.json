@@ -16446,170 +16446,80 @@
       }
     },
     {
-      "file": "reject/pending-form-flow-minimal.json",
-      "outcome": "reject",
-      "note": "A one-step text form runs one fire operation as its submit.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-minimal.json",
+      "outcome": "accept",
+      "note": "A one-step text form runs one fire operation as its submit."
     },
     {
-      "file": "reject/pending-form-flow-add-item.json",
-      "outcome": "reject",
-      "note": "The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.barcode-scanner@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-add-item.json",
+      "outcome": "accept",
+      "note": "The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback."
     },
     {
-      "file": "reject/pending-form-flow-step-navigation.json",
-      "outcome": "reject",
-      "note": "Step actions use next, goto, back, a secondary Skip and onEnter.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-step-navigation.json",
+      "outcome": "accept",
+      "note": "Step actions use next, goto, back, a secondary Skip and onEnter."
     },
     {
-      "file": "reject/pending-form-flow-draft-kinds.json",
-      "outcome": "reject",
-      "note": "All five scalar draft kinds carry their bounds, limits and choice options.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-draft-kinds.json",
+      "outcome": "accept",
+      "note": "All five scalar draft kinds carry their bounds, limits and choice options."
     },
     {
-      "file": "reject/pending-form-flow-operands.json",
-      "outcome": "reject",
-      "note": "Draft, result, step and source reads compose through format, choose, math and date.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-operands.json",
+      "outcome": "accept",
+      "note": "Draft, result, step and source reads compose through format, choose, math and date."
     },
     {
-      "file": "reject/pending-form-flow-predicates.json",
-      "outcome": "reject",
-      "note": "Touched and operation predicates compose in all, any and not.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-predicates.json",
+      "outcome": "accept",
+      "note": "Touched and operation predicates compose in all, any and not."
     },
     {
-      "file": "reject/pending-form-flow-assign-policies.json",
-      "outcome": "reject",
-      "note": "A response operation assigns always and only while untouched, with a conditional assignment.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-assign-policies.json",
+      "outcome": "accept",
+      "note": "A response operation assigns always and only while untouched, with a conditional assignment."
     },
     {
-      "file": "reject/pending-form-flow-then-chain.json",
-      "outcome": "reject",
-      "note": "A form permits an acyclic A to B to C to D operation chain at depth four.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-then-chain.json",
+      "outcome": "accept",
+      "note": "A form permits an acyclic A to B to C to D operation chain at depth four."
     },
     {
-      "file": "reject/pending-form-flow-pick-entry.json",
-      "outcome": "reject",
-      "note": "A result pick forwards present paths alongside a conditional plain entry.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-pick-entry.json",
+      "outcome": "accept",
+      "note": "A result pick forwards present paths alongside a conditional plain entry."
     },
     {
-      "file": "reject/pending-form-flow-submit-full.json",
-      "outcome": "reject",
-      "note": "Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-submit-full.json",
+      "outcome": "accept",
+      "note": "Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds."
     },
     {
-      "file": "reject/pending-form-flow-exit-confirm.json",
-      "outcome": "reject",
-      "note": "Exit guards confirm while busy and when the draft has changes.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-exit-confirm.json",
+      "outcome": "accept",
+      "note": "Exit guards confirm while busy and when the draft has changes."
     },
     {
-      "file": "reject/pending-form-flow-date-presets.json",
-      "outcome": "reject",
-      "note": "Date presets cover days and months and run a follow-up action.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-date-presets.json",
+      "outcome": "accept",
+      "note": "Date presets cover days and months and run a follow-up action."
     },
     {
-      "file": "reject/pending-barcode-scanner-basic.json",
-      "outcome": "reject",
-      "note": "A flow barcode scanner declares symbologies, cooldown, arming and onValue actions.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.barcode-scanner@1"
-      },
-      "pending": true
+      "file": "accept/barcode-scanner-basic.json",
+      "outcome": "accept",
+      "note": "A flow barcode scanner declares symbologies, cooldown, arming and onValue actions."
     },
     {
-      "file": "reject/pending-photo-capture-basic.json",
-      "outcome": "reject",
-      "note": "Photo capture runs an operation whose data reads the scoped input image.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/photo-capture-basic.json",
+      "outcome": "accept",
+      "note": "Photo capture runs an operation whose data reads the scoped input image."
     },
     {
       "file": "reject/form-flow-provider-and-flow.json",
       "outcome": "reject",
       "note": "Flow and provider props are mutually exclusive.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow"
       }
@@ -16619,12 +16529,6 @@
       "outcome": "reject",
       "note": "A flow has its own header and cannot carry provider presentation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation"
       }
@@ -16634,12 +16538,6 @@
       "outcome": "reject",
       "note": "The Studio-only fallback is stripped before a flow is served.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/fallback"
       }
@@ -16649,12 +16547,6 @@
       "outcome": "reject",
       "note": "A flow is a strict object.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/flow/wizard"
       }
@@ -16664,12 +16556,6 @@
       "outcome": "reject",
       "note": "Draft keys are unique.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/draft/1/key"
       }
@@ -16679,12 +16565,6 @@
       "outcome": "reject",
       "note": "Step ids are unique.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/steps/1/id"
       }
@@ -16694,12 +16574,6 @@
       "outcome": "reject",
       "note": "Operation ids are unique.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/operations/1/id"
       }
@@ -16709,12 +16583,6 @@
       "outcome": "reject",
       "note": "Field ids default to their key and are unique within a step.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/1/id"
       }
@@ -16724,12 +16592,6 @@
       "outcome": "reject",
       "note": "A field must bind a declared draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/key"
       }
@@ -16739,12 +16601,6 @@
       "outcome": "reject",
       "note": "A toggle cannot bind a text key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/control"
       }
@@ -16754,12 +16610,6 @@
       "outcome": "reject",
       "note": "A choice draft requires options.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/draft/0/options"
       }
@@ -16769,12 +16619,6 @@
       "outcome": "reject",
       "note": "Number bounds cannot be inverted.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/draft/0/bounds"
       }
@@ -16784,12 +16628,6 @@
       "outcome": "reject",
       "note": "Every operation names a timeout.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/timeoutSeconds"
       }
@@ -16799,12 +16637,6 @@
       "outcome": "reject",
       "note": "Operation timeout starts at one second.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/timeoutSeconds"
       }
@@ -16814,12 +16646,6 @@
       "outcome": "reject",
       "note": "Operation timeout stops at sixty seconds.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/timeoutSeconds"
       }
@@ -16829,12 +16655,6 @@
       "outcome": "reject",
       "note": "Operation services use domain.service.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/service"
       }
@@ -16844,12 +16664,6 @@
       "outcome": "reject",
       "note": "A fire operation cannot assign response data.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/assign"
       }
@@ -16859,12 +16673,6 @@
       "outcome": "reject",
       "note": "An assignment names a declared draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/assign/0/key"
       }
@@ -16874,12 +16682,6 @@
       "outcome": "reject",
       "note": "Assignment policy is always or untouched.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/assign/0/policy"
       }
@@ -16889,12 +16691,6 @@
       "outcome": "reject",
       "note": "A then edge names an operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/then/0"
       }
@@ -16904,12 +16700,6 @@
       "outcome": "reject",
       "note": "Operation then edges are acyclic.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/1/then/0"
       }
@@ -16919,12 +16709,6 @@
       "outcome": "reject",
       "note": "Operation chains stop at depth four.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations/4/then/0"
       }
@@ -16934,12 +16718,6 @@
       "outcome": "reject",
       "note": "A result read names an operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/failureText/from/operation"
       }
@@ -16949,12 +16727,6 @@
       "outcome": "reject",
       "note": "Result paths reject reserved prototype segments.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/failureText/from/path/0"
       }
@@ -16964,12 +16736,6 @@
       "outcome": "reject",
       "note": "An input read stands only in data for an onCapture operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/data/0/value/from"
       }
@@ -16979,12 +16745,6 @@
       "outcome": "reject",
       "note": "A draft read stands only inside a flow.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/0/components/0/children/1/props/subtitle/value/from"
       }
@@ -16994,12 +16754,6 @@
       "outcome": "reject",
       "note": "A step operand stands only inside a flow.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/1/components/0/props/value/value"
       }
@@ -17009,12 +16763,6 @@
       "outcome": "reject",
       "note": "Touched predicates name a draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/visibleWhen/key"
       }
@@ -17024,12 +16772,6 @@
       "outcome": "reject",
       "note": "Operation states come from the closed state list.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/visibleWhen/is/0"
       }
@@ -17039,12 +16781,6 @@
       "outcome": "reject",
       "note": "A step action ends in next, goto or submit.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/primary/do"
       }
@@ -17054,12 +16790,6 @@
       "outcome": "reject",
       "note": "A step action has exactly one terminal action.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/primary/do/1"
       }
@@ -17069,12 +16799,6 @@
       "outcome": "reject",
       "note": "The last step cannot go next.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/1/primary/do/0"
       }
@@ -17084,12 +16808,6 @@
       "outcome": "reject",
       "note": "A goto names a step.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/primary/do/0/step"
       }
@@ -17099,12 +16817,6 @@
       "outcome": "reject",
       "note": "Every step is reachable from step one by next or goto.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/2/id"
       }
@@ -17114,12 +16826,6 @@
       "outcome": "reject",
       "note": "A reachable step can submit the flow.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/submit"
       }
@@ -17129,12 +16835,6 @@
       "outcome": "reject",
       "note": "Submit names an operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/submit/operation"
       }
@@ -17144,12 +16844,6 @@
       "outcome": "reject",
       "note": "Submit is a blocking operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/submit/operation"
       }
@@ -17159,12 +16853,6 @@
       "outcome": "reject",
       "note": "A submit requirement includes refusal copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/submit/requiresText"
       }
@@ -17174,12 +16862,6 @@
       "outcome": "reject",
       "note": "Idempotency keys do not collide with service data keys.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/idempotencyKey"
       }
@@ -17189,12 +16871,6 @@
       "outcome": "reject",
       "note": "A refresh target names a known provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/submit/refresh/0/providerId"
       }
@@ -17204,12 +16880,6 @@
       "outcome": "reject",
       "note": "A confirming busy exit supplies copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/exit/confirm"
       }
@@ -17219,12 +16889,6 @@
       "outcome": "reject",
       "note": "Form success remains back, dismiss or dismiss-then-push.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/success"
       }
@@ -17234,12 +16898,6 @@
       "outcome": "reject",
       "note": "A flow holds at most 32 draft keys.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/draft"
       }
@@ -17249,12 +16907,6 @@
       "outcome": "reject",
       "note": "A flow holds at most eight steps.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/steps"
       }
@@ -17264,12 +16916,6 @@
       "outcome": "reject",
       "note": "A flow holds at most sixteen operations.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations"
       }
@@ -17279,12 +16925,6 @@
       "outcome": "reject",
       "note": "An operation holds at most 32 data entries.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/data"
       }
@@ -17294,12 +16934,6 @@
       "outcome": "reject",
       "note": "Date presets stand only on date-presets controls.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/presets"
       }
@@ -17309,12 +16943,6 @@
       "outcome": "reject",
       "note": "A button carries an id, not a draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/key"
       }
@@ -17324,12 +16952,6 @@
       "outcome": "reject",
       "note": "A surface still holds only one form.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/1"
       }
@@ -17339,12 +16961,6 @@
       "outcome": "reject",
       "note": "A barcode scanner cannot stand on a provider form.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/fields/0/control"
       }
@@ -17354,12 +16970,6 @@
       "outcome": "reject",
       "note": "A barcode scanner requires scanner settings.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner"
       }
@@ -17369,12 +16979,6 @@
       "outcome": "reject",
       "note": "Barcode symbologies come from the closed capability list.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner/symbologies/0"
       }
@@ -17384,12 +16988,6 @@
       "outcome": "reject",
       "note": "Barcode cooldown starts at 250 milliseconds.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner/cooldownMs"
       }
@@ -17399,12 +16997,6 @@
       "outcome": "reject",
       "note": "A barcode scanner binds a text draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/control"
       }
@@ -17414,12 +17006,6 @@
       "outcome": "reject",
       "note": "Photo capture never binds a draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/key"
       }
@@ -17429,12 +17015,6 @@
       "outcome": "reject",
       "note": "Capture actions include a run operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/capture/onCapture"
       }
@@ -17444,12 +17024,6 @@
       "outcome": "reject",
       "note": "Photo maximum side stops at 2048.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/capture/maxSide"
       }
@@ -17468,12 +17042,6 @@
       "outcome": "reject",
       "note": "Preset follow-up actions stand only on date-presets.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/also"
       }
@@ -17483,12 +17051,6 @@
       "outcome": "reject",
       "note": "Exit while busy policy applies only to blocking operations.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/exitWhileBusy"
       }
@@ -17498,12 +17060,6 @@
       "outcome": "reject",
       "note": "An operation holds at most four status entries.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/status"
       }
