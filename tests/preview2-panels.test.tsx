@@ -23,10 +23,10 @@ const corpus = path.resolve(__dirname, '../contract/corpus/accept');
 const documents = [homeDomains.document as unknown as CompositionDocument, ...readdirSync(corpus).filter(name => name.endsWith('.json')).map(name => JSON.parse(readFileSync(path.join(corpus, name), 'utf8')).document as CompositionDocument)];
 
 /** Every node of every type in the fixtures: the first one found, with its document. */
-function firstOf(type: string): { document: CompositionDocument; node: CompositionNode } | undefined {
+function firstOf(type: string, matches: (node: CompositionNode) => boolean = () => true): { document: CompositionDocument; node: CompositionNode } | undefined {
   for (const document of documents) {
     let node: CompositionNode | undefined;
-    const each = (candidate: CompositionNode) => { if (!node && candidate.type === type) node = candidate; compositionChildren(candidate).forEach(each); };
+    const each = (candidate: CompositionNode) => { if (!node && candidate.type === type && matches(candidate)) node = candidate; compositionChildren(candidate).forEach(each); };
     [...document.pages, ...document.modals].forEach(surface => surface.components.forEach(each));
     if (node) return { document, node };
   }
@@ -901,16 +901,16 @@ describe('node types of the panels, rooms, cameras and records', () => {
     expect(screen.queryByRole('dialog', { name: 'Solo Trip scope' })).toBeNull();
   });
   it('draws a form field for every field it declares', () => {
-    const hit = firstOf('form')!;
+    const hit = firstOf('form', node => node.type === 'form' && !isFlowFormProps(node.props))!;
     if (hit.node.type !== 'form' || isFlowFormProps(hit.node.props)) throw new Error('Expected provider form');
     const { container } = mount(hit.document, hit.node);
     expect(container.querySelectorAll('.sh-form-row')).toHaveLength(hit.node.props.fields.length);
   });
 
   it('draws a flow form interactively instead of substituting provider fields or a fallback', () => {
-    const provider = firstOf('form')!;
+    const provider = firstOf('form', node => node.type === 'form' && !isFlowFormProps(node.props))!;
     if (provider.node.type !== 'form' || isFlowFormProps(provider.node.props)) throw new Error('Expected provider form');
-    const envelope = JSON.parse(readFileSync(path.join(corpus, '../reject/pending-form-flow-minimal.json'), 'utf8'));
+    const envelope = JSON.parse(readFileSync(path.join(corpus, 'form-flow-minimal.json'), 'utf8'));
     const flow = envelope.document.pages[2].components[0] as CompositionNode;
     if (flow.type !== 'form' || !isFlowFormProps(flow.props)) throw new Error('Expected flow form');
     flow.props.fallback = structuredClone(provider.node.props);

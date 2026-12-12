@@ -1,4 +1,4 @@
-import corpus from '../../../contract/corpus/reject/pending-form-flow-add-item.json';
+import corpus from '../../../contract/corpus/accept/form-flow-add-item.json';
 import type { CompositionDocument, CompositionNode } from '../../shared/composition/schema';
 import type { Json } from '../../shared/types';
 import { houseFrom, type House } from '../projections';

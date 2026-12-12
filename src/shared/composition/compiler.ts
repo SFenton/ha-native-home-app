@@ -65,7 +65,7 @@ import { readStudioCanvas, type DraftCanvasLayout } from './studio-logic/layout'
 import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
 import { SHEET_REVEAL_CAPABILITY, supportsSheetReveal } from './sheet-reveal';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
-import { checkFormFlow, formFlowCapabilities } from './form-flow';
+import { BARCODE_SCANNER_CAPABILITY, checkFormFlow, FORM_FLOW_CAPABILITY, formFlowCapabilities, PHOTO_CAPTURE_CAPABILITY } from './form-flow';
 import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 
@@ -197,6 +197,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.stack-background-action@1', STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
   WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
+  BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
   ...pendingCompositionCapabilities,
 ];
 /** A Home Assistant entity id: `domain.object`. */
@@ -1896,6 +1897,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
               sourceIds: new Set(sources.keys()),
               refreshSourceIds,
               providerReference: (id, path) => flowProviderRefs.push({ id, path }),
+              sourceReference: (id, path) => { collected.source(id, path); },
               expression: facts => absorb(facts), accountingObserver,
             });
           } else {

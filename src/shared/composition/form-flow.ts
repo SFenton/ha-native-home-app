@@ -198,6 +198,7 @@ export interface FormFlowCheckOptions {
   refreshSourceIds?: ReadonlySet<string>;
   providerIds?: ReadonlySet<string>;
   providerReference?(id: string, pointer: string): void;
+  sourceReference?(id: string, pointer: string): void;
   expression?(facts: ExpressionFacts): void;
   accountingObserver?: Parameters<typeof checkOperand>[5];
 }
@@ -507,8 +508,11 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
       if (options.providerIds && !options.providerIds.has(refresh.providerId)) add('invalid_reference', path);
       else options.providerReference?.(refresh.providerId, path);
     }
-    if ('sourceId' in refresh && options.refreshSourceIds && !options.refreshSourceIds.has(refresh.sourceId))
-      add('invalid_reference', at(pointer, 'submit', 'refresh', index, 'sourceId'));
+    if ('sourceId' in refresh) {
+      const path = at(pointer, 'submit', 'refresh', index, 'sourceId');
+      if (options.refreshSourceIds && !options.refreshSourceIds.has(refresh.sourceId)) add('invalid_reference', path);
+      else options.sourceReference?.(refresh.sourceId, path);
+    }
   });
 
   const visiting = new Set<string>(), visited = new Set<string>();

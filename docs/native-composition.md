@@ -1034,7 +1034,7 @@ omit the presentation and its capability. The Studio preview remains the existin
 structural form placeholder and does not fake provider data, focus, keyboard or
 Return behavior.
 
-### Form flows (`sh.form-flow@1`, pending)
+### Form flows (`sh.form-flow@1`, `sh.barcode-scanner@1`, and `sh.photo-capture@1`, shipped)
 
 A modal form may be provider-backed or flow-backed. `form.props.flow` is the
 flow variant; `providerId` and `presentation` are invalid with it. Its strict
@@ -1109,15 +1109,15 @@ barcode field; `sh.photo-capture@1` is added for photo capture. Conditions and
 ordinary operands retain their existing capability ids. `sh.form-presentation@1`
 is rejected on a flow because the flow owns each step's header.
 
-While the three ids are pending, Studio keeps the form in its draft but serves a
-target that lacks `sh.form-flow@1` through `props.fallback`, an authored provider
-form. `fallback` is Studio-only: lowering removes both `flow` and `fallback` and
-publishes the provider props, while a flow without fallback is refused with
-“Add a fallback form, or wait until the app supports form flows.” A target that
-lists `sh.form-flow@1` keeps the flow and strips `fallback`. A raw publication
-that still carries `fallback` is rejected at `.../props/fallback`, and a provider
-form without `flow` refuses `fallback` as an unknown field; promotion is
-the pending-capability edit, not a draft rewrite. `form-flow-capability-missing`
+Studio's shipped target lists all three ids. It keeps the flow, strips any
+Studio-only `fallback`, and publishes the flow capabilities directly. An
+explicitly injected legacy target that lacks `sh.form-flow@1` still serves an
+authored provider `fallback`; lowering removes both `flow` and `fallback`, while
+a flow without fallback is refused with “Add a fallback form, or wait until the
+app supports form flows.” A raw publication that still carries `fallback` is
+rejected at `.../props/fallback`, and a provider form without `flow` refuses
+`fallback` as an unknown field. Promotion is a capability-list edit, not a draft
+rewrite. `form-flow-capability-missing`
 is a manifest-mismatch reject, not a pending-capability case, so it carries no
 `pending: true` or `studioIssue` metadata.
 
