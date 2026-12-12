@@ -37,11 +37,12 @@ export default function FlowPages({ draft, nodePath }: { draft: Draft; nodePath:
     ...flow, exit: { whileBusy: flow.exit?.whileBusy ?? 'cancel', ...flow.exit, ...changes },
   });
   const defaultConfirm = { title: 'Stop Waiting?', message: 'The operation may still finish.', confirmLabel: 'Stop' };
-  const showConfirm = flow.exit?.whileBusy === 'confirm' || flow.exit?.confirm !== undefined;
+  const operations = flow.operations ?? [];
+  const showConfirm = flow.exit?.whileBusy === 'confirm' || flow.exit?.confirm !== undefined
+    || operations.some(operation => operation.mode === 'blocking' && operation.exitWhileBusy === 'confirm');
   const setConfirm = (changes: Partial<NonNullable<NonNullable<FormFlow['exit']>['confirm']>>) =>
     changeExit({ confirm: { ...defaultConfirm, ...flow.exit?.confirm, ...changes } });
   const setFlow = (next: FormFlow) => draft.set(replaceAt(draft.get(), flowPath, next));
-  const operations = flow.operations ?? [];
   const provider: React.ComponentProps<typeof RowsProvider>['value'] = {
     ...rows, document, onChange: next => draft.set(next),
   };

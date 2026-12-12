@@ -53,11 +53,15 @@ export default function StepPage({ draft, flow, nodeId, path }: {
             <button type="button" className="w2-danger" onClick={() => {
               const { secondary: _secondary, ...withoutSecondary } = step; set(withoutSecondary);
             }}>Remove Secondary Action</button></>
-        : <button type="button" className="w2-link" onClick={() => set({
-          ...step, secondary: { label: { type: 'literal', value: 'Back' }, do: [
-            { type: 'back' }, ...step.primary.do.filter(action => ['next', 'goto', 'submit'].includes(action.type)).slice(-1),
-          ] as NonNullable<typeof step.secondary>['do'], },
-        })}>Add Secondary Action</button>}
+        : <button type="button" className="w2-link" onClick={() => {
+          const stepIndex = flow.steps.findIndex(item => item.id === step.id);
+          const secondary: NonNullable<FormFlow['steps'][number]['secondary']> = stepIndex > 0
+            ? { label: { type: 'literal', value: 'Back' }, do: [{ type: 'goto', step: flow.steps[stepIndex - 1].id }] }
+            : flow.steps.length > 1
+              ? { label: { type: 'literal', value: 'Skip' }, do: [{ type: 'next' }] }
+              : { label: { type: 'literal', value: 'Continue' }, do: [{ type: 'submit' }] };
+          set({ ...step, secondary });
+        }}>Add Secondary Action</button>}
     </div>
   </FormFlowScopeProvider>;
 }

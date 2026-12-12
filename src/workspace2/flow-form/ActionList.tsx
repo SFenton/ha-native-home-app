@@ -177,7 +177,7 @@ export default function ActionList({ draft, path, actions, stepAction = false, o
             const next = [...actions]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; update(next);
           } },
           { label: 'Move Down', disabled: index >= actions.length - 1 || stepAction && (terminal.has(action.type) || terminal.has(actions[index + 1].type)), run: () => {
-            const next = [...actions]; [next[index + 1], next[index]] = [next[index + 1], next[index]]; update(next);
+            const next = [...actions]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; update(next);
           } },
           { label: 'Remove Action', danger: true, separatorBefore: true, disabled: stepAction && terminal.has(action.type),
             run: () => update(actions.filter((_entry, at) => at !== index)) },

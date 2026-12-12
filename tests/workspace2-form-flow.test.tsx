@@ -313,6 +313,52 @@ describe('form-flow inspector controls', () => {
     expect(flowAt(draft.get()).operations![0]).toMatchObject({
       busyText: { type: 'literal', value: 'Please wait...' }, exitWhileBusy: 'confirm',
     });
+    expect(flowAt(draft.get()).exit?.confirm).toEqual({
+      title: 'Stop Waiting?', message: 'The operation may still finish.', confirmLabel: 'Stop',
+    });
+    await chooseMenu(screen.getByRole('combobox', { name: 'Operation mode' }), 'Background');
+    expect(flowAt(draft.get()).operations![0].exitWhileBusy).toBeUndefined();
+    expect(screen.queryByRole('combobox', { name: 'Exit While Busy' })).toBeNull();
+  });
+
+  it('reorders actions with Move Up and Move Down', async () => {
+    const document = documentFixture();
+    flowAt(document).steps[0].primary.do = [
+      { type: 'set', key: 'title', value: { type: 'clear' } },
+      { type: 'run', operation: 'submit' },
+      { type: 'submit' },
+    ];
+    const draft = createDraft(document);
+    const path: EditorPath = [...flowPath, 'steps', 0, 'primary', 'do'];
+    render(<DraftSurface draft={draft}>{current => <ActionList draft={draft} path={path}
+      actions={flowAt(current).steps[0].primary.do} stepAction operations={['submit']} steps={['details']} draftKeys={['title']}
+      draftDefs={flowAt(current).draft}/>}</DraftSurface>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'More for Set title' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move Down' }));
+    expect(flowAt(draft.get()).steps[0].primary.do.map(a => a.type)).toEqual(['run', 'set', 'submit']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'More for Set title' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move Up' }));
+    expect(flowAt(draft.get()).steps[0].primary.do.map(a => a.type)).toEqual(['set', 'run', 'submit']);
+  });
+
+  it('creates a valid non-contradictory secondary action on Add Secondary Action', () => {
+    const document = documentFixture();
+    flowAt(document).steps.push({
+      id: 'review',
+      groups: [{ id: 'summary', fields: [{ key: 'title', label: 'Title', control: 'text' }] }],
+      primary: { label: { type: 'literal', value: 'Save' }, do: [{ type: 'submit' }] },
+    });
+    const draft = createDraft(document);
+    const step1Path: EditorPath = [...flowPath, 'steps', 1];
+    render(<DraftSurface draft={draft}>{current => <StepPage draft={draft} flow={flowAt(current)} nodeId="form-flow-fixture" path={step1Path}/>}</DraftSurface>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Secondary Action' }));
+    expect(flowAt(draft.get()).steps[1].secondary).toEqual({
+      label: { type: 'literal', value: 'Back' },
+      do: [{ type: 'goto', step: 'details' }],
+    });
   });
 
   it('edits primary and secondary step action copy and can remove secondary', () => {
