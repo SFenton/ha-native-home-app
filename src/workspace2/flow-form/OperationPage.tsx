@@ -60,11 +60,40 @@ export default function OperationPage({ draft, flow, nodeId, path }: {
           onChange={kind => set({ ...operation, kind: kind as typeof operation.kind })}/></div>
       <div className="w2-picker-row"><span className="w2-row-label">Mode</span>
         <SelectMenu label="Operation mode" value={operation.mode} options={[{ value: 'blocking', label: 'Blocking' }, { value: 'background', label: 'Background' }]}
-          onChange={mode => set({ ...operation, mode: mode as typeof operation.mode })}/></div>
+          onChange={mode => {
+            const nextMode = mode as typeof operation.mode;
+            if (nextMode === 'background') {
+              const { exitWhileBusy: _exitWhileBusy, ...withoutExitWhileBusy } = operation;
+              set({ ...withoutExitWhileBusy, mode: nextMode });
+            } else set({ ...operation, mode: nextMode });
+          }}/></div>
       <div className="w2-picker-row"><span className="w2-row-label">Timeout</span>
         <TextInput label="Timeout seconds" number value={String(operation.timeoutSeconds)} onCommit={raw => {
           const timeoutSeconds = Math.min(60, Math.max(1, Number(raw) || 1)); set({ ...operation, timeoutSeconds });
         }}/></div>
+      {operation.busyText
+        ? <ValueField label="Busy Text" path={[...path, 'busyText']} kind="text" itemName={operation.id}/>
+        : <div className="w2-picker-row"><span className="w2-row-label">Busy Text</span><button type="button" className="w2-expr-add"
+            aria-label="Add Busy Text" onClick={() => set({ ...operation, busyText: { type: 'literal', value: 'Working...' } })}>Add Text</button></div>}
+      {operation.mode === 'blocking' && <div className="w2-picker-row"><span className="w2-row-label">Exit While Busy</span>
+        <SelectMenu label="Exit While Busy" value={operation.exitWhileBusy ?? 'inherit'}
+          options={[{ value: 'inherit', label: 'Use Flow Default' }, { value: 'cancel', label: 'Cancel' }, { value: 'confirm', label: 'Confirm' }]}
+          onChange={exitWhileBusy => {
+            if (exitWhileBusy === 'inherit') {
+              const { exitWhileBusy: _exitWhileBusy, ...withoutExitWhileBusy } = operation; set(withoutExitWhileBusy);
+            } else {
+              let nextDoc = replaceAt(draft.get(), path, { ...operation, exitWhileBusy: exitWhileBusy as 'cancel' | 'confirm' });
+              if (exitWhileBusy === 'confirm' && !flow.exit?.confirm && path.length >= 2) {
+                const flowPath = path.slice(0, -2);
+                nextDoc = replaceAt(nextDoc, [...flowPath, 'exit'], {
+                  whileBusy: flow.exit?.whileBusy ?? 'cancel',
+                  ...flow.exit,
+                  confirm: { title: 'Stop Waiting?', message: 'The operation may still finish.', confirmLabel: 'Stop' },
+                });
+              }
+              draft.set(nextDoc);
+            }
+          }}/></div>}
       <Switch label="Blocks Submit" checked={Boolean(operation.blocksSubmit)} onChange={blocksSubmit => set({ ...operation, blocksSubmit })}/>
       <ConditionField label="Run When" path={[...path, 'when']} place="show" itemName={operation.id}/>
       <ConditionField label="Fail When" path={[...path, 'failWhen']} place="show" itemName={operation.id}/>
