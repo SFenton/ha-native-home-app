@@ -175,7 +175,7 @@ addItem.operations = [
       { key: 'barcode', value: D('barcode') }, { key: 'brand', value: D('brand') }, { key: 'name', value: D('name') },
       { key: 'prepared_food', value: D('prepared', 'boolean'), when: touched('prepared') },
       { key: 'product_id', value: D('productId', 'number') },
-    ], failWhen: any(compare(R('prepare', ['success'], 'boolean'), L(false)), not(exists(R('prepare', ['id']))), not(exists(R('prepare', ['product_fingerprint'])))),
+    ], failWhen: any(compare(R('prepare', ['success'], 'boolean'), L(false)), not(exists(R('prepare', ['id'], 'number'))), not(exists(R('prepare', ['product_fingerprint'])))),
     failureText: choice([{ when: exists(R('prepare', ['message'])), then: R('prepare', ['message']) }], L("Couldn't save this product. Try again.")),
     assign: [
       { key: 'productId', policy: 'always', value: R('prepare', ['id'], 'number') },
@@ -809,7 +809,7 @@ evaluation('form-flow-pick', 'Pick copies present non-empty values and nested ob
 const addItemEvaluation = () => structuredClone(addItem);
 const addHappy = {
   resolve: { found: true, product: { id: 42, name: 'Tomatoes', brand: 'Garden', category: 'canned', barcode: '12345', prepared_food: false } },
-  prepare: { success: true, id: '42', product_fingerprint: 'fp-42', prepared_food: false },
+  prepare: { success: true, id: 42, product_fingerprint: 'fp-42', prepared_food: false },
   suggest: { success: true, location: 'dispensa', source: 'history_barcode' },
   readExpiry: { success: true, found: true, expiry_date: '2027-01-31' },
   add: { success: true },
