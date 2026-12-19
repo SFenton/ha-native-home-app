@@ -60,6 +60,8 @@ const LOCAL_HOST = /(?<![\w.-])((?:[A-Za-z0-9][A-Za-z0-9-]*\.)*[A-Za-z0-9][A-Za-
 const VIN = /(?<![0-9A-Za-z])[A-HJ-NPR-Z0-9]{17}(?![0-9A-Za-z])/gi;
 const HEX = /(?<![0-9A-Za-z@])(?:[0-9a-f]{40}|[0-9a-f]{32})(?![0-9A-Za-z])/gi;
 const ESCAPES = /\\u\{([0-9a-fA-F]{1,8})\}|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})|&#[xX]([0-9a-fA-F]{1,6});|&#(\d{1,7});/g;
+const USER_PATH = /(?:\/Users\/|\/home\/)([A-Za-z0-9._-]+)\//g;
+const GENERIC_USERS = new Set(["example", "user", "test", "demo", "placeholder", "runner", "ci", "builder", "developer", "root"]);
 
 const SKIP_SUFFIXES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".zip", ".svg"]);
 const SKIP_FILES = new Set(["package-lock.json", "THIRD_PARTY_NOTICES.md"]);
@@ -121,6 +123,7 @@ function lineRules(line: string, suffix: string, wholeLine: boolean, allow: Allo
   for (const m of line.matchAll(HEX)) {
     if (new Set(m[0].toLowerCase()).size > 4 && !allow.hexPaths.some((prefix) => path.startsWith(prefix))) rules.push("hex"); // forty of one digit is a placeholder
   }
+  for (const m of line.matchAll(USER_PATH)) if (!GENERIC_USERS.has(m[1])) rules.push("userpath");
   return rules;
 }
 

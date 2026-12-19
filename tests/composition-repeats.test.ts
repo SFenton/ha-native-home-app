@@ -232,7 +232,7 @@ describe('Save as Template', () => {
 });
 
 describe('a big document', () => {
-  /** About 4,000 nodes in the shapes of the owner's layout: many pages, tile grids of 5 to 8 tiles, forms of rows. */
+  /** About 4,000 nodes in the shapes of a real layout: many pages, tile grids of 5 to 8 tiles, forms of rows. */
   function big(): CompositionDocument {
     const pages: J[] = [];
     for (let at = 0; at < 100; at++) {

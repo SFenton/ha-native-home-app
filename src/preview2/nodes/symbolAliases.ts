@@ -18,7 +18,7 @@ export const symbolAliases: Record<string, LucideIcon> = {
   'exclamationmark.triangle': TriangleAlert, fanblades: Fan, gamecontroller: Gamepad2, humidity: Droplets, key: Key, 'music.note': Music, pause: Pause,
   pawprint: PawPrint, photo: Image, 'poweroutlet.type.b': Plug, refrigerator: Refrigerator, shower: ShowerHead, 'speaker.wave.2': Volume2,
   'sprinkler.and.droplets': SprayCan, sprinkler: SprayCan, star: Star, 'switch.2': ToggleLeft, 'thermometer.snowflake': ThermometerSnowflake, 'thermometer.sun': ThermometerSun,
-  // Symbols the documents and the owner's drafts use.
+  // Symbols the documents and the existing drafts use.
   'air.purifier': AirVent, alarm: AlarmClock, 'app.fill': AppWindow, 'apple.logo': Apple, 'appletvremote.gen4': Tv, 'arrow.up.arrow.down': ArrowUpDown,
   'arrowtriangle.down.fill': ChevronDown, 'backward.end': SkipBack, 'barcode.viewfinder': ScanBarcode, basket: ShoppingBasket, bathtub: Bath, cabinet: DoorClosed,
   'cable.connector': Cable, 'carseat.left': Armchair, 'cart.circle.fill': ShoppingCart, checklist: ListChecks, 'chevron.down': ChevronDown, 'chevron.left': ChevronLeft,

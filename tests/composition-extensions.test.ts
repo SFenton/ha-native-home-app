@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
-import { importLegacyAliases, legacyAliases, legacyLinkPrefixes, updateRoute, words } from '../src/routes-editor';
+import { importRouteAliases, updateRoute, words } from '../src/routes-editor';
 import { compositionDocumentSchema, type CompositionPublication } from '../src/shared/composition/schema';
 
 function document() {
@@ -124,19 +124,30 @@ describe('routes as plain authored paths', () => {
     value.extensions!.routes[0].visibleWhen = { type: 'viewer-person', in: ['home'] } as never;
     expect(issue(value)).toMatchObject({ code: 'invalid_combination' });
   });
-  it('imports the legacy aliases once, skipping any another route already uses', () => {
+  it('imports supplied aliases once, skipping any another route already uses', () => {
     const value = document();
     const base = value.extensions!.routes[0];
     value.extensions!.routes = [{ ...base, path: 'home' }, { ...base, id: 'settings', path: 'settings' }];
-    const first = importLegacyAliases(value.extensions!);
-    expect(first.extensions.routes[0].aliases).toEqual([...legacyAliases.home]);
-    expect(first.extensions.routes[1].aliases).toEqual([...legacyAliases.settings]);
-    expect(first.extensions.linkPrefixes).toEqual([...legacyLinkPrefixes]);
+    const aliases = { home: ['overview'], settings: ['admin', 'prefs'] };
+    const first = importRouteAliases(value.extensions!, aliases, ['demo-dash']);
+    expect(first.extensions.routes[0].aliases).toEqual(['overview']);
+    expect(first.extensions.routes[1].aliases).toEqual(['admin', 'prefs']);
+    expect(first.extensions.linkPrefixes).toEqual(['demo-dash']);
     expect(first.skipped).toEqual([]);
-    expect(importLegacyAliases(first.extensions).added).toEqual([]);
+    expect(importRouteAliases(first.extensions, aliases, ['demo-dash']).added).toEqual([]);
     expect(compileCompositionDocument({ ...value, extensions: first.extensions }).capabilities).toContain('sh.route-links@1');
     const taken = { ...value.extensions!, routes: [{ ...base, path: 'home' }, { ...base, id: 'x', path: 'overview' }] };
-    expect(importLegacyAliases(taken).skipped).toEqual(['overview']);
+    expect(importRouteAliases(taken, aliases).skipped).toEqual(['overview']);
+  });
+  it('omits absent default prefixes and reports aliases over the eight-alias cap', () => {
+    const value = document();
+    const extensions = value.extensions!;
+    const empty = importRouteAliases(extensions, {}).extensions;
+    expect(empty).not.toHaveProperty('linkPrefixes');
+    expect(compositionDocumentSchema.parse({ ...value, extensions: empty })).toEqual({ ...value, extensions: empty });
+    const capped = importRouteAliases(extensions, { home: Array.from({ length: 10 }, (_, i) => `alias-${i}`) });
+    expect(capped.extensions.routes[0].aliases).toHaveLength(8);
+    expect(capped.skipped).toEqual(['alias-8', 'alias-9']);
   });
   it('edits words and drops emptied optional fields', () => {
     expect(words(' a, b\n,a ,, c ')).toEqual(['a', 'b', 'c']);

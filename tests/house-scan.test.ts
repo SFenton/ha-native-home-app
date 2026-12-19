@@ -77,6 +77,16 @@ describe('house-data scan', () => {
     expect(decodeEscapes('a\\u002eb &#46; c')).toBe('a.b . c');
     expect(rules('a.json', `"${domain}\\u002ekitchen"`)).toEqual(['entity']);
   });
+  it('flags real-looking user paths structurally without flagging generic users', () => {
+    const username = ['house', 'owner'].join('-');
+    for (const prefix of ['/Users/', '/home/']) {
+      expect(rules('a.md', `${prefix}${username}/repo`)).toEqual(['userpath']);
+      for (const generic of ['example', 'user', 'test', 'demo', 'placeholder', 'runner', 'ci', 'builder', 'developer', 'root']) {
+        expect(rules('a.md', `${prefix}${generic}/repo`)).toEqual([]);
+      }
+    }
+    expect(rules('a.md', `/Users/${username}`)).toEqual([]);
+  });
   it('lets an allowlist tolerate an address, a hex path and a debt ceiling', () => {
     const address = ['172', '30', '32', '2'].join('.');
     const allow = { addresses: [address], hexPaths: ['docs/'], debt: { 'a.ts': 1 } };

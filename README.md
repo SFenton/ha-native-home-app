@@ -127,15 +127,10 @@ style preview; the per-tile override editor; and the Add picker entry for a stat
 ### House data stays out of the repository
 
 This repository is public, so no entity id, room name, script name or card key of a real house is written in source, tests,
-fixtures or the shared corpus; those use synthetic `demo_` ids. A maintenance script that must act on the real house
-(`scripts/restore-theater-actions.ts`) reads its house-specific values at run time from a git-ignored local file:
-
-- The file is `.local/<script name>.json` at the repository root (`.local/` is in `.gitignore`), or in the folder the
-  `STUDIO_LOCAL_DIR` environment variable names.
-- `scripts/examples/<script name>.example.json` is the shape with synthetic values. Copy it to the local folder and replace
-  the values with your own: `mkdir -p .local && cp scripts/examples/restore-theater-actions.example.json .local/restore-theater-actions.json`.
-- A missing file stops the script with a message that names the file and the example; no value is ever printed.
-- `scripts/import-house-config.ts` carries no house values: the Studio server reads the live house configuration itself.
+fixtures or the shared corpus; those use synthetic `demo_` ids. Owner-specific maintenance tools and personal-configuration
+tests live outside this repository in the private companion repository; nothing here requires
+them. The generic `scripts/import-house-config.ts` carries no house values: the Studio server reads the live house
+configuration itself.
 
 The composition contract is in `src/shared/composition/`. Keep the schema, the
 preview renderer, server validation and the consumer documentation consistent when
