@@ -141,7 +141,4 @@ The composition contract is in `src/shared/composition/`. Keep the schema, the
 preview renderer, server validation and the consumer documentation consistent when
 adding a capability.
 
-The [eight-role orchestration](.agents/README.md) mirrors the native-home
-workflow, with Copilot/OpenAI model and effort settings recorded explicitly.
-
 Created in [T3 Code](https://t3.codes).

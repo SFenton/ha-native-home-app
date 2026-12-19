@@ -9,8 +9,56 @@ permissions:
   contents: read
 
 jobs:
+  author:
+    name: author
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify pull request author is the repository owner
+        if: github.event_name == 'pull_request'
+        env:
+          PR_AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          if [ -z "$PR_AUTHOR_ID" ] || [ -z "$OWNER_ID" ] || [ "$PR_AUTHOR_TYPE" != "User" ] || [ "$PR_AUTHOR_ID" != "$OWNER_ID" ]; then
+            echo "Pull request author is not the repository owner account." >&2
+            exit 1
+          fi
+
+  plan:
+    name: plan
+    needs: author
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      run_checks: ${{ steps.plan.outputs.run_checks }}
+      run_all_unit_tests: ${{ steps.plan.outputs.run_all_unit_tests }}
+      run_edit_boundary_gates: ${{ steps.plan.outputs.run_edit_boundary_gates }}
+      run_typecheck: ${{ steps.plan.outputs.run_typecheck }}
+      run_build: ${{ steps.plan.outputs.run_build }}
+      run_release_check: ${{ steps.plan.outputs.run_release_check }}
+      run_e2e_changed: ${{ steps.plan.outputs.run_e2e_changed }}
+      run_e2e_full: ${{ steps.plan.outputs.run_e2e_full }}
+      run_container: ${{ steps.plan.outputs.run_container }}
+      vitest_related: ${{ steps.plan.outputs.vitest_related }}
+      e2e_specs: ${{ steps.plan.outputs.e2e_specs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: plan
+        env:
+          PR_CHECKS_MODE: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/pr-checks.mjs plan
+
   checks:
     name: checks
+    needs: plan
+    if: needs.plan.outputs.run_checks == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,19 +68,62 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run scan:house
-      - run: npm run check:release
-      - run: npm test
+      - if: needs.plan.outputs.run_release_check == 'true'
+        run: npm run check:release
+      - if: needs.plan.outputs.run_all_unit_tests == 'true'
+        run: npm test
+      - name: related unit tests
+        if: needs.plan.outputs.run_all_unit_tests != 'true' && needs.plan.outputs.vitest_related != '[]'
+        env:
+          VITEST_RELATED: ${{ needs.plan.outputs.vitest_related }}
+        run: node scripts/pr-checks.mjs run-vitest
       # The edit boundary's timing gates, on their own: inside the parallel suite above they only report.
       - name: edit boundary timing gates
+        if: needs.plan.outputs.run_edit_boundary_gates == 'true'
         run: npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts
         env:
           EDIT_BOUNDARY_GATES: '1'
-      - run: npm run build
+      - if: needs.plan.outputs.run_build == 'true'
+        run: npm run build
+      - if: needs.plan.outputs.run_build != 'true' && needs.plan.outputs.run_typecheck == 'true'
+        run: npm run typecheck
+
+  e2e-changed:
+    name: e2e (changed)
+    needs: plan
+    if: needs.plan.outputs.run_e2e_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: playwright
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: npx playwright install --with-deps chromium
+      - name: Run changed e2e specs
+        env:
+          E2E_SPECS: ${{ needs.plan.outputs.e2e_specs }}
+        run: node scripts/pr-checks.mjs run-e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results-changed
+          path: test-results/
+          retention-days: 7
 
   # The browser specs share one dev server and data directory per run, so each shard is its own runner and keeps that
   # isolation. Playwright shards by file (fullyParallel is off), so specs that rely on their own file's order stay together.
   e2e:
     name: e2e (${{ matrix.shard }}/8)
+    needs: plan
+    if: needs.plan.outputs.run_e2e_full == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -69,7 +160,7 @@ jobs:
   e2e-report:
     name: e2e report
     needs: e2e
-    if: always()
+    if: always() && needs.e2e.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -92,6 +183,8 @@ jobs:
 
   container:
     name: container
+    needs: plan
+    if: needs.plan.outputs.run_container == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -104,18 +197,22 @@ jobs:
       - run: docker build --tag native-home-studio:check .
       - run: node scripts/smoke-container.mjs
 
-  # The one required check keeps its old name. It passes only when every job it waits on succeeded.
+  # The one required check keeps its old name. It passes only when author and plan succeeded and no selected check failed.
   studio:
     name: studio
-    needs: [checks, e2e, container]
+    needs: [author, plan, checks, e2e-changed, e2e, container]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Every job must have succeeded
+      - name: Required checks must have succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          AUTHOR: ${{ needs.author.result }}
+          PLAN: ${{ needs.plan.result }}
+          OPTIONAL: ${{ format('{0} {1} {2} {3}', needs.checks.result, needs.e2e-changed.result, needs.e2e.result, needs.container.result) }}
         run: |
-          echo "results: $RESULTS"
-          for r in $RESULTS; do
-            [ "$r" = success ] || exit 1
+          echo "author=$AUTHOR plan=$PLAN optional=($OPTIONAL)"
+          [ "$AUTHOR" = success ] || exit 1
+          [ "$PLAN" = success ] || exit 1
+          for r in $OPTIONAL; do
+            [ "$r" = success ] || [ "$r" = skipped ] || exit 1
           done

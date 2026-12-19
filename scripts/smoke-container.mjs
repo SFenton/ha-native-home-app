@@ -86,15 +86,36 @@ try {
   docker('stop', '--time', '10', container);
   docker('rm', container);
   container = undefined;
+  // Verify the Home Assistant app path: auth_token comes solely from /data/options.json (no STUDIO_AUTH_TOKEN env var).
+  docker('run', '--rm', '--mount', `type=volume,source=${volume},target=/data`,
+    '--env', 'STUDIO_AUTH_TOKEN', image,
+    'node', '-e', 'require("node:fs").writeFileSync("/data/options.json", JSON.stringify({ auth_token: process.env.STUDIO_AUTH_TOKEN, enable_live_actions: false }))');
   container = docker('run', '--detach', '--publish', '127.0.0.1::4800',
     '--mount', `type=volume,source=${volume},target=/data`,
-    '--env', 'STUDIO_AUTH_TOKEN', '--env', 'PORT=4800', image);
+    '--env', 'PORT=4800', image);
   const replacementBindings = JSON.parse(docker('inspect', '--format', '{{json .NetworkSettings.Ports}}', container));
   base = `http://127.0.0.1:${replacementBindings['4800/tcp'][0].HostPort}`;
   await waitUntilReady(base);
   const draftAfterReplacement = await (await fetch(`${base}/native/api/draft`, { headers })).json();
   assert.equal(draftAfterReplacement.revision, nativeSaved.revision);
   assert.deepEqual(draftAfterReplacement.document, nativeSaved.document);
+  assert.equal((await fetch(`${base}/native/api/draft`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document: draftAfterReplacement.document, expectedRevision: draftAfterReplacement.revision }),
+  })).status, 401, 'Unauthenticated API update must be rejected when auth_token is loaded from options.json');
+  assert.equal((await fetch(`${base}/native/api/draft`, {
+    method: 'PUT', headers: { Authorization: 'Bearer wrong-token-0000000000000000', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document: draftAfterReplacement.document, expectedRevision: draftAfterReplacement.revision }),
+  })).status, 401, 'Wrong API key must be rejected when auth_token is loaded from options.json');
+  const updatedDoc = { ...draftAfterReplacement.document, name: 'Hosted options.json API update' };
+  const apiUpdateResponse = await fetch(`${base}/native/api/draft`, {
+    method: 'PUT', headers,
+    body: JSON.stringify({ document: updatedDoc, expectedRevision: draftAfterReplacement.revision }),
+  });
+  assert.equal(apiUpdateResponse.status, 200, 'API update with HASS options.json auth_token must succeed');
+  const apiUpdated = await apiUpdateResponse.json();
+  assert.equal(apiUpdated.revision, draftAfterReplacement.revision + 1);
+  assert.equal(apiUpdated.document.name, 'Hosted options.json API update');
   const nativeAfterReplacement = await (await fetch(`${base}/native/api/published`, { headers })).json();
   assert.deepEqual(nativeAfterReplacement, nativePublished, 'The publication must survive container replacement');
 
