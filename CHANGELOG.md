@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.35
+
+- Maintenance and internal changes.
+
 ## 0.3.34
 
 - Maintenance and internal changes.
