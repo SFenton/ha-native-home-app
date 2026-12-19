@@ -1,13 +1,45 @@
 Swipe to Adjust
 Adjusts
 Brightness
-Range
-0 to 100%
+Custom
+Minimum
+Maximum
+Step
 Tick Every
+A haptic tick, and one VoiceOver step.
 Haptic Ticks
 Level Band
-The light source sends the call.
+At Rest
+Band
+Track
+Zero Word
+Value Text
+Shows
+0%
+to
+100%
+.
+Name
+VoiceOver says “Swipe up or down to adjust
+brightness
+.”
+When You Let Go
+Calls light.turn_on with brightness_pct set to the value.
+Value
+Choose
+Remove
+When you let go
+light.turn_on
+Remove
+Only enabled when
+Remove
+Swipe is the only way to set this here. Add a button or a details sheet.
 A drag sends one call when you let go. Haptics are felt on a device only. Switch to Use to try the drag. The preview cannot show haptics, VoiceOver, or how the app settles a swipe against paging, scrolling and the back swipe.
 
 [names]
-10
+{value}
+position
+Advanced
+Remove Value
+Remove When you let go
+Remove Only enabled when

@@ -1,7 +1,7 @@
 /**
  * The corpus cases of the four ids of the Profile Icon and badges lane (`pb-contract`): `sh.shell-profile@1` (the `profile` block of the `shell-header` item), `sh.avatar@1`
  * (the `avatar` node, "Profile Icon" in the Studio), `sh.badge-spoken@1` (a `spoken` text operand on a value badge) and `sh.badge-nodes@1` (a `badge` on `action-tile`,
- * `door-tile`, `light-group-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button`). Demo ids only.
+ * `door-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button`). Demo ids only.
  *
  * `generate-expression-corpus.ts` writes them with its own, so one generator owns `contract/corpus/evaluation`. Publication cases are `pending-profile-badges-*` (the Studio
  * compiles them) and `profile-badges-*` (the Studio refuses them); every refusal records the Studio's first issue here by hand in `expect`, and the generator fails when the
@@ -52,7 +52,6 @@ const overdue = (): J => value(cappedValue(COUNT, 9), spokenValue(COUNT, undefin
 const avatar = (props: J = {}, rest: J = {}, id = 'me'): J => node(id, 'avatar', { props: { person: { type: 'viewer' }, ...props }, ...rest });
 const roomState: J = { id: 'room-state', kind: 'ha-entity', entityId: lit('switch.demo_room') };
 const doorSource: J = { id: 'door', kind: 'model', model: 'security-door@1', inputs: { entityId: lit('lock.demo_entity_406'), kind: 'lock' } };
-const lightSource: J = { id: 'light-main', kind: 'model', model: 'home-light@1', inputs: { entityId: lit('light.demo_lamp') } };
 const demoSources = (envelope: J, ...extra: J[]) => { envelope.document.dataSources.push(...extra); };
 const doorState = (state: string, text: string, fill: J, active: boolean): J => ({ state, appearance: { icon: symbol('lock.fill'), fill, text }, active, error: false });
 const doorTile = (rest: J = {}): J => node('front-door', 'door-tile', { props: {
@@ -62,7 +61,6 @@ const doorTile = (rest: J = {}): J => node('front-door', 'door-tile', { props: {
 const roomProps = (kind: string): J => ({ kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] });
 const roomCard = (rest: J = {}): J => node('card', 'room-card', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('power'), ...rest });
 const roomChip = (rest: J = {}): J => node('chip', 'room-chip', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('occupancy'), ...rest });
-const lightGroup = (rest: J = {}): J => node('lamps', 'light-group-tile', { props: { sourceId: 'light-main' }, ...rest });
 const actionTile = (rest: J = {}): J => node('power', 'action-tile', {
   icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
   action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, ...rest });
@@ -122,7 +120,6 @@ accept('avatar-badge', 'A Profile Icon with a count and the words VoiceOver says
 const on = (name: string, note: string, build: (badge: J) => J, extra: J[] = []) => accept(`badge-${name}`, note, ['badge-nodes', 'badge-spoken'], [build(overdue())], envelope => demoSources(envelope, ...extra));
 on('action-tile', 'A power tile with a count, "9+" above nine, and the words VoiceOver says.', badge => actionTile({ badge }));
 on('door-tile', 'A door tile with a count.', badge => doorTile({ badge }), [doorSource]);
-on('light-group-tile', 'A light group tile with a count.', badge => lightGroup({ badge }), [lightSource]);
 on('room-card', 'A room card with a count.', badge => roomCard({ badge }), [roomState]);
 on('room-chip', 'A room chip with a count.', badge => roomChip({ badge }), [roomState]);
 on('settings-link', 'A settings row with a capsule before its chevron.', badge => settingsLink({ badge }));

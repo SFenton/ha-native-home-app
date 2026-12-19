@@ -2,6 +2,7 @@ import type { CompositionDocument } from '../../shared/composition/schema';
 import type { NativeState } from '../../shared/native-state';
 import { houseFrom, type House } from '../projections';
 import { fidtilesStory } from './fidtiles-story';
+import { lightDimmable, lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-templates';
 
 /**
  * The story of the tile contract lane (`sh.tile-swipe@1`, `sh.state-words@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`; task `sim-fidelity`):
@@ -28,13 +29,26 @@ const service = (domain: string, name: string, entityId: string, field: string, 
 });
 const percent = { min: 0, max: 100, step: 1 };
 const swipeOf = (range: unknown, rest: Record<string, unknown>) => ({ axis: 'horizontal', range, commit: 'release', ...rest });
-const lightTile = (id: string, title: string, sourceId: string, props: Record<string, unknown> = {}) => ({ id, title, type: 'light-group-tile', layout: {}, props: { sourceId, ...props } });
+const lightTile = (id: string, title: string, sourceId: string, props: Record<string, unknown> = {}) => {
+  const entity = `light.demo_tc_${sourceId.replace('tc-src-', '')}`, raw = `tc-raw-${sourceId.replace('tc-src-', '')}`;
+  const words = (props.words ?? {}) as Record<string, string>;
+  const is = (state: string) => ({ type: 'state', sourceId: raw, path: ['state'], in: [state] });
+  const hasBrightness = lightDimmable(raw);
+  const level = (pattern: string) => ({ type: 'format', pattern, args: { value: lightSwipeValue(raw) } });
+  return { id, title, type: 'state-tile', layout: {}, icon: symbol('lightbulb'), binding: { entityId: entity, styleId: 'tc-light' }, filledWhen: is('on'),
+    props: { glyphPlacement: 'leading', ...(props.swipe ? { swipe: { ...props.swipe as Record<string, unknown>, value: lightSwipeValue(raw), action: service('light', 'turn_on', entity, 'brightness_pct'), zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: literal(entity) } }, enabledWhen: lightSwipeEnabled(raw), label: 'brightness', format: '{value}%', zeroWord: 'Off', rest: 'track', detent: 10 } } : {}),
+      subtitle: { type: 'expr', value: { type: 'choose', cases: [
+        { when: is('off'), then: literal(words.off ?? 'Off') },
+        { when: { type: 'all', of: [is('on'), hasBrightness] }, then: level(words.level ?? '{value}%') },
+        { when: is('on'), then: literal(words.on ?? 'On') },
+      ], otherwise: literal(words.unavailable ?? 'Unavailable') } } } };
+};
 const stateTile = (id: string, title: string, entityId: string, icon: string, swipe: unknown, binding: Record<string, unknown> = {}, rest: Record<string, unknown> = {}) => ({
   id, title, type: 'state-tile', layout: {}, icon: symbol(icon), binding: { entityId, styleId: `tc-${entityId.split('.')[0]}`, ...binding }, props: { ...(swipe ? { swipe } : {}) }, ...rest,
 });
 const demoStyle = (domain: string) => ({
   id: `tc-${domain}`, name: `Story ${domain}`, domain,
-  rules: [{ states: ['on', 'open', 'playing', 'heat', 'cool'], class: 'resting', active: true }, { states: ['off', 'closed', 'idle', 'paused'], class: 'resting', active: false }, { states: ['unavailable', 'unknown'], class: 'unknown', active: false }],
+  rules: [{ states: ['on', 'open', 'playing', 'heat', 'cool'], class: 'resting', active: true, ...(domain === 'light' ? { action: { verb: 'Turn Off', icon: 'power', service: 'turn_off' } } : {}) }, { states: ['off', 'closed', 'idle', 'paused'], class: 'resting', active: false, ...(domain === 'light' ? { action: { verb: 'Turn On', icon: 'power', service: 'turn_on' } } : {}) }, { states: ['unavailable', 'unknown'], class: 'unknown', active: false }],
   fallback: { class: 'resting', active: false },
 });
 
@@ -120,8 +134,9 @@ export function tilecontractStory(): { document: CompositionDocument; house: Hou
   document.pages = [...document.pages, swipePage(), wordsPage(), inkPage(), groupsPage()] as CompositionDocument['pages'];
   document.dataSources = [...document.dataSources,
     lightSource('tc-src-lamp', 'light.demo_tc_lamp'), lightSource('tc-src-plain', 'light.demo_tc_plain'), lightSource('tc-src-dark', 'light.demo_tc_dark'), lightSource('tc-src-dead', 'light.demo_tc_dead'), lightSource('tc-src-switch', 'light.demo_tc_switch'),
+    ...['lamp', 'plain', 'dark', 'dead', 'switch'].map(name => entitySource(`tc-raw-${name}`, `light.demo_tc_${name}`)),
     entitySource('tc-e-blinds', 'cover.demo_tc_blinds'), entitySource('tc-e-fan', 'fan.demo_tc_fan'), entitySource('tc-e-thermostat', 'climate.demo_tc_thermostat'), entitySource('tc-e-speaker', 'media_player.demo_tc_speaker'),
   ] as CompositionDocument['dataSources'];
-  document.stateStyles = { type: 'state-styles@1', styles: ['fan', 'climate', 'media_player'].map(demoStyle) } as CompositionDocument['stateStyles'];
+  document.stateStyles = { type: 'state-styles@1', styles: ['light', 'fan', 'climate', 'media_player'].map(demoStyle) } as CompositionDocument['stateStyles'];
   return { document, house: houseFrom({ states: [...story.house.states!.values(), ...tilecontractStates] }) };
 }

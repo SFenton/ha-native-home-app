@@ -18,7 +18,6 @@ import { ChevronRight, EyeOff, Link2, MoreHorizontal, Plus, Search, X } from 'lu
 import type { ComponentEntry, CompositionDocument, CompositionNode } from '../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
 import { authoredRoomTile } from '../shared/composition/room-tile-edit';
-import { authoredLightTile } from '../shared/composition/light-tile-edit';
 import { authoredOverviewTile } from '../shared/composition/overview-tile-edit';
 import { authoredCameraTile, cameraTileTargets } from '../shared/composition/camera-tile-edit';
 import { CAMERA_PREVIEW_PROJECTION } from '../shared/composition/camera';
@@ -181,7 +180,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   const node = valueAt(document, path) as { id: string } | undefined;
   const overrides = useDeepRows(path);
   const choosing = useChoosing() === template?.component.id && template?.edit === true;
-  const choose = useChooseRows(document, template?.component, node as CompositionNode | undefined, template?.ws.linked.say, template?.ws.linked.question !== undefined);
+  const choose = useChooseRows(document, template?.component, node as CompositionNode | undefined, template?.ws.linked?.say, template?.ws.linked?.question !== undefined);
   if (!node) return null;
   // A bound control hides the fields its kind does not use: the compiler rejects them.
   const nodeType = String((node as { type?: string }).type);
@@ -190,7 +189,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     ? node as Extract<CompositionNode, { type: 'room-section' }> : undefined;
   const tileGrid = nodeType === 'tile-grid' ? node as Extract<CompositionNode, { type: 'tile-grid' }> : undefined;
   const legacyNavigationGrid = !template && nodeType === 'room-navigation-grid' ? node as Extract<CompositionNode, { type: 'room-navigation-grid' }> : undefined;
-  const lightGroup = nodeType === 'light-group-tile' ? node as Extract<CompositionNode, { type: 'light-group-tile' }> : undefined;
   const overview = nodeType === 'room-overview-tile' ? node as Extract<CompositionNode, { type: 'room-overview-tile' }> : undefined;
   const cameraTile = !template && nodeType === 'camera-tile' ? node as Extract<CompositionNode, { type: 'camera-tile' }> : undefined;
   const legacyVideo = !template && (nodeType === 'camera-viewer' || nodeType === 'camera-video')
@@ -219,12 +217,11 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   const projectedReadout = readout && (node as { binding?: { projection?: string } }).binding?.projection === 'humidifier-info@1';
   const projection = nodeType === 'state-tile' ? (node as { binding?: { projection?: string } }).binding?.projection : undefined;
   const roomFace = projection === 'room-state@1';
-  const lightFace = projection === 'light-level@1';
   const overviewFace = projection === 'status-overview@1';
   const cameraFace = projection === CAMERA_PREVIEW_PROJECTION ? stateTile : undefined;
   const projectedFace = projection !== undefined;
   const wakeFace = projection === 'wake-tile-face@1';
-  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || ((nodeType === 'light-group-tile' || nodeType === 'room-overview-tile') && rel.startsWith('props.words')) || (nodeType === 'light-group-tile' && rel.startsWith('props.swipe')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (projectedReadout && /^(binding|props|icon|action)(\.|$)/.test(rel)) || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))) || (projectedToggle && (/^(binding|props|icon|onAction|offAction|action|enabledWhen|visibleWhen|whenUnknown)(\.|$)/.test(rel))); };
+  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (projectedReadout && /^(binding|props|icon|action)(\.|$)/.test(rel)) || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))) || (projectedToggle && (/^(binding|props|icon|onAction|offAction|action|enabledWhen|visibleWhen|whenUnknown)(\.|$)/.test(rel))); };
   // A dial control draws its own groups (stoppers, between, when released...); a thermostat dial draws its range, and the model owns the rest.
   const dialRel = (at: EditorPath) => at.slice(path.length).join('.');
   const isDialControl = nodeType === 'dial-control', isThermostat = isThermostatDial(node as never);
@@ -254,12 +251,12 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     || (nodeType === 'state-tile' && !wakeFace && /^props\.providerFeedback(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && !roomFace && /^props\.roomFace(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && !overviewFace && /^props\.overviewFace(\.|$)/.test(dialRel(at)))
-    || ((roomFace || lightFace || overviewFace) && /^(action|glyphTint|discGlyphTint|cellFit|enabledWhen|activeWhen|filledWhen|errorWhen|props\.subtitle)(\.|$)/.test(dialRel(at)))
+    || ((roomFace || overviewFace) && /^(action|glyphTint|discGlyphTint|cellFit|enabledWhen|activeWhen|filledWhen|errorWhen|props\.subtitle)(\.|$)/.test(dialRel(at)))
+    || (projectedFace && /^props\.(glyphPlacement|density)(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && /^props\.words(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && dialRel(at) === 'props.openHint')
     || (cameraFace && /^(binding|props\.(subtitle|progress|discs|swipe|providerFeedback)|action|icon|badge|glyphTint|discGlyphTint|cellFit|enabledWhen|activeWhen|filledWhen|errorWhen)(\.|$)/.test(dialRel(at)))
-    || ((lightFace || overviewFace) && /^icon(\.|$)/.test(dialRel(at)))
-    || (overviewFace && dialRel(at) === 'props.overviewFace.fallback.glyph')
+    || (overviewFace && /^icon(\.|$)/.test(dialRel(at)))
     || (actionTile !== undefined && (dialRel(at) === 'binding.projection'
       || (appFace ? /^(binding|action|badge|props\.(family|bodyActionId|actionOrder|stateText|feedback|powerLabels|appFace\.key))(\.|$)/.test(dialRel(at))
         : /^(feedback|props\.appFace)(\.|$)/.test(dialRel(at)))))
@@ -274,21 +271,19 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     const rel = field.split('/');
     return choosing ? <ChooseRow key={field} choose={choose} rel={rel} below={perPlace?.(rel)}>{group}</ChooseRow> : <>{group}{perPlace?.(rel)}</>;
   };
-  const converted = !template ? roomCard ? authoredRoomTile(roomCard) : lightGroup ? authoredLightTile(lightGroup)
-    : overview ? authoredOverviewTile(overview) : cameraTile ? authoredCameraTile(cameraTile) : undefined : undefined;
+  const converted = !template ? roomCard ? authoredRoomTile(roomCard) : overview ? authoredOverviewTile(overview) : cameraTile ? authoredCameraTile(cameraTile) : undefined : undefined;
   const stateTileGroups = nodeType === 'state-tile' ? {
-    what: lightFace || overviewFace ? own('props/words', <StateWordsFold path={path}/>)
+    what: overviewFace ? own('props/words', <StateWordsFold path={path}/>)
       : wakeFace || roomFace || cameraFace ? undefined : <>{own('props/progress', <ProgressRow path={path}/>)}{own('props/discs', <ButtonsGroup path={path}/>)}</>,
     look: own('layout/span', <WidthRow path={path}/>),
-    states: roomFace || lightFace || overviewFace || cameraFace ? undefined : <StatesGroup path={path}/>,
+    states: roomFace || overviewFace || cameraFace ? undefined : <StatesGroup path={path}/>,
     behaviour: cameraFace ? <>
       {!template && <CameraTargetRow tile={cameraFace} path={path}/>}
       {own('props/openHint', <LabeledRow label="Opening Hint"><TextInput label="Opening Hint" value={cameraFace.props.openHint ?? ''} maxLength={240} onCommit={hint => {
         if (!hint.trim()) { onError('Enter an opening hint.'); return; }
         onChange(replaceAt(document, [...path, 'props', 'openHint'], hint));
       }}/></LabeledRow>)}
-    </> : roomFace || overviewFace ? undefined : lightFace ? own('props/swipe', <SwipeRow path={path}/>)
-      : <><StateTapRow path={path}/>{!wakeFace && own('props/swipe', <SwipeRow path={path}/>)}</>,
+    </> : roomFace || overviewFace ? undefined : <><StateTapRow path={path}/>{!wakeFace && own('props/swipe', <SwipeRow path={path}/>)}</>,
   } : undefined;
   const rows = <>
     {readout && <ReadoutInspector path={path}/>}
@@ -346,7 +341,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     {isDialControl && <DialControlInspector path={path} own={template ? own : undefined}/>}
     {isThermostat && <ThermostatInspector path={path}/>}
     <ObjectRows path={path} owner={nodeType} skip={hidden} overrides={overrides} below={perPlace} choose={choosing ? choose : undefined} groups={nodeType === 'state-tile' ? ['what', 'look', 'states', 'behaviour'] : isList(nodeType) || nodeType === 'repeat' ? ['what', 'look', 'behaviour', 'states'] : ['what', 'look', 'behaviour']}
-      extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (nodeType === 'light-group-tile' ? { behaviour: own('props/swipe', <SwipeRow path={path}/>), what: own('props/words', <StateWordsFold path={path}/>) } : nodeType === 'room-overview-tile' ? { what: own('props/words', <StateWordsFold path={path}/>) } : tileGrid ? {
+      extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (nodeType === 'room-overview-tile' ? { what: own('props/words', <StateWordsFold path={path}/>) } : tileGrid ? {
         look: !tileGrid.binding && own('props/groups', <GroupsRow path={path}/>),
         what: !template && !tileGrid.children.length && !tileGrid.props.groups && tileGrid.props.minimumColumns === undefined && <NavigationGridSourceRow grid={tileGrid} path={path}/>,
       } : readout && !projectedReadout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
@@ -368,7 +363,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       {settings && <TemplateSettings ws={template.ws} document={document} component={template.component} refPath={placePath} onError={template.onError}/>}
       {width}
       <TemplateFold id={template.component.id} name={template.component.name} places={componentUses(document, template.component.id).length} hasSettings={settings}>
-        <LinkedLine document={document} entry={template.entry} session={template.ws.linked.session} compact/>
+        <LinkedLine document={document} entry={template.entry} session={template.ws.linked?.session} compact/>
         {template.edit && <ChooseFieldsButton document={document} component={template.component} node={node as CompositionNode} path={path}/>}
         {fields}
         {template.edit && <TemplateParameters ws={template.ws} document={document} component={template.component} entry={template.entry} onError={template.onError}/>}

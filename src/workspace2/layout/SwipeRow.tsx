@@ -8,8 +8,7 @@ import { swipeSummary } from './swipe-presets';
 
 /** The tile that holds `path` takes a swipe only when it is a light group tile or a state tile. */
 export const swipeTileOf = (type: string | undefined, projection?: string): SwipeTile | undefined =>
-  type === 'state-tile' && projection === 'light-level@1' ? 'light-group-tile'
-    : type === 'light-group-tile' || type === 'state-tile' ? type : undefined;
+  type === 'state-tile' && projection === undefined ? type : undefined;
 
 /**
  * The Swipe to Adjust row of a tile's Behavior group, after Tap: its summary at the trailing edge ("Off", "Brightness", "Cover Position") and a chevron.

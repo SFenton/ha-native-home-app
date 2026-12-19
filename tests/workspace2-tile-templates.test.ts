@@ -19,15 +19,16 @@ const PAGE = ['pages', 2, 'components'];
 function fixture(): CompositionDocument {
   const document: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
   const names = ['Alpha', 'Beta', 'Gamma'];
-  names.forEach((name, at) => document.dataSources.push({ id: `light-${at}`, kind: 'model', model: 'home-light@1', inputs: { entityId: lit(`light.demo_${name.toLowerCase()}`), memberEntityIds: [lit(`light.demo_${name.toLowerCase()}_one`)] } }));
+  names.forEach((name, at) => document.dataSources.push({ id: `light-${at}`, kind: 'ha-entity', entityId: lit(`light.demo_${name.toLowerCase()}`) }));
   document.pages[2].components = [{
     id: 'grid', title: 'Grid', layout: { span: 1 }, type: 'tile-grid',
     props: { minimum: 'tile@1', maxColumns: 4, spacing: { type: 'token', name: 'm' }, equalRowHeights: false, shortRow: 'share', fold: 'page' },
-    children: names.map((name, at) => ({ id: `tile-${at}`, title: `${name} Lights`, layout: { span: 1 }, type: 'light-group-tile', props: { sourceId: `light-${at}` } })),
+    children: names.map((name, at) => ({ id: `tile-${at}`, title: `${name} Lights`, layout: { span: 1 }, type: 'room-card', icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { sourceId: `light-${at}`, projection: 'room-state@1' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] } })),
   }];
+  document.stateStyles = { type: 'state-styles@1', styles: [{ id: 'light-power', name: 'Light Power', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }], fallback: { class: 'resting', active: false } }] };
   return document as CompositionDocument;
 }
-const labels = { title: 'Name', 'props/sourceId': 'Light' };
+const labels = { title: 'Name', 'binding/sourceId': 'Light' };
 const worked = (document: CompositionDocument) => { const { componentLibrary: _, ...rest } = expandDocument(compileCompositionDocument(document).expanded); return canonicalCompositionJSON(rest); };
 const tiles = ['tile-0', 'tile-1', 'tile-2'];
 
@@ -60,7 +61,7 @@ describe('the pairing step for a Source setting', () => {
 
   it('pairs a source setting whose default source reads one entity, and no other setting', () => {
     const { document, entry } = made();
-    expect(pairingOf(document, entry, 'light')).toEqual({ model: 'home-light@1', domains: ['light', 'switch', 'input_boolean'] });
+    expect(pairingOf(document, entry, 'light')).toEqual({ model: undefined, domains: undefined });
     expect(pairingOf(document, entry, 'name')).toBeUndefined();
     expect(pairingOf(document, entry, 'missing')).toBeUndefined();
   });
@@ -71,12 +72,11 @@ describe('the pairing step for a Source setting', () => {
     const paired = pairSource(placed.document, entry, 'light', 'light.demo_delta');
     const source = paired.document.dataSources.find(item => item.id === paired.sourceId)!;
     expect(paired.document.dataSources.length).toBe(placed.document.dataSources.length + 1);
-    expect(source).toMatchObject({ kind: 'model', model: 'home-light@1', inputs: { entityId: lit('light.demo_delta') } });
-    expect((source as J).inputs.memberEntityIds).toBeUndefined();
+    expect(source).toMatchObject({ kind: 'ha-entity', entityId: lit('light.demo_delta') });
     const refPath = [...PAGE, 0, 'children', 3];
     const next = setArgument(paired.document, refPath, 'light', paired.sourceId);
     const tile = expandDocument(compileCompositionDocument(next).expanded).pages[2].components[0] as J;
-    expect(tile.children.at(-1).props.sourceId).toBe(paired.sourceId);
+    expect(tile.children.at(-1).binding.sourceId).toBe(paired.sourceId);
   });
 
   it('reuses the source an entity already has, group members and all', () => {

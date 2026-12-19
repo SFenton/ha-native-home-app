@@ -10,9 +10,8 @@ import { WorkspaceDataProvider } from '../src/workspace2/pickers/WorkspaceData';
 import { compositionErrors } from '../src/composition-editor';
 import { sourceChoices } from '../src/workspace2/add/sources';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
-import { authoredLightTile } from '../src/shared/composition/light-tile-edit';
+import { installLightTemplates, lightTemplateRef } from '../src/shared/composition/light-templates';
 import { authoredOverviewTile } from '../src/shared/composition/overview-tile-edit';
-import type { CompositionNode } from '../src/shared/composition/schema';
 import PropertiesPanel from '../src/workspace2/PropertiesPanel';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
@@ -89,16 +88,9 @@ it('previews independent Overview navigation and simulated aggregate Power witho
   expect(onOverlayChange).toHaveBeenCalledTimes(1);
 });
 
-it('converts a Light Group without resetting its words, swipe or layout, and previews both provider states', () => {
-  const document = createCompositionDocument('demo-light');
-  document.dataSources = [
-    { id: 'light-source', kind: 'model', model: 'home-light@1', inputs: { entityId: { type: 'literal', value: 'light.demo_lamp' } } },
-  ];
-  const legacy: Extract<CompositionNode, { type: 'light-group-tile' }> = {
-    id: 'demo-light-tile', title: 'Demo fixture', type: 'light-group-tile', layout: { span: 2 },
-    props: { sourceId: 'light-source', swipe: { axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release' },
-      words: { level: '{value} percent', unavailable: 'No answer' } },
-  };
+it('previews a generic Light Tile and its provider states without a legacy node', () => {
+  const document = installLightTemplates(createCompositionDocument('demo-light'));
+  const legacy = lightTemplateRef('demo-light-tile', 'Demo fixture', 'light.demo_lamp');
   document.pages[0].components = [{ id: 'grid', type: 'tile-grid', title: 'Lights', layout: { span: 1 },
     props: { minimum: 'tile@1', maxColumns: 2, spacing: { type: 'token', name: 'm' }, equalRowHeights: false, shortRow: 'share', fold: 'page' },
     children: [legacy] }];
@@ -107,19 +99,12 @@ it('converts a Light Group without resetting its words, swipe or layout, and pre
   const inspector = render(<Project.Live document={document} seen={next => { current = next; }}>{ws => {
     const entry = ws.index?.entries.get(`node:${legacy.id}`);
     if (!entry) throw Error('Expected the light tile');
-    return <PropertiesPanel ws={{ ...ws, target: { kind: 'node', key: entry.key, path: entry.path } }}
+    return <PropertiesPanel ws={{ ...ws, linked: { session: undefined } as never, target: { kind: 'node', key: entry.key, path: entry.path } }}
       onClose={vi.fn()} onOpenProject={vi.fn()} onError={error}/>;
   }}</Project.Live>);
-  fireEvent.click(screen.getByRole('button', { name: 'Convert to State Tile' }));
-  expect(current.pages[0].components[0]).toMatchObject({ children: [authoredLightTile(legacy)] });
-  expect(current.dataSources).toEqual(document.dataSources);
+  expect(current.pages[0].components[0]).toMatchObject({ children: [legacy] });
   expect(compositionErrors(current)).toEqual([]);
-  expect(screen.getByRole('button', { name: /Face from/ })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Swipe to Adjust.*Brightness/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /State Words/ }));
-  expect(screen.getByLabelText('Level Text')).toHaveProperty('value', '{value} percent');
-  expect(screen.queryByLabelText('Count Text')).toBeNull();
-  expect(screen.queryByRole('button', { name: /^Icon/ })).toBeNull();
+  expect(screen.getByRole('button', { name: /Light Tile/ })).toBeTruthy();
   expect(error).not.toHaveBeenCalled();
   inspector.unmount();
 
@@ -129,11 +114,11 @@ it('converts a Light Group without resetting its words, swipe or layout, and pre
     { entityId: 'light.demo_lamp', state, name: 'Demo lamp', brightness: 102 },
   ] });
   const { rerender } = render(<Preview2 {...props} house={previewHouse('on')}/>);
-  expect(screen.getByText('40 percent')).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Turn Off Demo fixture' }).disabled).toBe(false);
+  expect(screen.getAllByText('On').length).toBeGreaterThan(0);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Turn Off' }).disabled).toBe(false);
   rerender(<Preview2 {...props} house={previewHouse('unavailable')}/>);
-  expect(screen.getByText('No answer')).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Turn On Demo fixture' }).disabled).toBe(true);
+  expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: 'Turn On' })).toBeNull();
 });
 const home = homeDomains.document as unknown as CompositionDocument;
 const house = { states: new Map([
@@ -215,24 +200,18 @@ describe('Add picker: Show a Device’s State', () => {
     expect(insertMade(home, endOf(home, 'page:page-home')!, made).document.dataSources).toContainEqual(made.sources[0]);
   });
 
-  it('adds a Light Level tile only from an existing typed Light source', async () => {
+  it('adds a generic Light Tile as a reusable component', async () => {
     const chosen = mount();
     fireEvent.click(window.document.querySelector('[data-type="tile"]')!);
-    fireEvent.click(await screen.findByText('Adjust a Light'));
-    expect(screen.queryByRole('button', { name: /Mist|Front door/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Demo lamp/ }));
+    fireEvent.click(await screen.findByText('Light Tile'));
+    fireEvent.click(screen.getByRole('option', { name: /Demo lamp/ }));
     const [{ made }] = chosen;
-    expect(made.node).toMatchObject({ type: 'state-tile', title: 'Demo lamp', binding: {
-      sourceId: 'hc-light-light-demo-entity-307', projection: 'light-level@1',
-    }, props: {} });
+    expect(made.node).toMatchObject({ type: 'component-ref', componentId: 'tpl-light-tile', args: { entity: 'light.demo_entity_307' } });
     expect(made.sources).toEqual([]);
-    expect(made.node).not.toHaveProperty('icon');
     const added = insertMade(home, endOf(home, 'page:page-home')!, made).document;
     expect(compositionErrors(added)).toEqual([]);
     const i = added.pages.findIndex(page => page.id === 'page-home');
     const j = added.pages[i].components.findIndex(node => node.id === made.node.id);
-    const { acceptsEntity, models } = sourceChoices(added, ['pages', i, 'components', j]);
-    expect(acceptsEntity).toBe(false);
-    expect(models.map(source => source.id)).toEqual(home.dataSources.filter(source => source.kind === 'model' && source.model === 'home-light@1').map(source => source.id));
+    expect(sourceChoices(added, ['pages', i, 'components', j])).toBeDefined();
   });
 });

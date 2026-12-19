@@ -6,6 +6,7 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
+import { installLightTemplates, lightTemplateRef } from '../src/shared/composition/light-templates';
 import { previewTile } from '../src/shared/composition/state-style-preview';
 import { builtInStyle, type StateStyleLibrary } from '../src/shared/composition/state-styles';
 
@@ -201,5 +202,128 @@ describe('a tap on a state tile in Use', () => {
     const gone = drawForced(lock, 'unavailable', { mode: 'use', onCall: summary => calls.push(summary) });
     act(() => { fireEvent.click(gone.press() ?? gone.tile()); });
     expect(calls).toEqual([]);
+  });
+
+  it('drops off-state glyph tint while swiping a light tile up from off, keeps band:false faces unchanged, and preserves custom styles by default', () => {
+    const base = home.pages[0];
+    // Default install preserves existing maker-authored styles with matching IDs.
+    const preserved = installLightTemplates(home as unknown as CompositionDocument);
+    const preservedStyle = preserved.stateStyles?.styles.find(style => style.id === 'light-power');
+    expect(preservedStyle).toEqual((home as unknown as CompositionDocument).stateStyles?.styles.find(style => style.id === 'light-power'));
+
+    const withTemplates = installLightTemplates({
+      ...home,
+      navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
+      pages: [{
+        ...base,
+        toolbar: { type: 'inherit' },
+        components: [lightTemplateRef('tile-dimmer', 'Lamp', 'light.demo_lamp')],
+      }],
+      modals: [],
+    } as unknown as CompositionDocument, { overwrite: true });
+
+    const renderLamp = (state: 'off' | 'on', brightness?: number, doc: CompositionDocument = withTemplates) => {
+      const house = houseFrom({
+        states: [{
+          entityId: 'light.demo_lamp',
+          name: 'Lamp',
+          state,
+          supportedColorModes: ['brightness'],
+          ...(brightness !== undefined ? { brightness } : {}),
+        }],
+      });
+      const view = render(<Preview2 document={doc} mode="use" surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+        window={previewWindows[0]} bezel={false} house={house} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+      const frame = view.container.querySelector<HTMLElement>('[data-testid="swipe-frame"]')!;
+      Object.defineProperty(frame, 'offsetWidth', { value: 200, configurable: true });
+      frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 64, right: 200, bottom: 64, x: 0, y: 0, toJSON: () => ({}) });
+      frame.setPointerCapture = vi.fn();
+      frame.releasePointerCapture = vi.fn();
+      return { view, frame };
+    };
+
+    const pointer = (type: string, pointerId: number, clientX: number, clientY: number) =>
+      Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY }), { pointerId });
+
+    // Off at rest -> neutral gray tint; dragging up -> filled amber face with no off-state glyph tint override.
+    const offView = renderLamp('off');
+    const offTile = () => offView.view.container.querySelector<HTMLElement>('.sh-state-tile')!;
+    const offParts = () => offView.view.container.querySelector<HTMLElement>('.sh-tile-parts')!;
+    expect(offTile().classList.contains('sh-filled')).toBe(false);
+    expect(offTile().classList.contains('sh-glyph-tinted')).toBe(true);
+    expect(offView.frame.getAttribute('role')).toBe('slider');
+    act(() => {
+      offView.frame.dispatchEvent(pointer('pointerdown', 1, 10, 32));
+      window.dispatchEvent(pointer('pointermove', 1, 140, 32));
+    });
+    expect(offTile().classList.contains('sh-filled')).toBe(true);
+    expect(offTile().classList.contains('sh-glyph-tinted')).toBe(false);
+    expect(offParts().getAttribute('data-face')).toBe('filled');
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, 140, 32)); });
+    cleanup();
+
+    // On at rest -> filled face; dragging down to 0 -> unfilled resting face.
+    const onView = renderLamp('on', 128);
+    const onTile = () => onView.view.container.querySelector<HTMLElement>('.sh-state-tile')!;
+    const onParts = () => onView.view.container.querySelector<HTMLElement>('.sh-tile-parts')!;
+    expect(onTile().classList.contains('sh-filled')).toBe(true);
+    expect(onParts().getAttribute('data-face')).toBe('filled');
+    act(() => {
+      onView.frame.dispatchEvent(pointer('pointerdown', 2, 120, 32));
+      window.dispatchEvent(pointer('pointermove', 2, 0, 32));
+    });
+    expect(onTile().classList.contains('sh-filled')).toBe(false);
+    expect(onParts().getAttribute('data-face')).toBeNull();
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, 0, 32)); });
+    cleanup();
+
+    // band: false leaves the resting face (filled, glyph tint, subtitle) untouched during drag.
+    const noBandDoc: CompositionDocument = {
+      ...withTemplates,
+      componentLibrary: (withTemplates.componentLibrary ?? []).map(entry =>
+        entry.id !== 'tpl-light-tile' ? entry : {
+          ...entry,
+          node: { ...entry.node, props: { ...(entry.node as any).props, swipe: { ...(entry.node as any).props.swipe, band: false, rest: 'band' } } },
+        }),
+    };
+    const noBandView = renderLamp('off', undefined, noBandDoc);
+    const noBandTile = () => noBandView.view.container.querySelector<HTMLElement>('.sh-state-tile')!;
+    const noBandLine = () => noBandView.view.container.querySelector<HTMLElement>('.sh-tile-line')?.textContent;
+    expect(noBandTile().classList.contains('sh-filled')).toBe(false);
+    expect(noBandTile().classList.contains('sh-glyph-tinted')).toBe(true);
+    expect(noBandLine()).toBe('Off');
+    act(() => {
+      noBandView.frame.dispatchEvent(pointer('pointerdown', 3, 10, 32));
+      window.dispatchEvent(pointer('pointermove', 3, 140, 32));
+    });
+    expect(noBandTile().classList.contains('sh-filled')).toBe(false);
+    expect(noBandTile().classList.contains('sh-glyph-tinted')).toBe(true);
+    expect(noBandLine()).toBe('Off');
+    act(() => { window.dispatchEvent(pointer('pointerup', 3, 140, 32)); });
+    cleanup();
+
+    // band: true WITHOUT filledWhen also leaves the resting face (filled, glyph tint, subtitle) untouched during drag.
+    const noFilledWhenDoc: CompositionDocument = {
+      ...withTemplates,
+      componentLibrary: (withTemplates.componentLibrary ?? []).map(entry =>
+        entry.id !== 'tpl-light-tile' ? entry : {
+          ...entry,
+          node: { ...(entry.node as any), filledWhen: undefined },
+        }),
+    };
+    const noFillView = renderLamp('off', undefined, noFilledWhenDoc);
+    const noFillTile = () => noFillView.view.container.querySelector<HTMLElement>('.sh-state-tile')!;
+    const noFillLine = () => noFillView.view.container.querySelector<HTMLElement>('.sh-tile-line')?.textContent;
+    expect(noFillTile().classList.contains('sh-filled')).toBe(false);
+    expect(noFillTile().classList.contains('sh-glyph-tinted')).toBe(true);
+    expect(noFillLine()).toBe('Off');
+    act(() => {
+      noFillView.frame.dispatchEvent(pointer('pointerdown', 4, 10, 32));
+      window.dispatchEvent(pointer('pointermove', 4, 140, 32));
+    });
+    expect(noFillTile().classList.contains('sh-filled')).toBe(false);
+    expect(noFillTile().classList.contains('sh-glyph-tinted')).toBe(true);
+    expect(noFillLine()).toBe('Off');
+    act(() => { window.dispatchEvent(pointer('pointerup', 4, 140, 32)); });
   });
 });

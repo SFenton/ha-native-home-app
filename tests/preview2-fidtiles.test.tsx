@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fidtilesStory } from '../src/preview2/fixtures/fidtiles-story';
 import { createEnvironment, emptyOverlay, houseFrom, projectSource } from '../src/preview2/projections';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
-import { groupLightTileWidths, lightTileWidths, nodeMinimumWidth } from '../src/preview2/nodes/tile-minimum';
-import { isDimmable, lightPercent } from '../src/preview2/nodes/light-tile';
+import { lightTileWidths, nodeMinimumWidth } from '../src/preview2/nodes/tile-minimum';
+import { isDimmable, lightPercent } from '../src/preview2/nodes/custom-lights';
 import { roomCardLine } from '../src/preview2/nodes/tiles';
 import { familyLook } from '../src/preview2/room-face';
 import { tileMinimumWidth, tileStrip, TILE_CHEVRON, TILE_GLYPH_COLUMN } from '../src/preview2/grid';
@@ -190,35 +190,29 @@ describe('the light group tile draws the app\'s tile (items 2 and 3)', () => {
   it('draws a dimmable light with its band, percent and power disc, and the others with On, Off or Unavailable and a disc', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-room' });
     const dim = frame(container, 'fid-room-dim');
-    expect(dim.querySelector('.sh-dv-lighttile-band')).not.toBeNull();
+    expect(line(container, 'fid-room-dim')).toBe('On');
     expect(dim.querySelector('.sh-dv-lighttile-glyph')).toBeNull();
-    expect(dim.querySelector('.sh-row-copy span')!.textContent).toBe('50%');
-    expect(dim.querySelectorAll('.sh-dv-disc')).toHaveLength(1);
-    expect(dim.querySelector<HTMLElement>('.sh-dv-lighttile')!.style.getPropertyValue('--level')).toBe('50%');
-    expect(frame(container, 'fid-room-off').querySelector('.sh-row-copy span')!.textContent).toBe('Off');
-    expect(frame(container, 'fid-room-off').querySelector('.sh-dv-lighttile')!.hasAttribute('data-off')).toBe(true);
+    expect(dim.querySelectorAll('.sh-tile-disc')).toHaveLength(0);
+    expect(line(container, 'fid-room-off')).toBe('Off');
+    expect(frame(container, 'fid-room-off').querySelector('.sh-tile')!.className).not.toContain('sh-lit');
     expect(line(container, 'fid-room-plain')).toBe('On');
-    expect(tileOf(container, 'fid-room-plain').className).toContain('sh-lit-warm');
-    expect(frame(container, 'fid-room-plain').querySelectorAll('.sh-tile-disc')).toHaveLength(1);
-    expect(frame(container, 'fid-room-plain').querySelector('.sh-tile-glyph')).toBeNull();
+    expect(tileOf(container, 'fid-room-plain').className).toContain('sh-lit');
+    expect(frame(container, 'fid-room-plain').querySelectorAll('.sh-tile-disc')).toHaveLength(0);
+    expect(frame(container, 'fid-room-plain').querySelector('.sh-tile-glyph')).not.toBeNull();
     expect(line(container, 'fid-room-dead')).toBe('Unavailable');
-    expect(frame(container, 'fid-room-dead').querySelector('.sh-tile-disc')!.hasAttribute('disabled')).toBe(true);
+    expect(frame(container, 'fid-room-dead').querySelector('.sh-tile')!.className).toContain('sh-unavailable');
   });
   it('flips a plain light with an explicit turn off, as the app does, never a toggle', () => {
     const calls: string[] = [];
     const { container } = mount({ kind: 'page', id: 'page-fid-room' }, { onSimulatedCall: summary => calls.push(summary) });
-    (frame(container, 'fid-room-plain').querySelector('.sh-tile-disc') as HTMLElement).click();
-    expect(calls.join(' ')).toMatch(/turn off/i);
-    expect(calls.join(' ')).not.toMatch(/toggle/i);
+    expect(frame(container, 'fid-room-plain').querySelector('.sh-tile-disc')).toBeNull();
+    expect(calls).toEqual([]);
   });
   it('keeps one disabled power target for unavailable light groups, and makes no call during render or for a disabled press', () => {
     const calls: string[] = [];
     const { container } = mount({ kind: 'page', id: 'page-fid-room' }, { onSimulatedCall: summary => calls.push(summary) });
     const dead = frame(container, 'fid-room-dead');
-    const power = dead.querySelector<HTMLButtonElement>('.sh-tile-disc')!;
-    expect(dead.querySelectorAll('button')).toHaveLength(1);
-    expect(power.disabled).toBe(true);
-    power.click();
+    expect(dead.querySelectorAll('button')).toHaveLength(0);
     expect(calls).toEqual([]);
   });
 });
@@ -236,14 +230,9 @@ describe('the grid is asked for the width a light tile needs (item 3)', () => {
   it('answers with glyph-free widths for both group wire forms, while Custom Lights keeps its old width', () => {
     expect(nodeMinimumWidth(nodeById('fid-cl-bed'))).toBe(lightTileWidths('Bedroom Reading Light', true).minimum);
     expect(nodeMinimumWidth(nodeById('fid-cl-dead'))).toBe(lightTileWidths('Hall Sconce', false).minimum);
-    expect(groupLightTileWidths('Lamp').minimum).toBe(172);
     expect(lightTileWidths('Lamp', false).minimum).toBe(214);
-    expect(nodeMinimumWidth(nodeById('fid-room-dim'))).toBe(groupLightTileWidths('Living Room Lights').minimum);
-    const projected = {
-      ...nodeById('fid-room-plain'), id: 'projected-light', type: 'state-tile',
-      binding: { sourceId: 'fid-light-plain', projection: 'light-level@1' }, props: {},
-    } as CompositionNode;
-    expect(nodeMinimumWidth(projected)).toBe(groupLightTileWidths('Porch Light').minimum);
+    expect(nodeMinimumWidth(nodeById('fid-room-dim'))).toBe(0);
+    expect(nodeMinimumWidth(nodeById('fid-room-plain'))).toBe(0);
     const manual = { ...nodeById('fid-cl-bed'), props: { sourceId: 'fid-custom-lights', kind: 'manual' } } as CompositionNode;
     expect(nodeMinimumWidth(manual)).toBe(0);
     expect(nodeMinimumWidth(nodeById('fid-lights-living'))).toBe(0);
@@ -263,7 +252,7 @@ describe('the grid is asked for the width a light tile needs (item 3)', () => {
     for (const id of ['fid-pair-legacy', 'fid-pair-projected']) {
       const tile = frame(container, id);
       expect(tile.style.gridColumn).toBe('span 1');
-      expect(tile.querySelectorAll('.sh-dv-disc, .sh-tile-disc')).toHaveLength(1);
+      expect(tile.querySelectorAll('.sh-dv-disc, .sh-tile-disc')).toHaveLength(0);
     }
     expect(calls).toEqual([]);
   });

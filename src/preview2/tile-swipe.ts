@@ -46,9 +46,9 @@ export const releasePlans = (shown: number | undefined, released: number) => sho
 export const numberText = (value: number) => String(Number(value.toFixed(6)));
 /** The bubble and the spoken value: `format` with `{value}` replaced by the number, else the bare number. */
 export const formatSwipe = (format: string | undefined, value: number) => (format ?? '{value}').replace(/\{value\}/g, numberText(value));
-/** What the bubble says: a light group tile says its own words ("Off" at 0, else the level), every other tile its `format`. */
-export function bubbleText(kind: 'light' | 'state', value: number, format: string | undefined, words: { off?: string; level?: string } = {}): string {
-  if (kind === 'light') return value <= 0 ? words.off ?? 'Off' : (words.level ?? '{value}%').replace(/\{value\}/g, numberText(value));
+/** What the bubble says: an authored zero word at the minimum, else the format. */
+export function bubbleText(kind: 'state', value: number, format: string | undefined, zeroWord?: string, minimum = 0): string {
+  if (value <= minimum && zeroWord !== undefined) return zeroWord;
   return formatSwipe(format, value);
 }
 /** The bubble's width: its text at about 8 points a character, padded, never narrower than the minimum nor wider than the tile. */

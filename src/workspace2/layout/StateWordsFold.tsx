@@ -1,15 +1,13 @@
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import type { StateWordKey, StateWords } from '../../shared/composition/state-words';
-import { overviewWordKeys, stateWordKeys, wordKeysFor } from '../../shared/composition/state-words';
+import { overviewWordKeys, stateWordKeys } from '../../shared/composition/state-words';
 import { Disclosure } from '../Disclosure';
 import { LabeledRow, TextInput } from '../editors/controls';
 import { useRows } from '../rows';
 
 /** The tiles that carry `props.words`. */
-export const wordsTileOf = (type: string | undefined, projection?: string): 'light-group-tile' | 'room-overview-tile' | undefined =>
-  type === 'state-tile' && projection === 'light-level@1' ? 'light-group-tile'
-    : type === 'state-tile' && projection === 'status-overview@1' ? 'room-overview-tile'
-    : type === 'light-group-tile' || type === 'room-overview-tile' ? type : undefined;
+export const wordsTileOf = (type: string | undefined, projection?: string): 'room-overview-tile' | undefined =>
+  type === 'state-tile' && projection === 'status-overview@1' ? 'room-overview-tile' : type === 'room-overview-tile' ? type : undefined;
 
 /** The row label of each word (`build/design/sim-fidelity-contract.md`, section 2). */
 export const wordLabels: Record<StateWordKey, string> = { on: 'When On', off: 'When Off', unavailable: 'When Unavailable', count: 'Count Text', level: 'Level Text' };
@@ -18,9 +16,9 @@ export const wordDefaults: Record<StateWordKey, string> = { on: 'On', off: 'Off'
 /** The required token of a word, if it has one. */
 const tokenOf: Partial<Record<StateWordKey, string>> = { count: '{count}', level: '{value}' };
 
-/** The keys a tile takes, in the table's order: a light group tile by its own list, a room overview by its source's projection. */
+/** The keys a room overview takes, in the table's order, by its source's projection. */
 export function wordRowsFor(type: string, projection?: string): StateWordKey[] {
-  const allowed: readonly StateWordKey[] = type === 'light-group-tile' ? wordKeysFor['light-group-tile'] : overviewWordKeys(projection ?? '');
+  const allowed: readonly StateWordKey[] = overviewWordKeys(projection ?? '');
   return stateWordKeys.filter(key => allowed.includes(key));
 }
 
@@ -40,7 +38,7 @@ export function wordLine(key: StateWordKey, word: string | undefined): { text: s
 }
 
 /**
- * The State Words fold of a light group tile or a room overview tile (`sh.state-words@1`): closed, in the Content group after Tap; open, one text row per word the tile can draw.
+ * The State Words fold of a room overview tile (`sh.state-words@1`): closed, in the Content group after Tap; open, one text row per word the tile can draw.
  * An empty field stores nothing and shows the app's word as its placeholder; clearing a field removes the key, and the last key removed removes `words`.
  */
 export function StateWordsFold({ path }: { path: EditorPath }) {

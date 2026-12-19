@@ -63,10 +63,10 @@ describe('the maths of a tile swipe', () => {
     expect(releasePlans(72.5, 72.5)).toBe(false);
   });
   it('writes the bubble: "Off" at 0 on the light tile, the format elsewhere', () => {
-    expect(bubbleText('light', 0, undefined)).toBe('Off');
-    expect(bubbleText('light', 45, undefined)).toBe('45%');
-    expect(bubbleText('light', 0, undefined, { off: 'Dark', level: '{value} pct' })).toBe('Dark');
-    expect(bubbleText('light', 45, undefined, { off: 'Dark', level: '{value} pct' })).toBe('45 pct');
+    expect(bubbleText('state', 0, undefined)).toBe('0');
+    expect(bubbleText('state', 45, undefined)).toBe('45');
+    expect(bubbleText('state', 0, undefined, 'Dark')).toBe('Dark');
+    expect(bubbleText('state', 45, undefined, undefined)).toBe('45');
     expect(bubbleText('state', 72.5, '{value}°')).toBe('72.5°');
     expect(formatSwipe(undefined, 3)).toBe('3');
     expect(formatSwipe('{value}%', 0.1 + 0.2)).toBe('0.3%');

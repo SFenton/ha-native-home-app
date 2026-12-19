@@ -9,7 +9,7 @@ import { useRows } from '../rowsContext';
 import { ChoiceRow } from '../SegmentRow';
 import { LabeledRow, Switch, TextInput } from '../editors/controls';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
-import { lightSwipe, presetOf, presetsFor, presetSwipe, presetWords, releaseSentence, swipeChecks, type SwipeCheck, type SwipePreset } from './swipe-presets';
+import { presetOf, presetsFor, presetSwipe, presetWords, releaseSentence, swipeChecks, type SwipeCheck, type SwipePreset } from './swipe-presets';
 import { swipeTileOf } from './SwipeRow';
 
 type Tile = { type?: string; title?: string; binding?: { entityId?: string; projection?: string }; action?: unknown; props: { swipe?: TileSwipe; discs?: unknown[]; progress?: unknown } & Record<string, unknown> };
@@ -47,7 +47,6 @@ export default function SwipePage({ path }: { path: EditorPath }) {
     onChange(replaceAt(document, [...path, 'props'], props));
   };
   const turnOn = (preset?: SwipePreset) => {
-    if (kind === 'light-group-tile') { write(lightSwipe()); return; }
     const chosen = preset ?? presetsFor(entityId)[0];
     const made = entityId ? ensureSource(document, entityId) : { document, sourceId: '' };
     const next = presetSwipe(chosen, entityId ?? 'input_number.value', made.sourceId, entity ?? {});
@@ -70,16 +69,6 @@ export default function SwipePage({ path }: { path: EditorPath }) {
   return <div className="w2-editor-page" data-testid="swipe-page" data-field-path={swipePath.join('/')}>
     <Switch label="Swipe to Adjust" checked={swipe !== undefined} onChange={on => on ? turnOn() : write(undefined)}/>
     {swipe === undefined && <p className="w2-caption">Drag sideways on the tile to set a value. Off unless you turn it on.</p>}
-    {swipe && kind === 'light-group-tile' && <>
-      <LabeledRow label="Adjusts"><span data-testid="swipe-adjusts-text">Brightness</span></LabeledRow>
-      <LabeledRow label="Range"><span data-testid="swipe-range-text">0 to 100%</span></LabeledRow>
-      {field('Tick Every', swipe.detent ?? defaultDetent(swipe.range), next => patch({ detent: next }), '10')}
-      {under('tick')}
-      <Switch label="Haptic Ticks" checked={swipe.haptic !== 'none'} onChange={on => on ? without('haptic') : patch({ haptic: 'none' })}/>
-      <Switch label="Level Band" checked={swipe.band !== false} onChange={on => on ? without('band') : patch({ band: false })}/>
-      {under('band')}
-      <p className="w2-caption">The light source sends the call.</p>
-    </>}
     {swipe && kind === 'state-tile' && <>
       <ChoiceRow label="Adjusts" value={preset} options={presets.map(item => ({ value: item, label: presetWords[item] }))}
         onChange={next => { const made = entityId ? ensureSource(document, entityId) : { document, sourceId: '' }; const swiped = presetSwipe(next as SwipePreset, entityId ?? 'input_number.value', made.sourceId, entity ?? {}); onChange(replaceAt(made.document, [...path, 'props'], { ...tile.props, swipe: swiped })); }}/>
@@ -93,6 +82,8 @@ export default function SwipePage({ path }: { path: EditorPath }) {
       {under('tick')}
       <Switch label="Haptic Ticks" checked={swipe.haptic !== 'none'} onChange={on => on ? without('haptic') : patch({ haptic: 'none' })}/>
       <Switch label="Level Band" checked={swipe.band !== false} onChange={on => on ? without('band') : patch({ band: false })}/>
+      <ChoiceRow label="At Rest" value={swipe.rest ?? 'band'} options={[{ value: 'band', label: 'Band' }, { value: 'track', label: 'Track' }]} onChange={value => value === 'band' ? without('rest') : patch({ rest: 'track' })}/>
+      <LabeledRow label="Zero Word"><TextInput label="Zero Word" value={swipe.zeroWord ?? ''} maxLength={40} onCommit={text => text.trim() ? patch({ zeroWord: text }) : without('zeroWord')}/></LabeledRow>
       {swipe.band === false && <p className="w2-caption">The tile shows no band. The bubble still shows the value.</p>}
       {under('band')}
       <LabeledRow label="Value Text"><TextInput label="Value Text" value={swipe.format ?? ''} placeholder="{value}" maxLength={80} onCommit={text => text ? patch({ format: text }) : without('format')}/></LabeledRow>
@@ -102,7 +93,7 @@ export default function SwipePage({ path }: { path: EditorPath }) {
       <p className="w2-caption">VoiceOver says “Swipe up or down to adjust {swipe.label || 'position'}.”</p>
       <LabeledRow label="When You Let Go"><span data-testid="swipe-release">{releaseSentence(swipe, kind)}</span></LabeledRow>
       {under('call')}
-      <ObjectRows path={swipePath} owner="tile-swipe" groups={['advanced']} skip={at => !['value', 'action'].includes(String(at.at(-1))) || at.length > swipePath.length + 1}/>
+      <ObjectRows path={swipePath} owner="tile-swipe" groups={['advanced']} skip={at => !['value', 'action', 'zeroAction', 'enabledWhen'].includes(String(at.at(-1))) || at.length > swipePath.length + 1}/>
     </>}
     {under('page')}
     {swipe && <p className="w2-caption" data-testid="swipe-foot">A drag sends one call when you let go. Haptics are felt on a device only. Switch to Use to try the drag. The preview cannot show haptics, VoiceOver, or how the app settles a swipe against paging, scrolling and the back swipe.</p>}

@@ -144,16 +144,17 @@ export const isTrue = (result: ReadResult) => result.status === 'value' && resul
  * A control that runs an action in Use and is inert in Edit (the selection layer takes the click there). With no action it
  * is a plain block, which also keeps read-only tiles out of the tab order.
  */
-export function Pressable({ action, control, className, style, children, label, describedBy, enabled = true }: {
+export function Pressable({ action, control, className, style, children, label, describedBy, enabled = true, ...rest }: {
   action?: CompositionActionSlot; control?: Json; className: string; style?: CSSProperties; children: ReactNode; label?: string;
   /** The id of an element that describes the control: a screen-reader hint, as the app's `accessibilityHint`. */
   describedBy?: string;
   /** False while the node's `enabledWhen` does not hold: dimmed, unannounced as pressable and inert (`sh.enabled-when@1`). */
   enabled?: boolean;
+  'data-density'?: 'regular' | 'compact';
 }) {
   const { mode, run } = useRender();
-  if (!action) return <div className={className} style={style} aria-describedby={describedBy} data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true}>{children}</div>;
-  return <button type="button" className={className} style={style} aria-label={label} aria-describedby={describedBy} disabled={!enabled} data-disabled={enabled ? undefined : ''}
+  if (!action) return <div {...rest} className={className} style={style} aria-describedby={describedBy} data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true}>{children}</div>;
+  return <button {...rest} type="button" className={className} style={style} aria-label={label} aria-describedby={describedBy} disabled={!enabled} data-disabled={enabled ? undefined : ''}
     onClick={() => { if (mode === 'use' && enabled) run(action, control); }}>{children}</button>;
 }
 

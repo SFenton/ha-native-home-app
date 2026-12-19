@@ -1,10 +1,10 @@
-Front lock
-State tile · Home
+Demo Room 1 Lights
+State tile · Demo Room 1 Lights › Lights
 Title
 Subtitle
 None
 Icon
-circle
+Light bulb
 Entity
 Active when
 From the style
@@ -19,14 +19,23 @@ Buttons
 Add Button
 Icon color
 None
+Icon placement
+Action disc
+Leading
+Remove
 Button icon color
 None
+Density
+Regular
+Compact
+Remove
 In a taller cell
 None
 Badge
 None
 Width
 Automatic
+1 column
 2 columns
 3 columns
 4 columns
@@ -35,24 +44,20 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Only a page’s top-level sections take a side.
 States
 Style
-House lock
+Light Power
 Show state
-Locked
-Resting. A tap says Unlock.
+On
+Resting. A tap does nothing.
 Icon
 From the style
 Words
 Indicator
 From the style
-No arc while this state has an action.
 Color
 From the style
-Reset
-Locked
-Save as New Style…
 Behavior
 Only show when
 Always
@@ -74,21 +79,22 @@ Active when: From the style.
 Filled when: From the style.
 Error when: From the style.
 Add Icon color
+Remove Icon placement
 Add Button icon color
+Remove Density
 Add In a taller cell
-Reset Words to the style
 Only show when: Always.
 Only enabled when: Always.
 Swipe to Adjust, Off
 
 [advanced]
-Front lock
-State tile · Home
+Demo Room 1 Lights
+State tile · Demo Room 1 Lights › Lights
 Title
 Subtitle
 None
 Icon
-circle
+Light bulb
 Entity
 Active when
 From the style
@@ -103,14 +109,23 @@ Buttons
 Add Button
 Icon color
 None
+Icon placement
+Action disc
+Leading
+Remove
 Button icon color
 None
+Density
+Regular
+Compact
+Remove
 In a taller cell
 None
 Badge
 None
 Width
 Automatic
+1 column
 2 columns
 3 columns
 4 columns
@@ -119,24 +134,20 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Only a page’s top-level sections take a side.
 States
 Style
-House lock
+Light Power
 Show state
-Locked
-Resting. A tap says Unlock.
+On
+Resting. A tap does nothing.
 Icon
 From the style
 Words
 Indicator
 From the style
-No arc while this state has an action.
 Color
 From the style
-Reset
-Locked
-Save as New Style…
 Behavior
 Only show when
 Always
@@ -160,11 +171,12 @@ Active when: From the style.
 Filled when: From the style.
 Error when: From the style.
 Add Icon color
+Remove Icon placement
 Add Button icon color
+Remove Density
 Add In a taller cell
-Reset Words to the style
 Only show when: Always.
 Only enabled when: Always.
 Swipe to Adjust, Off
-demo-front-lock
+hc-lights-demo-room-1-item-0
 Copy ID

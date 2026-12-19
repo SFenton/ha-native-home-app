@@ -16,7 +16,7 @@ const envelope = (file: string) => JSON.parse(readFileSync(path.join(corpus, fil
 describe('sh.tile-ink-default@1', () => {
   it('is shipped and has one accepted case for each tile that draws a glyph and a state line', () => {
     expect(pendingCompositionCapabilities).not.toContain(INK_DEFAULT_CAPABILITY);
-    expect(ours.map(item => item.file.replace(/^.*ink-default-|\.json$/g, '')).sort()).toEqual(['action-tile', 'light-group-tile', 'room-overview-tile', 'state-tile']);
+    expect(ours.map(item => item.file.replace(/^.*ink-default-|\.json$/g, '')).sort()).toEqual(['action-tile', 'room-overview-tile', 'state-tile']);
     for (const item of ours) {
       expect(item.outcome).toBe('accept');
       expect(item.pending).toBeUndefined();

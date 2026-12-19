@@ -52,7 +52,7 @@ const families: { family: string; type: string; id?: string; /** The field edite
   { family: 'layout (rooms)', type: 'room-section', id: 'hc-home-guests-visible' },
   { family: 'tiles', type: 'action-tile', id: 'hc-home-guest-0' },
   { family: 'tiles (navigation)', type: 'navigation-tile', id: 'hc-open-rooms' },
-  { family: 'tiles (lights)', type: 'light-group-tile', id: 'hc-lights-demo-room-1-item-0' },
+  { family: 'tiles (lights)', type: 'state-tile', id: 'hc-lights-demo-room-1-item-0' },
   { family: 'content rows', type: 'row', id: 'hc-lights-demo-room-1-summary', edit: ['props', 'secondary', 'value'], invalid: { at: ['props', 'loadingText'], value: '' } },
   // The reported bug: Add Hint puts an empty hint on the link, which the compiler refuses until it is filled.
   { family: 'content (settings link)', type: 'settings-link', invalid: { at: ['props', 'hint'], value: '' } },

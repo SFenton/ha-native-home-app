@@ -5,7 +5,7 @@ import { newStateTile } from '../../shared/composition/state-style-library';
 import { newRepeat } from './repeat';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
 import { newRoomTile } from '../../shared/composition/room-tile-edit';
-import { authoredLightTile, lightTileSources } from '../../shared/composition/light-tile-edit';
+import { lightTemplates, lightPowerStyles, lightTemplateRef } from '../../shared/composition/light-templates';
 import { authoredOverviewTile, overviewTileSources } from '../../shared/composition/overview-tile-edit';
 import { authoredCameraTile, cameraTileTargets } from '../../shared/composition/camera-tile-edit';
 import { cameraStreamSources } from '../../shared/composition/video-edit';
@@ -25,7 +25,7 @@ const spacing = { type: 'token' as const, name: 'm' as const };
 /** What a factory is given: the document it adds to and, for entity-bound types, the entity and its friendly name. */
 export interface MakeContext { document: CompositionDocument; entityId?: string; sourceId?: string; name?: string; appKey?: string; cameraTargetKey?: string; /** Home Assistant's device class for the entity, which picks a state tile's style. */ deviceClass?: string }
 /** A node and the data sources it needs (added to the document in the same undo step). */
-export interface Made { node: CompositionNode; sources: Source[]; /** Saved styles the node needs, added to the document's library in the same undo step. */ stateStyles?: StateStyleDefinition[]; /** Choice fields of the document's local state the node needs (a tab container's selected tab), added in the same undo step. */ localState?: NonNullable<CompositionDocument['localState']> }
+export interface Made { node: CompositionNode; sources: Source[]; /** Saved styles the node needs, added to the document's library in the same undo step. */ stateStyles?: StateStyleDefinition[]; components?: NonNullable<CompositionDocument['componentLibrary']>; /** Choice fields of the document's local state the node needs (a tab container's selected tab), added in the same undo step. */ localState?: NonNullable<CompositionDocument['localState']> }
 
 /** One kind of thing the Add picker offers. */
 export interface TileType {
@@ -34,7 +34,7 @@ export interface TileType {
   /** What the picker, the palette and a drag call this entry. One node type can have several entries (a Command and a Toggle are both a `bound-control`), so it is not always the node type. */
   key: string;
   /** A model source chosen before anything is added. */
-  asks?: 'robot' | 'inline-alert' | 'light-tile' | 'status' | 'app-launch-tile' | 'camera-preview' | 'video';
+  asks?: 'robot' | 'inline-alert' | 'status' | 'app-launch-tile' | 'camera-preview' | 'video';
   /** The app's name for it (spec section 10, "Add picker"). */
   name: string;
   /** A Lucide icon name for the picker's grid (the Studio's own stand-in glyph). */
@@ -111,11 +111,13 @@ const entries: readonly Entry[] = [
       item => holdsEntity(item, undefined, entityId), shortId(entityId));
     return { node: newRoomTile({ ...base('tile', name ?? entityId), icon: symbol('circle') }, source.id), sources: created };
   } },
-  { type: 'state-tile', key: 'light-state-tile', name: 'Light level', glyph: 'activity', asks: 'light-tile', make({ document, sourceId, name }) {
-    const source = lightTileSources(document).find(item => item.id === sourceId);
-    if (!source) throw new Error('Choose a Light source.');
-    return { node: authoredLightTile({ ...base('tile', name ?? 'Light'), type: 'light-group-tile', props: { sourceId: source.id } }), sources: [] };
-  } },
+  ...(['tpl-light-tile', 'tpl-power-tile'] as const).map(key => ({ type: 'component-ref' as const, key, name: key === 'tpl-light-tile' ? 'Light Tile' : 'Power Light Tile', glyph: 'lightbulb', domains: key === 'tpl-light-tile' ? ['light'] : ['switch', 'input_boolean', 'light'], make({ document, entityId = key === 'tpl-light-tile' ? 'light.example' : 'switch.example', name }: MakeContext): Made {
+    const component = lightTemplates.find(item => item.id === key)!;
+    const ref = lightTemplateRef(nodeId('tile'), name ?? 'Light', entityId);
+    if (key === 'tpl-power-tile' && entityId.startsWith('light.')) ref.values = { ...ref.values, styleId: 'light-power' };
+    return { node: { ...ref, componentId: key }, sources: [], components: document.componentLibrary?.some(item => item.id === key) ? [] : [component],
+      stateStyles: lightPowerStyles.filter(style => !document.stateStyles?.styles.some(item => item.id === style.id)) };
+  } })),
   { type: 'state-tile', key: 'overview-state-tile', name: 'Status overview', glyph: 'activity', asks: 'status', make({ document, sourceId, name }) {
     const source = overviewTileSources(document).find(item => item.id === sourceId);
     if (!source) throw new Error('Choose a Home Status source.');
@@ -241,13 +243,14 @@ export function robotsOf(document: CompositionDocument): { sourceId: string; tit
  * What a tile can do, asked when one is added ("What should this tile do?"). An action tile is one action, switching its entity on
  * or off; a toggle drawn as a tile runs one service on and another off; a navigation tile opens a page.
  */
-export const tileChoices: readonly { type: 'action-tile' | 'app-launch-tile' | 'bound-control' | 'navigation-tile' | 'state-tile' | 'room-state-tile' | 'light-state-tile' | 'overview-state-tile' | 'camera-preview-tile'; name: string; detail: string }[] = [
+export const tileChoices: readonly { type: 'action-tile' | 'app-launch-tile' | 'bound-control' | 'navigation-tile' | 'state-tile' | 'room-state-tile' | 'tpl-light-tile' | 'tpl-power-tile' | 'overview-state-tile' | 'camera-preview-tile'; name: string; detail: string }[] = [
   { type: 'action-tile', name: 'Switch an Entity', detail: 'Turns a switch or an input boolean on or off.' },
   { type: 'bound-control', name: 'Run On and Off Services', detail: 'Calls one service when it turns on and another when it turns off.' },
   { type: 'navigation-tile', name: 'Open a Page', detail: 'Goes to another page.' },
   { type: 'state-tile', name: 'Show a Device’s State', detail: 'Follows a door, lock, sensor or robot through its states. Can have buttons.' },
   { type: 'room-state-tile', name: 'Show a Room Face', detail: 'Shows an entity with room colors and editable state labels. Can open a page and have a separate Power button.' },
-  { type: 'light-state-tile', name: 'Adjust a Light', detail: 'Shows a light or group with Power and optional brightness swipe.' },
+  { type: 'tpl-light-tile', name: 'Light Tile', detail: 'A light with Power and a brightness swipe.' },
+  { type: 'tpl-power-tile', name: 'Power Light Tile', detail: 'A light, switch or input boolean with Power and no swipe.' },
   { type: 'overview-state-tile', name: 'Show a Status Overview', detail: 'Shows combined state, with optional navigation and Power.' },
   { type: 'camera-preview-tile', name: 'Show a Camera Preview', detail: 'Shows a camera and opens its existing viewer.' },
   { type: 'app-launch-tile', name: 'Launch an App', detail: 'Uses a Media Remote model to launch one of its apps.' },

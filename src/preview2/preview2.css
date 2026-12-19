@@ -154,7 +154,7 @@
   .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink); }
   .sh-tile.sh-unavailable { --fam-neutral-glyph: #8E8E93; } .sh-tile.sh-unavailable .sh-tile-glyph { opacity: .5; }
   .sh-sheet:not([data-appearance=dark]) .sh-tile.sh-unavailable { --fam-neutral-glyph: #818186; }
-  &[data-ink=muted] .sh-tile { --fam-neutral-glyph: #8E8E93; } &[data-ink=muted] .sh-sheet:not([data-appearance=dark]) .sh-tile { --fam-neutral-glyph: #818186; }
+  &[data-ink=muted] .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #8E8E93; } &[data-ink=muted] .sh-sheet:not([data-appearance=dark]) .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #818186; }
   .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: 1; }
   &[data-ink=muted] .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: .8; }
   &[data-ink=muted] .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink-2); }
@@ -571,10 +571,15 @@
 .sh-preview2 .sh-tab-glyph .sh-badge { top: -6px; inset-inline-end: -12px; }
 .sh-preview2 [data-disabled] { opacity: .4; cursor: default; }
 .sh-preview2 button[data-disabled] { pointer-events: none; }
-.sh-preview2 .sh-state-tile.sh-filled { background: var(--fam-lights-fill, var(--tile-bg)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
-.sh-preview2 .sh-state-tile.sh-filled .sh-tile-title, .sh-preview2 .sh-state-tile.sh-filled .sh-tile-line { color: #fff; }
+.sh-preview2 .sh-state-tile.sh-filled { background: linear-gradient(135deg, #FFF3DE, #FFE2B2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.sh-preview2 .sh-state-tile.sh-filled .sh-tile-title, .sh-preview2 .sh-state-tile.sh-filled .sh-tile-line { color: #1C1C1E; }
+.sh-preview2 .sh-state-tile.sh-filled .sh-tile-glyph { color: #D97A00; }
+.sh-preview2 .sh-tile-parts:has(> .sh-state-tile.sh-filled) .sh-tile-disc { background: #1C1C1E; color: #fff; }
+.sh-preview2 .sh-state-tile.sh-tile-compact { min-height: 60px; display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-content: center; padding-block: 8px; }
+.sh-preview2 .sh-state-tile.sh-tile-compact .sh-tile-glyph { grid-row: 1 / 3; }
+.sh-preview2 .sh-state-tile.sh-tile-compact .sh-tile-title, .sh-preview2 .sh-state-tile.sh-tile-compact .sh-tile-line { grid-column: 2; }
 /* sh.tile-ink@1: the icon's own color (also over the in-progress accent), not applied while unavailable, when the icon is the default grey at 50% (`UKGlassTileView` disables the tile, `UKGlassTileFaceView` dims it); the words on a fill are white, or white at 92% (`soft`). */
-.sh-preview2 .sh-tile.sh-glyph-tinted .sh-tile-glyph { color: var(--glyph); }
+.sh-preview2 .sh-tile.sh-glyph-tinted:not(.sh-filled) .sh-tile-glyph { color: var(--glyph); }
 .sh-preview2 .sh-state-tile.sh-class-unknown .sh-tile-glyph { opacity: .5; }
 /* cellFit fill (the default): in a grid of equal rows a state tile stretches to its cell. */
 .sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }

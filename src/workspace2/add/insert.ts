@@ -95,6 +95,7 @@ export function insertMade(document: CompositionDocument, destination: Destinati
   if (made.sources.length) result = { ...result, dataSources: [...result.dataSources, ...made.sources] };
   if (made.localState?.length) result = { ...result, localState: [...(result.localState ?? []), ...made.localState] };
   if (made.stateStyles?.length) result = { ...result, stateStyles: { type: 'state-styles@1', styles: [...(result.stateStyles?.styles ?? []), ...made.stateStyles] } };
+  if (made.components?.length) result = { ...result, componentLibrary: [...(result.componentLibrary ?? []), ...made.components] };
   return { document: result, key: `node:${node.id}` };
 }
 

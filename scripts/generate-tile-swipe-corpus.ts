@@ -1,5 +1,5 @@
 /**
- * The corpus cases of `sh.tile-swipe@1` (Swipe to Adjust): an optional `props.swipe` on `light-group-tile` and `state-tile`.
+ * The corpus cases of `sh.tile-swipe@1` (Swipe to Adjust): an optional `props.swipe` on `state-tile`.
  *
  *   tsx scripts/generate-tile-swipe-corpus.ts   # rewrites contract/corpus/{accept,reject}/{pending-,}tile-swipe-*.json and their index entries
  *
@@ -19,7 +19,8 @@ const reject = (name: string, note: string, components: J[], expect: TileCase['e
 const control: J = { type: 'control' };
 const swipeBase = (range: J, rest: J = {}): J => ({ axis: 'horizontal', range, commit: 'release', ...rest });
 const percent: J = { min: 0, max: 100, step: 1 };
-const light = (swipe?: J, props: J = {}): J => node('lamp', 'light-group-tile', { props: { sourceId: 'light-main', ...(swipe ? { swipe } : {}), ...props } });
+const light = (swipe?: J, props: J = {}): J => tile(swipe ? Object.assign({ ...position() }, swipe) : undefined, 'cover.demo_blinds', {}, props);
+const missing = (key: string): J => { const value = position(); delete value[key]; return value; };
 const tile = (swipe?: J, entity = 'cover.demo_blinds', rest: J = {}, props: J = {}): J => node('blinds-tile', 'state-tile', {
   icon: { type: 'sf-symbol', name: 'blinds.horizontal.open', rendering: 'canonical', unavailable: 'fallback' }, binding: entity.startsWith('cover.') ? { entityId: entity, builtIn: 'blind' } : { entityId: entity, styleId: `demo-${entity.split('.')[0]}` },
   props: { ...(swipe ? { swipe } : {}), ...props }, ...rest,
@@ -55,9 +56,9 @@ accept('band-off-state-tile', 'A setpoint\'s share of its range means nothing to
 
 // MARK: Refused: the shape
 reject('axis-vertical', 'A vertical swipe belongs to the scroll: `axis` is a list of one.', [light(swipeBase(percent, { axis: 'vertical' }))], { code: 'unknown_variant', pointer: swipePath(0, '/axis') });
-reject('axis-missing', '`axis` is required.', [light((() => { const swipe = swipeBase(percent); delete swipe.axis; return swipe; })())], { code: 'missing_required', pointer: swipePath(0, '/axis') });
+reject('axis-missing', '`axis` is required.', [light({ ...missing('axis'), axis: undefined })], { code: 'missing_required', pointer: swipePath(0, '/axis') });
 reject('commit-live', 'A throttled live commit is `@2`: `commit` is a list of one.', [light(swipeBase(percent, { commit: 'live' }))], { code: 'unknown_variant', pointer: swipePath(0, '/commit') });
-reject('commit-missing', '`commit` is required.', [light((() => { const swipe = swipeBase(percent); delete swipe.commit; return swipe; })())], { code: 'missing_required', pointer: swipePath(0, '/commit') });
+reject('commit-missing', '`commit` is required.', [light({ ...missing('commit'), commit: undefined })], { code: 'missing_required', pointer: swipePath(0, '/commit') });
 reject('track-field', 'Tracking is always absolute: there is no `track` field.', [light(swipeBase(percent, { track: 'relative' }))], { code: 'unknown_field', pointer: swipePath(0, '/track') });
 reject('feedback-field', 'The band is `band` and the bubble is always drawn: there is no `feedback` field.', [light(swipeBase(percent, { feedback: { fill: 'none', bubble: false } }))], { code: 'unknown_field', pointer: swipePath(0, '/feedback') });
 reject('extra-field', 'An unknown field is refused.', [light(swipeBase(percent, { sound: true }))], { code: 'unknown_field', pointer: swipePath(0, '/sound') });
@@ -85,11 +86,6 @@ reject('format-without-value', 'The bubble must show the number: a format with n
 reject('format-unknown-token', 'The only token is `{value}`.', [tile(position({ format: '{percent}%' }))], { code: 'invalid_value', pointer: swipePath(0, '/format') });
 
 // MARK: Refused: a light group tile
-reject('light-with-value', 'The light source owns the value: a `value` on a light group tile is refused.', [light(swipeBase(percent, { value: read('blinds', ['state'], 'number') }))], { code: 'invalid_combination', pointer: swipePath(0, '/value') });
-reject('light-with-action', 'The light source owns the call (turn on with `brightness_pct`, off at 0, never toggle): an `action` is refused.', [light(swipeBase(percent, { action: service('light', 'turn_on', 'light.demo_lamp', 'brightness_pct') }))], { code: 'invalid_combination', pointer: swipePath(0, '/action') });
-reject('light-with-label', 'A light group tile is fixed to "brightness": a `label` is refused.', [light(swipeBase(percent, { label: 'level' }))], { code: 'invalid_combination', pointer: swipePath(0, '/label') });
-reject('light-with-format', 'The words of a light group tile are its own ("Off", "45%"): a `format` is refused.', [light(swipeBase(percent, { format: '{value}%' }))], { code: 'invalid_combination', pointer: swipePath(0, '/format') });
-reject('light-range-not-percent', 'A light dims over 0 to 100 by 1: another range is refused.', [light(swipeBase({ min: 10, max: 90, step: 1 }))], { code: 'invalid_value', pointer: swipePath(0, '/range') });
 
 // MARK: Refused: a state tile
 reject('state-without-value', 'A state tile must say the number it shows now.', [tile((() => { const swipe = position(); delete swipe.value; return swipe; })())], { code: 'missing_required', pointer: swipePath(0, '/value') });

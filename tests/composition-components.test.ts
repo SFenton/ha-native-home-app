@@ -574,13 +574,13 @@ describe('the handshake for sh.component-values@1', () => {
   const cases = (JSON.parse(corpus('index.json').toString('utf8')) as { cases: { file: string; outcome: string; pending?: boolean; issue?: { code: string }; studioIssue?: { code: string } }[] }).cases
     .filter(item => /component-values-/.test(item.file));
 
-  it('holds cases that declare the pending id; missing-manifest cases get their real refusal', () => {
-    expect(pending).toContain('sh.component-values@1');
+  it('ships the accepted cases and keeps missing-manifest cases as real refusals', () => {
+    expect(pending).not.toContain('sh.component-values@1');
     expect(cases.length).toBeGreaterThanOrEqual(20);
     const held = cases.filter(item => item.pending);
-    expect(held.every(item => item.outcome === 'reject' && item.issue?.code === 'unsupported_capability')).toBe(true);
-    expect(cases.filter(item => !item.pending).map(item => item.issue?.code)).toEqual(['capability_manifest_mismatch', 'capability_manifest_mismatch']);
-    expect(held.filter(item => !item.studioIssue).map(item => item.file.replace(/^.*component-values-|\.json$/g, '')).sort())
+    expect(held).toHaveLength(0);
+    expect(cases.filter(item => item.issue?.code === 'capability_manifest_mismatch')).toHaveLength(2);
+    expect(cases.filter(item => item.outcome === 'accept').map(item => item.file.replace(/^.*component-values-|\.json$/g, '')).sort())
       .toEqual(['absent-default', 'at-limit', 'color', 'null', 'private-source', 'rule', 'two-fields', 'with-args']);
   });
 

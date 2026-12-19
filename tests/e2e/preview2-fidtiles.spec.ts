@@ -96,7 +96,7 @@ for (const view of viewports) for (const scheme of schemes) {
     await expect(tile(page, 'fid-contact-closed').locator('.sh-tile-line')).toHaveText('Closed');
   });
 
-  test(`automatic light-group and projected light tiles fit side by side at 364 points (${view.name}, ${scheme})`, async ({ page }) => {
+  test(`automatic generic light tiles fit side by side at 364 points (${view.name}, ${scheme})`, async ({ page }) => {
     await open(page, view, scheme, 'page:page-fid-pair');
     if (!checks) return;
     const grid = tile(page, 'fid-pair-grid').locator('.sh-grid');

@@ -28,6 +28,7 @@ export interface TilePreview {
   active: boolean;
   /** The icon layer: the action's symbol, else the rule's icon, else the node's own icon, else a plain circle. */
   icon: string;
+  leadingIcon: string;
   /** The text layer. */
   text: string;
   /** The indicator layer after the defaults and the request. */
@@ -108,7 +109,7 @@ export function previewTile(style: StateStyleDefinition, state: string | undefin
   const text = rule.text ?? titleCase(state);
   const spoken = spokenValue(text, stateClass);
   return {
-    state: state ?? 'unavailable', stateClass, active: rule.active, icon: synthesized ? nodeIcon ?? action?.icon ?? 'circle' : action?.icon ?? rule.icon ?? nodeIcon ?? 'circle', text, indicator, colour,
+    state: state ?? 'unavailable', stateClass, active: rule.active, icon: synthesized ? nodeIcon ?? action?.icon ?? 'circle' : action?.icon ?? rule.icon ?? nodeIcon ?? 'circle', leadingIcon: rule.icon ?? nodeIcon ?? 'circle', text, indicator, colour,
     ...(rule.fill ? { fill: rule.fill } : {}), ...(rule.fill && rule.fillInk ? { fillInk: rule.fillInk } : {}), ...(rule.glyphTint && !unknown ? { glyphTint: rule.glyphTint } : {}), filled: faces?.filled === true && !unknown, ...(action ? { verb: action.verb } : {}), acceptsTaps: !showsArc && stateClass !== 'unknown',
     showsArc, discOpacity: showsArc ? 0 : stateClass === 'unknown' ? 0.5 : 1,
     voiceOver: showsArc ? `${spoken}, dimmed` : spoken,

@@ -49,7 +49,7 @@ describe('Data', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Models, / }));
     const models = screen.getByRole('region', { name: 'Models' });
     expect(within(models).queryByText('lonely-weather')).toBeNull();
-    expect(within(models).getByText('Used by 0')).toBeTruthy();
+    expect(within(models).getAllByText('Used by 0').length).toBeGreaterThan(0);
     expect(within(models).getAllByText(/^Used by \d+$/).length).toBeGreaterThan(10);
   });
 
@@ -59,7 +59,7 @@ describe('Data', () => {
     expect(screen.getAllByRole('button', { name: /^Weather, source/ })).toHaveLength(2);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     expect(screen.queryByRole('button', { name: 'Remove Unused' })).toBeNull();
-    expect(removeUnusedSources(base).dataSources.length).toBe(base.dataSources.length);
+    expect(removeUnusedSources(base).dataSources).toEqual(base.dataSources.filter(source => (sourceUses(base).get(source.id) ?? 0) > 0));
   });
 
   it('has no cleanup action, and says so when there is no data', () => {

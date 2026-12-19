@@ -17,7 +17,6 @@ import { SprinklerControlNode } from './sprinkler';
 import { VacuumControlNode } from './vacuum';
 import { CameraTileNode } from './camera-tile';
 import { VideoNode } from './panels/camera';
-import { LightGroupTileNode } from './light-tile';
 import { AvatarNode } from './avatar';
 import { ActionTileNode, StateTileNode, NavigationTileNode, RoomCardNode, RoomChipNode, RoomOverviewTileNode, StatusChipNode } from './tiles';
 import { AlarmPanelNode, BedroomControlNode, BootstrapMessageNode, CameraControlsNode, CameraVideoNode, CameraViewerNode, CollectionNode, DoorTileNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RoomNavigationGridNode, RowCollectionNode, WeatherPanelNode } from './panels';
@@ -35,7 +34,7 @@ export const registry: Registry = {
   'inline-alert': ({ node }) => isClimateAwayInlineAlert(node)
     ? <ClimateAwayNotice sourceId={node.binding.sourceId} icon={node.icon.name} props={node.props}/>
     : <HumidifierFaultNotice node={node}/>,
-  'navigation-tile': NavigationTileNode, 'action-tile': ActionTileNode, 'status-chip': StatusChipNode, 'room-overview-tile': RoomOverviewTileNode, 'light-group-tile': LightGroupTileNode,
+  'navigation-tile': NavigationTileNode, 'action-tile': ActionTileNode, 'status-chip': StatusChipNode, 'room-overview-tile': RoomOverviewTileNode,
   'room-card': RoomCardNode, 'room-chip': RoomChipNode, 'camera-tile': CameraTileNode, 'state-tile': StateTileNode,
   'bound-control': BoundControlNode, 'local-control': LocalControlNode,
   'settings-control': SettingsControlNode, 'vacuum-control': VacuumControlNode, 'custom-light-control': CustomLightControlNode,

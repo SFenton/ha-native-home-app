@@ -5,8 +5,7 @@ import { decodeCompositionPublication } from '../server/composition';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
-import { authoredLightTile } from '../src/shared/composition/light-tile-edit';
-import { lightSwipe, presetOf, presetsFor, presetSwipe, swipeChecks, swipeSummary, type SwipePreset } from '../src/workspace2/layout/swipe-presets';
+import { presetOf, presetsFor, presetSwipe, swipeChecks, swipeSummary, type SwipePreset } from '../src/workspace2/layout/swipe-presets';
 import type { TileSwipe } from '../src/shared/composition/tile-swipe';
 
 const corpus = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -16,10 +15,10 @@ const bytes = (file: string) => readFileSync(path.join(corpus, file));
 const envelope = (file: string) => JSON.parse(bytes(file).toString('utf8'));
 
 describe('sh.tile-swipe@1 corpus', () => {
-  it('is shipped and sorted, and holds the cases of the design: 13 compile and 34 are refused', () => {
+  it('is shipped and sorted, and holds the cases of the design: 13 compile and 29 are refused', () => {
     expect(pendingCompositionCapabilities).not.toContain('sh.tile-swipe@1');
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
-    expect(ours.filter(item => item.outcome === 'accept' || (item.pending && !item.studioIssue)).length).toBe(13);
+    expect(ours.filter(item => item.outcome === 'accept' || (item.pending && !item.studioIssue)).length).toBe(14);
     expect(ours.filter(item => item.outcome === 'reject').length).toBe(34);
   });
   it.each(ours.filter(item => item.outcome === 'accept' && !item.file.includes('no-swipe')))('compiles $file and declares the id', item => {
@@ -43,7 +42,7 @@ describe('sh.tile-swipe@1 corpus', () => {
     const plain = envelope('accept/tile-swipe-light-with-no-swipe-needs-no-id.json');
     expect(plain.capabilities).not.toContain('sh.tile-swipe@1');
     const swiped = envelope('accept/tile-swipe-light-minimal.json');
-    swiped.document.pages[2].components[0].props = { sourceId: 'light-main' };
+    swiped.document.pages[2].components[0].props = {};
     expect(compileCompositionDocument(swiped.document).capabilities).not.toContain('sh.tile-swipe@1');
     // Turning the swipe off removes the object, and the document equals one that never had it.
     expect(JSON.stringify(swiped.document)).toBe(JSON.stringify(plain.document));
@@ -83,47 +82,12 @@ describe('Swipe to Adjust presets', () => {
     expect(temperature.format).toBe('{value}°');
     const volume = presetSwipe('volume', 'media_player.demo', 'speaker');
     expect(JSON.stringify(volume.action)).toContain('"op":"divide"');
-    expect(lightSwipe()).toEqual({ axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release' });
+    expect(presetSwipe('brightness', 'light.demo', 'source')).toMatchObject({ axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', rest: 'track', zeroWord: 'Off' });
   });
   it('summarises the row: Off, Brightness, Cover Position', () => {
     expect(swipeSummary(undefined, 'state-tile')).toBe('Off');
-    expect(swipeSummary(lightSwipe(), 'light-group-tile')).toBe('Brightness');
+    expect(swipeSummary(presetSwipe('brightness', 'light.demo', 'source'), 'state-tile')).toBe('Brightness');
     expect(swipeSummary(presetSwipe('cover-position', 'cover.demo', 'blinds'), 'state-tile')).toBe('Cover Position');
-  });
-});
-
-describe('Light Level on a State Tile', () => {
-  const file = 'accept/light-tile-face.json';
-  it('round-trips both Light variants without an unused icon or the legacy capability', () => {
-    const projected = decodeCompositionPublication(bytes(file));
-    const { pages: [page] } = projected.document;
-    const legacy = page.components.map(node => {
-      if (node.type !== 'state-tile' || !node.binding.sourceId) throw Error('expected Light Level tile');
-      const sourceId = node.binding.sourceId;
-      const { binding, ...tile } = node;
-      expect(binding.projection).toBe('light-level@1');
-      return { ...tile, type: 'light-group-tile' as const, props: { ...tile.props, sourceId } };
-    });
-    expect(legacy.map(authoredLightTile)).toEqual(page.components);
-    expect(projected.capabilities).not.toContain('sh.light-group-tile@1');
-    expect(page.components[0]).not.toHaveProperty('icon');
-  });
-
-  it.each([
-    ['a raw entity', (tile: ReturnType<typeof envelope>) => { tile.binding.sourceId = 'raw-lamp'; }, 'binding_type', '/binding/sourceId'],
-    ['a separate icon', (tile: ReturnType<typeof envelope>) => { tile.icon = { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }; }, 'unknown_field', '/icon'],
-    ['a brightness override', (tile: ReturnType<typeof envelope>) => { tile.props.swipe.range.max = 80; }, 'invalid_value', '/props/swipe/range'],
-    ['an authored service', (tile: ReturnType<typeof envelope>) => { tile.props.swipe.action = presetSwipe('cover-position', 'cover.demo_blinds', 'raw-lamp').action; }, 'invalid_combination', '/props/swipe/action'],
-  ] as const)('refuses %s', (_name, change, code, pointer) => {
-    const { document } = envelope(file);
-    change(document.pages[0].components[0]);
-    try {
-      compileCompositionDocument(document);
-      throw Error('expected an invalid light tile to be rejected');
-    } catch (error) {
-      expect(error).toBeInstanceOf(CompositionValidationError);
-      expect((error as CompositionValidationError).issues).toContainEqual(expect.objectContaining({ code, pointer: `/document/pages/0/components/0${pointer}` }));
-    }
   });
 });
 

@@ -162,7 +162,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.schedule-date-fields@1',
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.home-status@1', 'sh.status-chip@1', 'sh.status-rail@1', 'sh.room-overview-tile@1',
-  'sh.home-light@1', 'sh.light-group-tile@1', 'sh.room-light-power@1', 'sh.power-labels@1', 'sh.home-weather@1', 'sh.weather-panel@1',
+  'sh.home-light@1', 'sh.room-light-power@1', 'sh.power-labels@1', 'sh.home-weather@1', 'sh.weather-panel@1',
   'sh.air-purifier@1', 'sh.bathroom-fan@1', 'sh.grill@1', 'sh.humidifier@1', 'sh.humidifier-scheduling@1',
   ...remoteCapabilities,
   ...deviceProviderCapabilities,
@@ -191,7 +191,8 @@ export const supportedCompositionCapabilities: readonly string[] = [
   BOUND_HUMIDIFIER_SCHEDULING_CAPABILITY, HUMIDIFIER_TIMER_CAPABILITY, cameraTileFaceCapability,
   DIAL_BED_SIDE_TARGET_CAPABILITY, DIAL_CAPTION_CONTEXT_CAPABILITY, 'sh.dial-control@1', DIAL_HUMIDIFIER_NUMBER_CAPABILITY,
   DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY, navigationItemsGridCapability, 'sh.humidifier-fault-notice@1',
-  CLIMATE_AWAY_CAPABILITY, 'sh.inline-alert-humidifier-fault@1', 'sh.light-tile-face@1', 'sh.overview-tile-face@1',
+  CLIMATE_AWAY_CAPABILITY, 'sh.inline-alert-humidifier-fault@1', 'sh.overview-tile-face@1',
+  'sh.tile-layout-options@1', 'sh.tile-swipe-options@1', 'sh.overview-glyph-tint@1', COMPONENT_VALUES_CAPABILITY,
   `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`, 'sh.room-device-presentation@1', 'sh.room-tile-face@1',
   ROW_HUMIDIFIER_ACTIVITIES_CAPABILITY, 'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
   'sh.stack-background-action@1', STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
@@ -1582,6 +1583,12 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (!facts.usesControl) add('invalid_combination', `${at}/action`);
       if (found.action.confirmation?.type === 'additional') add('invalid_combination', `${at}/action/confirmation`);
     }
+    if (found.rest !== undefined || found.zeroWord !== undefined || found.zeroAction !== undefined || found.enabledWhen !== undefined) require('tile-swipe-options');
+    if (found.zeroAction) {
+      require('call-service');
+      absorb(checkCallService(found.zeroAction, `${at}/zeroAction`, false, undefined, undefined, accountingObserver));
+    }
+    if (found.enabledWhen) enabled(found.enabledWhen, at);
   }
   /** State words (`sh.state-words@1`): the capability is needed exactly when a `words` object is present; each key must be one the tile draws and hold its token. */
   function words(found: StateWords | undefined, allowed: readonly (keyof StateWords)[], at: string) {
@@ -1598,10 +1605,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (states.has(state.state)) add('invalid_combination', `${path}/states/${index}/state`);
       states.add(state.state);
       look(state.appearance, `${path}/states/${index}/appearance`);
-      if (overview && state.appearance.glyph) add('invalid_combination', `${path}/states/${index}/appearance/glyph`);
+      if (overview && state.appearance.glyph) require('overview-glyph-tint');
     });
     look(props.fallback, `${path}/fallback`);
-    if (overview && props.fallback.glyph) add('invalid_combination', `${path}/fallback/glyph`);
+    if (overview && props.fallback.glyph) require('overview-glyph-tint');
   }
   function overviewTile(sourceId: string, sourcePath: string, props: Omit<Extract<CompositionNode, { type: 'room-overview-tile' }>['props'], 'sourceId'>,
     path: string, intent: ActionSlot | undefined, actionPath: string, copy: StateWords | undefined, wordsPath: string) {
@@ -1969,11 +1976,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           require('room-overview-tile');
           overviewTile(item.props.sourceId, `${p}/props/sourceId`, item.props, `${p}/props`, item.action, `${p}/action`, item.props.words, `${p}/props/words`);
           badge(item.badge, `${p}/badge`); break;
-        case 'light-group-tile':
-          require('light-group-tile'); require('home-light'); require('bindings');
-          homeRefs.push({ id: item.props.sourceId, model: 'home-light@1', path: `${p}/props/sourceId` });
-          swipe(item.props.swipe, 'light-group-tile', `${p}/props/swipe`, undefined);
-          words(item.props.words, wordKeysFor['light-group-tile'], `${p}/props/words`); break;
         case 'weather-panel':
           require('weather-panel'); require('home-weather'); require('bindings');
           homeRefs.push({ id: item.props.sourceId, model: 'home-weather@1', path: `${p}/props/sourceId` });
@@ -2256,14 +2258,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             badge(item.badge, `${p}/badge`);
             break;
           }
-          if (item.binding.projection === 'light-level@1' && item.binding.sourceId) {
-            require('light-tile-face'); require('home-light'); require('bindings');
-            homeRefs.push({ id: item.binding.sourceId, model: 'home-light@1', path: `${p}/binding/sourceId` });
-            swipe(item.props.swipe, 'light-group-tile', `${p}/props/swipe`, undefined);
-            words(item.props.words, wordKeysFor['light-group-tile'], `${p}/props/words`);
-            badge(item.badge, `${p}/badge`);
-            break;
-          }
           if (item.binding.projection === 'status-overview@1' && item.binding.sourceId && item.props.overviewFace) {
             require('overview-tile-face');
             const face = item.props.overviewFace;
@@ -2280,6 +2274,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             require('state-style');
             issues.push(...checkStateTileBinding(item.binding, document.stateStyles, `${p}/binding`));
           }
+          if (item.props.glyphPlacement !== undefined || item.props.density !== undefined) require('tile-layout-options');
           enabled(item.enabledWhen, p); badge(item.badge, `${p}/badge`);
           tileParts(item, p);
           if (item.glyphTint !== undefined || item.discGlyphTint !== undefined || item.cellFit !== undefined) require('tile-ink');

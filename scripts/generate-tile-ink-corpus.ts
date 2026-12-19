@@ -22,7 +22,6 @@ const sources: J[] = [
 
 accept('state-tile', 'A state tile with no family and no tint: its glyph and its state line draw the primary ink when idle.', [node('blinds-tile', 'state-tile', {
   icon: symbolOf('blinds.horizontal.open'), binding: { entityId: 'cover.demo_blinds', builtIn: 'blind' }, props: {} })]);
-accept('light-group-tile', 'A light group tile: the idle bulb and its "Off" line draw the primary ink.', [node('lamp', 'light-group-tile', { props: { sourceId: 'light-main' } })]);
 accept('room-overview-tile', 'A room overview tile: the idle glyph and its count line draw the primary ink.', [node('room', 'room-overview-tile', {
   props: { sourceId: 'rooms-lights', states: [], fallback: { icon: symbolOf('lightbulb'), fill: { type: 'standard' } }, announcement: 'none', hidesContactSubtitle: false } })]);
 accept('action-tile', 'A power action tile with the neutral family: its glyph and state line draw the primary ink when off.', [node('power-tile', 'action-tile', {

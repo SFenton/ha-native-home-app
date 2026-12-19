@@ -1,9 +1,9 @@
 import { z } from 'zod/v4';
-import { callServiceSchema, operandBase } from './expression';
+import { callServiceSchema, enabledWhenSchema, operandBase } from './expression';
 import { text } from './slots';
 
 /**
- * `sh.tile-swipe@1`: swipe to adjust a tile. An optional `props.swipe` on `light-group-tile` and `state-tile` only. Absent means no recogniser, no
+ * `sh.tile-swipe@1`: swipe to adjust a state tile. Absent means no recogniser, no
  * adjustable trait and no hint: off, and byte-identical to a tile that has no concept of it. The tile tracks the finger absolutely (the band's edge is
  * where the finger is), sends one call when the finger lifts, and the bubble always names the value the release will send (`build/design/tile-swipe.md`).
  */
@@ -19,10 +19,14 @@ export const swipeSchema = object({
   axis: z.literal('horizontal'),
   /** Finite numbers with `min` below `max`; decimals are allowed (a setpoint steps by 0.5). */
   range: object({ min: z.number(), max: z.number(), step: z.number() }),
-  /** The number the tile shows now. Required on a `state-tile`, refused on a `light-group-tile` (its source owns the value). */
+  /** The number the tile shows now. */
   value: operandBase.optional(),
-  /** The call a release sends; `control` carries the committed number. Required on a `state-tile`, refused on a `light-group-tile`. */
+  /** The call a release sends; `control` carries the committed number. */
   action: callServiceSchema.optional(),
+  zeroAction: callServiceSchema.optional(),
+  enabledWhen: enabledWhenSchema.optional(),
+  rest: z.enum(['band', 'track']).optional(),
+  zeroWord: text(40).optional(),
   /** A closed list of one: one call when the finger lifts. A throttled live mode would be `@2`. */
   commit: z.literal('release'),
   /** The haptic spacing and the VoiceOver step: a multiple of `step`, at most 25 across the range. Default a tenth of the range. */
@@ -30,15 +34,15 @@ export const swipeSchema = object({
   haptic: z.enum(['detent', 'none']).optional(),
   /** Whether the tile draws its band, at rest and in a drag. Default true. The bubble is always drawn. */
   band: z.boolean().optional(),
-  /** The bubble and the spoken value: `{value}` stands for the number ("{value}%"). Refused on a `light-group-tile`, whose words are its own. */
+  /** The bubble and the spoken value: `{value}` stands for the number ("{value}%"). */
   format: text(80).optional(),
-  /** What is adjusted, for VoiceOver ("Swipe up or down to adjust position."). Required on a `state-tile`; a light group tile is fixed to "brightness". */
+  /** What is adjusted, for VoiceOver ("Swipe up or down to adjust position."). */
   label: text(40).optional(),
 });
 export type TileSwipe = z.infer<typeof swipeSchema>;
 
 /** The tiles that take a swipe. */
-export type SwipeTile = 'light-group-tile' | 'state-tile';
+export type SwipeTile = 'state-tile';
 
 const EPS = 1e-9;
 /** How many whole steps the range holds, tolerating the float noise of decimals (0.5 over 60 to 85 is 50). */
@@ -80,12 +84,8 @@ export function swipeProblems(swipe: TileSwipe, tile: SwipeTile): SwipeProblem[]
     }
   }
   if (swipe.format !== undefined && formatProblem(swipe.format)) found.push({ code: 'invalid_value', at: '/format' });
-  if (tile === 'light-group-tile') {
-    for (const key of ['value', 'action', 'format', 'label'] as const) if (swipe[key] !== undefined) found.push({ code: 'invalid_combination', at: `/${key}` });
-    // The light source owns the call, and it takes whole percentages of one light: the range is the light's own.
-    if (min !== 0 || max !== 100 || step !== 1) found.push({ code: 'invalid_value', at: '/range' });
-  } else {
-    for (const key of ['value', 'action', 'label'] as const) if (swipe[key] === undefined) found.push({ code: 'missing_required', at: `/${key}` });
-  }
+  if (tile === 'state-tile') for (const key of ['value', 'action', 'label'] as const) if (swipe[key] === undefined) found.push({ code: 'missing_required', at: `/${key}` });
+  if (swipe.rest === 'track' && swipe.band === false) found.push({ code: 'invalid_combination', at: '/rest' });
+  if (swipe.zeroAction?.confirmation?.type === 'additional') found.push({ code: 'invalid_combination', at: '/zeroAction/confirmation' });
   return found;
 }

@@ -4,6 +4,7 @@ import { CompositionValidationError } from './json';
 import { remoteControlSchema } from './remote';
 import type { CompositionDocument } from './schema';
 import { compositionSymbol } from './workspace';
+import { ensureLightTemplates, lightTemplateRef } from './light-templates';
 
 type J = Record<string, any>;
 
@@ -184,19 +185,6 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
       sources.push({ id, kind: 'ha-entity', entityId: literal(entityId) });
       return id;
     };
-    const lightSource = (entityId: string, memberEntityIds: string[], label: string): string => {
-      const sameInputs = (source: J) => source.kind === 'model' && source.model === 'home-light@1'
-        && source.inputs?.entityId?.value === entityId
-        && JSON.stringify(source.inputs?.memberEntityIds ?? []) === JSON.stringify(memberEntityIds.map(literal));
-      const existing = ([...result.document.dataSources, ...sources] as J[]).find(sameInputs);
-      if (existing) return existing.id;
-      const id = `room-${roomId}-${label}`;
-      sources.push({
-        id, kind: 'model', model: 'home-light@1',
-        inputs: { entityId: literal(entityId), ...(memberEntityIds.length > 0 ? { memberEntityIds: memberEntityIds.map(literal) } : {}) },
-      });
-      return id;
-    };
     const lightEntity = (value: unknown): value is string => typeof value === 'string'
       && /^(light|switch|input_boolean)\.[a-z0-9_]+$/.test(value);
     const lightSheet = (card: J, cardPath: string, position: string): string | undefined => {
@@ -243,7 +231,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
         return unsupported('The light group members are incomplete or contain personalised titles the generic composition cannot preserve; the card is not linked.');
       }
       const memberEntityIds = members.map(member => member.entityId);
-      const hasGroupControl = members.length > 1 && group.entityId.startsWith('light.');
+      const hasGroupControl = members.length > 1;
       if (new Set(memberEntityIds).size !== memberEntityIds.length || (hasGroupControl && memberEntityIds.includes(group.entityId))) {
         return unsupported('The light group repeats an entity; the card is not linked.');
       }
@@ -261,20 +249,9 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
         return card.sheet;
       }
       const heading = members.length === 1 ? 'Light' : 'Lights';
-      const groupTile = hasGroupControl ? [{
-        id: `room-${roomId}-card-${position}-light-group`,
-        title: `${room.title} Lights`,
-        layout: { span: 1 },
-        type: 'light-group-tile',
-        props: { sourceId: lightSource(group.entityId, memberEntityIds, `${position}-light-group`) },
-      }] : [];
-      const memberNodes = members.map((member, memberIndex) => ({
-        id: `room-${roomId}-card-${position}-light-${memberIndex + 1}`,
-        title: member.title,
-        layout: { span: 1 },
-        type: 'light-group-tile',
-        props: { sourceId: lightSource(member.entityId, [], `${position}-light-${memberIndex + 1}`) },
-      }));
+      const lightIds = ensureLightTemplates(result.document).ids;
+      const groupTile = hasGroupControl ? [lightTemplateRef(`room-${roomId}-card-${position}-light-group`, `${room.title} Lights`, group.entityId, { density: 'compact', icon: 'lightbulb.2', ids: lightIds })] : [];
+      const memberNodes = members.map((member, memberIndex) => lightTemplateRef(`room-${roomId}-card-${position}-light-${memberIndex + 1}`, member.title, member.entityId, { ids: lightIds }));
       modals.push({
         id: card.sheet,
         title,
@@ -316,7 +293,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
               layout: { span: 1 },
               type: 'tile-grid',
               props: {
-                minimum: 'tile-dynamic-type@1', maxColumns: 4,
+                minimum: 'tile-dynamic-type@1', maxColumns: 2,
                 spacing: { type: 'token', name: 'm' }, equalRowHeights: true,
                 shortRow: 'share', fold: 'container',
               },
@@ -492,6 +469,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
     });
     if (sections.length === 0) { result.dropped.push({ path, reason: 'The room has no card the publication can express; the page was not imported.' }); return; }
     const added = attempt(result, path, document => {
+      if (modals.length) Object.assign(document, ensureLightTemplates(document).document);
       document.dataSources.push(...(sources as unknown as CompositionDocument['dataSources']));
       document.modals.push(...(modals as unknown as CompositionDocument['modals']));
       const page = { ...structuredClone(document.pages[0]), id: pageId, title: String(room.title ?? roomId), icon: compositionSymbol('house'), components: sections } as J;

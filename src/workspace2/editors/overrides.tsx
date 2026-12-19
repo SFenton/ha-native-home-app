@@ -24,7 +24,7 @@ import type { CompositionNode, RepeatNode, RepeatPaging } from '../../shared/com
 import { FormFlowFallbackRow, FormFlowRow } from '../flow-form/FormFlowRow';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
-const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'], 'light-group-tile': ['light', 'switch', 'input_boolean'] };
+const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'] };
 
 /**
  * The deep editors for the rows every node and page shares (spec section 8): the icon picker, the entity picker for a node's

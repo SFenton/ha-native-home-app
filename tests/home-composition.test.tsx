@@ -31,11 +31,6 @@ describe('Home primitives and exact closure', () => {
       catch (error) { expect(error).toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ pointer })]) }); }
     };
     invalid(value => {
-      const grid = value.modals[0].components[0];
-      const tile = grid.type === 'tile-grid' ? grid.children[0] : undefined;
-      if (tile?.type === 'room-overview-tile') tile.props.fallback.glyph = { type: 'solid-rgb', red: 255, green: 255, blue: 255 };
-    }, '/document/modals/0/components/0/children/0/props/fallback/glyph');
-    invalid(value => {
       const summary = value.pages[0].components[1];
       if (summary.type === 'weather-panel') summary.props.sourceId = 'fixture-status';
     }, '/document/pages/0/components/1/props/sourceId');

@@ -1,26 +1,71 @@
 Study Lights
-Light group tile · Swipe › Swipe
-Convert to State Tile
+State tile · Swipe › Swipe
 Title
+3 rules
+Remove
+Icon
+Light bulb
 Entity
-light.demo_tc_lamp
-State Words
-Default
-Width
-Automatic
-Half
-Full
+Active when
+From the style
+Filled when
+?
+light.demo_tc_lamp is on
+Error when
+From the style
+Progress
+Choose
+A number from 0 to 1. Nothing is drawn while it is None.
+Buttons
+Add Button
+Icon color
+None
+Icon placement
+Action disc
+Leading
+Remove
+Button icon color
+None
+Density
+None
+In a taller cell
+None
 Badge
 None
+Width
+Automatic
+2 columns
+3 columns
+4 columns
 Partly Folded
 Automatic
 Across the Top
 Leading Side
 Trailing Side
 Only a page’s top-level sections take a side.
+States
+Style
+Story light
+Show state
+On
+Resting. A tap says Turn Off.
+Icon
+From the style
+Words
+Indicator
+From the style
+No arc while this state has an action.
+Color
+From the style
 Behavior
 Only show when
 Always
+Only enabled when
+Always
+Opens
+Nothing
+When tapped
+Set by the style
 Swipe to Adjust
 Brightness
 Advanced
@@ -28,6 +73,16 @@ Advanced
 [names]
 More
 Close
-State Tile
+Subtitle: 3 rules.
+Remove Subtitle
+Active when: From the style.
+Filled when: light.demo_tc_lamp is on.
+Error when: From the style.
+Add Icon color
+Remove Icon placement
+Add Button icon color
+Add Density
+Add In a taller cell
 Only show when: Always.
+Only enabled when: Always.
 Swipe to Adjust, Brightness

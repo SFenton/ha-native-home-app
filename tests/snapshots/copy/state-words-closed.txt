@@ -1,17 +1,29 @@
-Study Lights
-Light group tile · State Words › Authored words
+Living Room
+Room overview tile · Lights › Lights
 Convert to State Tile
 Title
+Icon
+Light bulb
 Entity
-light.demo_tc_lamp
+Home status · lights
 State Words
-4 Changed
+Default
 Width
 Automatic
 Half
 Full
 Badge
 None
+By state
+None
+Icon color
+None
+Fill
+Standard
+Announce changes
+None
+Value change
+Hide contact subtitle
 Partly Folded
 Automatic
 Across the Top
@@ -19,15 +31,17 @@ Leading Side
 Trailing Side
 Only a page’s top-level sections take a side.
 Behavior
+When tapped
+Opens Room
 Only show when
 Always
-Swipe to Adjust
-Off
 Advanced
 
 [names]
 More
 Close
 State Tile
+Icon value: Fixed
+Add Icon color
+Fill value: Fixed
 Only show when: Always.
-Swipe to Adjust, Off

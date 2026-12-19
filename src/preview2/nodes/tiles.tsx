@@ -8,6 +8,7 @@ import { shownEntity } from '../projections';
 import { useRender } from '../render-context';
 import { isStateTileFaceBinding, isStateTileWakeFaceBinding, resolveTileStyle, ruleFor, type StateTileStyleBinding } from '../../shared/composition/state-styles';
 import { isOverviewPowerPair } from '../../shared/composition/overview-tile-edit';
+import { bubbleText } from '../tile-swipe';
 import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
 import { CAMERA_PREVIEW_PROJECTION } from '../../shared/composition/camera';
 import { previewTile } from '../../shared/composition/state-style-preview';
@@ -17,7 +18,6 @@ import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
 import { AppLaunchFace } from './remote';
-import { LightGroupTileNode } from './light-tile';
 import { CameraTileFace } from './camera-tile';
 import { evaluateOperand } from '../evaluate';
 import { overviewLine } from '../state-words';
@@ -75,9 +75,6 @@ export function StateTileNode({ node }: { node: NodeOf<'state-tile'> }) {
       return <p role="status">{node.title}: invalid camera target.</p>;
     }
     return <CameraTileFace id={node.id} title={node.title} sourceId={sourceId} openHint={node.props.openHint} action={node.action}/>;
-  }
-  if (projection === 'light-level@1' && sourceId) {
-    return <LightGroupTileNode node={{ ...node, type: 'light-group-tile', props: { sourceId, swipe: node.props.swipe, words: node.props.words } }}/>;
   }
   if (projection === 'status-overview@1' && sourceId && node.props.overviewFace) {
     const { action, ...face } = node.props.overviewFace;
@@ -143,47 +140,69 @@ function StyledStateTileNode({ node }: { node: IconStateTile & { binding: StateT
   const look = style ? previewTile(style, state, binding.overrides ?? [], request, node.icon.name, tileFaces(node, env)) : undefined;
   const action = !style || !look || look.stateClass === 'unknown' || request.inFlight || request.failed ? undefined : ruleFor(style, state ?? 'unavailable').action;
   const play = () => {
-    const start = () => { setSending(true); note?.(`${node.title}: ${action?.verb ?? ''}`.trim()); };
+    const start = () => {
+      setSending(true);
+      if (node.props.glyphPlacement === 'leading' && action?.service && style) run({ type: 'call-service', domain: style.domain, service: action.service, target: { entity_id: { type: 'literal', value: binding.entityId } } });
+      else note?.(`${node.title}: ${action?.verb ?? ''}`.trim());
+    };
     const confirmation = action?.confirmation;
     if (confirmation && ask) ask({ title: confirmation.title, message: confirmation.message || undefined, confirmLabel: confirmation.confirmVerb, cancelLabel: 'Cancel', destructive: false }, start);
     else start();
   };
   // The tile's own ink (`sh.tile-ink@1`). A face with a fill, or the filled face, keeps its white ink; an error face keeps its red glyph; an unavailable face keeps the muted grey (`TileFaceInk.glyphToken`). The icon tint is for the rest.
-  const filledFace = Boolean(look?.filled || look?.fill);
-  const glyphTint = !filledFace && look?.stateClass !== 'error' && look?.stateClass !== 'unknown' ? rgb(look?.glyphTint ?? node.glyphTint) : undefined;
   const natural = node.cellFit === 'natural';
-  const discTint = !filledFace ? rgb(node.discGlyphTint) : undefined;
-  const faceStyle = { ...(look?.fill ? { '--fill': rgb(look.fill) } : {}), ...(glyphTint ? { '--glyph': glyphTint } : {}) } as CSSProperties;
   // Swipe to adjust (`sh.tile-swipe@1`): the number the tile shows now, and a release that sends the authored call with the snapped value as `control`.
   const swipe = node.props.swipe;
   const swiped = swipe?.value ? evaluateOperand(swipe.value, env) : undefined;
   const current = swiped?.status === 'value' && typeof swiped.value === 'number' && Number.isFinite(swiped.value) ? swiped.value : undefined;
+  const lastSwipeEnabled = useRef<boolean | undefined>(undefined);
+  const swipeEnabled = swipe?.enabledWhen ? isEnabled(swipe.enabledWhen, env, lastSwipeEnabled.current) : true;
+  useEffect(() => { lastSwipeEnabled.current = swipeEnabled; }, [swipeEnabled]);
   const spec: SwipeSpec | undefined = swipe && swipe.action ? {
-    kind: 'state', swipe, current, label: swipe.label ?? 'value', enabled: enabled && current !== undefined && look?.stateClass !== 'unknown',
-    commit: value => run(swipe.action!, value),
+    kind: 'state', swipe, current, label: swipe.label ?? 'value', enabled: enabled && swipeEnabled && current !== undefined && look?.stateClass !== 'unknown',
+    commit: value => run(value <= swipe.range.min && swipe.zeroAction ? swipe.zeroAction : swipe.action!, value),
   } : undefined;
-  const faceFor = (shown?: number) => <Face icon={look ? { name: look.icon } : node.icon} title={node.title} line={look ? subtitle.text || look.text : subtitle.text || entity?.state || 'Unavailable'} lit={look?.colour.active || Boolean(look?.fill)}
+  const liveLook = (shown?: number, dragging = false) => {
+    const liveFill = Boolean(dragging && shown !== undefined && swipe && swipe.band !== false && node.filledWhen);
+    const active = liveFill && shown !== undefined && swipe ? shown > swipe.range.min : undefined;
+    const filled = active === undefined ? Boolean(look?.filled) : active;
+    const hasFill = filled || Boolean(look?.fill);
+    const glyphTint = !hasFill && look?.stateClass !== 'error' && look?.stateClass !== 'unknown' ? rgb(look?.glyphTint ?? node.glyphTint) : undefined;
+    const discTint = !hasFill ? rgb(node.discGlyphTint) : undefined;
+    return { active, filled, hasFill, glyphTint, discTint, liveFill };
+  };
+  const faceFor = (shown?: number, dragging = false) => {
+    const { active, filled, glyphTint, liveFill } = liveLook(shown, dragging);
+    const faceStyle = { ...(look?.fill ? { '--fill': rgb(look.fill) } : {}), ...(glyphTint ? { '--glyph': glyphTint } : {}) } as CSSProperties;
+    const line = liveFill && shown !== undefined && swipe ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || entity?.state || 'Unavailable';
+    return <Face icon={look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon} title={node.title} line={line} lit={active ?? (look?.colour.active || Boolean(look?.fill))}
     style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!node.action && look && action && action.tappable !== false && look.acceptsTaps ? play : undefined}
-    badge={badge} enabled={enabled} unavailable={look?.stateClass === 'unknown' || !entity || entity.state === 'unavailable'} className={look ? `sh-state-tile sh-class-${look.colour.class} sh-effect-${look.indicator}${look.filled ? ' sh-filled' : ''}${look.fill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}` : `${glyphTint ? 'sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}`.trim()}>
+    badge={badge} enabled={enabled} density={node.props.density} unavailable={look?.stateClass === 'unknown' || !entity || entity.state === 'unavailable'} className={`${look ? `sh-state-tile sh-class-${look.colour.class} sh-effect-${look.indicator}${filled ? ' sh-filled' : ''}${look.fill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.density === 'compact' ? ' sh-tile-compact' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}`.trim()}>
     {look?.showsArc ? <span className="sh-state-arc" data-testid="state-arc" aria-hidden="true"/> : null}
     {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
     {spec ? (share => share === null ? null : <span className="sh-swipe-band" data-testid="swipe-band" aria-hidden="true" style={{ '--share': share } as CSSProperties}/>)(bandShare(spec, shown)) : <TileProgress operand={node.props.progress}/>}
+    {spec?.enabled && swipe?.rest === 'track' && swipe.band !== false && <><span className="sh-swipe-track" aria-hidden="true"/><span className="sh-swipe-track-fill" aria-hidden="true" style={{ '--share': bandShare(spec, shown) ?? 0 } as CSSProperties}/></>}
   </Face>;
+  };
   const discs = (node.props.discs ?? []).filter(disc => mode === 'edit' || ruleHolds(disc, env));
-  const compose = (shown?: number) => {
-  const face = faceFor(shown);
-  if (!discs.length && !node.action && !node.props.progress && !spec) return face;
+  const leading = node.props.glyphPlacement === 'leading' && action && action.tappable !== false;
+  const compose = (shown?: number, dragging = false) => {
+  const { hasFill, discTint } = liveLook(shown, dragging);
+  const face = faceFor(shown, dragging);
+  if (!discs.length && !leading && !node.action && !node.props.progress && !spec) return face;
   // The tile has parts: its buttons trail the text, then drop below it when the room is under the floor (`UKGlassTileView.fit(forWidth:)`).
-  const fit = discs.length ? tileFit(width, discTileWidths(node.title, discs.length)) : 'natural';
-  const reserve = discs.length * 44 + Math.max(0, discs.length - 1) * 8 + (node.action ? 28 : 0) + 22;
-  return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={filledFace ? 'filled' : undefined} data-cell-fit={natural ? 'natural' : undefined}
+  const count = discs.length + (leading ? 1 : 0);
+  const fit = count ? tileFit(width, discTileWidths(node.title, count)) : 'natural';
+  const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
+  return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={hasFill ? 'filled' : undefined} data-cell-fit={natural ? 'natural' : undefined}
     style={{ '--reserve': `${fit === 'below' ? 14 : reserve}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
     {face}
     {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={enabled}/>)}</span>}
+    {leading && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" aria-label={action.verb} disabled={!enabled} onClick={() => mode === 'use' && play()}><Glyph symbol={{ name: action.icon }} size={18}/></button></span>}
     {node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>}
   </div>;
   };
-  return spec ? <SwipeFrame spec={spec}>{shown => compose(shown)}</SwipeFrame> : compose();
+  return spec ? <SwipeFrame spec={spec}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
 }
 type Disc = NonNullable<NodeOf<'state-tile'>['props']['discs']>[number];
 /**
@@ -332,7 +351,7 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
     ? format === 'room' && unavailableWord === 'Unavailable' ? `${pluralCount(missing, 'sensor')} unavailable` : `${missing} ${unavailableWord}` : undefined;
   const name = (familyName.status === 'value' && typeof familyName.value === 'string' && familyName.value in families ? familyName.value : 'neutral') as FamilyName;
   const unavailable = phase.status === 'value' && phase.value === 'unavailable';
-  const fill = unavailable ? undefined : rgb(appearance.fill), glyph = rgb(appearance.glyph);
+  const fill = unavailable ? undefined : rgb(appearance.fill), glyph = unavailable ? undefined : rgb(appearance.glyph);
   const lit = !unavailable && (isTrue(active) || Boolean(fill) || (tint.status === 'value' && typeof tint.value === 'string'));
   const look = familyLook(name, lit && !fill);
   const hidden = node.props.hidesContactSubtitle && name === 'contact' && state.status === 'value' && quietContactStates.includes(String(state.value));
@@ -341,7 +360,7 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const chevron = node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>;
   const face = <Face icon={appearance.icon} title={node.title} line={hidden ? '' : words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
     className={fill ? 'sh-colored' : look.className}
-    style={{ '--glyph': glyph ?? look.glyph, ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
+    style={{ ...(!unavailable ? { '--glyph': glyph ?? look.glyph } : {}), ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
     {missingNote && <span className="sh-visually-hidden" data-testid="overview-missing-spoken">{`, ${missingNote}`}</span>}
     {!withPower && chevron}
   </Face>;

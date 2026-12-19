@@ -51,7 +51,7 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   add('weather-sheet', [header('fixture-hero', 'hero', 'Weather'), header('fixture-briefing', 'briefing', 'Today'), ...panels], [
     'shell: condition-gradient modal backdrop, shared motion/scroll behavior and expand/collapse attachment',
   ]);
-  add('light-group-tile', detail.components);
+  add('light-tile', detail.components);
   add('room-overview-tile', grid.children, [
     'rooms: contact member kind/count metadata and detail routing',
     'lights: room-group power disc attachment for lights overview cards',

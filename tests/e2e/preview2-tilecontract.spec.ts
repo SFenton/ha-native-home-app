@@ -50,8 +50,8 @@ for (const family of families) for (const scheme of schemes) {
   test(`item 4: the swipe band at rest and the bubble in a drag (${family.name}, ${scheme})`, async ({ page }) => {
     await open(page, family, scheme, 'page:page-tc-swipe');
     await shot(page, 'swipe-at-rest', scheme, family);
-    // A swiped light group tile draws its band at rest: 128 of 255 is 50%.
-    await expect(tile(page, 'tc-light-swipe').locator('.sh-dv-lighttile')).toHaveCSS('--level', '50%');
+    // A swiped light tile draws its band at rest: 128 of 255 is 50%.
+    await expect(tile(page, 'tc-light-swipe').getByTestId('swipe-band')).toHaveCSS('--share', '0.5');
     await expect(tile(page, 'tc-cover').getByTestId('swipe-band')).toHaveCSS('--share', '0.4');
     // The climate swipe has no band; the plain light tile has no swipe frame.
     await expect(tile(page, 'tc-climate').getByTestId('swipe-band')).toHaveCount(0);
@@ -98,10 +98,10 @@ test('item 4: the light tile says "Off" at 0 and turns the light off; the other 
   await open(page, families[0], 'dark', 'page:page-tc-swipe', { panel: true });
   await dragTo(page, 'tc-light-swipe', 0.5, 0);
   await expect(tile(page, 'tc-light-swipe').getByTestId('swipe-bubble')).toHaveText('Off');
-  await expect(tile(page, 'tc-light-swipe').locator('.sh-dv-lighttile')).toHaveAttribute('data-off', '');
+  await expect(tile(page, 'tc-light-swipe').locator('.sh-tile')).not.toHaveClass(/sh-lit/);
   await page.mouse.up();
   await expect(log(page).last()).toHaveText('Lamp: turn off');
-  await expect(tile(page, 'tc-light-swipe').locator('.sh-row-copy span')).toHaveText('Off');
+  await expect(tile(page, 'tc-light-swipe').locator('.sh-tile-line')).toHaveText('Off');
   await dragTo(page, 'tc-fan', 0.3, 0.9);
   await expect(tile(page, 'tc-fan').getByTestId('swipe-bubble')).toHaveText('90%');
   await page.mouse.up();
@@ -208,7 +208,7 @@ for (const family of families) for (const scheme of schemes) {
   test(`item 5: a light tile says the app's words, and an authored word replaces each (${family.name}, ${scheme})`, async ({ page }) => {
     await open(page, family, scheme, 'page:page-tc-words');
     await shot(page, 'words', scheme, family);
-    const line = (id: string) => tile(page, id).locator('.sh-dv-lighttile');
+    const line = (id: string) => tile(page, id).locator('.sh-tile');
     // The app's words: the level, Off, Unavailable, On.
     await expect(line('tc-w-lamp')).toContainText('50%');
     await expect(line('tc-w-dark')).toContainText('Off');
@@ -289,12 +289,12 @@ test('item 7: a tap that turns a light off moves its tile to Lights Off, with a 
     });
     const lamp = tile(page, 'tc-g-lamp');
     await lamp.scrollIntoViewIfNeeded();
-    await lamp.getByRole('button', { name: 'Turn Off Study Lights', exact: true }).click();
+    await lamp.getByRole('button', { name: 'Turn Off', exact: true }).click();
     await expect.poll(() => order(page, 'tc-groups-grid')).toEqual(['head:group-on', 'tc-g-plain', 'tc-g-switch', 'head:group-off', 'tc-g-dark', 'tc-g-lamp', 'tc-g-dead', 'tc-g-dark2']);
     const calls = await page.evaluate(() => (window as unknown as { __animations: string[] }).__animations);
     if (reduce) { expect(calls).toContain('tc-g-lamp:fade'); expect(calls.filter(call => call.endsWith(':slide'))).toEqual([]); }
     else { expect(calls).toContain('tc-g-lamp:slide'); expect(calls.filter(call => call.endsWith(':fade'))).toEqual([]); }
-    await expect(lamp.getByRole('button', { name: 'Turn On Study Lights', exact: true })).toBeVisible();
+    await expect(lamp.getByRole('button', { name: 'Turn On', exact: true })).toBeVisible();
     await expect(log(page)).toHaveText(['Lamp: turn off']);
   }
 });

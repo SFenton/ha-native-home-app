@@ -1,10 +1,49 @@
-import { ChevronsUpDown } from 'lucide-react';
-import { Switch, UseButton, lightColor, unavailableText, useDevice, useEntity, usePreviewValue, useSimulate } from './device-shared';
-import { BrightnessTile } from './light-tile';
+import type { CSSProperties } from 'react';
+import { ChevronRight, ChevronsUpDown, Power } from 'lucide-react';
+import { Switch, UseButton, brightnessPercent, lightColor, unavailableText, useDevice, useEntity, usePreviewValue, useSimulate } from './device-shared';
 import { PullDownMenu } from './PullDownMenu';
-import { Glyph, type NodeOf } from './shared';
+import { Badge, Glyph, type BadgeFace, type NodeOf } from './shared';
+import type { NativeState } from '../../shared/native-state';
+import type { CompositionActionSlot } from '../../shared/composition/schema';
+import type { StateWords } from '../../shared/composition/state-words';
+import { faceState, useFaceReport } from '../grid-groups';
+import { useRender } from '../render-context';
+import { lightLine } from '../state-words';
+import { SwipeFrame, type SwipeSpec } from './swipe';
 
 const warm = 'rgb(255 214 170)';
+
+export function isDimmable(entity: NativeState | undefined): boolean {
+  if (!entity || !entity.entityId.startsWith('light.')) return false;
+  return entity.brightness !== undefined || (entity.supportedColorModes ?? []).some(mode => mode !== 'onoff');
+}
+
+export function lightPercent(entity: NativeState | undefined): number {
+  if (!entity || entity.state !== 'on') return 0;
+  if (entity.brightness === undefined) return 100;
+  return brightnessPercent(entity.brightness) || 100;
+}
+
+export function BrightnessTile({ title, entity, open, swipe, words, badge }: { title: string; badge?: BadgeFace; entity: NativeState | undefined; open?: CompositionActionSlot; swipe?: SwipeSpec; words?: StateWords }) {
+  const send = useSimulate(), { run } = useRender();
+  const dead = !entity || entity.state === 'unavailable' || entity.state === 'unknown';
+  const live = !entity || entity.state !== 'on' ? 0 : lightPercent(entity), color = lightColor(entity) ?? warm;
+  useFaceReport(faceState(dead, live > 0));
+  const tile = (shown?: number) => {
+    const percent = shown ?? live, off = percent <= 0;
+    const line = lightLine(words, { dead, on: !off, percent, dims: true });
+    return <div className="sh-dv-lighttile" data-off={off ? '' : undefined} data-state={dead ? 'unavailable' : undefined} style={{ '--band': color, '--level': swipe?.swipe.band === false ? '0%' : `${percent}%` } as CSSProperties}>
+      <span className="sh-dv-lighttile-band" aria-hidden="true"/>
+      <span className="sh-dv-lighttile-glyph"><Glyph symbol={{ name: 'lightbulb.fill' }} size={20}/></span>
+      <span className="sh-row-copy"><strong>{title}</strong><span>{line}</span></span>
+      <UseButton className="sh-dv-disc" label={`${off ? 'Turn On' : 'Turn Off'} ${title}`} disabled={dead}
+        onPress={() => send(entity?.entityId, off ? 'turn_on' : 'turn_off')}><Power size={18}/></UseButton>
+      {open ? <UseButton className="sh-dv-chev" label={`Open ${title}`} onPress={() => run(open)}><ChevronRight size={16}/></UseButton> : null}
+      <Badge badge={badge}/>
+    </div>;
+  };
+  return swipe ? <SwipeFrame spec={swipe}>{shown => tile(shown)}</SwipeFrame> : tile();
+}
 
 /** `custom-light-control`: the Custom Lights page and light sheet, one control per node. */
 export function CustomLightControlNode({ node }: { node: NodeOf<'custom-light-control'> }) {

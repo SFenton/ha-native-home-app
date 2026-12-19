@@ -238,7 +238,7 @@ export const typeGlyphs: Readonly<Record<string, string>> = {
   section: 'Rows3', stack: 'LayoutList', repeat: 'Repeat', shape: 'Circle', symbol: 'Sparkles', chart: 'ChartColumn', 'linear-gauge': 'Gauge', 'tile-grid': 'LayoutGrid', 'status-rail': 'GalleryHorizontal', 'status-chip': 'Tag', 'status-pill': 'Tag', 'local-tabs': 'PanelsTopLeft', 'local-tab': 'SquareDashed',
   row: 'List', 'row-collection': 'ListTree', collection: 'ListTree', 'paged-row': 'ListTree', text: 'Type', 'info-box': 'Info', 'primary-button': 'RectangleHorizontal',
   'action-tile': 'Power', 'navigation-tile': 'CircleArrowRight', 'state-tile': 'Activity', 'bound-control': 'ToggleRight', 'local-control': 'ToggleRight', 'settings-link': 'Settings', 'settings-control': 'Settings2',
-  'room-card': 'Sofa', 'room-chip': 'Tag', 'room-section': 'LayoutList', 'room-overview-tile': 'LayoutDashboard', 'room-navigation-grid': 'Grid2x2', 'light-group-tile': 'Lightbulb',
+  'room-card': 'Sofa', 'room-chip': 'Tag', 'room-section': 'LayoutList', 'room-overview-tile': 'LayoutDashboard', 'room-navigation-grid': 'Grid2x2',
   'climate-control': 'Thermometer', 'weather-panel': 'CloudSun', 'alarm-panel': 'ShieldAlert', 'door-tile': 'DoorClosed', 'camera-tile': 'Cctv', 'camera-viewer': 'Cctv',
   'camera-video': 'Video', 'camera-controls': 'Video', video: 'Video', 'remote-control': 'Gamepad2', 'bedroom-control': 'BedDouble', 'account-header': 'CircleUser', form: 'ClipboardList',
   'pinned-actions': 'Pin', 'recipe-part': 'Puzzle', 'bootstrap-message': 'MessageSquare', 'notification-permission-banner': 'BellRing',

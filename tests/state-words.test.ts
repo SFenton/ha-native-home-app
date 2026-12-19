@@ -19,8 +19,8 @@ describe('sh.state-words@1 corpus', () => {
   it('is shipped and sorted, with compile cases and refusals that each carry an expect', () => {
     expect(pendingCompositionCapabilities).not.toContain('sh.state-words@1');
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
-    expect(ours.filter(item => item.outcome === 'reject').length).toBe(19);
-    expect(ours.filter(item => item.outcome === 'accept').length).toBe(10);
+    expect(ours.filter(item => item.outcome === 'reject').length).toBe(18);
+    expect(ours.filter(item => item.outcome === 'accept').length).toBe(6);
     for (const item of ours.filter(entry => entry.outcome === 'reject')) expect(item.issue).toMatchObject({ code: expect.any(String), pointer: expect.any(String) });
   });
   it.each(ours.filter(item => item.outcome === 'accept' && !item.file.includes('without-words')))('compiles $file and declares the id', item => {
@@ -38,7 +38,7 @@ describe('sh.state-words@1 corpus', () => {
     expect({ code: first?.code, pointer: first?.pointer }).toEqual({ code: item.issue!.code, pointer: item.issue!.pointer });
   });
   it('declares the id only on a document that has words', () => {
-    expect(envelope('accept/state-words-light-group-without-words-needs-no-id.json').capabilities).not.toContain('sh.state-words@1');
+    expect(envelope('accept/state-words-custom-light-brightness.json').capabilities).toContain('sh.state-words@1');
   });
 });
 
@@ -85,7 +85,7 @@ describe('what the sim says', () => {
 
 describe('the State Words fold', () => {
   it('lists the keys a tile can draw, in the table order', () => {
-    expect(wordRowsFor('light-group-tile')).toEqual(['on', 'off', 'unavailable', 'level']);
+    expect(wordRowsFor('state-tile')).toEqual(['unavailable']);
     expect(wordRowsFor('room-overview-tile', 'lights')).toEqual(['on', 'off', 'unavailable', 'count']);
     expect(wordRowsFor('room-overview-tile', 'contacts')).toEqual(['unavailable']);
   });

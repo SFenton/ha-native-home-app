@@ -5,6 +5,11 @@ document contract, persistence, and publishing API. It does **not** own the iOS
 app or the existing `fenton_home` Core integration. Do not edit or deploy those
 projects as part of studio work.
 
+## Architectural principles
+
+- **Configuration and extensibility first (99% Studio rule):** Both Studio (`ha-native-home-app`) and the native app (`native-home`) must stay focused on generic **configuration and extensibility**, **not** hardcoded specific flows, devices, rooms, or house-specific paths. Makers must be able to compose and customize 99% of their experience in Studio from generic base primitives (tiles, controls, icons, text, generic swipe/slider tracks, state styles, visibility/action rules, reusable library templates, and generic HA data/service bindings) synced down as configuration. Broad domain/automation logic lives in Home Assistant; local UI/presentation logic lives in Studio.
+- **No backwards compatibility — aggressive removal:** There is one consumer of the app and one updater of configuration; backwards compatibility is **not** a requirement. When generalizing or replacing a device-specific or legacy primitive, schema variant, compiler path, renderer, or capability shim, **delete** the superseded code aggressively rather than keeping legacy fallbacks or dual paths alive.
+
 ## Product constraints
 
 - Configuration is data, never remotely executable JavaScript, Jinja, or Swift.

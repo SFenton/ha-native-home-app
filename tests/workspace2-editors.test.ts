@@ -76,24 +76,19 @@ describe('entity binding', () => {
     expect(again.dataSources.length).toBe(first.dataSources.length);
   });
   it('rebinds a light tile to another light with a copy of its own model, and reuses that copy the next time', () => {
-    const tile = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'light-group-tile')!;
-    const before = doc.dataSources.find(item => item.id === nodeSourceId(doc, tile.path)) as { model: string; inputs: { entityId: { value: string }; memberEntityIds?: unknown[] } };
-    expect(before.inputs.memberEntityIds?.length).toBeGreaterThan(0);
+    const tile = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.id === 'hc-lights-demo-room-1-item-0')!;
     const first = bindEntity(doc, tile.path, 'light.demo_another_lamp');
-    expect(first.dataSources.length).toBe(doc.dataSources.length + 1);
+    expect(first.dataSources.length).toBe(doc.dataSources.length);
     expect(boundEntity(first, tile.path)).toBe('light.demo_another_lamp');
-    const made = first.dataSources.find(item => item.id === nodeSourceId(first, tile.path)) as typeof before;
-    expect(made.model).toBe(before.model);
-    expect(made.inputs.memberEntityIds).toBeUndefined();
     expect(compositionErrors(first)).toEqual([]);
-    const other = [...buildDocumentIndex(first).entries.values()].filter(entry => entry.node?.type === 'light-group-tile')[1]!;
+    const other = [...buildDocumentIndex(first).entries.values()].find(entry => entry.node?.id === 'hc-lights-demo-room-1-item-1')!;
     const shared = bindEntity(first, other.path, 'light.demo_another_lamp');
     expect(shared.dataSources.length).toBe(first.dataSources.length);
-    expect(nodeSourceId(shared, other.path)).toBe(nodeSourceId(first, tile.path));
+    expect(boundEntity(shared, other.path)).toBe('light.demo_another_lamp');
   });
   it('offers the entity picker to a node that reads one entity and only the Models group to one that reads a model', () => {
     const entries = [...buildDocumentIndex(doc).entries.values()];
-    const light = sourceChoices(doc, entries.find(entry => entry.node?.type === 'light-group-tile')!.path);
+    const light = sourceChoices(doc, entries.find(entry => entry.node?.id === 'hc-lights-demo-room-1-item-0')!.path);
     expect(light.acceptsEntity).toBe(true);
     const chipPath = entries.find(entry => entry.node?.type === 'status-chip')!.path;
     const chip = sourceChoices(doc, chipPath);
@@ -113,7 +108,7 @@ describe('the entity picker offers only entities the node can read', () => {
   it('limits a power-toggle tile to switches and input booleans, and a light tile to lights, switches and input booleans', () => {
     const tile = entries.find(entry => entry.node?.type === 'action-tile')!;
     expect(acceptedDomains(doc, tile.path)).toEqual(['switch', 'input_boolean']);
-    expect(acceptedDomains(doc, entries.find(entry => entry.node?.type === 'light-group-tile')!.path)).toEqual(['light', 'switch', 'input_boolean']);
+    expect(acceptedDomains(doc, [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.id === 'hc-lights-demo-room-1-item-0')!.path)).toEqual(['light']);
   });
   it('leaves the draft valid for every entity of every accepted domain, on every node the picker serves', () => {
     expect(entries.length).toBeGreaterThan(5);

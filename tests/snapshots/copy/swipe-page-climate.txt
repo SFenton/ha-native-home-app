@@ -9,6 +9,10 @@ Tick Every
 A haptic tick, and one VoiceOver step.
 Haptic Ticks
 Level Band
+At Rest
+Band
+Track
+Zero Word
 The tile shows no band. The bubble still shows the value.
 Value Text
 Shows
@@ -28,6 +32,10 @@ Remove
 When you let go
 climate.set_temperature
 Remove
+At zero
+Nothing
+Only enabled when
+None
 Swipe is the only way to set this here. Add a button or a details sheet.
 A drag sends one call when you let go. Haptics are felt on a device only. Switch to Use to try the drag. The preview cannot show haptics, VoiceOver, or how the app settles a swipe against paging, scrolling and the back swipe.
 
@@ -37,3 +45,5 @@ position
 Advanced
 Remove Value
 Remove When you let go
+Add At zero
+Add Only enabled when

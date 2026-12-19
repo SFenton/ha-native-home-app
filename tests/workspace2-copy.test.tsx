@@ -259,8 +259,8 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
     let text = copyOf(panel.container);
     const advanced = panel.container.querySelector<HTMLElement>('.w2-advanced-row');
     if (advanced) { await act(async () => { fireEvent.click(advanced); }); text += `\n[advanced]\n${copyOf(panel.container)}`; }
-    surfaces.push({ name: 'properties-state-tile', text, issues: voiceIssues(panel.container.querySelector('.w2-advanced-body') ?? panel.container) });
-    await expect(text).toMatchFileSnapshot(`${dir}/properties-state-tile.txt`);
+    surfaces.push({ name: 'properties-state-tile-states', text, issues: voiceIssues(panel.container.querySelector('.w2-advanced-body') ?? panel.container) });
+    await expect(text).toMatchFileSnapshot(`${dir}/properties-state-tile-states.txt`);
     panel.unmount();
     const pages: [string, React.ReactNode][] = [
       ['state-styles', <StylesPanel/>], ['state-style', <StylePage id="house-lock"/>], ['state-style-built-in', <StylePage id="lock"/>],
@@ -286,7 +286,8 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
       await expect(copyOf(view.container)).toMatchFileSnapshot(`${dir}/${name}.txt`);
       view.unmount();
     }
-    const words = Project.workspace(document, { kind: 'node', key: entry('tc-w2-lamp').key, path: entry('tc-w2-lamp').path });
+    const overview = 'fid-lights-living';
+    const words = Project.workspace(document, { kind: 'node', key: entry(overview).key, path: entry(overview).path });
     const panel = render(<PropertiesPanel ws={words} onClose={() => {}} onOpenProject={() => {}} onError={() => {}}/>);
     await expect(copyOf(panel.container)).toMatchFileSnapshot(`${dir}/state-words-closed.txt`);
     await act(async () => { fireEvent.click(panel.container.querySelector<HTMLElement>('.w2-disclosure-head[aria-expanded="false"]')!.closest('[data-disclosure$="props/words"]')!.querySelector('button')!); });

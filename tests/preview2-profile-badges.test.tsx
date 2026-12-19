@@ -93,7 +93,7 @@ describe('a badge on each kind that carries one since sh.badge-nodes@1', () => {
     ['door-tile', node('k', 'door-tile', { props: { sourceId: 'room-state', kind: 'lock', states: [{ state: 'on', appearance: { icon: { ...icon, name: 'lock.fill' }, fill: { type: 'solid-rgb', red: 67, green: 160, blue: 71 }, text: 'Locked' }, active: false, error: false }],
       fallback: { icon, fill: { type: 'solid-rgb', red: 84, green: 110, blue: 122 }, text: 'Unknown' }, loadingText: 'Loading', unavailableText: 'Unavailable', hiddenText: 'Hidden', errorText: "Didn't Respond",
       sendingOpenText: 'Sending Open...', sendingCloseText: 'Sending Close...', openLabel: 'Unlock', closeLabel: 'Lock', reverseLabel: 'Reverse' }, badge })],
-    ['light-group-tile', node('k', 'light-group-tile', { props: { sourceId: 'hc-light-light-demo-entity-307' }, badge })],
+    ['state-tile', node('k', 'state-tile', { icon, binding: { entityId: 'light.demo_entity_307', styleId: 'light-power' }, props: {}, badge })],
   ];
   it.each(kinds)('draws the count on a %s', (_name, item) => { expect(badgeOf(draw([item]))?.textContent).toBe('3'); });
   it.each(kinds)('draws nothing on a %s for 0', (_name, item) => { expect(badgeOf(draw([item], { sensor: '0' }))).toBeNull(); });

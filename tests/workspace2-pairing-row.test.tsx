@@ -17,9 +17,10 @@ const lit = (value: unknown) => ({ type: 'literal', value });
 /** A page of two light tiles over their own sources, made into a Light Tile template. */
 function lightTiles(): CompositionDocument {
   const document: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
-  ['one', 'two'].forEach(name => document.dataSources.push({ id: `light-${name}`, kind: 'model', model: 'home-light@1', inputs: { entityId: lit(`light.demo_${name}`) } }));
-  document.pages[2].components = ['one', 'two'].map(name => ({ id: `tile-${name}`, title: `Light ${name}`, layout: { span: 1 }, type: 'light-group-tile', props: { sourceId: `light-${name}` } }));
-  return convertTiles(document as CompositionDocument, { name: 'Light Tile', nodeIds: ['tile-one', 'tile-two'], labels: { title: 'Name', 'props/sourceId': 'Light' } }).document;
+  ['one', 'two'].forEach(name => document.dataSources.push({ id: `light-${name}`, kind: 'ha-entity', entityId: lit(`light.demo_${name}`) }));
+  document.pages[2].components = ['one', 'two'].map(name => ({ id: `tile-${name}`, title: `Light ${name}`, layout: { span: 1 }, type: 'room-card', binding: { sourceId: `light-${name}`, projection: 'room-state@1' }, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] } }));
+  document.stateStyles = { type: 'state-styles@1', styles: [{ id: 'light-power', name: 'Light Power', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }], fallback: { class: 'resting', active: false } }] };
+  return convertTiles(document as CompositionDocument, { name: 'Light Tile', nodeIds: ['tile-one', 'tile-two'], labels: { title: 'Name', 'binding/sourceId': 'Light' } }).document;
 }
 
 describe('the Entity row of a place', () => {
@@ -57,8 +58,8 @@ describe('picking an entity in the Entity row', () => {
     fireEvent.keyDown(search, { key: 'Enter' });
     expect(apply).toHaveBeenCalledTimes(1);
     const written = apply.mock.calls[0][0] as CompositionDocument;
-    const made = written.dataSources.find(source => (source as J).inputs?.entityId?.value === 'light.demo_new') as J;
-    expect(made).toMatchObject({ kind: 'model', model: 'home-light@1' });
+    const made = written.dataSources.find(source => source.kind === 'ha-entity' && source.entityId.type === 'literal' && source.entityId.value === 'light.demo_new') as J;
+    expect(made).toMatchObject({ kind: 'ha-entity' });
     const place = (written.pages[2].components as J[]).find(node => node.id === 'tile-two') as J;
     expect(place.args.light).toBe(made.id);
     // The other place and the template are untouched.
@@ -69,7 +70,7 @@ describe('picking an entity in the Entity row', () => {
   it('names the rows "<label> Entity" and the pickers "Entity for <label>" when a template has two paired settings', () => {
     const document = lightTiles();
     const base = document.componentLibrary![0];
-    const component: ComponentEntry = { ...base, params: [...base.params!, { name: 'status', kind: 'source-id', label: 'Status' }], bindings: [...base.bindings!, { param: 'status', nodeId: base.node.id, field: 'props/sourceId' }] };
+    const component: ComponentEntry = { ...base, params: [...base.params!, { name: 'status', kind: 'source-id', label: 'Status' }], bindings: [...base.bindings!, { param: 'status', nodeId: base.node.id, field: 'binding/sourceId' }] };
     mount({ ...document, componentLibrary: [component] }, component, 'tile-one');
     expect(screen.getByRole('button', { name: 'Light Entity' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Status Entity' }));
@@ -92,7 +93,7 @@ describe('what pairs', () => {
   const entryFor = (source: J): { document: CompositionDocument; entry: ComponentEntry } => {
     const document = lightTiles();
     const base = document.componentLibrary![0];
-    return { document: { ...document, dataSources: [...document.dataSources, source as never] }, entry: { ...base, node: { ...base.node, props: { sourceId: source.id } } as never } };
+    return { document: { ...document, dataSources: [...document.dataSources, source as never] }, entry: { ...base, node: { ...base.node, binding: { sourceId: source.id, projection: 'room-state@1' } } as never } };
   };
 
   it('leaves a camera as a choice among camera sources', () => {

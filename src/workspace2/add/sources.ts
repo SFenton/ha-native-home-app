@@ -5,7 +5,6 @@ import type { ComponentEntry } from '../../shared/composition/schema';
 import { defaultOf } from '../params';
 import { acceptsClimateMenus, acceptsClimateNotice, CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
 import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
-import { lightTileSources } from '../../shared/composition/light-tile-edit';
 import { overviewTileSources } from '../../shared/composition/overview-tile-edit';
 import { overviewWordKeys, wordProblems } from '../../shared/composition/state-words';
 import type { CompositionNode } from '../../shared/composition/schema';
@@ -91,6 +90,8 @@ function pointAt(document: CompositionDocument, path: EditorPath, sourceId: stri
 export function bindEntity(document: CompositionDocument, path: EditorPath, entityId: string): CompositionDocument {
   const node = valueAt(document, path) as NodeRefs | undefined;
   if (!node) throw new Error('The selected item no longer exists');
+  if (node.type === 'state-tile' && (node.binding as { entityId?: string } | undefined)?.entityId)
+    return replaceAt(document, [...path, 'binding', 'entityId'], entityId);
   const power = node.type === 'action-tile' || node.action?.type === 'domain';
   const currentId = nodeSourceId(document, path);
   const { document: withSource, sourceId } = sourceForNode(document, document.dataSources.find(source => source.id === currentId), entityId, power);
@@ -119,7 +120,6 @@ export function sourceChoices(document: CompositionDocument, path: EditorPath): 
   const bedFace = projection === 'tile-face@1';
   const wakeFace = projection === 'wake-tile-face@1';
   if (projection === 'room-state@1') return { acceptsEntity: true, models: [] };
-  if (projection === 'light-level@1') return { acceptsEntity: false, models: lightTileSources(document) };
   if (node?.type === 'status-chip') return { acceptsEntity: false, models: overviewTileSources(document) };
   if (projection === 'status-overview@1') {
     const props = (node as Extract<CompositionNode, { type: 'state-tile' }>).props;
@@ -148,7 +148,8 @@ export function sourceChoices(document: CompositionDocument, path: EditorPath): 
 
 /** The entity a node is bound to, if its source reads one. */
 export function boundEntity(document: CompositionDocument, path: EditorPath): string | undefined {
-  const node = valueAt(document, path) as { binding?: { sourceId: string }; props?: { sourceId?: string } } | undefined;
+  const node = valueAt(document, path) as { binding?: { sourceId?: string; entityId?: string }; props?: { sourceId?: string } } | undefined;
+  if (node?.binding?.entityId) return node.binding.entityId;
   const id = node?.binding?.sourceId ?? node?.props?.sourceId;
   return sourceEntity(document.dataSources.find(source => source.id === id));
 }
@@ -173,10 +174,11 @@ export const modelDomains = (source: Source): readonly string[] | undefined => {
  * invalid, so the picker lists nothing else; to read a light, add a Toggle or Light tile from Entities instead.
  */
 export function acceptedDomains(document: CompositionDocument, path: EditorPath, byType: Readonly<Record<string, readonly string[]>> = {}): readonly string[] | undefined {
+  const node = valueAt(document, path) as { binding?: { entityId?: string; styleId?: string } } | undefined;
+  if (node?.binding?.entityId) return document.stateStyles?.styles.find(style => style.id === node.binding?.styleId)?.domain ? [document.stateStyles.styles.find(style => style.id === node.binding?.styleId)!.domain] : undefined;
   const current = document.dataSources.find(source => source.id === nodeSourceId(document, path));
   if (current) return modelDomains(current);
-  const node = valueAt(document, path) as { type?: string } | undefined;
-  return byType[String(node?.type)];
+  return byType[String((valueAt(document, path) as { type?: string } | undefined)?.type)];
 }
 
 // MARK: - Pairing a template's Source setting with an entity

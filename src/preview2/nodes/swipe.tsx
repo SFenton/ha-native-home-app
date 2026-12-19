@@ -9,8 +9,7 @@ import './swipe.css';
 
 /** What a swiped tile hands its frame: the setting, the value the tile shows now, and what a release does. */
 export interface SwipeSpec {
-  /** `light` is the light group tile (its own words and call); `state` is a state tile (the authored format and call). */
-  kind: 'light' | 'state';
+  kind: 'state';
   swipe: TileSwipe;
   /** The number the tile shows now; undefined while it has none (no swipe then). */
   current: number | undefined;
@@ -20,8 +19,6 @@ export interface SwipeSpec {
   label: string;
   /** One call with the snapped value. */
   commit(value: number): void;
-  /** The light group tile's own words for "Off" and the level (`sh.state-words@1`). */
-  words?: { off?: string; level?: string };
 }
 /** The share of the range a tile's band shows now: its dragged or live value, or none when the band is off or there is no value. */
 export const bandShare = (spec: SwipeSpec | undefined, shown: number | undefined): number | null =>
@@ -106,8 +103,8 @@ export function SwipeFrame({ spec, children }: { spec: SwipeSpec | undefined; ch
   const shown = drag?.value ?? spec?.current;
   if (!spec) return <>{children(undefined, false)}</>;
   const large = Boolean(largeText);
-  const name = spec.kind === 'light' && shown !== undefined ? bubbleText('light', shown, spec.swipe.format, spec.words) : shown === undefined ? undefined : formatSwipe(spec.swipe.format, shown);
-  const spoken = spec.kind === 'light' && spec.current !== undefined ? bubbleText('light', spec.current, undefined, spec.words) : spec.current === undefined ? undefined : formatSwipe(spec.swipe.format, spec.current);
+  const name = shown === undefined ? undefined : bubbleText('state', shown, spec.swipe.format, spec.swipe.zeroWord, spec.swipe.range.min);
+  const spoken = spec.current === undefined ? undefined : bubbleText('state', spec.current, spec.swipe.format, spec.swipe.zeroWord, spec.swipe.range.min);
   const detent = spec.swipe.detent ?? defaultDetent(spec.swipe.range);
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!active || event.target !== event.currentTarget || spec.current === undefined) return;

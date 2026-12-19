@@ -13,7 +13,7 @@ import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
  */
 export const pendingCompositionCapabilities: readonly string[] = [
   'sh.avatar@1', 'sh.badge-nodes@1', 'sh.badge-spoken@1', COLLECTION_LIST_APPEARANCE_CAPABILITY,
-  'sh.component-values@1', 'sh.dial-text-place@1', FORM_PRESENTATION_CAPABILITY,
+  'sh.dial-text-place@1', FORM_PRESENTATION_CAPABILITY,
   'sh.page-chrome-hide@1', 'sh.page-wide-open@1', 'sh.pinned-create-actions@1', 'sh.room-device-expressions@1',
   'sh.shell-profile@1', 'sh.surface-ground@1', 'sh.tabs-visibility@1', 'sh.wake-tile-face@1', WEATHER_MODE_SCOPE_CAPABILITY,
 ];

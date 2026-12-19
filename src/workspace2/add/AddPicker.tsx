@@ -6,7 +6,6 @@ import { suggestBuiltInStyle } from '../../shared/composition/state-styles';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import { acceptsClimateNotice } from '../../shared/composition/climate';
 import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
-import { lightTileSources } from '../../shared/composition/light-tile-edit';
 import { overviewTileSources } from '../../shared/composition/overview-tile-edit';
 import { cameraTileTargets } from '../../shared/composition/camera-tile-edit';
 import { cameraStreamSources } from '../../shared/composition/video-edit';
@@ -129,17 +128,16 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
       <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
     </div>;
   }
-  if (modelAsk?.asks === 'light-tile' || modelAsk?.asks === 'status') {
-    const isLight = modelAsk.asks === 'light-tile';
-    const sources = isLight ? lightTileSources(document) : overviewTileSources(document);
-    const label = isLight ? 'Light' : 'Home Status';
+  if (modelAsk?.asks === 'status') {
+    const sources = overviewTileSources(document);
+    const label = 'Home Status';
     return <div className="w2-add" data-testid="add-picker">
       <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
       <h3 className="w2-add-question">Choose a {label} Source</h3>
       {sources.length ? <div className="w2-add-choices" role="group" aria-label={`${label} sources`}>
         {sources.map(source => {
           const entityId = sourceEntity(source);
-          const name = isLight ? entities.find(row => row.entityId === entityId)?.name || entityId || source.id : sourceName(source);
+          const name = sourceName(source);
           return <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
             remember('tiles', modelAsk.key);
             onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId: source.id, name }) });

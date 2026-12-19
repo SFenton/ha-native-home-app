@@ -7,7 +7,8 @@ import { isPhone, openWorkspace, previewRoot, seed, selectTile, snap } from './w
  * Group by State row and page of a grid. Each is seen on the desktop and the phone layouts, light and dark.
  */
 type J = Record<string, any>;
-const lightTile = (id: string, title: string, props: J = {}): J => ({ id, title, type: 'light-group-tile', layout: {}, props: { sourceId: 'tc-src-lamp', ...props } });
+const lightTile = (id: string, title: string, props: J = {}): J => ({ id, title, type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: props.sourceId === 'tc-src-dark' ? 'light.demo_tc_dark' : 'light.demo_tc_lamp', styleId: 'light-power' }, props: { ...props, sourceId: undefined } });
+const overview: J = { id: 'words-light', title: 'Words Light', type: 'room-overview-tile', layout: {}, props: { sourceId: 'tc-status', states: [], fallback: { icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, fill: { type: 'standard' } }, announcement: 'none', hidesContactSubtitle: false, words: { off: 'All Dark', on: 'Glowing' } } };
 const fixture = JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: J };
 const lit = (value: unknown): J => ({ type: 'literal', value });
 const lightSource = (id: string, entityId: string): J => ({ id, kind: 'model', model: 'home-light@1', inputs: { entityId: lit(entityId) } });
@@ -21,12 +22,13 @@ const cover: J = {
     action: { type: 'call-service', domain: 'cover', service: 'set_cover_position', target: { entity_id: lit('cover.demo_tc_blinds') }, data: { type: 'object', fields: { position: control } } } } },
 };
 const components = [
-  grid('words-grid', 'Words grid', [lightTile('words-light', 'Words Light', { words: { off: 'All Dark', level: 'Glowing {value}%' } })]),
+  grid('words-grid', 'Words grid', [overview]),
   grid('swipe-grid', 'Swipe grid', [cover]),
   grid('groups-grid', 'Groups grid', [lightTile('g-lamp', 'Group Lamp'), lightTile('g-other', 'Group Other', { sourceId: 'tc-src-dark' })], { groups: { by: 'state', items: [{ id: 'group-on', title: 'Lights On', states: ['active'] }, { id: 'group-off', title: 'Lights Off', states: ['idle', 'unavailable'] }] } }),
 ];
 const document = { ...fixture.document, pages: fixture.document.pages.map((page: J, at: number) => at === 0 ? { ...page, components } : page),
-  dataSources: [...fixture.document.dataSources, lightSource('tc-src-lamp', 'light.demo_tc_lamp'), lightSource('tc-src-dark', 'light.demo_tc_dark'), { id: 'tc-e-blinds', kind: 'ha-entity', entityId: lit('cover.demo_tc_blinds') }] };
+  dataSources: [...fixture.document.dataSources, lightSource('tc-src-lamp', 'light.demo_tc_lamp'), lightSource('tc-src-dark', 'light.demo_tc_dark'), { id: 'tc-e-blinds', kind: 'ha-entity', entityId: lit('cover.demo_tc_blinds') },
+    { id: 'tc-status', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'room', entityIds: [lit('light.demo_tc_lamp')], awayEntityIds: [] }, labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' } }] };
 const house = { mode: 'live', houseConfig: { schema: 2, hash: 'a'.repeat(64), config: {} }, states: [
   { entityId: 'light.demo_tc_lamp', state: 'on', name: 'Lamp', brightness: 128, supportedColorModes: ['brightness'] },
   { entityId: 'light.demo_tc_dark', state: 'off', name: 'Dark lamp', supportedColorModes: ['brightness'] },
@@ -56,21 +58,21 @@ for (const scheme of schemes) {
     await expect(fold.getByRole('button', { name: /State Words/ })).toContainText('2 Changed');
     await snap(page, `${prefix(page)}-state-words-closed-${scheme}`);
     await fold.getByRole('button', { name: /State Words/ }).click();
-    for (const label of ['When On', 'When Off', 'When Unavailable', 'Level Text']) await expect(fold.getByText(label, { exact: true })).toBeVisible();
-    await expect(fold.getByText('Count Text', { exact: true })).toHaveCount(0);
+    for (const label of ['When On', 'When Off', 'When Unavailable', 'Count Text']) await expect(fold.getByText(label, { exact: true })).toBeVisible();
+    await expect(fold.getByText('Level Text', { exact: true })).toHaveCount(0);
     await expect(fold.getByLabel('When Off')).toHaveValue('All Dark');
-    await expect(fold.getByLabel('When On')).toHaveAttribute('placeholder', 'On');
+    await expect(fold.getByLabel('When On')).toHaveValue('Glowing');
     await snap(page, `${prefix(page)}-state-words-open-${scheme}`);
     // The tile draws the word; clearing the field removes the key and the app's word returns.
-    await expect(previewRoot(page).getByText('Glowing 50%', { exact: true })).toBeVisible();
-    await fold.getByLabel('Level Text').fill('');
-    await fold.getByLabel('Level Text').blur();
+    await expect(previewRoot(page).getByText('Glowing', { exact: true })).toBeVisible();
+    await fold.getByLabel('When On').fill('');
+    await fold.getByLabel('When On').blur();
     await expect(fold.getByRole('button', { name: /State Words/ })).toContainText('1 Changed');
-    await expect(previewRoot(page).getByText('50%', { exact: true }).first()).toBeVisible();
+    await expect(previewRoot(page).getByText('On', { exact: true }).first()).toBeVisible();
     // A word without its token says so under the row.
-    await fold.getByLabel('Level Text').fill('Bright');
-    await fold.getByLabel('Level Text').blur();
-    await expect(fold.getByText('Level Text has no {value}.')).toBeVisible();
+    await fold.getByLabel('Count Text').fill('Bright');
+    await fold.getByLabel('Count Text').blur();
+    await expect(fold.getByText('Count Text has no {count}, so every room would read the same.')).toBeVisible();
   });
 
   test(`Swipe to Adjust: the row says what it adjusts and its page shows the range, the ticks and the call (${scheme})`, async ({ page, request }) => {

@@ -92,8 +92,8 @@ describe('expansion with values', () => {
 });
 
 describe('the capability', () => {
-  it('is pending, so the shipped app refuses it until a native lane ships it', () => {
-    expect(pendingCompositionCapabilities).toContain(COMPONENT_VALUES_CAPABILITY);
+  it('is shipped and not pending', () => {
+    expect(pendingCompositionCapabilities).not.toContain(COMPONENT_VALUES_CAPABILITY);
   });
 
   it('is required when a parameter has the kind value, or a use holds a values key, and not otherwise', () => {

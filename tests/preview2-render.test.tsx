@@ -61,7 +61,7 @@ function Shell({ document, mode = 'edit', start, house, onCall }: { document: Co
 }
 
 const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-row', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
-  'navigation-tile', 'action-tile', 'status-chip', 'room-overview-tile', 'light-group-tile', 'room-card', 'room-chip', 'camera-tile', 'bound-control', 'local-control'] as const;
+  'navigation-tile', 'action-tile', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'camera-tile', 'bound-control', 'local-control'] as const;
 
 /** The device controls, drawn from `fixtures/device-controls.json` (see `preview2-devices.test.tsx`). */
 const deviceTypes = ['settings-control', 'vacuum-control', 'custom-light-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;

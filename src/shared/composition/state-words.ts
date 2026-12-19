@@ -2,7 +2,7 @@ import { z } from 'zod/v4';
 import { text } from './slots';
 
 /**
- * `sh.state-words@1`: the words a tile says for its states. An optional `props.words` object on `light-group-tile`, `custom-light-control` (kind `brightness`)
+ * `sh.state-words@1`: the words a tile says for its states. An optional `props.words` object on `custom-light-control` (kind `brightness`)
  * and `room-overview-tile`. An absent key draws the app's word (production's), so a document without `words` is byte-identical and draws production's text
  * (`build/design/sim-fidelity-contract.md`, section 2).
  */
@@ -27,7 +27,6 @@ export const stateWordKeys: readonly StateWordKey[] = ['on', 'off', 'unavailable
 
 /** What a tile can draw: the keys it takes. A key it cannot draw is refused, so no document holds a dead word. */
 export const wordKeysFor = {
-  'light-group-tile': ['on', 'off', 'unavailable', 'level'],
   'custom-light-control': ['off', 'unavailable', 'level'],
   /** A `room-overview-tile` by its source's projection: lights say `on` for one light and `count` for more; occupancy its two words; the rest only the unavailable one. */
   lights: ['on', 'off', 'unavailable', 'count'],

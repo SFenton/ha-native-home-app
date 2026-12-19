@@ -210,21 +210,10 @@ describe('importing house-config layout into the draft', () => {
     const section = modal.components[0];
     const group = section.children[0];
     const memberGrid = section.children[1];
-    expect(memberGrid.children.map((child: any) => child.title)).toEqual(['Back Right', 'Front Left']);
-    const groupSource = result.document.dataSources.find(source => source.id === group.props.sourceId) as any;
-    expect(groupSource).toMatchObject({
-      kind: 'model', model: 'home-light@1',
-      inputs: {
-        entityId: { type: 'literal', value: 'light.demo_den' },
-        memberEntityIds: [
-          { type: 'literal', value: 'light.demo_den_back_right' },
-          { type: 'literal', value: 'light.demo_den_front_left' },
-        ],
-      },
-    });
-    expect(memberGrid.children.map((child: any) => (
-      result.document.dataSources.find(source => source.id === child.props.sourceId) as any
-    ).inputs.entityId.value)).toEqual(['light.demo_den_back_right', 'light.demo_den_front_left']);
+    expect(memberGrid.children.map((child: any) => child.args.title)).toEqual(['Back Right', 'Front Left']);
+    expect(group).toMatchObject({ type: 'component-ref', componentId: 'tpl-light-tile', args: { entity: 'light.demo_den' } });
+    expect(memberGrid.children.map((child: any) => child.args.entity)).toEqual(['light.demo_den_back_right', 'light.demo_den_front_left']);
+    expect(memberGrid.props.maxColumns).toBe(2);
     expect(result.dropped.map(note => note.path)).not.toContain('rooms.pages[0].overviewCards[0].sheet');
     expect(() => compileCompositionDocument(result.document)).not.toThrow();
   });
@@ -241,7 +230,7 @@ describe('importing house-config layout into the draft', () => {
       title: 'Den Light',
       components: [{
         props: { header: 'Light' },
-        children: [{ type: 'tile-grid', children: [{ title: 'Reading Light', type: 'light-group-tile' }] }],
+        children: [{ type: 'tile-grid', children: [{ args: { title: 'Reading Light' }, type: 'component-ref' }] }],
       }],
     });
   });
@@ -275,6 +264,8 @@ describe('importing house-config layout into the draft', () => {
     const authored = draft();
     authored.modals.push(structuredClone(generated.modals.find(modal => modal.id === 'lights-den')!));
     authored.modals[0].title = 'Authored Lights';
+    authored.componentLibrary = structuredClone(generated.componentLibrary);
+    authored.stateStyles = structuredClone(generated.stateStyles);
     generated.dataSources.filter(source => source.kind === 'model' && (source as any).model === 'home-light@1')
       .forEach(source => authored.dataSources.push(structuredClone(source)));
     expect(() => compileCompositionDocument(authored)).not.toThrow();
@@ -289,6 +280,50 @@ describe('importing house-config layout into the draft', () => {
       path: 'rooms.pages[0].overviewCards[0].sheet',
       reason: expect.stringMatching(/already used/),
     });
+  });
+
+  it('preserves colliding maker templates/styles and allocates non-colliding canonical IDs for imported light sheets', () => {
+    const authored = draft() as any;
+    authored.stateStyles = {
+      type: 'state-styles@1',
+      styles: [{
+        id: 'light-power',
+        name: 'Maker Custom Light Style',
+        domain: 'light',
+        actionId: 'power',
+        rules: [{ states: ['on'], class: 'resting', active: true, text: 'Lit' }],
+        fallback: { class: 'resting', active: false, text: 'Dark' },
+      }],
+    };
+    authored.componentLibrary = [{
+      id: 'tpl-light-tile',
+      name: 'Maker Custom Tile',
+      params: [{ name: 'label', kind: 'text' }],
+      sources: [],
+      bindings: [{ param: 'label', nodeId: 'custom-root', field: 'title' }],
+      node: {
+        id: 'custom-root',
+        title: 'Custom',
+        type: 'state-tile',
+        layout: { span: 1 },
+        icon: { type: 'sf-symbol', name: 'star', rendering: 'canonical', unavailable: 'fallback' },
+        binding: { entityId: 'light.demo_custom', styleId: 'light-power' },
+        props: {},
+      },
+    }];
+    expect(() => compileCompositionDocument(authored)).not.toThrow();
+    const result = importHouseLayout(authored, lightHouse());
+    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+    // Maker's custom tpl-light-tile and light-power style are preserved verbatim.
+    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power')?.name).toBe('Maker Custom Light Style');
+    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile')?.name).toBe('Maker Custom Tile');
+    // Canonical light style & template were installed under fresh non-colliding IDs and referenced by the imported light sheet.
+    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power-2')?.name).toBe('Light Power');
+    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile-2')?.name).toBe('Light Tile');
+    const sheet = result.document.modals.find(modal => modal.id === 'lights-den') as any;
+    const refs = JSON.stringify(sheet);
+    expect(refs).toContain('"componentId":"tpl-light-tile-2"');
+    expect(refs).not.toContain('"componentId":"tpl-light-tile"');
   });
 
   it.each(['existing page', 'existing level', 'new room page', 'configured bed'])('keeps the light card unlinked when its sheet names a %s', kind => {

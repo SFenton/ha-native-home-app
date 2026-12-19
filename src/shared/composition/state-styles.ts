@@ -113,7 +113,7 @@ export const stateOverrideSchema = object({
 const stateTileBindingShape = object({
   entityId: entityIdSchema.optional(), styleId: identifierSchema.optional(), builtIn: z.enum(builtInStyleIds).optional(),
   overrides: z.array(stateOverrideSchema).max(32).optional(),
-  sourceId: identifierSchema.optional(), projection: z.enum(['tile-face@1', 'wake-tile-face@1', 'room-state@1', 'light-level@1', 'status-overview@1', 'camera-preview@1']).optional(),
+  sourceId: identifierSchema.optional(), projection: z.enum(['tile-face@1', 'wake-tile-face@1', 'room-state@1', 'status-overview@1', 'camera-preview@1']).optional(),
 }).superRefine((binding, context) => {
   const projected = binding.sourceId !== undefined || binding.projection !== undefined;
   const issue = (key: string, code: 'missing_required' | 'unknown_field') => context.addIssue({

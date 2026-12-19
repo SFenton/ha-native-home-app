@@ -9,7 +9,7 @@ import { omitFoldSide } from './fold-sides';
 
 /** The capability a document needs when it holds a `componentLibrary` key or a `component-ref` node. */
 export const COMPONENT_REF_CAPABILITY = 'sh.component-ref@1';
-/** The capability a document needs when a parameter has the kind `value` or a `component-ref` holds a `values` key (a pending id: the app does not list it yet). */
+/** The capability a document needs when a parameter has the kind `value` or a `component-ref` holds a `values` key. */
 export const COMPONENT_VALUES_CAPABILITY = 'sh.component-values@1';
 
 /** The most entries a library holds, and the most parameters, bindings and private sources one component declares. */

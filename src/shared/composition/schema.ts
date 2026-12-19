@@ -463,6 +463,8 @@ const stateTile = object({
   /** The tile's own parts (`sh.tile-parts@1`), each optional and required only when present: a line under the title, a progress fill and up to two buttons. */
   props: object({
     subtitle: textValue(2000, true).optional(),
+    glyphPlacement: z.enum(['disc', 'leading']).optional(),
+    density: z.enum(['regular', 'compact']).optional(),
     /** A number from 0 to 1 (clamped); the fill from the leading edge. Anything that is not a number draws no progress. */
     progress: operandSchema.optional(),
     discs: z.array(tileDisc).max(2).optional(),
@@ -498,18 +500,23 @@ const stateTile = object({
     code: 'custom', path, message: code, params: { shCode: code },
   });
   const wake = tile.binding.projection === 'wake-tile-face@1', room = tile.binding.projection === 'room-state@1';
-  const light = tile.binding.projection === 'light-level@1', overview = tile.binding.projection === 'status-overview@1';
+  const overview = tile.binding.projection === 'status-overview@1';
   const camera = tile.binding.projection === CAMERA_PREVIEW_PROJECTION;
-  if ((light || overview || camera) && tile.icon !== undefined) issue(['icon'], 'unknown_field');
-  if (!light && !overview && !camera && tile.icon === undefined) issue(['icon'], 'missing_required');
+  const projected = tile.binding.projection !== undefined;
+  for (const key of ['glyphPlacement', 'density'] as const) if (projected && tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
+  if (projected && tile.props.swipe && (tile.props.swipe.rest !== undefined || tile.props.swipe.zeroWord !== undefined || tile.props.swipe.zeroAction !== undefined || tile.props.swipe.enabledWhen !== undefined)) {
+    for (const key of ['rest', 'zeroWord', 'zeroAction', 'enabledWhen'] as const) if (tile.props.swipe[key] !== undefined) issue(['props', 'swipe', key], 'unknown_field');
+  }
+  if ((overview || camera) && tile.icon !== undefined) issue(['icon'], 'unknown_field');
+  if (!overview && !camera && tile.icon === undefined) issue(['icon'], 'missing_required');
   if (camera) {
     if (tile.props.openHint === undefined) issue(['props', 'openHint'], 'missing_required');
     if (tile.action === undefined) issue(['action'], 'missing_required');
     else if (tile.action.type !== 'present') issue(['action', 'type'], 'unknown_variant');
     else if (tile.action.ifPresented !== 'reject') issue(['action', 'ifPresented'], 'unknown_variant');
   } else if (tile.props.openHint !== undefined) issue(['props', 'openHint'], 'unknown_field');
-  if (!light && !overview && tile.props.words !== undefined) issue(['props', 'words'], 'unknown_field');
-  if ((room || light || overview) && tile.action !== undefined) issue(['action'], 'unknown_field');
+  if (!overview && tile.props.words !== undefined) issue(['props', 'words'], 'unknown_field');
+  if ((room || overview) && tile.action !== undefined) issue(['action'], 'unknown_field');
   if (room) {
     if (tile.props.roomFace === undefined) issue(['props', 'roomFace'], 'missing_required');
   } else if (tile.props.roomFace !== undefined) issue(['props', 'roomFace'], 'unknown_field');
@@ -518,13 +525,13 @@ const stateTile = object({
   } else if (tile.props.overviewFace !== undefined) issue(['props', 'overviewFace'], 'unknown_field');
   if (!wake) {
     if (tile.props.providerFeedback !== undefined) issue(['props', 'providerFeedback'], 'unknown_field');
-    if (!room && !light && !overview && !camera) return;
+    if (!room && !overview && !camera) return;
   } else {
     if (tile.props.providerFeedback === undefined) issue(['props', 'providerFeedback'], 'missing_required');
     if (tile.action === undefined) issue(['action'], 'missing_required');
   }
   for (const key of ['subtitle', 'progress', 'discs', 'swipe'] as const) {
-    if (tile.props[key] !== undefined && !(light && key === 'swipe')) issue(['props', key], 'unknown_field');
+    if (tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
   }
   if ((wake || camera) && tile.badge !== undefined) issue(['badge'], 'unknown_field');
   for (const key of ['glyphTint', 'discGlyphTint', 'cellFit', 'enabledWhen',
@@ -910,11 +917,6 @@ const roomOverviewTile = object({
   ...node, type: z.literal('room-overview-tile'),
   props: object({ sourceId: id, ...overviewFaceProps, /** The words for its states (`sh.state-words@1`). */ words: stateWordsSchema.optional() }), action: ruledHomeNavigation.optional(), ...badgeField,
 });
-const lightGroupTile = object({ ...node, type: z.literal('light-group-tile'), props: object({ sourceId: id,
-  /** Swipe to adjust brightness (`sh.tile-swipe@1`): off unless present. The light source owns the call. */
-  swipe: swipeSchema.optional(),
-  /** The words for its states (`sh.state-words@1`): on, off, unavailable and the level. */
-  words: stateWordsSchema.optional() }), ...badgeField });
 const weatherMode = z.enum(['condition', 'precipitation', 'wind']);
 const weatherPanel = object({
   ...node, type: z.literal('weather-panel'),
@@ -1372,7 +1374,7 @@ export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' 
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
 export type CompositionNode = ComponentRefNode | VideoNode | z.infer<typeof settingsControl> | z.infer<typeof customLightControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof lightGroupTile> | z.infer<typeof weatherPanel> | z.infer<typeof alarmPanel> | z.infer<typeof doorTile> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof alarmPanel> | z.infer<typeof doorTile> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   binding?: z.infer<typeof navigationGridBinding>; props: z.infer<typeof gridProps>; children: CompositionNode[];
 } | {
@@ -1405,7 +1407,7 @@ export type CompositionNode = ComponentRefNode | VideoNode | z.infer<typeof sett
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   customLightControl, sprinklerControl, videoNode,
-  textNode, navigationTile, actionTile, stateTile, statusChip, roomOverviewTile, lightGroupTile, weatherPanel, alarmPanel, doorTile, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema, cameraTile, cameraVideo, cameraControls, cameraViewer,
+  textNode, navigationTile, actionTile, stateTile, statusChip, roomOverviewTile, weatherPanel, alarmPanel, doorTile, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema, cameraTile, cameraVideo, cameraControls, cameraViewer,
   object({ ...node, type: z.literal('tile-grid'), binding: navigationGridBinding.optional(), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
   pinnedActions.extend({ children: z.array(compositionNodeSchema).max(1).optional() }),
