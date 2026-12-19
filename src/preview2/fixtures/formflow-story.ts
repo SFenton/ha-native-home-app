@@ -17,7 +17,7 @@ export const formflowStorySamples: Record<string, { name: string; json: Json }[]
     { name: 'Not found', json: { found: false } },
   ],
   prepare: [
-    { name: 'Found', json: { success: true, id: '42', product_fingerprint: 'garden-tomatoes', prepared_food: false } },
+    { name: 'Found', json: { success: true, id: 42, product_fingerprint: 'garden-tomatoes', prepared_food: false } },
     { name: 'Barcode used', json: { success: false, message: 'This barcode is already used.' } },
   ],
   suggest: [
