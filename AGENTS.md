@@ -5,19 +5,6 @@ document contract, persistence, and publishing API. It does **not** own the iOS
 app or the existing `fenton_home` Core integration. Do not edit or deploy those
 projects as part of studio work.
 
-## Orchestration
-
-Follow the eight-role structure in [.agents/README.md](.agents/README.md).
-Only the orchestrator dispatches implementation. Use GitHub Copilot and OpenAI
-models exclusively; exact model/effort selections are recorded in
-[models.json](.agents/workflow/models.json). Configure effort through the runtime,
-not by assuming agent Markdown changes the model's reasoning setting.
-
-Give each worker an objective, owned and excluded paths, contract dependencies,
-acceptance criteria, and a stop condition. Parallel writers must have disjoint
-ownership. No nested delegation. Missing requested models must be reported, not
-silently replaced. Review is a new, read-only task, independent from its author.
-
 ## Product constraints
 
 - Configuration is data, never remotely executable JavaScript, Jinja, or Swift.
