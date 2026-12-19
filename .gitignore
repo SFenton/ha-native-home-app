@@ -13,6 +13,6 @@ dist-groups/
 # Per-checkout Vite dependency cache (see vite.config.ts)
 /.vite-cache/
 
-# House-specific values for maintenance scripts (see scripts/local-house.ts)
+# Never commit house-specific values
 .local/
 blob-report/
