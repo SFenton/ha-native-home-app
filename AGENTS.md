@@ -35,3 +35,10 @@ servers and containers. Leave a development server running only when requested.
 
 Do not claim installation on HA, physical-device behavior, or native delivery
 without corresponding evidence. Existing source research is not runtime proof.
+
+## Skills
+
+Repository agent skills live in `.agents/skills/`:
+
+- [tandem-delegate](.agents/skills/tandem-delegate/SKILL.md): operator-requested four-phase design, cross-review, implementation, and validation pass gated by `scripts/tandem-signoff.mjs`.
+- [pr](.agents/skills/pr/SKILL.md): end-to-end pull request shepherding from setup and preflight through CI, review, conflict resolution, and complete merge to `main`, supported by `scripts/pr-shepherd.mjs`.
