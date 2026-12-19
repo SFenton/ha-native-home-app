@@ -82,12 +82,12 @@ for (const view of viewports) for (const scheme of schemes) {
     await shot(page, 'item6-room-page', scheme, view);
     if (!checks) return;
     const dim = tile(page, 'fid-room-dim');
-    await expect(dim.locator('.sh-dv-lighttile-band')).toHaveCount(1);
-    await expect(dim.locator('.sh-row-copy span')).toHaveText('50%');
-    await expect(dim.locator('.sh-dv-disc')).toHaveCount(1);
+    await expect(dim.locator('.sh-swipe-band')).toHaveCount(1);
+    await expect(dim.locator('.sh-tile-line')).toHaveText('50%');
+    await expect(dim.locator('.sh-tile-disc')).toHaveCount(1);
     await expect(tile(page, 'fid-room-plain').locator('.sh-tile-line')).toHaveText('On');
     await expect(tile(page, 'fid-room-plain').locator('.sh-tile-disc')).toHaveCount(1);
-    await expect(tile(page, 'fid-room-off').locator('.sh-row-copy span')).toHaveText('Off');
+    await expect(tile(page, 'fid-room-off').locator('.sh-tile-line')).toHaveText('Off');
     await expect(tile(page, 'fid-room-dead').locator('.sh-tile-line')).toHaveText('Unavailable');
     await expect(tile(page, 'fid-vent-open').locator('.sh-tile-line')).toHaveText('Open · 60%');
     await expect(tile(page, 'fid-vent-closed').locator('.sh-tile-line')).toHaveText('Closed');

@@ -1,7 +1,7 @@
 import type { Json } from '../../shared/types';
 import { replaceAt, selectedVariant, valueAt, type EditorPath } from '../../composition-editor';
 import { acceptedDomains, bindEntity, bindSource, nodeSourceId, sourceChoices, sourceEntity } from '../add/sources';
-import { IconField } from '../pickers/PickerField';
+import { EntityField, IconField } from '../pickers/PickerField';
 import SourceField from '../pickers/SourceField';
 import { schemaAt, useEntityNames, useRows, type RowOverride } from '../rows';
 import { boundControlKinds, withBoundControlFace, withBoundControlKind } from './boundControl';
@@ -144,6 +144,8 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
         }}/>,
     } : {}),
     'binding.sourceId': entity, 'props.sourceId': entity,
+    'binding.entityId': ({ label, path: at, value }) => <EntityField label={label} path={at.join('/')} entityId={typeof value === 'string' ? value : undefined}
+      domains={domainsFor[String(node?.type)]} restrict={acceptedDomains(document, path, domainsFor)} onPick={row => onChange(bindEntity(document, path, row.entityId))}/>,
     ...(overview ? {
       'props.overviewFace.powerSourceId': ({ label, path: at }: { label: string; path: EditorPath }) => {
         const status = document.dataSources.find(source => source.id === node?.binding?.sourceId);

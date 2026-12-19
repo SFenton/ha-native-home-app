@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChevronRight, Power } from 'lucide-react';
 import { isEnabled, ruleHolds, tileFaces, tileProgress } from '../../shared/composition/evaluator';
 import { useElementWidth } from '../useElementWidth';
-import { discTileWidths } from './tile-minimum';
+import { discTileWidths, stateTileWidths } from './tile-minimum';
 import { tileFit } from './vacuum';
 import { shownEntity } from '../projections';
 import { useRender } from '../render-context';
@@ -81,13 +81,15 @@ export function StateTileNode({ node }: { node: NodeOf<'state-tile'> }) {
     return <RoomOverviewTileNode node={{ ...node, type: 'room-overview-tile', action, props: { ...face, sourceId, words: node.props.words } }}/>;
   }
   const icon = node.icon;
-  if (!icon) return <p role="status">{node.title}: missing icon.</p>;
   if (projection === 'room-state@1' && sourceId && node.props.roomFace) {
+    if (!icon) return <p role="status">{node.title}: missing icon.</p>;
     return <RoomCardNode node={{ ...node, icon, type: 'room-card', binding: { sourceId, projection }, props: node.props.roomFace }}/>;
   }
-  return isStateTileFaceBinding(node.binding)
-    ? <NativeStateTileNode node={{ ...node, icon }}/>
-    : <StyledStateTileNode node={{ ...node, icon, binding: node.binding as StateTileStyleBinding }}/>;
+  if (isStateTileFaceBinding(node.binding)) {
+    if (!icon) return <p role="status">{node.title}: missing icon.</p>;
+    return <NativeStateTileNode node={{ ...node, icon }}/>;
+  }
+  return <StyledStateTileNode node={{ ...node, binding: node.binding as StateTileStyleBinding }}/>;
 }
 
 /**
@@ -120,7 +122,7 @@ function NativeStateTileNode({ node }: { node: IconStateTile }) {
   </div>;
 }
 
-function StyledStateTileNode({ node }: { node: IconStateTile & { binding: StateTileStyleBinding } }) {
+function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding: StateTileStyleBinding } }) {
   const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run } = useRender();
   const binding = node.binding;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
@@ -137,7 +139,7 @@ function StyledStateTileNode({ node }: { node: IconStateTile & { binding: StateT
   const state = forced ? forced.state : entity?.state;
   const request = forced ? { inFlight: forced.phase === 'sending', failed: forced.phase === 'failed' } : { inFlight: sending };
   // The tile's own look conditions (`sh.tile-look@1`) override the style's class for their face.
-  const look = style ? previewTile(style, state, binding.overrides ?? [], request, node.icon.name, tileFaces(node, env)) : undefined;
+  const look = style ? previewTile(style, state, binding.overrides ?? [], request, node.icon?.name ?? '', tileFaces(node, env)) : undefined;
   const action = !style || !look || look.stateClass === 'unknown' || request.inFlight || request.failed ? undefined : ruleFor(style, state ?? 'unavailable').action;
   const play = () => {
     const start = () => {
@@ -175,7 +177,7 @@ function StyledStateTileNode({ node }: { node: IconStateTile & { binding: StateT
     const { active, filled, glyphTint, liveFill } = liveLook(shown, dragging);
     const faceStyle = { ...(look?.fill ? { '--fill': rgb(look.fill) } : {}), ...(glyphTint ? { '--glyph': glyphTint } : {}) } as CSSProperties;
     const line = liveFill && shown !== undefined && swipe ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || entity?.state || 'Unavailable';
-    return <Face icon={look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon} title={node.title} line={line} lit={active ?? (look?.colour.active || Boolean(look?.fill))}
+    return <Face icon={!node.icon ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active ?? (look?.colour.active || Boolean(look?.fill))}
     style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!node.action && look && action && action.tappable !== false && look.acceptsTaps ? play : undefined}
     badge={badge} enabled={enabled} density={node.props.density} unavailable={look?.stateClass === 'unknown' || !entity || entity.state === 'unavailable'} className={`${look ? `sh-state-tile sh-class-${look.colour.class} sh-effect-${look.indicator}${filled ? ' sh-filled' : ''}${look.fill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.density === 'compact' ? ' sh-tile-compact' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}`.trim()}>
     {look?.showsArc ? <span className="sh-state-arc" data-testid="state-arc" aria-hidden="true"/> : null}
@@ -192,7 +194,7 @@ function StyledStateTileNode({ node }: { node: IconStateTile & { binding: StateT
   if (!discs.length && !leading && !node.action && !node.props.progress && !spec) return face;
   // The tile has parts: its buttons trail the text, then drop below it when the room is under the floor (`UKGlassTileView.fit(forWidth:)`).
   const count = discs.length + (leading ? 1 : 0);
-  const fit = count ? tileFit(width, discTileWidths(node.title, count)) : 'natural';
+  const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon, Boolean(node.action))) : 'natural';
   const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
   return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={hasFill ? 'filled' : undefined} data-cell-fit={natural ? 'natural' : undefined}
     style={{ '--reserve': `${fit === 'below' ? 14 : reserve}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>

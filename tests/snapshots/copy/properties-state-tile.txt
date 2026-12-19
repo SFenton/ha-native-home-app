@@ -6,6 +6,7 @@ None
 Icon
 Light bulb
 Entity
+light.demo_entity_307
 Active when
 From the style
 Filled when
@@ -96,6 +97,7 @@ None
 Icon
 Light bulb
 Entity
+light.demo_entity_307
 Active when
 From the style
 Filled when

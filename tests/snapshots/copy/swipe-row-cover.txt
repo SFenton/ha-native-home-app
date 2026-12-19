@@ -6,6 +6,7 @@ None
 Icon
 blinds.horizontal.open
 Entity
+cover.demo_tc_blinds
 Active when
 From the style
 Filled when

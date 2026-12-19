@@ -6,6 +6,7 @@ Remove
 Icon
 Light bulb
 Entity
+light.demo_tc_plain
 Active when
 From the style
 Filled when

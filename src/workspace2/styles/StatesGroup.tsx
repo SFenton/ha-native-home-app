@@ -102,7 +102,8 @@ export function StatesGroup({ path }: { path: EditorPath }) {
     const builtIn = binding.builtIn ?? chosen?.base;
     edit({ ...rest, styleId: value.slice(6), ...(builtIn ? { builtIn } : {}) });
   };
-  const styleRow = <div className="w2-row" data-field-path={`${path.join('/')}/binding/style`}><div className="field"><span>Style</span>
+  const styleFieldPath = binding.styleId ? `${path.join('/')}/binding/styleId` : binding.builtIn ? `${path.join('/')}/binding/builtIn` : `${path.join('/')}/binding/style`;
+  const styleRow = <div className="w2-row" data-field-path={styleFieldPath}><div className="field"><span>Style</span>
     <ChoiceSelect label="Style" value={styleValue} shown={style?.name} onChange={pickStyle} groups={[
       ...(builtInsFor(domain).length ? [{ heading: 'Built-In', choices: builtInsFor(domain).map(item => ({ value: `built:${item.id}`, label: item.name })) }] : []),
       ...(saved.length ? [{ heading: 'Saved', choices: saved.map(item => ({ value: `saved:${item.id}`, label: item.name })) }] : []),

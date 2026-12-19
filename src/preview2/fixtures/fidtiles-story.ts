@@ -1,5 +1,6 @@
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { NativeState } from '../../shared/native-state';
+import { installLightTemplates } from '../../shared/composition/light-templates';
 import { houseFrom, type House } from '../projections';
 import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
@@ -49,10 +50,27 @@ const roomCard = (id: string, title: string, sourceId: string, kind: string, ico
   props: { kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], ...props },
 });
 /** The light tiles leave `layout.span` unset, so the grid gives each the tracks its content needs. */
-const lightTile = (id: string, title: string, sourceId: string) => ({ id, title, type: 'state-tile', layout: {}, icon: symbol('lightbulb'), binding: { entityId: `light.demo_fid_${sourceId.replace('fid-light-', '') === 'dim' ? 'dimmer' : sourceId.replace('fid-light-', '') === 'off' ? 'office' : sourceId.replace('fid-light-', '')}`, styleId: 'light-power' }, props: {} });
-const projectedLightTile = (id: string, title: string, sourceId: string) => ({
-  id, title, type: 'state-tile', layout: {}, icon: symbol('lightbulb'), binding: { entityId: `light.demo_fid_${sourceId.replace('fid-light-', '')}`, styleId: 'light-power' }, props: {},
+const fidLightEntity = (sourceId: string) => {
+  const key = sourceId.replace('fid-light-', '');
+  return `light.demo_fid_${key === 'dim' ? 'dimmer' : key === 'off' ? 'office' : key}`;
+};
+const lightTile = (id: string, title: string, sourceId: string) => ({
+  id, type: 'component-ref', componentId: 'tpl-light-tile', layout: {},
+  args: { entity: fidLightEntity(sourceId), title, icon: 'lightbulb' },
 });
+const compactPairTile = (id: string, title: string, sourceId: string) => {
+  const entityId = fidLightEntity(sourceId);
+  return {
+    id, title, type: 'state-tile', layout: {},
+    binding: { entityId, styleId: 'light-pair' },
+    props: {
+      discs: [{
+        id: 'power', icon: symbol('power'), label: 'Turn Off', namesTile: true,
+        action: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: literal(entityId) } },
+      }],
+    },
+  };
+};
 const brightness = (id: string, title: string, entityId: string, withAction: boolean) => ({
   id, title, type: 'custom-light-control', layout: {},
   props: { sourceId: 'fid-custom-lights', kind: 'brightness', entityId, ...(withAction ? { action: { type: 'present', modalId: 'modal-demo', arguments: {}, ifPresented: 'reject' } } : {}) },
@@ -132,8 +150,8 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
     ]),
     basePage('page-fid-pair', 'Light Pair', [
       grid('fid-pair-grid', 'Light Pair', [
-        lightTile('fid-pair-legacy', 'Lamp', 'fid-light-dim'),
-        projectedLightTile('fid-pair-projected', 'Desk', 'fid-light-plain'),
+        compactPairTile('fid-pair-legacy', 'Lamp', 'fid-light-dim'),
+        compactPairTile('fid-pair-projected', 'Desk', 'fid-light-plain'),
       ], 'tile@1', 2),
     ]),
     basePage('page-fid-custom-lights', 'Custom Lights', [grid('fid-custom-grid', 'Custom Lights', [
@@ -150,7 +168,18 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
     projection: 'lights', entityIds, ...(range ? { rangeEntityId: literal(range) } : {}),
     ...(members ? { members: members.map(entityId => ({ entityId: literal(entityId), title: entityId.split('.')[1].replace(/^demo_fid_/, ''), contactCount: 1, contactKind: 'window' })) } : {}),
   });
-  document.stateStyles = { type: 'state-styles@1', styles: [{ id: 'light-power', name: 'Light Power', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true, text: 'On' }, { states: ['off'], class: 'resting', active: false, text: 'Off' }], fallback: { class: 'unknown', active: false, text: 'Unavailable' } }] } as CompositionDocument['stateStyles'];
+  Object.assign(document, installLightTemplates(document, { overwrite: true }));
+  document.stateStyles = {
+    type: 'state-styles@1',
+    styles: [
+      ...(document.stateStyles?.styles ?? []),
+      {
+        id: 'light-pair', name: 'Light Pair', domain: 'light',
+        rules: [{ states: ['on'], class: 'resting', active: true, text: 'On' }, { states: ['off'], class: 'resting', active: false, text: 'Off' }],
+        fallback: { class: 'unknown', active: false, text: 'Unavailable' },
+      },
+    ],
+  } as CompositionDocument['stateStyles'];
   document.dataSources = [...document.dataSources,
     room('fid-st-living', ['light.demo_fid_living_a', 'light.demo_fid_living_b']), room('fid-st-bed', ['light.demo_fid_bed_a', 'light.demo_fid_bed_b']),
     room('fid-st-kitchen', ['light.demo_fid_kitchen']), room('fid-st-office', ['light.demo_fid_office'], 'light.demo_fid_office_group'), room('fid-st-hall', ['light.demo_fid_hall']),

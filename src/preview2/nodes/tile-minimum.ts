@@ -33,6 +33,16 @@ export function lightTileWidths(title: string, chevron: boolean): TileWidths {
   return lightWidths(title, TILE_GLYPH_COLUMN, chevron);
 }
 
+/** Width metrics for a `state-tile` with `discs` trailing controls, respecting `glyphPlacement: 'none'` and optional chevron. */
+export function stateTileWidths(title: string, discs: number, noGlyph: boolean, chevron: boolean): TileWidths {
+  if (!noGlyph) return discTileWidths(title, discs);
+  const strip = tileStrip(discs), end = chevron ? TILE_CHEVRON : 0;
+  return {
+    minimum: tileMinimumWidth(Math.max(titleWidth(title), WIDEST_LIGHT_STATE), 0, end, strip),
+    floor: tileMinimumWidth(TILE_TEXT_FLOOR, 0, end, strip),
+  };
+}
+
 /**
  * The minimum width a grid child declares, or 0 for none (`UKGridMeasuring.gridMinimumWidth`). Only a tile with controls of its own
  * declares one: the vacuum tile (`UKServerUIVacuumView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
@@ -43,7 +53,8 @@ export function nodeMinimumWidth(node: CompositionNode): number {
   if (node.type === 'state-tile') {
     if (node.props.overviewFace?.powerSourceId) return discTileWidths(node.title, 1).minimum;
     const discs = (node.props.discs?.length ?? 0) + (node.props.glyphPlacement === 'leading' ? 1 : 0);
-    return discs ? discTileWidths(node.title, discs).minimum : 0;
+    if (!discs) return 0;
+    return stateTileWidths(node.title, discs, !node.icon, Boolean(node.action)).minimum;
   }
   if (node.type === 'room-overview-tile' && node.props.powerSourceId) return discTileWidths(node.title, 1).minimum;
   if (node.type === 'custom-light-control') return node.props.kind === 'brightness' ? lightTileWidths(node.title, Boolean(node.props.action)).minimum : 0;

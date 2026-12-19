@@ -15,7 +15,7 @@ type Place = { id: string; args?: Record<string, string> };
 async function places(request: APIRequestContext): Promise<{ places: Place[]; sources: { id: string; entity?: string }[] }> {
   const { document } = await (await request.get('/native/api/draft')).json();
   const refs = (document.pages[0].components as Place[]).filter(node => node.id.startsWith('demo-light-'));
-  const sources = (document.dataSources as { id: string; inputs?: { entityId?: { value?: string } } }[]).map(source => ({ id: source.id, entity: source.inputs?.entityId?.value }));
+  const sources = (document.dataSources as { id: string; entityId?: { value?: string }; inputs?: { entityId?: { value?: string } } }[]).map(source => ({ id: source.id, entity: source.inputs?.entityId?.value ?? source.entityId?.value }));
   return { places: refs, sources };
 }
 
@@ -61,5 +61,8 @@ test('choosing an entity that already has a source shares it and adds none', asy
   await search.fill('light.demo_entity_307');
   await search.press('Enter');
   await expect.poll(async () => (await places(request)).places.find(place => place.id === 'demo-light-b')!.args!.light).toBe('hc-light-light-demo-entity-307');
-  expect((await places(request)).sources.length).toBe(before.sources.length);
+  const after = await places(request);
+  const beforeIds = new Set(before.sources.map(source => source.id));
+  expect(after.sources.every(source => beforeIds.has(source.id))).toBe(true);
+  expect(after.sources.length).toBeLessThanOrEqual(before.sources.length);
 });

@@ -190,14 +190,14 @@ describe('the light group tile draws the app\'s tile (items 2 and 3)', () => {
   it('draws a dimmable light with its band, percent and power disc, and the others with On, Off or Unavailable and a disc', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-room' });
     const dim = frame(container, 'fid-room-dim');
-    expect(line(container, 'fid-room-dim')).toBe('On');
-    expect(dim.querySelector('.sh-dv-lighttile-glyph')).toBeNull();
-    expect(dim.querySelectorAll('.sh-tile-disc')).toHaveLength(0);
+    expect(line(container, 'fid-room-dim')).toBe('50%');
+    expect(dim.querySelector('.sh-swipe-band')).not.toBeNull();
+    expect(dim.querySelectorAll('.sh-tile-disc')).toHaveLength(1);
     expect(line(container, 'fid-room-off')).toBe('Off');
     expect(frame(container, 'fid-room-off').querySelector('.sh-tile')!.className).not.toContain('sh-lit');
     expect(line(container, 'fid-room-plain')).toBe('On');
     expect(tileOf(container, 'fid-room-plain').className).toContain('sh-lit');
-    expect(frame(container, 'fid-room-plain').querySelectorAll('.sh-tile-disc')).toHaveLength(0);
+    expect(frame(container, 'fid-room-plain').querySelectorAll('.sh-tile-disc')).toHaveLength(1);
     expect(frame(container, 'fid-room-plain').querySelector('.sh-tile-glyph')).not.toBeNull();
     expect(line(container, 'fid-room-dead')).toBe('Unavailable');
     expect(frame(container, 'fid-room-dead').querySelector('.sh-tile')!.className).toContain('sh-unavailable');
@@ -205,8 +205,10 @@ describe('the light group tile draws the app\'s tile (items 2 and 3)', () => {
   it('flips a plain light with an explicit turn off, as the app does, never a toggle', () => {
     const calls: string[] = [];
     const { container } = mount({ kind: 'page', id: 'page-fid-room' }, { onSimulatedCall: summary => calls.push(summary) });
-    expect(frame(container, 'fid-room-plain').querySelector('.sh-tile-disc')).toBeNull();
-    expect(calls).toEqual([]);
+    const disc = frame(container, 'fid-room-plain').querySelector<HTMLButtonElement>('.sh-tile-disc')!;
+    expect(disc).not.toBeNull();
+    fireEvent.click(disc);
+    expect(calls).toEqual(['Plain: turn off']);
   });
   it('keeps one disabled power target for unavailable light groups, and makes no call during render or for a disabled press', () => {
     const calls: string[] = [];
@@ -252,7 +254,8 @@ describe('the grid is asked for the width a light tile needs (item 3)', () => {
     for (const id of ['fid-pair-legacy', 'fid-pair-projected']) {
       const tile = frame(container, id);
       expect(tile.style.gridColumn).toBe('span 1');
-      expect(tile.querySelectorAll('.sh-dv-disc, .sh-tile-disc')).toHaveLength(0);
+      expect(tile.querySelectorAll('.sh-tile-glyph')).toHaveLength(0);
+      expect(tile.querySelectorAll('.sh-tile-disc')).toHaveLength(1);
     }
     expect(calls).toEqual([]);
   });

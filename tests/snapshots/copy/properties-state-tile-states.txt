@@ -6,6 +6,7 @@ None
 Icon
 circle
 Entity
+lock.demo_front
 Active when
 From the style
 Filled when
@@ -96,6 +97,7 @@ None
 Icon
 circle
 Entity
+lock.demo_front
 Active when
 From the style
 Filled when

@@ -12,6 +12,7 @@ None
 Icon
 circle
 Entity
+switch.demo_lamp
 Set Per Place
 Active when
 From the style

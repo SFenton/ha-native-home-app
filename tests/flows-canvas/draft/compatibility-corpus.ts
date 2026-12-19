@@ -150,7 +150,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "tests/fixtures/home-primitives.json": "c4ebdc3b621a82b1cebf52806f2764f95fb7a5f23c24511b9440e5a6fd4789c5",
   "tests/fixtures/templates-lamps-set.json": "4cd75993f04d387e0bb4300ae7ae33760c109aa0002677507c6fb1f156070990",
   "tests/fixtures/templates-lamps.json": "a495b02b786f4dcfb1a30f67badfd79babc96fa9502d0faffa0c753069d39884",
-  "tests/fixtures/templates-light-tile.json": "637e745f566d67638f8bdbeebf7f834502545a7007d1ad0dcf17191ca438b46b",
+  "tests/fixtures/templates-light-tile.json": "a273b863934418647023dfbc6147c6deecc0c556aabc2695dd7ee37a8717af66",
   "tests/fixtures/templates-repeats.json": "88b0d54deb294f568ff75dcd0cf5c2288ddb398f42b6fd918fce979a519ab94c"
 };
 

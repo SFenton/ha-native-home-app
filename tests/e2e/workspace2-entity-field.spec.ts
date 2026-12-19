@@ -28,6 +28,7 @@ async function savedEntity(page: Page, nodeId: string): Promise<string | undefin
   let found: any;
   const walk = (value: any) => { if (!value || typeof value !== 'object') return; if (value.id === nodeId && value.props) found = value; Object.values(value).forEach(walk); };
   walk(document.pages);
+  if (found?.binding?.entityId) return found.binding.entityId;
   const source = document.dataSources.find((item: any) => item.id === (found?.binding?.sourceId ?? found?.props?.sourceId));
   return source?.inputs?.entityId?.value ?? source?.entityId?.value;
 }
@@ -36,7 +37,7 @@ test('the entity field names the light, searches by name, and rebinds the tile t
   await stubHouse(page);
   await openWorkspace(page);
   const panel = await selectTile(page, 'Hall light');
-  const field = panel.locator('[data-field-path$="props/sourceId"]');
+  const field = panel.locator('[data-field-path$="binding/entityId"]');
   const button = field.getByRole('button', { name: 'Entity' });
   await expect(button).toContainText('Hall lamp');
   await expect(button).toContainText('light.demo_entity_308');
@@ -105,15 +106,15 @@ for (const width of [390, 430]) {
     await expect.poll(() => savedEntity(page, 'hc-home-guest-0')).toBe('switch.demo_plug_1');
   });
 
-  test(`at ${width} px a light tile lists lights, switches and input booleans but not sensors`, async ({ page }) => {
+  test(`at ${width} px a light tile lists only lights, not switches or sensors`, async ({ page }) => {
     test.skip(!isPhone(page) && width !== 390, 'the second width is a phone width');
     await page.setViewportSize({ width: isPhone(page) ? width : 1440, height: isPhone(page) ? 844 : 900 });
     await stubMixedHouse(page);
     await openWorkspace(page);
     const panel = await selectTile(page, 'Hall light');
-    await panel.locator('[data-field-path$="props/sourceId"]').getByRole('button', { name: 'Entity' }).click();
+    await panel.locator('[data-field-path$="binding/entityId"]').getByRole('button', { name: 'Entity' }).click();
     await expect(page.locator('[data-entity="light.demo_lamp_15"]')).toBeVisible();
-    await expect(page.locator('[data-entity="switch.demo_plug_1"]')).toBeVisible();
+    await expect(page.locator('[data-entity="switch.demo_plug_1"]')).toHaveCount(0);
     await expect(page.locator('[data-entity="sensor.demo_hall_temperature"]')).toHaveCount(0);
     await page.locator('[data-entity="light.demo_lamp_15"]').click();
     await expect(page.getByText('Not Saved')).toHaveCount(0);
