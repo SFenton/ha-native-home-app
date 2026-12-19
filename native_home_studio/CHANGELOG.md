@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Replace hardcoded light tiles with generic tile layout, swipe track, and off/unavailable glyph capabilities.
+
 ## 0.3.35
 
 - Maintenance and internal changes.
