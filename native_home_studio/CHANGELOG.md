@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- add sheet modal push, swipe grabber, and uniform 72pt room light modals
+
 ## 0.4.0
 
 - Replace hardcoded light tiles with generic tile layout, swipe track, and off/unavailable glyph capabilities.
