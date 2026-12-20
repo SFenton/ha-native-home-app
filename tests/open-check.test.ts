@@ -6,6 +6,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app';
 import { StudioStore } from '../server/store';
+import { installLightTemplates, lightTileTemplate } from '../src/shared/composition/light-templates';
+import { roomLightsModal } from '../src/shared/composition/room-lights';
 import { createCompositionDocument, type CompositionDraft } from '../src/shared/composition/workspace';
 import { fakeHomeAssistant } from './fake-ha-publication';
 
@@ -42,6 +44,16 @@ async function studio(connected: boolean | 'down' = true) {
   return { fake, request, draft, check, serve, directory };
 }
 const live = (name: string) => ({ ...createCompositionDocument('document-published-elsewhere'), name });
+function withRetiredTileOptions(document: CompositionDraft['document']) {
+  const valid = installLightTemplates(document);
+  valid.modals = [roomLightsModal({ id: 'demo-lights', title: 'Demo Lights', idPrefix: 'demo', members: [{ entityId: 'light.demo', title: 'Demo' }] })];
+  const tile = lightTileTemplate.node;
+  if (tile.type !== 'state-tile') throw new Error('The light template must be a state tile');
+  const stale = { ...valid, componentLibrary: valid.componentLibrary?.map(entry => entry.id === 'tpl-light-tile' ? {
+    ...entry, node: { ...entry.node, props: { ...tile.props, density: 'compact', swipe: { ...tile.props.swipe, rest: 'track' } } },
+  } : entry) };
+  return { valid, stale };
+}
 
 describe('GET /native/api/ha/open-check', () => {
   it('keeps the draft and says nothing when Home Assistant is not connected', async () => {
@@ -64,6 +76,33 @@ describe('GET /native/api/ha/open-check', () => {
     const before = await f.draft();
     f.serve(before.document);
     expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published', publishedRevision: 7 });
+  });
+
+  it('compares a pre-@2 live document after migration, ignoring ID only for open-check', async () => {
+    const f = await studio();
+    const before = await f.draft();
+    const { valid, stale } = withRetiredTileOptions(before.document);
+    const saved = await f.request('/native/api/draft', 'PUT', { document: valid, expectedRevision: before.revision });
+    expect(saved.status).toBe(200);
+    f.serve(stale);
+    expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published', publishedRevision: 7 });
+    expect(await (await f.request('/native/api/ha/publication')).json()).toMatchObject({ draftIsLive: true });
+    f.serve({ ...stale, id: 'published-elsewhere' });
+    expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published', publishedRevision: 7 });
+    expect(await (await f.request('/native/api/ha/publication')).json()).toMatchObject({ draftIsLive: false });
+  });
+
+  it('starts a draft from a pre-@2 live document through the shared migration', async () => {
+    const f = await studio();
+    const before = await f.draft();
+    const { valid, stale } = withRetiredTileOptions(before.document);
+    f.serve(stale);
+    const response = await f.request('/native/api/ha/start-from-published', 'POST', { expectedRevision: before.revision });
+    expect(response.status).toBe(200);
+    const after = await f.draft();
+    expect(after.document).toEqual(valid);
+    expect(after.capabilities).toContain('sh.tile-swipe-options@2');
+    expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published' });
   });
 
   it('starts from published, silently, for a draft nobody edited', async () => {

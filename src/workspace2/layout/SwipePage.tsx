@@ -81,10 +81,10 @@ export default function SwipePage({ path }: { path: EditorPath }) {
       <p className="w2-caption">A haptic tick, and one VoiceOver step.</p>
       {under('tick')}
       <Switch label="Haptic Ticks" checked={swipe.haptic !== 'none'} onChange={on => on ? without('haptic') : patch({ haptic: 'none' })}/>
-      <Switch label="Level Band" checked={swipe.band !== false} onChange={on => on ? without('band') : patch({ band: false })}/>
-      <ChoiceRow label="At Rest" value={swipe.rest ?? 'band'} options={[{ value: 'band', label: 'Band' }, { value: 'track', label: 'Track' }]} onChange={value => value === 'band' ? without('rest') : patch({ rest: 'track' })}/>
+      <Switch label="Level Band" checked={swipe.band !== false} onChange={on => { if (on) { without('band'); return; } const { rest: _rest, ...next } = swipe; void _rest; write({ ...next, band: false }); }}/>
+      <ChoiceRow label="Grabber" value={swipe.rest ?? 'none'} options={[{ value: 'none', label: 'None' }, { value: 'grabber', label: 'Grabber', ...(swipe.band === false ? { unavailable: 'Turn on Level Band to show a grabber.' } : {}) }]} onChange={value => value === 'none' ? without('rest') : patch({ rest: 'grabber' })}/>
       <LabeledRow label="Zero Word"><TextInput label="Zero Word" value={swipe.zeroWord ?? ''} maxLength={40} onCommit={text => text.trim() ? patch({ zeroWord: text }) : without('zeroWord')}/></LabeledRow>
-      {swipe.band === false && <p className="w2-caption">The tile shows no band. The bubble still shows the value.</p>}
+      {swipe.band === false && <p className="w2-caption">The tile shows no band. The bubble still shows the value. Turn on Level Band to show a grabber.</p>}
       {under('band')}
       <LabeledRow label="Value Text"><TextInput label="Value Text" value={swipe.format ?? ''} placeholder="{value}" maxLength={80} onCommit={text => text ? patch({ format: text }) : without('format')}/></LabeledRow>
       <p className="w2-caption">Shows {formatSwipe(swipe.format, swipe.range.min)} to {formatSwipe(swipe.format, swipe.range.max)}.</p>

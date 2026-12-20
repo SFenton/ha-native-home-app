@@ -4,7 +4,8 @@ import { CompositionValidationError } from './json';
 import { remoteControlSchema } from './remote';
 import type { CompositionDocument } from './schema';
 import { compositionSymbol } from './workspace';
-import { ensureLightTemplates, lightTemplateRef } from './light-templates';
+import { ensureLightTemplates } from './light-templates';
+import { roomLightsModal } from './room-lights';
 
 type J = Record<string, any>;
 
@@ -248,60 +249,10 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
         }
         return card.sheet;
       }
-      const heading = members.length === 1 ? 'Light' : 'Lights';
       const lightIds = ensureLightTemplates(result.document).ids;
-      const groupTile = hasGroupControl ? [lightTemplateRef(`room-${roomId}-card-${position}-light-group`, `${room.title} Lights`, group.entityId, { density: 'compact', icon: 'lightbulb.2', ids: lightIds })] : [];
-      const memberNodes = members.map((member, memberIndex) => lightTemplateRef(`room-${roomId}-card-${position}-light-${memberIndex + 1}`, member.title, member.entityId, { ids: lightIds }));
-      modals.push({
-        id: card.sheet,
-        title,
-        icon: compositionSymbol(icon),
-        parameters: {},
-        toolbar: { type: 'replace', groups: [] },
-        layout: {
-          type: 'column',
-          padding: {
-            top: { type: 'token', name: 'xl' }, leading: { type: 'token', name: 'l' },
-            bottom: { type: 'token', name: 'l' }, trailing: { type: 'token', name: 'l' },
-          },
-          spacing: { type: 'token', name: 'l' },
-          maxWidth: { type: 'points', value: 720 },
-          scroll: 'content-fit@1', chrome: 'canonical-page@1', ground: 'host',
-        },
-        presentation: {
-          type: 'sheet', width: 'page', height: { type: 'full' }, appearance: 'system',
-          placement: 'canonical-sheet@1', grabber: 'canonical', navigation: 'local-stack@1',
-          close: {
-            type: 'close', visibility: 'all-depths', placement: 'trailing', rail: 'automatic',
-            guard: { type: 'none' },
-          },
-        },
-        components: [{
-          id: `room-${roomId}-card-${position}-lights`,
-          title: heading,
-          layout: { span: 1 },
-          type: 'section',
-          props: {
-            header: heading, footer: '', style: 'plain', density: 'thin', hasGlyphs: true,
-            spacing: { type: 'token', name: 'm' },
-          },
-          children: [
-            ...groupTile,
-            {
-              id: `room-${roomId}-card-${position}-light-members`,
-              title: heading,
-              layout: { span: 1 },
-              type: 'tile-grid',
-              props: {
-                minimum: 'tile-dynamic-type@1', maxColumns: 2,
-                spacing: { type: 'token', name: 'm' }, equalRowHeights: true,
-                shortRow: 'share', fold: 'container',
-              },
-              children: memberNodes,
-            },
-          ],
-        }],
-      });
+      modals.push(roomLightsModal({ id: card.sheet, title, icon, idPrefix: `room-${roomId}-card-${position}-light`,
+        group: hasGroupControl ? { entityId: group.entityId } : undefined,
+        members: members.map(member => ({ entityId: member.entityId, title: member.title })), ids: lightIds }));
       importedSheets.set(card.sheet, { entityId: group.entityId, title, icon });
       return card.sheet;
     };

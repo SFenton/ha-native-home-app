@@ -15,6 +15,8 @@ import { validateCompositionPublication } from './composition';
 import { canonicalCompositionJSON, CompositionValidationError, MAX_COMPOSITION_ENVELOPE_BYTES, parseCompositionJSON } from '../src/shared/composition/json';
 import { compositionDocumentSchema } from '../src/shared/composition/schema';
 import { importHouseLayout } from '../src/shared/composition/house-import';
+import { migrateComposition } from '../src/shared/composition/migrate';
+import { matchesServedDocument } from './ha-publication';
 import { formatCompositionIssue } from '../src/shared/composition/workspace';
 import { prepareDraft } from './studio-logic/prepare';
 
@@ -188,7 +190,7 @@ export function createApp(store: StudioStore, config: ServerConfig) {
   app.post('/native/api/ha/start-from-published', async (req, res) => {
     const { expectedRevision } = publishSchema.parse(req.body);
     const live = await ha.publication.liveDocument();
-    const saved = await store.native.replaceDraft(live.document, expectedRevision);
+    const saved = await store.native.replaceDraft(migrateComposition(live.document).document, expectedRevision);
     res.json({ revision: saved.revision, publishedRevision: live.revision, backup: await store.native.latestBackup() ?? null });
   });
   // What the Studio does when it opens (read only). `start`: the draft has no edits the app lacks, so it starts from the published
@@ -201,13 +203,11 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     let liveLayout;
     try { liveLayout = await ha.publication.liveDocument(); }
     catch (error) { if (error instanceof HttpError && error.status === 404) answer('keep', 'nothing-published'); else answer('keep', 'unreachable'); return; }
-    // The workspace keeps its own document id when a draft starts from the published layout, so the ids are not compared.
-    const withoutId = (document: unknown) => canonicalCompositionJSON(document !== null && typeof document === 'object' ? { ...(document as Record<string, unknown>), id: '' } : document);
     // The app serves the draft's logic worked out, so the draft is compared in that form.
     let served: unknown;
     try { served = ha.publication.served(draft.document); }
     catch (error) { if (!(error instanceof CompositionValidationError)) throw error; answer('ask', 'invalid-draft', liveLayout.revision); return; }
-    if (withoutId(liveLayout.document) === withoutId(served)) { answer('keep', 'already-published', liveLayout.revision); return; }
+    if (matchesServedDocument(liveLayout.document, served, { ignoreDocumentId: true })) { answer('keep', 'already-published', liveLayout.revision); return; }
     const revision = liveLayout.revision;
     // The draft differs from what the app serves. It has edits of its own unless it is what this Studio last published
     // (the app changed elsewhere, a rollback) or it was never edited at all (a new data folder).

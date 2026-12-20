@@ -9,9 +9,9 @@ Tick Every
 A haptic tick, and one VoiceOver step.
 Haptic Ticks
 Level Band
-At Rest
-Band
-Track
+Grabber
+None
+Grabber
 Zero Word
 Value Text
 Shows

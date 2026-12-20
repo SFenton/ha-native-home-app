@@ -18,7 +18,7 @@ const homeDocument = () => compileCompositionDocument(structuredClone(homeDomain
 function documentNodes(document: CompositionDocument): CompositionNode[] {
   const out: CompositionNode[] = [];
   const visit = (node: CompositionNode) => { out.push(node); compositionChildren(node).forEach(visit); };
-  [...document.pages, ...document.modals].forEach(surface => surface.components.forEach(visit));
+  [...document.pages, ...document.modals, ...(document.levels ?? [])].forEach(surface => surface.components.forEach(visit));
   return out;
 }
 
@@ -39,7 +39,7 @@ function allNodes(document: CompositionDocument): { node: CompositionNode; linke
     out.push({ node, linked });
     compositionChildren(node).forEach(child => visit(child, linked));
   };
-  [...document.pages, ...document.modals].forEach(surface => surface.components.forEach(node => visit(node, false)));
+  [...document.pages, ...document.modals, ...(document.levels ?? [])].forEach(surface => surface.components.forEach(node => visit(node, false)));
   return out;
 }
 

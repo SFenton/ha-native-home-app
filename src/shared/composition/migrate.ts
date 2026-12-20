@@ -17,7 +17,7 @@ export interface CompositionMigration {
   changes: string[];
 }
 
-/** Removes the five `bedroom-config@1` fields the app dropped (scripts and topics now resolve from the house document). */
+/** Removes retired fields and rewrites old tile options; the current compiler remains strict. */
 export function migrateComposition(input: unknown): CompositionMigration {
   const document = structuredClone(input);
   const changes: string[] = [];
@@ -38,6 +38,74 @@ export function migrateComposition(input: unknown): CompositionMigration {
       }
     }
   });
+  if (record(document)) {
+    const retiredTemplateParams = new Map<string, Set<string>>();
+    const library = Array.isArray(document.componentLibrary) ? document.componentLibrary : [];
+    const tile = (value: unknown): boolean => record(value) && value.type === 'state-tile';
+    const tileIdsOf = (value: unknown, ids = new Set<string>()): Set<string> => {
+      if (Array.isArray(value)) { value.forEach(item => tileIdsOf(item, ids)); return ids; }
+      if (!record(value)) return ids;
+      if (tile(value) && typeof value.id === 'string') ids.add(value.id);
+      for (const child of Object.values(value)) tileIdsOf(child, ids);
+      return ids;
+    };
+    for (const [index, entry] of library.entries()) {
+      if (!record(entry)) continue;
+      const tileIds = tileIdsOf(entry.node);
+      if (tileIds.size === 0 && !tile(entry.node)) continue;
+      const base = `/componentLibrary/${index}`;
+      const isRetiredBinding = (binding: unknown): binding is Record<string, unknown> =>
+        record(binding) && binding.field === 'props/density'
+        && (binding.nodeId === undefined ? tile(entry.node) : typeof binding.nodeId === 'string' && tileIds.has(binding.nodeId));
+      const candidateParams = new Set<string>();
+      const keptParams = new Set<string>();
+      if (Array.isArray(entry.bindings)) {
+        entry.bindings = entry.bindings.filter((binding, at) => {
+          if (isRetiredBinding(binding)) {
+            if (typeof binding.param === 'string') candidateParams.add(binding.param);
+            changes.push(`remove ${base}/bindings/${at}`);
+            return false;
+          }
+          if (record(binding) && typeof binding.param === 'string') keptParams.add(binding.param);
+          return true;
+        });
+      }
+      const retiredParams = new Set([...candidateParams].filter(name => !keptParams.has(name)));
+      if (retiredParams.size > 0) {
+        if (Array.isArray(entry.params)) {
+          entry.params = entry.params.filter((param, at) => {
+            if (!record(param) || typeof param.name !== 'string' || !retiredParams.has(param.name)) return true;
+            changes.push(`remove ${base}/params/${at}`);
+            return false;
+          });
+        }
+        if (typeof entry.id === 'string') retiredTemplateParams.set(entry.id, retiredParams);
+      }
+    }
+    const visit = (value: unknown, at: string) => {
+      if (Array.isArray(value)) { value.forEach((child, index) => visit(child, `${at}/${index}`)); return; }
+      if (!record(value)) return;
+      if (tile(value) && record(value.props)) {
+        if (Object.hasOwn(value.props, 'density')) { delete value.props.density; changes.push(`remove ${at}/props/density`); }
+        if (record(value.props.swipe)) {
+          if (value.props.swipe.rest === 'track') { value.props.swipe.rest = 'grabber'; changes.push(`rewrite ${at}/props/swipe/rest to grabber`); }
+          if (value.props.swipe.rest === 'band') { delete value.props.swipe.rest; changes.push(`remove ${at}/props/swipe/rest`); }
+        }
+      }
+      const retiredParams = value.type === 'component-ref' && typeof value.componentId === 'string'
+        ? retiredTemplateParams.get(value.componentId) : undefined;
+      if (retiredParams && record(value.values)) {
+        for (const name of retiredParams) {
+          if (Object.hasOwn(value.values, name)) {
+            delete value.values[name];
+            changes.push(`remove ${at}/values/${name}`);
+          }
+        }
+      }
+      for (const [key, child] of Object.entries(value)) if (key !== 'params' && key !== 'bindings') visit(child, `${at}/${key}`);
+    };
+    for (const key of ['pages', 'modals', 'levels', 'componentLibrary']) if (Array.isArray(document[key])) visit(document[key], `/${key}`);
+  }
   return { document, changes };
 }
 

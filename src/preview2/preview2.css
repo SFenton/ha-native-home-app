@@ -575,9 +575,6 @@
 .sh-preview2 .sh-state-tile.sh-filled .sh-tile-title, .sh-preview2 .sh-state-tile.sh-filled .sh-tile-line { color: #1C1C1E; }
 .sh-preview2 .sh-state-tile.sh-filled .sh-tile-glyph { color: #D97A00; }
 .sh-preview2 .sh-tile-parts:has(> .sh-state-tile.sh-filled) .sh-tile-disc { background: #1C1C1E; color: #fff; }
-.sh-preview2 .sh-state-tile.sh-tile-compact { min-height: 60px; display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-content: center; padding-block: 8px; }
-.sh-preview2 .sh-state-tile.sh-tile-compact .sh-tile-glyph { grid-row: 1 / 3; }
-.sh-preview2 .sh-state-tile.sh-tile-compact .sh-tile-title, .sh-preview2 .sh-state-tile.sh-tile-compact .sh-tile-line { grid-column: 2; }
 /* sh.tile-ink@1: the icon's own color (also over the in-progress accent), not applied while unavailable, when the icon is the default grey at 50% (`UKGlassTileView` disables the tile, `UKGlassTileFaceView` dims it); the words on a fill are white, or white at 92% (`soft`). */
 .sh-preview2 .sh-tile.sh-glyph-tinted:not(.sh-filled) .sh-tile-glyph { color: var(--glyph); }
 .sh-preview2 .sh-state-tile.sh-class-unknown .sh-tile-glyph { opacity: .5; }
@@ -610,6 +607,7 @@
 /* Lane fidtiles (task sim-fidelity): the lit faces of the app's tiles (`TileFaceStyle`, `LitTile`, `TileFaceInk`). Kept apart from the panels' rules above. */
 .sh-preview2 .sh-tile.sh-lit.sh-lit-warm { background: linear-gradient(180deg, #FFF3DE, #FFE2B2), #EADBC4; color: #1C1C1E; }
 .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-title { color: #1C1C1E; } .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-line { color: rgba(28, 28, 30, .85); }
+.sh-preview2 .sh-state-tile { min-height: 72px; }
 .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-glyph { color: #D97A00; } .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-chevron { color: rgba(28, 28, 30, .85); }
 .sh-preview2 .sh-tile.sh-lit-filled .sh-tile-title, .sh-preview2 .sh-tile.sh-colored .sh-tile-title { color: #fff; }
 .sh-preview2 .sh-tile.sh-lit-filled .sh-tile-line, .sh-preview2 .sh-tile.sh-colored .sh-tile-line { color: rgba(255, 255, 255, .85); }

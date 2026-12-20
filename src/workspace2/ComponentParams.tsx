@@ -69,7 +69,10 @@ export function TemplateSettings({ ws, document, component, refPath, onError }: 
         return <EntitySetting key={param.name} label={only ? 'Entity' : `${label} Entity`} title={only ? 'Entity' : `Entity for ${label}`} value={entityId} domains={preset} restrict={pairing.domains} onPick={pair} path={`args/${param.name}`}/>;
       }
       const choices: Choice[] = param.kind === 'source-id' ? document.dataSources.map(source => ({ id: source.id, label: sourceName(source), detail: source.id }))
-        : (param.kind === 'page-id' ? document.pages : document.modals).map(item => ({ id: item.id, label: item.title }));
+        : param.kind === 'page-id' ? [...document.pages.map(item => ({ id: item.id, label: item.title, group: 'Pages' })),
+          ...(document.levels ?? []).map(item => ({ id: item.id, label: item.title, group: 'Levels' })),
+          ...document.modals.map(item => ({ id: item.id, label: item.title, group: 'Sheets and Modals' }))]
+          : document.modals.map(item => ({ id: item.id, label: item.title }));
       return <ChoiceField key={param.name} label={label} title={`${kindWords[param.kind]} for ${label}`} choices={choices} value={value} onPick={next => set(param.name, next)} path={`args/${param.name}`}/>;
     })}
   </section>;

@@ -7,6 +7,8 @@ import { navigationGridSourceId } from './navigation-grid';
 
 /** Top-level `levels[]`: surfaces a sheet's `push` reaches without leaving the sheet. */
 export const SHEET_LEVELS_CAPABILITY = 'sh.sheet-levels@1';
+/** A push inside a sheet may target another modal's surface without presenting that modal's own sheet. */
+export const SHEET_MODAL_PUSH_CAPABILITY = 'sh.sheet-modal-push@1';
 /** `pages[].hides`: the chrome a page hides for itself. */
 export const PAGE_CHROME_HIDE_CAPABILITY = 'sh.page-chrome-hide@1';
 /** `pages[].wideOpen`: how a page opens in a window wide enough for two columns. */

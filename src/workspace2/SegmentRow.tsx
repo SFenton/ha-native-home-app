@@ -19,7 +19,7 @@ export const choiceFits = (labels: readonly string[]) => labels.reduce((sum, tex
  * A choice among words. Two words, or more, that all fit the narrowest panel are a segment; otherwise a menu. Outside the workspace
  * (a bare form) it stays the plain select.
  */
-export function ChoiceRow({ label, value, options, onChange }: { label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void }) {
+export function ChoiceRow({ label, value, options, onChange }: { label: string; value: string; options: readonly { value: string; label: string; unavailable?: string }[]; onChange: (value: string) => void }) {
   const menus = useContext(SelectMenusContext);
   if (menus && options.length >= 2 && choiceFits(options.map(option => option.label)))
     return <SegmentRow label={label} value={value} choices={options} onPick={onChange}/>;

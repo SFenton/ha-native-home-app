@@ -26,10 +26,6 @@ Leading
 Remove
 Button icon color
 None
-Density
-Regular
-Compact
-Remove
 In a taller cell
 None
 Badge
@@ -82,7 +78,6 @@ Error when: From the style.
 Add Icon color
 Remove Icon placement
 Add Button icon color
-Remove Density
 Add In a taller cell
 Only show when: Always.
 Only enabled when: Always.
@@ -117,10 +112,6 @@ Leading
 Remove
 Button icon color
 None
-Density
-Regular
-Compact
-Remove
 In a taller cell
 None
 Badge
@@ -175,7 +166,6 @@ Error when: From the style.
 Add Icon color
 Remove Icon placement
 Add Button icon color
-Remove Density
 Add In a taller cell
 Only show when: Always.
 Only enabled when: Always.

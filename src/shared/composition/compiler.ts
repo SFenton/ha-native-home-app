@@ -68,6 +68,8 @@ import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
 import { BARCODE_SCANNER_CAPABILITY, checkFormFlow, FORM_FLOW_CAPABILITY, formFlowCapabilities, PHOTO_CAPTURE_CAPABILITY } from './form-flow';
 import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
+import { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
+export { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
 
 const referenceCache = new WeakMap<object, CompositionDependencies>();
 
@@ -138,6 +140,8 @@ export const firstSliceCapabilities = [
  * A publication made before it lists no such id: {@link legacyManifest} is what that manifest looked like (`build/design/sim-fidelity-contract.md`, section 1).
  */
 export const INK_DEFAULT_CAPABILITY = 'sh.tile-ink-default@1';
+export const TILE_SWIPE_OPTIONS_CAPABILITY = 'sh.tile-swipe-options@2';
+export const TILE_LAYOUT_OPTIONS_CAPABILITY = 'sh.tile-layout-options@2';
 /** A compiled manifest as it was before {@link INK_DEFAULT_CAPABILITY}: the same list without that id. */
 export const legacyManifest = (capabilities: readonly string[]): string[] => capabilities.filter(name => name !== INK_DEFAULT_CAPABILITY);
 export const supportedCompositionCapabilities: readonly string[] = [
@@ -192,7 +196,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   DIAL_BED_SIDE_TARGET_CAPABILITY, DIAL_CAPTION_CONTEXT_CAPABILITY, 'sh.dial-control@1', DIAL_HUMIDIFIER_NUMBER_CAPABILITY,
   DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY, navigationItemsGridCapability, 'sh.humidifier-fault-notice@1',
   CLIMATE_AWAY_CAPABILITY, 'sh.inline-alert-humidifier-fault@1', 'sh.overview-tile-face@1',
-  'sh.tile-layout-options@1', 'sh.tile-swipe-options@1', 'sh.overview-glyph-tint@1', COMPONENT_VALUES_CAPABILITY,
+  TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, 'sh.overview-glyph-tint@1', COMPONENT_VALUES_CAPABILITY,
   `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`, 'sh.room-device-presentation@1', 'sh.room-tile-face@1',
   ROW_HUMIDIFIER_ACTIVITIES_CAPABILITY, 'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
   'sh.stack-background-action@1', STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
@@ -661,8 +665,9 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
    */
   type SurfaceKind = 'page' | 'modal' | 'level' | 'leaving' | 'library';
   let surfaceKind: SurfaceKind = 'page';
+  let surfaceId: string | undefined;
   /** `from` is set on a `push` (the kind of surface it sits in) and on a `page-id` argument (`'argument'`): only those may name a level, a page reference of any other kind may not. */
-  const refs: { kind: string; id: string; path: string; from?: SurfaceKind | 'argument' }[] = [];
+  const refs: { kind: string; id: string; path: string; from?: SurfaceKind | 'argument'; origin?: string }[] = [];
   document.liveActivities.forEach((activity, index) => {
     require('activity-presentation');
     register('activity', activity.id, `/document/liveActivities/${index}/id`);
@@ -970,7 +975,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     require('actions.navigation');
     switch (value.type) {
-      case 'push': refs.push({ kind: 'page', id: value.pageId, path: `${path}/pageId`, from: surfaceKind }); break;
+      case 'push': refs.push({ kind: 'page', id: value.pageId, path: `${path}/pageId`, from: surfaceKind, origin: surfaceId }); break;
       case 'present':
         if (value.ifPresented === 'replace') require('modal-handoff');
         refs.push({ kind: 'modal', id: value.modalId, path: `${path}/modalId` });
@@ -1068,7 +1073,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (param.kind === 'symbol') { if (value.length > 80) add('invalid_value', at); continue; }
       if (param.kind === 'entity-id') { if (!ENTITY_ID.test(value)) add('invalid_value', at); continue; }
       if (!identifierSchema.safeParse(value).success) { add('invalid_value', at); continue; }
-      refs.push({ kind: { 'source-id': 'source', 'page-id': 'page', 'modal-id': 'modal', 'state-id': 'local-state' }[param.kind], id: value, path: at, ...(param.kind === 'page-id' ? { from: 'argument' as const } : {}) });
+      refs.push({ kind: { 'source-id': 'source', 'page-id': 'page', 'modal-id': 'modal', 'state-id': 'local-state' }[param.kind], id: value, path: at, ...(param.kind === 'page-id' ? { from: 'argument' as const, origin: surfaceId } : {}) });
     }
     const owned = ownedSources(entry);
     if (owned.length > 0) {
@@ -1583,7 +1588,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (!facts.usesControl) add('invalid_combination', `${at}/action`);
       if (found.action.confirmation?.type === 'additional') add('invalid_combination', `${at}/action/confirmation`);
     }
-    if (found.rest !== undefined || found.zeroWord !== undefined || found.zeroAction !== undefined || found.enabledWhen !== undefined) require('tile-swipe-options');
+    if (found.rest !== undefined || found.zeroWord !== undefined || found.zeroAction !== undefined || found.enabledWhen !== undefined) capabilities.add(TILE_SWIPE_OPTIONS_CAPABILITY);
     if (found.zeroAction) {
       require('call-service');
       absorb(checkCallService(found.zeroAction, `${at}/zeroAction`, false, undefined, undefined, accountingObserver));
@@ -2274,7 +2279,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             require('state-style');
             issues.push(...checkStateTileBinding(item.binding, document.stateStyles, `${p}/binding`));
           }
-          if (item.props.glyphPlacement !== undefined || item.props.density !== undefined) require('tile-layout-options');
+          if (item.props.glyphPlacement !== undefined) capabilities.add(TILE_LAYOUT_OPTIONS_CAPABILITY);
           enabled(item.enabledWhen, p); badge(item.badge, `${p}/badge`);
           tileParts(item, p);
           if (item.glyphTint !== undefined || item.discGlyphTint !== undefined || item.cellFit !== undefined) require('tile-ink');
@@ -2313,6 +2318,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     surfaces.forEach((surface, index) => {
       const p = `/document/${kind}s/${index}`;
       surfaceKind = kind;
+      surfaceId = surface.id;
       register('surface', surface.id, `${p}/id`); register(kind, surface.id, `${p}/id`);
       if (surface.titleSourceId !== undefined) {
         require('surface-title-source');
@@ -2347,6 +2353,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     });
   }
   surfaceKind = 'page';
+  surfaceId = undefined;
   const collectionProviderIds = new Set(providerRefs.map(ref => ref.id));
   for (const ref of flowProviderRefs)
     if (!collectionProviderIds.has(ref.id)) add('invalid_reference', ref.path);
@@ -2555,9 +2562,22 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   });
   for (const ref of refs) {
     if (ref.kind === 'source' ? collected.source(ref.id, ref.path, 'argument') !== undefined : catalogs.get(ref.kind)?.has(ref.id)) continue;
-    // A `push` or a `page-id` argument may name a level (`sh.sheet-levels@1`); from a page, a chrome item or a `dismiss-then-push` it may not.
+    // A push or a page-id argument may name a sheet's level or another modal; only a sheet or level may push either.
     if (ref.kind === 'page' && ref.from !== undefined && catalogs.get('level')?.has(ref.id)) {
       if (ref.from === 'page' || ref.from === 'leaving') add('invalid_combination', ref.path);
+      continue;
+    }
+    if (ref.kind === 'page' && ref.from !== undefined && catalogs.get('modal')?.has(ref.id)) {
+      capabilities.add(SHEET_MODAL_PUSH_CAPABILITY);
+      if (ref.from === 'page' || ref.from === 'leaving') add('invalid_combination', ref.path);
+      const target = document.modals.find(modal => modal.id === ref.id);
+      if (target && typeof target.layout.ground === 'object' && ref.origin) {
+        const hosts = ref.from === 'modal' || ref.from === 'level'
+          ? document.modals.filter(modal => modalReaches(expanded, modal.id, ref.origin!)).map(modal => modal.id)
+          : [];
+        if (hosts.some(id => { const host = document.modals.find(modal => modal.id === id); return host && (host.presentation.appearance !== 'dark' || host.presentation.adaptive === true || host.presentation.fullScreen === true); }))
+          add('invalid_combination', ref.path);
+      }
       continue;
     }
     add('invalid_reference', ref.path);
@@ -2823,9 +2843,29 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   return { document, capabilities: [...capabilities].sort() };
 }
 
+function modalReaches(document: CompositionDocument, modalId: string, target: string): boolean {
+  const surfaces = new Map([...document.modals, ...(document.levels ?? [])].map(surface => [surface.id, surface]));
+  const seen = new Set<string>(), queue = [modalId];
+  for (const id of queue) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (id === target) return true;
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) { value.forEach(visit); return; }
+      if (!value || typeof value !== 'object') return;
+      const node = value as Record<string, unknown>;
+      if (node.type === 'push' && typeof node.pageId === 'string') queue.push(node.pageId);
+      Object.values(node).forEach(visit);
+    };
+    visit(surfaces.get(id));
+  }
+  return false;
+}
+
 function validateChromeContexts(document: CompositionDocument, add: (code: CompositionIssue['code'], path: string) => void) {
-  const pages = new Map(document.pages.map((page, index) => [page.id, { page, index }]));
+  const pages = new Map(document.pages.map((page, index) => [page.id, { page, index, kind: 'pages' as const }]));
   const levels = new Map((document.levels ?? []).map((level, index) => [level.id, { page: level, index, kind: 'levels' as const }]));
+  const modals = new Map(document.modals.map((modal, index) => [modal.id, { page: modal, index, kind: 'modals' as const }]));
   const effective = (toolbar: CompositionDocument['pages'][number]['toolbar'], inherited: CompositionGroups) =>
     toolbar.type === 'replace' ? toolbar.groups : inherited;
   const visible = (groups: CompositionGroups, root: boolean, shell: boolean) => groups.flatMap(group => group.items)
@@ -2876,7 +2916,7 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
   document.modals.forEach((modal, index) => {
     const groups = effective(modal.toolbar, []);
     if (visible(groups, true, false).length + 1 > 12) add('limit_exceeded', `/document/modals/${index}/toolbar`);
-    const pending = [...actions(modal.components), ...chromeActions(groups, true)], seen = new Set<string>();
+    const pending = [...actions(modal.components), ...chromeActions(groups, true)], seen = new Set<string>([modal.id]);
     while (pending.length) {
       const intent = pending.pop()!;
       if (intent.type === 'dismiss-then-push') {
@@ -2885,8 +2925,7 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       }
       if (intent.type !== 'push' || seen.has(intent.pageId)) continue;
       seen.add(intent.pageId);
-      const page = pages.get(intent.pageId), level = levels.get(intent.pageId);
-      const entry = page ? { ...page, kind: 'pages' as const } : level;
+      const entry = pages.get(intent.pageId) ?? levels.get(intent.pageId) ?? modals.get(intent.pageId);
       if (!entry) continue;
       const childGroups = effective(entry.page.toolbar, groups);
       const hostItems = modal.presentation.close.visibility === 'all-depths' ? 2 : 1;

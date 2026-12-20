@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { link, mkdir, open, readdir, unlink } from 'node:fs/promises';
+import { link, mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod/v4';
-import { compileCompositionDocument, parseCompositionShape } from '../src/shared/composition/compiler';
-import { canonicalCompositionJSON, MAX_COMPOSITION_ENVELOPE_BYTES, parseCompositionJSON, reject } from '../src/shared/composition/json';
+import { compileCompositionDocument, INK_DEFAULT_CAPABILITY, parseCompositionShape } from '../src/shared/composition/compiler';
+import { canonicalCompositionJSON, CompositionValidationError, MAX_COMPOSITION_ENVELOPE_BYTES, parseCompositionJSON, reject } from '../src/shared/composition/json';
 import { compositionPublicationSchema, type CompositionDocument, type CompositionPublication } from '../src/shared/composition/schema';
 import { publishedDocument } from '../src/shared/composition/logic-library';
+import { migrateComposition } from '../src/shared/composition/migrate';
 import { createCompositionDocument, type CompositionDraft, type UploadedCompositionAsset } from '../src/shared/composition/workspace';
 import { compositionAssetManifestHash, validateCompositionPublication } from './composition';
 import { compositionAssetName, inspectCompositionImage, MAX_COMPOSITION_ASSET_BYTES } from './composition-assets';
@@ -49,6 +50,26 @@ async function immutableWrite(file: string, bytes: Buffer) {
   }
 }
 
+async function replaceCanonical(file: string, value: unknown) {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  const handle = await open(temporary, 'wx', 0o600);
+  try {
+    await handle.writeFile(canonicalCompositionJSON(value)); await handle.sync(); await handle.close();
+    await rename(temporary, file);
+    const directory = await open(path.dirname(file), 'r');
+    try { await directory.sync(); } finally { await directory.close(); }
+  } finally { await handle.close(); await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
+}
+
+const retiredTileOptions = ['sh.tile-swipe-options@1', 'sh.tile-layout-options@1'];
+function upgraded<T extends { document: unknown; capabilities: readonly string[] }>(stored: T): { stored: T; changed: boolean } {
+  const migration = migrateComposition(stored.document);
+  const retired = stored.capabilities.some(id => retiredTileOptions.includes(id));
+  if (!migration.changes.length && !retired) return { stored, changed: false };
+  const compiled = compileCompositionDocument(migration.document, { tileInkDefault: stored.capabilities.includes(INK_DEFAULT_CAPABILITY) });
+  return { stored: { ...stored, document: migration.document, capabilities: compiled.capabilities }, changed: true };
+}
+
 /** Row icons are chosen per selection key (`node:<id>`, `page:<id>`, ...) and named like a symbol (`house`, `bed.double`). */
 const noteKey = /^(node|page|modal|tab|local-tab):[A-Za-z0-9_./:-]{1,200}$/;
 const noteIcon = /^[A-Za-z0-9_.-]{1,80}$/;
@@ -70,10 +91,31 @@ export class CompositionStore {
     const bytes = await optionalRead(path.join(store.directory, 'state.json'), MAX_COMPOSITION_ENVELOPE_BYTES + 1024);
     if (bytes) {
       const state = parseCompositionShape(stateSchema, parseCompositionJSON(bytes));
-      store.draft = store.validateDraft(state.draft as CompositionDraft);
+      let original: CompositionValidationError | undefined;
+      try { store.draft = store.validateDraft(state.draft as CompositionDraft); }
+      catch (error) { if (!(error instanceof CompositionValidationError)) throw error; original = error; }
+      let revisionChanged = false, draftChanged = false;
       if (state.publishedRevision !== null) {
-        store.published = validateCompositionPublication(parseCompositionJSON(await boundedRead(
-          path.join(store.directory, 'revisions', `${state.publishedRevision}.json`), MAX_COMPOSITION_ENVELOPE_BYTES)), true);
+        const raw = parseCompositionJSON(await boundedRead(path.join(store.directory, 'revisions', `${state.publishedRevision}.json`), MAX_COMPOSITION_ENVELOPE_BYTES));
+        try { store.published = validateCompositionPublication(raw, true); }
+        catch (error) {
+          if (!(error instanceof CompositionValidationError)) throw error;
+          original ??= error;
+          if (typeof raw !== 'object' || raw === null || !('capabilities' in raw) || !Array.isArray(raw.capabilities)) throw original;
+          const next = upgraded(raw as CompositionPublication);
+          if (next.changed) {
+            try { store.published = validateCompositionPublication(next.stored, true); revisionChanged = true; }
+            catch (failure) { if (!(failure instanceof CompositionValidationError)) throw failure; throw original; }
+          } else throw original;
+        }
+      }
+      if (original && !store.draft) {
+        const next = upgraded(state.draft);
+        if (!next.changed) throw original;
+        try { store.draft = store.validateDraft(next.stored as CompositionDraft); draftChanged = true; }
+        catch (error) { if (!(error instanceof CompositionValidationError)) throw error; throw original; }
+      }
+      if (store.published) {
         if (store.published.publisherId !== store.draft.publisherId || store.published.document.id !== store.draft.document.id
           || store.published.revision !== state.publishedRevision || store.published.revision > store.draft.revision)
           throw new Error('Native publication identity or revision does not match stored state');
@@ -84,6 +126,8 @@ export class CompositionStore {
         await store.verifyAssets(store.published.document);
       }
       await store.verifyAssets(store.draft.document);
+      if (revisionChanged && store.published) await replaceCanonical(path.join(store.directory, 'revisions', `${state.publishedRevision}.json`), store.published);
+      if (draftChanged) await store.persist(store.draft, state.publishedRevision);
     } else {
       if ((await readdir(path.join(store.directory, 'revisions'))).length
         || (await readdir(path.join(store.directory, 'assets'))).length
@@ -97,7 +141,7 @@ export class CompositionStore {
   /**
    * Rewrites the saved draft through the store's own draft path, for a draft the current rules no longer accept (so
    * {@link open} would refuse it). The transform runs on the stored document; the result is compiled, its assets are
-   * verified and it is saved as the next draft revision. The published revision is immutable and must still validate.
+   * verified and it is saved as the next draft revision. Published revisions are immutable except for explicit breaking removals at boot and must still validate.
    * Returns `null`, writing nothing, when the transform changes nothing. Never call this while a server owns the directory.
    */
   static async migrateDraft(dataDirectory: string, transform: (document: unknown) => unknown): Promise<{ from: number; to: number } | null> {

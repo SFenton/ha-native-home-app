@@ -283,7 +283,7 @@ describe('a tap on a state tile in Use', () => {
       componentLibrary: (withTemplates.componentLibrary ?? []).map(entry =>
         entry.id !== 'tpl-light-tile' ? entry : {
           ...entry,
-          node: { ...entry.node, props: { ...(entry.node as any).props, swipe: { ...(entry.node as any).props.swipe, band: false, rest: 'band' } } },
+          node: { ...entry.node, props: { ...(entry.node as any).props, swipe: { ...(entry.node as any).props.swipe, band: false, rest: 'none' } } },
         }),
     };
     const noBandView = renderLamp('off', undefined, noBandDoc);

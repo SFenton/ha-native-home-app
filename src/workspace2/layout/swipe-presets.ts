@@ -37,7 +37,7 @@ export function presetSwipe(preset: SwipePreset, entityId: string, sourceId: str
   switch (preset) {
     case 'brightness': return base(percent, {
       value: lightSwipeValue(sourceId), action: call('light', 'turn_on', entityId, 'brightness_pct'), label: 'brightness', format: '{value}%', detent: 10,
-      rest: 'track', zeroWord: 'Off', zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: lit(entityId) } }, enabledWhen: lightSwipeEnabled(sourceId),
+      rest: 'grabber', zeroWord: 'Off', zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: lit(entityId) } }, enabledWhen: lightSwipeEnabled(sourceId),
     });
     case 'cover-position': return base(percent, { value: attribute(sourceId, 'current_position'), action: call('cover', 'set_cover_position', entityId, 'position'), label: 'position', format: '{value}%', detent: 10 });
     case 'fan-speed': {

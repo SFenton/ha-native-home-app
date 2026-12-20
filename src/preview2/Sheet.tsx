@@ -12,7 +12,7 @@ import { weatherAtmosphere } from './weather-atmosphere';
 import { useOperand } from './nodes/shared';
 
 type Modal = CompositionDocument['modals'][number];
-type Page = CompositionDocument['pages'][number] | NonNullable<CompositionDocument['levels']>[number];
+type Page = CompositionDocument['pages'][number] | NonNullable<CompositionDocument['levels']>[number] | Modal;
 
 function FlowCancelButton({ onClose }: { onClose: () => void }) {
   const { mode } = useRender();
@@ -26,6 +26,7 @@ export interface SheetViewProps {
   frame: SheetFrame;
   /** A page (or, with `levels[]`, a level) pushed inside the sheet, drawn in place of the modal's own components. */
   page?: Page;
+  pushedKind?: 'modal' | 'level';
   /** A level shows Close at every depth beside Back (a level stays in its sheet with Back and Close); neither is ever hidden. */
   closeAlways?: boolean;
   /** A level no sheet opens, drawn in a sheet of its own: no modal stands behind it, so the sheet's own selection is the level on show. */
@@ -47,7 +48,7 @@ export interface SheetViewProps {
  * to the large height; `Full` fills it. A full-screen sheet covers the whole window. The frame says where it sits: full-width
  * bottom card, the Duo's leading half, or a centred form or page sheet.
  */
-export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo, rail, top, onClose, onBack }: SheetViewProps) {
+export function SheetView({ modal, frame, page, pushedKind, closeAlways, alone, back, backTo, rail, top, onClose, onBack }: SheetViewProps) {
   const ctx = useRender();
   const [flowChrome, setFlowChrome] = useState<FormFlowChrome>();
   const registerFlow = useCallback((chrome: FormFlowChrome) => {
@@ -57,7 +58,7 @@ export function SheetView({ modal, frame, page, closeAlways, alone, back, backTo
   const sheetContext = useMemo(() => ({ ...ctx, formFlowHost: { register: registerFlow } }), [ctx, registerFlow]);
   const closeSheet = useCallback(() => flowChrome ? flowChrome.close(onClose) : onClose(), [flowChrome, onClose]);
   // A level on show is the surface: a click on its bar or empty area selects the level (its Level Settings), not the sheet it is shown in. A page pushed in a sheet of a document without levels is the sheet's.
-  const ownKey = (alone || closeAlways) && page ? `level:${page.id}` as const : `modal:${modal.id}` as const;
+  const ownKey = pushedKind === 'modal' && page ? `modal:${page.id}` as const : (alone || closeAlways) && page ? `level:${page.id}` as const : `modal:${modal.id}` as const;
   const selected = useIsSelected(ctx.store, ownKey);
   // The present animation belongs to the sheet's arrival in Use. Fixed at mount: switching between Edit and Use never adds or
   // drops it, so an open sheet stays put instead of sliding in again.

@@ -9,11 +9,11 @@ Tick Every
 A haptic tick, and one VoiceOver step.
 Haptic Ticks
 Level Band
-At Rest
-Band
-Track
+Grabber
+None
+Grabber
 Zero Word
-The tile shows no band. The bubble still shows the value.
+The tile shows no band. The bubble still shows the value. Turn on Level Band to show a grabber.
 Value Text
 Shows
 60°

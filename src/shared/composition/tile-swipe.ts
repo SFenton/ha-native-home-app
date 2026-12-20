@@ -25,7 +25,7 @@ export const swipeSchema = object({
   action: callServiceSchema.optional(),
   zeroAction: callServiceSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
-  rest: z.enum(['band', 'track']).optional(),
+  rest: z.enum(['none', 'grabber']).optional(),
   zeroWord: text(40).optional(),
   /** A closed list of one: one call when the finger lifts. A throttled live mode would be `@2`. */
   commit: z.literal('release'),
@@ -85,7 +85,7 @@ export function swipeProblems(swipe: TileSwipe, tile: SwipeTile): SwipeProblem[]
   }
   if (swipe.format !== undefined && formatProblem(swipe.format)) found.push({ code: 'invalid_value', at: '/format' });
   if (tile === 'state-tile') for (const key of ['value', 'action', 'label'] as const) if (swipe[key] === undefined) found.push({ code: 'missing_required', at: `/${key}` });
-  if (swipe.rest === 'track' && swipe.band === false) found.push({ code: 'invalid_combination', at: '/rest' });
+  if (swipe.rest === 'grabber' && swipe.band === false) found.push({ code: 'invalid_combination', at: '/rest' });
   if (swipe.zeroAction?.confirmation?.type === 'additional') found.push({ code: 'invalid_combination', at: '/zeroAction/confirmation' });
   return found;
 }

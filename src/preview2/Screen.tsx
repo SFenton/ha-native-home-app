@@ -144,8 +144,9 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
       if (!modal) return null;
       // A level drawn alone follows the levels pushed inside it: the one on top is drawn, and Back returns to the one beneath.
       const inside = frame.pages.at(-1), level = document.levels?.find(item => item.id === (inside ?? (alone ? alone.id : undefined)));
+      const pushedModal = document.modals.find(item => item.id === inside);
       // Back returns to the level beneath, else to the sheet; the bar and the rail both name it.
-      const beneath = frame.pages.at(-2), backTo = (beneath === undefined ? modal : document.levels?.find(item => item.id === beneath) ?? document.pages.find(item => item.id === beneath))?.title;
+      const beneath = frame.pages.at(-2), backTo = (beneath === undefined ? modal : document.levels?.find(item => item.id === beneath) ?? document.modals.find(item => item.id === beneath) ?? document.pages.find(item => item.id === beneath))?.title;
       const placed = sheetFrame(win, modal.presentation);
       const pushed = frame.pages.length;
       // The folded Duo's sheet fills the height, so its Close sits in the rail like any sheet's (`DuoSheetPolicy`, `UKHassModal`): under the camera's keep-clear region and the status items, never beside the title.
@@ -155,7 +156,7 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
           groups: [{ id: 'sheet', shared: false, items: Array.from({ length: buttons }, (_, key) => ({ key: String(key), priority: 'required' as const })) }] });
         return { centre: laid.centre, top: laid.header?.top ?? RAIL.openTop, side: railSideOf(win), back: pushed > 0 };
       })() : undefined;
-      return <SheetView key={`${at}:${frame.modalId}`} modal={modal} frame={placed} rail={rail} alone={alone !== undefined} back={pushed > 0} backTo={backTo} page={level ?? document.pages.find(item => item.id === inside)} closeAlways={level !== undefined} top={at === nav.sheets.length - 1}
+      return <SheetView key={`${at}:${frame.modalId}`} modal={modal} frame={placed} rail={rail} alone={alone !== undefined} back={pushed > 0} backTo={backTo} page={level ?? pushedModal ?? document.pages.find(item => item.id === inside)} pushedKind={pushedModal ? 'modal' : level ? 'level' : undefined} closeAlways={level !== undefined || pushedModal !== undefined} top={at === nav.sheets.length - 1}
         onClose={() => ctx.run({ type: 'dismiss', scope: 'current-modal' })} onBack={() => ctx.navigate?.({ type: 'back' })}/>;
     })}
     {win.camera

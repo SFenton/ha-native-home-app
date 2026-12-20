@@ -1,4 +1,5 @@
-import type { CompositionDocument } from '../shared/composition/schema';
+import { expandRef, libraryById } from '../shared/composition/components';
+import type { ComponentRefNode, CompositionDocument } from '../shared/composition/schema';
 import { tabGroups } from './capacity';
 import { buildDocumentIndex, selectionKey, type DocumentIndex, type SelectionKey } from '../preview2/model';
 import { hidesInForce } from './navigation/hidesInForce';
@@ -34,6 +35,8 @@ export interface Link {
   /** The node (or header button) that holds the action, when one does. */
   holder?: { id: string; title: string };
   to: { kind: 'page' | 'modal' | 'tab'; id: string };
+  /** Present and true when a `push` action targets a modal inside the active sheet (`sh.sheet-modal-push@1`). */
+  pushed?: true;
 }
 
 /**
@@ -44,12 +47,24 @@ export interface Link {
 export function collectLinks(document: CompositionDocument): Link[] {
   const links: Link[] = [];
   const sources = new Map(document.dataSources.map(source => [source.id, source]));
+  const library = libraryById(document);
   const visit = (value: unknown, from: Link['from'], holder?: Link['holder'], seen = new Set<string>()) => {
     if (Array.isArray(value)) { value.forEach(item => visit(item, from, holder, seen)); return; }
     if (!value || typeof value !== 'object') return;
     const record = value as Record<string, unknown>;
+    if (record.type === 'component-ref' && typeof record.componentId === 'string') {
+      const entry = library.get(record.componentId);
+      const refKey = `component:${record.componentId}`;
+      if (entry && !seen.has(refKey)) {
+        visit(expandRef(record as unknown as ComponentRefNode, entry), from, holder, new Set(seen).add(refKey));
+        return;
+      }
+    }
     const own = typeof record.id === 'string' && ('title' in record || 'label' in record || record.type === 'shell-header') ? { id: record.id, title: String(record.title ?? record.label ?? 'Quick Links and Profile') } : holder;
-    if (record.type === 'push' && typeof record.pageId === 'string') links.push({ from, holder, to: { kind: 'page', id: record.pageId } });
+    if (record.type === 'push' && typeof record.pageId === 'string') {
+      const targetIsModal = document.modals.some(modal => modal.id === record.pageId);
+      links.push({ from, holder, to: { kind: targetIsModal ? 'modal' : 'page', id: record.pageId }, ...(targetIsModal ? { pushed: true as const } : {}) });
+    }
     else if (record.type === 'present' && typeof record.modalId === 'string') links.push({ from, holder, to: { kind: 'modal', id: record.modalId } });
     else if (record.type === 'select-tab' && typeof record.tabId === 'string') links.push({ from, holder, to: { kind: 'tab', id: record.tabId } });
     if (record.type === 'room-device-control' && typeof (record.props as { modalId?: unknown } | undefined)?.modalId === 'string')
@@ -83,11 +98,17 @@ export function levelOwners(document: CompositionDocument, links: Link[] = colle
   const bySheet = new Map<string, string[]>(), shared = new Set<string>(), owner = new Map<string, string>(), reach = new Map<string, Set<string>>();
   for (const modal of document.modals) {
     const reached = new Set<string>();
+    const visitedModals = new Set<string>([modal.id]);
     const walk = (from: Link['from']) => {
       for (const link of links) {
-        if (link.from.kind !== from.kind || link.from.id !== from.id || link.to.kind !== 'page' || !levelIds.has(link.to.id) || reached.has(link.to.id)) continue;
-        reached.add(link.to.id);
-        walk({ kind: 'level', id: link.to.id });
+        if (link.from.kind !== from.kind || link.from.id !== from.id) continue;
+        if (link.to.kind === 'page' && levelIds.has(link.to.id) && !reached.has(link.to.id)) {
+          reached.add(link.to.id);
+          walk({ kind: 'level', id: link.to.id });
+        } else if (link.to.kind === 'modal' && link.pushed && !visitedModals.has(link.to.id)) {
+          visitedModals.add(link.to.id);
+          walk({ kind: 'modal', id: link.to.id });
+        }
       }
     };
     walk({ kind: 'modal', id: modal.id });

@@ -36,7 +36,7 @@ const lightTile = (id: string, title: string, sourceId: string, props: Record<st
   const hasBrightness = lightDimmable(raw);
   const level = (pattern: string) => ({ type: 'format', pattern, args: { value: lightSwipeValue(raw) } });
   return { id, title, type: 'state-tile', layout: {}, icon: symbol('lightbulb'), binding: { entityId: entity, styleId: 'tc-light' }, filledWhen: is('on'),
-    props: { glyphPlacement: 'leading', ...(props.swipe ? { swipe: { ...props.swipe as Record<string, unknown>, value: lightSwipeValue(raw), action: service('light', 'turn_on', entity, 'brightness_pct'), zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: literal(entity) } }, enabledWhen: lightSwipeEnabled(raw), label: 'brightness', format: '{value}%', zeroWord: 'Off', rest: 'track', detent: 10 } } : {}),
+    props: { glyphPlacement: 'leading', ...(props.swipe ? { swipe: { ...props.swipe as Record<string, unknown>, value: lightSwipeValue(raw), action: service('light', 'turn_on', entity, 'brightness_pct'), zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: literal(entity) } }, enabledWhen: lightSwipeEnabled(raw), label: 'brightness', format: '{value}%', zeroWord: 'Off', rest: 'grabber', detent: 10 } } : {}),
       subtitle: { type: 'expr', value: { type: 'choose', cases: [
         { when: is('off'), then: literal(words.off ?? 'Off') },
         { when: { type: 'all', of: [is('on'), hasBrightness] }, then: level(words.level ?? '{value}%') },

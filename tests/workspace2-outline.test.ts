@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CompositionDocument } from '../src/shared/composition/schema';
-import { libraryGroups, surfaceWord } from '../src/workspace2/outline';
+import { collectLinks, libraryGroups, surfaceWord } from '../src/workspace2/outline';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
 
 const home = homeDomains.document as unknown as CompositionDocument;
@@ -57,5 +57,30 @@ describe('libraryGroups', () => {
     const loose = groups.find(group => group.id === 'loose');
     if (loose) expect(loose.rows.every(row => row.tags.includes('No Way In'))).toBe(true);
     expect(groups.filter(group => group.id !== 'loose').flatMap(group => group.rows).every(row => !row.tags.includes('No Way In'))).toBe(true);
+  });
+
+  it('collectLinks resolves modal pushes supplied through component-ref page-id arguments', () => {
+    const target = { ...structuredClone(home.modals[0]), id: 'demo-pushed-modal', title: 'Demo Pushed', components: [] };
+    const host = {
+      ...structuredClone(home.modals[0]),
+      id: 'demo-host-modal',
+      title: 'Demo Host',
+      components: [{ id: 'open-ref', type: 'component-ref', layout: { span: 1 }, componentId: 'open-tpl', args: { opens: target.id } }],
+    };
+    const doc = {
+      ...home,
+      modals: [...home.modals, host, target],
+      componentLibrary: [{
+        id: 'open-tpl',
+        name: 'Open',
+        params: [{ name: 'opens', kind: 'page-id' }],
+        bindings: [{ param: 'opens', nodeId: 'open-btn', field: 'action/pageId' }],
+        node: { id: 'open-btn', type: 'primary-button', title: 'Open', layout: { span: 1 }, props: {}, action: { type: 'push', pageId: 'page-home', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } },
+      }],
+    } as unknown as CompositionDocument;
+    const links = collectLinks(doc);
+    expect(links.some(link => link.from.kind === 'modal' && link.from.id === host.id && link.to.kind === 'modal' && link.to.id === target.id)).toBe(true);
+    const loose = libraryGroups(doc, 'sheets').find(group => group.id === 'loose')?.rows.map(row => row.surface.id) ?? [];
+    expect(loose).not.toContain(target.id);
   });
 });

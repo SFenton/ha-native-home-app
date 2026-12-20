@@ -44,15 +44,15 @@ const service = (name: string, data = false) => ({
 const param = (name: string, kind: 'entity-id' | 'text' | 'symbol' | 'value') => ({ name, kind });
 const binding = (param: string, field: string, nodeId = 'tile', sourceId?: string) => ({ param, field, ...(sourceId ? { sourceId } : { nodeId }) });
 const common = [
-  param('entity', 'entity-id'), param('title', 'text'), param('icon', 'symbol'), param('density', 'value'),
+  param('entity', 'entity-id'), param('title', 'text'), param('icon', 'symbol'),
 ];
 const commonBindings = [
-  binding('entity', 'entityId/value', 'tile', 'src-entity'), binding('entity', 'binding/entityId'), binding('title', 'title'), binding('icon', 'icon/name'), binding('density', 'props/density'),
+  binding('entity', 'entityId/value', 'tile', 'src-entity'), binding('entity', 'binding/entityId'), binding('title', 'title'), binding('icon', 'icon/name'),
 ];
 const root = (title: string, styleId: string) => ({
   id: 'tile', title, type: 'state-tile' as const, layout: { span: 1 }, icon: symbol('lightbulb'),
   binding: { entityId: 'light.example', styleId },
-  props: { glyphPlacement: 'leading' as const, density: 'regular' as const },
+  props: { glyphPlacement: 'leading' as const },
   filledWhen: state('on'),
 });
 export const lightTileTemplate: ComponentEntry = {
@@ -61,7 +61,7 @@ export const lightTileTemplate: ComponentEntry = {
   bindings: [...commonBindings, binding('entity', 'props/swipe/action/target/entity_id/value'), binding('entity', 'props/swipe/zeroAction/target/entity_id/value'), binding('swipeEnabled', 'props/swipe/enabledWhen')],
   node: { ...root('Light', 'light-power'), props: { ...root('Light', 'light-power').props, subtitle: { type: 'expr', value: subtitle() }, swipe: {
     axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, value: lightSwipeValue(), action: service('turn_on', true), zeroAction: service('turn_off'),
-    commit: 'release', detent: 10, haptic: 'detent', band: true, rest: 'track', zeroWord: 'Off', label: 'brightness', format: '{value}%', enabledWhen: lightSwipeEnabled(),
+    commit: 'release', detent: 10, haptic: 'detent', band: true, rest: 'grabber', zeroWord: 'Off', label: 'brightness', format: '{value}%', enabledWhen: lightSwipeEnabled(),
   } } },
 };
 export const powerTileTemplate: ComponentEntry = {
@@ -98,55 +98,15 @@ export interface InstalledLightIds {
   styles: { light: string; switch: string; boolean: string };
   templates: { light: string; power: string };
 }
-function allocate<T extends { id: string }>(
-  existing: readonly T[],
-  canonical: T,
-  same: (a: T, b: T) => boolean,
-): { id: string; added?: T } {
-  const byId = new Map(existing.map(item => [item.id, item]));
-  const current = byId.get(canonical.id);
-  if (!current) return { id: canonical.id, added: canonical };
-  if (same(current, canonical)) return { id: canonical.id };
-  const match = existing.find(item => same({ ...item, id: canonical.id }, canonical));
-  if (match) return { id: match.id };
-  let suffix = 2;
-  while (byId.has(`${canonical.id}-${suffix}`)) suffix += 1;
-  const id = `${canonical.id}-${suffix}`;
-  return { id, added: { ...canonical, id } };
-}
-const sameJson = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 /**
- * Ensures the canonical light styles and templates exist in `document` without overwriting maker-authored
- * entries that share an id: on a collision, allocates a deterministic non-colliding id and returns the ids
- * to reference.
+ * Ensures the canonical light styles and templates, replacing stale definitions at their canonical ids.
  */
 export function ensureLightTemplates(document: CompositionDocument): { document: CompositionDocument; ids: InstalledLightIds } {
-  const styles = [...(document.stateStyles?.styles ?? [])];
-  const lightStyle = allocate(styles, lightPowerStyles[0], sameJson);
-  if (lightStyle.added) styles.push(lightStyle.added);
-  const switchStyle = allocate(styles, lightPowerStyles[1], sameJson);
-  if (switchStyle.added) styles.push(switchStyle.added);
-  const booleanStyle = allocate(styles, lightPowerStyles[2], sameJson);
-  if (booleanStyle.added) styles.push(booleanStyle.added);
-
-  const canonicalLight: ComponentEntry = lightStyle.id === 'light-power'
-    ? lightTileTemplate
-    : { ...lightTileTemplate, node: { ...lightTileTemplate.node, binding: { ...(lightTileTemplate.node as any).binding, styleId: lightStyle.id } } as any };
-  const canonicalPower: ComponentEntry = switchStyle.id === 'switch-power'
-    ? powerTileTemplate
-    : { ...powerTileTemplate, node: { ...powerTileTemplate.node, binding: { ...(powerTileTemplate.node as any).binding, styleId: switchStyle.id } } as any };
-
-  const entries = [...(document.componentLibrary ?? [])];
-  const lightTpl = allocate(entries, canonicalLight, sameJson);
-  if (lightTpl.added) entries.push(lightTpl.added);
-  const powerTpl = allocate(entries, canonicalPower, sameJson);
-  if (powerTpl.added) entries.push(powerTpl.added);
-
   return {
-    document: { ...document, stateStyles: { type: 'state-styles@1', styles }, componentLibrary: entries },
+    document: installLightTemplates(document, { overwrite: true }),
     ids: {
-      styles: { light: lightStyle.id, switch: switchStyle.id, boolean: booleanStyle.id },
-      templates: { light: lightTpl.id, power: powerTpl.id },
+      styles: { light: 'light-power', switch: 'switch-power', boolean: 'boolean-power' },
+      templates: { light: 'tpl-light-tile', power: 'tpl-power-tile' },
     },
   };
 }
@@ -154,7 +114,7 @@ export function lightTemplateRef(
   id: string,
   title: string,
   entity: string,
-  options: { icon?: string; density?: 'regular' | 'compact'; styleId?: string; ids?: InstalledLightIds } = {},
+  options: { icon?: string; styleId?: string; ids?: InstalledLightIds } = {},
 ): ComponentRefNode {
   const light = entity.startsWith('light.');
   const componentId = light ? (options.ids?.templates.light ?? 'tpl-light-tile') : (options.ids?.templates.power ?? 'tpl-power-tile');
@@ -163,5 +123,5 @@ export function lightTemplateRef(
     : (options.ids?.styles.switch ?? 'switch-power'));
   return { id, type: 'component-ref', layout: { span: 1 }, componentId,
     args: { entity, title, icon: options.icon ?? 'lightbulb' },
-    ...(light ? options.density ? { values: { density: options.density } } : {} : { values: { styleId: powerStyleId, ...(options.density ? { density: options.density } : {}) } }) };
+    ...(light ? {} : { values: { styleId: powerStyleId } }) };
 }

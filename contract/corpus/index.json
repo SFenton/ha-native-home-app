@@ -16852,12 +16852,12 @@
     {
       "file": "accept/tile-layout-options-accept.json",
       "outcome": "accept",
-      "note": "Accepts tile-layout-options."
+      "note": "Accepts sh.tile-layout-options@2."
     },
     {
       "file": "reject/tile-layout-options-capability-missing.json",
       "outcome": "reject",
-      "note": "Rejects capability-missing for tile-layout-options.",
+      "note": "Rejects capability-missing for sh.tile-layout-options@2.",
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
@@ -16866,16 +16866,16 @@
     {
       "file": "reject/tile-layout-options-tile-face.json",
       "outcome": "reject",
-      "note": "Rejects tile-face for tile-layout-options.",
+      "note": "Rejects tile-face for sh.tile-layout-options@2.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/glyphPlacement"
       }
     },
     {
-      "file": "reject/tile-layout-options-density-tile-face.json",
+      "file": "reject/tile-layout-options-density.json",
       "outcome": "reject",
-      "note": "Rejects density-tile-face for tile-layout-options.",
+      "note": "Rejects density for sh.tile-layout-options@2.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/density"
@@ -16884,30 +16884,39 @@
     {
       "file": "accept/tile-swipe-options-accept.json",
       "outcome": "accept",
-      "note": "Accepts tile-swipe-options."
+      "note": "Accepts sh.tile-swipe-options@2."
     },
     {
       "file": "reject/tile-swipe-options-capability-missing.json",
       "outcome": "reject",
-      "note": "Rejects capability-missing for tile-swipe-options.",
+      "note": "Rejects capability-missing for sh.tile-swipe-options@2.",
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/tile-swipe-options-track-band-false.json",
+      "file": "reject/tile-swipe-options-grabber-band-false.json",
       "outcome": "reject",
-      "note": "Rejects track-band-false for tile-swipe-options.",
+      "note": "Rejects grabber-band-false for sh.tile-swipe-options@2.",
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/swipe/rest"
       }
     },
     {
+      "file": "reject/tile-swipe-options-rest-track.json",
+      "outcome": "reject",
+      "note": "Rejects rest-track for sh.tile-swipe-options@2.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/rest"
+      }
+    },
+    {
       "file": "reject/tile-swipe-options-zero-control.json",
       "outcome": "reject",
-      "note": "Rejects zero-control for tile-swipe-options.",
+      "note": "Rejects zero-control for sh.tile-swipe-options@2.",
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/data/fields/position"
@@ -16916,7 +16925,7 @@
     {
       "file": "reject/tile-swipe-options-zero-confirmation.json",
       "outcome": "reject",
-      "note": "Rejects zero-confirmation for tile-swipe-options.",
+      "note": "Rejects zero-confirmation for sh.tile-swipe-options@2.",
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/confirmation"
@@ -16925,7 +16934,7 @@
     {
       "file": "reject/tile-swipe-options-tile-face.json",
       "outcome": "reject",
-      "note": "Rejects tile-face for tile-swipe-options.",
+      "note": "Rejects tile-face for sh.tile-swipe-options@2.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/swipe/rest"
@@ -16943,6 +16952,75 @@
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/sheet-modal-push-from-modal.json",
+      "outcome": "accept",
+      "note": "A push from a modal opens another modal inside its host sheet."
+    },
+    {
+      "file": "accept/sheet-modal-push-from-level.json",
+      "outcome": "accept",
+      "note": "A push from a level opens a modal inside the host sheet."
+    },
+    {
+      "file": "accept/sheet-modal-push-component-page-id.json",
+      "outcome": "accept",
+      "note": "A page-id argument expanded in a modal can target another modal."
+    },
+    {
+      "file": "reject/sheet-modal-push-from-page.json",
+      "outcome": "reject",
+      "note": "A root page cannot push a modal.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/action/pageId"
+      }
+    },
+    {
+      "file": "reject/sheet-modal-push-dismiss-then-push.json",
+      "outcome": "reject",
+      "note": "A leaving destination cannot push a modal.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/components/0/action/destination/pageId"
+      }
+    },
+    {
+      "file": "reject/sheet-modal-push-capability-missing.json",
+      "outcome": "reject",
+      "note": "A modal push must declare the shipped capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/sheet-modal-push-ground-mismatch.json",
+      "outcome": "reject",
+      "note": "A non-host target ground requires a dark, non-adaptive, non-full-screen host.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/components/0/action/pageId"
+      }
+    },
+    {
+      "file": "reject/sheet-modal-push-ground-mismatch-transitive.json",
+      "outcome": "reject",
+      "note": "A non-host target ground pushed transitively through a dark modal still fails if an ancestor host sheet is incompatible.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/1/components/0/action/pageId"
+      }
+    },
+    {
+      "file": "reject/sheet-modal-push-unknown-id.json",
+      "outcome": "reject",
+      "note": "A push to an unknown target remains an invalid reference.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/components/0/action/pageId"
       }
     }
   ]

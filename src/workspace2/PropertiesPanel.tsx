@@ -252,7 +252,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     || (nodeType === 'state-tile' && !roomFace && /^props\.roomFace(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && !overviewFace && /^props\.overviewFace(\.|$)/.test(dialRel(at)))
     || ((roomFace || overviewFace) && /^(action|glyphTint|discGlyphTint|cellFit|enabledWhen|activeWhen|filledWhen|errorWhen|props\.subtitle)(\.|$)/.test(dialRel(at)))
-    || (projectedFace && /^props\.(glyphPlacement|density)(\.|$)/.test(dialRel(at)))
+    || (projectedFace && /^props\.glyphPlacement(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && /^props\.words(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && dialRel(at) === 'props.openHint')
     || (cameraFace && /^(binding|props\.(subtitle|progress|discs|swipe|providerFeedback)|action|icon|badge|glyphTint|discGlyphTint|cellFit|enabledWhen|activeWhen|filledWhen|errorWhen)(\.|$)/.test(dialRel(at)))

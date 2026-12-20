@@ -4,6 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CompositionStore } from '../server/composition-store';
 import { migrateComposition } from '../src/shared/composition/migrate';
+import { compileCompositionDocument } from '../src/shared/composition/compiler';
+import { roomLightsModal } from '../src/shared/composition/room-lights';
+import { installLightTemplates } from '../src/shared/composition/light-templates';
 import corpus from '../contract/corpus/accept/device-bedroom-config.json';
 import oldFields from './fixtures/bedroom-config-old-fields.json';
 
@@ -33,6 +36,42 @@ describe('migrateComposition', () => {
     expect(migrateComposition(null)).toEqual({ document: null, changes: [] });
     expect(migrateComposition({ dataSources: [null, { model: 'bedroom-config@1', inputs: { beds: 'x', environment: [] } }] }).changes).toEqual([]);
   });
+
+  it('upgrades only state-tile density and swipe rest, and removes template density values and bindings', () => {
+    const document = structuredClone(corpus.document);
+    const tile = { id: 'tile', type: 'state-tile', props: { density: 'compact', swipe: { rest: 'track' } } };
+    const ref = { id: 'ref', type: 'component-ref', componentId: 'template', values: { density: 'compact', other: true } };
+    const input = { ...document, pages: [{ ...document.pages[0], components: [tile, ref] }],
+      componentLibrary: [{ id: 'template', node: { ...structuredClone(tile), id: 'body' }, params: [{ name: 'density', kind: 'value' }, { name: 'other', kind: 'value' }],
+        bindings: [{ param: 'density', field: 'props/density' }, { param: 'other', field: 'props/other' }] }] };
+    const first = migrateComposition(input);
+    expect(first.changes).toHaveLength(7);
+    expect(JSON.stringify(first.document)).not.toContain('density');
+    expect(JSON.stringify(first.document)).toContain('"rest":"grabber"');
+    expect(JSON.stringify(input)).toContain('"rest":"track"');
+    expect(migrateComposition(first.document).changes).toEqual([]);
+    expect(migrateComposition({ ...input, pages: [{ ...document.pages[0], components: [{ ...tile, props: { swipe: { rest: 'band' } } }] }] }).document)
+      .toMatchObject({ pages: [{ components: [{ props: { swipe: {} } }] }] });
+  });
+
+  it('preserves unrelated component parameters named density when not bound to state-tile props/density', () => {
+    const document = structuredClone(corpus.document);
+    const body = { id: 'body', type: 'state-tile', title: 'Tile', props: {} };
+    const ref = { id: 'ref', type: 'component-ref', componentId: 'custom-tpl', values: { density: 'air-quality' } };
+    const input = {
+      ...document,
+      pages: [{ ...document.pages[0], components: [ref] }],
+      componentLibrary: [{
+        id: 'custom-tpl',
+        node: body,
+        params: [{ name: 'density', kind: 'value' }],
+        bindings: [{ param: 'density', nodeId: 'body', field: 'props/label' }],
+      }],
+    };
+    const migrated = migrateComposition(input);
+    expect(migrated.changes).toEqual([]);
+    expect(migrated.document).toEqual(input);
+  });
 });
 
 describe('CompositionStore.migrateDraft', () => {
@@ -50,17 +89,46 @@ describe('CompositionStore.migrateDraft', () => {
     return { directory, statePath, draft };
   }
 
-  it('opens nothing the current rules refuse, then rewrites that draft as the next revision', async () => {
+  it('upgrades a stored draft at boot without changing its revision', async () => {
     const { directory, draft } = await directoryWithOldDraft();
-    await expect(CompositionStore.open(directory)).rejects.toThrow();
-    expect(await CompositionStore.migrateDraft(directory, document => migrateComposition(document).document)).toEqual({ from: draft.revision, to: draft.revision + 1 });
     const reopened = await CompositionStore.open(directory);
     cleanup.push(() => reopened.close());
     const saved = reopened.getDraft();
-    expect(saved.revision).toBe(draft.revision + 1);
+    expect(saved.revision).toBe(draft.revision);
     expect(saved.publisherId).toBe(draft.publisherId);
     expect(saved.document.dataSources).toEqual(corpus.document.dataSources);
     expect(saved.capabilities).toContain('sh.bedroom-config@1');
+    expect(await CompositionStore.migrateDraft(directory, document => migrateComposition(document).document)).toBeNull();
+  });
+
+  it('upgrades both the draft and the published revision atomically, including a manifest-only retirement', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'native-tile-upgrade-'));
+    cleanup.push(() => rm(directory, { recursive: true, force: true }));
+    const store = await CompositionStore.open(directory);
+    const base = store.getDraft();
+    const template = installLightTemplates(base.document, { overwrite: true });
+    const modal = roomLightsModal({ id: 'demo-lights', title: 'Demo Lights', idPrefix: 'demo', group: 'light.demo_group', members: [{ entityId: 'light.demo_a', title: 'A' }, { entityId: 'light.demo_b', title: 'B' }] });
+    const saved = await store.save({ ...template, modals: [modal] }, base.revision);
+    await store.publish(saved.revision);
+    await store.close();
+    const statePath = path.join(directory, 'native-v2', 'state.json');
+    const revisionPath = path.join(directory, 'native-v2', 'revisions', `${saved.revision}.json`);
+    const state = JSON.parse(await readFile(statePath, 'utf8')), revision = JSON.parse(await readFile(revisionPath, 'utf8'));
+    const stale = (envelope: typeof revision) => {
+      const next = structuredClone(envelope);
+      next.capabilities = next.capabilities.map((id: string) => id === 'sh.tile-swipe-options@2' || id === 'sh.tile-layout-options@2' ? id.replace('@2', '@1') : id);
+      return next;
+    };
+    await writeFile(statePath, JSON.stringify({ ...state, draft: stale(state.draft) }));
+    await writeFile(revisionPath, JSON.stringify(stale(revision)));
+    const reopened = await CompositionStore.open(directory);
+    cleanup.push(() => reopened.close());
+    expect(reopened.getDraft().capabilities).toContain('sh.tile-swipe-options@2');
+    expect(reopened.getDraft().capabilities).toContain('sh.tile-layout-options@2');
+    expect(reopened.getPublished().revision).toBe(saved.revision);
+    expect(reopened.getPublished().publishedAt).toBe(revision.publishedAt);
+    expect(JSON.parse(await readFile(revisionPath, 'utf8')).capabilities).toEqual(reopened.getPublished().capabilities);
+    expect(compileCompositionDocument(reopened.getDraft().document).capabilities).toEqual(reopened.getDraft().capabilities);
   });
 
   it('writes nothing when the draft already compiles', async () => {

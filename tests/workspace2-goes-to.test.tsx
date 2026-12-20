@@ -106,7 +106,7 @@ describe('the Goes to row', () => {
     render(<Surface document={document} path={paths.palette}/>);
     open();
     expect(groupsShown()).toEqual([
-      ['Pages', ['Canvas', 'Shelf', 'Sample Detail']], ['Levels', ['Demo Level A', 'Demo Level B', 'Demo Level C']], ['Sheets', ['Palette', 'Gallery']], ['Modals', ['Demo Modal']],
+      ['Pages', ['Canvas', 'Shelf', 'Sample Detail']], ['Levels', ['Demo Level A', 'Demo Level B', 'Demo Level C']], ['Sheets', ['Palette (in this sheet)', 'Gallery (in this sheet)', 'Palette', 'Gallery']], ['Modals', ['Demo Modal (in this sheet)', 'Demo Modal']],
     ]);
   });
 
@@ -227,6 +227,24 @@ describe('Show on Goes to', () => {
     expect(showTarget(document, paths.levelA, 'level:demo_level_b', { kind: 'level', id: 'demo_level_a', sheetId: document.modals[0].id })).toMatchObject({ sheetId: document.modals[0].id });
     expect(showTarget(document, paths.gallery, 'level:demo_level_g', { kind: 'modal', id: document.modals[0].id })).toMatchObject({ sheetId: 'demo_gallery' });
     expect(showTarget(document, paths.page, 'level:demo_level_c')).toEqual({ kind: 'level', id: 'demo_level_c' });
+  });
+
+  it('keeps the original host sheet when showing a destination from a pushed modal', () => {
+    const { document } = fixture();
+    const chained = structuredClone(document) as CompositionDocument;
+    const hostId = chained.modals[0].id;
+    (chained.modals[0].components[0] as J).action = push('demo_gallery');
+    chained.modals[1].components.push({ ...(structuredClone(chained.modals[1].components[0]) as J), id: 'push-demo-modal', action: push('demo_modal') } as never);
+    const galleryAction: EditorPath = ['modals', 1, 'components', chained.modals[1].components.length - 1, 'action'];
+    expect(showTarget(chained, galleryAction, 'sheet-modal:demo_modal', { kind: 'modal', id: 'demo_gallery', sheetId: hostId }))
+      .toEqual({ kind: 'modal', id: 'demo_modal', sheetId: hostId });
+    expect(showTarget(chained, galleryAction, `sheet-modal:${hostId}`, { kind: 'modal', id: 'demo_gallery', sheetId: hostId }))
+      .toEqual({ kind: 'modal', id: hostId, sheetId: hostId });
+    // Levels pushed from a pushed modal also keep the original host sheet (and its Back path).
+    const levelGIndex = (chained.levels ?? []).findIndex(level => level.id === 'demo_level_g');
+    const levelGAction: EditorPath = ['levels', levelGIndex, 'components', 0, 'action'];
+    expect(showTarget(chained, levelGAction, 'level:demo_level_b', { kind: 'level', id: 'demo_level_g', sheetId: hostId }))
+      .toEqual({ kind: 'level', id: 'demo_level_b', sheetId: hostId });
   });
 
   it('titles what a value opens, and nothing for an unknown one', () => {

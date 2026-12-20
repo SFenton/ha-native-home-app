@@ -7,11 +7,12 @@
   .sh-swipe:not([data-swiping]) { transition: transform .2s var(--ease-standard), box-shadow .2s var(--ease-standard); }
   /* The band follows every sample with no animation; at rest a live change moves it on `quick`. */
   .sh-swipe .sh-dv-lighttile-band, .sh-swipe .sh-swipe-band { transition: width .2s var(--ease-standard); }
-  .sh-swipe-track, .sh-swipe-track-fill { position: absolute; inset-inline: 16px; bottom: 6px; height: 3px; border-radius: 3px; pointer-events: none; }
-  .sh-swipe-track { background: color-mix(in srgb, currentColor 18%, transparent); }
-  .sh-swipe-track-fill { width: calc((100% - 32px) * var(--share, 0)); background: color-mix(in srgb, currentColor 45%, transparent); }
-  @media (prefers-color-scheme: light) { .sh-swipe-track { background: color-mix(in srgb, currentColor 12%, transparent); } }
-  @media (prefers-contrast: more) { .sh-swipe-track { background: color-mix(in srgb, currentColor 35%, transparent); } }
+  .sh-swipe-grabber { position: absolute; z-index: 1; inset-inline-start: clamp(6px, calc(var(--share, 0) * 100% - 8px), calc(100% - var(--grabber-trailing-clear, 10px))); width: 4px; height: 24px; border-radius: 2px; top: 50%; transform: translateY(-50%); background: currentColor; opacity: .50; pointer-events: none; transition: inset-inline-start .2s var(--ease-standard), opacity .2s var(--ease-standard); }
+  .sh-tile:has(> .sh-swipe-grabber) .sh-tile-glyph, .sh-tile:has(> .sh-swipe-grabber) .sh-tile-title, .sh-tile:has(> .sh-swipe-grabber) .sh-tile-line { position: relative; z-index: 2; }
+  .sh-swipe[data-swiping] .sh-swipe-grabber { opacity: .80; transition: opacity .2s var(--ease-standard); }
+  .sh-tile:has(> .sh-swipe-grabber) .sh-tile-title, .sh-tile:has(> .sh-swipe-grabber) .sh-tile-line { padding-inline-end: var(--grabber-text-clear, 0px); }
+  @media (prefers-color-scheme: light) { .sh-swipe-grabber { opacity: .45; } .sh-swipe[data-swiping] .sh-swipe-grabber { opacity: .75; } }
+  @media (prefers-contrast: more) { .sh-swipe-grabber { opacity: .95; } .sh-swipe[data-swiping] .sh-swipe-grabber { opacity: 1; } }
   .sh-swipe[data-swiping] .sh-dv-lighttile-band, .sh-swipe[data-swiping] .sh-swipe-band { transition: none; }
   .sh-swipe-band { position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(var(--share, 0) * 100%); background: rgba(255, 255, 255, .22); pointer-events: none; }
   /* The bubble: a capsule in the sheet-cell dark with white text in both appearances, monospaced digits, hidden from VoiceOver. */

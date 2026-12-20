@@ -179,11 +179,11 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     const line = liveFill && shown !== undefined && swipe ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || entity?.state || 'Unavailable';
     return <Face icon={!node.icon ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active ?? (look?.colour.active || Boolean(look?.fill))}
     style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!node.action && look && action && action.tappable !== false && look.acceptsTaps ? play : undefined}
-    badge={badge} enabled={enabled} density={node.props.density} unavailable={look?.stateClass === 'unknown' || !entity || entity.state === 'unavailable'} className={`${look ? `sh-state-tile sh-class-${look.colour.class} sh-effect-${look.indicator}${filled ? ' sh-filled' : ''}${look.fill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.density === 'compact' ? ' sh-tile-compact' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}`.trim()}>
+    badge={badge} enabled={enabled} unavailable={look?.stateClass === 'unknown' || !entity || entity.state === 'unavailable'} className={`${look ? `sh-state-tile sh-class-${look.colour.class} sh-effect-${look.indicator}${filled ? ' sh-filled' : ''}${look.fill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}`.trim()}>
     {look?.showsArc ? <span className="sh-state-arc" data-testid="state-arc" aria-hidden="true"/> : null}
     {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
     {spec ? (share => share === null ? null : <span className="sh-swipe-band" data-testid="swipe-band" aria-hidden="true" style={{ '--share': share } as CSSProperties}/>)(bandShare(spec, shown)) : <TileProgress operand={node.props.progress}/>}
-    {spec?.enabled && swipe?.rest === 'track' && swipe.band !== false && <><span className="sh-swipe-track" aria-hidden="true"/><span className="sh-swipe-track-fill" aria-hidden="true" style={{ '--share': bandShare(spec, shown) ?? 0 } as CSSProperties}/></>}
+    {spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false && <span className="sh-swipe-grabber" aria-hidden="true" style={{ '--share': bandShare(spec, shown) ?? 0 } as CSSProperties}/>}
   </Face>;
   };
   const discs = (node.props.discs ?? []).filter(disc => mode === 'edit' || ruleHolds(disc, env));
@@ -196,8 +196,12 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const count = discs.length + (leading ? 1 : 0);
   const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon, Boolean(node.action))) : 'natural';
   const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
+  const showsChevron = Boolean(node.action);
+  const grabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false);
+  const trailingClear = fit === 'below' || (count === 0 && !showsChevron) ? 10 : 12 + (showsChevron ? 20 : 0) + count * 44 + Math.max(0, count - 1) * 8 + 10;
+  const textClear = grabber ? (fit === 'below' || (count === 0 && !showsChevron) ? 0 : count > 0 ? 6 : 14) : 0;
   return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={hasFill ? 'filled' : undefined} data-cell-fit={natural ? 'natural' : undefined}
-    style={{ '--reserve': `${fit === 'below' ? 14 : reserve}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
+    style={{ '--reserve': `${fit === 'below' ? 14 : reserve}px`, '--grabber-trailing-clear': `${trailingClear}px`, '--grabber-text-clear': `${textClear}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
     {face}
     {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={enabled}/>)}</span>}
     {leading && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" aria-label={action.verb} disabled={!enabled} onClick={() => mode === 'use' && play()}><Glyph symbol={{ name: action.icon }} size={18}/></button></span>}

@@ -1,10 +1,11 @@
-import type { CompositionAction, CompositionDocument } from '../shared/composition/schema';
+import { expandRef, libraryById } from '../shared/composition/components';
+import type { ComponentRefNode, CompositionAction, CompositionDocument } from '../shared/composition/schema';
 
 /**
  * The page, sheet or level the preview shows. A level is shown inside a sheet: `sheetId` names the one it is shown in. Absent, the sheet already on
  * show decides when it reaches the level, else the first sheet that does, else no sheet and the level is drawn alone.
  */
-export type NavSurface = { kind: 'page' | 'modal'; id: string } | { kind: 'level'; id: string; sheetId?: string };
+export type NavSurface = { kind: 'page'; id: string } | { kind: 'modal'; id: string; sheetId?: string } | { kind: 'level'; id: string; sheetId?: string };
 /**
  * One presented sheet and the pages and levels pushed inside it (its root is the modal itself). A level no sheet opens is drawn `alone`: `modalId`
  * is then the level's own id, there is no modal behind it and it has Close and no Back.
@@ -37,9 +38,10 @@ const hasPage = (document: CompositionDocument, id: string) => document.pages.so
 const hasModal = (document: CompositionDocument, id: string) => document.modals.some(modal => modal.id === id);
 /** Whether `id` is a level of a sheet (`levels[]`, `sh.sheet-levels@1`): a surface a push inside a sheet reaches without leaving it. */
 export const isLevel = (document: CompositionDocument, id: string) => document.levels?.some(level => level.id === id) ?? false;
+export const isModal = (document: CompositionDocument, id: string) => hasModal(document, id);
 const same = (a: NavSurface | undefined, b: NavSurface | undefined) => a?.kind === b?.kind && a?.id === b?.id
-  // A level named without its sheet stands for the level wherever it is shown.
-  && (a?.kind !== 'level' || b?.kind !== 'level' || a.sheetId === undefined || b.sheetId === undefined || a.sheetId === b.sheetId);
+  // A surface named without its sheet stands for it wherever it is shown.
+  && (a?.kind !== 'level' && a?.kind !== 'modal' || b?.kind !== 'level' && b?.kind !== 'modal' || a.sheetId === undefined || b.sheetId === undefined || a.sheetId === b.sheetId);
 /** Whether two surfaces are the same page, sheet or level. */
 export const sameSurface = same;
 
@@ -62,6 +64,7 @@ export function currentSurface(document: CompositionDocument, state: NavState): 
   if (sheet) {
     const top = sheet.pages.at(-1) ?? (sheet.alone ? sheet.modalId : undefined);
     if (top !== undefined && isLevel(document, top)) return sheet.alone ? { kind: 'level', id: top } : { kind: 'level', id: top, sheetId: sheet.modalId };
+    if (top !== undefined && isModal(document, top)) return { kind: 'modal', id: top, sheetId: sheet.modalId };
     return top !== undefined ? { kind: 'page', id: top } : { kind: 'modal', id: sheet.modalId };
   }
   return { kind: 'page', id: basePageId(document, state) };
@@ -77,12 +80,14 @@ function pushOnto(stack: readonly string[], pageId: string): { stack: readonly s
 function pushPage(document: CompositionDocument, state: NavState, pageId: string): NavState {
   const sheet = state.sheets.at(-1);
   const inSheet = (): NavState => {
+    if (pageId === sheet!.modalId) return sheet!.pages.length ? { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet!, pages: [] }], motion: 'pop' } : state;
     const next = pushOnto(sheet!.pages, pageId);
     if (next.motion === 'none') return state;
     return { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet!, pages: next.stack }], motion: next.motion };
   };
   // A level opens inside its sheet and nowhere else: a page cannot open one.
   if (isLevel(document, pageId)) return sheet ? inSheet() : state;
+  if (isModal(document, pageId)) return sheet ? inSheet() : state;
   if (!hasPage(document, pageId)) return state;
   // A document without levels keeps the push inside the sheet it has always had (the rule is scoped to documents that declare `levels`).
   if (sheet && document.levels === undefined) return inSheet();
@@ -177,20 +182,40 @@ export function navigateTo(document: CompositionDocument, state: NavState, surfa
     return { ...under, sheets: [{ modalId, pages }], motion: 'none', emptyBase: under.emptyBase };
   }
   if (!hasModal(document, surface.id)) return state;
+  if (surface.sheetId) {
+    if (!hasModal(document, surface.sheetId)) return state;
+    const open = state.sheets.length === 1 && state.sheets[0].modalId === surface.sheetId && !state.sheets[0].alone ? state.sheets[0] : undefined;
+    if (surface.id === surface.sheetId) {
+      const under = open ? state : navigateTo(document, state, { kind: 'modal', id: surface.sheetId });
+      return { ...under, sheets: [{ modalId: surface.sheetId, pages: [] }], motion: 'none', emptyBase: under.emptyBase };
+    }
+    const pages = stackToLevel(document, open?.pages, surface.sheetId, surface.id);
+    if (!pages) return state;
+    const under = open ? state : navigateTo(document, state, { kind: 'modal', id: surface.sheetId });
+    return { ...under, sheets: [{ modalId: surface.sheetId, pages }], motion: 'none', emptyBase: under.emptyBase };
+  }
   const presenter = presenterOf(document, surface.id);
   const base = presenter ? navigateTo(document, state, { kind: 'page', id: presenter }) : { ...state, sheets: [] };
   return { ...base, sheets: [{ modalId: surface.id, pages: [] }], motion: 'none', emptyBase: !presenter };
 }
 
-/** The levels `surface` pushes to, in document order, anywhere in its own content. */
+/** The levels and modals `surface` pushes to, in document order, anywhere in its own content (including expanded `component-ref` nodes). */
 function levelsPushedBy(document: CompositionDocument, surface: unknown): string[] {
   const found: string[] = [];
-  const visit = (value: unknown): void => {
+  const library = libraryById(document);
+  const visit = (value: unknown, seenRefs = new Set<string>()): void => {
     if (!value || typeof value !== 'object') return;
-    if (Array.isArray(value)) { value.forEach(visit); return; }
+    if (Array.isArray(value)) { value.forEach(item => visit(item, seenRefs)); return; }
     const record = value as Record<string, unknown>;
-    if (record.type === 'push' && typeof record.pageId === 'string' && isLevel(document, record.pageId) && !found.includes(record.pageId)) found.push(record.pageId);
-    Object.values(record).forEach(visit);
+    if (record.type === 'component-ref' && typeof record.componentId === 'string') {
+      const entry = library.get(record.componentId);
+      if (entry && !seenRefs.has(record.componentId)) {
+        visit(expandRef(record as unknown as ComponentRefNode, entry), new Set(seenRefs).add(record.componentId));
+        return;
+      }
+    }
+    if (record.type === 'push' && typeof record.pageId === 'string' && (isLevel(document, record.pageId) || isModal(document, record.pageId)) && !found.includes(record.pageId)) found.push(record.pageId);
+    Object.values(record).forEach(child => visit(child, seenRefs));
   };
   visit(surface);
   return found;
@@ -200,18 +225,21 @@ function levelsPushedBy(document: CompositionDocument, surface: unknown): string
  * `from` is the target, undefined when no chain reaches it.
  */
 function levelChain(document: CompositionDocument, from: { modalId: string } | { levelId: string }, target: string): string[] | undefined {
-  const start = 'levelId' in from ? document.levels?.find(level => level.id === from.levelId) : document.modals.find(modal => modal.id === from.modalId);
+  const startId = 'levelId' in from ? from.levelId : from.modalId;
+  const start = 'levelId' in from
+    ? (document.levels?.find(level => level.id === from.levelId) ?? document.modals.find(modal => modal.id === from.levelId))
+    : document.modals.find(modal => modal.id === from.modalId);
   if (!start) return undefined;
-  if ('levelId' in from && from.levelId === target) return [];
+  if (startId === target) return [];
   const queue: { chain: string[]; surface: unknown }[] = [{ chain: [], surface: start }];
-  const seen = new Set<string>('levelId' in from ? [from.levelId] : []);
+  const seen = new Set<string>([startId]);
   for (let at = 0; at < queue.length; at += 1) {
     for (const next of levelsPushedBy(document, queue[at].surface)) {
       if (seen.has(next)) continue;
       seen.add(next);
       const chain = [...queue[at].chain, next];
       if (next === target) return chain;
-      queue.push({ chain, surface: document.levels!.find(level => level.id === next) });
+      queue.push({ chain, surface: document.levels?.find(level => level.id === next) ?? document.modals.find(modal => modal.id === next) });
     }
   }
   return undefined;

@@ -19,7 +19,7 @@ describe('sh.tile-swipe@1 corpus', () => {
     expect(pendingCompositionCapabilities).not.toContain('sh.tile-swipe@1');
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
     expect(ours.filter(item => item.outcome === 'accept' || (item.pending && !item.studioIssue)).length).toBe(14);
-    expect(ours.filter(item => item.outcome === 'reject').length).toBe(34);
+    expect(ours.filter(item => item.outcome === 'reject').length).toBe(35);
   });
   it.each(ours.filter(item => item.outcome === 'accept' && !item.file.includes('no-swipe')))('compiles $file and declares the id', item => {
     const document = envelope(item.file);
@@ -82,7 +82,7 @@ describe('Swipe to Adjust presets', () => {
     expect(temperature.format).toBe('{value}°');
     const volume = presetSwipe('volume', 'media_player.demo', 'speaker');
     expect(JSON.stringify(volume.action)).toContain('"op":"divide"');
-    expect(presetSwipe('brightness', 'light.demo', 'source')).toMatchObject({ axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', rest: 'track', zeroWord: 'Off' });
+    expect(presetSwipe('brightness', 'light.demo', 'source')).toMatchObject({ axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', rest: 'grabber', zeroWord: 'Off' });
   });
   it('summarises the row: Off, Brightness, Cover Position', () => {
     expect(swipeSummary(undefined, 'state-tile')).toBe('Off');

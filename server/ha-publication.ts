@@ -5,6 +5,7 @@ import { formFlowUnloweredWords } from '../src/shared/composition/lints';
 import type { CompositionPublication } from '../src/shared/composition/schema';
 import { canonicalCompositionJSON, CompositionValidationError } from '../src/shared/composition/json';
 import { INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
+import { migrateComposition } from '../src/shared/composition/migrate';
 import { HttpError } from './store';
 import { validateCompositionPublication } from './composition';
 
@@ -45,6 +46,13 @@ export type LivePublicationIdentity = Pick<HaPublicationEntry, 'revision' | 'env
 
 function contentSha256(document: unknown, capabilities: readonly string[]): string {
   return createHash('sha256').update(canonicalCompositionJSON({ document, capabilities })).digest('hex');
+}
+
+/** The live document may predate a breaking removal; compare it as stored and as the current compiler would migrate it. */
+export function matchesServedDocument(liveDocument: unknown, served: unknown, options?: { ignoreDocumentId?: boolean }): boolean {
+  const normalize = (document: unknown) => canonicalCompositionJSON(options?.ignoreDocumentId && document !== null && typeof document === 'object'
+    ? { ...(document as Record<string, unknown>), id: '' } : document);
+  return normalize(liveDocument) === normalize(served) || normalize(migrateComposition(liveDocument).document) === normalize(served);
 }
 
 export interface Transport {
@@ -227,7 +235,7 @@ export class HaPublicationClient {
     catch (error) { if (!(error instanceof CompositionValidationError)) throw error; served = undefined; }
     const comparable = summary.current !== null && liveDocument !== undefined && served !== undefined;
     const liveContentSha256 = summary.current && liveDocument !== undefined ? contentSha256(liveDocument, summary.current.capabilities) : undefined;
-    return { ...summary, draftRevision: draft.revision, draftIsLive: comparable ? canonicalCompositionJSON(liveDocument) === canonicalCompositionJSON(served) : null, liveContentSha256 };
+    return { ...summary, draftRevision: draft.revision, draftIsLive: comparable ? matchesServedDocument(liveDocument, served) : null, liveContentSha256 };
   }
 
   /**

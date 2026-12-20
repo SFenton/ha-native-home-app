@@ -114,6 +114,42 @@ describe('preview 2 navigation', () => {
     expect(currentSurface(document, sheet)).toEqual({ kind: 'modal', id: 'hc-overview-lights' });
     expect(navigateTo(document, start, { kind: 'page', id: 'nowhere' })).toBe(start);
   });
+
+  it('pushes another modal inside its host, including with declared levels, pops on self-push, and navigates Show cleanly', () => {
+    const base = demoDocument();
+    const host = structuredClone(base.modals.find(modal => modal.id === 'demo_sheet')!);
+    const mid = { ...structuredClone(host), id: 'demo_modal_mid', title: 'Demo Mid', components: [{ id: 'go-leaf', type: 'primary-button', title: 'Open Leaf', layout: { span: 1 }, props: {}, action: push('demo_modal_leaf') }] };
+    const leaf = { ...structuredClone(host), id: 'demo_modal_leaf', title: 'Demo Leaf', components: [{ id: 'go-host', type: 'primary-button', title: 'Open Host', layout: { span: 1 }, props: {}, action: push(host.id) }] };
+    host.components = [{ id: 'go-mid', type: 'primary-button', title: 'Open Mid', layout: { span: 1 }, props: {}, action: push(mid.id) }];
+    const doc = { ...base, modals: [...base.modals.filter(modal => modal.id !== host.id), host, mid, leaf] } as CompositionDocument;
+    const initial = initialNav(doc);
+    const open = reduceNavigation(doc, initial, present(host.id));
+    const pushed = reduceNavigation(doc, open, push(mid.id));
+    expect(pushed.sheets).toEqual([{ modalId: host.id, pages: [mid.id] }]);
+    expect(currentSurface(doc, pushed)).toEqual({ kind: 'modal', id: mid.id, sheetId: host.id });
+    expect(reduceNavigation(doc, pushed, push(host.id)).sheets[0].pages).toEqual([]);
+    expect(reduceNavigation(doc, open, push(host.id))).toBe(open);
+    expect(reduceNavigation(doc, initial, push(mid.id))).toBe(initial);
+    expect(sameSurface({ kind: 'modal', id: mid.id, sheetId: host.id }, { kind: 'modal', id: mid.id, sheetId: 'other' })).toBe(false);
+    // Show action navigates down multi-hop modal chains and returns cleanly to the root sheet.
+    const toLeaf = navigateTo(doc, pushed, { kind: 'modal', id: leaf.id, sheetId: host.id });
+    expect(toLeaf.sheets).toEqual([{ modalId: host.id, pages: [mid.id, leaf.id] }]);
+    const backToRoot = navigateTo(doc, toLeaf, { kind: 'modal', id: host.id, sheetId: host.id });
+    expect(backToRoot.sheets).toEqual([{ modalId: host.id, pages: [] }]);
+    expect(currentSurface(doc, backToRoot)).toEqual({ kind: 'modal', id: host.id });
+    // Component-ref modal pushes resolve through componentLibrary expansion too.
+    const refHost = { ...structuredClone(host), id: 'demo_ref_host', components: [{ id: 'open-ref', type: 'component-ref', layout: { span: 1 }, componentId: 'open-modal-tpl', args: { target: mid.id } }] };
+    const refDoc = {
+      ...doc,
+      modals: [...doc.modals, refHost],
+      componentLibrary: [{
+        id: 'open-modal-tpl', name: 'Open Modal', params: [{ name: 'target', kind: 'page-id' }],
+        bindings: [{ param: 'target', nodeId: 'open-modal-btn', field: 'action/pageId' }],
+        node: { id: 'open-modal-btn', type: 'primary-button', title: 'Open', layout: { span: 1 }, props: {}, action: push('page-home') },
+      }],
+    } as CompositionDocument;
+    expect(navigateTo(refDoc, initialNav(refDoc), { kind: 'modal', id: mid.id, sheetId: refHost.id }).sheets).toEqual([{ modalId: refHost.id, pages: [mid.id] }]);
+  });
 });
 
 describe('showing a level (sh.sheet-levels@1)', () => {

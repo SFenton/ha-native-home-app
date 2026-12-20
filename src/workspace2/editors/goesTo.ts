@@ -1,7 +1,7 @@
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { EditorPath } from '../../composition-editor';
 import { levelOwners, surfaceWord } from '../outline';
-import type { NavSurface } from '../../preview2/navigation';
+import { levelStack, type NavSurface } from '../../preview2/navigation';
 
 /**
  * The "Goes to" picker's choices (proposal `build/design/global-chrome/proposal.md`, section 3): Pages, Levels, Sheets and Modals, in that order. A tile inside a sheet
@@ -13,14 +13,14 @@ export const goesToGroups = ['Pages', 'Levels', 'Sheets', 'Modals'] as const;
 export type GoesToGroup = typeof goesToGroups[number];
 
 /** What an entry opens: a page or a level is a `push`; a sheet or modal is a `present`. */
-export type GoesToKind = 'page' | 'level' | 'modal';
+export type GoesToKind = 'page' | 'level' | 'modal' | 'sheet-modal';
 
 /** One entry of the picker. `id` is `<kind>:<id>`, since a page and a sheet may share an id. */
 export interface GoesToChoice { id: string; label: string; group: GoesToGroup; kind: GoesToKind; target: string }
 
 /** The picker's value for an action: `page:<id>`, `level:<id>` or `modal:<id>`; empty when it names nothing. */
 export function goesToValue(document: CompositionDocument, action: { type?: string; pageId?: string; modalId?: string } | undefined): string {
-  if (action?.type === 'push' && action.pageId) return `${(document.levels ?? []).some(level => level.id === action.pageId) ? 'level' : 'page'}:${action.pageId}`;
+  if (action?.type === 'push' && action.pageId) return `${(document.levels ?? []).some(level => level.id === action.pageId) ? 'level' : document.modals.some(modal => modal.id === action.pageId) ? 'sheet-modal' : 'page'}:${action.pageId}`;
   if (action?.type === 'present' && action.modalId) return `modal:${action.modalId}`;
   return '';
 }
@@ -35,7 +35,14 @@ export function parseGoesTo(value: string): { kind: GoesToKind; target: string }
 function sheetsAt(document: CompositionDocument, path: EditorPath): string[] {
   const [list, at] = path;
   if (typeof at !== 'number') return [];
-  if (list === 'modals') { const modal = document.modals[at]; return modal ? [modal.id] : []; }
+  if (list === 'modals') {
+    const modal = document.modals[at];
+    if (!modal) return [];
+    const hosts = document.modals
+      .filter(sheet => sheet.id !== modal.id && levelStack(document, sheet.id, modal.id) !== undefined)
+      .map(sheet => sheet.id);
+    return [modal.id, ...hosts];
+  }
   if (list === 'levels') {
     const level = document.levels?.[at];
     if (!level) return [];
@@ -61,6 +68,8 @@ export function goesToChoices(document: CompositionDocument, path: EditorPath, c
     const level = document.levels?.find(item => `level:${item.id}` === current);
     if (level) out.push({ id: current, label: level.title, group: 'Levels', kind: 'level', target: level.id });
   }
+  for (const modal of document.modals) if (sheets.length || `sheet-modal:${modal.id}` === current)
+    out.push({ id: `sheet-modal:${modal.id}`, label: `${modal.title} (in this sheet)`, group: surfaceWord(modal) === 'Modal' ? 'Modals' : 'Sheets', kind: 'sheet-modal', target: modal.id });
   for (const modal of document.modals) out.push({ id: `modal:${modal.id}`, label: modal.title, group: surfaceWord(modal) === 'Modal' ? 'Modals' : 'Sheets', kind: 'modal', target: modal.id });
   return goesToGroups.flatMap(group => out.filter(choice => choice.group === group));
 }
@@ -86,7 +95,11 @@ export function showTarget(document: CompositionDocument, path: EditorPath, valu
   if (kind === 'page') return { kind: 'page', id: target };
   if (kind === 'modal') return { kind: 'modal', id: target };
   const sheets = sheetsAt(document, path);
-  const open = held?.kind === 'modal' ? held.id : held?.kind === 'level' ? held.sheetId : undefined;
+  const open = held?.kind === 'modal' ? held.sheetId ?? held.id : held?.kind === 'level' ? held.sheetId : undefined;
+  if (kind === 'sheet-modal') {
+    const sheetId = open !== undefined && sheets.includes(open) ? open : sheets[0];
+    return { kind: 'modal', id: target, ...(sheetId ? { sheetId } : {}) };
+  }
   const sheetId = open !== undefined && sheets.includes(open) ? open : sheets[0];
   return { kind: 'level', id: target, ...(sheetId ? { sheetId } : {}) };
 }

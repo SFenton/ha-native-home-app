@@ -198,6 +198,11 @@ export function linkResult(document: CompositionDocument, path: readonly (string
   const level = (document.levels ?? []).find(item => item.id === target.id);
   const page = document.pages.find(item => item.id === target.id);
   const inSheet = from?.kind === 'modal' || from?.kind === 'level';
+  const pushedModal = document.modals.find(item => item.id === target.id);
+  if (pushedModal && inSheet) {
+    const sheet = from.kind === 'modal' ? from.title : sheetOfLevel(document, from.id);
+    return { lead: 'Stays in this sheet.', rest: `${pushedModal.title} opens inside ${sheet ?? 'this sheet'}.` };
+  }
   if (level) {
     if (!inSheet) return undefined;
     const sheet = from.kind === 'modal' ? from.title : sheetOfLevel(document, from.id);

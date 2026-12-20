@@ -464,7 +464,6 @@ const stateTile = object({
   props: object({
     subtitle: textValue(2000, true).optional(),
     glyphPlacement: z.enum(['disc', 'leading']).optional(),
-    density: z.enum(['regular', 'compact']).optional(),
     /** A number from 0 to 1 (clamped); the fill from the leading edge. Anything that is not a number draws no progress. */
     progress: operandSchema.optional(),
     discs: z.array(tileDisc).max(2).optional(),
@@ -503,7 +502,7 @@ const stateTile = object({
   const overview = tile.binding.projection === 'status-overview@1';
   const camera = tile.binding.projection === CAMERA_PREVIEW_PROJECTION;
   const projected = tile.binding.projection !== undefined;
-  for (const key of ['glyphPlacement', 'density'] as const) if (projected && tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
+  if (projected && tile.props.glyphPlacement !== undefined) issue(['props', 'glyphPlacement'], 'unknown_field');
   if (projected && tile.props.swipe && (tile.props.swipe.rest !== undefined || tile.props.swipe.zeroWord !== undefined || tile.props.swipe.zeroAction !== undefined || tile.props.swipe.enabledWhen !== undefined)) {
     for (const key of ['rest', 'zeroWord', 'zeroAction', 'enabledWhen'] as const) if (tile.props.swipe[key] !== undefined) issue(['props', 'swipe', key], 'unknown_field');
   }

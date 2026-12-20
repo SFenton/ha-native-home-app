@@ -6,7 +6,7 @@
  *
  * The directory is first copied to a sibling `<data-dir>.bak-<timestamp>`. The saved draft is rewritten through the
  * store's own save path (`CompositionStore.migrateDraft`) and then re-opened and re-validated. Published revisions are
- * immutable and are only checked. A live server keeps its draft in memory, so the script refuses a directory whose
+ * immutable except for explicit breaking removals handled at boot; other revisions are only checked. A live server keeps its draft in memory, so the script refuses a directory whose
  * `.studio.lock` names a running process unless `--allow-running` is given; restart the server afterwards.
  */
 import { cp, readFile, readdir } from 'node:fs/promises';

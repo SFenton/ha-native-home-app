@@ -150,7 +150,6 @@ export function Pressable({ action, control, className, style, children, label, 
   describedBy?: string;
   /** False while the node's `enabledWhen` does not hold: dimmed, unannounced as pressable and inert (`sh.enabled-when@1`). */
   enabled?: boolean;
-  'data-density'?: 'regular' | 'compact';
 }) {
   const { mode, run } = useRender();
   if (!action) return <div {...rest} className={className} style={style} aria-describedby={describedBy} data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true}>{children}</div>;

@@ -31,8 +31,6 @@ Icon placement
 None
 Button icon color
 None
-Density
-None
 In a taller cell
 None
 Badge
@@ -80,7 +78,6 @@ Error when: From the style.
 Add Icon color
 Add Icon placement
 Add Button icon color
-Add Density
 Add In a taller cell
 Only show when: Always.
 Only enabled when: Always.

@@ -289,10 +289,9 @@ describe('Move to Pages', () => {
   });
 
   it('the safety net refuses a move that would leave a draft that does not compile, in the checks\' words, and writes nothing', () => {
-    // A saved component's argument names a level from inside a level: no link shows it, and it is fine there. As a page it would name a level from a page, which a page cannot do.
+    // A level can push a modal inside its sheet (`sh.sheet-modal-push@1`), which a page cannot do.
     const document = withLevels();
-    document.componentLibrary = [{ id: 'demo_door', name: 'Door', node: tile('demo_cmp_open', push('demo_level_b')), params: [{ name: 'target', kind: 'page-id' }], bindings: [{ param: 'target', nodeId: 'demo_cmp_open', field: 'action/pageId' }] }];
-    document.levels[2].components.push({ id: 'demo_use', type: 'component-ref', componentId: 'demo_door', layout: { span: 1 }, args: { target: 'demo_level_b' } });
+    document.levels[2].components.push(tile('demo_use', push(document.modals[0].id)));
     expect(compiles(document)).toBe(true);
     const before = JSON.stringify(document);
     const refused = tryMoveToPages(as(document), 'demo_level_c');
@@ -449,10 +448,10 @@ describe('Move to Sheets', () => {
   });
 
   it('refuses a move that would leave a draft that does not compile, instead of writing it', () => {
-    // A saved component's argument names the page from a page: no link shows it, and a level cannot be named from a page.
+    // A saved component inside a sheet uses dismiss-then-push to name the page: no pre-check lists it, and a level cannot be reached by Close Sheet, Open Page.
     const document = loose();
-    document.componentLibrary = [{ id: 'demo_door', name: 'Door', node: tile('demo_cmp_open', push('page-lattice')), params: [{ name: 'target', kind: 'page-id' }], bindings: [{ param: 'target', nodeId: 'demo_cmp_open', field: 'action/pageId' }] }];
-    document.pages[1].components.push({ id: 'demo_use', type: 'component-ref', componentId: 'demo_door', layout: { span: 1 }, args: { target: 'page-echo' } });
+    document.componentLibrary = [{ id: 'demo_door', name: 'Door', node: tile('demo_cmp_open', { type: 'dismiss-then-push', destination: push('page-echo') }), params: [], bindings: [] }];
+    document.modals[0].components.push({ id: 'demo_use', type: 'component-ref', componentId: 'demo_door', layout: { span: 1 }, args: {} });
     expect(compiles(document)).toBe(true);
     const refused = moveToSheets(as(document), 'page-echo');
     expect(refused.ok).toBe(false);
