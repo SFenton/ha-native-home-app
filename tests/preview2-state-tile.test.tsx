@@ -52,8 +52,10 @@ describe('the state tile in the preview', () => {
     const lock = draw({ entityId: 'lock.demo_front', styleId: 'house-lock', builtIn: 'lock' }, 'locked', { styles: [style] } as unknown as StateStyleLibrary);
     expect(lock.textContent).toContain('Bolted');
   });
-  it('falls back to the plain state when no style resolves', () => {
-    expect(draw({ entityId: 'lock.demo_front', styleId: 'missing' }, 'locked').textContent).toContain('locked');
+  it('degrades to Unavailable when no style resolves', () => {
+    const view = draw({ entityId: 'lock.demo_front', styleId: 'missing' }, 'locked');
+    expect(view.textContent).toContain('Unavailable');
+    expect(view.querySelector('.sh-tile')?.classList.contains('sh-unavailable')).toBe(true);
   });
   it('marks a provider face projection as native-only instead of deriving a face from a sensor state', () => {
     const face = draw({ sourceId: 'bed-demo', projection: 'tile-face@1' }, 'jammed');
@@ -258,7 +260,7 @@ describe('a tap on a state tile in Use', () => {
     });
     expect(offTile().classList.contains('sh-filled')).toBe(true);
     expect(offTile().classList.contains('sh-glyph-tinted')).toBe(false);
-    expect(offParts().getAttribute('data-face')).toBe('filled');
+    expect(offParts().getAttribute('data-face')).toBe('lit');
     act(() => { window.dispatchEvent(pointer('pointerup', 1, 140, 32)); });
     cleanup();
 
@@ -267,13 +269,13 @@ describe('a tap on a state tile in Use', () => {
     const onTile = () => onView.view.container.querySelector<HTMLElement>('.sh-state-tile')!;
     const onParts = () => onView.view.container.querySelector<HTMLElement>('.sh-tile-parts')!;
     expect(onTile().classList.contains('sh-filled')).toBe(true);
-    expect(onParts().getAttribute('data-face')).toBe('filled');
+    expect(onParts().getAttribute('data-face')).toBe('lit');
     act(() => {
       onView.frame.dispatchEvent(pointer('pointerdown', 2, 120, 32));
       window.dispatchEvent(pointer('pointermove', 2, 0, 32));
     });
     expect(onTile().classList.contains('sh-filled')).toBe(false);
-    expect(onParts().getAttribute('data-face')).toBeNull();
+    expect(onParts().getAttribute('data-face')).toBe('rest');
     act(() => { window.dispatchEvent(pointer('pointerup', 2, 0, 32)); });
     cleanup();
 

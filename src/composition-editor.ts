@@ -133,6 +133,7 @@ export function defaultField(schema: SchemaField, document: CompositionDocument,
   if (tag === 'state' && schema.properties?.in) return { type: 'state', sourceId: document.dataSources.find(source => source.kind === 'ha-entity')?.id ?? '', path: ['state'], in: ['on'] };
   // A tint starts as the system grey the icon already draws, so adding one changes nothing until the colour is picked.
   if ((key === 'glyphTint' || key === 'discGlyphTint') && (schema.oneOf || schema.anyOf)) return { type: 'solid-rgb', red: 142, green: 142, blue: 147 };
+  if ((key === 'offFill' || key === 'disabledFill') && (schema.oneOf || schema.anyOf)) return { type: 'solid-rgb', red: 58, green: 58, blue: 60 };
   // An ink (`sh.text-style@1`) added to a part starts as the system grey, which reads on a light and a dark surface alike.
   if ((schema.oneOf || schema.anyOf) && fieldVariants(schema).some(variant => variant.properties?.type?.const === 'rgba')) return { type: 'solid-rgb', red: 142, green: 142, blue: 147 };
   if (schema.oneOf || schema.anyOf) return defaultField(fieldVariants(schema)[0], document, key);

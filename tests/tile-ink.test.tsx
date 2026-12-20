@@ -149,14 +149,16 @@ describe('TC5: the preview', () => {
   it('tints the button icons on a dark face and keeps white without one', () => {
     const withTint = draw({ discGlyphTint: purple, props: { discs: [disc] } }, 'docked').parts!;
     expect(withTint.style.getPropertyValue('--disc-glyph')).toBe('light-dark(rgb(142 109 172), rgb(193 140 238))');
-    expect(withTint.hasAttribute('data-face')).toBe(false);
+    expect(withTint.getAttribute('data-face')).toBe('rest');
+    expect(withTint.querySelector('.sh-tile-disc')?.getAttribute('data-face')).toBe('rest');
     cleanup();
     expect(draw({ props: { discs: [disc] } }, 'docked').parts!.style.getPropertyValue('--disc-glyph')).toBe('');
   });
   it('keeps the black 18% button on a filled face, whatever the tint', () => {
     const filledWhen = { type: 'compare', op: 'eq', left: lit(1), right: lit(1) };
     const parts = draw({ discGlyphTint: purple, filledWhen, props: { discs: [disc] } }, 'docked').parts!;
-    expect(parts.getAttribute('data-face')).toBe('filled');
+    expect(parts.getAttribute('data-face')).toBe('lit');
+    expect(parts.querySelector('.sh-tile-disc')?.getAttribute('data-face')).toBe('lit');
     expect(parts.style.getPropertyValue('--disc-glyph')).toBe('');
     cleanup();
     expect(draw({ discGlyphTint: purple, props: { discs: [disc] } }, 'cleaning').parts!.getAttribute('data-face')).toBe('filled');

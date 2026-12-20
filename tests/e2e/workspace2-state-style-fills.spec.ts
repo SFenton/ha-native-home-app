@@ -36,12 +36,14 @@ test('a state’s Fill is a color field that paints the tile in that state, and 
   await expect(panel.getByText('Without a fill the tile draws the face of its class.')).toBeVisible();
   await panel.getByRole('button', { name: 'Fill', exact: true }).click();
   await well(page).evaluate((input: HTMLInputElement) => { input.value = '#336699'; input.dispatchEvent(new Event('change', { bubbles: true })); });
-  await expect.poll(async () => tile(page).evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(51, 102, 153)');
+  await expect.poll(async () => tile(page).evaluate(element => getComputedStyle(element).getPropertyValue('--fill').trim())).toBe('rgb(51 102 153)');
+  await expect(tile(page).locator('.sh-tile-band')).toBeVisible();
   await snap(page, `${isPhone(page) ? 'phone' : 'desktop'}-state-fill`);
   // On a phone the color picker is a pushed page: go back to the state to reach Clear Fill.
   if (isPhone(page)) await page.locator('.w2-back').last().click();
   await page.getByRole('button', { name: 'Clear Fill' }).click();
-  await expect.poll(async () => tile(page).evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe('rgb(51, 102, 153)');
+  await expect.poll(async () => tile(page).evaluate(element => getComputedStyle(element).getPropertyValue('--fill').trim())).toBe('');
+  await expect(tile(page).locator('.sh-tile-band')).toHaveCount(0);
 });
 
 test('Hidden words are a labelled field on the style, kept when left, and cleared when emptied', async ({ page }) => {

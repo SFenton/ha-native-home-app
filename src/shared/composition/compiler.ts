@@ -180,7 +180,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.home-status-counts@1', 'sh.overlay@1', 'sh.rules@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tab-fallback@1', 'sh.tile-look@1', 'sh.tile-parts@1',
   'sh.list-read@1', 'sh.raw-state@1', 'sh.state-style-fills@1',
   'sh.bound-options-read@1', 'sh.tile-disc-rules@1', 'sh.grid-min-columns@1', 'sh.bound-row-parts@1', 'sh.check-face@1',
-  'sh.pipeline@1', 'sh.pipeline-operands@1', 'sh.list-parts@1', 'sh.text-case-words@1', 'sh.solid-appearance@1', 'sh.tile-ink@1',
+  'sh.pipeline@1', 'sh.pipeline-operands@1', 'sh.list-parts@1', 'sh.text-case-words@1', 'sh.solid-appearance@1', 'sh.tile-ink@1', 'sh.tile-ground@1',
   // Shipped at native-home ios/v2611.18.09.
   'sh.arc-track@1', 'sh.chart@1', 'sh.choice-icons@1', 'sh.count@1', 'sh.countdown@1', 'sh.dial@1',
   'sh.duration-format@1', 'sh.entity-time@1', 'sh.flow-extras@1', 'sh.grid-state-groups@1', 'sh.linear-gauge@1',
@@ -2252,6 +2252,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           badge(item.badge, `${p}/badge`); break;
         case 'state-tile':
           require('tiles');
+          if (item.offFill !== undefined || item.disabledFill !== undefined) require('tile-ground');
           if (item.binding.projection === CAMERA_PREVIEW_PROJECTION && item.binding.sourceId && item.action?.type === 'present') {
             require('camera-tile-face');
             cameraTile(item.binding.sourceId, `${p}/binding/sourceId`, item.action, `${p}/action`);

@@ -7,7 +7,7 @@
   all: initial; box-sizing: border-box; display: block; position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden;
   color-scheme: dark; color: #fff; font: 400 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
   --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --action: #409CFF; --fill-action: #0071E3; --danger: #FF6961; --warn: #FFB340; --ok: #30D158;
-  --tile-bg: rgba(28, 28, 30, .66); --module: rgba(28, 28, 30, .66); --sep: rgba(255, 255, 255, .14); --press: rgba(255, 255, 255, .1);
+  --tile-bg: rgba(28, 28, 30, .66); --tile-bg-dense: rgba(20, 20, 22, .78); --module: rgba(28, 28, 30, .66); --sep: rgba(255, 255, 255, .14); --press: rgba(255, 255, 255, .1);
   --glass-bg: rgba(255, 255, 255, .13); --glass-border: rgba(255, 255, 255, .28); --glass-rim: rgba(255, 255, 255, .18); --glass-shadow: 0 6px 18px rgba(0, 0, 0, .22);
   --fam-neutral-glyph: #8E8E93; --fam-lights-glyph: #FF9630; --fam-lights-fill: #7A4A00; --fam-occupancy-glyph: #5BD16A; --fam-occupancy-fill: #2A732E;
   --fam-groceries-glyph: #E0916F; --fam-groceries-fill: #802200; --fam-chore-resident1-glyph: #8FA0FF; --fam-chore-resident1-fill: #0022CC;
@@ -18,7 +18,7 @@
 
   *, *::before, *::after { box-sizing: border-box; }
   button, input, select, textarea { all: unset; box-sizing: border-box; font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
-  button { cursor: pointer; } button:disabled { opacity: .4; cursor: default; }
+  button { cursor: pointer; } button:disabled:not(.sh-state-tile):not(.sh-tile-disc) { opacity: .4; cursor: default; }
   :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
   h1, h2, p { margin: 0; }
 
@@ -142,26 +142,58 @@
   .sh-segments button[aria-selected=true], .sh-segments button[aria-checked=true] { background: #fff; color: #000; font-weight: 600; }
   .sh-segments button[data-selected]::after { inset: -3px; border-radius: 10px; }
 
-  /* Tiles, chips, rows */
-  .sh-tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; width: 100%; min-height: 104px; padding: 14px; border-radius: 22px; text-align: left; color: var(--ink);
-    background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(255, 255, 255, .08)), var(--tile-bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); overflow: hidden; }
-  .sh-tile.sh-lit { background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(255, 255, 255, .08)), var(--fill, var(--tile-bg)); }
-  .sh-tile-glyph { color: var(--glyph, var(--fam-neutral-glyph)); margin-bottom: auto; display: inline-flex; }
+  /* Tiles, chips, rows: default matches Native `TileLayout.standard = .row` (leading 30 pt glyph column beside vertically centred title + subtitle, 72 pt min height, 12 pt padding). `.sh-anchored` keeps the stacked anchored-bottom layout. */
+  .sh-tile { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-content: center; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; min-height: 72px; padding: 12px; border-radius: 22px; text-align: start; color: var(--ink);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(0, 0, 0, .18)), var(--tile-bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); overflow: hidden; }
+  .sh-tile:not(:has(> .sh-tile-glyph)):not(:has(> .sh-tile-body)) { grid-template-columns: minmax(0, 1fr); }
+  .sh-tile > .sh-tile-glyph { grid-column: 1; grid-row: 1 / span 2; justify-self: center; align-self: center; }
+  .sh-tile:has(> .sh-tile-line + .sh-tile-line) > .sh-tile-glyph { grid-row: 1 / span 3; }
+  .sh-tile > .sh-tile-title { grid-column: 2; grid-row: 1; min-width: 0; }
+  .sh-tile > .sh-tile-line { grid-column: 2; min-width: 0; }
+  .sh-tile:not(:has(> .sh-tile-line)) > .sh-tile-title { grid-row: 1 / span 2; }
+  .sh-tile:not(:has(> .sh-tile-glyph)) > .sh-tile-title, .sh-tile:not(:has(> .sh-tile-glyph)) > .sh-tile-line { grid-column: 1; }
+  .sh-tile.sh-anchored, .sh-tile.sh-dv-status { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; min-height: 96px; }
+  .sh-tile.sh-anchored > .sh-tile-glyph, .sh-tile.sh-dv-status > .sh-tile-glyph { margin-bottom: auto; }
+  .sh-tile.sh-lit { background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(0, 0, 0, .18)), var(--fill, var(--tile-bg)); }
+  .sh-state-tile { --tile-ground: var(--off-fill, var(--tile-bg)); --neutral-ink: var(--ink); --neutral-line: var(--neutral-ink); --rest-ink: var(--neutral-ink); box-shadow: none; }
+  .sh-state-tile.sh-unavailable, .sh-state-tile[data-disabled] { --neutral-line: var(--ink-2); }
+  &[data-ink=muted] .sh-state-tile { --neutral-line: var(--ink-2); }
+  &[data-ink=muted] .sh-state-tile.sh-ground-warning { --neutral-line: var(--warn); }
+  .sh-state-tile[data-disabled], .sh-state-tile.sh-unavailable { --tile-ground: var(--disabled-fill, var(--off-fill, var(--tile-bg))); }
+  .sh-state-tile.sh-custom-ground { background: linear-gradient(color-mix(in srgb, var(--tile-ground) 78%, transparent), color-mix(in srgb, var(--tile-ground) 78%, transparent)), rgba(28, 28, 30, .50); }
+  .sh-sheet .sh-state-tile.sh-custom-ground { background: var(--tile-ground); }
+  .sh-state-tile:not(.sh-custom-ground) { background: var(--tile-ground); }
+  .sh-state-tile::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(0, 0, 0, .18)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+  .sh-state-tile.sh-flat::before { display: none; }
+  .sh-sheet:not([data-appearance=dark]) .sh-state-tile:not(.sh-custom-ground):is(:not(.sh-has-band), [data-partial=true])::before { background: none; box-shadow: inset 0 0 0 1px var(--sep); }
+  @media (prefers-color-scheme: dark) { .sh-sheet:not([data-appearance=light]) .sh-state-tile:not(.sh-custom-ground):is(:not(.sh-has-band), [data-partial=true])::before { background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(0, 0, 0, .18)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); } }
+  .sh-state-tile.sh-ground-error, .sh-state-tile.sh-ground-warning { --tile-ground: var(--tile-bg-dense); }
+  .sh-state-tile.sh-ground-error.sh-custom-ground, .sh-state-tile.sh-ground-warning.sh-custom-ground { background: var(--tile-bg-dense); }
+  .sh-state-tile.sh-custom-ground .sh-tile-body, .sh-state-tile.sh-custom-ground .sh-tile-band-ink { color: var(--rest-ink); }
+  .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-title, .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-line, .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-glyph { color: var(--rest-ink); }
+  .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-line { color: var(--rest-line); }
+  .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-glyph { color: var(--glyph, var(--rest-glyph)); }
+  .sh-state-tile[data-disabled] .sh-tile-glyph, .sh-state-tile.sh-unavailable .sh-tile-glyph { opacity: .5; }
+  .sh-state-tile.sh-ground-error .sh-tile-body .sh-tile-glyph { color: var(--danger); }
+  .sh-state-tile.sh-ground-error .sh-tile-body .sh-tile-title { color: var(--neutral-ink, var(--ink)); }
+  .sh-state-tile.sh-ground-error .sh-tile-body .sh-tile-line { color: var(--danger); }
+  .sh-tile-glyph { color: var(--glyph, var(--fam-neutral-glyph)); display: inline-flex; }
   /* The default tile ink (`sh.tile-ink-default@1`, `build/design/sim-fidelity-contract.md`, section 1): on a dark face (idle, tinted, warning) an icon with no colour of its own
      and the state line draw the primary ink (white on a page and in a dark sheet, black in a light sheet). A lit or filled face, an error, an unavailable tile and an authored
      tint keep theirs; the title, the chevron and the accessory ink are not touched. `data-ink="muted"` on the preview root draws the ink of an app that predates the id, and is what the gate `tile-ink-gate.ts` sets while it is off. */
   .sh-tile { --fam-neutral-glyph: var(--ink); }
-  .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink); }
-  .sh-tile.sh-unavailable { --fam-neutral-glyph: #8E8E93; } .sh-tile.sh-unavailable .sh-tile-glyph { opacity: .5; }
-  .sh-sheet:not([data-appearance=dark]) .sh-tile.sh-unavailable { --fam-neutral-glyph: #818186; }
+  .sh-tile:not(.sh-state-tile):not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink); }
+  .sh-tile.sh-unavailable, .sh-tile[data-disabled] { --fam-neutral-glyph: #8E8E93; } .sh-tile.sh-unavailable .sh-tile-glyph { opacity: .5; }
+  .sh-sheet:not([data-appearance=dark]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=dark]) .sh-tile[data-disabled] { --fam-neutral-glyph: #818186; }
+  @media (prefers-color-scheme: dark) { .sh-sheet:not([data-appearance=light]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=light]) .sh-tile[data-disabled] { --fam-neutral-glyph: #8E8E93; } }
   &[data-ink=muted] .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #8E8E93; } &[data-ink=muted] .sh-sheet:not([data-appearance=dark]) .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #818186; }
   .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: 1; }
   &[data-ink=muted] .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: .8; }
-  &[data-ink=muted] .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink-2); }
-  .sh-tile-title { font-size: 17px; font-weight: 600; line-height: 1.2; } .sh-tile-line { font-size: 13px; color: var(--ink-2); }
+  &[data-ink=muted] .sh-tile:not(.sh-state-tile):not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink-2); }
+  .sh-tile-title { font-size: 15px; font-weight: 700; line-height: 1.25; } .sh-tile-line { font-size: 13px; line-height: 1.25; color: var(--ink-2); }
   /* The app's chevron: trailing edge, vertically centred, 12 pt in, with 20 pt kept clear for the words (`GlassTileFace.chevronReserve`). */
-  .sh-tile-chevron { position: absolute; top: 50%; transform: translateY(-50%); right: 12px; opacity: .8; color: var(--ink-2); }
-  .sh-tile:has(> .sh-tile-chevron) { padding-right: 34px; }
+  .sh-tile-chevron { position: absolute; top: 50%; transform: translateY(-50%); inset-inline-end: 12px; opacity: .8; color: var(--ink-2); }
+  .sh-tile:has(> .sh-tile-chevron) { padding-inline-end: max(var(--reserve, 12px), 34px); }
     &[data-mode=use] .sh-pressable:active { opacity: .8; }
   .sh-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px 4px 12px; border-radius: 24px; background: var(--tile-bg); color: var(--ink); font-size: 15px; white-space: nowrap; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
   .sh-tile.sh-dark-ink .sh-tile-title, .sh-tile.sh-dark-ink .sh-tile-line { color: #1c1c1e; } .sh-tile.sh-dark-ink .sh-tile-glyph { color: #1c1c1e; }
@@ -209,12 +241,12 @@
   /* Sheets: ground follows the browser's appearance, dark when the sheet says so */
   .sh-sheet-layer { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; --sh-sheet-top: max(calc(var(--sh-safe-top) - 8px), 12px); }
   .sh-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); }
-  .sh-sheet { --sheet-ground: #F2F2F7; --sheet-cell: #fff; --ink: #000; --ink-2: rgba(60, 60, 67, .76); --ink-3: rgba(60, 60, 67, .6); --tile-bg: #fff; --module: #fff; --sep: rgba(60, 60, 67, .29); --action: #0066CC; --bar-bottom: 0px; --bottom-pad: calc(var(--sh-safe-bottom) + 24px);
+  .sh-sheet { --sheet-ground: #F2F2F7; --sheet-cell: #fff; --ink: #000; --ink-2: rgba(60, 60, 67, .76); --ink-3: rgba(60, 60, 67, .6); --tile-bg: #fff; --tile-bg-dense: #fff; --module: #fff; --sep: rgba(60, 60, 67, .29); --action: #0066CC; --warn: #995400; --danger: #C21717; --bar-bottom: 0px; --bottom-pad: calc(var(--sh-safe-bottom) + 24px);
     position: relative; width: 100%; display: flex; flex-direction: column; max-height: calc(100% - var(--sh-sheet-top)); background: var(--sheet-ground); color: var(--ink); color-scheme: light; border-radius: 38px 38px 0 0; overflow: hidden; box-shadow: 0 -4px 30px rgba(0, 0, 0, .25); }
-  .sh-sheet[data-appearance=dark] { --sheet-ground: #1C1C1E; --sheet-cell: #2C2C2E; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --tile-bg: #2C2C2E; --module: #2C2C2E; --sep: rgba(255, 255, 255, .14); --action: #409CFF; color-scheme: dark; }
-  @media (prefers-color-scheme: dark) { .sh-sheet { --sheet-ground: #1C1C1E; --sheet-cell: #2C2C2E; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --tile-bg: #2C2C2E; --module: #2C2C2E; --sep: rgba(255, 255, 255, .14); --action: #409CFF; color-scheme: dark; } }
+  .sh-sheet[data-appearance=dark] { --sheet-ground: #1C1C1E; --sheet-cell: #2C2C2E; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --tile-bg: #2C2C2E; --tile-bg-dense: #2C2C2E; --module: #2C2C2E; --sep: rgba(255, 255, 255, .14); --action: #409CFF; --warn: #FFB340; --danger: #FF6961; color-scheme: dark; }
+  @media (prefers-color-scheme: dark) { .sh-sheet { --sheet-ground: #1C1C1E; --sheet-cell: #2C2C2E; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --tile-bg: #2C2C2E; --tile-bg-dense: #2C2C2E; --module: #2C2C2E; --sep: rgba(255, 255, 255, .14); --action: #409CFF; --warn: #FFB340; --danger: #FF6961; color-scheme: dark; } }
   /* The Studio's Appearance setting is Light: a `system` sheet stays light under a dark browser (the media rule above would darken it). */
-  .sh-sheet[data-appearance=light] { --sheet-ground: #F2F2F7; --sheet-cell: #fff; --ink: #000; --ink-2: rgba(60, 60, 67, .76); --ink-3: rgba(60, 60, 67, .6); --tile-bg: #fff; --module: #fff; --sep: rgba(60, 60, 67, .29); --action: #0066CC; color-scheme: light; }
+  .sh-sheet[data-appearance=light] { --sheet-ground: #F2F2F7; --sheet-cell: #fff; --ink: #000; --ink-2: rgba(60, 60, 67, .76); --ink-3: rgba(60, 60, 67, .6); --tile-bg: #fff; --tile-bg-dense: #fff; --module: #fff; --sep: rgba(60, 60, 67, .29); --action: #0066CC; --warn: #995400; --danger: #C21717; color-scheme: light; }
   /* Static sRGB stops from native WeatherAtmosphereStyle; native alone draws the decoration. */
   .sh-sheet[data-atmosphere=sunny] { background: linear-gradient(in srgb, rgb(13% 40% 78%), rgb(5% 17% 40%)); }
   .sh-sheet[data-atmosphere=night] { background: linear-gradient(in srgb, rgb(7% 9% 27%), rgb(2% 3% 10%)); }
@@ -226,8 +258,9 @@
   .sh-sheet[data-atmosphere=wind] { background: linear-gradient(in srgb, rgb(14% 40% 46%), rgb(5% 16% 20%)); }
   .sh-sheet[data-atmosphere=exceptional] { background: linear-gradient(in srgb, rgb(45% 25% 12%), rgb(17% 9% 5%)); }
   .sh-sheet[data-atmosphere=neutral] { background: linear-gradient(in srgb, rgb(22% 30% 42%), rgb(8% 11% 18%)); }
-  /* A state tile with a fill keeps its white ink on a light sheet (a lowered door tile): the sheet's ink rule would blacken it. */
-  .sh-sheet .sh-state-tile[class*=sh-fill-ink-] .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-] .sh-tile-glyph { color: #fff; }
+  /* A state tile with a fill keeps its white ink on a light sheet (a lowered door tile): the sheet's ink rule would blacken it; on a clipped band, white ink stays inside the clipped band copy so the light remainder keeps dark ink. */
+  .sh-sheet .sh-state-tile[class*=sh-fill-ink-]:not([data-band-clip=true]) .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-]:not([data-band-clip=true]) .sh-tile-glyph,
+  .sh-sheet .sh-state-tile[class*=sh-fill-ink-][data-band-clip=true] .sh-tile-band-ink .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-][data-band-clip=true] .sh-tile-band-ink .sh-tile-glyph { color: #fff; }
   .sh-sheet-layer[data-placement=bottom] { justify-content: center; } .sh-sheet-layer[data-placement=bottom] .sh-sheet { width: var(--sheet-w, 100%); }
   .sh-sheet-layer[data-placement=bottom] .sh-sheet[data-fills-height] { height: calc(100% - var(--sh-sheet-top)); }
   /* The Duo landscape: the leading half, inset 8 pt from the leading, top and bottom edges, the app's own placement. */
@@ -538,17 +571,18 @@
 @media (prefers-reduced-motion: reduce) { .sh-preview2 .sh-alert-scrim, .sh-preview2 .sh-alert-scrim[data-leaving] { animation: none; } }
 
 /* A state tile (`state-styled-tile.md`): the class tints the face, the indicator plays on it; the arc stands in the disc's place. */
-.sh-preview2 .sh-state-tile.sh-class-warning { --glyph: var(--warn); } .sh-preview2 .sh-state-tile.sh-class-error { --glyph: var(--danger); }
-.sh-preview2 .sh-state-tile.sh-class-in-progress .sh-tile-glyph { color: var(--action); } .sh-preview2 .sh-state-tile.sh-class-unknown { opacity: .6; }
+.sh-preview2 .sh-state-tile.sh-class-warning:not([data-disabled]):not(.sh-unavailable) { --glyph: var(--warn); } .sh-preview2 .sh-state-tile.sh-class-error { --glyph: var(--danger); }
 .sh-preview2 .sh-state-tile .sh-tile-glyph { transition: opacity .2s ease-out; }
 .sh-preview2 .sh-state-tile.sh-effect-arc-spinner .sh-tile-glyph { opacity: 0; }
-.sh-preview2 .sh-state-arc { position: absolute; top: 14px; left: 14px; width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .25); border-top-color: var(--action); animation: sh-spin 1s linear infinite; }
+.sh-preview2 .sh-state-arc { --arc-scale: max(1, var(--sh-text-scale, 1)); --arc-size: calc(20px * var(--arc-scale)); position: absolute; z-index: 3; top: 50%; margin-top: calc(var(--arc-size) / -2); inset-inline-start: calc(27px - var(--arc-size) / 2); width: var(--arc-size); height: var(--arc-size); box-sizing: border-box; pointer-events: none; border-radius: 50%; border: calc(2.5px * var(--arc-scale)) solid color-mix(in srgb, var(--arc-ink, var(--rest-ink, var(--neutral-ink, var(--ink)))) 22%, transparent); border-top-color: color-mix(in srgb, var(--arc-ink, var(--rest-ink, var(--neutral-ink, var(--ink)))) 96%, transparent); border-right-color: color-mix(in srgb, var(--arc-ink, var(--rest-ink, var(--neutral-ink, var(--ink)))) 72%, transparent); animation: sh-spin .82s linear infinite; }
+.sh-preview2 .sh-tile-parts[data-fit=below] > .sh-state-tile > .sh-state-arc { top: calc((100% - 52px) / 2); }
+.sh-preview2 .sh-state-tile.sh-anchored > .sh-state-arc { top: calc(24px - var(--arc-size) / 2); margin-top: 0; inset-inline-start: calc(24px - var(--arc-size) / 2); }
 .sh-preview2 .sh-effect-pulse .sh-tile-glyph { animation: sh-pulse 1.4s ease-in-out infinite; } .sh-preview2 .sh-effect-breathe .sh-tile-glyph { animation: sh-breathe 3s ease-in-out infinite; }
 .sh-preview2 .sh-effect-bounce .sh-tile-glyph { animation: sh-bounce 1.2s ease-in-out infinite; } .sh-preview2 .sh-effect-wiggle .sh-tile-glyph { animation: sh-wiggle 1.2s ease-in-out infinite; }
 @keyframes sh-spin { to { transform: rotate(360deg); } } @keyframes sh-pulse { 50% { opacity: .35; } } @keyframes sh-breathe { 50% { transform: scale(1.12); opacity: .8; } }
 @keyframes sh-bounce { 50% { transform: translateY(-4px); } } @keyframes sh-wiggle { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .sh-preview2 .sh-state-arc { animation-duration: 2s; }
+  .sh-preview2 .sh-state-arc { animation-duration: 1.64s; }
   .sh-preview2 .sh-effect-pulse .sh-tile-glyph, .sh-preview2 .sh-effect-breathe .sh-tile-glyph, .sh-preview2 .sh-effect-bounce .sh-tile-glyph, .sh-preview2 .sh-effect-wiggle .sh-tile-glyph { animation: none; }
 }
 
@@ -569,23 +603,58 @@
 .sh-preview2 .sh-avatar-title { font-size: 15px; line-height: 20px; text-align: center; }
 .sh-preview2 .sh-circle .sh-avatar-disc { width: 44px; height: 44px; }
 .sh-preview2 .sh-tab-glyph .sh-badge { top: -6px; inset-inline-end: -12px; }
-.sh-preview2 [data-disabled] { opacity: .4; cursor: default; }
+.sh-preview2 [data-disabled]:not(.sh-state-tile):not(.sh-tile-disc) { opacity: .4; cursor: default; }
 .sh-preview2 button[data-disabled] { pointer-events: none; }
-.sh-preview2 .sh-state-tile.sh-filled { background: linear-gradient(135deg, #FFF3DE, #FFE2B2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
-.sh-preview2 .sh-state-tile.sh-filled .sh-tile-title, .sh-preview2 .sh-state-tile.sh-filled .sh-tile-line { color: #1C1C1E; }
-.sh-preview2 .sh-state-tile.sh-filled .sh-tile-glyph { color: #D97A00; }
-.sh-preview2 .sh-tile-parts:has(> .sh-state-tile.sh-filled) .sh-tile-disc { background: #1C1C1E; color: #fff; }
-/* sh.tile-ink@1: the icon's own color (also over the in-progress accent), not applied while unavailable, when the icon is the default grey at 50% (`UKGlassTileView` disables the tile, `UKGlassTileFaceView` dims it); the words on a fill are white, or white at 92% (`soft`). */
+.sh-preview2 .sh-state-tile.sh-filled:not([data-band-clip=true])::before { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.sh-preview2 .sh-state-tile.sh-filled:not([data-band-clip=true]) .sh-tile-body .sh-tile-title, .sh-preview2 .sh-state-tile.sh-filled:not([data-band-clip=true]) .sh-tile-body .sh-tile-line { color: #1C1C1E; }
+.sh-preview2 .sh-state-tile.sh-filled:not([data-band-clip=true]) .sh-tile-body .sh-tile-glyph { color: #D97A00; }
+.sh-preview2 .sh-tile-band { position: absolute; z-index: 0; inset-block: 0; inset-inline-start: 0; width: calc(var(--share, 1) * 100%); background: var(--band-fill, color-mix(in srgb, var(--fill, var(--action)) 32%, var(--sheet-cell, #1C1C1E))); pointer-events: none; }
+.sh-preview2 .sh-state-tile .sh-tile-body, .sh-preview2 .sh-state-tile .sh-tile-band-ink { position: relative; z-index: 2; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-content: center; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; min-height: inherit; padding: 12px; box-sizing: border-box; flex: 1; }
+.sh-preview2 .sh-state-tile .sh-tile-body:not(:has(> .sh-tile-glyph)), .sh-preview2 .sh-state-tile .sh-tile-band-ink:not(:has(> .sh-tile-glyph)) { grid-template-columns: minmax(0, 1fr); }
+.sh-preview2 .sh-state-tile .sh-tile-body > .sh-tile-glyph, .sh-preview2 .sh-state-tile .sh-tile-band-ink > .sh-tile-glyph { grid-column: 1; grid-row: 1 / span 2; justify-self: center; align-self: center; }
+.sh-preview2 .sh-state-tile .sh-tile-body:has(> .sh-tile-line + .sh-tile-line) > .sh-tile-glyph, .sh-preview2 .sh-state-tile .sh-tile-band-ink:has(> .sh-tile-line + .sh-tile-line) > .sh-tile-glyph { grid-row: 1 / span 3; }
+.sh-preview2 .sh-state-tile .sh-tile-body > .sh-tile-title, .sh-preview2 .sh-state-tile .sh-tile-band-ink > .sh-tile-title { grid-column: 2; grid-row: 1; min-width: 0; }
+.sh-preview2 .sh-state-tile .sh-tile-body > .sh-tile-line, .sh-preview2 .sh-state-tile .sh-tile-band-ink > .sh-tile-line { grid-column: 2; min-width: 0; }
+.sh-preview2 .sh-state-tile .sh-tile-body:not(:has(> .sh-tile-line)) > .sh-tile-title, .sh-preview2 .sh-state-tile .sh-tile-band-ink:not(:has(> .sh-tile-line)) > .sh-tile-title { grid-row: 1 / span 2; }
+.sh-preview2 .sh-state-tile .sh-tile-body:not(:has(> .sh-tile-glyph)) > .sh-tile-title, .sh-preview2 .sh-state-tile .sh-tile-body:not(:has(> .sh-tile-glyph)) > .sh-tile-line,
+.sh-preview2 .sh-state-tile .sh-tile-band-ink:not(:has(> .sh-tile-glyph)) > .sh-tile-title, .sh-preview2 .sh-state-tile .sh-tile-band-ink:not(:has(> .sh-tile-glyph)) > .sh-tile-line { grid-column: 1; }
+.sh-preview2 .sh-state-tile.sh-anchored .sh-tile-body, .sh-preview2 .sh-state-tile.sh-anchored .sh-tile-band-ink { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; min-height: 96px; }
+.sh-preview2 .sh-state-tile.sh-anchored .sh-tile-glyph { margin-bottom: auto; }
+.sh-preview2 .sh-state-tile .sh-tile-band-ink { position: absolute; inset: 0; pointer-events: none; visibility: hidden; color: var(--band-ink, var(--neutral-ink, var(--ink))); }
+.sh-preview2 .sh-state-tile .sh-tile-band-ink .sh-tile-title { color: var(--band-ink, var(--neutral-ink, var(--ink))); }
+.sh-preview2 .sh-state-tile .sh-tile-band-ink .sh-tile-line { color: var(--band-line, var(--neutral-line, var(--neutral-ink, var(--ink)))); }
+.sh-preview2 .sh-state-tile .sh-tile-band-ink .sh-tile-glyph { color: var(--band-glyph, var(--band-ink, var(--glyph, var(--fam-neutral-glyph, var(--neutral-ink, var(--ink)))))); }
+.sh-preview2 .sh-state-tile[data-band-clip=true] .sh-tile-band-ink { visibility: visible; clip-path: inset(0 calc((1 - var(--share, 1)) * 100%) 0 0); }
+.sh-preview2 .sh-state-tile[data-band-clip=true] .sh-tile-body { clip-path: inset(0 0 0 calc(var(--share, 1) * 100%)); }
+.sh-preview2 .sh-state-tile[data-band-clip=true]:dir(rtl) .sh-tile-band-ink { clip-path: inset(0 0 0 calc((1 - var(--share, 1)) * 100%)); }
+.sh-preview2 .sh-state-tile[data-band-clip=true]:dir(rtl) .sh-tile-body { clip-path: inset(0 calc(var(--share, 1) * 100%) 0 0); }
+.sh-preview2 .sh-state-tile:has(> .sh-tile-body) { display: flex; flex-direction: column; padding: 0; }
+.sh-preview2 .sh-tile-parts > .sh-state-tile .sh-tile-body, .sh-preview2 .sh-tile-parts > .sh-state-tile .sh-tile-band-ink { padding-inline-end: var(--reserve, 12px); min-height: 72px; align-content: center; }
+.sh-preview2 .sh-state-tile:has(.sh-tile-body > .sh-tile-chevron) .sh-tile-body, .sh-preview2 .sh-state-tile:has(.sh-tile-body > .sh-tile-chevron) .sh-tile-band-ink { padding-inline-end: max(var(--reserve, 12px), 34px); }
+.sh-preview2 .sh-state-tile .sh-tile-body .sh-tile-title { color: var(--rest-ink, var(--neutral-ink, var(--ink))); }
+.sh-preview2 .sh-state-tile .sh-tile-body .sh-tile-line { color: var(--rest-line, var(--neutral-line, var(--neutral-ink, var(--ink)))); }
+.sh-preview2 .sh-state-tile.sh-has-band:not([data-band-clip=true]):not(.sh-ground-error) .sh-tile-body .sh-tile-title { color: var(--band-ink, var(--neutral-ink, var(--ink))); }
+.sh-preview2 .sh-state-tile.sh-has-band:not([data-band-clip=true]):not(.sh-ground-error) .sh-tile-body .sh-tile-glyph { color: var(--band-glyph, var(--band-ink, var(--glyph, var(--fam-neutral-glyph, var(--neutral-ink, var(--ink)))))); }
+.sh-preview2 .sh-state-tile.sh-has-band:not([data-band-clip=true]):not(.sh-ground-error) .sh-tile-body .sh-tile-line { color: var(--band-line, var(--neutral-line, var(--neutral-ink, var(--ink)))); }
+/* sh.tile-ink@1: the icon's own color, not applied while unavailable, when the icon is the default grey at 50% (`UKGlassTileView` disables the tile, `UKGlassTileFaceView` dims it); the words on a fill are white, or white at 92% (`soft`). */
 .sh-preview2 .sh-tile.sh-glyph-tinted:not(.sh-filled) .sh-tile-glyph { color: var(--glyph); }
 .sh-preview2 .sh-state-tile.sh-class-unknown .sh-tile-glyph { opacity: .5; }
+.sh-preview2 .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-title { color: var(--rest-ink); }
+.sh-preview2 .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-line { color: var(--rest-line); }
+.sh-preview2 .sh-state-tile.sh-custom-ground .sh-tile-body .sh-tile-glyph { color: var(--glyph, var(--rest-glyph)); }
+.sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-title { color: var(--band-ink, var(--neutral-ink, var(--rest-ink))); }
+.sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-line { color: var(--band-line, var(--neutral-line, var(--rest-line))); }
+.sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-glyph { color: var(--band-glyph, var(--band-ink, var(--glyph, var(--fam-neutral-glyph, var(--rest-glyph))))); }
 /* cellFit fill (the default): in a grid of equal rows a state tile stretches to its cell. */
 .sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
 .sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
 .sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
 /* cellFit natural: the tile keeps its own height at the top of a taller cell (the row is still as tall as its tallest cell). */
 .sh-preview2 .sh-node:has(> .sh-cell-natural), .sh-preview2 .sh-node:has(> .sh-tile-parts[data-cell-fit=natural]) { align-self: start; }
-.sh-preview2 .sh-state-tile.sh-fill-ink-white .sh-tile-line { color: #fff; }
-.sh-preview2 .sh-state-tile.sh-fill-ink-soft .sh-tile-line { color: rgba(255, 255, 255, .92); }
+.sh-preview2 .sh-state-tile.sh-fill-ink-white { --band-line: #fff; }
+.sh-preview2 .sh-state-tile.sh-fill-ink-soft { --band-line: rgba(255, 255, 255, .92); }
+.sh-preview2 .sh-state-tile.sh-fill-ink-white:not([data-band-clip=true]) .sh-tile-body .sh-tile-line, .sh-preview2 .sh-state-tile.sh-fill-ink-white[data-band-clip=true] .sh-tile-band-ink .sh-tile-line { color: #fff; }
+.sh-preview2 .sh-state-tile.sh-fill-ink-soft:not([data-band-clip=true]) .sh-tile-body .sh-tile-line, .sh-preview2 .sh-state-tile.sh-fill-ink-soft[data-band-clip=true] .sh-tile-band-ink .sh-tile-line { color: rgba(255, 255, 255, .92); }
 
 /* list states (studio-ux2, L-data): what "Show state" draws for a List */
 .sh-list-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 16px; text-align: center; }
@@ -605,7 +674,7 @@
 .sh-preview2 .sh-node[data-linked] > button.sh-link-badge:focus-visible { outline: 2px solid var(--sh-focus, #0a84ff); outline-offset: -2px; }
 
 /* Lane fidtiles (task sim-fidelity): the lit faces of the app's tiles (`TileFaceStyle`, `LitTile`, `TileFaceInk`). Kept apart from the panels' rules above. */
-.sh-preview2 .sh-tile.sh-lit.sh-lit-warm { background: linear-gradient(180deg, #FFF3DE, #FFE2B2), #EADBC4; color: #1C1C1E; }
+.sh-preview2 .sh-tile.sh-lit.sh-lit-warm { background: linear-gradient(180deg, #FFF3DE, #FFE2B2); color: #1C1C1E; }
 .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-title { color: #1C1C1E; } .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-line { color: rgba(28, 28, 30, .85); }
 .sh-preview2 .sh-state-tile { min-height: 72px; }
 .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-glyph { color: #D97A00; } .sh-preview2 .sh-tile.sh-lit-warm .sh-tile-chevron { color: rgba(28, 28, 30, .85); }

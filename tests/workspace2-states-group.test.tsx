@@ -60,6 +60,26 @@ const choose = async (name: string, option: string | RegExp) => {
 };
 
 describe('pick 7: the States group of a state tile', () => {
+  it('adds and removes exact Off and Disabled colors, then strips both when switching to Wake', async () => {
+    const { document, id } = withTile();
+    const wake = { id: 'wake-demo', kind: 'model', model: 'bedroom-provider@1', inputs: { providerId: 'demo-wake', kind: 'wake-light' } } as const;
+    const view = mount({ ...document, dataSources: [...document.dataSources, wake] }, id);
+    for (const label of ['Off color', 'Disabled color']) {
+      const add = screen.getByRole('button', { name: `Add ${label}` });
+      expect(add.textContent).toContain('Default');
+      fireEvent.click(add);
+      expect(view.tile()[label === 'Off color' ? 'offFill' : 'disabledFill']).toEqual({ type: 'solid-rgb', red: 58, green: 58, blue: 60 });
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${label}` }));
+      expect(view.tile()).not.toHaveProperty(label === 'Off color' ? 'offFill' : 'disabledFill');
+      expect(screen.getByRole('button', { name: `Add ${label}` }).textContent).toContain('Default');
+      fireEvent.click(screen.getByRole('button', { name: `Add ${label}` }));
+    }
+    await choose('Style', 'Wake · demo-wake');
+    expect(view.tile()).not.toHaveProperty('offFill');
+    expect(view.tile()).not.toHaveProperty('disabledFill');
+    expect(screen.queryByRole('button', { name: 'Add Off color' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Disabled color' })).toBeNull();
+  });
   it('draws the group between the look rows and Behavior, with no generated style or override rows', () => {
     const { document, id } = withTile();
     mount(document, id);

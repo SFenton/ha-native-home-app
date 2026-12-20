@@ -43,5 +43,5 @@
 
 /* Reduce Motion stops the chrome's own animation; the simulator still draws the arc, at half speed, so a tile in progress is still one. */
 @media (prefers-reduced-motion: reduce) {
-  .w2-scope .sh-preview2 .sh-state-arc { animation: sh-spin 2s linear infinite !important; }
+  .w2-scope .sh-preview2 .sh-state-arc { animation: sh-spin 1.64s linear infinite !important; }
 }

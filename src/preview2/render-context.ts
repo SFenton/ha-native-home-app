@@ -60,6 +60,8 @@ export interface RenderContext {
   kept?: Map<string, unknown>;
   /** The Studio's Appearance setting when the author chose Light or Dark: the scheme a `system` sheet is drawn in. Absent when the Studio follows the system (the browser decides). */
   appearance?: 'light' | 'dark';
+  /** The surface tile grounds are composited on; a sheet paints custom colors opaque. */
+  surface?: 'page' | 'sheet';
   /** Set when the window draws the tabs at the top, in the navigation bar's row (the iPad): the app draws no menu button there. */
   topTabs?: boolean;
   /** The navigation flyout in a window that keeps its tab bar (the iPhone): the header's `shell-menu` button toggles it. */

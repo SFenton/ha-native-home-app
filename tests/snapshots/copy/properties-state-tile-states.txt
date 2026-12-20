@@ -24,6 +24,10 @@ Icon placement
 None
 Button icon color
 None
+Off color
+Default
+Disabled color
+Default
 In a taller cell
 None
 Badge
@@ -79,6 +83,8 @@ Error when: From the style.
 Add Icon color
 Add Icon placement
 Add Button icon color
+Add Off color
+Add Disabled color
 Add In a taller cell
 Reset Words to the style
 Only show when: Always.
@@ -112,6 +118,10 @@ Icon placement
 None
 Button icon color
 None
+Off color
+Default
+Disabled color
+Default
 In a taller cell
 None
 Badge
@@ -169,6 +179,8 @@ Error when: From the style.
 Add Icon color
 Add Icon placement
 Add Button icon color
+Add Off color
+Add Disabled color
 Add In a taller cell
 Reset Words to the style
 Only show when: Always.

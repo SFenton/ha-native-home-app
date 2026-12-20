@@ -79,12 +79,16 @@ describe('a bound color fill in the preview', () => {
 
 describe('the tile faces in the preview', () => {
   it('lights, fills and errors a tile by its conditions', () => {
-    const tile = (sensor: string) => el(draw([stateTile({ activeWhen: hot, filledWhen: hot, errorWhen: hot })], sensor), 't');
+    const tile = (sensor: string, props = { activeWhen: hot, filledWhen: hot }) => el(draw([stateTile(props)], sensor), 't');
     const on = tile('80');
     expect(on.className).toContain('sh-lit');
     expect(on.className).toContain('sh-filled');
     cleanup();
     expect(tile('60').className).not.toContain('sh-filled');
+    cleanup();
+    const errored = tile('80', { activeWhen: hot, filledWhen: hot, errorWhen: hot } as never);
+    expect(errored.className).toContain('sh-ground-error');
+    expect(errored.className).not.toContain('sh-filled');
   });
 });
 

@@ -8,7 +8,7 @@
 .sh-preview2[data-text-scale] .sh-section-header { font-size: calc(22px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-section-footer { font-size: calc(13px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-segments button { font-size: calc(13px * var(--sh-text-scale, 1)); }
-.sh-preview2[data-text-scale] .sh-tile-title { font-size: calc(17px * var(--sh-text-scale, 1)); }
+.sh-preview2[data-text-scale] .sh-tile-title { font-size: calc(15px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-tile-line { font-size: calc(13px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-chip { font-size: calc(15px * var(--sh-text-scale, 1)); }
 .sh-preview2[data-text-scale] .sh-pill span { font-size: calc(13px * var(--sh-text-scale, 1)); }

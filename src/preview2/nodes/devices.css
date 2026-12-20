@@ -58,9 +58,18 @@
   .sh-dv-card-face .sh-row-copy strong, .sh-dv-lighttile .sh-row-copy strong { font-size: 17px; font-weight: 600; } .sh-dv-card-face .sh-row-copy > span:last-child { font-size: 13px; color: var(--ink-2); }
   .sh-dv-disc { flex: none; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .16); color: #fff; }
   .sh-dv-lighttile .sh-dv-disc { background: #1c1c1e; } .sh-dv-chev { flex: none; width: 24px; height: 44px; display: inline-flex; align-items: center; justify-content: center; opacity: .65; }
-  .sh-dv-lighttile { position: relative; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px 12px 8px 14px; border-radius: 24px; overflow: hidden; background: #ECDFCB; color: #1c1c1e; }
-  .sh-dv-lighttile[data-off] { background: var(--tile-bg); color: var(--ink); } .sh-dv-lighttile[data-state=unavailable] { opacity: .65; }
-  .sh-dv-lighttile-band { position: absolute; inset: 0 auto 0 0; width: var(--level); background: var(--band); } .sh-dv-lighttile > :not(.sh-dv-lighttile-band) { position: relative; }
+  .sh-dv-lighttile { position: relative; display: flex; align-items: center; min-height: 72px; padding: 0; border-radius: 24px; overflow: hidden; background: var(--tile-bg); color: var(--ink); }
+  .sh-dv-lighttile[data-off] { background: var(--tile-bg); color: var(--ink); } .sh-dv-lighttile[data-state=unavailable] .sh-dv-lighttile-glyph { opacity: .5; }
+  .sh-dv-lighttile-band { position: absolute; z-index: 0; inset-block: 0; inset-inline-start: 0; width: var(--level); background: var(--band); } .sh-dv-lighttile > :not(.sh-dv-lighttile-band) { position: relative; z-index: 2; }
+  .sh-dv-lighttile-body, .sh-dv-lighttile-band-ink { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: inherit; padding: 8px var(--dv-reserve, 68px) 8px 14px; box-sizing: border-box; }
+  .sh-dv-lighttile-band-ink { position: absolute !important; inset: 0; visibility: hidden; pointer-events: none; color: #1C1C1E; }
+  .sh-dv-lighttile-actions { position: absolute !important; z-index: 3 !important; inset-block: 0; inset-inline-end: 12px; display: flex; align-items: center; gap: 4px; }
+  .sh-dv-lighttile[data-full=true]:not([data-band-clip=true]) .sh-dv-lighttile-body { color: #1C1C1E; }
+  .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-band-ink { visibility: visible; clip-path: inset(0 calc((1 - var(--share, 0)) * 100%) 0 0); }
+  .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-body { clip-path: inset(0 0 0 calc(var(--share, 0) * 100%)); }
+  .sh-dv-lighttile[data-band-clip=true]:dir(rtl) .sh-dv-lighttile-band-ink { clip-path: inset(0 0 0 calc((1 - var(--share, 0)) * 100%)); }
+  .sh-dv-lighttile[data-band-clip=true]:dir(rtl) .sh-dv-lighttile-body { clip-path: inset(0 calc(var(--share, 0) * 100%) 0 0); }
+  .sh-dv-lighttile[data-off] .sh-dv-lighttile-glyph { color: var(--ink); }
   .sh-dv-lighttile .sh-row-copy { flex: 1; } .sh-dv-lighttile .sh-row-copy span { font-size: 13px; opacity: .8; } .sh-dv-lighttile-glyph { color: #D77A00; display: inline-flex; }
   .sh-dv-swatch { flex: none; width: 44px; height: 24px; border-radius: 12px; } .sh-dv-well { flex: none; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
   .sh-dv-copy { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 88px; font-size: 12px; text-align: center; color: var(--ink-2); } .sh-dv-copy small { font-size: 12px; opacity: .8; }
@@ -115,17 +124,12 @@
   .sh-dv-app:disabled .sh-dv-app-artwork { opacity: .4; }
 }
 
-/* The state tile (`sh.state-style@1`): the class tints the glyph, and the indicator layer is a pulse, a wiggle or an arc in the disc's place. */
-.sh-state-tile.sh-class-warning .sh-tile-glyph { color: var(--warn, #ff9f0a); }
-.sh-state-tile.sh-class-error .sh-tile-glyph { color: var(--danger); }
-.sh-state-tile.sh-class-unknown { opacity: .65; }
+/* The state tile (`sh.state-style@1`): the indicator layer is a pulse or wiggle (arc and glyph colours live in `preview2.css`). */
 .sh-state-tile.sh-effect-pulse .sh-tile-glyph { animation: sh-state-pulse 1.4s ease-in-out infinite; }
 .sh-state-tile.sh-effect-wiggle .sh-tile-glyph { animation: sh-state-wiggle .5s ease-in-out 2; }
-.sh-state-arc { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: sh-state-spin .9s linear infinite; }
 @keyframes sh-state-pulse { 50% { opacity: .45; } }
 @keyframes sh-state-wiggle { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-@keyframes sh-state-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .sh-state-tile .sh-tile-glyph, .sh-state-arc { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sh-state-tile .sh-tile-glyph { animation: none; } }
 
 /* Pull-down menu (`PullDownMenu`): the system's menu card over a clear scrim, drawn into the screen's layer. */
 .sh-preview2 {

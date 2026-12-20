@@ -112,7 +112,7 @@ test('with reduced motion no pulse or wiggle plays and the arc turns at half spe
   await show(page, 'Jammed');
   await expect(tile(page, 'demo-front-lock').locator('.sh-tile-glyph')).toHaveCSS('animation-name', 'none');
   await show(page, 'Locking');
-  await expect(tile(page, 'demo-front-lock').getByTestId('state-arc')).toHaveCSS('animation-duration', '2s');
+  await expect(tile(page, 'demo-front-lock').getByTestId('state-arc')).toHaveCSS('animation-duration', '1.64s');
 });
 
 test('Advanced on a state tile holds the ID and the line of what the app fixes, and no state looks', async ({ page }) => {

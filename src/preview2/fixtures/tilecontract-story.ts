@@ -6,7 +6,7 @@ import { lightDimmable, lightSwipeEnabled, lightSwipeValue } from '../../shared/
 
 /**
  * The story of the tile contract lane (`sh.tile-swipe@1`, `sh.state-words@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`; task `sim-fidelity`):
- * the tile-fidelity story's house with four pages added, one for each id. Synthetic `demo_tc` ids only. Open it at `/?preview2=1&fixture=tilecontract&surface=page:page-tc-swipe`.
+ * the tile-fidelity story's house with pages for each id. Synthetic `demo_tc` ids only. Open it at `/?preview2=1&fixture=tilecontract&surface=page:page-tc-swipe`.
  */
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const space = (name: string) => ({ type: 'token', name });
@@ -128,15 +128,51 @@ const inkPage = () => page('page-tc-ink', 'Tile Ink', [
   ]),
 ]);
 
+const solid = (red: number, green: number, blue: number) => ({ type: 'solid-rgb', red, green, blue });
+const groundPair = { type: 'solid-appearance', light: solid(255, 255, 255), dark: solid(28, 28, 30) };
+const never = { condition: { type: 'compare', op: 'eq', left: literal(1), right: literal(2) }, whenUnknown: 'disabled' };
+const groundPage = () => page('page-tc-ground', 'Tile Ground', [
+  grid('tc-ground-grid', 'Ground', [
+    lightTile('tc-ground-zero', '0 percent', 'tc-src-zero', { swipe: swipeOf(percent, {}) }),
+    lightTile('tc-ground-twenty', '20 percent', 'tc-src-twenty', { swipe: swipeOf(percent, {}) }),
+    lightTile('tc-ground-fifty', '50 percent', 'tc-src-fifty', { swipe: swipeOf(percent, {}) }),
+    lightTile('tc-ground-full', '100 percent', 'tc-src-full', { swipe: swipeOf(percent, {}) }),
+    lightTile('tc-ground-off', 'Off', 'tc-src-dark'),
+    lightTile('tc-ground-dead', 'Unavailable', 'tc-src-dead'),
+    { ...lightTile('tc-ground-disabled', 'Disabled', 'tc-src-twenty'), enabledWhen: never, disabledFill: solid(122, 63, 176) },
+    stateTile('tc-ground-blinds', 'Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', swipeOf(percent, {
+      value: read('tc-e-blinds', ['attributes', 'current_position']), action: service('cover', 'set_cover_position', 'cover.demo_tc_blinds', 'position'), label: 'position', rest: 'grabber',
+    }), { builtIn: 'blind', styleId: undefined }),
+    stateTile('tc-ground-fan', 'Fan', 'fan.demo_tc_fan', 'fan', swipeOf(percent, {
+      value: read('tc-e-fan', ['attributes', 'percentage']), action: service('fan', 'set_percentage', 'fan.demo_tc_fan', 'percentage'), label: 'speed', rest: 'grabber',
+    })),
+    { ...lightTile('tc-ground-colored', 'Colored partial', 'tc-src-twenty', { swipe: swipeOf(percent, {}) }), binding: { entityId: 'light.demo_tc_twenty', styleId: 'tc-ground-colored' }, filledWhen: undefined },
+    { ...lightTile('tc-ground-pair', 'Off appearance', 'tc-src-twenty', { swipe: swipeOf(percent, {}) }), offFill: groundPair },
+    { ...lightTile('tc-ground-disabled-custom', 'Disabled custom', 'tc-src-dead'), disabledFill: solid(255, 228, 92) },
+    stateTile('tc-ground-progress', 'Progress', 'light.demo_tc_twenty', 'lightbulb', null, {}, { props: { progress: literal(.4) } }),
+  ]),
+]);
+
 export function tilecontractStory(): { document: CompositionDocument; house: House } {
   const story = fidtilesStory();
   const document = story.document as CompositionDocument & Record<string, unknown>;
-  document.pages = [...document.pages, swipePage(), wordsPage(), inkPage(), groupsPage()] as CompositionDocument['pages'];
+  const ground = groundPage();
+  document.pages = [...document.pages, swipePage(), wordsPage(), inkPage(), groupsPage(), ground] as CompositionDocument['pages'];
+  const sheetBase = structuredClone(document.modals.find(item => item.id === 'modal-demo')!) as unknown as Record<string, unknown>;
+  document.modals = [...document.modals, { ...sheetBase, id: 'modal-tc-ground', title: 'Tile Ground', components: ground.components }] as CompositionDocument['modals'];
   document.dataSources = [...document.dataSources,
     lightSource('tc-src-lamp', 'light.demo_tc_lamp'), lightSource('tc-src-plain', 'light.demo_tc_plain'), lightSource('tc-src-dark', 'light.demo_tc_dark'), lightSource('tc-src-dead', 'light.demo_tc_dead'), lightSource('tc-src-switch', 'light.demo_tc_switch'),
+    ...['zero', 'twenty', 'fifty', 'full'].flatMap(name => [lightSource(`tc-src-${name}`, `light.demo_tc_${name}`), entitySource(`tc-raw-${name}`, `light.demo_tc_${name}`)]),
     ...['lamp', 'plain', 'dark', 'dead', 'switch'].map(name => entitySource(`tc-raw-${name}`, `light.demo_tc_${name}`)),
     entitySource('tc-e-blinds', 'cover.demo_tc_blinds'), entitySource('tc-e-fan', 'fan.demo_tc_fan'), entitySource('tc-e-thermostat', 'climate.demo_tc_thermostat'), entitySource('tc-e-speaker', 'media_player.demo_tc_speaker'),
   ] as CompositionDocument['dataSources'];
-  document.stateStyles = { type: 'state-styles@1', styles: ['light', 'fan', 'climate', 'media_player'].map(demoStyle) } as CompositionDocument['stateStyles'];
-  return { document, house: houseFrom({ states: [...story.house.states!.values(), ...tilecontractStates] }) };
+  document.stateStyles = { type: 'state-styles@1', styles: [...['light', 'fan', 'climate', 'media_player'].map(demoStyle), {
+    id: 'tc-ground-colored', name: 'Colored', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true, fill: solid(122, 63, 176) }], fallback: { class: 'resting', active: false },
+  }] } as CompositionDocument['stateStyles'];
+  return { document, house: houseFrom({ states: [...story.house.states!.values(), ...tilecontractStates,
+    { entityId: 'light.demo_tc_zero', state: 'on', name: 'Zero', brightness: 0, supportedColorModes: ['brightness'] },
+    { entityId: 'light.demo_tc_twenty', state: 'on', name: 'Twenty', brightness: 51, supportedColorModes: ['brightness'] },
+    { entityId: 'light.demo_tc_fifty', state: 'on', name: 'Fifty', brightness: 128, supportedColorModes: ['brightness'] },
+    { entityId: 'light.demo_tc_full', state: 'on', name: 'Full', brightness: 255, supportedColorModes: ['brightness'] },
+  ] }) };
 }

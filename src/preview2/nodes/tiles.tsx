@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChevronRight, Power } from 'lucide-react';
 import { isEnabled, ruleHolds, tileFaces, tileProgress } from '../../shared/composition/evaluator';
+import { onGroundInk, solidColor } from '../../shared/composition/fill-css';
 import { useElementWidth } from '../useElementWidth';
 import { discTileWidths, stateTileWidths } from './tile-minimum';
 import { tileFit } from './vacuum';
@@ -21,7 +22,7 @@ import { AppLaunchFace } from './remote';
 import { CameraTileFace } from './camera-tile';
 import { evaluateOperand } from '../evaluate';
 import { overviewLine } from '../state-words';
-import { bandShare, SwipeFrame, type SwipeSpec } from './swipe';
+import { bandShare, grabberInBand, SwipeFrame, type SwipeSpec } from './swipe';
 import { Badge, isTrue, familyStyle, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
 
 /** The state ids an alarm tile reads as having no value yet or none at all (`EntityState.isUnavailable`). */
@@ -64,7 +65,7 @@ function PowerActionTile({ node }: { node: NodeOf<'action-tile'> }) {
 /**
  * `state-tile` (`sh.state-style@1`): a tile whose icon, words, indicator and colour come from a state style, resolved the way the
  * app does (`previewTile`). The entity's state picks the rule; the library style by id wins over the built-in one. The disc's verb
- * is the tile's action and is not run here. With no style the tile shows the entity's state in words.
+ * is the tile's action and is not run here. With no resolved style the tile degrades to the unavailable look (`UKServerUIStateTileViews`).
  */
 type IconStateTile = NodeOf<'state-tile'> & { icon: NonNullable<NodeOf<'state-tile'>['icon']> };
 
@@ -123,7 +124,7 @@ function NativeStateTileNode({ node }: { node: IconStateTile }) {
 }
 
 function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding: StateTileStyleBinding } }) {
-  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run } = useRender();
+  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, surface = 'page' } = useRender();
   const binding = node.binding;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   const badge = useBadge(node.badge, `${node.id}/badge`);
@@ -140,6 +141,17 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const request = forced ? { inFlight: forced.phase === 'sending', failed: forced.phase === 'failed' } : { inFlight: sending };
   // The tile's own look conditions (`sh.tile-look@1`) override the style's class for their face.
   const look = style ? previewTile(style, state, binding.overrides ?? [], request, node.icon?.name ?? '', tileFaces(node, env)) : undefined;
+  const unavailable = !look || look.stateClass === 'unknown';
+  const usable = enabled && !unavailable;
+  const error = look?.stateClass === 'error';
+  const warning = usable && !error && look?.stateClass === 'warning';
+  const ground = error || warning ? undefined : !usable ? node.disabledFill ?? node.offFill : node.offFill;
+  const groundInk = onGroundInk(ground, surface);
+  const groundTokens = groundInk ? {
+    '--rest-ink': groundInk.primary, '--rest-line': groundInk.secondary, '--rest-glyph': groundInk.glyph,
+    '--rest-disc-bg': groundInk.restDiscBg, '--rest-disc-glyph': groundInk.restDiscGlyph, '--rest-disc-on-glyph': groundInk.restDiscOnGlyph,
+  } : {};
+  const groundStyle = { ...(!error && !warning && node.offFill ? { '--off-fill': solidColor(node.offFill) } : {}), ...(!error && !warning && node.disabledFill ? { '--disabled-fill': solidColor(node.disabledFill) } : {}), ...groundTokens } as CSSProperties;
   const action = !style || !look || look.stateClass === 'unknown' || request.inFlight || request.failed ? undefined : ruleFor(style, state ?? 'unavailable').action;
   const play = () => {
     const start = () => {
@@ -152,7 +164,6 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     else start();
   };
   // The tile's own ink (`sh.tile-ink@1`). A face with a fill, or the filled face, keeps its white ink; an error face keeps its red glyph; an unavailable face keeps the muted grey (`TileFaceInk.glyphToken`). The icon tint is for the rest.
-  const natural = node.cellFit === 'natural';
   // Swipe to adjust (`sh.tile-swipe@1`): the number the tile shows now, and a release that sends the authored call with the snapped value as `control`.
   const swipe = node.props.swipe;
   const swiped = swipe?.value ? evaluateOperand(swipe.value, env) : undefined;
@@ -161,51 +172,87 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const swipeEnabled = swipe?.enabledWhen ? isEnabled(swipe.enabledWhen, env, lastSwipeEnabled.current) : true;
   useEffect(() => { lastSwipeEnabled.current = swipeEnabled; }, [swipeEnabled]);
   const spec: SwipeSpec | undefined = swipe && swipe.action ? {
-    kind: 'state', swipe, current, label: swipe.label ?? 'value', enabled: enabled && swipeEnabled && current !== undefined && look?.stateClass !== 'unknown',
+    kind: 'state', swipe, current, label: swipe.label ?? 'value', enabled: usable && swipeEnabled && current !== undefined,
     commit: value => run(value <= swipe.range.min && swipe.zeroAction ? swipe.zeroAction : swipe.action!, value),
   } : undefined;
   const liveLook = (shown?: number, dragging = false) => {
-    const liveFill = Boolean(dragging && shown !== undefined && swipe && swipe.band !== false && node.filledWhen);
+    const liveFill = Boolean(shown !== undefined && swipe && swipe.band !== false && node.filledWhen && (dragging || shown <= swipe.range.min));
     const active = liveFill && shown !== undefined && swipe ? shown > swipe.range.min : undefined;
-    const filled = active === undefined ? Boolean(look?.filled) : active;
-    const hasFill = filled || Boolean(look?.fill);
-    const glyphTint = !hasFill && look?.stateClass !== 'error' && look?.stateClass !== 'unknown' ? rgb(look?.glyphTint ?? node.glyphTint) : undefined;
+    const zero = spec && shown !== undefined && bandShare(spec, shown) === 0;
+    const filled = usable && !error && !warning && !zero && (active === undefined ? Boolean(look?.filled) : active);
+    const hasFill = usable && !error && !warning && !zero && (filled || Boolean(look?.fill));
+    const glyphTint = usable && !hasFill && look?.stateClass !== 'error' && look?.stateClass !== 'unknown' ? rgb(look?.glyphTint ?? node.glyphTint) : undefined;
     const discTint = !hasFill ? rgb(node.discGlyphTint) : undefined;
-    return { active, filled, hasFill, glyphTint, discTint, liveFill };
-  };
-  const faceFor = (shown?: number, dragging = false) => {
-    const { active, filled, glyphTint, liveFill } = liveLook(shown, dragging);
-    const faceStyle = { ...(look?.fill ? { '--fill': rgb(look.fill) } : {}), ...(glyphTint ? { '--glyph': glyphTint } : {}) } as CSSProperties;
-    const line = liveFill && shown !== undefined && swipe ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || entity?.state || 'Unavailable';
-    return <Face icon={!node.icon ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active ?? (look?.colour.active || Boolean(look?.fill))}
-    style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!node.action && look && action && action.tappable !== false && look.acceptsTaps ? play : undefined}
-    badge={badge} enabled={enabled} unavailable={look?.stateClass === 'unknown' || !entity || entity.state === 'unavailable'} className={`${look ? `sh-state-tile sh-class-${look.colour.class} sh-effect-${look.indicator}${filled ? ' sh-filled' : ''}${look.fill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}`.trim()}>
-    {look?.showsArc ? <span className="sh-state-arc" data-testid="state-arc" aria-hidden="true"/> : null}
-    {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
-    {spec ? (share => share === null ? null : <span className="sh-swipe-band" data-testid="swipe-band" aria-hidden="true" style={{ '--share': share } as CSSProperties}/>)(bandShare(spec, shown)) : <TileProgress operand={node.props.progress}/>}
-    {spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false && <span className="sh-swipe-grabber" aria-hidden="true" style={{ '--share': bandShare(spec, shown) ?? 0 } as CSSProperties}/>}
-  </Face>;
+    return { active: !zero && (active === undefined ? usable && Boolean(look?.colour.active) : active && usable), filled, hasFill, glyphTint, discTint, liveFill };
   };
   const discs = (node.props.discs ?? []).filter(disc => mode === 'edit' || ruleHolds(disc, env));
   const leading = node.props.glyphPlacement === 'leading' && action && action.tappable !== false;
-  const compose = (shown?: number, dragging = false) => {
-  const { hasFill, discTint } = liveLook(shown, dragging);
-  const face = faceFor(shown, dragging);
-  if (!discs.length && !leading && !node.action && !node.props.progress && !spec) return face;
-  // The tile has parts: its buttons trail the text, then drop below it when the room is under the floor (`UKGlassTileView.fit(forWidth:)`).
+  const natural = node.cellFit === 'natural';
   const count = discs.length + (leading ? 1 : 0);
   const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon, Boolean(node.action))) : 'natural';
   const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
+  const trailingClear = fit === 'below' || (count === 0 && !node.action) ? 10 : 12 + (node.action ? 20 : 0) + count * 44 + Math.max(0, count - 1) * 8 + 10;
+  const progress = tileProgress(node.props.progress, env);
+  const faceFor = (shown?: number, dragging = false) => {
+    const { active, filled, glyphTint, liveFill } = liveLook(shown, dragging);
+    const share = !usable || error ? null : spec ? bandShare(spec, shown) : progress;
+    const partial = share !== null && share > 0 && share < 1;
+    const band = share !== null ? share > 0 : (filled || Boolean(look?.fill)) && usable && !error && !warning;
+    const authoredFill = Boolean(look?.fill && usable && !error && !warning && band);
+    const warmLit = Boolean(filled && usable && !error && !warning && !authoredFill);
+    const bandClip = Boolean(band && share !== null);
+    const bandFill = warning
+      ? 'color-mix(in srgb, var(--warn) 32%, var(--sheet-cell, #141416))'
+      : authoredFill
+        ? (surface === 'sheet'
+            ? solidColor(look!.fill!)
+            : `linear-gradient(color-mix(in srgb, ${solidColor(look!.fill!)} 78%, transparent), color-mix(in srgb, ${solidColor(look!.fill!)} 78%, transparent)), rgba(28, 28, 30, .50)`)
+        : warmLit
+          ? 'linear-gradient(180deg, #FFF3DE, #FFE2B2)'
+          : undefined;
+    const bandInk = authoredFill ? '#fff' : warmLit ? '#1C1C1E' : undefined;
+    const bandLine = authoredFill ? (look?.fillInk === 'soft' ? 'rgba(255, 255, 255, .92)' : '#fff') : warmLit ? 'color-mix(in srgb, #1C1C1E 85%, transparent)' : undefined;
+    const grabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false && !error);
+    const inBand = grabber && band && share !== null && grabberInBand(share, width || 180, trailingClear);
+    const showsArc = Boolean(look?.showsArc && discs.length === 0 && !leading);
+    const arcInBand = Boolean(showsArc && band && !error && (share === null || share >= 1 || (share > 0 && 27 < (width || 180) * share)));
+    const faceStyle = { ...groundStyle, ...(authoredFill ? { '--fill': rgb(look!.fill!) } : {}), ...(glyphTint ? { '--glyph': glyphTint } : {}),
+      ...(share !== null ? { '--share': share } : {}), ...(bandFill ? { '--band-fill': bandFill } : {}),
+      ...(bandInk ? { '--band-ink': bandInk } : {}), ...(bandLine ? { '--band-line': bandLine } : {}), ...(warmLit ? { '--band-glyph': '#D97A00' } : {}),
+      ...(grabber ? { '--grabber-ink': inBand ? 'var(--band-ink, var(--ink))' : 'var(--rest-ink, var(--ink))' } : {}),
+      ...(showsArc ? { '--arc-ink': arcInBand ? 'var(--band-ink, var(--neutral-ink, var(--ink)))' : 'var(--rest-ink, var(--neutral-ink, var(--ink)))' } : {}),
+    } as CSSProperties;
+    const line = liveFill && shown !== undefined && swipe ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || 'Unavailable';
+    const tappable = Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
+    const flat = !node.action && !tappable && !discs.length && !leading && !grabber;
+    return <Face icon={!node.icon ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
+    style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={tappable ? play : undefined}
+    badge={badge} enabled={enabled} unavailable={unavailable} split={partial} bandClip={bandClip} bandInk={true} chevron={node.action ? <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/> : undefined}
+    className={`sh-state-tile${look ? ` sh-class-${look.colour.class}${look.indicator === 'arc-spinner' && !showsArc ? '' : ` sh-effect-${look.indicator}`}${warmLit ? ' sh-filled' : ''}${authoredFill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}${ground ? ' sh-custom-ground' : ''}${band ? ' sh-has-band' : ''}${flat ? ' sh-flat' : ''}${error ? ' sh-ground-error' : ''}${warning ? ' sh-ground-warning' : ''}`.trim()}>
+    {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
+    {(band || (!spec && progress !== null && usable && !error)) && <span className={`sh-tile-band${spec ? ' sh-swipe-band' : ' sh-tile-progress'}`} data-testid={spec ? 'swipe-band' : 'tile-band'} aria-hidden={spec ? 'true' : undefined}
+      {...(!spec && share !== null ? { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': share, 'aria-label': 'Progress' } : {})}/>}
+    {showsArc ? <span className="sh-state-arc" data-testid="state-arc" data-region={arcInBand ? 'band' : 'rest'} aria-hidden="true"/> : null}
+    {grabber && <span className="sh-swipe-grabber" data-region={inBand ? 'band' : 'rest'} aria-hidden="true"/>}
+  </Face>;
+  };
+  const compose = (shown?: number, dragging = false) => {
+  const { filled, hasFill, discTint } = liveLook(shown, dragging);
+  const share = spec ? bandShare(spec, shown) : progress;
+  const partial = usable && !error && share !== null && share > 0 && share < 1;
+  const actionFace = partial && hasFill ? 'lit' : usable && !error && !warning && share !== 0 && look?.fill ? 'filled' : usable && !error && !warning && filled ? 'lit' : 'rest';
+  const actionOn = usable && share !== 0 && Boolean(look?.active);
+  const face = faceFor(shown, dragging);
+  if (!discs.length && !leading && !node.action && !node.props.progress && !spec) return face;
+  // The tile has parts: its buttons trail the text, then drop below it when the room is under the floor (`UKGlassTileView.fit(forWidth:)`).
   const showsChevron = Boolean(node.action);
   const grabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false);
-  const trailingClear = fit === 'below' || (count === 0 && !showsChevron) ? 10 : 12 + (showsChevron ? 20 : 0) + count * 44 + Math.max(0, count - 1) * 8 + 10;
   const textClear = grabber ? (fit === 'below' || (count === 0 && !showsChevron) ? 0 : count > 0 ? 6 : 14) : 0;
-  return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={hasFill ? 'filled' : undefined} data-cell-fit={natural ? 'natural' : undefined}
-    style={{ '--reserve': `${fit === 'below' ? 14 : reserve}px`, '--grabber-trailing-clear': `${trailingClear}px`, '--grabber-text-clear': `${textClear}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
+  return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={actionFace} data-cell-fit={natural ? 'natural' : undefined}
+    style={{ ...groundStyle, '--reserve': `${fit === 'below' ? 14 : reserve}px`, '--grabber-trailing-clear': `${trailingClear}px`, '--grabber-text-clear': `${textClear}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
     {face}
-    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={enabled}/>)}</span>}
-    {leading && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" aria-label={action.verb} disabled={!enabled} onClick={() => mode === 'use' && play()}><Glyph symbol={{ name: action.icon }} size={18}/></button></span>}
-    {node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>}
+    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} on={actionOn}/>)}</span>}
+    {leading && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={action.verb} disabled={!usable} data-disabled={usable ? undefined : ''} onClick={() => mode === 'use' && usable && play()}><Glyph symbol={{ name: action.icon }} size={18}/></button></span>}
   </div>;
   };
   return spec ? <SwipeFrame spec={spec}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
@@ -215,20 +262,20 @@ type Disc = NonNullable<NodeOf<'state-tile'>['props']['discs']>[number];
  * One round button of a state tile. Its symbol and label follow their rule or expression (`sh.tile-disc-rules@1`); VoiceOver reads the label, and
  * the tile's title after it when the disc `namesTile`. A disc that is hidden by its rule still shows in Edit, dimmed.
  */
-function TileDisc({ disc, tile, enabled }: { disc: Disc; tile: NodeOf<'state-tile'>; enabled: boolean }) {
+function TileDisc({ disc, tile, enabled, face = 'rest', on: tileOn }: { disc: Disc; tile: NodeOf<'state-tile'>; enabled: boolean; face?: string; on?: boolean }) {
   const { env } = useRender();
   const symbol = useSymbol(disc.icon, `${tile.id}/disc/${disc.id}/icon`);
   const words = useOperand(typeof disc.label === 'string' ? { type: 'literal', value: disc.label } : disc.label, '', `${tile.id}/disc/${disc.id}/label`).text;
   const holds = ruleHolds(disc, env), on = isEnabled(disc.enabledWhen, env) && enabled;
   const label = disc.namesTile ? `${words} ${tile.title}`.trim() : words;
-  return <Pressable action={disc.action} enabled={on} label={label} className="sh-tile-disc" style={holds ? undefined : { opacity: .45 }}><Glyph symbol={symbol} size={18}/></Pressable>;
+  return <Pressable action={disc.action} enabled={on} label={label} className="sh-tile-disc" style={holds ? undefined : { opacity: .45 }} data-face={face} data-on={tileOn ? '' : undefined}><Glyph symbol={symbol} size={18}/></Pressable>;
 }
 /** The fill from the tile's leading edge to a fraction (`sh.tile-parts@1`): a lighter band, a `progressbar` only while it has a number. */
 function TileProgress({ operand }: { operand: NodeOf<'state-tile'>['props']['progress'] }) {
   const { env } = useRender();
   const fraction = tileProgress(operand, env);
   if (fraction === null) return null;
-  return <span className="sh-tile-progress" role="progressbar" aria-valuemin={0} aria-valuemax={1} aria-valuenow={fraction} aria-label="Progress" style={{ '--progress': fraction } as CSSProperties}/>;
+  return <span className="sh-tile-band sh-tile-progress" role="progressbar" aria-valuemin={0} aria-valuemax={1} aria-valuenow={fraction} aria-label="Progress" style={{ '--share': fraction } as CSSProperties}/>;
 }
 /**
  * How a room card or chip is coloured (`RoomTileFace.resolve`, `RoomFormat.background`, `TileFaceStyle.resolve`): the kind's colour family on the

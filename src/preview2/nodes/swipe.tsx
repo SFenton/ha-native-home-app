@@ -23,6 +23,11 @@ export interface SwipeSpec {
 /** The share of the range a tile's band shows now: its dragged or live value, or none when the band is off or there is no value. */
 export const bandShare = (spec: SwipeSpec | undefined, shown: number | undefined): number | null =>
   !spec || spec.swipe.band === false || shown === undefined ? null : fraction(shown, spec.swipe.range);
+/** The grabber's logical inline-start centre, clamped identically to the CSS `inset-inline-start`; it belongs to the band iff that centre is inside `[0, width * share)` in both LTR and RTL. */
+export function grabberInBand(share: number, width: number, trailing: number, _rtl = false): boolean {
+  const x = Math.max(6, Math.min(width * share - 8, width - trailing));
+  return x + 2 < width * share;
+}
 
 /** Selector of the parts a swipe never starts on: a press that starts on a tile's round button (or its chevron) is that button's (C5). The tile's own tap is not one: a drag cancels it (C4). */
 const OWN_TOUCH = '.sh-tile-disc, .sh-dv-disc, .sh-dv-chev';

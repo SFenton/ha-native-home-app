@@ -905,6 +905,18 @@ A tile applies a style by id:
   `StateStyle.builtIn`; the Studio tests it equal to `builtInStyles`. Robot draws `house` while docked and `robotic.vacuum` in every other
   state, including unavailable, unknown and the fallback. Regenerate with `scripts/generate-state-style-corpus.ts`.
 
+#### Tile grounds (`sh.tile-ground@1`)
+
+`state-tile` optionally accepts `offFill` and `disabledFill`, each an exact `solid-rgb` or
+`solid-appearance` pair. The off ground covers off tiles and the remainder past a swipe or
+progress band. The disabled ground covers disabled and unavailable tiles; when absent it
+uses `offFill`, then the standard neutral ground. The fields are forbidden on projected
+faces. The capability is emitted only when either field is present, including in unused
+component-library template bodies; appearance pairs also declare `sh.solid-appearance@1`.
+Studio paints custom ground at 78% over the glass underlay on pages and opaque on sheets.
+The rest ink is chosen adaptively for contrast; split foregrounds are disjointly clipped.
+The corpus generator is `scripts/generate-tile-ground-corpus.ts`.
+
 #### Fills and hidden words (`sh.state-style-fills@1`)
 
 A style may give each state its own solid fill and the words a redacted screen shows. This is what the retired `door-tile` set on every

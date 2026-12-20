@@ -160,6 +160,7 @@ const countConditions = (predicate: Json): number => {
 };
 /** The one-line summary of a field that opens into a form (spec section 10, "Tile rows"). */
 export function summarize(document: CompositionDocument, name: string, value: Json | undefined, names?: ReadonlyMap<string, string>): string {
+  if ((name === 'offFill' || name === 'disabledFill') && (value === undefined || value === null)) return 'Default';
   if (name === 'action' || /Action$/.test(name)) {
     const action = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, Json> : undefined;
     if (!action) return 'Nothing';

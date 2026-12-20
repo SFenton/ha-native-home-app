@@ -165,6 +165,22 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
 };
 
 export const newCompatibilityFiles = [
+  'accept/tile-ground-off-fill.json',
+  'accept/tile-ground-off-fill-pair.json',
+  'accept/tile-ground-disabled-fill.json',
+  'accept/tile-ground-both.json',
+  'accept/tile-ground-on-component-template-node.json',
+  'accept/tile-ground-absent-needs-no-capability.json',
+  'reject/tile-ground-capability-missing.json',
+  'reject/tile-ground-standard.json',
+  'reject/tile-ground-conditional.json',
+  'reject/tile-ground-bound-color.json',
+  'reject/tile-ground-rgba.json',
+  'reject/tile-ground-hex-string.json',
+  'reject/tile-ground-over-255.json',
+  'reject/tile-ground-missing-blue.json',
+  'reject/tile-ground-pair-extra-field.json',
+  'reject/tile-ground-on-a-room-face.json',
   'accept/overview-glyph-tint-accept.json',
   'accept/state-words-max-length-brightness.json',
   'accept/state-words-max-length-overview.json',
@@ -521,7 +537,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1689,
-  activeCount: 2131,
+  activeCount: 2147,
   frozenIdentity: 'b075fe99d5518c3826ce661962f4a9a689ac6ab65dafac509176f6aa196e7726',
   frozenResult: '04f0d514f7aa61b2f635d5c4c623a20a94bdc2681ba6ae1eaeec388b54d327d6',
 };

@@ -83,7 +83,7 @@ export function StatesGroup({ path }: { path: EditorPath }) {
       if (source.inputs.kind === 'wake-light') {
         const providerFeedback = node.props.providerFeedback ?? { label: node.title, unavailableText: 'Unavailable' };
         const {
-          binding: _binding, props: _props, badge: _badge, glyphTint: _glyphTint, discGlyphTint: _discGlyphTint,
+          binding: _binding, props: _props, badge: _badge, glyphTint: _glyphTint, discGlyphTint: _discGlyphTint, offFill: _offFill, disabledFill: _disabledFill,
           cellFit: _cellFit, enabledWhen: _enabledWhen, activeWhen: _activeWhen, filledWhen: _filledWhen,
           errorWhen: _errorWhen, ...base
         } = node;
