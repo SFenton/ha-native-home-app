@@ -8,13 +8,16 @@ const controls = (page: Page) => ({
   d: page.getByRole('slider', { name: 'Light D' }),
 });
 async function open(page: Page, echo: number) {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/?preview2=1&fixture=follow&mode=use&panel=0&bezel=0&delay=40&echo=${echo}&echoMode=ramp`);
   await expect(controls(page).parent).toHaveAttribute('aria-valuenow', '40');
   await expect(controls(page).d).toHaveValue('40');
   await page.waitForTimeout(700);
 }
 async function release(page: Page) {
-  const parent = controls(page).parent, box = (await parent.boundingBox())!;
+  const parent = controls(page).parent;
+  await parent.scrollIntoViewIfNeeded();
+  const box = (await parent.boundingBox())!;
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + box.width * .40, y);
   await page.mouse.down();
