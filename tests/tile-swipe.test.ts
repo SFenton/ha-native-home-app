@@ -81,7 +81,9 @@ describe('Swipe to Adjust presets', () => {
     expect(temperature.range).toEqual({ min: 60, max: 85, step: 0.5 });
     expect(temperature.format).toBe('{value}°');
     const volume = presetSwipe('volume', 'media_player.demo', 'speaker');
-    expect(JSON.stringify(volume.action)).toContain('"op":"divide"');
+    expect(volume.range).toEqual({ min: 0, max: 1, step: 0.05 });
+    expect(volume.commit).toEqual({ mode: 'live', intervalMs: 200 });
+    expect(volume.action).toMatchObject({ domain: 'media_player', service: 'volume_set', data: { fields: { volume_level: { type: 'control' } } } });
     expect(presetSwipe('brightness', 'light.demo', 'source')).toMatchObject({ axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', rest: 'grabber', zeroWord: 'Off' });
   });
   it('summarises the row: Off, Brightness, Cover Position', () => {

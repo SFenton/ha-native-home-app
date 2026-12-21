@@ -17,6 +17,8 @@ import { stateStyleLibrarySchema, stateTileBindingSchema } from './state-styles'
 import { callServiceSchema, enabledWhenSchema, predicateSchema, operandSchema, visibilityFields, type EnabledWhen, type WhenUnknown, type Predicate } from './expression';
 import { conditional, label, navigationAction, push, read, symbol, symbolSlot, text, textValue } from './slots';
 import { swipeSchema } from './tile-swipe';
+import { commitPolicySchema, continuousActionSlotSchema } from './continuous-commit';
+import { followPolicySchema } from './continuous-follow';
 import { stateWordsSchema } from './state-words';
 import { gridGroupsSchema } from './grid-groups';
 import { avatarLooks, avatarPersonSchema, avatarSizes, badgeSchema, shellProfileSchema } from './profile-badges';
@@ -507,8 +509,9 @@ const stateTile = object({
   const camera = tile.binding.projection === CAMERA_PREVIEW_PROJECTION;
   const projected = tile.binding.projection !== undefined;
   if (projected && tile.props.glyphPlacement !== undefined) issue(['props', 'glyphPlacement'], 'unknown_field');
-  if (projected && tile.props.swipe && (tile.props.swipe.rest !== undefined || tile.props.swipe.zeroWord !== undefined || tile.props.swipe.zeroAction !== undefined || tile.props.swipe.enabledWhen !== undefined)) {
-    for (const key of ['rest', 'zeroWord', 'zeroAction', 'enabledWhen'] as const) if (tile.props.swipe[key] !== undefined) issue(['props', 'swipe', key], 'unknown_field');
+  if (projected && tile.props.swipe) {
+    for (const key of ['rest', 'zeroWord', 'zeroAction', 'enabledWhen', 'onDragChange', 'onRelease', 'follow'] as const) if (tile.props.swipe[key] !== undefined) issue(['props', 'swipe', key], 'unknown_field');
+    if (tile.props.swipe.commit !== 'release') issue(['props', 'swipe', 'commit'], 'unknown_variant');
   }
   if ((overview || camera) && tile.icon !== undefined) issue(['icon'], 'unknown_field');
   if (!overview && !camera && tile.icon === undefined) issue(['icon'], 'missing_required');
@@ -571,6 +574,8 @@ const boundControlPropsSchema = object({
   isOn: predicateSchema.optional(), value: operandSchema.optional(),
   range: object({ min: integer(-1_000_000, 1_000_000), max: integer(-1_000_000, 1_000_000), step: integer(1, 1_000_000) }).optional(),
   format: text(240).optional(),
+  commit: commitPolicySchema.optional(),
+  follow: followPolicySchema.optional(),
   options: z.array(boundControlOption).max(12).optional(),
   /**
    * A choice whose options are the items of an entity's list attribute (`sh.bound-options-read@1`); `options` stays as the fallback while the
@@ -592,6 +597,7 @@ const boundControl = object({
   ...node, type: z.literal('bound-control'), icon: symbol.optional(),
   props: boundControlPropsSchema,
   onAction: callServiceSchema.optional(), offAction: callServiceSchema.optional(), action: callServiceSchema.optional(),
+  onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
 });
 const climateToggleProps = object({
@@ -708,6 +714,7 @@ const boundControlNode = object({
   binding: mixedBoundControlBinding.optional(),
   props: mixedBoundControlProps,
   onAction: callServiceSchema.optional(), offAction: callServiceSchema.optional(), action: callServiceSchema.optional(),
+  onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
 }).superRefine((control, context) => {
   const projectedClimate = control.binding?.projection === CLIMATE_TOGGLE_PROJECTION
@@ -1236,6 +1243,7 @@ const legacyDialControlNodeSchema = object({
   ...node, type: z.literal('dial-control'),
   props: legacyDialControlProps,
   action: callServiceSchema.optional(),
+  onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
   a11y: legacyDialControlA11y,
 });
@@ -1295,6 +1303,7 @@ const dialControlRuntimeSchema = object({
   binding: mixedDialControlBinding.optional(),
   props: mixedDialControlProps,
   action: callServiceSchema.optional(),
+  onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
   a11y: legacyDialControlA11y.optional(),
 }).superRefine((dial, context) => {
@@ -1316,6 +1325,8 @@ const dialControlRuntimeSchema = object({
     });
     return;
   }
+  for (const key of ['onDragChange', 'onRelease'] as const) if (dial[key] !== undefined) issue([key], 'unknown_field');
+  if (dial.props.commit !== undefined) issue(['props', 'commit'], 'unknown_field');
   if (dial.binding.projection === 'humidifier-number@1') {
     const projected = humidifierDialControlNodeSchema.safeParse(dial);
     if (!projected.success) for (const problem of projected.error.issues) context.addIssue({ ...problem });

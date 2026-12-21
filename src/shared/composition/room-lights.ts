@@ -1,6 +1,7 @@
 import type { CompositionDocument, CompositionNode } from './schema';
 import { compositionSymbol } from './workspace';
 import { lightTemplateRef, type InstalledLightIds } from './light-templates';
+import type { FollowDisplay, FollowMode } from './continuous-follow';
 
 type Member = { entityId: string; title: string; icon?: string };
 type Group = string | { entityId: string; title?: string; icon?: string };
@@ -10,6 +11,7 @@ export interface RoomLightsOptions {
   members: readonly Member[];
   labels?: { all?: string; members?: string };
   ids?: InstalledLightIds;
+  follow?: { mode: FollowMode; display: FollowDisplay };
 }
 
 const section = (id: string, header: string, children: CompositionNode[]): CompositionNode => ({
@@ -19,7 +21,7 @@ const section = (id: string, header: string, children: CompositionNode[]): Compo
 });
 
 /** Generic room-light sections: a full-width group, then an equal-height two-column member grid, or only the single member. */
-export function roomLightsSections({ idPrefix, group, members, labels, ids }: RoomLightsOptions): CompositionNode[] {
+export function roomLightsSections({ idPrefix, group, members, labels, ids, follow }: RoomLightsOptions): CompositionNode[] {
   const tiles = members.map((member, index) => lightTemplateRef(`${idPrefix}-member-${index + 1}`, member.title, member.entityId, { icon: member.icon, ids }));
   if (members.length === 1) return [section(`${idPrefix}-section`, '', tiles)];
   const grid: CompositionNode = {
@@ -31,8 +33,9 @@ export function roomLightsSections({ idPrefix, group, members, labels, ids }: Ro
   const entityId = typeof group === 'string' ? group : group.entityId;
   const title = (typeof group === 'string' ? undefined : group.title) ?? labels?.all ?? 'All Lights';
   const icon = (typeof group === 'string' ? undefined : group.icon) ?? 'lightbulb.2';
+  const targets = members.flatMap((member, index) => member.entityId.startsWith('light.') ? [`${idPrefix}-member-${index + 1}`] : []);
   return [
-    section(`${idPrefix}-all-section`, '', [lightTemplateRef(`${idPrefix}-all`, title, entityId, { icon, ids })]),
+    section(`${idPrefix}-all-section`, '', [lightTemplateRef(`${idPrefix}-all`, title, entityId, { icon, ids, ...(entityId.startsWith('light.') && follow && targets.length ? { follow: { targets, ...follow } } : {}) })]),
     section(`${idPrefix}-section`, labels?.members ?? 'Lights', [grid]),
   ];
 }

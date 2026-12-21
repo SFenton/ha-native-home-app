@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { tilecontractStory } from '../src/preview2/fixtures/tilecontract-story';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { BrightnessTile } from '../src/preview2/nodes/custom-lights';
-import { grabberInBand } from '../src/preview2/nodes/swipe';
+import { grabberFrostedSprite, grabberInBand, grabberInkPolarity, grabberPlacement, grabberScissorSplit, grabberSharpSprite, measureGrabberInk, swipeTrackMetrics } from '../src/preview2/nodes/swipe';
 import { RenderCtx } from '../src/preview2/render-context';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 
@@ -22,6 +22,187 @@ const draw = (edit?: (document: CompositionDocument) => void) => {
 };
 
 describe('Preview2 tile ground', () => {
+  it('derives bounded track insets from inline discs and chevron in either direction', () => {
+    for (const rtl of [false, true]) {
+      for (const [inlineDiscCount, showsChevron, trailing] of [[0, false, 3], [1, false, 64], [2, false, 116], [0, true, 40], [1, true, 84]] as const) {
+        expect(swipeTrackMetrics({ inlineDiscCount, showsChevron, rtl })).toEqual({ top: 3, bottom: 3, leading: 3, trailing });
+      }
+      expect(swipeTrackMetrics({ discs: [{}, {}], fit: 'below', rtl })).toEqual({ top: 3, bottom: 52, leading: 3, trailing: 3 });
+      expect(swipeTrackMetrics({ discs: [{}, {}], fit: 'below', showsChevron: true, rtl })).toEqual({ top: 3, bottom: 52, leading: 3, trailing: 40 });
+    }
+    const { tile } = draw();
+    const face = tile('tc-ground-twenty').querySelector<HTMLElement>('.sh-tile')!;
+    expect(face.getAttribute('data-swipe-track')).toBe('bounded');
+    expect(face.style.getPropertyValue('--sh-track-top')).toBe('3px');
+    expect(face.style.getPropertyValue('--sh-track-bottom')).toBe('3px');
+    expect(face.style.getPropertyValue('--sh-track-leading')).toBe('3px');
+    expect(face.style.getPropertyValue('--sh-track-trailing')).toBe('64px');
+    expect(tile('tc-ground-blinds').querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--sh-track-trailing')).toBe('3px');
+    expect(tile('tc-ground-progress').querySelector<HTMLElement>('.sh-tile')!.hasAttribute('data-swipe-track')).toBe(false);
+  });
+  it('places and clamps the rest/drag pill, mirroring RTL without changing the track', () => {
+    const track = swipeTrackMetrics({ inlineDiscCount: 1 });
+    const place = (level: number, rtl = false, dragging = false) => grabberPlacement({ level, tileWidth: 180, tileHeight: 72, track, rtl, dragging });
+    expect(place(.5)).toEqual({ x: 43.5, y: 21, width: 11, height: 30, trackWidth: 113, trackHeight: 66, visible: true });
+    expect(place(.5, true)).toEqual({ ...place(.5), x: 125.5 });
+    expect(place(0)).toMatchObject({ x: 9, width: 11, height: 30 });
+    expect(place(1)).toMatchObject({ x: 99, width: 11 });
+    expect(place(.5, false, true)).toEqual({ x: 41.5, y: 18, width: 13, height: 36, trackWidth: 113, trackHeight: 66, visible: true });
+    expect(place(.5, true, true)).toMatchObject({ x: 125.5, width: 13 });
+    const short = swipeTrackMetrics({ fit: 'below' });
+    expect(grabberPlacement({ level: .5, tileWidth: 180, tileHeight: 72, track: short })).toMatchObject({ y: 3 + (17 - 16) / 2, height: 16 });
+    expect(grabberPlacement({ level: .5, tileWidth: 180, tileHeight: 72, track: short, dragging: true })).toMatchObject({ y: 2.5, height: 18 });
+    expect(grabberPlacement({ level: .5, tileWidth: 25, tileHeight: 72, track }).visible).toBe(false);
+    expect(grabberPlacement({ level: .5, tileWidth: 180, tileHeight: 21, track }).visible).toBe(false);
+    expect(grabberPlacement({ level: .5, tileWidth: 180, tileHeight: 22, track }).visible).toBe(true);
+    expect(grabberPlacement({ level: .5, tileWidth: 180, tileHeight: 72, track, available: false }).visible).toBe(false);
+  });
+  it('scissors clear, inside and both straddling edges with physical clips in LTR and RTL', () => {
+    const split = (pillX: number, rtl = false, extra = {}) => grabberScissorSplit({ tileWidth: 180, pillX, pillWidth: 11, zoneMinX: 40, zoneMaxX: 80, rtl, ...extra });
+    expect(split(10)).toEqual({ regime: 'clear', sharp: { visible: true, clip: 'inset(0)' }, frosted: { visible: false, clip: 'inset(0 180px 0 0px)' } });
+    expect(split(100, true).regime).toBe('clear');
+    expect(split(45)).toEqual({ regime: 'inside', sharp: { visible: false, clip: 'inset(0 180px 0 0px)' }, frosted: { visible: true, clip: 'inset(0 100px 0 40px)' } });
+    expect(split(35)).toEqual({ regime: 'leading', sharp: { visible: true, clip: 'inset(0 140px 0 0px)' }, frosted: { visible: true, clip: 'inset(0 100px 0 40px)' } });
+    expect(split(75)).toEqual({ regime: 'trailing', sharp: { visible: true, clip: 'inset(0 0px 0 80px)' }, frosted: { visible: true, clip: 'inset(0 100px 0 40px)' } });
+    expect(split(35, true)).toEqual(split(35));
+    expect(split(75, true)).toEqual(split(75));
+    expect(split(40).regime).toBe('inside');
+    expect(split(69).regime).toBe('inside');
+    expect(split(29).regime).toBe('clear');
+    expect(split(80).regime).toBe('clear');
+    expect(split(10, false, { tileWidth: 20 }).sharp.visible).toBe(false);
+    expect(split(10, true, { available: false }).sharp.visible).toBe(false);
+    expect(split(10, false, { available: false }).frosted.visible).toBe(false);
+    expect(split(10, false, { zoneMinX: undefined }).sharp.visible).toBe(true);
+    // An external-level glide spanning across the ink zone keeps both scissor clips active mid-flight.
+    expect(split(100, false, { sweepMinX: 45, sweepMaxX: 111 })).toEqual({
+      regime: 'trailing',
+      sharp: { visible: true, clip: 'inset(0 0px 0 80px)' },
+      frosted: { visible: true, clip: 'inset(0 100px 0 40px)' },
+    });
+    expect(split(100, false, { sweepMinX: 10, sweepMaxX: 111 }).sharp.clip).toBe('polygon(0 0, 40px 0, 40px 100%, 0 100%, 0 0, 80px 0, 100% 0, 100% 100%, 80px 100%, 80px 0)');
+    // Sharp and frosted pill sprites are pre-baked and cached with zero per-frame CSS or SVG blur filters.
+    const sharpA = grabberSharpSprite(11, 30, 'dark', false);
+    const spriteA = grabberFrostedSprite(11, 30, 'dark', false);
+    expect(sharpA).toMatch(/^data:image\/(png|svg\+xml)/);
+    expect(spriteA).toMatch(/^data:image\/(png|svg\+xml)/);
+    expect(sharpA).not.toContain('feGaussianBlur');
+    expect(spriteA).not.toContain('feGaussianBlur');
+    expect(grabberSharpSprite(11, 30, 'dark', false)).toBe(sharpA);
+    expect(grabberSharpSprite(11, 30, 'dark', false, true)).not.toBe(sharpA);
+    expect(grabberFrostedSprite(11, 30, 'dark', false)).toBe(spriteA);
+    expect(grabberFrostedSprite(13, 36, 'light', true)).not.toBe(spriteA);
+  });
+  it('orders the band, sheen, grabber and foreground, and selects the active or resting ink polarity', () => {
+    const { tile } = draw();
+    const face = tile('tc-ground-twenty').querySelector<HTMLElement>('.sh-tile')!;
+    const band = face.querySelector('.sh-tile-band')!, host = face.querySelector('.sh-swipe-grabber-host')!, body = face.querySelector('.sh-tile-body')!, ink = face.querySelector('.sh-tile-band-ink')!;
+    expect(Array.from(face.children).indexOf(band)).toBeLessThan(Array.from(face.children).indexOf(host));
+    expect(Array.from(face.children).indexOf(host)).toBeLessThan(Array.from(face.children).indexOf(body));
+    expect(Array.from(face.children).indexOf(body)).toBeLessThan(Array.from(face.children).indexOf(ink));
+    expect(host.querySelectorAll('.sh-swipe-grabber-pill')).toHaveLength(2);
+    expect(host.querySelector('[data-grabber-layer=sharp]')).not.toBeNull();
+    expect(host.querySelector('[data-grabber-layer=frosted]')).not.toBeNull();
+    expect(host.getAttribute('data-grabber-polarity')).toBe('dark');
+    expect(host.getAttribute('data-region')).toBe('band');
+    expect(tile('tc-ground-colored').querySelector('.sh-swipe-grabber-host')?.getAttribute('data-grabber-polarity')).toBe('light');
+    expect(tile('tc-ground-zero').querySelector('.sh-swipe-grabber-host')?.getAttribute('data-grabber-polarity')).toBe('light');
+    expect(grabberInkPolarity('#FFFFFF', false, 'page')).toBe('light');
+    expect(grabberInkPolarity('#1C1C1E', false, 'page')).toBe('dark');
+    expect(grabberInkPolarity('light-dark(#1C1C1E, #FFFFFF)', false, 'sheet')).toBe('dark');
+    expect(grabberInkPolarity('light-dark(#1C1C1E, #FFFFFF)', true, 'sheet')).toBe('light');
+    expect(grabberInkPolarity(undefined, false, 'sheet')).toBe('dark');
+  });
+  it('measures tight glyph and text bounds once and never reads layout in a pointermove frame', () => {
+    const track = swipeTrackMetrics({});
+    const face = document.createElement('div');
+    face.innerHTML = '<div class="sh-tile-body"><span class="sh-tile-glyph"></span><span class="sh-tile-title"><span class="sh-tile-text-ink">Title</span></span><span class="sh-tile-line"><span class="sh-tile-text-ink">Subtitle</span></span></div>';
+    const rect = (left: number, width: number) => ({ x: left, y: 0, left, right: left + width, top: 0, bottom: 24, width, height: 24, toJSON: () => ({}) });
+    face.getBoundingClientRect = () => rect(10, 180);
+    face.querySelector<HTMLElement>('.sh-tile-glyph')!.getBoundingClientRect = () => rect(22, 24);
+    face.querySelector<HTMLElement>('.sh-tile-title')!.getBoundingClientRect = () => rect(64, 100);
+    face.querySelector<HTMLElement>('.sh-tile-title .sh-tile-text-ink')!.getBoundingClientRect = () => rect(64, 36);
+    face.querySelector<HTMLElement>('.sh-tile-line')!.getBoundingClientRect = () => rect(64, 100);
+    face.querySelector<HTMLElement>('.sh-tile-line .sh-tile-text-ink')!.getBoundingClientRect = () => rect(64, 48);
+    expect(measureGrabberInk(face, 180, track)).toEqual({ minX: 3, maxX: 108 });
+    // Release measurement while `.sh-swipe` is still settling from `scale(1.03)` must divide out `scaleX` so ink stays unscaled.
+    const scaled = (left: number, width: number) => rect(10 + (left - 10) * 1.03, width * 1.03);
+    face.getBoundingClientRect = () => scaled(10, 180);
+    face.querySelector<HTMLElement>('.sh-tile-glyph')!.getBoundingClientRect = () => scaled(22, 24);
+    face.querySelector<HTMLElement>('.sh-tile-title')!.getBoundingClientRect = () => scaled(64, 100);
+    face.querySelector<HTMLElement>('.sh-tile-title .sh-tile-text-ink')!.getBoundingClientRect = () => scaled(64, 36);
+    face.querySelector<HTMLElement>('.sh-tile-line')!.getBoundingClientRect = () => scaled(64, 100);
+    face.querySelector<HTMLElement>('.sh-tile-line .sh-tile-text-ink')!.getBoundingClientRect = () => scaled(64, 48);
+    expect(measureGrabberInk(face, 180, track)).toEqual({ minX: 3, maxX: 108 });
+    // Visible arc spinner (`.sh-state-arc`) is included in the ink zone even when `.sh-tile-glyph` is absent.
+    const arcTile = document.createElement('div');
+    arcTile.innerHTML = '<div class="sh-tile-body"></div><span class="sh-state-arc"></span>';
+    arcTile.getBoundingClientRect = () => rect(0, 180);
+    arcTile.querySelector<HTMLElement>('.sh-state-arc')!.getBoundingClientRect = () => rect(16, 22);
+    expect(measureGrabberInk(arcTile, 180, track)).toEqual({ minX: 3, maxX: 44 });
+    // Dragging widens the pill (13px vs 11px), shifting its leading-edge center from 14.5px to 15.5px.
+    expect(grabberInBand(12 / 174, 180, 3, false, 3, false)).toBe(true);
+    expect(grabberInBand(12 / 174, 180, 3, false, 3, true)).toBe(false);
+    // Below-rail 16px resting pill clamps its stem height to 6px (`min(14, max(6, h - 12))`), matching Native.
+    expect(decodeURIComponent(grabberSharpSprite(11, 16, 'light', false))).toContain('width="3" height="6"');
+    expect(decodeURIComponent(grabberFrostedSprite(11, 16, 'light', false))).toContain('width="3" height="6"');
+    // Sharp sprite matches Native (`#8E8E93` stem + black rim regardless of polarity; high-contrast uses 1px `0.32` black rim).
+    const sharpDark = decodeURIComponent(grabberSharpSprite(11, 30, 'dark', false));
+    expect(sharpDark).toContain('fill="#8E8E93"');
+    expect(sharpDark).toContain('stroke="rgba(0,0,0,0.12)" stroke-width="0.5"');
+    expect(decodeURIComponent(grabberSharpSprite(11, 30, 'dark', false, true))).toContain('stroke="rgba(0,0,0,0.32)" stroke-width="1"');
+    // Frosted sprite adds the warm halo and dark `#54545A` stem on light grounds (`dark` polarity), matching Native (`pad = 12`).
+    const frostedDark = decodeURIComponent(grabberFrostedSprite(11, 30, 'dark', false));
+    expect(frostedDark).toContain('width="35" height="54"');
+    expect(frostedDark).toContain('fill="rgba(110,80,30,0.22)"');
+    expect(frostedDark).toContain('fill="#54545A"');
+    // Canvas composite-blur path renders unblurred shapes on an offscreen canvas first, then blurs the composite at `2.6 * scale`.
+    const uaSpy = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0');
+    const dprSpy = vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(2);
+    const contexts: Array<{ filter: string; fills: string[]; draws: unknown[][] }> = [];
+    const ctxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+      const log = { filter: 'none', fills: [] as string[], draws: [] as unknown[][] };
+      let fillStyle = '';
+      contexts.push(log);
+      return {
+        set fillStyle(value: string) { fillStyle = value; },
+        get fillStyle() { return fillStyle; },
+        set filter(value: string) { log.filter = value; },
+        get filter() { return log.filter; },
+        scale: vi.fn(), beginPath: vi.fn(), roundRect: vi.fn(),
+        fill() { log.fills.push(fillStyle); },
+        drawImage(...args: unknown[]) { log.draws.push(args); },
+      } as unknown as CanvasRenderingContext2D;
+    });
+    const pngSpy = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AA==');
+    try {
+      expect(grabberFrostedSprite(11, 29, 'dark', false)).toBe('data:image/png;base64,AA==');
+      expect(contexts).toHaveLength(2);
+      expect(contexts[1].filter).toBe('none');
+      expect(contexts[1].fills).toEqual(['rgba(110,80,30,0.22)', 'rgba(255,255,255,0.96)', '#54545A']);
+      expect(contexts[0].filter).toBe('blur(5.2px)');
+      expect(contexts[0].draws).toHaveLength(1);
+    } finally {
+      uaSpy.mockRestore(); dprSpy.mockRestore(); ctxSpy.mockRestore(); pngSpy.mockRestore();
+    }
+    const view = draw();
+    const frame = view.tile('tc-ground-twenty').querySelector<HTMLElement>('[data-testid=swipe-frame]')!;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    const offsetSpy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get');
+    const pointer = (type: string, x: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 10 });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      return event;
+    };
+    act(() => { frame.dispatchEvent(pointer('pointerdown', 0)); });
+    rectSpy.mockClear(); offsetSpy.mockClear();
+    act(() => { window.dispatchEvent(pointer('pointermove', 15)); });
+    expect(rectSpy).not.toHaveBeenCalled();
+    expect(offsetSpy).not.toHaveBeenCalled();
+    expect(frame.getAttribute('data-swiping')).toBe('true');
+    act(() => { window.dispatchEvent(pointer('pointercancel', 15)); });
+    rectSpy.mockRestore(); offsetSpy.mockRestore();
+  });
   it('uses synthetic 0/20/50/100 lights and disjoint foregrounds only on partial bands', () => {
     const { tile } = draw();
     const zero = tile('tc-ground-zero'), twenty = tile('tc-ground-twenty'), fifty = tile('tc-ground-fifty'), full = tile('tc-ground-full');
@@ -35,7 +216,7 @@ describe('Preview2 tile ground', () => {
       const mirror = node.querySelector('.sh-tile-band-ink')!;
       expect(mirror.getAttribute('aria-hidden')).toBe('true');
       expect(mirror.hasAttribute('inert')).toBe(true);
-      expect(node.querySelector('.sh-tile-disc')?.getAttribute('data-face')).toBe('lit');
+      expect(node.querySelector('.sh-tile-disc')?.getAttribute('data-face')).toBe('rest');
     }
     expect(twenty.querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--share')).toBe('0.2');
     expect(fifty.querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--share')).toBe('0.5');
@@ -45,7 +226,7 @@ describe('Preview2 tile ground', () => {
     for (const id of ['tc-ground-dead', 'tc-ground-disabled']) {
       const node = tile(id);
       expect(node.querySelector('.sh-tile-band')).toBeNull();
-      expect(node.querySelector('.sh-swipe-grabber')).toBeNull();
+      expect(node.querySelector('.sh-swipe-grabber-host')).toBeNull();
       expect(node.querySelector('.sh-filled')).toBeNull();
       expect(node.querySelector('.sh-lit')).toBeNull();
       expect(node.querySelector('.sh-tile')?.classList.contains('sh-custom-ground')).toBe(id === 'tc-ground-disabled');
@@ -60,7 +241,7 @@ describe('Preview2 tile ground', () => {
     });
     const node = tile('tc-ground-twenty');
     expect(node.querySelector('.sh-tile-band')).not.toBeNull();
-    expect(node.querySelector('.sh-swipe-grabber')).toBeNull();
+    expect(node.querySelector('.sh-swipe-grabber-host')).toBeNull();
     expect(node.querySelector('[role=slider]')).toBeNull();
   });
   it('emits custom grounds and independent light/dark ink, and a tinted progress band', () => {
@@ -86,11 +267,34 @@ describe('Preview2 tile ground', () => {
     expect(preview).toContain('z-index: 0');
     expect(preview).toContain('z-index: 2');
     expect(swipe).toContain('z-index: 1');
-    expect(swipe).toContain('opacity: .62');
-    expect(swipe).toContain('opacity: .85');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .24');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .30');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .62');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .72');
     expect(layout).toContain('.sh-tile-parts[data-fit=below] > .sh-state-tile .sh-tile-body, .sh-tile-parts[data-fit=below] > .sh-state-tile .sh-tile-band-ink { padding-block-end: 64px; }');
     expect(layout).toContain('.sh-tile-parts[data-fit=below] > .sh-tile-discs { position: absolute; inset-block-start: auto; inset-block-end: 12px; inset-inline: 14px; justify-content: center; background: none; padding: 0; }');
-    expect(swipe).toContain('.sh-tile-parts[data-fit=below] .sh-swipe-grabber { top: calc((100% - 52px) / 2); }');
+    expect(swipe).not.toContain('.sh-swipe-grabber {');
+    expect(swipe).not.toContain('backdrop-filter');
+    expect(swipe).not.toContain('filter: blur(');
+    expect(swipe).toContain('--sh-grabber-sharp-sprite');
+    expect(swipe).toContain('--sh-grabber-sharp-contrast-sprite');
+    expect(swipe).toContain('--sh-grabber-frosted-sprite');
+    expect(swipe).toContain('.sh-swipe:not([data-swiping]) .sh-swipe-grabber-pill { transition: left .2s var(--ease-standard); }');
+    expect(swipe).toContain('.sh-preview2 .sh-swipe:not([data-swiping]) .sh-swipe-grabber-pill { transition: none; }');
+    expect(swipe).toContain('@media (prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .16');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .22');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .30');
+    expect(swipe).toContain('--sh-grabber-frosted-opacity: .36');
+    expect(swipe).not.toContain('0 1px 2.5px rgba(0,0,0,.22)');
+    expect(swipe).toContain('border-radius: 999px');
+    expect(preview).toContain('border-radius: 19px');
+    expect(preview).toContain('width: calc(var(--share, 0) * (100% - var(--sh-track-leading) - var(--sh-track-trailing)))');
+    expect(preview).toContain('--sh-band-edge: calc(var(--sh-track-leading) + var(--share, 0) * (100% - var(--sh-track-leading) - var(--sh-track-trailing)))');
+    expect(preview).toContain('clip-path: inset(0 0 0 var(--sh-band-edge))');
+    expect(preview).toContain('clip-path: inset(0 calc(100% - var(--sh-band-edge)) 0 0)');
+    expect(preview).toContain('clip-path: inset(0 var(--sh-band-edge) 0 0)');
+    expect(preview).toContain('clip-path: inset(0 0 0 calc(100% - var(--sh-band-edge)))');
     expect(preview).toContain('.sh-sheet:not([data-appearance=dark]) .sh-state-tile:not(.sh-custom-ground):is(:not(.sh-has-band), [data-partial=true])::before { background: none; box-shadow: inset 0 0 0 1px var(--sep); }');
     expect(layout).toContain('opacity: 1; background: transparent;');
     expect(layout).toContain('opacity: .5');

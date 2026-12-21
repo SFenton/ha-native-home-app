@@ -2,6 +2,7 @@ import type { Operand } from '../../shared/composition/expression';
 import { defaultDetent, detentOf, MAX_SWIPE_DETENTS, MAX_SWIPE_STEPS, swipeSteps, type SwipeTile, type TileSwipe } from '../../shared/composition/tile-swipe';
 import { formatSwipe, numberText } from '../../preview2/tile-swipe';
 import { lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-templates';
+import { commitPreset } from '../commit-presets';
 
 /**
  * Swipe to Adjust presets (`build/design/tile-swipe.md`, section 6). A preset is inspector sugar: the document holds the expanded fields, so a document that
@@ -49,9 +50,10 @@ export function presetSwipe(preset: SwipePreset, entityId: string, sourceId: str
       const range = { min, max, step };
       return base(range, { value: attribute(sourceId, 'temperature'), action: call('climate', 'set_temperature', entityId, 'temperature'), label: 'temperature', format: '{value}°', detent: Math.max(step, Math.ceil((max - min) / MAX_SWIPE_DETENTS / step) * step) });
     }
-    case 'volume': return base(percent, {
-      value: { type: 'math', op: 'round', args: [{ type: 'math', op: 'multiply', args: [attribute(sourceId, 'volume_level'), lit(100)] }] } as Operand,
-      action: call('media_player', 'volume_set', entityId, 'volume_level', { type: 'math', op: 'divide', args: [control, lit(100)] } as Operand), label: 'volume', format: '{value}%', detent: 10,
+    case 'volume': return base({ min: 0, max: 1, step: 0.05 }, {
+      commit: commitPreset('volume'),
+      value: attribute(sourceId, 'volume_level'),
+      action: call('media_player', 'volume_set', entityId, 'volume_level', control), label: 'volume', format: '{value}', detent: 0.1,
     });
     case 'custom': return base({ min: 0, max: 100, step: 1 }, {
       value: attribute(sourceId, 'state'), action: { type: 'call-service', domain: 'input_number', service: 'set_value', target: { entity_id: lit(entityId) }, data: { type: 'object', fields: { value: control } } }, label: 'value', format: '{value}', detent: 10,

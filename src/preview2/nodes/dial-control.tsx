@@ -12,6 +12,8 @@ import { useIsSelected } from '../selection-store';
 import { useRender } from '../render-context';
 import { useDevice } from './device-shared';
 import { Glyph, useEnabled, useOperand, useSourceRead, type NodeOf, type SfSymbol } from './shared';
+import { hasContinuousCall, useContinuousCommit } from '../continuous';
+import { HOLD_MS } from '../../shared/composition/continuous-commit';
 import './dial-control.css';
 
 // MARK: Dial control (`sh.dial-control@1`)
@@ -39,8 +41,6 @@ export interface DialControlPresentation {
 const SIZES = { page: 316, modal: 300, compact: 250 } as const;
 /** The app's geometry in a 320 point square: ring radius 145, ring width 24, knob 24 with a 4 point rim, reading marker 18 with a 3 point rim. */
 const UNIT = { radius: 145, ring: 24, knob: 12, rim: 4, marker: 9, markerRim: 3, tick: 2, stopLine: 3, stopPast: 8 } as const;
-/** An identical release inside this time is dropped, as the shipped dial drops it. */
-const REPEAT_MS = 400;
 
 /** A number an operand gives, or `null` when it is unavailable, loading or not a number. */
 function numberOf(operand: Operand | undefined, env: Environment): number | null {
@@ -282,7 +282,7 @@ function AuthoredDialControlNode({ node, presentation, onCommit }: {
   onCommit?: (commit: DialControlCommit) => void;
 }) {
   const { props } = node;
-  const { env, mode, run, store } = useRender();
+  const { env, mode, run, dispatch, store } = useRender();
   const authoredEnabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   const enabled = presentation?.enabled ?? authoredEnabled;
   const selected = useIsSelected(store, `node:${node.id}`);
@@ -295,18 +295,98 @@ function AuthoredDialControlNode({ node, presentation, onCommit }: {
   const spoken = useOperand(node.a11y.value, '', `${node.id}/a11y-value`).text;
   const wrapper = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  /** Edits the person made: the value, and the value the stopper's read had then. */
-  const [edits, setEdits] = useState<Record<string, { value: number; base: number | null }>>({});
   /** The stopper being dragged and where its stop mark stands. */
   const [drag, setDrag] = useState<{ id: string; value: number } | undefined>();
-  const last = useRef<{ id: string; value: number; at: number } | undefined>(undefined);
+  const [placed, setPlaced] = useState<Record<string, { value: number; at: number | null; until: number; hasAction: boolean }>>({});
+  const dragRef = useRef<{ id: string; value: number } | undefined>(undefined);
+  const activeStopper = useRef<string | undefined>(undefined);
 
   const { range } = props;
   const read = props.stoppers.map(stopper => numberOf(stopper.value, env));
+  const readKey = read.join(',');
+  const placedValue = (stopper: Stopper, at: number): number | null => {
+    const kept = placed[stopper.id];
+    if (!kept || Date.now() >= kept.until) return read[at];
+    if (kept.hasAction) {
+      if (read[at] !== null && Math.abs(read[at] - kept.value) <= range.step / 2) return read[at];
+      return kept.value;
+    }
+    return kept.at === read[at] ? kept.value : read[at];
+  };
+  useEffect(() => {
+    setPlaced(prev => {
+      const next: typeof prev = {};
+      let changed = false;
+      const now = Date.now();
+      for (const [id, item] of Object.entries(prev)) {
+        const at = props.stoppers.findIndex(stopper => stopper.id === id);
+        const live = at >= 0 ? read[at] : null;
+        const matched = item.hasAction ? (live !== null && Math.abs(live - item.value) <= range.step / 2) : live !== item.at;
+        if (now < item.until && !matched) next[id] = item;
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [readKey, range.step, props.stoppers]);
+  useEffect(() => {
+    const expiries = Object.values(placed).map(item => item.until).filter(Number.isFinite);
+    if (expiries.length === 0) return;
+    const soonest = Math.min(...expiries);
+    const timer = setTimeout(() => {
+      const now = Date.now();
+      setPlaced(prev => {
+        const next: typeof prev = {};
+        let changed = false;
+        for (const [key, item] of Object.entries(prev)) {
+          if (now < item.until) next[key] = item;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+    }, Math.max(0, soonest - Date.now()));
+    return () => clearTimeout(timer);
+  }, [placed]);
+  const values = (id: string, value: number): Record<string, number> => Object.fromEntries(props.stoppers.map((stopper, index) => [stopper.id, stopper.id === id ? value : (dragRef.current?.id === stopper.id ? dragRef.current.value : placedValue(stopper, index))]).filter(([, v]) => v !== null) as [string, number][]);
+  const send = (index: number, value: number, _use: 'action' | 'zero', _values: Record<string, import('../../shared/types').Json> | undefined, done?: (ok: boolean) => void, tag?: string) => {
+    if (props.temperatureCommand) { done?.(true); return; }
+    const id = node.action ? (tag ?? activeStopper.current ?? props.stoppers[index].id) : props.stoppers[index].id;
+    const own = props.stoppers[index]?.action;
+    const call = node.action ?? own;
+    const complete = (ok: boolean) => {
+      if (!ok) setPlaced(prev => { if (!(id in prev) || prev[id].value !== value) return prev; const next = { ...prev }; delete next[id]; return next; });
+      done?.(ok);
+    };
+    const payload = values(id, value);
+    if (call && dispatch) dispatch(call, node.action ? undefined : value, undefined, payload, complete);
+    else { if (call) run(call, node.action ? undefined : value, undefined, payload); complete(true); }
+    onCommit?.({ id, value, values: payload });
+  };
+  const engine = (index: number) => useContinuousCommit({ site: node.action ? node.id : `${node.id}#${props.stoppers[index]?.id ?? index}`, live: node.action ? read[props.stoppers.findIndex(stopper => stopper.id === activeStopper.current)] ?? read[index] ?? undefined : read[index] ?? undefined,
+    config: { policy: props.commit ?? 'release', ...range, hasAction: Boolean(node.action || props.stoppers[index]?.action || onCommit), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
+    values: (tag, value) => {
+      const target = node.action ? (tag ?? activeStopper.current ?? props.stoppers[index].id) : props.stoppers[index].id;
+      const targetIndex = props.stoppers.findIndex(stopper => stopper.id === target);
+      return values(target, value ?? (dragRef.current?.id === target ? dragRef.current.value : read[targetIndex >= 0 ? targetIndex : index] ?? range.min));
+    },
+    execute: (value, use, payload, done, tag) => send(index, value, use, payload, done, tag) });
+  const first = engine(0), second = engine(1);
+  const lane = (id: string) => node.action ? first : props.stoppers.findIndex(stopper => stopper.id === id) === 1 ? second : first;
   const valueOf = (stopper: Stopper, at: number): number | null => {
     if (drag?.id === stopper.id) return drag.value;
-    const edit = edits[stopper.id];
-    return edit && edit.base === read[at] ? edit.value : read[at];
+    const current = lane(stopper.id);
+    if (!node.action || activeStopper.current === stopper.id) {
+      if (current.state.hold?.failed) return read[at];
+      if (current.state.phase !== 'idle' || current.state.inFlight || current.state.queued || current.state.hold) {
+        return read[at] === null ? null : current.shown ?? read[at];
+      }
+    }
+    return placedValue(stopper, at);
+  };
+  const place = (id: string, value: number) => {
+    const at = props.stoppers.findIndex(stopper => stopper.id === id);
+    if (at < 0) return;
+    const hasAction = Boolean(node.action || props.stoppers[at]?.action);
+    setPlaced(prev => ({ ...prev, [id]: { value, at: read[at], until: hasAction ? Date.now() + HOLD_MS : Number.POSITIVE_INFINITY, hasAction } }));
   };
   const side = (operand: Operand | undefined) => (operand === undefined ? undefined : numberOf(operand, env));
   const input: DialControlInput = {
@@ -361,19 +441,6 @@ function AuthoredDialControlNode({ node, presentation, onCommit }: {
 
   // MARK: Sending
 
-  const send = (id: string, value: number) => {
-    if (props.temperatureCommand) return;
-    const now = Date.now();
-    if (last.current && last.current.id === id && last.current.value === value && now - last.current.at < REPEAT_MS) return;
-    last.current = { id, value, at: now };
-    const at = props.stoppers.findIndex(stopper => stopper.id === id);
-    setEdits(old => ({ ...old, [id]: { value, base: read[at] } }));
-    const values: Record<string, number> = Object.fromEntries(props.stoppers.map((stopper, index) => [stopper.id, stopper.id === id ? value : valueOf(stopper, index)]).filter(([, v]) => v !== null) as [string, number][]);
-    const own = props.stoppers[at]?.action;
-    if (node.action) run(node.action, undefined, undefined, values);
-    else if (own) run(own, value);
-    onCommit?.({ id, value, values });
-  };
   /** The value under a pointer, on the grid, for a stopper (or the nearest one when `id` is absent). */
   const rawAt = (event: { clientX: number; clientY: number }): number | undefined => {
     const box = (svg.current ?? wrapper.current)?.getBoundingClientRect();
@@ -391,20 +458,21 @@ function AuthoredDialControlNode({ node, presentation, onCommit }: {
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const found = input.stoppers.find(item => item.id === id);
-    if (found?.value != null) setDrag({ id, value: found.value });
+    if (found?.value != null) { activeStopper.current = id; dragRef.current = { id, value: found.value }; setDrag(dragRef.current); lane(id).begin(found.value, id); }
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     if (!drag) return;
     const raw = rawAt(event);
     if (raw === undefined) return;
-    const moved = moveStopper({ ...input, stoppers: input.stoppers.map(item => (item.id === drag.id ? { ...item, value: edits[item.id]?.value ?? read[props.stoppers.findIndex(s => s.id === item.id)] } : item)) }, drag.id, raw);
-    if (moved && moved.value !== drag.value) setDrag({ id: drag.id, value: moved.value });
+    const moved = moveStopper({ ...input, stoppers: input.stoppers.map(item => (item.id === drag.id ? { ...item, value: read[props.stoppers.findIndex(s => s.id === item.id)] } : item)) }, drag.id, raw);
+    if (moved && moved.value !== drag.value) { dragRef.current = { id: drag.id, value: moved.value }; setDrag(dragRef.current); lane(drag.id).move(moved.value); }
   };
   const finish = () => {
     if (!drag) return;
     const { id, value } = drag;
-    setDrag(undefined);
-    send(id, value);
+    setDrag(undefined); dragRef.current = undefined;
+    place(id, value);
+    lane(id).release(value);
   };
   const tap = (event: { clientX: number; clientY: number }) => {
     if (!usable || drag) return;
@@ -412,7 +480,7 @@ function AuthoredDialControlNode({ node, presentation, onCommit }: {
     if (raw === undefined) return;
     const id = nearestStopper(input, raw);
     const moved = id ? moveStopper(input, id, raw) : null;
-    if (id && moved) send(id, moved.value);
+    if (id && moved) { activeStopper.current = id; const found = input.stoppers.find(item => item.id === id); if (found?.value != null) { place(id, moved.value); lane(id).begin(found.value, id); lane(id).release(moved.value); } }
   };
   const key = (id: string) => (event: KeyboardEvent<HTMLElement>) => {
     if (!usable) return;
@@ -428,7 +496,14 @@ function AuthoredDialControlNode({ node, presentation, onCommit }: {
     else if (event.key === 'End') next = moveStopper(input, id, range.max)?.value ?? null;
     else return;
     event.preventDefault();
-    if (next !== null && next !== found.value) send(id, snapToStep(range, next));
+    if (next !== null && next !== found.value) {
+      const snapped = snapToStep(range, next);
+      activeStopper.current = id;
+      place(id, snapped);
+      const projectedOnly = !node.action && !props.stoppers.some(s => s.action) && Boolean(onCommit);
+      if (projectedOnly) { lane(id).begin(found.value, id); lane(id).release(snapped); }
+      else lane(id).step(snapped, id, found.value);
+    }
   };
 
   // MARK: Drawing
@@ -438,7 +513,7 @@ function AuthoredDialControlNode({ node, presentation, onCommit }: {
   const failure = selected && mode === 'edit' && props.failureText ? props.failureText.replace('{value}', formatNumber(drawn[0]?.value ?? range.min)) : '';
   return <div ref={wrapper} className={`sh-dc sh-dc-${props.size}`} role="group" aria-label={context ? undefined : readoutName} data-testid="dial-control" data-state={unavailable ? 'unavailable' : state === 'read-only' || !enabled ? 'read-only' : undefined}
     data-dimmed={dimmed || undefined} data-use={usable || undefined} style={{ '--dc-px': `${px}px` } as CSSProperties}
-    onPointerMove={move} onPointerUp={finish} onPointerCancel={() => setDrag(undefined)}>
+    onPointerMove={move} onPointerUp={finish} onPointerCancel={() => { if (drag) lane(drag.id).cancel(); dragRef.current = undefined; setDrag(undefined); }}>
     <svg ref={svg} viewBox={`0 0 ${px} ${px}`} width={px} height={px} aria-hidden="true" focusable="false" onClick={tap}>
       <path className="sh-dc-track" d={arc(0, 1)} strokeWidth={ringWidth} strokeLinecap="round" fill="none"/>
       {props.bands?.map((band, index) => <path key={index} className="sh-dc-band" d={arc(share(band.from), share(band.to))} strokeWidth={ringWidth} fill="none" style={{ stroke: ink(band.ink) }}/>)}

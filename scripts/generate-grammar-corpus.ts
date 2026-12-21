@@ -150,12 +150,55 @@ reject('grammar-bound-stepper-step-does-not-divide', 'A stepper\'s range must be
   [control('s', { kind: 'stepper', value: lit(1), range: { min: 0, max: 10, step: 3 } }, { action: call('x') })]);
 reject('grammar-bound-stepper-format-without-hole', 'A stepper format carries a {value} hole.',
   [control('s', { kind: 'stepper', value: lit(1), range: { min: 0, max: 10, step: 1 }, format: 'no hole' }, { action: call('x') })]);
-reject('grammar-bound-slider-with-range', 'A slider is the canonical 0 to 100 row and takes no range.',
+accept('grammar-bound-slider-with-range', 'A slider accepts an authored integer range.',
   [control('s', { kind: 'slider', value: lit(1), range: { min: 0, max: 100, step: 5 } }, { action: call('x') })]);
+reject('grammar-bound-slider-invalid-range', 'A slider step must divide the range.',
+  [control('s', { kind: 'slider', value: lit(1), range: { min: 0, max: 10, step: 3 } }, { action: call('x') })]);
 reject('grammar-bound-button-control-value', 'A button has no control value.',
   [control('b', { kind: 'button' }, { action: call('x', { data: { type: 'object', fields: { v: { type: 'control' } } } }) })]);
 reject('grammar-bound-button-in-module-list', 'Only a bound toggle row, stepper, slider or choice fits a module list.',
   [section('module-list', [control('b', { kind: 'button' }, { action: call('x') })])]);
+
+const swipeBase = JSON.parse(readFileSync(path.join(root, 'accept/tile-swipe-light-minimal.json'), 'utf8')).document.pages[PAGE].components[0];
+const dialBase = JSON.parse(readFileSync(path.join(root, 'accept/dialctl-one-stopper.json'), 'utf8')).document.pages[PAGE].components[0];
+const dialTwo = JSON.parse(readFileSync(path.join(root, 'accept/dialctl-per-stopper-calls.json'), 'utf8')).document.pages[PAGE].components[0];
+const swipe = (commit: unknown = 'release', extra: J = {}) => {
+  const value = { ...swipeBase.props.swipe, value: lit(50), commit, ...extra };
+  for (const key of Object.keys(value)) if (value[key] === undefined) delete value[key];
+  return { ...structuredClone(swipeBase), props: { swipe: value } };
+};
+const dial = (commit: unknown = 'release', extra: J = {}, props: J = {}) => ({ ...structuredClone(dialBase), props: { ...dialBase.props, commit, ...props }, ...extra });
+const slider = (commit: unknown = 'release', extra: J = {}, props: J = {}) => control('s', { kind: 'slider', value: lit(1), commit, ...props }, { action: call('set_percentage', { data: { type: 'object', fields: { percentage: { type: 'control' } } } }), ...extra });
+const local = (stateId = 'level', value: J = { type: 'control' }) => ({ type: 'set-local', stateId, value });
+const localState = [{ id: 'level', type: 'number', initial: 0, minimum: 0, maximum: 100, step: 1 }];
+const live = { mode: 'live', intervalMs: 300 };
+const settle = { mode: 'settle', quietMs: 800 };
+accept('continuous-commit-swipe-live', 'A swipe sends live with a commit policy.', [swipe(live)]);
+accept('continuous-commit-swipe-settle', 'A swipe waits for a pause before sending.', [swipe(settle)]);
+accept('continuous-commit-swipe-events-local', 'A swipe without a primary call writes local state and emits release.', [swipe('release', { action: undefined, onDragChange: local(), onRelease: local() })], { localState });
+accept('continuous-commit-dial-stoppers-live', 'A dial with independent stopper calls supports live sends.', [{ ...structuredClone(dialTwo), props: { ...dialTwo.props, commit: live } }]);
+accept('continuous-commit-bound-slider-range-live', 'A bound slider accepts an authored range and live sends.', [slider(live, {}, { range: { min: 0, max: 100, step: 5 } })]);
+accept('continuous-commit-events-conditional', 'Continuous actions accept a conditional leaf and an explicit none.', [swipe(live, { onDragChange: { type: 'conditional', cases: [{ when: { type: 'viewer', isAdmin: true }, then: local() }], otherwise: { type: 'none' } }, onRelease: { type: 'conditional', cases: [{ when: { type: 'viewer', isAdmin: true }, then: call('turn_on') }], otherwise: local() } })], { localState });
+const badPolicies: [string, unknown][] = [['string', 'live'], ['number', 5], ['null', null], ['array', []], ['missing-mode', {}], ['mode-type', { mode: 5 }], ['mode-variant', { mode: 'turbo' }], ['missing-interval', { mode: 'live' }], ['low-interval', { mode: 'live', intervalMs: 50 }], ['decimal-interval', { mode: 'live', intervalMs: 150.5 }], ['low-decimal-interval', { mode: 'live', intervalMs: 50.5 }], ['zero-delta', { ...live, minDelta: 0 }], ['low-quiet', { mode: 'settle', quietMs: 50 }], ['extra', { ...live, extra: 1 }]];
+for (const [name, policy] of badPolicies) reject(`continuous-commit-policy-${name}`, `A commit policy rejects malformed ${name}.`, [swipe(policy)]);
+reject('continuous-commit-action-type', 'A bad top-level leaf type is an unknown variant.', [swipe(live, { onDragChange: { type: 'zzz' } })]);
+reject('continuous-commit-action-then', 'A bad leaf inside a conditional is refused at the action slot.', [swipe(live, { onDragChange: { type: 'conditional', cases: [{ when: { type: 'viewer', isAdmin: true }, then: { type: 'zzz' } }], otherwise: { type: 'none' } } })]);
+reject('continuous-commit-action-value-type', 'A bad set-local value type is an unknown variant.', [swipe(live, { onDragChange: local('level', { type: 'zzz' }) })]);
+reject('continuous-commit-action-empty-cases', 'A conditional needs at least one case.', [swipe(live, { onDragChange: { type: 'conditional', cases: [], otherwise: { type: 'none' } } })]);
+reject('continuous-commit-release-drag-call', 'A service call while dragging requires live or settle sends.', [swipe('release', { onDragChange: call('turn_on') })]);
+reject('continuous-commit-event-confirmation', 'A continuous event never asks first.', [swipe(live, { onRelease: call('turn_on', { confirmation: { type: 'additional', style: 'alert', title: 'Ask', confirmLabel: 'Yes', cancelLabel: 'Cancel', destructive: false } }) })]);
+reject('continuous-commit-dial-detent', 'A dial does not accept detent pacing.', [dial({ ...live, every: 'detent' })]);
+reject('continuous-commit-slider-detent', 'A slider does not accept detent pacing.', [slider({ ...live, every: 'detent' })]);
+reject('continuous-commit-min-delta', 'Minimum change must be at least the range step.', [swipe({ ...live, minDelta: 0.5 })]);
+reject('continuous-commit-local-reference', 'Set local must name a declared state.', [swipe(live, { onDragChange: local('missing') })]);
+reject('continuous-commit-local-type', 'A control value can only write a number field.', [swipe(live, { onDragChange: local('text') })], { localState: [{ id: 'text', type: 'string', initial: '', maxLength: 20 }] });
+reject('continuous-commit-local-bounds', 'A control cannot write beyond a local number field.', [swipe(live, { onDragChange: local() })], { localState: [{ ...localState[0], maximum: 50 }] });
+reject('continuous-commit-dial-stopper-required', 'A dial set-local control must name a stopper.', [dial(live, { onDragChange: local() })], { localState });
+reject('continuous-commit-dial-stopper-unknown', 'A dial stopper must exist.', [dial(live, { onDragChange: local('level', { type: 'control', stopper: 'missing' }) })], { localState });
+reject('continuous-commit-swipe-stopper', 'A swipe set-local control cannot name a stopper.', [swipe(live, { onDragChange: local('level', { type: 'control', stopper: 'target' }) })], { localState });
+reject('continuous-commit-missing-action', 'A swipe needs an action or an event.', [swipe('release', { action: undefined })]);
+reject('continuous-commit-projected-tile', 'A projected tile cannot use live commit.', [{ ...swipe(live), binding: { projection: 'tile-face@1', sourceId: 'source-power' } }]);
+reject('continuous-commit-primary-confirmation', 'A primary live call cannot ask first.', [slider(live, { action: call('set_percentage', { confirmation: { type: 'additional', style: 'alert', title: 'Ask', confirmLabel: 'Yes', cancelLabel: 'Cancel', destructive: false }, data: { type: 'object', fields: { percentage: { type: 'control' } } } }) })]);
 
 // MARK: Writing
 function envelope(item: Case, capabilities?: string[]): J {
@@ -169,13 +212,17 @@ function envelope(item: Case, capabilities?: string[]): J {
   return value;
 }
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
-index.cases = index.cases.filter(entry => !String(entry.file).includes('/grammar-'));
-for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (name.startsWith('grammar-')) unlinkSync(path.join(root, folder, name));
+const previous = new Map(index.cases.map(entry => [entry.file, entry]));
+index.cases = index.cases.filter(entry => !String(entry.file).includes('/continuous-commit-') && entry.file !== 'reject/grammar-bound-slider-with-range.json');
+for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (name.startsWith('continuous-commit-') || name === 'grammar-bound-slider-with-range.json' || name === 'grammar-bound-slider-invalid-range.json') unlinkSync(path.join(root, folder, name));
 for (const item of cases) {
   const file = `${item.outcome}/${item.name}.json`;
   const draft = envelope(item);
   let issue: J | undefined;
-  if (item.outcome === 'accept') draft.capabilities = compileCompositionDocument(draft.document).capabilities;
+  if (item.outcome === 'accept') {
+    const gate = base.capabilities.includes('sh.tile-ink-default@1');
+    draft.capabilities = compileCompositionDocument(draft.document, { tileInkDefault: gate }).capabilities;
+  }
   else {
     try { decodeCompositionPublication(new TextEncoder().encode(JSON.stringify(draft))); throw new Error(`${item.name} was accepted`); }
     catch (error) {
@@ -185,7 +232,9 @@ for (const item of cases) {
     }
   }
   writeFileSync(path.join(root, file), `${JSON.stringify(draft)}\n`);
-  index.cases.push({ file, outcome: item.outcome, note: item.note, ...(issue ? { issue } : {}) });
+  const entry = { file, outcome: item.outcome, note: item.note, ...(issue ? { issue } : {}) };
+  const at = index.cases.findIndex(item => item.file === file);
+  if (at >= 0) index.cases[at] = entry; else index.cases.push(entry);
 }
 writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
 console.log(`wrote ${cases.length} cases (${cases.filter(item => item.outcome === 'accept').length} accept)`);

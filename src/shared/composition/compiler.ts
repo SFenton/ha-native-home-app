@@ -1,11 +1,11 @@
 import { z } from 'zod/v4';
-import { boundControlActions, boundControlProps, kindDependentActions, kindDependentProps } from './bound-control';
+import { boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
 import { settingsDomain, settingsDestination, settingsItem, settingsFixedItems, type SettingsKind } from './settings';
 import {
   CLIMATE_AWAY_CAPABILITY, CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_CAPABILITY, CLIMATE_MENUS_PROJECTION,
   CLIMATE_TOGGLE_CAPABILITY, CLIMATE_TOGGLE_PROJECTION, climateCapabilities, climateCapability, validateClimateControl, validateClimateInputs, type ClimateProps,
 } from './climate';
-import { bodyCount, bodyHeight, checkedBody, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandSources, fieldKind, findNode, findNodePath, ownedSources, readField,
+import { bodyCount, bodyHeight, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, ownedSources, readField,
   type DocumentSource } from './components';
 import { baseTextStyles, compositionChildren, compositionDocumentSchema, type CompositionAction, type CompositionDocument, type CompositionGroups,
   climateAwayInlineAlertSchema, climateMenusControlNodeSchema, climateToggleControlNodeSchema,
@@ -44,6 +44,8 @@ import { tileInkDefault } from './tile-ink-gate';
 import { expandBounded, expandLogic, logicSampleArguments, remapLogicIssues, type LogicEntry } from './logic-library';
 import { badgeNodeKinds, expandBadgeSettings, initialsReadable, MAX_BADGE_TEXT, remapBadgeIssues } from './profile-badges';
 import { swipeProblems, type SwipeTile, type TileSwipe } from './tile-swipe';
+import { CONTINUOUS_COMMIT_CAPABILITY, type CommitPolicy, type ContinuousActionSlot } from './continuous-commit';
+import { CONTINUOUS_FOLLOW_CAPABILITY, type FollowPolicy } from './continuous-follow';
 import { overviewWordKeys, wordKeysFor, wordProblems, type StateWords } from './state-words';
 import { isOverviewPowerPair } from './overview-tile-edit';
 import { groupProblems } from './grid-groups';
@@ -203,6 +205,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
   WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
   BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
+  CONTINUOUS_COMMIT_CAPABILITY, CONTINUOUS_FOLLOW_CAPABILITY,
   ...pendingCompositionCapabilities,
 ];
 /** A Home Assistant entity id: `domain.object`. */
@@ -629,6 +632,23 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const add = (code: CompositionIssue['code'], path: string, capability?: string) => {
     issues.push({ code, pointer: path, ...(capability ? { capability } : {}) });
   };
+  const followOf = (node: CompositionNode): { policy: FollowPolicy; at: string } | undefined => {
+    if (node.type === 'state-tile' && node.props.swipe?.follow) return { policy: node.props.swipe.follow, at: 'props/swipe/follow' };
+    if (node.type === 'bound-control' && 'follow' in node.props && node.props.follow) return { policy: node.props.follow, at: 'props/follow' };
+    return undefined;
+  };
+  const eligibleFollow = (node: CompositionNode): boolean => node.type === 'state-tile' ? Boolean(node.props.swipe && node.binding.projection === undefined)
+    : node.type === 'bound-control' && 'kind' in node.props && node.props.kind === 'slider';
+  const markFollow = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(markFollow); return; }
+    if ('type' in value && (value.type === 'state-tile' || value.type === 'bound-control') && 'props' in value && value.props && typeof value.props === 'object') {
+      const props = value.props as { follow?: unknown; swipe?: { follow?: unknown } };
+      if (Object.hasOwn(props, 'follow') || props.swipe && Object.hasOwn(props.swipe, 'follow')) capabilities.add(CONTINUOUS_FOLLOW_CAPABILITY);
+    }
+    Object.values(value).forEach(markFollow);
+  };
+  markFollow(document);
   const require = (name: string) => capabilities.add(`sh.${name}@1`);
   /** Whether the components being walked are the top level of a page (`sh.fold-sides@1` is meaningful nowhere else). */
   let onPage = false;
@@ -851,6 +871,48 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   }
   const dependencies: { from: string; to: string; path: string }[] = [];
   const localFields = new Map(document.localState?.map(field => [field.id, field]));
+  function continuousPolicy(policy: CommitPolicy | undefined, at: string, range: { min: number; max: number; step: number } | undefined, site: 'swipe' | 'dial' | 'slider') {
+    if (policy === undefined || policy === 'release') return;
+    capabilities.add(CONTINUOUS_COMMIT_CAPABILITY);
+    if (policy.mode !== 'live') return;
+    if (site !== 'swipe' && policy.every === 'detent') add('invalid_combination', `${at}/every`);
+    if (policy.minDelta !== undefined && range && (policy.minDelta < range.step || policy.minDelta > range.max - range.min)) add('invalid_value', `${at}/minDelta`);
+  }
+  function continuousAction(slot: ContinuousActionSlot | undefined, at: string, drag: boolean, policy: CommitPolicy | undefined, range: { min: number; max: number; step: number } | undefined, site: 'swipe' | 'dial' | 'slider', stoppers?: readonly string[]) {
+    if (!slot) return;
+    capabilities.add(CONTINUOUS_COMMIT_CAPABILITY);
+    if (slot.type === 'conditional') {
+      require('action-rules');
+      slot.cases.forEach((entry, index) => {
+        usePredicate(entry.when, `${at}/cases/${index}/when`);
+        continuousAction(entry.then, `${at}/cases/${index}/then`, drag, policy, range, site, stoppers);
+      });
+      if (slot.otherwise.type !== 'none') continuousAction(slot.otherwise, `${at}/otherwise`, drag, policy, range, site, stoppers);
+      return;
+    }
+    if (slot.type === 'set-local') {
+      require('local-state');
+      const field = localFields.get(slot.stateId);
+      if (!field) add('invalid_reference', `${at}/stateId`);
+      else if (slot.value.type !== 'control') { if (!acceptsLocalValue(field, slot.value)) add('binding_type', `${at}/value`); }
+      else {
+        const stopper = slot.value.stopper;
+        if (site === 'dial' && stopper === undefined) add('invalid_combination', `${at}/value`);
+        else if (site !== 'dial' && stopper !== undefined) add('invalid_combination', `${at}/value/stopper`);
+        else if (site === 'dial' && stopper !== undefined && !stoppers?.includes(stopper)) add('invalid_reference', `${at}/value/stopper`);
+        if (field.type !== 'number') add('binding_type', `${at}/value`);
+        else if (range) {
+          const grid = (n: number) => Math.abs(n - Math.round(n)) <= 1e-6;
+          if (range.min < field.minimum || range.max > field.maximum || !grid((range.min - field.minimum) / field.step) || !grid(range.step / field.step)) add('invalid_combination', `${at}/value`);
+        }
+      }
+      return;
+    }
+    require('call-service');
+    if (drag && (policy === undefined || policy === 'release')) add('invalid_combination', at);
+    if (slot.confirmation?.type === 'additional') add('invalid_combination', `${at}/confirmation`);
+    absorb(checkCallService(slot, at, true, repeatScope, site === 'dial' ? stoppers : undefined, accountingObserver), 'call');
+  }
   if (document.localState) {
     require('local-state');
     document.localState.forEach((field, index) => {
@@ -1436,10 +1498,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (!source) add('invalid_reference', at);
       else if (source.kind !== 'model' || source.model !== 'climate@1' || !source.inputs.entityId.startsWith('climate.')) add('binding_type', at);
     }
+    continuousPolicy(props.commit, `${p}/props/commit`, props.range, 'dial');
+    if (props.temperatureCommand && props.commit !== undefined && props.commit !== 'release') add('invalid_combination', `${p}/props/commit`);
+    const ids = props.stoppers.map(stopper => stopper.id);
+    continuousAction(item.onDragChange, `${p}/onDragChange`, true, props.commit, props.range, 'dial', ids);
+    continuousAction(item.onRelease, `${p}/onRelease`, false, props.commit, props.range, 'dial', ids);
     const spoken = [{ at: `/props/failureText`, text: props.failureText }];
     props.stoppers.forEach((stopper, index) => { if (stopper.spokenValue !== undefined) spoken.push({ at: `/props/stoppers/${index}/spokenValue`, text: stopper.spokenValue }); });
     for (const problem of dialControlProblems(item, spoken)) add(problem.code, `${p}${problem.at}`);
-    const ids = props.stoppers.map(stopper => stopper.id);
     props.stoppers.forEach((stopper, index) => {
       const at = `${p}/props/stoppers/${index}`;
       dialNumber(stopper.value, `${at}/value`);
@@ -1450,12 +1516,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (stopper.limit?.min) dialNumber(stopper.limit.min, `${at}/limit/min`);
       if (stopper.limit?.max) dialNumber(stopper.limit.max, `${at}/limit/max`);
       if (stopper.action) {
+        if (props.commit !== undefined && props.commit !== 'release' && stopper.action.confirmation?.type === 'additional') add('invalid_combination', `${at}/action/confirmation`);
         const facts = checkCallService(stopper.action, `${at}/action`, true, repeatScope, undefined, accountingObserver);
         require('call-service'); absorb(facts);
         if (!facts.usesControl) add('invalid_combination', `${at}/action`);
       }
     });
     if (item.action) {
+      if (props.commit !== undefined && props.commit !== 'release' && item.action.confirmation?.type === 'additional') add('invalid_combination', `${p}/action/confirmation`);
       const facts = checkCallService(item.action, `${p}/action`, true, repeatScope, ids, accountingObserver);
       require('call-service'); absorb(facts);
       if (!facts.usesControl) add('invalid_combination', `${p}/action`);
@@ -1588,6 +1656,9 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (!facts.usesControl) add('invalid_combination', `${at}/action`);
       if (found.action.confirmation?.type === 'additional') add('invalid_combination', `${at}/action/confirmation`);
     }
+    continuousPolicy(found.commit, `${at}/commit`, found.range, 'swipe');
+    continuousAction(found.onDragChange, `${at}/onDragChange`, true, found.commit, found.range, 'swipe');
+    continuousAction(found.onRelease, `${at}/onRelease`, false, found.commit, found.range, 'swipe');
     if (found.rest !== undefined || found.zeroWord !== undefined || found.zeroAction !== undefined || found.enabledWhen !== undefined) capabilities.add(TILE_SWIPE_OPTIONS_CAPABILITY);
     if (found.zeroAction) {
       require('call-service');
@@ -1677,6 +1748,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (inBody) { add('invalid_combination', `${p}/type`); break; }
           const entry = library.get(item.componentId);
           if (!entry) { add('invalid_reference', `${p}/componentId`); break; }
+          if (entry.bindings?.some(binding => binding.field.split('/').at(-1) === 'follow' && item.values && Object.hasOwn(item.values, binding.param))) capabilities.add(CONTINUOUS_FOLLOW_CAPABILITY);
           if (placementRefused(entry.node, depth, grid)) add('invalid_combination', `${p}/componentId`);
           // Each use adds the whole body to the total and its height to the depth, as if the body's nodes sat here.
           const before = nodes;
@@ -1842,8 +1914,16 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             if (props[key] !== undefined && !allowed.includes(key)) add('invalid_combination', `${p}/props/${key}`);
           for (const key of kindDependentActions)
             if (item[key] !== undefined && !actionKeys.includes(key)) add('invalid_combination', `${p}/${key}`);
-          for (const key of actionKeys) if (item[key as 'action'] === undefined) add('missing_required', `${p}/${key}`);
-          for (const key of allowed) if (key !== 'format' && props[key as 'isOn'] === undefined) add('missing_required', `${p}/props/${key}`);
+          for (const key of boundControlRequiredActions[kind]) if (item[key as 'action'] === undefined) add('missing_required', `${p}/${key}`);
+          for (const key of boundControlRequiredProps[kind]) if (props[key as 'isOn'] === undefined) add('missing_required', `${p}/props/${key}`);
+          if (kind === 'slider') {
+            if (props.range !== undefined || props.format !== undefined) capabilities.add(CONTINUOUS_COMMIT_CAPABILITY);
+            const range = props.range ?? { min: 0, max: 100, step: 5 };
+            continuousPolicy(props.commit, `${p}/props/commit`, range, 'slider');
+            continuousAction(item.onDragChange, `${p}/onDragChange`, true, props.commit, range, 'slider');
+            continuousAction(item.onRelease, `${p}/onRelease`, false, props.commit, range, 'slider');
+            if (props.commit !== undefined && props.commit !== 'release' && item.action?.confirmation?.type === 'additional') add('invalid_combination', `${p}/action/confirmation`);
+          }
           for (const key of ['onAction', 'offAction', 'action'] as const) {
             const call = item[key];
             if (call) useCall(call, `${p}/${key}`, kind !== 'button');
@@ -2314,6 +2394,56 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     checkParams(entry, at);
   });
   const expanded = expandDocument(document);
+  function followLibrary(entry: ComponentEntry, at: string) {
+    const visit = (node: CompositionNode, path: string) => {
+      const follow = followOf(node);
+      if (follow) add('invalid_combination', `${path}/${follow.at}`);
+      for (const list of childLists(node)) list.nodes.forEach((child, index) => visit(child, `${path}/${list.path.map(part => `/${part}`).join('')}/${index}`));
+    };
+    visit(entry.node, `${at}/node`);
+  }
+  document.componentLibrary?.forEach((entry, index) => followLibrary(entry, `/document/componentLibrary/${index}`));
+  function followSurface(authored: CompositionNode[], at: string) {
+    const records: { node: CompositionNode; path: string; ref: boolean; repeat: boolean }[] = [];
+    const visit = (node: CompositionNode, path: string, ref: boolean, repeat: boolean) => {
+      if (node.type === 'component-ref') {
+        const entry = library.get(node.componentId);
+        if (entry) visit(expandRef(node, entry), path, true, repeat);
+        return;
+      }
+      records.push({ node, path, ref, repeat });
+      for (const list of childLists(node)) list.nodes.forEach((child, index) => visit(child, `${path}${list.path.map(part => `/${part}`).join('')}/${index}`, ref, repeat || node.type === 'repeat'));
+    };
+    authored.forEach((node, index) => visit(node, `${at}/${index}`, false, false));
+    const catalog = new Map(records.map(record => [record.node.id, record]));
+    const targeted = new Set<string>();
+    for (const record of records) {
+      const follow = followOf(record.node);
+      if (!follow) continue;
+      const base = `${record.path}/${follow.at}`, policy = follow.policy;
+      if (!record.ref && record.node.type === 'bound-control' && !eligibleFollow(record.node)) add('invalid_combination', base);
+      if (!record.ref && record.repeat) add('invalid_combination', base);
+      if (!record.ref && policy.display === 'own' && policy.mode !== 'none') add('invalid_combination', `${base}/display`);
+      const seen = new Set<string>();
+      policy.targets?.forEach((id, index) => {
+        const at = `${base}/targets/${index}`, target = catalog.get(id);
+        if (!record.ref) {
+          if (id === record.node.id) add('invalid_combination', at);
+          else if (!target) add('invalid_reference', at);
+          else if (!eligibleFollow(target.node)) add('binding_type', at);
+          else if (seen.has(id)) add('duplicate_id', at);
+          else if (followOf(target.node)) add('invalid_combination', at);
+          else if (targeted.has(id)) add('invalid_combination', at);
+          else if (target.repeat) add('invalid_combination', at);
+        }
+        if (target && id !== record.node.id && eligibleFollow(target.node)) targeted.add(id);
+        seen.add(id);
+      });
+    }
+  }
+  for (const [kind, surfaces] of [['page', document.pages], ['modal', document.modals], ['level', document.levels ?? []]] as const) {
+    surfaces.forEach((surface, index) => followSurface(surface.components, `/document/${kind}s/${index}/components`));
+  }
   if (document.levels !== undefined) require('sheet-levels');
   for (const [kind, surfaces] of [['page', document.pages], ['modal', document.modals], ['level', document.levels ?? []]] as const) {
     surfaces.forEach((surface, index) => {

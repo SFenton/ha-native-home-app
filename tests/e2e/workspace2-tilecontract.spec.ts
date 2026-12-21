@@ -83,7 +83,10 @@ for (const scheme of schemes) {
     await panel.getByTestId('swipe-row').click();
     const swipePage = page.getByTestId('swipe-page');
     await expect(swipePage.getByText('Tick Every', { exact: true })).toBeVisible();
-    await expect(swipePage.getByTestId('swipe-release')).toContainText('set_cover_position');
+    await expect(swipePage.getByTestId('commit-policy').getByRole('group', { name: 'Sends' })).toBeVisible();
+    await expect(swipePage.getByTestId('commit-summary')).toContainText('Sends once when you let go.');
+    await swipePage.getByTestId('commit-policy').getByRole('button', { name: 'While Dragging', exact: true }).first().click();
+    await expect(swipePage.getByTestId('commit-policy').getByRole('group', { name: 'Pace' })).toBeVisible();
     await snap(page, `${prefix(page)}-swipe-page-${scheme}`);
   });
 

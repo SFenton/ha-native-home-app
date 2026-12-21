@@ -24,7 +24,11 @@ function Cell({ child, item, index, copy, decorative }: { child: Child; item: Js
   const base = useContext(RenderCtx)!;
   const scoped = useMemo(() => ({
     ...base, env: { ...base.env, item, index }, scope: { item, index }, previous: new Map<string, boolean>(), kept: new Map<string, unknown>(),
-    run: (action: Parameters<typeof base.run>[0], control?: Json) => base.run(action, control, { item, index }),
+    run: (action: Parameters<typeof base.run>[0], control?: Json, scope?: Parameters<typeof base.run>[2], controlValues?: Record<string, Json>, sender?: string) => base.run(action, control, scope ?? { item, index }, controlValues, sender),
+    ...(base.dispatch ? {
+      dispatch: (action: Parameters<NonNullable<typeof base.dispatch>>[0], control?: Json, scope?: Parameters<NonNullable<typeof base.dispatch>>[2], controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void) =>
+        base.dispatch!(action, control, scope ?? { item, index }, controlValues, onComplete),
+    } : {}),
   }), [base, item, index]);
   return <RenderCtx.Provider value={scoped}><CopyContext.Provider value={copy}>
     <div className="sh-repeat-cell" data-index={index} inert={decorative && base.mode === 'use' ? true : undefined}><Children nodes={[child]}/></div>

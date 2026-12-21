@@ -38,6 +38,7 @@ export function boundControlShows(document: CompositionDocument, path: EditorPat
   if (node?.type !== 'bound-control' || !node.props?.kind) return true;
   const below = at.slice(path.length);
   const projection = valueAt(document, [...path, 'binding', 'projection']);
+  if (projection && (['onDragChange', 'onRelease'].includes(String(below[0])) || (below[0] === 'props' && ['commit', 'range', 'format'].includes(String(below[1]))))) return false;
   if (projection === CLIMATE_TOGGLE_PROJECTION || projection === CLIMATE_MENUS_PROJECTION)
     return !['binding', 'props', 'icon', 'onAction', 'offAction', 'action', 'enabledWhen'].includes(String(below[0]));
   if (projection === HUMIDIFIER_CHOICE_PROJECTION || projection === HUMIDIFIER_TIMER_PROJECTION)

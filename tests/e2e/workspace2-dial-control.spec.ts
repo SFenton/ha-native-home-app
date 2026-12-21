@@ -68,7 +68,7 @@ test('adding a dial control gives one stopper, and Add Stopper makes it two with
   await picker.getByRole('listitem').filter({ hasText: 'Dial Control' }).first().click();
   const panel = page.getByLabel('Properties');
   await expect(panel.getByRole('heading', { name: 'New dial control' })).toBeVisible();
-  for (const title of ['Start From', 'Range', 'Stoppers', 'When Released', 'Middle', 'States']) await expect(panel.getByRole('region', { name: title })).toBeAttached();
+  for (const title of ['Start From', 'Range', 'Stoppers', 'Sends', 'Middle', 'States']) await expect(panel.getByRole('region', { name: title })).toBeAttached();
   await expect(panel.getByRole('region', { name: 'Between Stoppers' })).toHaveCount(0);
   await expect(page.getByTestId('dial-control').getByRole('slider')).toHaveCount(1);
   await panel.getByRole('button', { name: 'Add Stopper' }).click();

@@ -150,6 +150,21 @@ export function wordsFor(document: CompositionDocument, issue: CompositionIssue,
   const value = valueAt(document, [...path]);
   const f = target.field;
   const kindRow = target.owner === 'node';
+  const end = String(path.at(-1));
+  if (issue.pointer.includes('/follow') || issue.pointer.includes('/swipeFollow')) {
+    if (issue.code === 'invalid_reference') return 'Linked Controls: Choose a control on this same page or sheet.';
+    if (issue.code === 'binding_type') return 'Linked Controls: Choose a swiped state tile or slider that is not projected.';
+    if (issue.code === 'duplicate_id') return 'Linked Controls: Choose each control only once.';
+    if (issue.code === 'limit_exceeded') return 'Linked Controls: Choose at most 32 controls.';
+    if (issue.code === 'invalid_combination' && end === 'display') return 'Linked Controls: Display cannot show Own Value while following. Choose Average of Linked or Brightest Linked.';
+    if (issue.code === 'invalid_combination') return 'Linked Controls: A control cannot link to itself or another linked control. Choose sibling controls outside repeats and do not show Own Value while following.';
+  }
+  if (path.includes('onDragChange') && issue.code === 'invalid_combination') return `${f ?? 'While Dragging'}: A service call while dragging needs While Dragging or When Paused. Choose one, or use Set Local.`;
+  if (end === 'confirmation' && issue.code === 'invalid_combination') return `${f ?? 'Ask first'}: A continuous call cannot ask first. Remove the confirmation.`;
+  if (end === 'every' && issue.code === 'invalid_combination') return `${f ?? 'Every'}: Only at Detents is available on swipe tiles, not dials or sliders. Choose Step instead.`;
+  if (end === 'minDelta' && issue.code === 'invalid_value') return `${f ?? 'Minimum change'}: Minimum Change must be at least Step and no more than the range. Change it.`;
+  if (end === 'stopper' && issue.code === 'invalid_combination') return `${f ?? 'Stopper'}: Choose a stopper on a dial; swipe tiles and sliders do not take one.`;
+  if (end === 'value' && (path.includes('onDragChange') || path.includes('onRelease')) && issue.code === 'invalid_combination') return `${f ?? 'Value'}: This local number cannot hold every value of the control. Change its bounds and step to match.`;
   switch (issue.code) {
     case 'unsupported_schema': return 'This project is saved in a version the app does not read. Open Edit as JSON and set the current version.';
     case 'unknown_field': return `${f ?? 'A setting'} is not one the app knows. Remove it.`;

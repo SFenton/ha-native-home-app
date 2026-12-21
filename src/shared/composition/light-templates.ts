@@ -1,6 +1,8 @@
 import type { ComponentEntry, ComponentRefNode, CompositionDocument } from './schema';
 import type { Operand, Predicate } from './expression';
 import type { StateStyleDefinition } from './state-styles';
+import type { CommitPolicy } from './continuous-commit';
+import type { FollowPolicy } from './continuous-follow';
 
 const literal = <T extends string | number | boolean>(value: T): { type: 'literal'; value: T } => ({ type: 'literal', value });
 const state = (value: string, sourceId = 'src-entity'): Predicate => ({ type: 'state', sourceId, path: ['state'], in: [value] });
@@ -56,9 +58,9 @@ const root = (title: string, styleId: string) => ({
   filledWhen: state('on'),
 });
 export const lightTileTemplate: ComponentEntry = {
-  id: 'tpl-light-tile', name: 'Light Tile', params: [...common, param('swipeEnabled', 'value')],
+  id: 'tpl-light-tile', name: 'Light Tile', params: [...common, param('swipeEnabled', 'value'), param('swipeFollow', 'value')],
   sources: [{ id: 'src-entity', kind: 'ha-entity', entityId: { type: 'literal', value: 'light.example' } }],
-  bindings: [...commonBindings, binding('entity', 'props/swipe/action/target/entity_id/value'), binding('entity', 'props/swipe/zeroAction/target/entity_id/value'), binding('swipeEnabled', 'props/swipe/enabledWhen')],
+  bindings: [...commonBindings, binding('entity', 'props/swipe/action/target/entity_id/value'), binding('entity', 'props/swipe/zeroAction/target/entity_id/value'), binding('swipeEnabled', 'props/swipe/enabledWhen'), binding('swipeFollow', 'props/swipe/follow')],
   node: { ...root('Light', 'light-power'), props: { ...root('Light', 'light-power').props, subtitle: { type: 'expr', value: subtitle() }, swipe: {
     axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, value: lightSwipeValue(), action: service('turn_on', true), zeroAction: service('turn_off'),
     commit: 'release', detent: 10, haptic: 'detent', band: true, rest: 'grabber', zeroWord: 'Off', label: 'brightness', format: '{value}%', enabledWhen: lightSwipeEnabled(),
@@ -73,17 +75,24 @@ export const powerTileTemplate: ComponentEntry = {
 export const lightTemplates = [lightTileTemplate, powerTileTemplate];
 export function installLightTemplates(
   document: CompositionDocument,
-  options: { overwrite?: boolean } = {},
+  options: { overwrite?: boolean; commit?: CommitPolicy } = {},
 ): CompositionDocument {
   const styles = document.stateStyles?.styles ?? [];
   const entries = document.componentLibrary ?? [];
+  const previous = entries.find(item => item.id === 'tpl-light-tile');
+  const oldCommit = previous?.node.type === 'state-tile' ? previous.node.props.swipe?.commit : undefined;
+  const commit = options.commit ?? oldCommit ?? 'release';
+  const templates = lightTemplates.map(entry => {
+    if (entry.id !== 'tpl-light-tile' || entry.node.type !== 'state-tile' || !entry.node.props.swipe) return entry;
+    return { ...entry, node: { ...entry.node, props: { ...entry.node.props, swipe: { ...entry.node.props.swipe, commit } } } };
+  });
   if (options.overwrite) {
     const styleIds = new Set(lightPowerStyles.map(item => item.id));
     const templateIds = new Set(lightTemplates.map(item => item.id));
     return {
       ...document,
       stateStyles: { type: 'state-styles@1', styles: [...styles.filter(item => !styleIds.has(item.id)), ...lightPowerStyles] },
-      componentLibrary: [...entries.filter(item => !templateIds.has(item.id)), ...lightTemplates],
+      componentLibrary: [...entries.filter(item => !templateIds.has(item.id)), ...templates],
     };
   }
   const styleIds = new Set(styles.map(item => item.id));
@@ -91,7 +100,7 @@ export function installLightTemplates(
   return {
     ...document,
     stateStyles: { type: 'state-styles@1', styles: [...styles, ...lightPowerStyles.filter(item => !styleIds.has(item.id))] },
-    componentLibrary: [...entries, ...lightTemplates.filter(item => !templateIds.has(item.id))],
+    componentLibrary: [...entries, ...templates.filter(item => !templateIds.has(item.id))],
   };
 }
 export interface InstalledLightIds {
@@ -114,7 +123,7 @@ export function lightTemplateRef(
   id: string,
   title: string,
   entity: string,
-  options: { icon?: string; styleId?: string; ids?: InstalledLightIds } = {},
+  options: { icon?: string; styleId?: string; ids?: InstalledLightIds; follow?: FollowPolicy } = {},
 ): ComponentRefNode {
   const light = entity.startsWith('light.');
   const componentId = light ? (options.ids?.templates.light ?? 'tpl-light-tile') : (options.ids?.templates.power ?? 'tpl-power-tile');
@@ -123,5 +132,5 @@ export function lightTemplateRef(
     : (options.ids?.styles.switch ?? 'switch-power'));
   return { id, type: 'component-ref', layout: { span: 1 }, componentId,
     args: { entity, title, icon: options.icon ?? 'lightbulb' },
-    ...(light ? {} : { values: { styleId: powerStyleId } }) };
+    ...(light ? options.follow ? { values: { swipeFollow: options.follow } } : {} : { values: { styleId: powerStyleId } }) };
 }

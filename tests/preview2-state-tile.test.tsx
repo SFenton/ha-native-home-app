@@ -260,7 +260,7 @@ describe('a tap on a state tile in Use', () => {
     });
     expect(offTile().classList.contains('sh-filled')).toBe(true);
     expect(offTile().classList.contains('sh-glyph-tinted')).toBe(false);
-    expect(offParts().getAttribute('data-face')).toBe('lit');
+    expect(offParts().getAttribute('data-face')).toBe('rest');
     act(() => { window.dispatchEvent(pointer('pointerup', 1, 140, 32)); });
     cleanup();
 
@@ -269,7 +269,7 @@ describe('a tap on a state tile in Use', () => {
     const onTile = () => onView.view.container.querySelector<HTMLElement>('.sh-state-tile')!;
     const onParts = () => onView.view.container.querySelector<HTMLElement>('.sh-tile-parts')!;
     expect(onTile().classList.contains('sh-filled')).toBe(true);
-    expect(onParts().getAttribute('data-face')).toBe('lit');
+    expect(onParts().getAttribute('data-face')).toBe('rest');
     act(() => {
       onView.frame.dispatchEvent(pointer('pointerdown', 2, 120, 32));
       window.dispatchEvent(pointer('pointermove', 2, 0, 32));
@@ -304,7 +304,7 @@ describe('a tap on a state tile in Use', () => {
     act(() => { window.dispatchEvent(pointer('pointerup', 3, 140, 32)); });
     cleanup();
 
-    // band: true WITHOUT filledWhen also leaves the resting face (filled, glyph tint, subtitle) untouched during drag.
+    // band: true without filledWhen keeps the face but still shows the dragged subtitle.
     const noFilledWhenDoc: CompositionDocument = {
       ...withTemplates,
       componentLibrary: (withTemplates.componentLibrary ?? []).map(entry =>
@@ -325,7 +325,7 @@ describe('a tap on a state tile in Use', () => {
     });
     expect(noFillTile().classList.contains('sh-filled')).toBe(false);
     expect(noFillTile().classList.contains('sh-glyph-tinted')).toBe(true);
-    expect(noFillLine()).toBe('Off');
+    expect(noFillLine()).toBe('70%');
     act(() => { window.dispatchEvent(pointer('pointerup', 4, 140, 32)); });
   });
 });

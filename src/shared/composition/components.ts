@@ -1,5 +1,6 @@
 import { COMPONENT_ENTRY_LIMITS, type ComponentEntry, type ComponentStringKind, type ComponentRefNode, type CompositionDocument, type CompositionNode } from './schema';
 import { omitFoldSide } from './fold-sides';
+import type { FollowPolicy } from './continuous-follow';
 
 /**
  * Saved components (`sh.component-ref@1`): a document-level library of nodes, and `component-ref` nodes that stand for one of them. A reference is
@@ -239,6 +240,12 @@ export function expandRef(ref: ComponentRefNode, entry: ComponentEntry): Composi
   const known = cache.get(key);
   if (known) return known;
   const names = privateNames(ref.id, entry);
+  const nodeNames = new Map(bodyNodes(entry.node).map((node, index) => [node.id, instanceNodeId(ref.id, node.id, index === 0)]));
+  const remapFollow = (value: unknown): unknown => {
+    if (value === null || typeof value !== 'object' || !('targets' in value) || !Array.isArray(value.targets)) return value;
+    const follow = value as FollowPolicy;
+    return { ...follow, targets: follow.targets.map(id => typeof id === 'string' ? nodeNames.get(id) ?? id : id) };
+  };
   const bindings = new Map<string, { field: string; value: unknown; whole?: true }[]>();
   for (const binding of entry.bindings ?? []) {
     const value = ref.args?.[binding.param];
@@ -249,12 +256,15 @@ export function expandRef(ref: ComponentRefNode, entry: ComponentEntry): Composi
   const valued = new Set((entry.params ?? []).filter(param => param.kind === 'value').map(param => param.name));
   for (const binding of entry.bindings ?? []) {
     if (!valued.has(binding.param) || binding.nodeId === undefined || !ref.values || !Object.hasOwn(ref.values, binding.param)) continue;
-    const value = names.size ? renameSources(ref.values[binding.param], names) : ref.values[binding.param];
+    const raw = ref.values[binding.param];
+    const value = binding.field.split('/').at(-1) === 'follow' ? remapFollow(raw) : names.size ? renameSources(raw, names) : raw;
     bindings.set(binding.nodeId, [...bindings.get(binding.nodeId) ?? [], { field: binding.field, value, whole: true }]);
   }
   const rename = (node: CompositionNode, root: boolean): CompositionNode => {
     let next: CompositionNode = node;
     for (const { field, value, whole } of bindings.get(node.id) ?? []) next = whole ? writeValue(next, field, value) : writeField(next, field, value);
+    if (next.type === 'state-tile' && next.props.swipe?.follow) next = { ...next, props: { ...next.props, swipe: { ...next.props.swipe, follow: remapFollow(next.props.swipe.follow) as FollowPolicy } } };
+    if (next.type === 'bound-control' && 'follow' in next.props && next.props.follow) next = { ...next, props: { ...next.props, follow: remapFollow(next.props.follow) as FollowPolicy } };
     next = mapChildren(next, child => rename(child, false));
     const id = instanceNodeId(ref.id, node.id, root);
     // The root takes the reference's width and its side of the hinge (`sh.fold-sides@1`); a body's own side is not read, the place says where it sits.

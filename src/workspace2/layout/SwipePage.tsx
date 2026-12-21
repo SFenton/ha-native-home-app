@@ -9,8 +9,10 @@ import { useRows } from '../rowsContext';
 import { ChoiceRow } from '../SegmentRow';
 import { LabeledRow, Switch, TextInput } from '../editors/controls';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
-import { presetOf, presetsFor, presetSwipe, presetWords, releaseSentence, swipeChecks, type SwipeCheck, type SwipePreset } from './swipe-presets';
+import { presetOf, presetsFor, presetSwipe, presetWords, swipeChecks, type SwipeCheck, type SwipePreset } from './swipe-presets';
 import { swipeTileOf } from './SwipeRow';
+import { CommitPolicyRows } from '../editors/CommitPolicyRows';
+import { FollowControlsRows } from '../editors/FollowControlsRows';
 
 type Tile = { type?: string; title?: string; binding?: { entityId?: string; projection?: string }; action?: unknown; props: { swipe?: TileSwipe; discs?: unknown[]; progress?: unknown } & Record<string, unknown> };
 
@@ -71,7 +73,7 @@ export default function SwipePage({ path }: { path: EditorPath }) {
     {swipe === undefined && <p className="w2-caption">Drag sideways on the tile to set a value. Off unless you turn it on.</p>}
     {swipe && kind === 'state-tile' && <>
       <ChoiceRow label="Adjusts" value={preset} options={presets.map(item => ({ value: item, label: presetWords[item] }))}
-        onChange={next => { const made = entityId ? ensureSource(document, entityId) : { document, sourceId: '' }; const swiped = presetSwipe(next as SwipePreset, entityId ?? 'input_number.value', made.sourceId, entity ?? {}); onChange(replaceAt(made.document, [...path, 'props'], { ...tile.props, swipe: swiped })); }}/>
+        onChange={next => { const made = entityId ? ensureSource(document, entityId) : { document, sourceId: '' }; const swiped = presetSwipe(next as SwipePreset, entityId ?? 'input_number.value', made.sourceId, entity ?? {}); onChange(replaceAt(made.document, [...path, 'props'], { ...tile.props, swipe: { ...swiped, ...(swipe.follow ? { follow: swipe.follow } : {}) } })); }}/>
       {under('adjusts')}
       {field('Minimum', swipe.range.min, next => patch({ range: { ...swipe.range, min: next } }))}
       {field('Maximum', swipe.range.max, next => patch({ range: { ...swipe.range, max: next } }))}
@@ -91,11 +93,11 @@ export default function SwipePage({ path }: { path: EditorPath }) {
       {under('text')}
       <LabeledRow label="Name"><TextInput label="Name" value={swipe.label ?? ''} placeholder="position" maxLength={40} onCommit={text => text ? patch({ label: text }) : without('label')}/></LabeledRow>
       <p className="w2-caption">VoiceOver says “Swipe up or down to adjust {swipe.label || 'position'}.”</p>
-      <LabeledRow label="When You Let Go"><span data-testid="swipe-release">{releaseSentence(swipe, kind)}</span></LabeledRow>
+      <CommitPolicyRows path={swipePath} site="swipe" range={swipe.range} zero={Boolean(swipe.zeroAction)}/>
+      <FollowControlsRows path={[...swipePath, 'follow']}/>
       {under('call')}
       <ObjectRows path={swipePath} owner="tile-swipe" groups={['advanced']} skip={at => !['value', 'action', 'zeroAction', 'enabledWhen'].includes(String(at.at(-1))) || at.length > swipePath.length + 1}/>
     </>}
     {under('page')}
-    {swipe && <p className="w2-caption" data-testid="swipe-foot">A drag sends one call when you let go. Haptics are felt on a device only. Switch to Use to try the drag. The preview cannot show haptics, VoiceOver, or how the app settles a swipe against paging, scrolling and the back swipe.</p>}
   </div>;
 }

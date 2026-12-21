@@ -1,0 +1,202 @@
+import { z } from 'zod/v4';
+import { identifierSchema as id } from '../validation';
+import { callServiceSchema, predicateSchema } from './expression';
+import { localValueSchema } from './shell';
+
+export const CONTINUOUS_COMMIT_CAPABILITY = 'sh.continuous-commit@1';
+export const COMMIT_INTERVAL = { min: 100, max: 2000 } as const;
+export const COMMIT_QUIET = { min: 150, max: 3000 } as const;
+export const STEP_QUIET_MS = 400;
+export const HOLD_MS = 4000;
+
+export type CommitPolicy = 'release' | { mode: 'live'; intervalMs: number; every?: 'step' | 'detent'; minDelta?: number } | { mode: 'settle'; quietMs: number };
+const object = z.strictObject;
+const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+const commitValue = z.unknown().superRefine((value, ctx) => {
+  const issue = (path: string[], code: string) => ctx.addIssue({ code: 'custom', path, message: code, params: { shCode: code } });
+  if (value === undefined) { issue([], 'missing_required'); return; }
+  if (typeof value === 'string') { if (value !== 'release') issue([], 'unknown_variant'); return; }
+  if (!record(value)) { issue([], 'invalid_value'); return; }
+  if (!Object.hasOwn(value, 'mode')) { issue(['mode'], 'missing_required'); return; }
+  if (typeof value.mode !== 'string') { issue(['mode'], 'invalid_value'); return; }
+  if (value.mode !== 'live' && value.mode !== 'settle') { issue(['mode'], 'unknown_variant'); return; }
+  const live = value.mode === 'live', keys = live ? ['mode', 'intervalMs', 'every', 'minDelta'] : ['mode', 'quietMs'];
+  for (const key of Object.keys(value)) if (!keys.includes(key)) issue([key], 'unknown_field');
+  const key = live ? 'intervalMs' : 'quietMs', limits = live ? COMMIT_INTERVAL : COMMIT_QUIET;
+  if (!Object.hasOwn(value, key)) issue([key], 'missing_required');
+  else {
+    const number = value[key];
+    if (typeof number !== 'number' || !Number.isFinite(number)) issue([key], 'invalid_value');
+    else {
+      if (!Number.isInteger(number)) issue([key], 'invalid_value');
+      if (number < limits.min || number > limits.max) issue([key], 'limit_exceeded');
+    }
+  }
+  if (live && value.every !== undefined && value.every !== 'step' && value.every !== 'detent') issue(['every'], 'unknown_variant');
+  if (live && value.minDelta !== undefined) {
+    const delta = value.minDelta;
+    if (typeof delta !== 'number' || !Number.isFinite(delta) || delta <= 0) issue(['minDelta'], 'invalid_value');
+    else if (delta > 1_000_000) issue(['minDelta'], 'limit_exceeded');
+  }
+});
+export const commitPolicySchema = commitValue.nonoptional() as z.ZodType<CommitPolicy>;
+
+export const controlLocalValueSchema = z.discriminatedUnion('type', [...localValueSchema.options, object({ type: z.literal('control'), stopper: id.optional() })]);
+export const continuousSetLocalSchema = object({ type: z.literal('set-local'), stateId: id, value: controlLocalValueSchema });
+export const continuousLeafActionSchema = z.union([callServiceSchema, continuousSetLocalSchema]);
+export const conditionalContinuousActionSchema = object({
+  type: z.literal('conditional'), cases: z.array(object({ when: predicateSchema, then: continuousLeafActionSchema })).min(1).max(16),
+  otherwise: z.union([continuousLeafActionSchema, object({ type: z.literal('none') })]),
+});
+export const continuousActionSlotSchema = z.union([continuousLeafActionSchema, conditionalContinuousActionSchema]);
+export type ContinuousActionSlot = z.infer<typeof continuousActionSlotSchema>;
+export type ContinuousLeafAction = z.infer<typeof continuousLeafActionSchema>;
+
+export interface Config { policy: CommitPolicy; min: number; max: number; step: number; detent?: number; hasZeroAction: boolean; hasAction: boolean; hasDragCall: boolean }
+export interface Unit { attempt: number; value: number; use: 'action' | 'zero'; isFinal: boolean; includeDragCall: boolean; tag?: string }
+export interface State {
+  phase: 'idle' | 'drag' | 'burst'; start: number; shown: number; lastLive: number; activeTag?: string; anySent: boolean; lastSent: number | null; lastSentAt: number | null;
+  lastSubmitted: number | null; due: number | null; quietAt: number | null; burstEndAt: number | null;
+  inFlight: Unit | null; queued: Unit | null; hold: { value: number; until: number; failed: boolean } | null; attempt: number; step: number;
+}
+export type Input = { type: 'begin'; value: number; now: number; tag?: string } | { type: 'step'; value: number; now: number; tag?: string; from?: number } | { type: 'move' | 'release' | 'liveUpdated'; value: number; now: number } |
+  { type: 'cancel' | 'wake'; now: number } | { type: 'finished'; attempt: number; ok: boolean; now: number };
+export type Effect = { type: 'emitLocalDrag' | 'emitRelease'; value: number; tag?: string } | ({ type: 'startCall' } & Unit);
+export interface Result { state: State; effects: Effect[]; wakeAt: number | null }
+export const initialState = (value = 0): State => ({ phase: 'idle', start: value, shown: value, lastLive: value, anySent: false, lastSent: null, lastSentAt: null,
+  lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, inFlight: null, queued: null, hold: null, attempt: 0, step: 1 });
+const same = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && a === b;
+const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance;
+const atBound = (v: number, bound: number, step: number) => Math.abs(v - bound) < Math.min(1e-6, step / 2);
+const hasCall = (c: Config) => c.hasAction || c.hasDragCall;
+const clampMidDrag = (v: number, c: Config) => c.hasZeroAction && atBound(v, c.min, c.step) ? Math.min(c.max, c.min + c.step) : v;
+const onDetent = (v: number, c: Config) => c.detent == null || atBound(v, c.min, c.step) || atBound(v, c.max, c.step) || near((v - c.min) / c.detent, Math.round((v - c.min) / c.detent), 1e-6);
+export function displayedValue(s: State, live: number, now: number): number {
+  if (s.phase !== 'idle') return s.shown;
+  if (s.inFlight || s.queued) return s.hold?.value ?? s.queued?.value ?? s.inFlight!.value;
+  return s.hold && !s.hold.failed && now < s.hold.until && Math.abs(live - s.hold.value) > s.step / 2 ? s.hold.value : live;
+}
+export function wakeAt(s: State, p: CommitPolicy): number | null {
+  const values = [
+    (s.phase === 'drag' || s.phase === 'burst') && typeof p !== 'string' && p.mode === 'live' && s.due !== null && s.lastSentAt !== null ? s.lastSentAt + p.intervalMs : null,
+    s.phase === 'drag' && typeof p !== 'string' && p.mode === 'settle' ? s.quietAt : null,
+    s.phase === 'burst' ? s.burstEndAt : null,
+    s.phase === 'idle' && s.hold && !s.hold.failed ? s.hold.until : null,
+  ].filter((value): value is number => value !== null);
+  return values.length ? Math.min(...values) : null;
+}
+export function step(previous: State, input: Input, config: Config): Result {
+  const s = { ...previous, step: config.step, hold: previous.hold ? { ...previous.hold } : null, inFlight: previous.inFlight ? { ...previous.inFlight } : null, queued: previous.queued ? { ...previous.queued } : null };
+  const effects: Effect[] = [], p = config.policy;
+  const emit = (unit: Unit) => { s.inFlight = unit; effects.push({ type: 'startCall', ...unit }); };
+  const submit = (value: number, use: Unit['use'], isFinal: boolean, includeDragCall: boolean) => {
+    if (use === 'zero' ? !config.hasZeroAction : !hasCall(config)) return;
+    s.lastSent = value;
+    const unit: Unit = { attempt: s.attempt + 1, value, use, isFinal, includeDragCall, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) };
+    if (s.inFlight) {
+      if (same(s.inFlight.value, value) && s.inFlight.use === use && s.inFlight.tag === s.activeTag) {
+        if (isFinal) s.inFlight.isFinal = true;
+        if (includeDragCall) s.inFlight.includeDragCall = true;
+        if (s.queued && (!s.queued.isFinal || isFinal)) s.queued = null;
+        return;
+      }
+      if (s.queued && same(s.queued.value, value) && s.queued.use === use && s.queued.tag === s.activeTag) {
+        if (isFinal) s.queued.isFinal = true;
+        if (includeDragCall) s.queued.includeDragCall = true;
+        return;
+      }
+      if (isFinal || !s.queued?.isFinal) { s.queued = unit; s.attempt = unit.attempt; }
+      return;
+    }
+    s.attempt = unit.attempt; emit(unit);
+  };
+  const setShown = (v: number) => { if (same(v, s.shown)) return; s.shown = v; effects.push({ type: 'emitLocalDrag', value: v, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) }); };
+  const reset = () => { s.due = null; s.quietAt = null; s.burstEndAt = null; };
+  const flush = (value: number) => {
+    if (same(value, s.lastSent)) return;
+    submit(value, 'action', false, config.hasDragCall); s.lastSent = value; s.lastSentAt = input.now; s.anySent = true;
+  };
+  const release = (v: number) => {
+    setShown(v);
+    if (same(v, s.start) && !s.anySent) { reset(); s.phase = 'idle'; return; }
+    const zero = config.hasZeroAction && atBound(v, config.min, config.step);
+    const sends = zero || hasCall(config);
+    if (sends) {
+      if (zero || !same(v, s.lastSent)) submit(v, zero ? 'zero' : 'action', true, !zero && !config.hasAction && config.hasDragCall);
+      else if (s.queued) { s.queued.isFinal = true; if (!config.hasAction && config.hasDragCall) s.queued.includeDragCall = true; }
+      else if (s.inFlight) { s.inFlight.isFinal = true; if (!config.hasAction && config.hasDragCall) s.inFlight.includeDragCall = true; }
+    }
+    if (!same(v, s.start)) effects.push({ type: 'emitRelease', value: v, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) });
+    s.hold = sends ? { value: v, until: input.now + HOLD_MS, failed: false } : null;
+    reset(); s.phase = 'idle';
+  };
+  const move = (v: number) => {
+    if (same(v, s.shown)) return;
+    setShown(v);
+    if (!hasCall(config)) return;
+    if (same(v, s.start) && !s.anySent) { s.due = null; return; }
+    if (typeof p !== 'string' && p.mode === 'live') {
+      const value = clampMidDrag(v, config);
+      const minDeltaTol = p.minDelta !== undefined ? Math.min(1e-9, p.minDelta * 1e-6) : 0;
+      if ((p.every === 'detent' && !onDetent(value, config)) || (p.minDelta !== undefined && Math.abs(value - (s.lastSent ?? s.start)) < p.minDelta - minDeltaTol) || same(value, s.lastSent)) { s.due = null; return; }
+      if (s.lastSentAt === null || input.now - s.lastSentAt >= p.intervalMs) { flush(value); s.due = null; }
+      else s.due = value;
+    } else if (typeof p !== 'string' && p.mode === 'settle') s.quietAt = input.now + p.quietMs;
+  };
+  switch (input.type) {
+    case 'begin':
+      if (s.phase === 'burst') release(s.shown);
+      Object.assign(s, { phase: 'drag', start: input.value, shown: input.value, activeTag: input.tag ?? s.activeTag, anySent: false, lastSent: null, lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, hold: null });
+      break;
+    case 'move': if (s.phase === 'drag' || s.phase === 'burst') move(input.value); break;
+    case 'release': release(input.value); break;
+    case 'cancel':
+      reset(); if (s.queued && !s.queued.isFinal) s.queued = null;
+      const transmitted = s.inFlight?.value ?? s.lastSubmitted;
+      if (hasCall(config) && transmitted != null) { s.hold = { value: transmitted, until: input.now + HOLD_MS, failed: false }; s.shown = transmitted; }
+      else s.shown = s.start;
+      s.phase = 'idle'; break;
+    case 'step':
+      if (s.phase === 'burst' && input.tag !== undefined && s.activeTag !== input.tag) release(s.shown);
+      if (s.phase === 'idle') {
+        const start = input.from ?? s.shown;
+        Object.assign(s, { phase: 'burst', start, shown: start, activeTag: input.tag ?? s.activeTag, anySent: false, lastSent: null, lastSubmitted: null, hold: null });
+      }
+      move(input.value); s.burstEndAt = input.now + (typeof p !== 'string' && p.mode === 'settle' ? p.quietMs : STEP_QUIET_MS); break;
+    case 'wake':
+      if (s.phase === 'drag' && typeof p !== 'string' && p.mode === 'live' && s.due !== null && (s.lastSentAt === null || input.now >= s.lastSentAt + p.intervalMs)) { flush(s.due); s.due = null; }
+      if (s.phase === 'drag' && typeof p !== 'string' && p.mode === 'settle' && s.quietAt !== null && input.now >= s.quietAt) {
+        const value = clampMidDrag(s.shown, config);
+        if (!same(value, s.lastSent) && (!same(s.shown, s.start) || s.anySent)) flush(value);
+        s.quietAt = null;
+      }
+      if (s.phase === 'burst') {
+        if (typeof p !== 'string' && p.mode === 'live' && s.due !== null && (s.lastSentAt === null || input.now >= s.lastSentAt + p.intervalMs)) { flush(s.due); s.due = null; }
+        if (s.burstEndAt !== null && input.now >= s.burstEndAt) release(s.shown);
+      }
+      if (s.phase === 'idle' && s.hold && input.now >= s.hold.until) { s.hold = null; s.shown = s.lastLive; }
+      break;
+    case 'liveUpdated':
+      s.lastLive = input.value;
+      if (s.phase === 'idle' && s.hold && !s.hold.failed && near(input.value, s.hold.value, config.step / 2)) s.hold = null;
+      if (s.phase === 'idle' && !s.inFlight && !s.queued && (!s.hold || s.hold.failed || input.now >= s.hold.until)) s.shown = input.value;
+      break;
+    case 'finished': {
+      if (s.inFlight?.attempt !== input.attempt) break;
+      const done = s.inFlight;
+      s.inFlight = null;
+      if (input.ok) { s.lastSubmitted = done.value; if (s.queued) { const queued = s.queued; s.queued = null; emit(queued); } }
+      else if (s.queued?.isFinal) { const queued = s.queued; s.queued = null; emit(queued); }
+      else {
+        s.queued = null;
+        if (s.phase === 'drag' || s.phase === 'burst') s.lastSent = null;
+        else if (!done.isFinal && s.lastSubmitted !== null && !same(s.lastSubmitted, done.value)) {
+          if (near(s.lastLive, s.lastSubmitted, config.step / 2)) { s.hold = null; s.shown = s.lastLive; }
+          else { s.hold = { value: s.lastSubmitted, until: input.now + HOLD_MS, failed: false }; s.shown = s.lastSubmitted; }
+        } else if (s.hold) { s.hold.failed = true; s.shown = s.lastLive; }
+      }
+      break;
+    }
+  }
+  return { state: s, effects, wakeAt: wakeAt(s, p) };
+}

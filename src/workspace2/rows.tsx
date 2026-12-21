@@ -60,7 +60,7 @@ export function ChooseRow({ choose, rel, below, children }: { choose: ChooseRows
 /** One field to show: where it is, what governs it and how it sits among its neighbours. */
 interface Entry { path: EditorPath; rel: EditorPath; schema: SchemaField; required: boolean; present: boolean; value: Json }
 
-const opaque = new Set(['action', 'onAction', 'offAction', 'quickLinksAction', 'profileAction', 'visibleWhen', 'selectedWhen', 'isOn', 'enabledWhen', 'flow']);
+const opaque = new Set(['action', 'onAction', 'offAction', 'quickLinksAction', 'profileAction', 'visibleWhen', 'selectedWhen', 'isOn', 'enabledWhen', 'flow', 'follow']);
 /** A free color: a `solid-rgb` fill, alone or beside the standard one. It is one control, never rows for its channels. */
 export const isColorField = (schema: SchemaField) => fieldVariants(schema).some(variant => variantName(variant) === 'solid-rgb');
 const isEmptyObject = (schema: SchemaField) => schema.type === 'object' && !Object.keys(schema.properties ?? {}).length && typeof schema.additionalProperties !== 'object';

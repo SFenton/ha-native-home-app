@@ -75,6 +75,7 @@ export interface Preview2Props {
   bottomInset?: number;
   /** The text size simulated, as a fraction of the app's default (the simulator's Smaller Text and Larger Text); 1 when absent. */
   textScale?: number;
+  deviceDelay?: number;
   /** The Studio's Appearance setting when it is Light or Dark: a sheet that declares `system` is drawn in it. Absent when the Studio follows the system. */
   appearance?: 'light' | 'dark';
   /** Overrides the shared workspace ink. Without a provider, the shipped primary default is used (`tile-ink-gate.ts`). */
@@ -129,22 +130,34 @@ export default function Preview2(props: Preview2Props) {
     if (!sameSurface(before, after)) from.onSurfaceChange(after);
   }, []);
   // Use mode: an action that asks first waits for the person's answer to the alert.
-  const [pending, setPending] = useState<{ action?: CompositionActionSlot; control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; alert: AlertSpec; then?: () => void }>();
-  const execute = useCallback((action: CompositionActionSlot, control: Json | undefined, confirmed: boolean, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string) => {
+  const [pending, setPending] = useState<{ action?: CompositionActionSlot; control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; alert: AlertSpec; then?: () => void; onComplete?: (ok: boolean) => void }>();
+  const execute = useCallback((action: CompositionActionSlot, control: Json | undefined, confirmed: boolean, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string, onComplete?: (ok: boolean) => void) => {
     const now = latest.current;
-    if (now.mode !== 'use') return;
-    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope });
-    if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm }); return; }
+    if (now.mode !== 'use') { onComplete?.(true); return; }
+    const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
+    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0);
+    if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
     markPerson();
     if (plan.overlay) { latest.current = { ...now, overlay: plan.overlay }; now.onOverlayChange(plan.overlay); }
     if (plan.call) deliverCall(plan.call);
     if (plan.simulated) now.onSimulatedCall?.(plan.simulated);
     if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender));
+    if (plan.call && delay) {
+      const call = plan.call;
+      setTimeout(() => {
+        const current = latest.current;
+        const input = { document: current.document, house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control, controlValues, confirmed, scope };
+        const next = planAction(action, input).overlay;
+        if (next) { latest.current = { ...current, overlay: next }; current.onOverlayChange(next); }
+        void call; onComplete?.(true);
+      }, delay);
+    } else onComplete?.(true);
   }, [commit]);
   /** Navigation that Edit keeps live: Back in the sheet's bar and rail steps out of a level. Everything else in Edit selects. */
   const navigate = useCallback((action: NavAction) => commit(reduceNavigation(latest.current.document, latest.current.nav, action)), [commit]);
   const run = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string) => execute(action, control, false, scope, controlValues, sender), [execute]);
-  const answer = (confirmed: boolean) => { const held = pending; setPending(undefined); if (confirmed && held) { if (held.then) held.then(); else if (held.action) execute(held.action, held.control, true, held.scope, held.controlValues); } };
+  const dispatch = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void) => execute(action, control, false, scope, controlValues, undefined, onComplete), [execute]);
+  const answer = (confirmed: boolean) => { const held = pending; setPending(undefined); if (held) { if (confirmed) { if (held.then) held.then(); else if (held.action) execute(held.action, held.control, true, held.scope, held.controlValues, undefined, held.onComplete); } else held.onComplete?.(false); } };
   const ask = useCallback((alert: AlertSpec, then: () => void) => { if (latest.current.mode === 'use') setPending({ alert, then }); }, []);
   const note = useCallback((summary: string) => latest.current.onSimulatedCall?.(summary), []);
   useEffect(() => { if (props.mode !== 'use') setPending(undefined); }, [props.mode]);
@@ -163,11 +176,11 @@ export default function Preview2(props: Preview2Props) {
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
-    mode, env, house: resolvedHouse, overlay, run, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
+    mode, env, house: resolvedHouse, overlay, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
     live: live ? { store: live, dataSources } : undefined,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),
-  }), [mode, env, resolvedHouse, overlay, run, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
+  }), [mode, env, resolvedHouse, overlay, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
 
   // Selection lives in the store; a local tab that holds the selection or the reveal target must show it.
   const tabs = useMemo(() => {

@@ -42,6 +42,17 @@ function dialOf(document: CompositionDocument, path: EditorPath): { id: string; 
   return undefined;
 }
 
+function releasesOnly(document: CompositionDocument, path: EditorPath): boolean {
+  for (let depth = path.length; depth > 0; depth--) {
+    const node = valueAt(document, path.slice(0, depth)) as { type?: string; axis?: string; commit?: unknown; props?: { commit?: unknown; swipe?: { commit?: unknown } } } | undefined;
+    if (node?.type === 'dial-control' || node?.type === 'bound-control' || node?.type === 'state-tile' || node?.axis === 'horizontal' || node?.axis === 'vertical') {
+      const policy = node.props?.swipe?.commit ?? node.props?.commit ?? node.commit;
+      return policy === undefined || policy === 'release';
+    }
+  }
+  return false;
+}
+
 /** How a service's field reads as an operand `as`. */
 const readType = (kind: ServiceFieldSpec['kind'] | undefined): 'string' | 'number' | 'boolean' => kind === 'number' ? 'number' : kind === 'boolean' ? 'boolean' : 'string';
 
@@ -199,7 +210,7 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSi
     const { [String(path.at(-1))]: _gone, ...rest } = parent;
     draft.set(replaceAt(current, path.slice(0, -1), rest));
   };
-  const disabled = (item: ActionKind) => item === 'present' ? doc.modals.length === 0 && !onCreateSheet
+  const disabled = (item: ActionKind) => item === 'call-service' && releaseDrag ? true : item === 'present' ? doc.modals.length === 0 && !onCreateSheet
     : item === 'select-tab' ? doc.navigation.tabs.length === 0
       : item === 'domain' && bedSidePowerDisc ? bedSources.length === 0 : false;
   const present = (schema && JSON.stringify(schema).includes('"replace"')) || false;
@@ -222,13 +233,22 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSi
     set(type === 'push' ? { type, pageId: '', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest', ...patch } : { type, modalId: '', arguments: {}, ifPresented: 'reject', ...patch });
   };
   const localField = doc.localState?.find(field => field.id === action?.stateId);
+  const continuous = path.includes('onDragChange') || path.includes('onRelease');
+  const releaseDrag = continuous && path.includes('onDragChange') && releasesOnly(doc, path);
+  const localDial = continuous ? dialOf(doc, path) : undefined;
+  const localStopper = localDial && !path.includes('stoppers') ? localDial : undefined;
+  const localValue = (field: { id?: string; type: string; initial: string | boolean | number }, type = 'control'): Record<string, unknown> => {
+    if (type === 'control') return { type: 'control', ...(localStopper?.length ? { stopper: localStopper[0].id } : {}) };
+    return field.type === 'boolean' ? { type: 'boolean', value: field.initial } : field.type === 'number' ? { type: 'number', value: field.initial } : { type: 'string', value: field.initial };
+  };
   const rules = acceptsRules(schema), byRule = kind === ('conditional' as ActionKind);
   const inner = (d: Draft, at: EditorPath, sub: SchemaField, name: string) => <ActionBody draft={d} path={at} schema={sub} optional={false} boundSourceId={boundSourceId} itemName={name}/>;
   if (byRule) return <div className="w2-editor-section" data-testid="action-editor"><ActionModeSwitch draft={draft} path={path} byRule/><ActionRules draft={draft} path={path} schema={schema} itemName={itemName} action={inner}/></div>;
   return <div className="w2-editor-section" data-testid="action-editor">
     {rules && doc && action && <ActionModeSwitch draft={draft} path={path} byRule={false}/>}
     <div className="w2-kind-chips" role="group" aria-label="Kind">{kinds.map(item => <button type="button" key={item} className="w2-chip" aria-pressed={item === kind} disabled={disabled(item)}
-      onClick={() => item !== kind && set(defaultAction(item, doc, boundSourceId ?? (item === 'domain' ? bedSources[0]?.id : undefined)))}>{kindWords[item]}</button>)}</div>
+      onClick={() => { if (item === kind) return; const next = defaultAction(item, doc, boundSourceId ?? (item === 'domain' ? bedSources[0]?.id : undefined)); if (continuous && item === 'set-local') { const field = doc.localState?.find(field => field.type === 'number'); set({ type: 'set-local', stateId: field?.id ?? '', value: localValue(field ?? { id: '', type: 'number', initial: 0 }) }); } else set(next); }}>{kindWords[item]}</button>)}</div>
+    {releaseDrag && <p className="w2-caption">Choose While Dragging or When Paused to call a service while dragging.</p>}
     {kind === 'call-service' && action && <CallBody draft={draft} path={path} itemName={itemName}/>}
     {(kind === 'push' || kind === 'present') && action && <>
       <ChoiceField label="Goes to" choices={goesToChoices(doc, path, goesToValue(doc, action)).map(choice => ({ id: choice.id, label: choice.label, group: choice.group }))} value={goesToValue(doc, action)} onPick={pickGoesTo}
@@ -248,12 +268,14 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSi
       <ChoiceField label="State" choices={(doc.localState ?? []).map(field => ({ id: field.id, label: field.id, detail: stateKindWords[field.type] }))} value={action.stateId}
         create={{ label: 'New…', run: done => { const made = newLocalState(draft.get()); draft.set({ ...draft.get(), localState: [...(draft.get().localState ?? []), made] }); done(made.id); } }} onPick={id => {
         const field = draft.get().localState?.find(item => item.id === id);
-        withDraftValue({ stateId: id, value: field?.type === 'boolean' ? { type: 'boolean', value: field.initial } : field?.type === 'number' ? { type: 'number', value: field.initial } : { type: 'string', value: field?.initial ?? '' } });
+        withDraftValue({ stateId: id, value: continuous && field?.type === 'number' ? localValue(field) : field?.type === 'boolean' ? { type: 'boolean', value: field.initial } : field?.type === 'number' ? { type: 'number', value: field.initial } : { type: 'string', value: field?.initial ?? '' } });
       }}/>
-      <LabeledRow label="Value">{localField?.type === 'boolean' ? <input type="checkbox" role="switch" aria-label="Value" checked={action.value?.value === true} onChange={event => withDraftValue({ value: { type: 'boolean', value: event.target.checked } })}/>
+      {continuous && localField?.type === 'number' && <LabeledRow label="Value"><PlainSelect label="Value" value={action.value?.type === 'control' ? 'control' : 'fixed'} options={[{ value: 'control', label: "The Control’s Value" }, { value: 'fixed', label: 'Fixed value' }]} onChange={type => withDraftValue({ value: localValue(localField, type) })}/></LabeledRow>}
+      {continuous && localField?.type === 'number' && localStopper?.length && action.value?.type === 'control' && <LabeledRow label="Stopper"><PlainSelect label="Stopper" value={action.value.stopper ?? ''} options={localStopper.map(item => ({ value: item.id, label: item.label }))} onChange={stopper => withDraftValue({ value: { type: 'control', stopper } })}/></LabeledRow>}
+      {!(continuous && localField?.type === 'number' && action.value?.type === 'control') && <LabeledRow label={continuous && localField?.type === 'number' ? 'Fixed value' : 'Value'}>{localField?.type === 'boolean' ? <input type="checkbox" role="switch" aria-label="Value" checked={action.value?.value === true} onChange={event => withDraftValue({ value: { type: 'boolean', value: event.target.checked } })}/>
         : localField?.type === 'choice' ? <PlainSelect label="Value" value={String(action.value?.value ?? '')} options={localField.options.map(option => ({ value: option.id, label: option.label }))} onChange={choice => withDraftValue({ value: { type: 'string', value: choice } })}/>
-        : localField?.type === 'number' ? <TextInput number label="Value" value={String(action.value?.value ?? '')} onCommit={text => Number.isFinite(Number(text)) && text !== '' && withDraftValue({ value: { type: 'number', value: Number(text) } })}/>
-        : <TextInput label="Value" value={String(action.value?.value ?? '')} onCommit={text => withDraftValue({ value: { type: 'string', value: text } })}/>}</LabeledRow></>}
+        : localField?.type === 'number' ? <TextInput number label={continuous ? 'Fixed value' : 'Value'} value={String(action.value?.value ?? '')} onCommit={text => Number.isFinite(Number(text)) && text !== '' && withDraftValue({ value: { type: 'number', value: Number(text) } })}/>
+        : <TextInput label="Value" value={String(action.value?.value ?? '')} onCommit={text => withDraftValue({ value: { type: 'string', value: text } })}/>}</LabeledRow>}</>}
     {kind === 'domain' && action && <>
       {bedSidePowerDisc && <ChoiceField label="Bed side" choices={bedSources.map(source => ({ id: source.id, label: source.id, detail: source.providerId }))}
         value={action.sourceId} onPick={sourceId => withDraftValue({ sourceId })}/>}

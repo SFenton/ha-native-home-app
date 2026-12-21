@@ -397,14 +397,21 @@ function changeFor(domain: string, service: string, entity: NativeState, data: R
  */
 export function applyCall(house: House, overlay: Overlay, call: ResolvedCall): Overlay {
   let entities = overlay.entities, changed = false;
-  for (const id of call.entityIds) {
-    const entity = shownEntity(house, overlay, id);
-    if (!entity || isDead(entity.state)) continue;
+  const visited = new Set<string>();
+  const apply = (id: string) => {
+    if (visited.has(id)) return;
+    visited.add(id);
+    const entity = shownEntity(house, { ...overlay, entities }, id);
+    if (!entity || isDead(entity.state)) return;
+    const members = entity.attributes?.entity_id;
+    if (domainOf(id) === 'light' && (call.service === 'turn_on' || call.service === 'turn_off') && Array.isArray(members))
+      for (const member of members) if (typeof member === 'string') apply(member);
     const change = changeFor(domainOf(id), call.service, entity, call.data);
-    if (!change || Object.entries(change).every(([key, next]) => (entity as Record<string, unknown>)[key] === next)) continue;
+    if (!change || Object.entries(change).every(([key, next]) => (entity as Record<string, unknown>)[key] === next)) return;
     entities = { ...entities, [id]: { ...entities[id], ...change } };
     changed = true;
-  }
+  };
+  for (const id of call.entityIds) apply(id);
   return changed ? { ...overlay, entities } : overlay;
 }
 /** Writes a `set-local` value into the overlay. */

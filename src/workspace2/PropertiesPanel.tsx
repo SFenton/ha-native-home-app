@@ -1,4 +1,6 @@
 import { boundControlShows } from './editors/boundControl';
+import { CommitPolicyRows } from './editors/CommitPolicyRows';
+import { FollowControlsRows } from './editors/FollowControlsRows';
 import { ClimateToggleMigration, ToggleControlInspector } from './toggle/ToggleControlInspector';
 import { ClimateAwayInspector, ClimatePresentationMigration } from './layout/ClimatePresentationInspector';
 import { CLIMATE_AWAY_PROJECTION } from '../shared/composition/climate';
@@ -224,13 +226,15 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (projectedReadout && /^(binding|props|icon|action)(\.|$)/.test(rel)) || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))) || (projectedToggle && (/^(binding|props|icon|onAction|offAction|action|enabledWhen|visibleWhen|whenUnknown)(\.|$)/.test(rel))); };
   // A dial control draws its own groups (stoppers, between, when released...); a thermostat dial draws its range, and the model owns the rest.
   const dialRel = (at: EditorPath) => at.slice(path.length).join('.');
+  const boundSlider = nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider';
   const isDialControl = nodeType === 'dial-control', isThermostat = isThermostatDial(node as never);
   const projectedDial = isDialControl && (node as { binding?: unknown }).binding !== undefined;
   const humidifierDial = projectedDial && isHumidifierNumberDial(node as { binding?: unknown });
   const contextualDial = isDialControl && valueAt(document, [...path, 'props', 'center', 'caption', 'context']) !== undefined;
   const dialDrawn = (at: EditorPath) => {
     const rel = dialRel(at);
-    return (isDialControl && (/^(props|action|enabledWhen)(\.|$)/.test(rel) || (projectedDial && /^(binding|a11y)(\.|$)/.test(rel))))
+    return (boundSlider && /^(props\.commit|props\.follow|onDragChange|onRelease)(\.|$)/.test(rel))
+      || (isDialControl && (/^(props|action|onDragChange|onRelease|enabledWhen)(\.|$)/.test(rel) || (projectedDial && /^(binding|a11y)(\.|$)/.test(rel))))
       || (humidifierDial && /^(visibleWhen|whenUnknown)(\.|$)/.test(rel))
       || (contextualDial && /^a11y\.value(\.|$)/.test(rel))
       || (isThermostat && /^props\.(dial|kind)(\.|$)/.test(rel));
@@ -339,6 +343,8 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     {video && <VideoInspector video={video} path={path}/>}
     {stepper && <HumidifierTimerInspector key={node.id} path={path}/>}
     {isDialControl && <DialControlInspector path={path} own={template ? own : undefined}/>}
+    {nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string; range?: { min: number; max: number; step: number } } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider' && <CommitPolicyRows path={path} site="slider" range={(node as { props?: { range?: { min: number; max: number; step: number } } }).props?.range ?? { min: 0, max: 100, step: 5 }}/>}
+    {boundSlider && <FollowControlsRows path={[...path, 'props', 'follow']}/>}
     {isThermostat && <ThermostatInspector path={path}/>}
     <ObjectRows path={path} owner={nodeType} skip={hidden} overrides={overrides} below={perPlace} choose={choosing ? choose : undefined} groups={nodeType === 'state-tile' ? ['what', 'look', 'states', 'behaviour'] : isList(nodeType) || nodeType === 'repeat' ? ['what', 'look', 'behaviour', 'states'] : ['what', 'look', 'behaviour']}
       extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (nodeType === 'room-overview-tile' ? { what: own('props/words', <StateWordsFold path={path}/>) } : tileGrid ? {

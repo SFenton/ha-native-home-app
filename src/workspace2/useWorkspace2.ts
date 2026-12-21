@@ -12,7 +12,7 @@ import { useChecks } from './useChecks';
 import type { PreviewSurface } from './preview';
 import type { AlertSpec } from '../preview2/alert';
 import type { StatePreview } from '../preview2/render-context';
-import { createEnvironment } from '../preview2/projections';
+import { createEnvironment, type House } from '../preview2/projections';
 import { triedOverlay, useTryValues, withoutTries } from './expr/useTryValues';
 import { useLinkedGate } from './useLinkedGate';
 import { plainDocument } from './data/logic/logicPlain';
@@ -65,7 +65,19 @@ export function useWorkspace2(active: boolean) {
   documentRef.current = document;
   const index: DocumentIndex | undefined = useMemo(() => document ? buildDocumentIndex(document) : undefined, [document]);
   // Checks run once the edits pause, so a keystroke never waits on them; saving and publishing wait for them (see `useChecks`).
-  const scheduled = useChecks(document);
+  const readDocument = useMemo(() => document ? { dataSources: previewSources(document) } : undefined, [document]);
+  const house = useHouseStates(readDocument, { enabled: active });
+  const deviceClasses = useMemo(() => {
+    const lookup = new Map<string, string>();
+    for (const [id, state] of house.house.states ?? []) if (state.deviceClass) lookup.set(id, state.deviceClass);
+    return [...lookup].sort(([a], [b]) => a.localeCompare(b));
+  }, [house.house.states]);
+  const deviceKey = JSON.stringify(deviceClasses);
+  const checkHouse = useMemo<House | undefined>(() => {
+    if (!house.house.states) return undefined;
+    return { states: new Map(deviceClasses.map(([id, deviceClass]) => [id, { entityId: id, state: '', name: id, deviceClass }])) };
+  }, [deviceKey, Boolean(house.house.states)]);
+  const scheduled = useChecks(document, undefined, checkHouse);
   const { checks, settled, flush: flushChecks } = scheduled;
   const problemCount = checks.problems.length;
   // The preview follows the newest document at once, problems or not: a problem is a thing to fix before Save and Publish, never
@@ -255,8 +267,6 @@ export function useWorkspace2(active: boolean) {
   useEffect(() => { if (!conflict) setConflictDecided(false); }, [conflict]);
 
   // The house is read for the sources the places of a template own as well as the document's.
-  const readDocument = useMemo(() => previewDocument ? { dataSources: previewSources(previewDocument) } : undefined, [previewDocument]);
-  const house = useHouseStates(readDocument, { enabled: active });
   // Try Values (D8): the overrides of the open editor reach the simulator through the overlay; nothing is written to the document.
   const tried = useTryValues();
   const houseStates = useMemo<typeof house>(() => {

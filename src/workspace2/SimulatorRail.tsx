@@ -9,13 +9,18 @@ const postureControls: readonly { posture: Posture; label: string; icon: ReactNo
   { posture: 'unfolded', label: 'Unfolded', icon: <Columns2 size={18} aria-hidden/> },
 ];
 
+export function DeviceDelay({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return <label className="w2-rail-delay">Device Delay<select aria-label="Device Delay" value={value} onChange={event => onChange(Number(event.target.value))}><option value={0}>Off</option><option value={300}>300ms</option><option value={1000}>1s</option></select></label>;
+}
+
 /**
  * The simulator controls (Studio spec, Rule 3): Rotate Left and Right, the Duo's three postures, and text size down and up. The Duo turns and takes every posture from every pose. A control the
  * device cannot use is dimmed where it stands, so the rail never changes shape. Beside the device when wide (a column) and under
  * it on a phone (a row).
  */
-export default function SimulatorRail({ window: win, onWindow, textStep, onTextStep, orientation = 'vertical' }: {
+export default function SimulatorRail({ window: win, onWindow, textStep, onTextStep, deviceDelay = 0, onDeviceDelay, orientation = 'vertical' }: {
   window: PreviewWindow; onWindow: (window: PreviewWindow) => void; textStep: number; onTextStep: (step: number) => void; orientation?: 'vertical' | 'horizontal';
+  deviceDelay?: number; onDeviceDelay?: (delay: number) => void;
 }) {
   const duo = deviceOf(win) === 'iPhone Duo', posture = postureOf(win);
   return <div className="w2-rail" role="toolbar" aria-label="Simulator" aria-orientation={orientation} data-orientation={orientation} data-testid="simulator-rail">
@@ -29,5 +34,6 @@ export default function SimulatorRail({ window: win, onWindow, textStep, onTextS
     <span className="w2-rail-sep" role="separator" aria-orientation={orientation === 'vertical' ? 'horizontal' : 'vertical'}/>
     <button type="button" className="w2-icon-button w2-rail-text" aria-label="Smaller Text" title="Smaller Text" disabled={textStep <= 0} onClick={() => onTextStep(stepText(textStep, -1))}><span aria-hidden style={{ fontSize: 12 }}>A</span></button>
     <button type="button" className="w2-icon-button w2-rail-text" aria-label="Larger Text" title="Larger Text" disabled={textStep >= textScales.length - 1} onClick={() => onTextStep(stepText(textStep, 1))}><span aria-hidden style={{ fontSize: 17, fontWeight: 700 }}>A</span></button>
+    {onDeviceDelay && <DeviceDelay value={deviceDelay} onChange={onDeviceDelay}/>}
   </div>;
 }

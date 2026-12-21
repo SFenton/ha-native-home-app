@@ -37,6 +37,8 @@ export interface RenderContext {
   local(stateId: string): LocalValue | undefined;
   /** Runs an action in Use mode; a no-op in Edit. `control` is the new value of the control that sent it; `scope` is the cell of a repeat the action is in; `sender` is the leading column of a split, so a push from it cuts the trailing column first. */
   run(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string): void;
+  dispatch?(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void): void;
+  deviceDelay?: number;
   /** Applies a navigation action in either mode. Edit uses it for the one step it keeps live, Back out of a level; `run` stays a no-op there. */
   navigate?(action: NavAction): void;
   store: SelectionStore;

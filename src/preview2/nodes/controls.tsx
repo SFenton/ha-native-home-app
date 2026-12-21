@@ -14,6 +14,10 @@ import { Switch, UseButton, useDevice, useSharedPreview } from './device-shared'
 import { Glyph, GlyphByName, rgb, useEnabled, useFill, useOperand, type NodeOf } from './shared';
 import { DeviceChoice, HumidifierTimer } from './panels/rooms';
 import { ClimateMenusRow, ClimateToggleRow } from './climate';
+import { hasContinuousCall, useContinuousCommit } from '../continuous';
+import { useRef } from 'react';
+import { useContinuousFollow, useFollowLane } from '../continuous-follow';
+import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
 
 function HumidifierBooleanToggleNode({ node }: { node: HumidifierBooleanControlNode }) {
   const { binding, props } = node, command = binding.command;
@@ -71,7 +75,7 @@ export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
 }
 
 function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
-  const { env, mode, run, store } = useRender();
+  const { env, mode, run, dispatch, scope, store } = useRender();
   const { props } = node;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   // The row's own parts (`sh.bound-row-parts@1`): a subtitle, a glyph tint, metrics, a hint and a failure caption.
@@ -79,9 +83,37 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const tint = rgb(useFill(props.glyph, 'glyph', `${node.id}/glyph`));
   const failing = useIsSelected(store, `node:${node.id}`) && mode === 'edit' && Boolean(props.failureText);
   const hintId = useId();
-  const send = (call: CallService | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control); };
+  const send = (call: CallService | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
   const number = props.value ? finiteNumber(textOrValue(evaluateOperand(props.value, env))) : undefined;
-  const unavailable = props.value ? evaluateOperand(props.value, env).status !== 'value' : false;
+  const range = props.range ?? { min: 0, max: 100, step: 5 };
+  const links = useContinuousFollow();
+  const effective = props.follow && props.follow.display !== 'own' && links ? links.aggregate(node.id, number) : number;
+  const following = Boolean(props.follow && props.follow.mode !== 'none');
+  const driving = useRef(false);
+  const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
+    execute: (value, _use, _values, done) => { if (node.action && dispatch) dispatch(node.action, value, scope, undefined, done); else { if (node.action) send(node.action, value); done?.(true); } } });
+  const drag = useRef<number | undefined>(undefined);
+  const unavailable = props.value && effective === undefined ? evaluateOperand(props.value, env).status !== 'value' || !props.follow || props.follow.display === 'own' : false;
+  const followPreview = links?.getPreview(node.id);
+  const shown = followPreview ?? slider.shown;
+  const handle = { range, displayed: () => shown, isHolding: () => slider.state.hold !== null && !slider.state.hold.failed, participates: () => enabled && !unavailable && effective !== undefined, isDragging: () => drag.current !== undefined || slider.state.phase === 'drag',
+    feed: (input: FollowLaneDispatch['input']) => {
+      if (input.type === 'begin') slider.begin(input.value);
+      else if (input.type === 'move') slider.move(input.value);
+      else if (input.type === 'release') slider.release(input.value);
+      else if (input.type === 'cancel') slider.cancel();
+      else slider.step(input.value, undefined, input.from);
+    }, setFollowPreview: () => {} };
+  useFollowLane(node.id, handle, props.follow, props.kind === 'slider');
+  const begin = (value: number) => { if (links && !links.beginDrag(node.id)) return false; driving.current = Boolean(props.follow && props.follow.mode !== 'none' && links?.beginFollow(node.id, value)); slider.begin(value); return true; };
+  const move = (value: number) => { if (driving.current) links?.moveFollow(node.id, value); slider.move(value); };
+  const release = (value: number) => { const drove = driving.current && links?.releaseFollow(node.id, value); slider.release(value); driving.current = false; if (!drove) links?.endDrag(node.id); };
+  const cancel = () => { const drove = driving.current && links?.cancelFollow(node.id); slider.cancel(); driving.current = false; if (!drove) links?.endDrag(node.id); };
+  const step = (value: number) => {
+    if (links && !links.canBegin(node.id)) return;
+    if (props.follow && props.follow.mode !== 'none') { links?.driveStep(node.id, value); return; }
+    slider.step(value);
+  };
   // VoiceOver reads the hint while the row can be used, and the unavailable text while it cannot.
   const hint = props.hint === undefined && props.face !== 'check' ? undefined : enabled ? props.hint : props.unavailableText;
   const caption = failing ? <span className="sh-control-failure" role="status" data-testid="failure-caption">{props.failureText}</span> : null;
@@ -118,8 +150,20 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
         <button type="button" aria-label={`Increase ${node.title}`} disabled={now >= max} onClick={() => send(node.action, Math.min(max, now + step))}><Plus size={16}/></button>
       </span>);
     }
-    case 'slider': return frame(<input type="range" aria-label={node.title} className="sh-slider" min={props.range?.min ?? 0} max={props.range?.max ?? 100} step={props.range?.step ?? 1}
-      value={number ?? props.range?.min ?? 0} onChange={event => send(node.action, Number(event.currentTarget.value))}/>);
+    case 'slider': {
+      const current = shown ?? range.min;
+      const label = props.format ? formatValue(props.format, current) : `${Math.round(current)}%`;
+      const pct = range.max > range.min ? Math.max(0, Math.min(100, ((current - range.min) / (range.max - range.min)) * 100)) : 0;
+      return frame(<>
+        <output className="sh-row-value">{label}</output>
+        <input type="range" aria-label={node.title} className="sh-slider sh-slider-track" min={range.min} max={range.max} step={range.step} style={{ '--pct': `${pct}%` } as CSSProperties}
+          value={current} onPointerDown={() => { const start = shown ?? effective; if (start !== undefined && begin(start)) drag.current = start; }}
+          onChange={event => { const value = Number(event.currentTarget.value); if (drag.current !== undefined) { drag.current = value; move(value); } else step(value); }}
+          onPointerUp={() => { if (drag.current !== undefined) { const end = drag.current; drag.current = undefined; release(end); } }}
+          onPointerCancel={() => { if (drag.current !== undefined) { drag.current = undefined; cancel(); } }}
+          onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) { event.preventDefault(); const raw = event.key === 'Home' ? range.min : event.key === 'End' ? range.max : current + (['ArrowLeft', 'ArrowDown', 'PageDown'].includes(event.key) ? -1 : 1) * range.step * (event.key.startsWith('Page') ? 10 : 1); const value = event.key === 'Home' || event.key === 'End' || !(range.step > 0) ? Math.max(range.min, Math.min(range.max, raw)) : Math.max(range.min, Math.min(range.max, range.min + Math.round((raw - range.min) / range.step) * range.step)); step(value); } }}/>
+      </>);
+    }
     case 'choice': {
       // Options read from the entity's list (`sh.bound-options-read@1`); the authored ones stand in while that list gives fewer than two.
       const from = props.optionsFrom;

@@ -22,7 +22,7 @@ import InspectorSlot from './InspectorSlot';
 import { reducedMotion, useDeviceGlide } from './useDeviceGlide';
 import { checksPillShown, exclusive, layoutTier, inspectorWidth as inspectorWidthFor, railUnder, resolveLayout, RAIL_UNDER_ROOM, type Category } from './layout';
 import { defaultTextStep, railUnderPreview, textScales } from './simulator';
-import SimulatorRail from './SimulatorRail';
+import SimulatorRail, { DeviceDelay } from './SimulatorRail';
 import RailSlot from './RailSlot';
 import { followCheck, type CheckRow } from './checks';
 import { focusField } from './focusField';
@@ -89,6 +89,7 @@ export default function Workspace2({ active, onCreatePage, onCreateSheet }: { ac
   const simulator = useMemo(() => ({ window: window_, move: moveWindow }), [window_, moveWindow]);
   const [pagesOpen, setPagesOpen] = useState(false), [projectOpen, setProjectOpen] = useState(false), [checksOpen, setChecksOpen] = useState(false), [levelOpen, setLevelOpen] = useState(false);
   const [textStep, setTextStep] = useState(defaultTextStep);
+  const [deviceDelay, setDeviceDelay] = useState(0);
   const [dialog, setDialog] = useState<DialogKey>();
   const [snap, setSnap] = useState<Snap | null>(SNAP_HALF);
   const [notice, setNotice] = useState('');
@@ -146,12 +147,12 @@ export default function Workspace2({ active, onCreatePage, onCreateSheet }: { ac
   const ink = !studio.dirty && studio.envelope ? studio.envelope.capabilities.includes(INK_DEFAULT_CAPABILITY) ? 'primary' : 'muted' : defaultPreviewInk;
   const stage = useMemo(() => document && ws.surface && ws.previewDocument ? <PreviewGuard document={ws.previewDocument} lastGood={ws.lastGoodDocument}>{shown => <Preview2
     document={shown} mode={ws.mode} surface={ws.surface!} onSurfaceChange={ws.setSurface} selection={ws.selection} onSelect={ws.select} onOpenTemplate={ws.openTemplate}
-    window={window_} textScale={textScales[textStep]} appearance={appearance === 'follow' ? undefined : appearance} bezel={!narrow} live={ws.houseStates.live} overlay={ws.houseStates.overlay}
+    window={window_} textScale={textScales[textStep]} deviceDelay={deviceDelay} appearance={appearance === 'follow' ? undefined : appearance} bezel={!narrow} live={ws.houseStates.live} overlay={ws.houseStates.overlay}
     onOverlayChange={ws.houseStates.setOverlay} onSimulatedCall={ws.simulated} revealKey={ws.revealKey} repeatMark={ws.repeats.mark} bottomInset={bottomInset} alert={ws.alertPreview}
     statePreview={ws.statePreview && ws.selection === `node:${ws.statePreview.nodeId}` ? ws.statePreview : undefined}
     mapPicture={ws.houseStates.streaming ? fetchPicture : undefined} records={useWorkspaceRecords}/>}</PreviewGuard> : undefined,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [ws.previewDocument, ws.lastGoodDocument, ws.mode, ws.surface, ws.selection, ws.houseStates.live, ws.houseStates.streaming, ws.houseStates.overlay, window_, narrow, ws.revealKey, ws.repeats.mark, bottomInset, ws.alertPreview, ws.statePreview, textStep, appearance, ws.setSurface, ws.select, ws.openTemplate, ws.houseStates.setOverlay, ws.simulated]);
+  [ws.previewDocument, ws.lastGoodDocument, ws.mode, ws.surface, ws.selection, ws.houseStates.live, ws.houseStates.streaming, ws.houseStates.overlay, window_, narrow, ws.revealKey, ws.repeats.mark, bottomInset, ws.alertPreview, ws.statePreview, textStep, deviceDelay, appearance, ws.setSurface, ws.select, ws.openTemplate, ws.houseStates.setOverlay, ws.simulated]);
   const underPreview = railUnderPreview(narrow, window_);
   const under = !narrow && railUnder(layout.canvas);
   useDeviceGlide(stageElement, `${layout.left}/${layout.inspectorWidth}/${tier}`, panelMotion);
@@ -177,12 +178,12 @@ export default function Workspace2({ active, onCreatePage, onCreateSheet }: { ac
         {loadingState ?? <div className="w2-stage" data-mode={ws.mode} ref={setStageElement}>{stage}</div>}
         {!narrow && <HandleSlot ws={ws} stage={stageElement} onError={showError}/>}
         <ElementContextMenu ws={ws} stage={stageElement} onError={showError}/>
-        <RailSlot enabled={!narrow && Boolean(document)} under={under} window={window_} onWindow={moveWindow} textStep={textStep} onTextStep={setTextStep}/>
+        <RailSlot enabled={!narrow && Boolean(document)} under={under} window={window_} onWindow={moveWindow} textStep={textStep} onTextStep={setTextStep} deviceDelay={deviceDelay} onDeviceDelay={setDeviceDelay}/>
         {document && <div className="w2-checks-slot" hidden={narrow && Boolean(target)}><ChecksPill ws={ws} narrow={narrow} open={checksOpen} onOpenChange={setChecksOpen} onGo={goTo} showPill={!narrow || Boolean(ws.flash)} away={!narrow && !checksPillShown(layout.canvas)}/></div>}
       </main>
       {!narrow && document && <InspectorSlot open={layout.inspector} ms={reduced ? 120 : inspectorMotion} tier={tier} width={layout.inspectorWidth} fallbackWidth={inspectorWidthFor(tier, width)} properties={properties}/>}
       </div>
-      {underPreview && document && !target && <div className="w2-rail-under"><SimulatorRail window={window_} onWindow={moveWindow} textStep={textStep} onTextStep={setTextStep} orientation="horizontal"/></div>}
+      {narrow && document && !target && <div className="w2-rail-under">{underPreview ? <SimulatorRail window={window_} onWindow={moveWindow} textStep={textStep} onTextStep={setTextStep} deviceDelay={deviceDelay} onDeviceDelay={setDeviceDelay} orientation="horizontal"/> : <DeviceDelay value={deviceDelay} onChange={setDeviceDelay}/>}</div>}
       {narrow && document && (!target || levelOpen || repeatsUp) && <PhoneBottomBar ws={ws} onThisPage={() => setLevelOpen(true)}/>}
       {narrow && document && <LevelSheet ws={ws} open={levelOpen} onOpenChange={setLevelOpen} onError={showError}/>}
       {narrow && document && <RepeatsSheet ws={ws} onError={showError}/>}

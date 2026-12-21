@@ -319,7 +319,7 @@ describe('the two dial ids', () => {
     let count = 0;
     for (const name of names) {
       const envelope = JSON.parse(readFileSync(path.join(corpus, 'accept', name), 'utf8')) as { capabilities: string[]; document: J };
-      if (!envelope.document?.pages) continue;
+      if (!envelope.document?.pages || ids.some(id => envelope.capabilities.includes(id))) continue;
       const compiled = compileCompositionDocument(envelope.document);
       expect(compiled.capabilities, name).toEqual([...new Set([...envelope.capabilities, INK_DEFAULT_CAPABILITY])].sort());
       for (const id of ids) expect(compiled.capabilities, name).not.toContain(id);

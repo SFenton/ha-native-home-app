@@ -8,6 +8,7 @@ import { Children } from './nodes/Children';
 import { points, useSourceText } from './nodes/shared';
 import { useRender } from './render-context';
 import { TabDockContext } from './tab-dock';
+import { ContinuousFollowProvider } from './continuous-follow';
 
 type Level = NonNullable<CompositionDocument['levels']>[number];
 type Surface = CompositionDocument['pages'][number] | CompositionDocument['modals'][number] | Level;
@@ -97,13 +98,13 @@ export function PageBody({ surface, largeTitle, scrollToTop = 0, sides = false }
       {mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}
     </>
     : <Children nodes={flow} owner={owner}/>;
-  return <TabDockContext value={tabDock}><div ref={scroller} className="sh-scroll" onScroll={event => { const page = event.currentTarget.closest<HTMLElement>('.sh-page, .sh-sheet'); if (page) setProgress(page, event.currentTarget.scrollTop); }}>
+  return <ContinuousFollowProvider surfaceId={surface.id}><TabDockContext value={tabDock}><div ref={scroller} className="sh-scroll" onScroll={event => { const page = event.currentTarget.closest<HTMLElement>('.sh-page, .sh-sheet'); if (page) setProgress(page, event.currentTarget.scrollTop); }}>
     <div className="sh-column" style={column} data-fold-sides={grouped ? '' : undefined} data-sides={geometry ? (largeText ? 'head' : 'top') : undefined} data-strip={geometry && topNodes.length > 0 ? '' : undefined}>
       {largeTitle && <h1 className="sh-large-title">{title.state === 'ready' && title.text ? title.text : surface.title}</h1>}
       {flow.some(node => !isHiddenNode(node)) ? body : <><p className="sh-empty">Nothing on this page yet.</p>{mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}</>}
     </div>
   </div>{docked && <div ref={dock} className="sh-dock"><Children nodes={pinned}/></div>}
-    <div ref={setTabDock} className="sh-tab-dock" data-tab-dock=""/></TabDockContext>;
+    <div ref={setTabDock} className="sh-tab-dock" data-tab-dock=""/></TabDockContext></ContinuousFollowProvider>;
 }
 
 /** Props of {@link PageView}. */

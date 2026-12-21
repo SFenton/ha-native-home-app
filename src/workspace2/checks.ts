@@ -12,6 +12,8 @@ import { tabGroups } from './capacity';
 import { labelFor } from './labels';
 import { pendingUseWords } from './pendingUse';
 import { customWithoutQuickLinks, quickLinksFirstPageOnly, tabsHiddenOnFirstPage, type ChromeCheck } from './navigation/chromeRules';
+import { collectActionCalls, commitChecksForCalls } from './commit-checks';
+import type { House } from '../preview2/projections';
 
 /** One row of the Checks popover: a sentence, where it is, and what choosing it selects. */
 export interface CheckRow { id: string; sentence: string; place: string; select?: SelectionKey; /** Where choosing the row goes; every problem has one. */ go?: Destination;
@@ -77,9 +79,30 @@ export function levelLinkedFromPage(document: CompositionDocument, issue: Compos
 }
 
 /** Problems (they block publishing) and Suggestions (lints). */
-export function runChecks(document: CompositionDocument): Checks {
+export function runChecks(document: CompositionDocument, house?: House): Checks {
   const problems = compilerIssues(document).map((issue, at) => ({ id: `problem-${at}`, ...sentenceFor(document, issue) }));
   const suggestions: CheckRow[] = [];
+  const visit = (value: unknown, at: (string | number)[]) => {
+    if (Array.isArray(value)) { value.forEach((child, index) => visit(child, [...at, index])); return; }
+    if (!value || typeof value !== 'object') return;
+    const node = value as { type?: string; props?: { kind?: string; swipe?: { commit?: import('../shared/composition/continuous-commit').CommitPolicy; action?: unknown; onDragChange?: unknown; range?: { min: number; max: number; step: number } }; stoppers?: { action?: unknown }[]; commit?: import('../shared/composition/continuous-commit').CommitPolicy; range?: { min: number; max: number; step: number } }; action?: unknown; onDragChange?: unknown };
+    const swipe = node.type === 'state-tile' ? node.props?.swipe : undefined;
+    if (swipe || node.type === 'dial-control' || (node.type === 'bound-control' && node.props?.kind === 'slider')) {
+      const policy = swipe?.commit ?? node.props?.commit, range = swipe?.range ?? node.props?.range;
+      const calls = [
+        ...collectActionCalls(swipe?.action ?? node.action),
+        ...collectActionCalls(swipe?.onDragChange ?? node.onDragChange),
+        ...(node.type === 'dial-control' ? (node.props?.stoppers ?? []).flatMap(stopper => collectActionCalls(stopper?.action)) : []),
+      ];
+      for (const check of commitChecksForCalls({ policy, calls, range, house })) {
+        const place = placeOf(document, at);
+        const row = { id: `commit-${at.join('-')}-${check.id}`, sentence: `${place.place}: ${check.text}`, place: place.place, select: place.select, go: place.go };
+        (check.tone === 'error' ? problems : suggestions).push(row);
+      }
+    }
+    for (const [key, child] of Object.entries(value)) visit(child, [...at, key]);
+  };
+  visit(document, []);
   const outline = buildOutline(document);
   for (const surface of outline.noWayIn) {
     const title = (surface.kind === 'page' ? document.pages : document.modals).find(item => item.id === surface.id)?.title ?? surface.id;

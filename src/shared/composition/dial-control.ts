@@ -4,6 +4,7 @@ import { callServiceSchema, operandBase, predicateSchema, type Operand } from '.
 import { conditional, symbol, text, textValue } from './slots';
 import { DIAL_CONTROL_MAX_STEPS, DIAL_CONTROL_MAX_TICKS } from './dial-control-math';
 import { bedScopeSchema } from './bedroom';
+import { commitPolicySchema } from './continuous-commit';
 
 /**
  * A dial control (`sh.dial-control@1`): the thermostat's ring made a control anyone can author. One or two stoppers sit on a ring of fixed shape (270 degrees from
@@ -77,6 +78,7 @@ export function dialControlPropsSchema<Ink extends z.ZodType>(ink: Ink) {
     size: z.enum(['page', 'modal', 'compact']),
     stoppers: z.array(dialControlStopperSchema(ink)).min(1).max(2),
     temperatureCommand: object({ sourceId: id }).optional(),
+    commit: commitPolicySchema.optional(),
     between: object({ rule: z.enum(['free', 'stop']), gap: operandBase.optional() }).optional(),
     reading: object({ value: operandBase, ink: ruledInk }).optional(),
     bands: z.array(object({ from: z.number(), to: z.number(), ink })).max(4).optional(),

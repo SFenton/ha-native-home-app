@@ -55,7 +55,7 @@ const summary = (call: ResolvedCall, input: ActionInput) => callSummary(call, in
  * the house with `applyCall`; a power `domain` action toggles its source's entity the same way; `set-local` writes the scene
  * value if the field accepts it. Nothing here calls a real service.
  */
-export function planAction(slot: CompositionActionSlot, input: ActionInput): ActionPlan {
+export function planAction(slot: CompositionActionSlot, input: ActionInput, delay = false): ActionPlan {
   const env = createEnvironment(input.document, input.house, input.overlay, input.control);
   if (input.controlValues) env.controlValues = input.controlValues;
   if (input.scope) { env.item = input.scope.item; env.index = input.scope.index; }
@@ -73,7 +73,7 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput): Act
     case 'call-service': {
       const resolved = resolveCall(action, env);
       if (!resolved) return {};
-      const next = applyCall(input.house, input.overlay, resolved);
+      const next = delay ? undefined : applyCall(input.house, input.overlay, resolved);
       return { simulated: summary(resolved, input), call: resolved, overlay: next === input.overlay ? undefined : next };
     }
     case 'domain': {
@@ -83,7 +83,7 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput): Act
       const found = operand ? evaluateOperand(operand as Parameters<typeof evaluateOperand>[0], env) : undefined;
       if (found?.status !== 'value' || typeof found.value !== 'string') return {};
       const call: ResolvedCall = { domain: found.value.split('.')[0], service: 'toggle', entityIds: [found.value], data: {} };
-      const next = applyCall(input.house, input.overlay, call);
+      const next = delay ? undefined : applyCall(input.house, input.overlay, call);
       return { simulated: summary(call, input), call, overlay: next === input.overlay ? undefined : next };
     }
     case 'set-local': {

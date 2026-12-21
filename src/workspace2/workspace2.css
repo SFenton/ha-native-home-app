@@ -188,6 +188,16 @@
 .w2-scope .w2-segment-field { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; height: var(--w2-value-h); background: var(--w2-field); border-radius: 8px; }
 .w2-scope .w2-segment-field button { min-height: 0; height: 100%; border: 0; border-radius: 6px; padding: 0 8px; }
 .w2-scope .w2-segment-field button[aria-pressed=true] { background: var(--w2-card); box-shadow: 0 1px 2px rgba(0,0,0,.2); font-weight: 600; }
+.w2-commit .w2-row-segment { flex-wrap: wrap; }
+.w2-commit .w2-segment-field { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); height: auto; min-height: var(--w2-value-h); }
+.w2-commit .w2-segment-field button { min-height: var(--w2-value-h); height: auto; white-space: normal; padding: 2px 4px; }
+.w2-commit .w2-row-segment > .w2-caption { margin-inline-start: calc(var(--w2-label-w) + var(--w2-label-gap)); }
+.w2-follow .w2-group-title { margin-block: 8px 4px; }
+.w2-follow-actions { display: flex; gap: 8px; padding: 4px 0; }
+.w2-follow-target { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 4px 0; }
+.w2-follow-target small { color: var(--w2-muted); }
+.w2-follow-target small:last-child:nth-child(4) { grid-column: 2 / -1; }
+.w2-follow-parent { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 4px 0; }
 .w2-summary { flex: 1; min-width: 0; color: var(--w2-ink-card); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
 .w2-disclosure[data-open] { background: transparent; }
 .w2-disclosure-body { padding: 4px 0 8px 8px; border-inline-start: 2px solid var(--w2-line); margin-inline-start: 4px; padding-inline-start: 10px; }
@@ -307,6 +317,8 @@
 .w2-rail[data-orientation=horizontal] .w2-rail-sep { width: 1px; height: 20px; margin: 0 3px; }
 .w2-rail-under { flex: none; display: flex; justify-content: center; padding: 6px 12px; background: var(--w2-card); border-top: 1px solid var(--w2-line); }
 .w2-rail-under .w2-rail { border: 0; box-shadow: none; padding: 0; }
+.w2-rail-delay { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; }
+.w2-scope .w2-rail-delay select { width: auto; min-width: 64px; padding: 2px 6px; }
 @media (pointer: coarse) { .w2-scope .w2-rail .w2-icon-button { width: 44px; height: 44px; min-height: 44px; border-radius: 22px; } }
 /* A coarse pointer: the segment's buttons are the targets, so they are 44 px and the frame grows around them. */
 @media (pointer: coarse) { .w2-scope .w2-segment-field { height: auto; } .w2-scope .w2-segment-field button { min-height: 44px; height: 44px; } }

@@ -11,6 +11,7 @@ import { SelectMenu } from '../SelectMenu';
 import { Disclosure } from '../Disclosure';
 import { fieldOptions, schemaAt, useRows } from '../rows';
 import { ActionRow } from '../editors/ActionEditor';
+import { CommitPolicyRows } from '../editors/CommitPolicyRows';
 import ConditionField from '../expr/ConditionField';
 import { ValuePickerRow } from '../expr/ValuePicker';
 import { operandName } from '../expr/condition';
@@ -274,11 +275,12 @@ export function DialControlInspector({ path, own }: { path: EditorPath; /** In a
       {betweenOf(node as never) === 'apart' && <NumberValueRow path={at('props', 'between', 'gap')} label="Gap" step={0.01} min={0}/>}
       {betweenOf(node as never) === 'apart' && <p className="w2-caption">A stopper stops this far from the other. Reported values that are closer are drawn as they are.</p>}
     </Group>}
-    <Group title="When Released">
+    <Group title="Sends">
       {thermostat
         ? <ThermostatEntityRow path={path} sourceId={thermostat}/>
-        : <><Row><span className="w2-row-label">Sends</span><SelectMenu label="Sends" value={form} options={[...callForms]} onChange={next => apply(withCallForm(node as never, next as CallForm))}/></Row>
+        : <><Row><span className="w2-row-label">Call Form</span><SelectMenu label="Call Form" value={form} options={[...callForms]} onChange={next => apply(withCallForm(node as never, next as CallForm))}/></Row>
           {form === 'dial' && mine('action')(<ActionRow label="Call" path={at('action')} schema={schemaAt(document, at('action'))} optional={false} itemName={node.title}/>)}</>}
+      <CommitPolicyRows path={path} site="dial" target={thermostat ? 'climate' : 'dial'} locked={Boolean(thermostat)} range={range} stoppers={stoppers.map(item => ({ id: String(item.id), label: label(item) }))}/>
     </Group>
     <Group title="Reading, Bands, Ticks">
       <Optional path={at('props', 'reading')} label="Reading" initial={{ value: literal(Math.round((range.min + range.max) / 2)), ink: { type: 'solid-rgb', red: 255, green: 255, blue: 255 } }}>

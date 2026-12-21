@@ -18,12 +18,13 @@ type Family = typeof families[number];
 const schemes = ['dark', 'light'] as const;
 
 test.beforeEach(() => { test.slow(); });
+test.use({ video: process.env.STUDIO_E2E_VIDEO ? 'on' : 'off' });
 
 /** The page of the story, alone in a window of the family (no panel), or beside the panel that logs the simulated calls. */
-async function open(page: Page, family: Family, scheme: typeof schemes[number], surface: string, options: { panel?: boolean; mode?: 'use' | 'edit' } = {}) {
+async function open(page: Page, family: Family, scheme: typeof schemes[number], surface: string, options: { panel?: boolean; mode?: 'use' | 'edit'; fixture?: string; delay?: number } = {}) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize(options.panel ? { width: Math.max(family.width + 320, 1000), height: Math.max(family.height, 1000) } : { width: family.width, height: family.height });
-  await page.goto(`/?preview2=1&panel=${options.panel ? 1 : 0}&bezel=0&window=${encodeURIComponent(family.window)}&fixture=tilecontract&mode=${options.mode ?? 'use'}&surface=${surface}`);
+  await page.goto(`/?preview2=1&panel=${options.panel ? 1 : 0}&bezel=0&window=${encodeURIComponent(family.window)}&fixture=${options.fixture ?? 'tilecontract'}&mode=${options.mode ?? 'use'}&surface=${surface}${options.delay ? `&delay=${options.delay}` : ''}`);
   await expect(page.locator('.sh-tile, .sh-dv-lighttile').first()).toBeVisible(patient);
   await expect(page.locator('.sh-placeholder')).toHaveCount(0, patient);
   await page.waitForTimeout(300);
@@ -35,6 +36,31 @@ const shot = async (page: Page, item: string, scheme: string, family: Family) =>
 const tile = (page: Page, id: string): Locator => page.locator(`[data-sel="node:${id}"]`);
 const frame = (page: Page, id: string): Locator => tile(page, id).getByTestId('swipe-frame');
 const log = (page: Page) => page.getByTestId('log').locator('li');
+test('live swipe paces a delayed device without a snap-back', async ({ page }) => {
+  await open(page, families[0], 'dark', 'page:page-echo', { panel: true, fixture: 'continuous-commit-swipe-live', delay: 300 });
+  const node = page.locator('[data-sel="node:blinds-tile"]');
+  const frame = node.getByTestId('swipe-frame');
+  await frame.scrollIntoViewIfNeeded();
+  const box = (await frame.boundingBox())!;
+  await page.mouse.move(box.x + box.width * .5, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .7, box.y + box.height / 2, { steps: 2 });
+  await expect(log(page)).toHaveCount(1);
+  await page.waitForTimeout(100);
+  expect(await log(page).count()).toBeLessThanOrEqual(2);
+  await page.waitForTimeout(400);
+  await expect(log(page)).toHaveCount(2);
+  await shot(page, 'live-commit-drag', 'dark', families[0]);
+  await page.mouse.up();
+  await expect(log(page)).toHaveCount(2);
+  await expect(frame).toHaveAttribute('aria-valuenow', '70');
+  await page.waitForTimeout(400);
+  await expect(frame).toHaveAttribute('aria-valuenow', '70');
+  await shot(page, 'live-commit-release', 'dark', families[0]);
+  const video = page.video();
+  await page.close();
+  await video?.saveAs(join(evidence, 'live-commit-drag.webm'));
+});
 /** Presses at `from` (a share of the tile's width), moves to `to` in steps and leaves the button down. */
 async function dragTo(page: Page, id: string, from: number, to: number, dy = 0) {
   await frame(page, id).scrollIntoViewIfNeeded();
@@ -76,7 +102,7 @@ for (const family of families) {
     await expect(cover).toHaveAttribute('aria-valuenow', '40');
     await dragTo(page, 'tc-cover', 0.4, 0.8);
     await expect(tile(page, 'tc-cover').getByTestId('swipe-bubble')).toHaveText('80%');
-    await expect(cover).toHaveAttribute('data-swiping', '');
+    await expect(cover).toHaveAttribute('data-swiping', 'true');
     expect(await log(page).count()).toBe(0);
     await page.mouse.up();
     await expect(tile(page, 'tc-cover').getByTestId('swipe-bubble')).toHaveCount(0);
@@ -142,6 +168,43 @@ test('item 4: in Edit the same drag draws no bubble', async ({ page }) => {
   await expect(log(page)).toHaveCount(0);
 });
 
+test('bounded swipe uses a rounded band and a scissored pill beneath the ink', async ({ page }) => {
+  await open(page, families[0], 'dark', 'page:page-tc-ground');
+  const node = tile(page, 'tc-ground-twenty');
+  const face = node.locator('.sh-tile'), host = node.locator('.sh-swipe-grabber-host');
+  await face.scrollIntoViewIfNeeded();
+  await expect(face).toHaveAttribute('data-swipe-track', 'bounded');
+  await expect(face).toHaveCSS('--sh-track-trailing', '64px');
+  await expect(node.locator('.sh-tile-band')).toHaveCSS('border-radius', '19px');
+  await expect(node.locator('.sh-tile-disc')).toHaveAttribute('data-face', 'rest');
+  await expect(host).toHaveCSS('z-index', '1');
+  await expect(face.locator('.sh-tile-body')).toHaveCSS('z-index', '2');
+  await expect(face.locator('.sh-tile-band-ink')).toHaveCSS('z-index', '2');
+  await expect(face).toHaveCSS('backdrop-filter', 'none');
+  await expect(host).toHaveCSS('backdrop-filter', 'none');
+  const sharp = host.locator('[data-grabber-layer=sharp]'), frosted = host.locator('[data-grabber-layer=frosted]');
+  await expect(sharp).toHaveCSS('width', '11px');
+  await expect(sharp).toHaveCSS('height', '30px');
+  await expect(sharp).toHaveCSS('border-radius', '999px');
+  await expect(sharp).toHaveCSS('box-shadow', 'none');
+  await expect(frosted).toHaveCSS('filter', 'none');
+  await expect(frosted).toHaveCSS('box-shadow', 'none');
+  await expect(host).toHaveCSS('--sh-grabber-sharp-sprite', /url\("data:image\/(png|svg\+xml)/);
+  await expect(host).toHaveCSS('--sh-grabber-frosted-sprite', /url\("data:image\/(png|svg\+xml)/);
+  await expect(host).toHaveAttribute('data-grabber-polarity', 'dark');
+  await expect(frosted).toHaveCSS('opacity', '0.62');
+  await dragTo(page, 'tc-ground-twenty', .2, .7);
+  await expect(sharp).toHaveCSS('width', '13px');
+  await expect(sharp).toHaveCSS('height', '36px');
+  await expect(frosted).toHaveCSS('opacity', '0.72');
+  await page.mouse.up();
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce', contrast: 'more' });
+  await expect(frosted).toHaveCSS('filter', 'none');
+  await expect(frosted).toHaveCSS('box-shadow', 'none');
+  await expect(host).toHaveCSS('--sh-grabber-sharp-contrast-sprite', /url\("data:image\/(png|svg\+xml)/);
+  await expect(frosted).toHaveCSS('opacity', '0.3');
+});
+
 test('item 4: the arrow keys step by Tick Every and update aria-valuetext; the tile is a slider', async ({ page }) => {
   await open(page, families[0], 'dark', 'page:page-tc-swipe', { panel: true });
   const cover = frame(page, 'tc-cover');
@@ -157,12 +220,16 @@ test('item 4: the arrow keys step by Tick Every and update aria-valuetext; the t
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowDown');
   await expect(cover).toHaveAttribute('aria-valuetext', '40%');
-  await expect(log(page)).toHaveCount(4);
+  await expect(log(page)).toHaveCount(0);
+  await page.waitForTimeout(450);
+  await expect(log(page)).toHaveCount(0);
   // The climate swipe steps by its own detent, 1 degree.
   const climate = frame(page, 'tc-climate');
   await climate.focus();
   await page.keyboard.press('ArrowRight');
   await expect(climate).toHaveAttribute('aria-valuetext', '73°');
+  await page.waitForTimeout(450);
+  await expect(log(page)).toHaveCount(1);
 });
 
 test('item 4: reduced motion keeps the scale off, and right to left mirrors the mapping', async ({ page }) => {

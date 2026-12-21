@@ -79,6 +79,13 @@ type RefusedKind = 'operand' | 'predicate' | 'call';
 /** Select the same discriminator-matching union branch as composition diagnostics. */
 export function expandSchemaIssues(list: readonly z.core.$ZodIssue[]): z.core.$ZodIssue[] {
   return list.flatMap(issue => {
+    const path = issue.path;
+    const cases = path.indexOf('cases');
+    const slot = path.map((part, index) => part === 'onDragChange' || part === 'onRelease' ? index : -1).filter(index => index >= 0).at(-1) ?? -1;
+    if (cases >= 0 && (slot >= 0 || path[0] === 'cases') && (path[cases + 2] === 'when' || path[cases + 2] === 'then' || path[cases + 1] === 'otherwise' || path[slot + 1] === 'otherwise')) {
+      return [{ ...issue, path: slot >= 0 ? path.slice(0, slot + 1) : [], code: 'invalid_union', message: 'Invalid input' } as z.core.$ZodIssue];
+    }
+    if (slot >= 0 && path[slot + 1] === 'otherwise') return [{ ...issue, path: path.slice(0, slot + 1), code: 'invalid_union', message: 'Invalid input' } as z.core.$ZodIssue];
     if (issue.code !== 'invalid_union' || !('errors' in issue) || !Array.isArray(issue.errors)) return [issue];
     const branches = (issue.errors as z.core.$ZodIssue[][]).filter(branch => branch.length && !branch.some(inner => inner.path.at(-1) === 'type' && inner.path.length === 1));
     if (branches.length !== 1) return [issue];

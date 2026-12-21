@@ -22,11 +22,20 @@ Stay Apart
 Gap
 Use a Value…
 A stopper stops this far from the other. Reported values that are closer are drawn as they are.
-When Released
 Sends
+Call Form
 One Call for the Dial
 Call
 input_number.set_value
+Sends
+When Released
+While Dragging
+When Paused
+Sends once when you let go.
+While Dragging
+None
+When Released
+None
 Reading, Bands, Ticks
 Reading
 None

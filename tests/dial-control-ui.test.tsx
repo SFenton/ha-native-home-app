@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyOverlay, houseFrom } from '../src/preview2/projections';
+import { createEnvironment, emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
+import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
+import { createSelectionStore } from '../src/preview2/selection-store';
+import { DialControlNode } from '../src/preview2/nodes/dial-control';
 import { buildDocumentIndex } from '../src/preview2/model';
 import { compositionNodeSchema, type CompositionDocument } from '../src/shared/composition/schema';
 import { authoredThermostat, newClimateSource, newDialControl, newThermostat } from '../src/shared/composition/dial-control-edit';
@@ -255,11 +258,107 @@ describe('the simulator’s dial', () => {
     expect([now('low'), now('high')]).toEqual([30, 55]);
   });
   it('the one call carries each stopper under its own id', () => {
-    const { calls } = draw(documentWith(dialNode('range')));
-    drag('high', 70);
-    expect(calls).toHaveLength(1);
-    fireEvent.keyDown(stopper('low'), { key: 'ArrowUp' });
-    expect(calls).toHaveLength(2);
+    vi.useFakeTimers();
+    try {
+      const { calls } = draw(documentWith(dialNode('range')));
+      drag('high', 70);
+      expect(calls).toHaveLength(1);
+      fireEvent.keyDown(stopper('low'), { key: 'ArrowUp' });
+      act(() => { vi.advanceTimersByTime(450); });
+      expect(calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('reverts a failed dial call to the live value instead of leaving the preview stuck', () => {
+    const node = dialNode('one', n => { n.props.stoppers[0].value = lit(50); });
+    const pending: ((ok: boolean) => void)[] = [];
+    const context: RenderContext = {
+      mode: 'use', env: createEnvironment({ dataSources: [] }, house(), emptyOverlay), house: house(), overlay: emptyOverlay,
+      field: () => undefined, local: () => undefined, run: vi.fn(),
+      dispatch: (_a, _v, _e, _vals, done) => { if (done) pending.push(done); },
+      store: createSelectionStore(), previous: new Map(),
+    };
+    render(<RenderCtx.Provider value={context}><DialControlNode node={node as never}/></RenderCtx.Provider>);
+    drag('target', 65);
+    expect(now('target')).toBe(65);
+    expect(pending).toHaveLength(1);
+    act(() => pending[0](false));
+    expect(now('target')).toBe(50);
+  });
+  it('keeps a queued shared-dial call targeting its original stopper after another stopper starts dragging', () => {
+    const node = dialNode('range', n => {
+      n.props.commit = { mode: 'live', intervalMs: 300 };
+      n.props.stoppers[0].value = lit(30);
+      n.props.stoppers[1].value = lit(70);
+    });
+    const dispatched: { values?: Record<string, unknown>; done?: (ok: boolean) => void }[] = [];
+    const context: RenderContext = {
+      mode: 'use', env: createEnvironment({ dataSources: [] }, house(), emptyOverlay), house: house(), overlay: emptyOverlay,
+      field: () => undefined, local: () => undefined, run: vi.fn(),
+      dispatch: (_a, _v, _e, vals, done) => { dispatched.push({ values: vals, done }); },
+      store: createSelectionStore(), previous: new Map(),
+    };
+    render(<RenderCtx.Provider value={context}><DialControlNode node={node as never}/></RenderCtx.Provider>);
+    fireEvent.pointerDown(stopper('low'), { pointerId: 1, ...at(30) });
+    fireEvent.pointerMove(stopper('low'), { pointerId: 1, ...at(35) });
+    fireEvent.pointerMove(stopper('low'), { pointerId: 1, ...at(42) });
+    fireEvent.pointerUp(stopper('low'), { pointerId: 1, ...at(42) });
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0].values).toEqual({ low: 35, high: 70 });
+    fireEvent.pointerDown(stopper('high'), { pointerId: 2, ...at(70) });
+    act(() => dispatched[0].done?.(true));
+    expect(dispatched).toHaveLength(2);
+    expect(dispatched[1].values).toEqual({ low: 42, high: 70 });
+  });
+  it('reverts a successful dial call after the hold expires if the live value never echoes', () => {
+    vi.useFakeTimers();
+    try {
+      const node = dialNode('one', n => { n.props.stoppers[0].value = lit(50); });
+      const context: RenderContext = {
+        mode: 'use', env: createEnvironment({ dataSources: [] }, house(), emptyOverlay), house: house(), overlay: emptyOverlay,
+        field: () => undefined, local: () => undefined, run: vi.fn(),
+        dispatch: (_a, _v, _e, _vals, done) => { done?.(true); },
+        store: createSelectionStore(), previous: new Map(),
+      };
+      render(<RenderCtx.Provider value={context}><DialControlNode node={node as never}/></RenderCtx.Provider>);
+      drag('target', 65);
+      expect(now('target')).toBe(65);
+      act(() => { vi.advanceTimersByTime(4_100); });
+      expect(now('target')).toBe(50);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('keeps a shared dial optimistic value across an intermediate stale echo for the next combined payload', () => {
+    const lowSource = { id: 'low-src', kind: 'ha-entity' as const, entityId: { type: 'literal' as const, value: 'input_number.demo_low' } };
+    const highSource = { id: 'high-src', kind: 'ha-entity' as const, entityId: { type: 'literal' as const, value: 'input_number.demo_high' } };
+    const node = dialNode('range', n => {
+      n.props.stoppers[0].value = { type: 'read', from: { type: 'source', sourceId: 'low-src', path: ['state'] }, as: 'number', missing: 'unavailable' };
+      n.props.stoppers[1].value = { type: 'read', from: { type: 'source', sourceId: 'high-src', path: ['state'] }, as: 'number', missing: 'unavailable' };
+    });
+    const dispatched: Record<string, unknown>[] = [];
+    const makeContext = (low: number, high: number): RenderContext => {
+      const h = houseFrom({
+        states: [
+          { entityId: 'input_number.demo_low', name: 'Demo low', state: String(low) },
+          { entityId: 'input_number.demo_high', name: 'Demo high', state: String(high) },
+        ],
+      });
+      return {
+        mode: 'use', env: createEnvironment({ dataSources: [lowSource, highSource] }, h, emptyOverlay), house: h, overlay: emptyOverlay,
+        field: () => undefined, local: () => undefined, run: vi.fn(),
+        dispatch: (_a, _v, _e, vals, done) => { dispatched.push(vals ?? {}); done?.(true); },
+        store: createSelectionStore(), previous: new Map(),
+      };
+    };
+    const { rerender } = render(<RenderCtx.Provider value={makeContext(30, 70)}><DialControlNode node={node as never}/></RenderCtx.Provider>);
+    drag('low', 42);
+    expect(dispatched).toEqual([{ low: 42, high: 70 }]);
+    rerender(<RenderCtx.Provider value={makeContext(35, 70)}><DialControlNode node={node as never}/></RenderCtx.Provider>);
+    expect(now('low')).toBe(42);
+    drag('high', 78);
+    expect(dispatched).toEqual([{ low: 42, high: 70 }, { low: 42, high: 78 }]);
   });
 });
 
@@ -308,7 +407,7 @@ describe('the inspector', () => {
   });
   it('reads Start From, Range, Stoppers and the rest in the Studio’s words, with no Between Stoppers for one stopper', () => {
     const { container } = inspector(documentWith(dialNode('one')));
-    for (const title of ['Start From', 'Range', 'Stoppers', 'When Released', 'Reading, Bands, Ticks', 'Middle', 'States']) expect(screen.getByRole('region', { name: title })).toBeTruthy();
+    for (const title of ['Start From', 'Range', 'Stoppers', 'Sends', 'Reading, Bands, Ticks', 'Middle', 'States']) expect(screen.getByRole('region', { name: title })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Between Stoppers' })).toBeNull();
     for (const label of ['Lowest', 'Highest', 'Step', 'Size']) expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Add Stopper' })).toBeTruthy();
@@ -402,7 +501,7 @@ describe('the inspector', () => {
   it('When Released switches between one call and one per stopper', async () => {
     const { node } = inspector(documentWith(dialNode('range')));
     expect(screen.getByRole('button', { name: /^Call/ })).toBeTruthy();
-    await choose('Sends', 'One Call per Stopper');
+    await choose('Call Form', 'One Call per Stopper');
     expect(node().action).toBeUndefined();
     expect(node().props.stoppers.every((item: J) => item.action)).toBe(true);
   });

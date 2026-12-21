@@ -22,6 +22,7 @@ import { FormPresentationRow } from '../FormPresentationRow';
 import { isOverviewPowerPair } from '../../shared/composition/overview-tile-edit';
 import type { CompositionNode, RepeatNode, RepeatPaging } from '../../shared/composition/schema';
 import { FormFlowFallbackRow, FormFlowRow } from '../flow-form/FormFlowRow';
+import { FollowControlsRows } from './FollowControlsRows';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
 const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'] };
@@ -73,6 +74,8 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
       domains={domainsFor[String(node?.type)]} restrict={acceptedDomains(document, path, domainsFor)} onPickEntity={row => onChange(bindEntity(document, path, row.entityId))} onPickSource={sourceId => onChange(bindSource(document, path, sourceId))}/>;
   };
   return {
+    'props.swipe.follow': ({ path: at }) => <FollowControlsRows path={at}/>,
+    'props.follow': ({ path: at }) => <FollowControlsRows path={at}/>,
     action, onAction: action, offAction: action, quickLinksAction: action, profileAction: action,
     visibleWhen: ({ path: at, label }) => allowsStateVisibility(document, path)
       ? <VisibilityField label={label} path={path} itemName={itemName}/>

@@ -22,7 +22,10 @@ import { AppLaunchFace } from './remote';
 import { CameraTileFace } from './camera-tile';
 import { evaluateOperand } from '../evaluate';
 import { overviewLine } from '../state-words';
-import { bandShare, grabberInBand, SwipeFrame, type SwipeSpec } from './swipe';
+import { bandShare, SwipeFrame, swipeTrackMetrics, type SwipeSpec } from './swipe';
+import { hasContinuousCall, useContinuousCommit } from '../continuous';
+import { useContinuousFollow, useFollowLane } from '../continuous-follow';
+import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
 import { Badge, isTrue, familyStyle, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
 
 /** The state ids an alarm tile reads as having no value yet or none at all (`EntityState.isUnavailable`). */
@@ -124,7 +127,7 @@ function NativeStateTileNode({ node }: { node: IconStateTile }) {
 }
 
 function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding: StateTileStyleBinding } }) {
-  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, surface = 'page' } = useRender();
+  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, dispatch, surface = 'page' } = useRender();
   const binding = node.binding;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   const badge = useBadge(node.badge, `${node.id}/badge`);
@@ -168,15 +171,47 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const swipe = node.props.swipe;
   const swiped = swipe?.value ? evaluateOperand(swipe.value, env) : undefined;
   const current = swiped?.status === 'value' && typeof swiped.value === 'number' && Number.isFinite(swiped.value) ? swiped.value : undefined;
+  const links = useContinuousFollow();
+  const aggregated = Boolean(swipe?.follow && swipe.follow.display !== 'own');
+  const effectiveLive = aggregated && links ? links.aggregate(node.id, current) : current;
+  const followMode = swipe?.follow?.mode !== undefined && swipe.follow.mode !== 'none';
+  const parentDrive = useRef(false);
+  const continuous = useContinuousCommit({ site: node.id, live: effectiveLive, suppressed: () => followMode, config: { policy: swipe?.commit ?? 'release', ...(swipe?.range ?? { min: 0, max: 100, step: 1 }), detent: swipe?.detent, hasZeroAction: Boolean(swipe?.zeroAction), hasAction: Boolean(swipe?.action), hasDragCall: hasContinuousCall(swipe?.onDragChange) }, slots: swipe,
+    execute: (value, use, _values, done) => {
+      const call = use === 'zero' ? swipe?.zeroAction : swipe?.action;
+      if (call && dispatch) dispatch(call, value, undefined, undefined, done);
+      else { if (call) run(call, value); done?.(true); }
+    } });
   const lastSwipeEnabled = useRef<boolean | undefined>(undefined);
   const swipeEnabled = swipe?.enabledWhen ? isEnabled(swipe.enabledWhen, env, lastSwipeEnabled.current) : true;
   useEffect(() => { lastSwipeEnabled.current = swipeEnabled; }, [swipeEnabled]);
-  const spec: SwipeSpec | undefined = swipe && swipe.action ? {
-    kind: 'state', swipe, current, label: swipe.label ?? 'value', enabled: usable && swipeEnabled && current !== undefined,
-    commit: value => run(value <= swipe.range.min && swipe.zeroAction ? swipe.zeroAction : swipe.action!, value),
+  const followPreview = links?.getPreview(node.id);
+  const shown = followPreview ?? continuous.shown;
+  const handle = { range: swipe?.range ?? { min: 0, max: 100, step: 1 }, displayed: () => shown, isHolding: () => continuous.state.hold !== null && !continuous.state.hold.failed, participates: () => Boolean(usable && swipeEnabled && effectiveLive !== undefined), isDragging: () => continuous.state.phase === 'drag', feed: (input: FollowLaneDispatch['input']) => {
+    if (input.type === 'begin') continuous.begin(input.value);
+    else if (input.type === 'move') continuous.move(input.value);
+    else if (input.type === 'release') continuous.release(input.value);
+    else if (input.type === 'cancel') continuous.cancel();
+    else continuous.step(input.value, undefined, input.from);
+  }, setFollowPreview: () => {} };
+  useFollowLane(node.id, handle, swipe?.follow, Boolean(swipe && binding.projection === undefined));
+  const ownBegin = (value: number) => { if (links && !links.beginDrag(node.id)) return false; parentDrive.current = Boolean(followMode && links?.beginFollow(node.id, value)); continuous.begin(value); return true; };
+  const ownMove = (value: number) => { if (parentDrive.current && links?.moveFollow(node.id, value)) { continuous.move(value); return; } continuous.move(value); };
+  const ownRelease = (value: number) => { const drove = parentDrive.current && links?.releaseFollow(node.id, value); continuous.release(value); parentDrive.current = false; if (!drove) links?.endDrag(node.id); };
+  const ownCancel = () => { const drove = parentDrive.current && links?.cancelFollow(node.id); continuous.cancel(); parentDrive.current = false; if (!drove) links?.endDrag(node.id); };
+  const ownStep = (value: number) => {
+    if (links && !links.canBegin(node.id)) return;
+    if (followMode) { links?.driveStep(node.id, value); return; }
+    continuous.step(value);
+  };
+  const spec: SwipeSpec | undefined = swipe ? {
+    kind: 'state', swipe, current: shown, label: swipe.label ?? 'value', enabled: usable && swipeEnabled && effectiveLive !== undefined,
+    commit: ownRelease, begin: ownBegin, move: ownMove, cancel: ownCancel, step: ownStep,
   } : undefined;
+  const continuousActive = continuous.state.phase !== 'idle' || continuous.state.hold != null || continuous.state.inFlight != null || continuous.state.queued != null;
+  const overriding = followPreview !== undefined || continuousActive || (shown !== undefined && effectiveLive !== undefined && Math.abs(shown - effectiveLive) > (swipe?.range.step ?? 1) / 2) || aggregated;
   const liveLook = (shown?: number, dragging = false) => {
-    const liveFill = Boolean(shown !== undefined && swipe && swipe.band !== false && node.filledWhen && (dragging || shown <= swipe.range.min));
+    const liveFill = Boolean(shown !== undefined && swipe && swipe.band !== false && node.filledWhen && (dragging || overriding || shown <= swipe.range.min));
     const active = liveFill && shown !== undefined && swipe ? shown > swipe.range.min : undefined;
     const zero = spec && shown !== undefined && bandShare(spec, shown) === 0;
     const filled = usable && !error && !warning && !zero && (active === undefined ? Boolean(look?.filled) : active);
@@ -191,10 +226,11 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const count = discs.length + (leading ? 1 : 0);
   const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon, Boolean(node.action))) : 'natural';
   const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
-  const trailingClear = fit === 'below' || (count === 0 && !node.action) ? 10 : 12 + (node.action ? 20 : 0) + count * 44 + Math.max(0, count - 1) * 8 + 10;
   const progress = tileProgress(node.props.progress, env);
+  const track = swipeTrackMetrics({ fit, inlineDiscCount: count, showsChevron: Boolean(node.action) });
+  const showsGrabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false && !error);
   const faceFor = (shown?: number, dragging = false) => {
-    const { active, filled, glyphTint, liveFill } = liveLook(shown, dragging);
+    const { active, filled, glyphTint } = liveLook(shown, dragging);
     const share = !usable || error ? null : spec ? bandShare(spec, shown) : progress;
     const partial = share !== null && share > 0 && share < 1;
     const band = share !== null ? share > 0 : (filled || Boolean(look?.fill)) && usable && !error && !warning;
@@ -212,50 +248,49 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
           : undefined;
     const bandInk = authoredFill ? '#fff' : warmLit ? '#1C1C1E' : undefined;
     const bandLine = authoredFill ? (look?.fillInk === 'soft' ? 'rgba(255, 255, 255, .92)' : '#fff') : warmLit ? 'color-mix(in srgb, #1C1C1E 85%, transparent)' : undefined;
-    const grabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false && !error);
-    const inBand = grabber && band && share !== null && grabberInBand(share, width || 180, trailingClear);
+    const bandGroundInk = authoredFill ? onGroundInk(look!.fill, surface)?.primary : bandInk;
+    const bandSolidInk = authoredFill ? onGroundInk(look!.fill, 'sheet')?.primary : bandInk;
     const showsArc = Boolean(look?.showsArc && discs.length === 0 && !leading);
-    const arcInBand = Boolean(showsArc && band && !error && (share === null || share >= 1 || (share > 0 && 27 < (width || 180) * share)));
+    const arcTrackW = showsGrabber ? Math.max(0, (width || 180) - track.leading - track.trailing) : (width || 180);
+    const arcLogicalX = 27 - (showsGrabber ? track.leading : 0);
+    const arcInBand = Boolean(showsArc && band && !error && (share === null || (share >= 1 && (!showsGrabber || arcLogicalX <= arcTrackW)) || (share > 0 && arcLogicalX >= 0 && arcLogicalX < arcTrackW * share)));
     const faceStyle = { ...groundStyle, ...(authoredFill ? { '--fill': rgb(look!.fill!) } : {}), ...(glyphTint ? { '--glyph': glyphTint } : {}),
       ...(share !== null ? { '--share': share } : {}), ...(bandFill ? { '--band-fill': bandFill } : {}),
       ...(bandInk ? { '--band-ink': bandInk } : {}), ...(bandLine ? { '--band-line': bandLine } : {}), ...(warmLit ? { '--band-glyph': '#D97A00' } : {}),
-      ...(grabber ? { '--grabber-ink': inBand ? 'var(--band-ink, var(--ink))' : 'var(--rest-ink, var(--ink))' } : {}),
       ...(showsArc ? { '--arc-ink': arcInBand ? 'var(--band-ink, var(--neutral-ink, var(--ink)))' : 'var(--rest-ink, var(--neutral-ink, var(--ink)))' } : {}),
     } as CSSProperties;
-    const line = liveFill && shown !== undefined && swipe ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || 'Unavailable';
+    const line = shown !== undefined && swipe && swipe.band !== false && (dragging || overriding) && enabled && !unavailable && !error ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || 'Unavailable';
     const tappable = Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
-    const flat = !node.action && !tappable && !discs.length && !leading && !grabber;
+    const flat = !node.action && !tappable && !discs.length && !leading && !showsGrabber;
     return <Face icon={!node.icon ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
     style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={tappable ? play : undefined}
     badge={badge} enabled={enabled} unavailable={unavailable} split={partial} bandClip={bandClip} bandInk={true} chevron={node.action ? <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/> : undefined}
+    grabber={showsGrabber ? { track, level: share ?? 0, dragging, restInk: groundInk?.primary, restSolidInk: onGroundInk(ground, 'sheet')?.primary, bandInk: bandGroundInk, bandSolidInk, band, showsArc } : undefined}
+    ornaments={(band || (!spec && progress !== null && usable && !error)) ? <span className={`sh-tile-band${spec ? ' sh-swipe-band' : ' sh-tile-progress'}`} data-testid={spec ? 'swipe-band' : 'tile-band'} aria-hidden={spec ? 'true' : undefined}
+      {...(!spec && share !== null ? { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': share, 'aria-label': 'Progress' } : {})}/> : undefined}
     className={`sh-state-tile${look ? ` sh-class-${look.colour.class}${look.indicator === 'arc-spinner' && !showsArc ? '' : ` sh-effect-${look.indicator}`}${warmLit ? ' sh-filled' : ''}${authoredFill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}${ground ? ' sh-custom-ground' : ''}${band ? ' sh-has-band' : ''}${flat ? ' sh-flat' : ''}${error ? ' sh-ground-error' : ''}${warning ? ' sh-ground-warning' : ''}`.trim()}>
     {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
-    {(band || (!spec && progress !== null && usable && !error)) && <span className={`sh-tile-band${spec ? ' sh-swipe-band' : ' sh-tile-progress'}`} data-testid={spec ? 'swipe-band' : 'tile-band'} aria-hidden={spec ? 'true' : undefined}
-      {...(!spec && share !== null ? { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': share, 'aria-label': 'Progress' } : {})}/>}
     {showsArc ? <span className="sh-state-arc" data-testid="state-arc" data-region={arcInBand ? 'band' : 'rest'} aria-hidden="true"/> : null}
-    {grabber && <span className="sh-swipe-grabber" data-region={inBand ? 'band' : 'rest'} aria-hidden="true"/>}
   </Face>;
   };
   const compose = (shown?: number, dragging = false) => {
   const { filled, hasFill, discTint } = liveLook(shown, dragging);
   const share = spec ? bandShare(spec, shown) : progress;
   const partial = usable && !error && share !== null && share > 0 && share < 1;
-  const actionFace = partial && hasFill ? 'lit' : usable && !error && !warning && share !== 0 && look?.fill ? 'filled' : usable && !error && !warning && filled ? 'lit' : 'rest';
+  const actionFace = showsGrabber ? 'rest' : partial && hasFill ? 'lit' : usable && !error && !warning && share !== 0 && look?.fill ? 'filled' : usable && !error && !warning && filled ? 'lit' : 'rest';
   const actionOn = usable && share !== 0 && Boolean(look?.active);
   const face = faceFor(shown, dragging);
   if (!discs.length && !leading && !node.action && !node.props.progress && !spec) return face;
   // The tile has parts: its buttons trail the text, then drop below it when the room is under the floor (`UKGlassTileView.fit(forWidth:)`).
-  const showsChevron = Boolean(node.action);
-  const grabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false);
-  const textClear = grabber ? (fit === 'below' || (count === 0 && !showsChevron) ? 0 : count > 0 ? 6 : 14) : 0;
   return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={actionFace} data-cell-fit={natural ? 'natural' : undefined}
-    style={{ ...groundStyle, '--reserve': `${fit === 'below' ? 14 : reserve}px`, '--grabber-trailing-clear': `${trailingClear}px`, '--grabber-text-clear': `${textClear}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
+    style={{ ...groundStyle, '--reserve': `${fit === 'below' ? 14 : reserve}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
     {face}
     {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} on={actionOn}/>)}</span>}
     {leading && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={action.verb} disabled={!usable} data-disabled={usable ? undefined : ''} onClick={() => mode === 'use' && usable && play()}><Glyph symbol={{ name: action.icon }} size={18}/></button></span>}
   </div>;
   };
-  return spec ? <SwipeFrame spec={spec}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
+  const held = followMode && links?.hasActiveHold(node.id) || continuous.state.hold && !continuous.state.hold.failed;
+  return spec ? <SwipeFrame spec={spec} externalFrame={followPreview !== undefined ? { value: followPreview, source: 'follow' } : held && shown !== undefined ? { value: shown, source: 'hold' } : undefined}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
 }
 type Disc = NonNullable<NodeOf<'state-tile'>['props']['discs']>[number];
 /**

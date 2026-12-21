@@ -15,11 +15,20 @@ Stoppers
 Target
 50
 Add Stopper
-When Released
 Sends
+Call Form
 One Call for the Dial
 Call
 input_number.set_value
+Sends
+When Released
+While Dragging
+When Paused
+Sends once when you let go.
+While Dragging
+None
+When Released
+None
 Reading, Bands, Ticks
 Reading
 None

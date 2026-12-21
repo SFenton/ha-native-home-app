@@ -9,19 +9,25 @@ export type BoundControlKind = 'toggle' | 'stepper' | 'slider' | 'choice' | 'but
  * `invalid_combination`). The compiler and the Studio's editor read the same table, so the editor never offers a field the compiler rejects.
  */
 export const boundControlProps: Readonly<Record<BoundControlKind, readonly string[]>> = {
-  toggle: ['isOn'], stepper: ['value', 'range', 'format'], slider: ['value'], choice: ['options'], button: [],
+  toggle: ['isOn'], stepper: ['value', 'range', 'format'], slider: ['value', 'range', 'format', 'commit', 'follow'], choice: ['options'], button: [],
+};
+export const boundControlRequiredProps: Readonly<Record<BoundControlKind, readonly string[]>> = {
+  toggle: ['isOn'], stepper: ['value', 'range'], slider: ['value'], choice: ['options'], button: [],
 };
 /** The most options a choice offers, authored or read from an entity (`sh.bound-options-read@1`). */
 export const MAX_CHOICE_OPTIONS = 12;
 
 /** The node-level action fields each kind uses; the others are `invalid_combination`. */
 export const boundControlActions: Readonly<Record<BoundControlKind, readonly string[]>> = {
+  toggle: ['onAction', 'offAction'], stepper: ['action'], slider: ['action', 'onDragChange', 'onRelease'], choice: [], button: ['action'],
+};
+export const boundControlRequiredActions: Readonly<Record<BoundControlKind, readonly string[]>> = {
   toggle: ['onAction', 'offAction'], stepper: ['action'], slider: ['action'], choice: [], button: ['action'],
 };
 
 /** Every field that depends on the kind. */
-export const kindDependentProps = ['isOn', 'value', 'range', 'format', 'options'] as const;
-export const kindDependentActions = ['onAction', 'offAction', 'action'] as const;
+export const kindDependentProps = ['isOn', 'value', 'range', 'format', 'options', 'commit', 'follow'] as const;
+export const kindDependentActions = ['onAction', 'offAction', 'action', 'onDragChange', 'onRelease'] as const;
 
 /** Whether a bound control of `kind` may carry `field` (a `props` key, or an action key on the node itself). */
 export function boundControlAllows(kind: BoundControlKind, scope: 'props' | 'node', field: string): boolean {

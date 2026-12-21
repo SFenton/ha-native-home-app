@@ -1,4 +1,5 @@
 import { defaultDetent, type TileSwipe } from '../shared/composition/tile-swipe';
+import { quantize } from '../shared/composition/continuous-follow';
 
 /**
  * The maths of a tile swipe, pure so the drag and its tests share one answer (`build/design/tile-swipe.md`, sections 1 and 2). The mapping is absolute: the
@@ -13,14 +14,8 @@ export const BUBBLE = { height: 32, minWidth: 60, padding: 12, rise: 24 } as con
 export const BUBBLE_LARGE = { height: 44, minWidth: 84, padding: 12, rise: 30 } as const;
 
 const EPS = 1e-9;
-/** Decimal places a step has, so a snapped value carries no float noise (0.5 gives 1). */
-const places = (step: number) => { const text = String(step); const dot = text.indexOf('.'); return dot < 0 ? 0 : text.length - dot - 1; };
 /** `value` pulled onto the range's step grid and into the range. */
-export function snap(value: number, range: SwipeRange): number {
-  const stepped = range.min + Math.round((value - range.min) / range.step + EPS) * range.step;
-  const clamped = Math.min(range.max, Math.max(range.min, stepped));
-  return Number(clamped.toFixed(Math.max(places(range.step), places(range.min))));
-}
+export const snap = quantize;
 /** The share of the range `value` is, 0 to 1: the band's width. */
 export const fraction = (value: number, range: SwipeRange) => Math.min(1, Math.max(0, (value - range.min) / (range.max - range.min)));
 /** The value under a finger `x` points from the tile's leading edge, across `width`: clamped, then snapped. Right to left mirrors it, so the minimum stays on the leading edge. */

@@ -7,19 +7,21 @@ import { dialControlWarnings } from './dial-control-edit';
 import type { CompositionDocument } from './schema';
 import { lowerSheetLevels, PAGE_CHROME_HIDE_CAPABILITY, PAGE_WIDE_OPEN_CAPABILITY, TABS_VISIBILITY_CAPABILITY } from './global-chrome';
 import { lowerFormFlows } from './form-flow';
+import { CONTINUOUS_COMMIT_CAPABILITY } from './continuous-commit';
+import { CONTINUOUS_FOLLOW_CAPABILITY } from './continuous-follow';
 
-export interface CompositionWarning { pointer: string; message: string; code?: 'form_flow_submit_without_idempotency' | 'form_flow_service_unknown' | 'form_flow_mutating_preview' | 'form_flow_title_ignored'; /** The capability the warning is about, when it is one the target build lacks. */ capability?: string }
+export interface CompositionWarning { pointer: string; message: string; code?: 'form_flow_submit_without_idempotency' | 'form_flow_service_unknown' | 'form_flow_mutating_preview' | 'form_flow_title_ignored' | 'follow_unused_mode'; /** The capability the warning is about, when it is one the target build lacks. */ capability?: string }
 
 /** Domains whose actions should ask first. */
 export const confirmedDomains = ['lock', 'alarm_control_panel', 'cover'] as const;
 const secretName = /(token|secret|password|passwd|api[_-]?key|webhook)/i;
 
 /** Warnings for one `call-service` action (an object with `type: 'call-service'`). */
-export function callServiceWarnings(call: unknown, pointer = ''): CompositionWarning[] {
+export function callServiceWarnings(call: unknown, pointer = '', confirmation = true): CompositionWarning[] {
   if (!call || typeof call !== 'object') return [];
   const value = call as { domain?: unknown; service?: unknown; confirmation?: { type?: unknown }; data?: { fields?: Record<string, unknown> } };
   const warnings: CompositionWarning[] = [];
-  if (typeof value.domain === 'string' && (confirmedDomains as readonly string[]).includes(value.domain) && value.confirmation?.type !== 'additional')
+  if (confirmation && typeof value.domain === 'string' && (confirmedDomains as readonly string[]).includes(value.domain) && value.confirmation?.type !== 'additional')
     warnings.push({ pointer, message: `A ${value.domain}.${String(value.service)} call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.` });
   for (const name of Object.keys(value.data?.fields ?? {})) {
     if (secretName.test(name)) warnings.push({ pointer: `${pointer}/data/fields/${name}`, message: `Data field "${name}" looks like a secret. The publication is readable by every signed-in user.` });
@@ -120,11 +122,11 @@ export function formFlowWarnings(document: unknown, options: WarningOptions = {}
 /** Every warning in a document, with the pointer of the offending action. Pass the `target` build to add the "Needs a newer app" lints. */
 export function compositionWarnings(document: unknown, options: WarningOptions = {}): CompositionWarning[] {
   const warnings: CompositionWarning[] = [];
-  const walk = (value: unknown, pointer: string) => {
-    if (Array.isArray(value)) { value.forEach((item, index) => walk(item, `${pointer}/${index}`)); return; }
+  const walk = (value: unknown, pointer: string, noConfirmation = false) => {
+    if (Array.isArray(value)) { value.forEach((item, index) => walk(item, `${pointer}/${index}`, noConfirmation)); return; }
     if (!value || typeof value !== 'object') return;
     const record = value as Record<string, unknown>;
-    if (record.type === 'call-service') warnings.push(...callServiceWarnings(record, pointer));
+    if (record.type === 'call-service') warnings.push(...callServiceWarnings(record, pointer, !noConfirmation));
     // A choose or map case with an empty Otherwise text (a Logic Template's count cases write one).
     warnings.push(...emptyOtherwiseWarnings(record, pointer));
     // A map whose buttons do not all fit a family: a note, never a refusal (the app puts the rest behind More).
@@ -133,12 +135,46 @@ export function compositionWarnings(document: unknown, options: WarningOptions =
     // A dial control (`sh.dial-control@1`): the notes that need no house (a stopper with no value, a rim under 3 to 1, a first stopper above the second).
     if (record.type === 'dial-control' && record.props && typeof record.props === 'object' && 'range' in record.props && 'stoppers' in record.props)
       warnings.push(...dialControlWarnings(record as unknown as Parameters<typeof dialControlWarnings>[0], pointer));
-    for (const [key, child] of Object.entries(record)) walk(child, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`);
+    const props = record.props as Record<string, unknown> | undefined;
+    const swipe = props?.swipe as Record<string, unknown> | undefined;
+    const follow = (swipe?.follow ?? props?.follow) as { mode?: unknown; targets?: unknown } | undefined;
+    if (follow?.mode === 'none' && Array.isArray(follow.targets) && follow.targets.length)
+      warnings.push({ pointer: `${pointer}/props/${swipe?.follow ? 'swipe/' : ''}follow/mode`, code: 'follow_unused_mode', message: 'No Follow keeps linked controls saved without moving them.' });
+    const policy = swipe?.commit ?? props?.commit ?? record.commit;
+    for (const [key, child] of Object.entries(record)) {
+      const event = key === 'onDragChange' || key === 'onRelease';
+      const nonrelease = (record.type === 'state-tile' || record.type === 'dial-control' || record.type === 'bound-control' || record.axis === 'horizontal' || record.axis === 'vertical') && policy !== undefined && policy !== 'release';
+      const primary = key === 'action' || key === 'zeroAction' || (key === 'stoppers' && record.type === 'dial-control');
+      walk(child, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, noConfirmation || event || (Boolean(nonrelease) && primary));
+    }
   };
   walk(document, '/document');
   if (document && typeof document === 'object' && Array.isArray((document as CompositionDocument).pages)) {
     warnings.push(...formFlowWarnings(document, options));
     if (options.target) warnings.push(...chromeCapabilityWarnings(document as CompositionDocument, options.target));
   }
+    if (options.target && !options.target.includes(CONTINUOUS_COMMIT_CAPABILITY)) {
+      const walkCommit = (value: unknown, at: string) => {
+        if (Array.isArray(value)) { value.forEach((child, index) => walkCommit(child, `${at}/${index}`)); return; }
+        if (!value || typeof value !== 'object') return;
+        const item = value as Record<string, unknown>, props = item.props as Record<string, unknown> | undefined, swipe = props?.swipe as Record<string, unknown> | undefined;
+        const policy = swipe?.commit ?? props?.commit;
+        if ((item.type === 'state-tile' || item.type === 'dial-control' || item.type === 'bound-control') && ((policy !== undefined && policy !== 'release') || (swipe?.onDragChange !== undefined || swipe?.onRelease !== undefined || item.onDragChange !== undefined || item.onRelease !== undefined) || (item.type === 'bound-control' && (props?.range !== undefined || props?.format !== undefined) && props?.kind === 'slider')))
+          warnings.push({ pointer: at, capability: CONTINUOUS_COMMIT_CAPABILITY, message: 'Continuous controls need a newer app. Use When Released and remove the drag events and slider range or format.' });
+        for (const [key, child] of Object.entries(item)) walkCommit(child, `${at}/${key}`);
+      };
+      walkCommit(document, '/document');
+    }
+    if (options.target && !options.target.includes(CONTINUOUS_FOLLOW_CAPABILITY)) {
+      const walkFollow = (value: unknown, at: string) => {
+        if (Array.isArray(value)) { value.forEach((child, index) => walkFollow(child, `${at}/${index}`)); return; }
+        if (!value || typeof value !== 'object') return;
+        for (const [key, child] of Object.entries(value)) {
+          if (key === 'follow') warnings.push({ pointer: `${at}/${key}`, capability: CONTINUOUS_FOLLOW_CAPABILITY, message: 'Linked controls need a newer app. Remove the linked controls to publish to this build.' });
+          walkFollow(child, `${at}/${key}`);
+        }
+      };
+      walkFollow(document, '/document');
+    }
   return warnings;
 }

@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import type { CompositionDocument } from '../src/shared/composition/schema';
+import { commitChecks } from '../src/workspace2/commit-checks';
+import { commitPreset, recommendedCommit } from '../src/workspace2/commit-presets';
+import { CommitPolicyRows } from '../src/workspace2/editors/CommitPolicyRows';
+import { RowsProvider } from '../src/workspace2/rows';
+import { runChecks } from '../src/workspace2/checks';
+import { presetSwipe } from '../src/workspace2/layout/swipe-presets';
+import { compositionWarnings } from '../src/shared/composition/lints';
+import home from '../src/preview2/fixtures/home-domains.json';
+import { buildDocumentIndex } from '../src/preview2/model';
+import { replaceAt } from '../src/composition-editor';
+
+afterEach(cleanup);
+describe('Studio continuous commit policy', () => {
+  it('offers domain presets and blocks known doors without blocking offline covers', () => {
+    expect(commitPreset('volume')).toEqual({ mode: 'live', intervalMs: 200 });
+    expect(recommendedCommit('group')).toEqual({ mode: 'live', intervalMs: 1000, minDelta: 10 });
+    expect(recommendedCommit('cover')).toEqual({ mode: 'settle', quietMs: 800 });
+    expect(commitChecks({ policy: { mode: 'live', intervalMs: 300 }, domain: 'cover', service: 'set_cover_position' })[0].tone).toBe('warning');
+    expect(commitChecks({ policy: { mode: 'live', intervalMs: 300 }, domain: 'cover', service: 'set_cover_position', facts: { deviceClass: 'garage' } })[0].tone).toBe('error');
+    expect(commitChecks({ policy: 'release', domain: 'cover', service: 'set_cover_position', facts: { deviceClass: 'door' } })).toEqual([]);
+    const call = { type: 'call-service', domain: 'cover', service: 'set_cover_position' };
+    const warning = (commit: string, slot?: boolean) => compositionWarnings({ type: 'state-tile', props: { swipe: { axis: 'horizontal', commit, ...(slot ? { onRelease: call } : { action: call }) } } }).some(item => item.message.includes('confirmation'));
+    expect(warning('release')).toBe(true);
+    expect(warning('release', true)).toBe(false);
+    expect(warning('live')).toBe(false);
+  });
+  it('authors the volume range and preset and blocks publishing a live door swipe', () => {
+    expect(presetSwipe('volume', 'media_player.demo', 'source')).toMatchObject({ range: { min: 0, max: 1, step: .05 }, commit: { mode: 'live', intervalMs: 200 } });
+    const doc = structuredClone(home.document) as unknown as CompositionDocument;
+    const target = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'state-tile')!.path;
+    const swipe = { ...presetSwipe('cover-position', 'cover.demo', 'source'), commit: { mode: 'live', intervalMs: 300 } };
+    const source = { id: 'source', kind: 'ha-entity', entityId: { type: 'literal', value: 'cover.demo' } };
+    const next = replaceAt({ ...doc, dataSources: [...doc.dataSources, source] } as CompositionDocument, [...target, 'props', 'swipe'], swipe);
+    const house = { states: new Map([['cover.demo', { entityId: 'cover.demo', name: 'Door', state: 'closed', deviceClass: 'door' }]]) };
+    expect(runChecks(next, house).problems.some(problem => problem.sentence.includes('door can open'))).toBe(true);
+    const mixedSwipe = { ...swipe, action: { ...swipe.action!, target: { entity_id: { type: 'literal', value: ['cover.shade', 'cover.garage'] } } } };
+    const mixedDoc = replaceAt({ ...doc, dataSources: [...doc.dataSources, source] } as CompositionDocument, [...target, 'props', 'swipe'], mixedSwipe);
+    const mixedHouse = { states: new Map([
+      ['cover.shade', { entityId: 'cover.shade', name: 'Shade', state: 'open', deviceClass: 'shade' }],
+      ['cover.garage', { entityId: 'cover.garage', name: 'Garage', state: 'closed', deviceClass: 'garage' }],
+    ]) };
+    expect(runChecks(mixedDoc, mixedHouse).problems.some(problem => problem.sentence.includes('door can open'))).toBe(true);
+    const dragDoorSwipe = {
+      ...swipe,
+      action: undefined,
+      onDragChange: {
+        type: 'conditional',
+        cases: [{ when: { type: 'viewer', isAdmin: true }, then: { type: 'call-service', domain: 'cover', service: 'set_cover_position', target: { entity_id: { type: 'literal', value: 'cover.garage' } } } }],
+        otherwise: { type: 'none' },
+      },
+    };
+    const dragDoorDoc = replaceAt({ ...doc, dataSources: [...doc.dataSources, source] } as CompositionDocument, [...target, 'props', 'swipe'], dragDoorSwipe);
+    expect(runChecks(dragDoorDoc, mixedHouse).problems.some(problem => problem.sentence.includes('door can open'))).toBe(true);
+  });
+  it('authors boolean and string local-state values in event slots', () => {
+    const base = structuredClone(home.document) as unknown as CompositionDocument;
+    const doc: CompositionDocument = {
+      ...base,
+      localState: [
+        { id: 'dragging', type: 'boolean', initial: false },
+        { id: 'label', type: 'string', initial: 'idle', maxLength: 32 },
+      ],
+    };
+    const path = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'state-tile')!.path;
+    let latest = doc;
+    function Editor() {
+      const [document, setDocument] = useState(doc);
+      latest = document;
+      return <RowsProvider value={{ document, onChange: setDocument, onError: () => {} }}><CommitPolicyRows site="slider" path={path}/></RowsProvider>;
+    }
+    const view = render(<Editor/>);
+    const section = view.container.querySelector('[data-field-path$="/onRelease"]') as HTMLElement;
+    const scope = within(section);
+    fireEvent.click(section.querySelector('button')!);
+    fireEvent.change(scope.getByLabelText('Action'), { target: { value: 'set-local' } });
+    const boolSelect = scope.getByLabelText('Fixed value') as HTMLSelectElement;
+    fireEvent.change(boolSelect, { target: { value: 'true' } });
+    expect(boolSelect.value).toBe('true');
+    expect(JSON.stringify(latest)).toContain('"stateId":"dragging","value":{"type":"boolean","value":true}');
+    fireEvent.change(scope.getByLabelText('State'), { target: { value: 'label' } });
+    const input = scope.getByLabelText('Fixed value') as HTMLInputElement;
+    expect(input.value).toBe('idle');
+    fireEvent.change(input, { target: { value: 'done' } });
+    fireEvent.blur(input);
+    expect(JSON.stringify(latest)).toContain('"stateId":"label","value":{"type":"string","value":"done"}');
+  });
+  it('uses segmented Sends and Pace, and reveals wait for When Paused', () => {
+    const doc = structuredClone(home.document) as unknown as CompositionDocument;
+    const path = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'state-tile')!.path;
+    function Editor() {
+      const [document, setDocument] = useState(doc);
+      return <RowsProvider value={{ document, onChange: setDocument, onError: () => {} }}><CommitPolicyRows site="slider" path={path}/></RowsProvider>;
+    }
+    const view = render(<Editor/>);
+    expect(view.getByRole('group', { name: 'Sends' })).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'While Dragging' }));
+    expect(view.getByRole('group', { name: 'Pace' })).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'When Paused' }));
+    expect(view.queryByRole('group', { name: 'Pace' })).toBeNull();
+    expect(view.getByLabelText('Wait')).toBeTruthy();
+  });
+});
