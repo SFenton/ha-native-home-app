@@ -6,6 +6,8 @@ import { compileCompositionDocument, legacyManifest } from '../src/shared/compos
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { presetOf, presetsFor, presetSwipe, swipeChecks, swipeSummary, type SwipePreset } from '../src/workspace2/layout/swipe-presets';
+import { sampleServices } from '../src/workspace2/pickers/services';
+import { transitionField } from '../src/shared/composition/commit-fade';
 import type { TileSwipe } from '../src/shared/composition/tile-swipe';
 
 const corpus = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -85,6 +87,10 @@ describe('Swipe to Adjust presets', () => {
     expect(volume.commit).toEqual({ mode: 'live', intervalMs: 200 });
     expect(volume.action).toMatchObject({ domain: 'media_player', service: 'volume_set', data: { fields: { volume_level: { type: 'control' } } } });
     expect(presetSwipe('brightness', 'light.demo', 'source')).toMatchObject({ axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', rest: 'grabber', zeroWord: 'Off' });
+    const brightness = presetSwipe('brightness', 'light.demo', 'source');
+    expect(brightness.action?.data).toEqual({ type: 'object', fields: { brightness_pct: { type: 'control' }, transition: { type: 'literal', value: 0.5 } } });
+    expect(transitionField(brightness.zeroAction)).toEqual({ present: false });
+    expect(sampleServices.find(row => row.domain === 'light' && row.service === 'turn_on')?.fields).toMatchObject({ brightness: { min: 0, max: 255 }, brightness_pct: { min: 0, max: 100 }, transition: { kind: 'number' } });
   });
   it('summarises the row: Off, Brightness, Cover Position', () => {
     expect(swipeSummary(undefined, 'state-tile')).toBe('Off');

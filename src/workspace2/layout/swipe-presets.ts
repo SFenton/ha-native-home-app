@@ -2,7 +2,7 @@ import type { Operand } from '../../shared/composition/expression';
 import { defaultDetent, detentOf, MAX_SWIPE_DETENTS, MAX_SWIPE_STEPS, swipeSteps, type SwipeTile, type TileSwipe } from '../../shared/composition/tile-swipe';
 import { formatSwipe, numberText } from '../../preview2/tile-swipe';
 import { lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-templates';
-import { commitPreset } from '../commit-presets';
+import { commitPreset, LIGHT_FADE_SECONDS } from '../commit-presets';
 
 /**
  * Swipe to Adjust presets (`build/design/tile-swipe.md`, section 6). A preset is inspector sugar: the document holds the expanded fields, so a document that
@@ -37,7 +37,7 @@ const base = (range: TileSwipe['range'], rest: Partial<TileSwipe>): TileSwipe =>
 export function presetSwipe(preset: SwipePreset, entityId: string, sourceId: string, facts: SwipeFacts = {}): TileSwipe {
   switch (preset) {
     case 'brightness': return base(percent, {
-      value: lightSwipeValue(sourceId), action: call('light', 'turn_on', entityId, 'brightness_pct'), label: 'brightness', format: '{value}%', detent: 10,
+      value: lightSwipeValue(sourceId), action: { ...call('light', 'turn_on', entityId, 'brightness_pct'), data: { type: 'object', fields: { brightness_pct: control, transition: lit(LIGHT_FADE_SECONDS) } } }, label: 'brightness', format: '{value}%', detent: 10,
       rest: 'grabber', zeroWord: 'Off', zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: lit(entityId) } }, enabledWhen: lightSwipeEnabled(sourceId),
     });
     case 'cover-position': return base(percent, { value: attribute(sourceId, 'current_position'), action: call('cover', 'set_cover_position', entityId, 'position'), label: 'position', format: '{value}%', detent: 10 });
@@ -75,14 +75,6 @@ export function swipeSummary(swipe: TileSwipe | undefined, tile: SwipeTile): str
   if (!swipe) return 'Off';
   return presetWords[presetOf(swipe)];
 }
-/** The sentence of the call a release sends, for the page's read-only "When You Let Go". */
-export function releaseSentence(swipe: TileSwipe, tile: SwipeTile): string {
-  const action = swipe.action;
-  if (!action) return 'Nothing is sent.';
-  const fields = action.data && 'fields' in action.data ? Object.keys(action.data.fields) : [];
-  return `Calls ${action.domain}.${action.service}${fields.length ? ` with ${fields.join(' and ')} set to the value` : ''}.`;
-}
-
 // MARK: Checks
 
 /** One line the page shows under the row it concerns. `warning` is a fault the author should fix; `note` only says something. */

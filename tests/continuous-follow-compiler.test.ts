@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { expandDocument, expandRef } from '../src/shared/composition/components';
-import { installLightTemplates, lightTemplateRef } from '../src/shared/composition/light-templates';
+import { ensureLightTemplates, installLightTemplates, lightTemplateRef } from '../src/shared/composition/light-templates';
+import { transitionField } from '../src/shared/composition/commit-fade';
 import { roomLightsSections } from '../src/shared/composition/room-lights';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 
@@ -61,5 +62,29 @@ describe('continuous follow compiler', () => {
     const options = { idPrefix: 'group', group: 'light.group', members: [{ entityId: 'light.demo_a', title: 'A' }, { entityId: 'light.demo_b', title: 'B' }] };
     expect((roomLightsSections(options)[0] as any).children[0].values).toBeUndefined();
     expect((roomLightsSections({ ...options, follow: { mode: 'scale', display: 'mean' } })[0] as any).children[0].values.swipeFollow).toEqual(policy(['group-member-1', 'group-member-2']));
+  });
+  it('preserves authored and absent fades, while deriving fades for fresh and explicit commits', () => {
+    const swipe = (doc: CompositionDocument) => {
+      const node = doc.componentLibrary!.find(item => item.id === 'tpl-light-tile')!.node;
+      if (node.type !== 'state-tile' || !node.props.swipe) throw new Error('light swipe missing');
+      return node.props.swipe;
+    };
+    const fresh = ensureLightTemplates(base).document;
+    expect(swipe(fresh).action?.data).toMatchObject({ fields: { transition: { type: 'literal', value: 0.5 } } });
+    expect(transitionField(swipe(fresh).zeroAction)).toEqual({ present: false });
+    const live = { mode: 'live' as const, intervalMs: 500, minDelta: 5 };
+    const explicit = installLightTemplates(fresh, { overwrite: true, commit: live });
+    expect(transitionField(swipe(explicit).action)).toEqual({ present: true, literal: 0.6 });
+    expect(transitionField(swipe(installLightTemplates(explicit, { commit: { mode: 'settle', quietMs: 700 } })).action)).toEqual({ present: true, literal: 0.7 });
+    const expression = { type: 'read', from: { type: 'source', sourceId: 'source', path: ['fade'] }, as: 'number', missing: 'unavailable' };
+    const authored = structuredClone(fresh);
+    const authoredSwipe = swipe(authored);
+    authoredSwipe.action = { ...authoredSwipe.action!, data: { type: 'object', fields: { brightness_pct: { type: 'control' }, transition: { type: 'read', from: { type: 'source', sourceId: 'source', path: ['fade'] }, as: 'number', missing: 'unavailable' } } } };
+    expect(swipe(ensureLightTemplates(authored).document).action?.data).toMatchObject({ fields: { transition: expression } });
+    expect(transitionField(swipe(installLightTemplates(authored, { overwrite: true, transition: 0 })).action)).toEqual({ present: false });
+    const off = installLightTemplates(fresh, { overwrite: true, transition: 0 });
+    expect(transitionField(swipe(off).action)).toEqual({ present: false });
+    expect(transitionField(swipe(ensureLightTemplates(off).document).action)).toEqual({ present: false });
+    expect(transitionField(swipe(installLightTemplates(off, { overwrite: true, transition: 1.2 })).action)).toEqual({ present: true, literal: 1.2 });
   });
 });

@@ -82,4 +82,25 @@ describe('Follow Controls editor', () => {
     expect((screen.getByRole('checkbox', { name: 'child-34' }) as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole('checkbox', { name: 'child-0' }) as HTMLInputElement).disabled).toBe(false);
   });
+  it('shows linked pace and fade suggestions from expanded targets, but not on library definitions', () => {
+    const light = (id: string, transition?: number): CompositionNode => {
+      const node = tile(id);
+      if (node.type !== 'state-tile') throw new Error('expected tile');
+      return { ...node, props: { swipe: { ...node.props.swipe!, commit: { mode: 'live', intervalMs: 500 }, action: { type: 'call-service', domain: 'light', service: 'turn_on', ...(transition === undefined ? {} : { data: { type: 'object', fields: { transition: { type: 'literal', value: transition } } } }) } } } };
+    };
+    const entry = { id: 'tpl', name: 'Tile', node: light('inner', 0.5) } as NonNullable<CompositionDocument['componentLibrary']>[number];
+    const ref = { id: 'child-1', type: 'component-ref', componentId: 'tpl', layout: { span: 1 } } as CompositionNode;
+    const targets = ['child-1', 'child-2', 'child-3', 'child-4', 'child-5', 'child-6', 'child-7'];
+    const doc = { ...document([slider('parent', policy(targets)), ref, ...targets.slice(1).map(id => light(id))]), componentLibrary: [entry] };
+    const view = render(<RowsProvider value={{ document: doc, onChange: vi.fn(), onError: vi.fn() }}><FollowControlsRows path={path}/></RowsProvider>);
+    expect(screen.getByText('Each linked control sends with its own Sends setting; this control does not send its own action.')).toBeTruthy();
+    expect(screen.getAllByRole('note')).toHaveLength(2);
+    expect(screen.getByText(/Dragging sends about 14 calls/)).toBeTruthy();
+    expect(screen.getByText('6 linked lights send live updates without a matching fade, which can cause uneven stepping.')).toBeTruthy();
+    view.unmount();
+    const libraryDoc = { ...doc, componentLibrary: [{ ...entry, node: slider('inner', policy(['target'])) }] };
+    render(<RowsProvider value={{ document: libraryDoc, onChange: vi.fn(), onError: vi.fn() }}><FollowControlsRows path={['componentLibrary', 0, 'node', 'props', 'follow']}/></RowsProvider>);
+    expect(screen.queryByText(/Dragging sends about/)).toBeNull();
+    expect(screen.getByText('Link sibling controls on each page or sheet where this template is placed.')).toBeTruthy();
+  });
 });

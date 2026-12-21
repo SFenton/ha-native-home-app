@@ -24,6 +24,7 @@ import { evaluateOperand } from '../evaluate';
 import { overviewLine } from '../state-words';
 import { bandShare, SwipeFrame, swipeTrackMetrics, type SwipeSpec } from './swipe';
 import { hasContinuousCall, useContinuousCommit } from '../continuous';
+import { holdMsFor, isHolding } from '../../shared/composition/continuous-commit';
 import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
 import { Badge, isTrue, familyStyle, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
@@ -176,7 +177,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const effectiveLive = aggregated && links ? links.aggregate(node.id, current) : current;
   const followMode = swipe?.follow?.mode !== undefined && swipe.follow.mode !== 'none';
   const parentDrive = useRef(false);
-  const continuous = useContinuousCommit({ site: node.id, live: effectiveLive, suppressed: () => followMode, config: { policy: swipe?.commit ?? 'release', ...(swipe?.range ?? { min: 0, max: 100, step: 1 }), detent: swipe?.detent, hasZeroAction: Boolean(swipe?.zeroAction), hasAction: Boolean(swipe?.action), hasDragCall: hasContinuousCall(swipe?.onDragChange) }, slots: swipe,
+  const continuous = useContinuousCommit({ site: node.id, live: effectiveLive, suppressed: () => followMode, config: { policy: swipe?.commit ?? 'release', ...(swipe?.range ?? { min: 0, max: 100, step: 1 }), detent: swipe?.detent, holdMs: holdMsFor(swipe?.action), hasZeroAction: Boolean(swipe?.zeroAction), hasAction: Boolean(swipe?.action), hasDragCall: hasContinuousCall(swipe?.onDragChange) }, slots: swipe,
     execute: (value, use, _values, done) => {
       const call = use === 'zero' ? swipe?.zeroAction : swipe?.action;
       if (call && dispatch) dispatch(call, value, undefined, undefined, done);
@@ -187,7 +188,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   useEffect(() => { lastSwipeEnabled.current = swipeEnabled; }, [swipeEnabled]);
   const followPreview = links?.getPreview(node.id);
   const shown = followPreview ?? continuous.shown;
-  const handle = { range: swipe?.range ?? { min: 0, max: 100, step: 1 }, displayed: () => shown, isHolding: () => continuous.state.hold !== null && !continuous.state.hold.failed, participates: () => Boolean(usable && swipeEnabled && effectiveLive !== undefined), isDragging: () => continuous.state.phase === 'drag', feed: (input: FollowLaneDispatch['input']) => {
+  const handle = { range: swipe?.range ?? { min: 0, max: 100, step: 1 }, displayed: () => links?.getPreview(node.id) ?? continuous.displayedNow(), isHolding: () => continuous.isHoldingNow(), participates: () => Boolean(usable && swipeEnabled && effectiveLive !== undefined), isDragging: () => continuous.isDraggingNow(), feed: (input: FollowLaneDispatch['input']) => {
     if (input.type === 'begin') continuous.begin(input.value);
     else if (input.type === 'move') continuous.move(input.value);
     else if (input.type === 'release') continuous.release(input.value);
@@ -208,7 +209,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     kind: 'state', swipe, current: shown, label: swipe.label ?? 'value', enabled: usable && swipeEnabled && effectiveLive !== undefined,
     commit: ownRelease, begin: ownBegin, move: ownMove, cancel: ownCancel, step: ownStep,
   } : undefined;
-  const continuousActive = continuous.state.phase !== 'idle' || continuous.state.hold != null || continuous.state.inFlight != null || continuous.state.queued != null;
+  const continuousActive = continuous.state.phase !== 'idle' || isHolding(continuous.state, Date.now());
   const overriding = followPreview !== undefined || continuousActive || (shown !== undefined && effectiveLive !== undefined && Math.abs(shown - effectiveLive) > (swipe?.range.step ?? 1) / 2) || aggregated;
   const liveLook = (shown?: number, dragging = false) => {
     const liveFill = Boolean(shown !== undefined && swipe && swipe.band !== false && node.filledWhen && (dragging || overriding || shown <= swipe.range.min));
@@ -289,7 +290,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     {leading && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={action.verb} disabled={!usable} data-disabled={usable ? undefined : ''} onClick={() => mode === 'use' && usable && play()}><Glyph symbol={{ name: action.icon }} size={18}/></button></span>}
   </div>;
   };
-  const held = followMode && links?.hasActiveHold(node.id) || continuous.state.hold && !continuous.state.hold.failed;
+  const held = followMode && links?.hasActiveHold(node.id) || isHolding(continuous.state, Date.now());
   return spec ? <SwipeFrame spec={spec} externalFrame={followPreview !== undefined ? { value: followPreview, source: 'follow' } : held && shown !== undefined ? { value: shown, source: 'hold' } : undefined}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
 }
 type Disc = NonNullable<NodeOf<'state-tile'>['props']['discs']>[number];

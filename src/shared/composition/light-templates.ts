@@ -3,6 +3,7 @@ import type { Operand, Predicate } from './expression';
 import type { StateStyleDefinition } from './state-styles';
 import type { CommitPolicy } from './continuous-commit';
 import type { FollowPolicy } from './continuous-follow';
+import { LIGHT_FADE_SECONDS, recommendedLightFade, transitionField } from './commit-fade';
 
 const literal = <T extends string | number | boolean>(value: T): { type: 'literal'; value: T } => ({ type: 'literal', value });
 const state = (value: string, sourceId = 'src-entity'): Predicate => ({ type: 'state', sourceId, path: ['state'], in: [value] });
@@ -41,7 +42,7 @@ export const lightPowerStyles = [style('light-power', 'light'), style('switch-po
 const symbol = (name: string) => ({ type: 'sf-symbol' as const, name, rendering: 'canonical' as const, unavailable: 'fallback' as const });
 const service = (name: string, data = false) => ({
   type: 'call-service' as const, domain: 'light', service: name, target: { entity_id: { type: 'literal' as const, value: 'light.example' } },
-  ...(data ? { data: { type: 'object' as const, fields: { brightness_pct: { type: 'control' as const } } } } : {}),
+  ...(data ? { data: { type: 'object' as const, fields: { brightness_pct: { type: 'control' as const }, transition: literal(LIGHT_FADE_SECONDS) } } } : {}),
 });
 const param = (name: string, kind: 'entity-id' | 'text' | 'symbol' | 'value') => ({ name, kind });
 const binding = (param: string, field: string, nodeId = 'tile', sourceId?: string) => ({ param, field, ...(sourceId ? { sourceId } : { nodeId }) });
@@ -75,17 +76,37 @@ export const powerTileTemplate: ComponentEntry = {
 export const lightTemplates = [lightTileTemplate, powerTileTemplate];
 export function installLightTemplates(
   document: CompositionDocument,
-  options: { overwrite?: boolean; commit?: CommitPolicy } = {},
+  options: { overwrite?: boolean; commit?: CommitPolicy; transition?: number } = {},
 ): CompositionDocument {
   const styles = document.stateStyles?.styles ?? [];
   const entries = document.componentLibrary ?? [];
   const previous = entries.find(item => item.id === 'tpl-light-tile');
   const oldCommit = previous?.node.type === 'state-tile' ? previous.node.props.swipe?.commit : undefined;
   const commit = options.commit ?? oldCommit ?? 'release';
+  const oldAction = previous?.node.type === 'state-tile' ? previous.node.props.swipe?.action : undefined;
+  const oldTransition = oldAction?.data && 'fields' in oldAction.data ? oldAction.data.fields.transition : undefined;
+  const transition = options.transition !== undefined ? options.transition > 0 ? literal(options.transition) : undefined
+    : options.commit !== undefined ? literal(recommendedLightFade(options.commit))
+      : previous ? (transitionField(oldAction).present ? oldTransition : undefined) : literal(LIGHT_FADE_SECONDS);
   const templates = lightTemplates.map(entry => {
     if (entry.id !== 'tpl-light-tile' || entry.node.type !== 'state-tile' || !entry.node.props.swipe) return entry;
-    return { ...entry, node: { ...entry.node, props: { ...entry.node.props, swipe: { ...entry.node.props.swipe, commit } } } };
+    const swipe = entry.node.props.swipe, action = swipe.action;
+    const data = action?.data && 'fields' in action.data ? action.data : undefined;
+    const fields = { ...data?.fields };
+    if (transition !== undefined) fields.transition = transition; else delete fields.transition;
+    const nextAction = action && { ...action, ...(data ? { data: { ...data, fields } } : {}) };
+    return { ...entry, node: { ...entry.node, props: { ...entry.node.props, swipe: { ...swipe, commit, ...(nextAction ? { action: nextAction } : {}) } } } };
   });
+  let authored: ComponentEntry | undefined;
+  if (!options.overwrite && previous?.node.type === 'state-tile' && previous.node.props.swipe && (options.commit !== undefined || options.transition !== undefined)) {
+    const node = previous.node, swipe = node.props.swipe!, action = swipe.action;
+    const data = action?.data && 'fields' in action.data ? action.data : undefined;
+    const fields = { ...data?.fields };
+    if (transition !== undefined) fields.transition = transition; else delete fields.transition;
+    const nextAction = action && { ...action, ...(Object.keys(fields).length ? { data: { type: 'object' as const, fields } } : { data: undefined }) };
+    if (nextAction && !Object.keys(fields).length) delete nextAction.data;
+    authored = { ...previous, node: { ...node, props: { ...node.props, swipe: { ...swipe, commit, ...(nextAction ? { action: nextAction } : {}) } } } };
+  }
   if (options.overwrite) {
     const styleIds = new Set(lightPowerStyles.map(item => item.id));
     const templateIds = new Set(lightTemplates.map(item => item.id));
@@ -100,7 +121,7 @@ export function installLightTemplates(
   return {
     ...document,
     stateStyles: { type: 'state-styles@1', styles: [...styles, ...lightPowerStyles.filter(item => !styleIds.has(item.id))] },
-    componentLibrary: [...entries, ...templates.filter(item => !templateIds.has(item.id))],
+    componentLibrary: [...entries.map(item => item.id === authored?.id ? authored : item), ...templates.filter(item => !templateIds.has(item.id))],
   };
 }
 export interface InstalledLightIds {

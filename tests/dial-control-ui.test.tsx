@@ -360,6 +360,32 @@ describe('the simulator’s dial', () => {
     drag('high', 78);
     expect(dispatched).toEqual([{ low: 42, high: 70 }, { low: 42, high: 78 }]);
   });
+  it('preserves a stepped low stopper during a burst switch and carries it in the high payload', () => {
+    vi.useFakeTimers();
+    try {
+      const node = dialNode('range', n => {
+        n.props.stoppers[0].value = lit(30);
+        n.props.stoppers[1].value = lit(70);
+      });
+      const dispatched: Record<string, unknown>[] = [];
+      const context: RenderContext = {
+        mode: 'use', env: createEnvironment({ dataSources: [] }, house(), emptyOverlay), house: house(), overlay: emptyOverlay,
+        field: () => undefined, local: () => undefined, run: vi.fn(),
+        dispatch: (_a, _v, _e, values, done) => { dispatched.push(values ?? {}); done?.(true); },
+        store: createSelectionStore(), previous: new Map(),
+      };
+      render(<RenderCtx.Provider value={context}><DialControlNode node={node as never}/></RenderCtx.Provider>);
+      fireEvent.keyDown(stopper('low'), { key: 'ArrowUp' });
+      expect(now('low')).toBe(31);
+      fireEvent.pointerDown(stopper('high'), { pointerId: 2, ...at(70) });
+      expect(now('low')).toBe(31);
+      expect(dispatched).toEqual([{ low: 31, high: 70 }]);
+      fireEvent.pointerMove(stopper('high'), { pointerId: 2, ...at(75) });
+      fireEvent.pointerUp(stopper('high'), { pointerId: 2, ...at(75) });
+      expect(now('low')).toBe(31);
+      expect(dispatched.at(-1)).toEqual({ low: 31, high: 75 });
+    } finally { vi.useRealTimers(); }
+  });
 });
 
 // MARK: The inspector

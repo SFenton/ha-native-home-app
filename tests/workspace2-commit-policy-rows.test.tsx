@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import type { CompositionDocument } from '../src/shared/composition/schema';
+import type { CommitPolicy } from '../src/shared/composition/continuous-commit';
+import type { TileSwipe } from '../src/shared/composition/tile-swipe';
 import { commitChecks } from '../src/workspace2/commit-checks';
 import { commitPreset, recommendedCommit } from '../src/workspace2/commit-presets';
 import { CommitPolicyRows } from '../src/workspace2/editors/CommitPolicyRows';
@@ -12,7 +14,7 @@ import { presetSwipe } from '../src/workspace2/layout/swipe-presets';
 import { compositionWarnings } from '../src/shared/composition/lints';
 import home from '../src/preview2/fixtures/home-domains.json';
 import { buildDocumentIndex } from '../src/preview2/model';
-import { replaceAt } from '../src/composition-editor';
+import { replaceAt, valueAt } from '../src/composition-editor';
 
 afterEach(cleanup);
 describe('Studio continuous commit policy', () => {
@@ -103,5 +105,76 @@ describe('Studio continuous commit policy', () => {
     fireEvent.click(view.getByRole('button', { name: 'When Paused' }));
     expect(view.queryByRole('group', { name: 'Pace' })).toBeNull();
     expect(view.getByLabelText('Wait')).toBeTruthy();
+  });
+  it('keeps Matched fade coupled for Sends, Pace, Interval and Wait in single changes', () => {
+    const doc = structuredClone(home.document) as unknown as CompositionDocument;
+    const path = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'state-tile')!.path;
+    const swipePath = [...path, 'props', 'swipe'];
+    const call = { type: 'call-service' as const, domain: 'light', service: 'turn_on', target: { entity_id: { type: 'literal' as const, value: 'light.demo' } }, data: { type: 'object' as const, fields: { brightness_pct: { type: 'control' as const }, transition: { type: 'literal' as const, value: 0.5 } } } };
+    const initial = replaceAt(doc, swipePath, { ...presetSwipe('brightness', 'light.demo', 'source'), action: call });
+    const change = vi.fn();
+    function Editor() {
+      const [document, setDocument] = useState(initial);
+      return <RowsProvider value={{ document, onChange: next => { change(next); setDocument(next); }, onError: () => {} }}><CommitPolicyRows site="swipe" path={swipePath}/></RowsProvider>;
+    }
+    const view = render(<Editor/>);
+    const swipe = () => valueAt(change.mock.lastCall![0], swipePath) as TileSwipe;
+    expect(view.getByRole('button', { name: 'Matched (0.5s)' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(view.getByRole('button', { name: 'While Dragging' }));
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(swipe().commit).toEqual({ mode: 'live', intervalMs: 500, minDelta: 5 });
+    expect(swipe().action?.data).toMatchObject({ fields: { brightness_pct: { type: 'control' }, transition: { type: 'literal', value: 0.6 } } });
+    expect(view.getByTestId('commit-summary').textContent).toContain('Each change fades over 0.6s.');
+    fireEvent.click(view.getByRole('button', { name: 'Gentle' }));
+    expect(change).toHaveBeenCalledTimes(2);
+    expect(swipe().action?.data).toMatchObject({ fields: { transition: { type: 'literal', value: 1.1 } } });
+    fireEvent.click(within(view.getByRole('group', { name: 'Pace' })).getByRole('button', { name: 'Custom…' }));
+    fireEvent.change(view.getByLabelText('Interval'), { target: { value: '600' } });
+    expect(change).toHaveBeenCalledTimes(3);
+    expect(swipe().action?.data).toMatchObject({ fields: { transition: { type: 'literal', value: 0.7 } } });
+    fireEvent.click(view.getByRole('button', { name: 'When Paused' }));
+    expect(change).toHaveBeenCalledTimes(4);
+    expect(swipe().action?.data).toMatchObject({ fields: { transition: { type: 'literal', value: 0.8 } } });
+    fireEvent.change(view.getByLabelText('Wait'), { target: { value: '650' } });
+    expect(change).toHaveBeenCalledTimes(5);
+    expect(swipe().action?.data).toMatchObject({ fields: { transition: { type: 'literal', value: 0.7 } } });
+    expect(view.queryByRole('note')).toBeNull();
+  });
+  it('preserves siblings and expressions and hides parent settings while following', () => {
+    const doc = structuredClone(home.document) as unknown as CompositionDocument;
+    const path = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'state-tile')!.path;
+    const swipePath = [...path, 'props', 'swipe'];
+    const call = { type: 'call-service' as const, domain: 'light', service: 'turn_on', data: { type: 'object' as const, fields: { brightness_pct: { type: 'control' as const }, transition: { type: 'literal' as const, value: 0.8 } } } };
+    const initial = replaceAt(doc, swipePath, { ...presetSwipe('brightness', 'light.demo', 'source'), action: call, commit: { mode: 'live', intervalMs: 500 } as CommitPolicy });
+    const change = vi.fn();
+    function Editor() {
+      const [document, setDocument] = useState(initial);
+      return <RowsProvider value={{ document, onChange: next => { change(next); setDocument(next); }, onError: () => {} }}><CommitPolicyRows site="swipe" path={swipePath}/></RowsProvider>;
+    }
+    const view = render(<Editor/>);
+    const swipe = () => valueAt(change.mock.lastCall![0], swipePath) as TileSwipe;
+    expect(within(view.getByRole('group', { name: 'Fade' })).getByRole('button', { name: 'Custom…' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(view.getByRole('button', { name: 'Off' }));
+    expect(swipe().action?.data).toEqual({ type: 'object', fields: { brightness_pct: { type: 'control' } } });
+    fireEvent.click(view.getByRole('button', { name: 'Matched (0.6s)' }));
+    expect(swipe().action?.data).toMatchObject({ fields: { brightness_pct: { type: 'control' }, transition: { type: 'literal', value: 0.6 } } });
+    view.unmount();
+    const dynamic = replaceAt(initial, [...swipePath, 'action', 'data', 'fields', 'transition'], { type: 'control' });
+    const dynamicChange = vi.fn();
+    const dynamicView = render(<RowsProvider value={{ document: dynamic, onChange: dynamicChange, onError: () => {} }}><CommitPolicyRows site="swipe" path={swipePath}/></RowsProvider>);
+    expect(dynamicView.getByText('Fade is set by an expression.')).toBeTruthy();
+    expect(dynamicView.queryByRole('group', { name: 'Fade' })).toBeNull();
+    fireEvent.click(dynamicView.getByRole('button', { name: 'Gentle' }));
+    expect(valueAt(dynamicChange.mock.lastCall![0], [...swipePath, 'action', 'data', 'fields', 'transition'])).toEqual({ type: 'control' });
+    dynamicView.unmount();
+    const linked = replaceAt(initial, [...swipePath, 'follow'], { targets: ['child'], mode: 'scale', display: 'mean' });
+    const linkedView = render(<RowsProvider value={{ document: linked, onChange: () => {}, onError: () => {} }}><CommitPolicyRows site="swipe" path={swipePath}/></RowsProvider>);
+    expect(linkedView.queryByRole('group', { name: 'Sends' })).toBeNull();
+    expect(linkedView.queryByText('1 action is ignored while linked.')).toBeNull();
+    linkedView.unmount();
+    const ignored = replaceAt(linked, [...swipePath, 'onDragChange'], { type: 'call-service', domain: 'switch', service: 'turn_on' });
+    const ignoredView = render(<RowsProvider value={{ document: ignored, onChange: () => {}, onError: () => {} }}><CommitPolicyRows site="swipe" path={swipePath}/></RowsProvider>);
+    expect(ignoredView.getByText('1 action is ignored while linked.')).toBeTruthy();
+    expect(ignoredView.queryByRole('button', { name: 'While Dragging' })).toBeNull();
   });
 });

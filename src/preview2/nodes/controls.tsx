@@ -15,6 +15,7 @@ import { Glyph, GlyphByName, rgb, useEnabled, useFill, useOperand, type NodeOf }
 import { DeviceChoice, HumidifierTimer } from './panels/rooms';
 import { ClimateMenusRow, ClimateToggleRow } from './climate';
 import { hasContinuousCall, useContinuousCommit } from '../continuous';
+import { holdMsFor } from '../../shared/composition/continuous-commit';
 import { useRef } from 'react';
 import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
@@ -90,13 +91,13 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const effective = props.follow && props.follow.display !== 'own' && links ? links.aggregate(node.id, number) : number;
   const following = Boolean(props.follow && props.follow.mode !== 'none');
   const driving = useRef(false);
-  const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
+  const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, holdMs: holdMsFor(node.action), hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
     execute: (value, _use, _values, done) => { if (node.action && dispatch) dispatch(node.action, value, scope, undefined, done); else { if (node.action) send(node.action, value); done?.(true); } } });
   const drag = useRef<number | undefined>(undefined);
   const unavailable = props.value && effective === undefined ? evaluateOperand(props.value, env).status !== 'value' || !props.follow || props.follow.display === 'own' : false;
   const followPreview = links?.getPreview(node.id);
   const shown = followPreview ?? slider.shown;
-  const handle = { range, displayed: () => shown, isHolding: () => slider.state.hold !== null && !slider.state.hold.failed, participates: () => enabled && !unavailable && effective !== undefined, isDragging: () => drag.current !== undefined || slider.state.phase === 'drag',
+  const handle = { range, displayed: () => links?.getPreview(node.id) ?? slider.displayedNow(), isHolding: () => slider.isHoldingNow(), participates: () => enabled && !unavailable && effective !== undefined, isDragging: () => drag.current !== undefined || slider.isDraggingNow(),
     feed: (input: FollowLaneDispatch['input']) => {
       if (input.type === 'begin') slider.begin(input.value);
       else if (input.type === 'move') slider.move(input.value);

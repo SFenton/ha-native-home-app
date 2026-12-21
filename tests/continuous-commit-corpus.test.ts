@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { displayedValue, initialState, step, type Config, type Effect, type Input, type State } from '../src/shared/composition/continuous-commit';
+import { displayedValue, initialState, isHolding, step, type Config, type Effect, type Input, type State } from '../src/shared/composition/continuous-commit';
 import { commitPolicySchema } from '../src/shared/composition/continuous-commit';
 
 const corpus = JSON.parse(readFileSync(new URL('../contract/corpus/continuous-commit-vectors.json', import.meta.url), 'utf8')) as {
-  vectors: { id: string; config: Partial<Config>; inputs: Input[]; calls?: Partial<Extract<Effect, { type: 'startCall' }>>[]; releases?: number[]; releaseTags?: string[]; locals?: number[]; hold?: null; holdValue?: number; holdFailed?: boolean; queued?: null; lastSent?: null; wake?: number | null; display?: number }[];
+  vectors: { id: string; config: Partial<Config>; inputs: Input[]; calls?: Partial<Extract<Effect, { type: 'startCall' }>>[]; releases?: number[]; releaseTags?: string[]; locals?: number[]; hold?: null; holdValue?: number; holdFailed?: boolean; holding?: boolean; queued?: null; lastSent?: null; wake?: number | null; display?: number }[];
 };
 const base: Config = { policy: 'release', min: 0, max: 100, step: 1, hasZeroAction: false, hasAction: true, hasDragCall: false };
 describe('continuous commit shared parity', () => {
@@ -42,6 +42,7 @@ describe('continuous commit shared parity', () => {
     if (vector.hold === null) expect(state.hold).toBeNull();
     if (vector.holdValue !== undefined) expect(state.hold?.value).toBe(vector.holdValue);
     if (vector.holdFailed !== undefined) expect(state.hold?.failed).toBe(vector.holdFailed);
+    if (vector.holding !== undefined) expect(isHolding(state, vector.inputs.at(-1)?.now ?? 0)).toBe(vector.holding);
     if (vector.queued === null) expect(state.queued).toBeNull();
     if (vector.lastSent === null) expect(state.lastSent).toBeNull();
     if (vector.wake !== undefined) expect(wakes).toContain(vector.wake);

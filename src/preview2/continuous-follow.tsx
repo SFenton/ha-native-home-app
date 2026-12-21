@@ -106,11 +106,17 @@ export class ContinuousFollowRegistry {
     for (const dispatch of dispatches) {
       const lane = this.lanes.get(dispatch.target);
       if (!lane) continue;
-      const preview = dispatch.preview;
-      if (preview === null) { if (this.previews.delete(dispatch.target)) this.changed(dispatch.target); }
-      else if (this.previews.get(dispatch.target) !== preview) { this.previews.set(dispatch.target, preview); this.changed(dispatch.target); }
-      lane.handle.setFollowPreview(preview);
       lane.handle.feed(dispatch.input, now);
+      const preview = dispatch.preview;
+      let changed = false;
+      if (preview === null) changed = this.previews.delete(dispatch.target);
+      else if (this.previews.get(dispatch.target) !== preview) { this.previews.set(dispatch.target, preview); changed = true; }
+      lane.handle.setFollowPreview(preview);
+      const shown = lane.handle.displayed(), holding = lane.handle.isHolding(), participates = lane.handle.participates();
+      if (lane.shown !== shown || lane.holding !== holding || lane.participates !== participates) {
+        lane.shown = shown; lane.holding = holding; lane.participates = participates; changed = true;
+      }
+      if (changed) this.changed(dispatch.target);
     }
   }
   detach(id: string, now = Date.now()) {

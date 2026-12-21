@@ -21,7 +21,7 @@ const sample: Record<string, string[]> = {
 };
 export const sampleServices: ServiceRow[] = Object.entries(sample).flatMap(([domain, list]) => list.map(service => ({
   domain, service, name: words(service), target: domain !== 'script' && domain !== 'notify',
-  fields: (domain === 'light' && service === 'turn_on' ? { brightness } : domain === 'climate' && service === 'set_temperature' ? { temperature: { name: 'Temperature', kind: 'number' as const, required: true } }
+  fields: (domain === 'light' && service === 'turn_on' ? { brightness, brightness_pct: { name: 'Brightness Percent', kind: 'number' as const, min: 0, max: 100, unit: '%' }, transition: { name: 'Transition', kind: 'number' as const, min: 0, step: 0.1, unit: 's' } } : domain === 'climate' && service === 'set_temperature' ? { temperature: { name: 'Temperature', kind: 'number' as const, required: true } }
     : domain === 'cover' && service === 'set_cover_position' ? { position: { name: 'Position', kind: 'number' as const, min: 0, max: 100, unit: '%' } } : {}) as Record<string, ServiceField>,
 })));
 

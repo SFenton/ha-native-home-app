@@ -1,5 +1,8 @@
 import { overlaysWithStackedControls, tabsWithCutTitles } from './layout/tabBarRules';
-import type { CompositionDocument } from '../shared/composition/schema';
+import type { CompositionDocument, CompositionNode } from '../shared/composition/schema';
+import type { CommitPolicy } from '../shared/composition/continuous-commit';
+import type { FollowPolicy } from '../shared/composition/continuous-follow';
+import { childLists, expandRef } from '../shared/composition/components';
 import { compilerIssuesOf, valueAt } from '../composition-editor';
 import type { CompositionIssue } from '../shared/composition/json';
 import { compositionWarnings } from '../shared/composition/lints';
@@ -12,7 +15,7 @@ import { tabGroups } from './capacity';
 import { labelFor } from './labels';
 import { pendingUseWords } from './pendingUse';
 import { customWithoutQuickLinks, quickLinksFirstPageOnly, tabsHiddenOnFirstPage, type ChromeCheck } from './navigation/chromeRules';
-import { collectActionCalls, commitChecksForCalls } from './commit-checks';
+import { collectActionCalls, commitChecksForCalls, followChecks, followLanes } from './commit-checks';
 import type { House } from '../preview2/projections';
 
 /** One row of the Checks popover: a sentence, where it is, and what choosing it selects. */
@@ -85,9 +88,10 @@ export function runChecks(document: CompositionDocument, house?: House): Checks 
   const visit = (value: unknown, at: (string | number)[]) => {
     if (Array.isArray(value)) { value.forEach((child, index) => visit(child, [...at, index])); return; }
     if (!value || typeof value !== 'object') return;
-    const node = value as { type?: string; props?: { kind?: string; swipe?: { commit?: import('../shared/composition/continuous-commit').CommitPolicy; action?: unknown; onDragChange?: unknown; range?: { min: number; max: number; step: number } }; stoppers?: { action?: unknown }[]; commit?: import('../shared/composition/continuous-commit').CommitPolicy; range?: { min: number; max: number; step: number } }; action?: unknown; onDragChange?: unknown };
+    const node = value as { type?: string; props?: { kind?: string; follow?: FollowPolicy; swipe?: { commit?: CommitPolicy; follow?: FollowPolicy; action?: unknown; onDragChange?: unknown; range?: { min: number; max: number; step: number } }; stoppers?: { action?: unknown }[]; commit?: CommitPolicy; range?: { min: number; max: number; step: number } }; action?: unknown; onDragChange?: unknown };
     const swipe = node.type === 'state-tile' ? node.props?.swipe : undefined;
-    if (swipe || node.type === 'dial-control' || (node.type === 'bound-control' && node.props?.kind === 'slider')) {
+    const follow = swipe?.follow ?? (node.type === 'bound-control' ? node.props?.follow : undefined);
+    if ((swipe || node.type === 'dial-control' || (node.type === 'bound-control' && node.props?.kind === 'slider')) && (!follow?.mode || follow.mode === 'none')) {
       const policy = swipe?.commit ?? node.props?.commit, range = swipe?.range ?? node.props?.range;
       const calls = [
         ...collectActionCalls(swipe?.action ?? node.action),
@@ -103,6 +107,38 @@ export function runChecks(document: CompositionDocument, house?: House): Checks 
     for (const [key, child] of Object.entries(value)) visit(child, [...at, key]);
   };
   visit(document, []);
+  const followOf = (node: CompositionNode): FollowPolicy | undefined => node.type === 'state-tile' ? node.props.swipe?.follow : node.type === 'bound-control' && 'follow' in node.props ? node.props.follow : undefined;
+  for (const kind of ['pages', 'modals', 'levels'] as const) {
+    for (const [index, surface] of (document[kind] ?? []).entries()) {
+      const entries: { node: CompositionNode; path: (string | number)[]; key: string }[] = [];
+      const walk = (node: CompositionNode, path: (string | number)[], key = path.join('-'), insideRef = false) => {
+        if (node.type === 'component-ref') {
+          const at = document.componentLibrary?.findIndex(item => item.id === node.componentId) ?? -1;
+          const component = at < 0 ? undefined : document.componentLibrary?.[at];
+          if (component) {
+            const expanded = expandRef(node, component);
+            entries.push({ node: expanded, path, key });
+            for (const list of childLists(expanded)) list.nodes.forEach((child, childIndex) => walk(child, path, `${key}-${list.path.join('-')}-${childIndex}`, true));
+          }
+          return;
+        }
+        entries.push({ node, path, key });
+        for (const list of childLists(node)) list.nodes.forEach((child, childIndex) => {
+          const nextKey = `${key}-${list.path.join('-')}-${childIndex}`;
+          walk(child, insideRef ? path : [...path, ...list.path, childIndex], nextKey, insideRef);
+        });
+      };
+      surface.components.forEach((node, at) => walk(node, [kind, index, 'components', at]));
+      for (const entry of entries) {
+        const follow = followOf(entry.node);
+        if (!follow || follow.mode === 'none') continue;
+        for (const check of followChecks({ follow, lanes: followLanes(follow, entries), house })) {
+          const place = placeOf(document, entry.path);
+          suggestions.push({ id: `follow-${entry.key}-${check.id}`, sentence: `${place.place}: ${check.text}`, place: place.place, select: place.select, go: place.go });
+        }
+      }
+    }
+  }
   const outline = buildOutline(document);
   for (const surface of outline.noWayIn) {
     const title = (surface.kind === 'page' ? document.pages : document.modals).find(item => item.id === surface.id)?.title ?? surface.id;

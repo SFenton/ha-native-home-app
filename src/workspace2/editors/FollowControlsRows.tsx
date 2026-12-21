@@ -4,6 +4,8 @@ import { childLists, expandRef } from '../../shared/composition/components';
 import type { CompositionNode } from '../../shared/composition/schema';
 import { FOLLOW_TARGETS_MAX, type FollowDisplay, type FollowMode, type FollowPolicy } from '../../shared/composition/continuous-follow';
 import { useRows } from '../rows';
+import { useWorkspaceData } from '../pickers/WorkspaceData';
+import { followChecks, followLanes } from '../commit-checks';
 import { ChoiceRow } from '../SegmentRow';
 import { Switch } from './controls';
 
@@ -14,6 +16,7 @@ const follow = (node: CompositionNode): FollowPolicy | undefined => node.type ==
 const title = (node: CompositionNode) => 'title' in node ? node.title : node.id;
 export function FollowControlsRows({ path }: { path: EditorPath }) {
   const { document, onChange, onSelect } = useRows();
+  const { house } = useWorkspaceData();
   const [open, setOpen] = useState(false);
   const nodePath = path.slice(0, path.at(-2) === 'swipe' ? -3 : -2);
   const current = valueAt(document, nodePath) as CompositionNode | undefined;
@@ -36,6 +39,7 @@ export function FollowControlsRows({ path }: { path: EditorPath }) {
   const parent = entries.find(({ node }) => follow(node)?.targets.includes(currentId ?? '') && node.id !== currentId);
   const available = entries.filter(({ node, repeat }) => node.id !== currentId && !repeat && !follow(node) && !entries.some(other => other.node.id !== currentId && other.node.id !== node.id && follow(other.node)?.targets.includes(node.id)));
   const selected = policy?.targets ?? [];
+  const checks = library ? [] : followChecks({ follow: policy, lanes: followLanes(policy, entries), house });
   const write = (next: FollowPolicy | undefined) => {
     if (next) { onChange(replaceAt(document, path, next)); return; }
     const holder = valueAt(document, path.slice(0, -1)) as Record<string, unknown>;
@@ -67,7 +71,8 @@ export function FollowControlsRows({ path }: { path: EditorPath }) {
         </div>}
         <ChoiceRow label="When Dragged" value={policy.mode} options={modes} onChange={value => mode(value as FollowMode)}/>
         <ChoiceRow label="Shows" value={policy.display} options={displays.map(item => ({ ...item, ...(item.value === 'own' && policy.mode !== 'none' ? { unavailable: 'Turn off following to show this control’s own value.' } : {}) }))} onChange={value => display(value as FollowDisplay)}/>
-        {policy.mode !== 'none' && <p className="w2-caption">Each linked control sends its own value; this control does not send its own action.</p>}
+        {policy.mode !== 'none' && <p className="w2-caption">Each linked control sends with its own Sends setting; this control does not send its own action.</p>}
+        {checks.map(check => <p key={check.id} className="w2-caption" role="note" data-tone={check.tone}>{check.text}</p>)}
       </>}
       {parent && <div className="w2-follow-parent"><span>Follows {title(parent.node)} · {modes.find(item => item.value === follow(parent.node)?.mode)?.label}</span><button type="button" onClick={() => onSelect?.(`node:${parent.node.id}`)}>Show</button></div>}
     </>}

@@ -27,6 +27,10 @@ Sends
 When Released
 While Dragging
 When Paused
+Fade
+Off
+Matched (0.5s)
+Custom…
 Sends once when you let go. Letting go at 0% turns it off.
 While Dragging
 None

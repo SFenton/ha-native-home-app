@@ -27,6 +27,69 @@ function lane(value: number, feed = vi.fn(), participates = true): FollowLaneHan
   return { range, displayed: () => value, isHolding: () => false, participates: () => participates, isDragging: () => false, feed, setFollowPreview: vi.fn() };
 }
 describe('continuous follow preview', () => {
+  it('feeds a lane before replacing its preview and reads fresh state after the handoff', () => {
+    const registry = new ContinuousFollowRegistry(), order: string[] = [];
+    let shown = 40, holding = false, preview: number | null = null;
+    const handle: FollowLaneHandle = {
+      ...lane(40), displayed: () => { order.push('display'); return preview ?? shown; },
+      isHolding: () => { order.push('hold'); return holding; }, participates: () => { order.push('participates'); return true; },
+      feed: input => { order.push(`feed:${input.type}`); if (input.type === 'release') { shown = input.value; holding = true; } },
+      setFollowPreview: value => { order.push(`preview:${value}`); preview = value; },
+    };
+    registry.configure('parent', policy('snap', 'mean', ['c1']), range);
+    registry.register('c1', Symbol(), handle);
+    registry.beginFollow('parent', 40);
+    registry.moveFollow('parent', 80);
+    order.length = 0;
+    registry.releaseFollow('parent', 80);
+    expect(order.filter(item => item !== 'participates').slice(0, 4)).toEqual(['feed:release', 'preview:null', 'display', 'hold']);
+    expect(order.at(-1)).toBe('participates');
+    expect(registry.aggregate('parent', 40)).toBe(80);
+    expect(registry.hasActiveHold('parent')).toBe(true);
+  });
+  it('holds children and their parent across staggered echoes, confirms cleanly, and releases a failed child', () => {
+    vi.useFakeTimers();
+    const pending: Array<(ok: boolean) => void> = [];
+    const dispatch = vi.fn((_action, _value, _scope, _values, done) => { pending.push(done); });
+    const draw = (a: number, b: number) => <RenderCtx value={context(dispatch)}><ContinuousFollowProvider surfaceId="echo"><BoundControlNode node={slider('parent', 40, policy('snap', 'mean', ['c1', 'c2']))}/><BoundControlNode node={slider('c1', a)}/><BoundControlNode node={slider('c2', b)}/></ContinuousFollowProvider></RenderCtx>;
+    const view = render(draw(40, 40));
+    const value = (id: string) => (screen.getByRole('slider', { name: id }) as HTMLInputElement).value;
+    fireEvent.pointerDown(screen.getByRole('slider', { name: 'parent' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'parent' }), { target: { value: '80' } });
+    fireEvent.pointerUp(screen.getByRole('slider', { name: 'parent' }));
+    expect([value('parent'), value('c1'), value('c2')]).toEqual(['80', '80', '80']);
+    for (const done of pending) act(() => done(true));
+    view.rerender(draw(52, 40));
+    expect([value('parent'), value('c1'), value('c2')]).toEqual(['80', '80', '80']);
+    view.rerender(draw(52, 68));
+    expect([value('parent'), value('c1'), value('c2')]).toEqual(['80', '80', '80']);
+    view.rerender(draw(79, 68));
+    expect([value('parent'), value('c1'), value('c2')]).toEqual(['80', '79', '80']);
+    view.rerender(draw(79, 80));
+    expect([value('parent'), value('c1'), value('c2')]).toEqual(['80', '79', '80']);
+    fireEvent.pointerDown(screen.getByRole('slider', { name: 'c1' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'c1' }), { target: { value: '90' } });
+    fireEvent.pointerUp(screen.getByRole('slider', { name: 'c1' }));
+    act(() => pending.at(-1)?.(false));
+    expect(value('c1')).toBe('79');
+    expect(value('parent')).toBe('80');
+    view.unmount();
+  });
+  it('reverts parent and children together to their latest live values at timeout', () => {
+    vi.useFakeTimers();
+    const dispatch = vi.fn((_action, _value, _scope, _values, done) => done?.(true));
+    const draw = (a: number, b: number) => <RenderCtx value={context(dispatch)}><ContinuousFollowProvider surfaceId="timeout"><BoundControlNode node={slider('parent', 40, policy('snap', 'mean', ['c1', 'c2']))}/><BoundControlNode node={slider('c1', a)}/><BoundControlNode node={slider('c2', b)}/></ContinuousFollowProvider></RenderCtx>;
+    const view = render(draw(40, 40));
+    const value = (id: string) => (screen.getByRole('slider', { name: id }) as HTMLInputElement).value;
+    fireEvent.pointerDown(screen.getByRole('slider', { name: 'parent' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'parent' }), { target: { value: '80' } });
+    fireEvent.pointerUp(screen.getByRole('slider', { name: 'parent' }));
+    view.rerender(draw(52, 40));
+    view.rerender(draw(52, 68));
+    expect([value('parent'), value('c1'), value('c2')]).toEqual(['80', '80', '80']);
+    act(() => vi.advanceTimersByTime(4000));
+    expect([value('parent'), value('c1'), value('c2')]).toEqual(['60', '52', '68']);
+  });
   it('registers token-checked lanes and detaches mid-drag without removing replacements', () => {
     const c1 = vi.fn(), c2 = vi.fn();
     const registry = new ContinuousFollowRegistry(), old = Symbol(), replacement = Symbol();

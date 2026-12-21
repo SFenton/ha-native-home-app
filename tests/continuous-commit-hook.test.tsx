@@ -8,6 +8,7 @@ import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
 import { createEnvironment, emptyOverlay } from '../src/preview2/projections';
 import { createSelectionStore } from '../src/preview2/selection-store';
 import type { Config } from '../src/shared/composition/continuous-commit';
+import { holdMsFor } from '../src/shared/composition/continuous-commit';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const base: Config = { policy: { mode: 'live', intervalMs: 300 }, min: 0, max: 100, step: 1, hasAction: true, hasDragCall: false, hasZeroAction: false };
@@ -19,6 +20,52 @@ function setup(config = base) {
   return { hook, run, dispatch };
 }
 describe('continuous preview hook', () => {
+  it('uses authored hold durations and keeps staggered live echoes until confirmation or the latest-live timeout', () => {
+    vi.useFakeTimers();
+    const context: RenderContext = { mode: 'use', env: createEnvironment({ dataSources: [] }, {}, emptyOverlay), house: {}, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run: vi.fn(), store: createSelectionStore(), previous: new Map() };
+    const dispatch = vi.fn();
+    const hook = renderHook(({ live }) => useContinuousCommit({ site: 'echo', config: { ...base, policy: 'release', holdMs: 1000 }, live, execute: (value, _use, _values, done) => dispatch(value, done) }), { initialProps: { live: 40 }, wrapper: ({ children }) => <RenderCtx.Provider value={context}>{children}</RenderCtx.Provider> });
+    expect(holdMsFor()).toBe(4000);
+    expect(holdMsFor({ type: 'call-service', domain: 'light', service: 'turn_on', optimistic: [{ sourceId: 'source', value: 'on', revertAfterSeconds: 1, failsOnTimeout: false }] })).toBe(1000);
+    act(() => { hook.result.current.begin(40); hook.result.current.release(80); });
+    expect(hook.result.current.isHoldingNow()).toBe(true);
+    act(() => dispatch.mock.calls[0][1](true));
+    hook.rerender({ live: 52 });
+    expect(hook.result.current.displayedNow()).toBe(80);
+    hook.rerender({ live: 68 });
+    expect(hook.result.current.displayedNow()).toBe(80);
+    hook.rerender({ live: 79 });
+    expect(hook.result.current.displayedNow()).toBe(79);
+    expect(hook.result.current.isHoldingNow()).toBe(false);
+    act(() => { hook.result.current.begin(79); hook.result.current.release(85); });
+    act(() => dispatch.mock.calls[1][1](true));
+    hook.rerender({ live: 60 });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(hook.result.current.displayedNow()).toBe(60);
+    expect(hook.result.current.isHoldingNow()).toBe(false);
+  });
+  it('reads ref-backed hold, drag and displayed values in the same tick and syncs explicit release and cancel live', () => {
+    vi.useFakeTimers();
+    const context: RenderContext = { mode: 'use', env: createEnvironment({ dataSources: [] }, {}, emptyOverlay), house: {}, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run: vi.fn(), store: createSelectionStore(), previous: new Map() };
+    const dispatch = vi.fn();
+    const hook = renderHook(({ live }) => useContinuousCommit({ site: 'refs', config: { ...base, policy: 'release' }, live, execute: (value, _use, _values, done) => dispatch(value, done) }), { initialProps: { live: 40 }, wrapper: ({ children }) => <RenderCtx.Provider value={context}>{children}</RenderCtx.Provider> });
+    act(() => {
+      hook.result.current.begin(40);
+      expect(hook.result.current.isDraggingNow()).toBe(true);
+      hook.result.current.move(75);
+      expect(hook.result.current.displayedNow()).toBe(75);
+      hook.result.current.release(80, 52);
+      expect(hook.result.current.isDraggingNow()).toBe(false);
+      expect(hook.result.current.isHoldingNow()).toBe(true);
+      expect(hook.result.current.displayedNow()).toBe(80);
+    });
+    expect(hook.result.current.state.lastLive).toBe(52);
+    act(() => dispatch.mock.calls[0][1](false));
+    expect(hook.result.current.displayedNow()).toBe(40);
+    expect(hook.result.current.isHoldingNow()).toBe(false);
+    act(() => { hook.result.current.begin(40); hook.result.current.move(60); hook.result.current.cancel(45); });
+    expect(hook.result.current.state.lastLive).toBe(45);
+  });
   it('paces calls and drains the latest queued value after completion', () => {
     const { hook, dispatch } = setup();
     act(() => hook.result.current.begin(40));

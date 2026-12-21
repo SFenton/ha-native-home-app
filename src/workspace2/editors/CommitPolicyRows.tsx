@@ -2,16 +2,29 @@ import { useState } from 'react';
 import type { EditorPath } from '../../composition-editor';
 import { replaceAt, valueAt } from '../../composition-editor';
 import type { CommitPolicy, ContinuousActionSlot } from '../../shared/composition/continuous-commit';
+import type { FollowPolicy } from '../../shared/composition/continuous-follow';
+import { transitionField } from '../../shared/composition/commit-fade';
 import { useRows, schemaAt } from '../rows';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
-import { collectActionCalls, commitChecksForCalls } from '../commit-checks';
-import { commitSummary, commitTarget, recommendedCommit, type CommitTarget } from '../commit-presets';
+import { collectActionCalls, commitChecksForCalls, type CommitCallLike } from '../commit-checks';
+import { commitSummary, commitTarget, recommendedCommit, recommendedFade, type CommitTarget } from '../commit-presets';
 import { ActionRow } from './ActionEditor';
 import { LabeledRow, TextInput } from './controls';
 import { ChoiceRow, SegmentRow } from '../SegmentRow';
 
 const fieldPath = (path: EditorPath) => path.join('/');
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+const actionCall = (value: unknown): value is CommitCallLike & { type?: string } => object(value) && (value.type === 'call-service' || (typeof value.domain === 'string' && typeof value.service === 'string'));
+function fadeAction(action: CommitCallLike, value: number): CommitCallLike {
+  const data = object(action.data) && action.data.type === 'object' && object(action.data.fields) ? action.data : undefined;
+  const fields = object(data?.fields) ? { ...data.fields } : {};
+  if (value > 0) fields.transition = { type: 'literal', value };
+  else delete fields.transition;
+  const next = { ...action };
+  if (Object.keys(fields).length) next.data = { type: 'object', ...data, fields };
+  else delete next.data;
+  return next;
+}
 export function CommitPolicyRows({ path, site, target, locked = false, range, stoppers = [], zero = false }: {
   path: EditorPath; site: 'swipe' | 'dial' | 'slider'; target?: CommitTarget; locked?: boolean; range?: { min: number; max: number; step: number }; stoppers?: readonly { id: string; label?: string }[]; zero?: boolean;
 }) {
@@ -21,26 +34,48 @@ export function CommitPolicyRows({ path, site, target, locked = false, range, st
   const commitPath = site === 'swipe' ? [...path, 'commit'] : [...path, 'props', 'commit'];
   const props = site === 'swipe' ? parent : object(parent?.props) ? parent.props : undefined;
   const policy = props?.commit as CommitPolicy | undefined;
-  const call = (site === 'swipe' ? props?.action : parent?.action) as { domain?: string; service?: string; target?: { entity_id?: { value?: unknown }; area_id?: unknown } } | undefined;
-  const entity = call?.target?.entity_id?.value;
+  const follow = props?.follow as FollowPolicy | undefined;
+  const call = site === 'swipe' ? props?.action : parent?.action;
+  const action = actionCall(call) ? call : undefined;
+  const entity = action?.target?.entity_id?.value;
   const ids = Array.isArray(entity) ? entity.filter((id): id is string => typeof id === 'string') : typeof entity === 'string' ? [entity] : [];
   const state = ids.map(id => house?.states?.get(id)).find(Boolean);
-  const facts = { deviceClass: state?.deviceClass, percentageStep: state?.percentageStep, entityIds: ids, group: Array.isArray(state?.attributes?.entity_id) || call?.target?.area_id !== undefined };
-  const kind = target === 'dial' && call?.domain === 'climate' ? 'climate' : target ?? (site === 'dial' && call?.domain !== 'climate' ? 'dial' : commitTarget(call?.domain, call?.service, facts));
+  const facts = { deviceClass: state?.deviceClass, percentageStep: state?.percentageStep, entityIds: ids, group: Array.isArray(state?.attributes?.entity_id) || action?.target?.area_id !== undefined };
+  const kind = target === 'dial' && action?.domain === 'climate' ? 'climate' : target ?? (site === 'dial' && action?.domain !== 'climate' ? 'dial' : commitTarget(action?.domain, action?.service, facts));
   const [custom, setCustom] = useState(false);
-  const write = (next: CommitPolicy) => onChange(replaceAt(document, commitPath, next));
+  const [customFade, setCustomFade] = useState(false);
+  const transition = transitionField(action);
+  const literalTransition = transition.present ? transition.literal : undefined;
+  const suggested = recommendedFade(kind, policy);
+  const matched = transition.present && literalTransition !== undefined && literalTransition === suggested;
+  const actionPath = [...path, 'action'];
+  const write = (next: CommitPolicy) => {
+    const updated = replaceAt(document, commitPath, next);
+    const fade = recommendedFade(kind, next);
+    onChange(matched && action && fade !== undefined ? replaceAt(updated, actionPath, fadeAction(action, fade)) : updated);
+  };
+  const fade = (value: number) => { if (value <= 0) setCustomFade(false); if (action && (!transition.present || transition.literal !== undefined)) onChange(replaceAt(document, actionPath, fadeAction(action, value))); };
   const mode = !policy || policy === 'release' ? 'release' : policy.mode;
   const preset = recommendedCommit(kind, site);
   const normal = preset && preset !== 'release' && preset.mode === 'live' ? preset.intervalMs : 300;
   const normalPolicy: Extract<CommitPolicy, { mode: 'live' }> = preset && preset !== 'release' && preset.mode === 'live' ? preset : { mode: 'live', intervalMs: normal };
   const pace = mode === 'live' && policy && policy !== 'release' && policy.mode === 'live' ? policy.intervalMs === normal && policy.minDelta === normalPolicy.minDelta ? 'normal' : policy.intervalMs === 1000 && policy.minDelta === Math.max(range?.step ?? 1, (range ? range.max - range.min : 100) * .1) ? 'gentle' : policy.intervalMs === 150 ? 'fast' : 'custom' : 'normal';
   const dragCalls = [
-    ...collectActionCalls(call),
+    ...collectActionCalls(action),
     ...collectActionCalls(parent?.onDragChange),
     ...(site === 'dial' && Array.isArray(props?.stoppers) ? (props.stoppers as { action?: unknown }[]).flatMap(stopper => collectActionCalls(stopper?.action)) : []),
   ];
   const checks = commitChecksForCalls({ policy, calls: dragCalls, range, house, target: kind });
-  return <div className="w2-commit" data-testid="commit-policy">
+  if (follow?.mode && follow.mode !== 'none') {
+    const ignored = [parent?.onDragChange, parent?.onRelease].filter(slot => object(slot) && slot.type !== 'none').length;
+    return ignored ? <div className="w2-commit"><p className="w2-caption">{ignored} {ignored === 1 ? 'action is' : 'actions are'} ignored while linked.</p></div> : null;
+  }
+  const fadeChoice = !transition.present || literalTransition !== undefined && literalTransition <= 0 ? 'off' : matched ? 'matched' : 'custom';
+  const showFade = (kind === 'light' || kind === 'group') && action?.domain === 'light' && action.service === 'turn_on';
+  return <div className="w2-commit" data-testid="commit-policy" onClick={event => {
+    const button = event.target instanceof Element ? event.target.closest('button') : null;
+    if (!customFade && transition.present && literalTransition === 0 && button?.textContent === 'Off' && button.closest('[role="group"]')?.getAttribute('aria-label') === 'Fade') fade(0);
+  }}>
     <SegmentRow label="Sends" value={mode} choices={[{ value: 'release', label: 'When Released' }, { value: 'live', label: 'While Dragging', ...(locked ? { unavailable: 'Temperature commands only send when released.' } : {}) }, { value: 'settle', label: 'When Paused', ...(locked ? { unavailable: 'Temperature commands only send when released.' } : {}) }]}
       onPick={next => { if (locked && next !== 'release') return; write(next === 'release' ? 'release' : next === 'settle' ? { mode: 'settle', quietMs: 800 } : normalPolicy); }}/>
     {locked && <p className="w2-caption">Temperature commands only send when released.</p>}
@@ -54,7 +89,12 @@ export function CommitPolicyRows({ path, site, target, locked = false, range, st
       </>}
     </>}
     {mode === 'settle' && policy && policy !== 'release' && policy.mode === 'settle' && <LabeledRow label="Wait"><TextInput number label="Wait" min={150} max={3000} step={50} value={String(policy.quietMs)} onCommit={value => value && write({ ...policy, quietMs: Number(value) })}/></LabeledRow>}
-    <p className="w2-caption" data-testid="commit-summary">{commitSummary(policy, zero)}</p>
+    {showFade && (transition.present && literalTransition === undefined ? <p className="w2-caption">Fade is set by an expression.</p> : <>
+      <SegmentRow label="Fade" value={customFade ? 'custom' : fadeChoice} choices={[{ value: 'off', label: 'Off' }, { value: 'matched', label: suggested === undefined ? 'Matched' : `Matched (${suggested}s)` }, { value: 'custom', label: 'Custom…' }]}
+        onPick={next => { setCustomFade(next === 'custom'); if (next === 'off') fade(0); else if (next === 'matched' && suggested !== undefined) fade(suggested); }}/>
+      {(customFade || fadeChoice === 'custom') && <LabeledRow label="Fade Seconds"><TextInput number label="Fade Seconds" min={0} max={5} step={0.1} value={String(literalTransition ?? '')} onCommit={value => { if (value !== '') fade(Number(value)); }}/></LabeledRow>}
+    </>)}
+    <p className="w2-caption" data-testid="commit-summary">{commitSummary(policy, zero, literalTransition)}</p>
     {checks.map(check => <p key={check.id} className="w2-caption" role={check.tone === 'error' ? 'alert' : 'note'} data-tone={check.tone}>{check.text}</p>)}
     <EventRow path={[...path, 'onDragChange']} label="While Dragging" disabled={mode === 'release'} stoppers={site === 'dial' ? stoppers : []}/>
     <EventRow path={[...path, 'onRelease']} label="When Released" stoppers={site === 'dial' ? stoppers : []}/>

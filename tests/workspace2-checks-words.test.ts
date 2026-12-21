@@ -8,6 +8,8 @@ import { replaceAt } from '../src/composition-editor';
 import { compilerIssues, followCheck, pointerPath, runChecks, sentenceFor } from '../src/workspace2/checks';
 import { targetOf } from '../src/workspace2/checkWords';
 import { dialogTitles } from '../src/workspace2/projectDialogs';
+import { followChecks } from '../src/workspace2/commit-checks';
+import type { CompositionNode } from '../src/shared/composition/schema';
 
 /** The first node that sits inside another node with a title, its path, kind and the holder's title. */
 function findNested(document: CompositionDocument): { path: (string | number)[]; type: string; holder: string } {
@@ -137,6 +139,28 @@ describe('every compiler error names its target, its field and what to change, a
     followCheck({ id: 'c', sentence: '', place: '', go: { dialog: 'data' } }, to);
     followCheck({ id: 'd', sentence: '', place: '', select: 'page:p' }, to);
     expect(calls).toEqual(['select node:x', 'panel tabs', 'dialog data', 'select page:p']);
+  });
+
+  it('anchors linked warnings to the follower, including a named component ref, and suppresses its own sends', () => {
+    const light = (id: string): CompositionNode => ({ id, title: id, type: 'state-tile', layout: { span: 1 }, binding: { entityId: 'light.demo', builtIn: 'switch' }, props: { swipe: { axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, value: { type: 'literal', value: 50 }, commit: { mode: 'live', intervalMs: 500 }, action: { type: 'call-service', domain: 'light', service: 'turn_on' } } } });
+    const follow = { targets: ['one', 'two'], mode: 'scale' as const, display: 'mean' as const };
+    const parent = light('parent');
+    if (parent.type !== 'state-tile') throw new Error('expected tile');
+    parent.props.swipe!.follow = follow;
+    const entry = { id: 'tpl', name: 'Tile', params: [{ name: 'title', kind: 'text' }, { name: 'swipeFollow', kind: 'value' }], bindings: [{ param: 'title', nodeId: 'parent', field: 'title' }, { param: 'swipeFollow', nodeId: 'parent', field: 'props/swipe/follow' }], node: parent } as NonNullable<CompositionDocument['componentLibrary']>[number];
+    const ref = { id: 'parent-ref', type: 'component-ref', componentId: 'tpl', layout: { span: 1 }, args: { title: 'Linked title' } } as CompositionNode;
+    const doc = structuredClone(home);
+    doc.pages[0].components = [ref, light('one'), light('two')];
+    doc.componentLibrary = [entry];
+    const rows = runChecks(doc).suggestions.filter(row => row.id.includes('follow-fade'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ place: 'Linked title', select: 'node:parent-ref', sentence: 'Linked title: 2 linked lights send live updates without a matching fade, which can cause uneven stepping.' });
+    expect(runChecks(doc).suggestions.some(row => row.id.endsWith('fade') && !row.id.includes('follow-fade'))).toBe(true);
+    expect(followChecks({ follow, lanes: [] })).toEqual([]);
+    expect(targetOf(doc, ['pages', 0, 'components', 0]).place).toBe('Linked title');
+    const dangling = structuredClone(doc);
+    dangling.componentLibrary = [];
+    expect(targetOf(dangling, ['pages', 0, 'components', 0]).place).toBe('Linked title');
   });
 });
 

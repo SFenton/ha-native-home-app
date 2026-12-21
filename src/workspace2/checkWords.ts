@@ -84,10 +84,12 @@ const textKeys = new Set(['title', 'label', 'subtitle', 'detail', 'menuLabel', '
 const emptyText = (value: unknown, target: Target) => Boolean(target.field) && (typeof value === 'string' ? value.trim() === '' : value === undefined && (textKeys.has(String(target.rel.at(-1))) || target.rel.at(-2) === 'words'));
 
 /** A node's name for a sentence: its title, or, when it has none, "Untitled action tile in <Section>" by where it sits. */
-function nodePlace(document: CompositionDocument, key: SelectionKey, node: { type: string; title?: string }): string {
-  const title = node.title?.trim();
-  if (title) return title;
+function nodePlace(document: CompositionDocument, key: SelectionKey, node: { type: string; title?: string; args?: { title?: string } }): string {
   const index = buildDocumentIndex(document);
+  const at = index.get(key)?.path;
+  const raw = at ? valueAt(document, [...at]) as { type?: string; args?: { title?: string } } | undefined : undefined;
+  const title = (raw?.type === 'component-ref' ? raw.args?.title?.trim() : undefined) || (node.type === 'component-ref' ? node.args?.title?.trim() : undefined) || node.title?.trim();
+  if (title) return title;
   const holder = index.ancestors(key).reverse().map(at => {
     const entry = index.get(at);
     if (entry?.node) return entry.node.title?.trim();
@@ -123,6 +125,7 @@ export function targetOf(document: CompositionDocument, path: Path): Target {
     if (!entry) continue;
     const rel = path.slice((entry.bodyPath ?? entry.path).length);
     if (entry.node) { const field = fieldName(entry.node.type, rel); return { place: entryAt ? `In the template ${entryAt.name}` : nodePlace(document, entry.key, entry.node), select: entry.key, go: { select: entry.key }, rel, field, owner: 'node', fieldPath: field ? path : undefined }; }
+    if (entry.dangling) { const field = fieldName(entry.dangling.type, rel); return { place: nodePlace(document, entry.key, entry.dangling), select: entry.key, go: { select: entry.key }, rel, field, owner: 'node', fieldPath: field ? path : undefined }; }
     if (entry.kind === 'page' || entry.kind === 'modal') {
       const field = fieldName(entry.kind === 'page' ? 'page' : 'sheet', rel);
       return { place: surfacePlace(document, entry.kind, entry.path[1] as number), select: entry.key, go: { select: entry.key }, rel, field, owner: 'other', fieldPath: field ? path : undefined };

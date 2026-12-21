@@ -2,6 +2,7 @@ import { z } from 'zod/v4';
 import { identifierSchema as id } from '../validation';
 import { callServiceSchema, predicateSchema } from './expression';
 import { localValueSchema } from './shell';
+import type { CallService } from './schema';
 
 export const CONTINUOUS_COMMIT_CAPABILITY = 'sh.continuous-commit@1';
 export const COMMIT_INTERVAL = { min: 100, max: 2000 } as const;
@@ -52,18 +53,19 @@ export const continuousActionSlotSchema = z.union([continuousLeafActionSchema, c
 export type ContinuousActionSlot = z.infer<typeof continuousActionSlotSchema>;
 export type ContinuousLeafAction = z.infer<typeof continuousLeafActionSchema>;
 
-export interface Config { policy: CommitPolicy; min: number; max: number; step: number; detent?: number; hasZeroAction: boolean; hasAction: boolean; hasDragCall: boolean }
+export interface Config { policy: CommitPolicy; min: number; max: number; step: number; detent?: number; holdMs?: number; hasZeroAction: boolean; hasAction: boolean; hasDragCall: boolean }
 export interface Unit { attempt: number; value: number; use: 'action' | 'zero'; isFinal: boolean; includeDragCall: boolean; tag?: string }
+interface Hold { value: number; until: number; failed: boolean }
 export interface State {
-  phase: 'idle' | 'drag' | 'burst'; start: number; shown: number; lastLive: number; activeTag?: string; anySent: boolean; lastSent: number | null; lastSentAt: number | null;
+  phase: 'idle' | 'drag' | 'burst'; start: number; shown: number; lastLive: number; activeTag?: string; anySent: boolean; sent: number[]; priorHold: { hold: Hold; sent: number[]; start: number | null } | null; lastSent: number | null; lastSentAt: number | null;
   lastSubmitted: number | null; due: number | null; quietAt: number | null; burstEndAt: number | null;
-  inFlight: Unit | null; queued: Unit | null; hold: { value: number; until: number; failed: boolean } | null; attempt: number; step: number;
+  inFlight: Unit | null; queued: Unit | null; hold: Hold | null; attempt: number; step: number;
 }
 export type Input = { type: 'begin'; value: number; now: number; tag?: string } | { type: 'step'; value: number; now: number; tag?: string; from?: number } | { type: 'move' | 'release' | 'liveUpdated'; value: number; now: number } |
   { type: 'cancel' | 'wake'; now: number } | { type: 'finished'; attempt: number; ok: boolean; now: number };
 export type Effect = { type: 'emitLocalDrag' | 'emitRelease'; value: number; tag?: string } | ({ type: 'startCall' } & Unit);
 export interface Result { state: State; effects: Effect[]; wakeAt: number | null }
-export const initialState = (value = 0): State => ({ phase: 'idle', start: value, shown: value, lastLive: value, anySent: false, lastSent: null, lastSentAt: null,
+export const initialState = (value = 0): State => ({ phase: 'idle', start: value, shown: value, lastLive: value, anySent: false, sent: [], priorHold: null, lastSent: null, lastSentAt: null,
   lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, inFlight: null, queued: null, hold: null, attempt: 0, step: 1 });
 const same = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && a === b;
 const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance;
@@ -71,10 +73,23 @@ const atBound = (v: number, bound: number, step: number) => Math.abs(v - bound) 
 const hasCall = (c: Config) => c.hasAction || c.hasDragCall;
 const clampMidDrag = (v: number, c: Config) => c.hasZeroAction && atBound(v, c.min, c.step) ? Math.min(c.max, c.min + c.step) : v;
 const onDetent = (v: number, c: Config) => c.detent == null || atBound(v, c.min, c.step) || atBound(v, c.max, c.step) || near((v - c.min) / c.detent, Math.round((v - c.min) / c.detent), 1e-6);
+export function holdMsFor(call?: CallService): number {
+  const seconds = call?.optimistic?.[0]?.revertAfterSeconds;
+  return seconds !== undefined ? seconds * 1000 : HOLD_MS;
+}
+export function confirms(s: State, live: number, hold: number, step: number): boolean {
+  const exact = step / 2;
+  if (Math.abs(live - hold) <= exact) return true;
+  return step <= 1 && Math.abs(live - hold) <= step * (1 + 1e-9) &&
+    [s.start, ...s.sent].filter(value => Math.abs(value - hold) > exact).every(value => Math.abs(live - value) > exact);
+}
+export function isHolding(s: State, now: number): boolean {
+  return s.inFlight !== null || s.queued !== null || Boolean(s.hold && !s.hold.failed && now < s.hold.until);
+}
 export function displayedValue(s: State, live: number, now: number): number {
   if (s.phase !== 'idle') return s.shown;
   if (s.inFlight || s.queued) return s.hold?.value ?? s.queued?.value ?? s.inFlight!.value;
-  return s.hold && !s.hold.failed && now < s.hold.until && Math.abs(live - s.hold.value) > s.step / 2 ? s.hold.value : live;
+  return s.hold && !s.hold.failed && now < s.hold.until && !confirms(s, live, s.hold.value, s.step) ? s.hold.value : live;
 }
 export function wakeAt(s: State, p: CommitPolicy): number | null {
   const values = [
@@ -86,9 +101,9 @@ export function wakeAt(s: State, p: CommitPolicy): number | null {
   return values.length ? Math.min(...values) : null;
 }
 export function step(previous: State, input: Input, config: Config): Result {
-  const s = { ...previous, step: config.step, hold: previous.hold ? { ...previous.hold } : null, inFlight: previous.inFlight ? { ...previous.inFlight } : null, queued: previous.queued ? { ...previous.queued } : null };
-  const effects: Effect[] = [], p = config.policy;
-  const emit = (unit: Unit) => { s.inFlight = unit; effects.push({ type: 'startCall', ...unit }); };
+  const s = { ...previous, step: config.step, sent: [...previous.sent], priorHold: previous.priorHold ? { ...previous.priorHold, sent: [...previous.priorHold.sent] } : null, hold: previous.hold ? { ...previous.hold } : null, inFlight: previous.inFlight ? { ...previous.inFlight } : null, queued: previous.queued ? { ...previous.queued } : null };
+  const effects: Effect[] = [], p = config.policy, holdMs = config.holdMs ?? HOLD_MS;
+  const emit = (unit: Unit) => { s.inFlight = unit; s.priorHold = null; s.sent.push(unit.value); effects.push({ type: 'startCall', ...unit }); };
   const submit = (value: number, use: Unit['use'], isFinal: boolean, includeDragCall: boolean) => {
     if (use === 'zero' ? !config.hasZeroAction : !hasCall(config)) return;
     s.lastSent = value;
@@ -112,13 +127,19 @@ export function step(previous: State, input: Input, config: Config): Result {
   };
   const setShown = (v: number) => { if (same(v, s.shown)) return; s.shown = v; effects.push({ type: 'emitLocalDrag', value: v, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) }); };
   const reset = () => { s.due = null; s.quietAt = null; s.burstEndAt = null; };
+  const restore = () => {
+    const prior = s.priorHold;
+    if (prior && input.now < prior.hold.until && !confirms({ ...s, start: prior.start ?? s.start, sent: prior.sent }, s.lastLive, prior.hold.value, s.step)) {
+      s.hold = prior.hold; s.sent = [...prior.sent]; s.start = prior.start ?? s.start; s.shown = prior.hold.value; s.phase = 'idle'; s.priorHold = null;
+    } else s.priorHold = null;
+  };
   const flush = (value: number) => {
     if (same(value, s.lastSent)) return;
     submit(value, 'action', false, config.hasDragCall); s.lastSent = value; s.lastSentAt = input.now; s.anySent = true;
   };
   const release = (v: number) => {
     setShown(v);
-    if (same(v, s.start) && !s.anySent) { reset(); s.phase = 'idle'; return; }
+    if (same(v, s.start) && !s.anySent) { if (!s.inFlight) restore(); reset(); s.phase = 'idle'; return; }
     const zero = config.hasZeroAction && atBound(v, config.min, config.step);
     const sends = zero || hasCall(config);
     if (sends) {
@@ -127,7 +148,7 @@ export function step(previous: State, input: Input, config: Config): Result {
       else if (s.inFlight) { s.inFlight.isFinal = true; if (!config.hasAction && config.hasDragCall) s.inFlight.includeDragCall = true; }
     }
     if (!same(v, s.start)) effects.push({ type: 'emitRelease', value: v, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) });
-    s.hold = sends ? { value: v, until: input.now + HOLD_MS, failed: false } : null;
+    s.hold = sends ? { value: v, until: input.now + holdMs, failed: false } : null;
     reset(); s.phase = 'idle';
   };
   const move = (v: number) => {
@@ -146,21 +167,24 @@ export function step(previous: State, input: Input, config: Config): Result {
   switch (input.type) {
     case 'begin':
       if (s.phase === 'burst') release(s.shown);
-      Object.assign(s, { phase: 'drag', start: input.value, shown: input.value, activeTag: input.tag ?? s.activeTag, anySent: false, lastSent: null, lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, hold: null });
+      const tag = input.tag ?? s.activeTag;
+      const prior = s.hold && !s.hold.failed && input.now < s.hold.until && s.activeTag === tag ? { hold: s.hold, sent: [...s.sent], start: s.start } : null;
+      Object.assign(s, { phase: 'drag', start: input.value, shown: input.value, activeTag: tag, anySent: false, sent: [], priorHold: prior, lastSent: null, lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, hold: null });
       break;
     case 'move': if (s.phase === 'drag' || s.phase === 'burst') move(input.value); break;
     case 'release': release(input.value); break;
     case 'cancel':
       reset(); if (s.queued && !s.queued.isFinal) s.queued = null;
+      if (!s.anySent && !s.inFlight) restore();
       const transmitted = s.inFlight?.value ?? s.lastSubmitted;
-      if (hasCall(config) && transmitted != null) { s.hold = { value: transmitted, until: input.now + HOLD_MS, failed: false }; s.shown = transmitted; }
-      else s.shown = s.start;
+      if (hasCall(config) && transmitted != null) { s.hold = { value: transmitted, until: input.now + holdMs, failed: false }; s.shown = transmitted; }
+      else if (!s.hold) s.shown = s.start;
       s.phase = 'idle'; break;
     case 'step':
       if (s.phase === 'burst' && input.tag !== undefined && s.activeTag !== input.tag) release(s.shown);
       if (s.phase === 'idle') {
         const start = input.from ?? s.shown;
-        Object.assign(s, { phase: 'burst', start, shown: start, activeTag: input.tag ?? s.activeTag, anySent: false, lastSent: null, lastSubmitted: null, hold: null });
+        Object.assign(s, { phase: 'burst', start, shown: start, activeTag: input.tag ?? s.activeTag, anySent: false, sent: [], lastSent: null, lastSubmitted: null, hold: null });
       }
       move(input.value); s.burstEndAt = input.now + (typeof p !== 'string' && p.mode === 'settle' ? p.quietMs : STEP_QUIET_MS); break;
     case 'wake':
@@ -174,11 +198,12 @@ export function step(previous: State, input: Input, config: Config): Result {
         if (typeof p !== 'string' && p.mode === 'live' && s.due !== null && (s.lastSentAt === null || input.now >= s.lastSentAt + p.intervalMs)) { flush(s.due); s.due = null; }
         if (s.burstEndAt !== null && input.now >= s.burstEndAt) release(s.shown);
       }
-      if (s.phase === 'idle' && s.hold && input.now >= s.hold.until) { s.hold = null; s.shown = s.lastLive; }
+      if (s.phase === 'idle' && s.hold && input.now >= s.hold.until) { s.hold = null; s.sent = []; s.shown = s.lastLive; }
       break;
     case 'liveUpdated':
       s.lastLive = input.value;
-      if (s.phase === 'idle' && s.hold && !s.hold.failed && near(input.value, s.hold.value, config.step / 2)) s.hold = null;
+      if (s.priorHold && (input.now >= s.priorHold.hold.until || confirms({ ...s, start: s.priorHold.start ?? s.start, sent: s.priorHold.sent }, input.value, s.priorHold.hold.value, s.step))) s.priorHold = null;
+      if (s.phase === 'idle' && s.hold && !s.hold.failed && confirms(s, input.value, s.hold.value, s.step)) { s.hold = null; s.sent = []; }
       if (s.phase === 'idle' && !s.inFlight && !s.queued && (!s.hold || s.hold.failed || input.now >= s.hold.until)) s.shown = input.value;
       break;
     case 'finished': {
@@ -191,8 +216,8 @@ export function step(previous: State, input: Input, config: Config): Result {
         s.queued = null;
         if (s.phase === 'drag' || s.phase === 'burst') s.lastSent = null;
         else if (!done.isFinal && s.lastSubmitted !== null && !same(s.lastSubmitted, done.value)) {
-          if (near(s.lastLive, s.lastSubmitted, config.step / 2)) { s.hold = null; s.shown = s.lastLive; }
-          else { s.hold = { value: s.lastSubmitted, until: input.now + HOLD_MS, failed: false }; s.shown = s.lastSubmitted; }
+          if (confirms(s, s.lastLive, s.lastSubmitted, s.step)) { s.hold = null; s.sent = []; s.shown = s.lastLive; }
+          else { s.hold = { value: s.lastSubmitted, until: input.now + holdMs, failed: false }; s.shown = s.lastSubmitted; }
         } else if (s.hold) { s.hold.failed = true; s.shown = s.lastLive; }
       }
       break;

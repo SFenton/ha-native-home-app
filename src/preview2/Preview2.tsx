@@ -76,6 +76,7 @@ export interface Preview2Props {
   /** The text size simulated, as a fraction of the app's default (the simulator's Smaller Text and Larger Text); 1 when absent. */
   textScale?: number;
   deviceDelay?: number;
+  deviceEcho?: { mode: 'delay' | 'ramp'; delayMs: number };
   /** The Studio's Appearance setting when it is Light or Dark: a sheet that declares `system` is drawn in it. Absent when the Studio follows the system. */
   appearance?: 'light' | 'dark';
   /** Overrides the shared workspace ink. Without a provider, the shipped primary default is used (`tile-ink-gate.ts`). */
@@ -121,6 +122,13 @@ export default function Preview2(props: Preview2Props) {
   }
   const latest = useRef({ ...props, nav });
   latest.current = { ...props, nav };
+  const completionTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const echoTimers = useRef(new Map<string, Set<ReturnType<typeof setTimeout>>>());
+  const echoPrevious = useRef(new Map<string, number>());
+  useEffect(() => () => {
+    for (const timer of completionTimers.current) clearTimeout(timer);
+    for (const timers of echoTimers.current.values()) for (const timer of timers) clearTimeout(timer);
+  }, []);
   const commit = useCallback((next: NavState) => {
     const from = latest.current;
     if (next === from.nav) return;
@@ -135,22 +143,45 @@ export default function Preview2(props: Preview2Props) {
     const now = latest.current;
     if (now.mode !== 'use') { onComplete?.(true); return; }
     const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
-    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0);
+    const echo = onComplete ? now.deviceEcho : undefined;
+    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
     if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
     markPerson();
     if (plan.overlay) { latest.current = { ...now, overlay: plan.overlay }; now.onOverlayChange(plan.overlay); }
     if (plan.call) deliverCall(plan.call);
     if (plan.simulated) now.onSimulatedCall?.(plan.simulated);
     if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender));
-    if (plan.call && delay) {
+    if (plan.call && (delay || echo)) {
       const call = plan.call;
-      setTimeout(() => {
+      const apply = (value: Json | undefined) => {
         const current = latest.current;
-        const input = { document: current.document, house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control, controlValues, confirmed, scope };
+        const input = { document: current.document, house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control: value, controlValues, confirmed, scope };
         const next = planAction(action, input).overlay;
         if (next) { latest.current = { ...current, overlay: next }; current.onOverlayChange(next); }
-        void call; onComplete?.(true);
-      }, delay);
+      };
+      const site = call.entityIds.join(',') || `${call.domain}.${call.service}`;
+      for (const timer of echoTimers.current.get(site) ?? []) clearTimeout(timer);
+      echoTimers.current.delete(site);
+      if (echo) {
+        const timers = new Set<ReturnType<typeof setTimeout>>();
+        echoTimers.current.set(site, timers);
+        const target = typeof control === 'number' ? control : typeof call.data.control === 'number' ? call.data.control : undefined;
+        const previous = echoPrevious.current.get(site);
+        if (target !== undefined) echoPrevious.current.set(site, target);
+        const schedule = (at: number, value: Json | undefined) => {
+          const timer = setTimeout(() => { timers.delete(timer); if (!timers.size && echoTimers.current.get(site) === timers) echoTimers.current.delete(site); apply(value); }, at);
+          timers.add(timer);
+        };
+        if (echo.mode === 'ramp' && previous !== undefined && target !== undefined) {
+          if (echo.delayMs > 150) schedule(delay + 150, previous + (target - previous) * 0.35);
+          if (echo.delayMs > 350) schedule(delay + 350, previous + (target - previous) * 0.65);
+        }
+        schedule(delay + echo.delayMs, control);
+      }
+      if (delay) {
+        const timer = setTimeout(() => { completionTimers.current.delete(timer); if (!echo) apply(control); onComplete?.(true); }, delay);
+        completionTimers.current.add(timer);
+      } else { if (!echo) apply(control); onComplete?.(true); }
     } else onComplete?.(true);
   }, [commit]);
   /** Navigation that Edit keeps live: Back in the sheet's bar and rail steps out of a level. Everything else in Edit selects. */

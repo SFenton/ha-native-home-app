@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { evaluatePredicate } from '../shared/composition/evaluator';
 import type { CallService, CompositionActionSlot } from '../shared/composition/schema';
 import type { ContinuousActionSlot, ContinuousLeafAction, Config, Input, State } from '../shared/composition/continuous-commit';
-import { displayedValue, initialState, step, wakeAt as deadline } from '../shared/composition/continuous-commit';
+import { displayedValue, initialState, isHolding, step, wakeAt as deadline } from '../shared/composition/continuous-commit';
 import type { Json } from '../shared/types';
 import { useRender } from './render-context';
 
@@ -68,6 +68,9 @@ export function useContinuousCommit({ site, config, live, slots, execute, values
     }
     redraw(n => n + 1);
   };
+  const syncLive = (live: number | undefined) => {
+    if (live !== undefined && live !== state.current.lastLive) send({ type: 'liveUpdated', value: live, now: Date.now() });
+  };
   const current = state.current;
   const wake = deadline(current, config.policy);
   useEffect(() => {
@@ -77,8 +80,12 @@ export function useContinuousCommit({ site, config, live, slots, execute, values
   }, [wake]);
   useEffect(() => { if (live !== undefined) send({ type: 'liveUpdated', value: live, now: Date.now() }); }, [live]);
   return { state: current, shown: live === undefined ? undefined : displayedValue(current, live, Date.now()),
+    displayedNow: () => latest.current.live === undefined ? undefined : displayedValue(state.current, latest.current.live, Date.now()),
+    isHoldingNow: () => isHolding(state.current, Date.now()),
+    isDraggingNow: () => state.current.phase === 'drag' || state.current.phase === 'burst',
     begin: (value: number, tag?: string) => send({ type: 'begin', value, now: Date.now(), ...(tag !== undefined ? { tag } : {}) }), move: (value: number) => send({ type: 'move', value, now: Date.now() }),
-    release: (value: number) => send({ type: 'release', value, now: Date.now() }), cancel: () => send({ type: 'cancel', now: Date.now() }),
+    release: (value: number, live?: number) => { syncLive(live ?? latest.current.live); send({ type: 'release', value, now: Date.now() }); },
+    cancel: (live?: number) => { syncLive(live ?? latest.current.live); send({ type: 'cancel', now: Date.now() }); },
     step: (value: number, tag?: string, from?: number) => send({ type: 'step', value, now: Date.now(), ...(tag !== undefined ? { tag } : {}), ...(from !== undefined ? { from } : {}) }),
     site };
 }
