@@ -4,7 +4,7 @@ export const ROLE_SCHEMA: string;
 
 export type VerdictKind = 'diagnosis' | 'signoff' | 'validation';
 export type Verdict = 'PROVEN' | 'REROUTE' | 'UNPROVEN' | 'APPROVED' | 'CHANGES_REQUESTED' | 'PASS' | 'FAIL' | 'MISSING';
-export type GateStatus = 'proven' | 'reroute' | 'unproven' | 'approved' | 'changes_requested' | 'pass' | 'fail' | 'missing' | 'stale' | 'cap_reached' | 'child_refused';
+export type GateStatus = 'proven' | 'reroute' | 'unproven' | 'approved' | 'changes_requested' | 'pass' | 'fail' | 'missing' | 'malformed' | 'stale' | 'cap_reached' | 'child_refused';
 
 export interface VerdictRecord { file: string; rawLine: string; verdict: Verdict }
 export interface Finding { severity: 'BLOCKER' | 'NIT' | 'OUT-OF-SCOPE'; text: string; file: string; line: number }

@@ -11,6 +11,7 @@ export const ROLE_SCHEMA = 'tandem-role/v1';
 
 const WRAPPERS = ['**', '__', '`'];
 const KINDS = new Set(['diagnosis', 'signoff', 'validation']);
+const PASSING = new Set(['PROVEN', 'APPROVED', 'PASS']);
 const TERMINAL = {
   diagnosis: { 'ROOT-CAUSE: PROVEN': 'PROVEN', 'ROOT-CAUSE: REROUTE': 'REROUTE', 'ROOT-CAUSE: UNPROVEN': 'UNPROVEN' },
   signoff: { 'SIGN-OFF: APPROVED': 'APPROVED', 'SIGN-OFF: CHANGES_REQUESTED': 'CHANGES_REQUESTED' },
@@ -113,9 +114,13 @@ function verifyShas(files, repoDir) {
     const shas = shasFrom(file).studio;
     if (!shas?.length) { failures.push(`${file}: missing studio SHA`); continue; }
     for (const sha of shas) {
-      if (!/^[a-f0-9]{7,40}$/i.test(sha) || (head !== sha.toLowerCase() && !head.startsWith(sha.toLowerCase()))) {
+      if (!/^[0-9a-fA-F]{4,40}$/.test(sha) || (head !== sha.toLowerCase() && !head.startsWith(sha.toLowerCase()))) {
         failures.push(`${file}: studio SHA mismatch (expected ${sha}, HEAD ${head})`);
       }
+    }
+    const valid = shas.filter((sha) => /^[0-9a-fA-F]{4,40}$/.test(sha)).map((sha) => sha.toLowerCase());
+    if (valid.some((sha) => valid.some((other) => !sha.startsWith(other) && !other.startsWith(sha)))) {
+      failures.push(`${file}: conflicting studio SHA declarations`);
     }
   }
   if (status) failures.push('studio: dirty working tree');
@@ -147,8 +152,12 @@ export function checkVerdicts(kind, files, options = {}) {
   const verdicts = files.map((file) => parseVerdict(kind, file));
   const values = verdicts.map((item) => item.verdict);
   const findings = files.flatMap(findingsFrom);
+  const contradictory = verdicts.filter((item) => PASSING.has(item.verdict)
+    && findings.some((finding) => finding.file === item.file && finding.severity === 'BLOCKER'));
   let status, exitCode;
-  if (files.length < min || values.includes('MISSING')) {
+  if (contradictory.length) {
+    status = 'malformed'; exitCode = 2;
+  } else if (files.length < min || values.includes('MISSING')) {
     status = 'missing'; exitCode = 2;
   } else if (kind === 'diagnosis') {
     if (values.includes('REROUTE')) { status = 'reroute'; exitCode = 3; }
@@ -163,7 +172,9 @@ export function checkVerdicts(kind, files, options = {}) {
     status = 'pass'; exitCode = 0;
   }
   const document = { schema: SCHEMA, kind, unanimous: exitCode === 0, status, verdicts, exitCode, minFiles: min, findings };
-  if (kind === 'validation' && status === 'fail' && !findings.some((item) => item.severity === 'BLOCKER')) {
+  if (contradictory.length) {
+    document.reason = `${contradictory.map((item) => item.file).join(', ')}: passing verdict conflicts with BLOCKER: finding`;
+  } else if (kind === 'validation' && status === 'fail' && !findings.some((item) => item.severity === 'BLOCKER')) {
     document.status = 'missing';
     document.reason = 'VALIDATION: FAIL requires at least one BLOCKER: line';
     document.unanimous = false;
@@ -194,7 +205,7 @@ export function enhancedCheck(options) {
   const result = checkVerdicts(kind, files, { min });
   const findings = result.document.findings;
   const checkShas = options.checkShas ?? options.checkSha ?? false;
-  if (checkShas) {
+  if (checkShas && result.document.status !== 'malformed') {
     const failures = verifyShas(files, repoDir);
     if (failures.length) {
       result.document.status = 'stale';
@@ -202,7 +213,7 @@ export function enhancedCheck(options) {
       result.exitCode = 4;
     }
   }
-  if (options.round !== undefined && (options.round > max || (options.round >= max && result.exitCode !== 0))) {
+  if (result.document.status !== 'malformed' && options.round !== undefined && (options.round > max || (options.round >= max && result.exitCode !== 0))) {
     result.document.status = 'cap_reached';
     result.document.reason = `round ${options.round} reached cap ${max}; escalate to operator`;
     result.exitCode = 3;

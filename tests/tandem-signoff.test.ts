@@ -138,6 +138,36 @@ describe('tandem-signoff gate', () => {
     expect(enhancedCheck({ kind: 'validation', files: [validation], allowManaged: true }).exitCode).toBe(0);
   });
 
+  it('rejects passing verdicts with blockers in the same file as malformed', () => {
+    const dir = makeTempDir();
+    const cases = [
+      { kind: 'validation' as const, terminal: 'VALIDATION: PASS', other: 'VALIDATION: FAIL' },
+      { kind: 'signoff' as const, terminal: 'SIGN-OFF: APPROVED', other: 'SIGN-OFF: CHANGES_REQUESTED' },
+      { kind: 'diagnosis' as const, terminal: 'ROOT-CAUSE: PROVEN', other: 'ROOT-CAUSE: UNPROVEN' },
+    ];
+    for (const { kind, terminal, other } of cases) {
+      const bad = writeFile(dir, `${kind}-bad.txt`, `BLOCKER: ${kind} issue\n${terminal}`);
+      const clean = writeFile(dir, `${kind}-clean.txt`, terminal);
+      const result = checkVerdicts(kind, [clean, bad], { min: 1 });
+      expect(result.exitCode).toBe(2);
+      expect(result.document).toMatchObject({ status: 'malformed', unanimous: false, findings: [{ severity: 'BLOCKER' }] });
+      expect(result.document.reason).toContain(bad);
+      const nonpassing = writeFile(dir, `${kind}-other.txt`, `BLOCKER: separate issue\n${other}`);
+      const enhanced = enhancedCheck({ kind, files: [nonpassing, bad], min: 1, round: 3, allowManaged: true });
+      expect(enhanced).toMatchObject({ exitCode: 2, document: { status: 'malformed' } });
+      const cliResult = cli(['check', '--kind', kind, '--min', '1', '--allow-managed', '--json', bad]);
+      expect(cliResult.status).toBe(2);
+      expect(JSON.parse(cliResult.stdout)).toMatchObject({ status: 'malformed', exitCode: 2 });
+    }
+  });
+
+  it('does not treat a blocker in another file as a contradiction with a passing verdict', () => {
+    const dir = makeTempDir();
+    const passing = writeFile(dir, 'passing.txt', 'VALIDATION: PASS');
+    const failing = writeFile(dir, 'failing.txt', 'BLOCKER: issue\nVALIDATION: FAIL');
+    expect(checkVerdicts('validation', [passing, failing])).toMatchObject({ exitCode: 1, document: { status: 'fail' } });
+  });
+
   it('rejects noncanonical verdicts and invalid CLI options', () => {
     const dir = makeTempDir();
     const path = writeFile(dir, 'verdict.txt', 'VALIDATION: GREEN');
@@ -205,6 +235,43 @@ describe('tandem-signoff gate', () => {
     expect(cli(['check', '--kind', 'validation', '--repo-dir', dir, '--allow-managed', '--check-shas', file]).status).toBe(4);
     writeFile(outside, 'verdict.txt', 'TANDEM-SHA: 1234567\nVALIDATION: PASS');
     expect(cli(['check', '--kind', 'validation', '--repo-dir', dir, '--allow-managed', '--check-shas', file]).status).toBe(4);
+  });
+
+  it('accepts 4–40 character SHA prefixes and rejects shorter prefixes as stale', () => {
+    const dir = repository();
+    const outside = makeTempDir();
+    const file = writeFile(outside, 'verdict.txt', '');
+    const sha = git(dir, 'rev-parse', 'HEAD');
+    for (const size of [1, 2, 3, 4, 6, 40]) {
+      writeFile(outside, 'verdict.txt', `TANDEM-SHA: ${sha.slice(0, size).toUpperCase()}\nVALIDATION: PASS`);
+      const result = enhancedCheck({ kind: 'validation', files: [file], repoDir: dir, checkSha: true });
+      expect(result.exitCode).toBe(size < 4 ? 4 : 0);
+      expect(result.document.status).toBe(size < 4 ? 'stale' : 'pass');
+    }
+  });
+
+  it('checks every repeated SHA declaration and rejects conflicts across lines and files', () => {
+    const dir = repository();
+    const outside = makeTempDir();
+    const sha = git(dir, 'rev-parse', 'HEAD');
+    const wrong = sha[0] === '0' ? `1${sha.slice(1)}` : `0${sha.slice(1)}`;
+    const file = writeFile(outside, 'verdict.txt', '');
+    const same = writeFile(outside, 'same.txt', `TANDEM-SHA: studio=${sha.slice(0, 6)}\nVALIDATION: PASS`);
+    const mismatched = writeFile(outside, 'mismatched.txt', `TANDEM-SHA: studio=${wrong.slice(0, 6)}\nVALIDATION: PASS`);
+    for (const lines of [
+      `TANDEM-SHA: ${sha}\nTANDEM-SHA: studio=${wrong}`,
+      `TANDEM-SHAS: studio=${sha.slice(0, 6)} studio=${wrong.slice(0, 6)}`,
+      `TANDEM-SHA: studio=${wrong}\nTANDEM-SHAS: studio=${sha}`,
+    ]) {
+      writeFile(outside, 'verdict.txt', `${lines}\nVALIDATION: PASS`);
+      const result = enhancedCheck({ kind: 'validation', files: [file], repoDir: dir, checkShas: true });
+      expect(result).toMatchObject({ exitCode: 4, document: { status: 'stale' } });
+      expect(result.document.reasons).toContainEqual(expect.stringContaining('conflicting studio SHA'));
+    }
+    writeFile(outside, 'verdict.txt', `TANDEM-SHA: ${sha}\nTANDEM-SHAS: studio=${sha.slice(0, 6)}\nVALIDATION: PASS`);
+    expect(enhancedCheck({ kind: 'validation', files: [file, same], repoDir: dir, checkSha: true }).exitCode).toBe(0);
+    expect(enhancedCheck({ kind: 'validation', files: [same, mismatched], repoDir: dir, checkSha: true }))
+      .toMatchObject({ exitCode: 4, document: { status: 'stale' } });
   });
 
   it('rejects dirty SHAs and each missing SHA in multi-file checks', () => {
