@@ -58,7 +58,7 @@ describe('continuous follow compiler', () => {
     expect((entry.node as any).props.swipe.commit).toEqual({ mode: 'live', intervalMs: 300, minDelta: 5 });
     expect((installLightTemplates(installed, { overwrite: true }).componentLibrary!.find(item => item.id === 'tpl-light-tile')!.node as any).props.swipe.commit).toEqual({ mode: 'live', intervalMs: 300, minDelta: 5 });
     expect(lightTemplateRef('parent', 'Parent', 'light.demo', { follow: policy(['child']) as never }).values?.swipeFollow).toEqual(policy(['child']));
-    const options = { idPrefix: 'group', group: 'light.group', members: [{ entityId: 'light.a', title: 'A' }, { entityId: 'light.b', title: 'B' }] };
+    const options = { idPrefix: 'group', group: 'light.group', members: [{ entityId: 'light.demo_a', title: 'A' }, { entityId: 'light.demo_b', title: 'B' }] };
     expect((roomLightsSections(options)[0] as any).children[0].values).toBeUndefined();
     expect((roomLightsSections({ ...options, follow: { mode: 'scale', display: 'mean' } })[0] as any).children[0].values.swipeFollow).toEqual(policy(['group-member-1', 'group-member-2']));
   });

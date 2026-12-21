@@ -38,11 +38,11 @@ describe('Studio continuous commit policy', () => {
     const next = replaceAt({ ...doc, dataSources: [...doc.dataSources, source] } as CompositionDocument, [...target, 'props', 'swipe'], swipe);
     const house = { states: new Map([['cover.demo', { entityId: 'cover.demo', name: 'Door', state: 'closed', deviceClass: 'door' }]]) };
     expect(runChecks(next, house).problems.some(problem => problem.sentence.includes('door can open'))).toBe(true);
-    const mixedSwipe = { ...swipe, action: { ...swipe.action!, target: { entity_id: { type: 'literal', value: ['cover.shade', 'cover.garage'] } } } };
+    const mixedSwipe = { ...swipe, action: { ...swipe.action!, target: { entity_id: { type: 'literal', value: ['cover.demo_shade', 'cover.demo_garage'] } } } };
     const mixedDoc = replaceAt({ ...doc, dataSources: [...doc.dataSources, source] } as CompositionDocument, [...target, 'props', 'swipe'], mixedSwipe);
     const mixedHouse = { states: new Map([
-      ['cover.shade', { entityId: 'cover.shade', name: 'Shade', state: 'open', deviceClass: 'shade' }],
-      ['cover.garage', { entityId: 'cover.garage', name: 'Garage', state: 'closed', deviceClass: 'garage' }],
+      ['cover.demo_shade', { entityId: 'cover.demo_shade', name: 'Shade', state: 'open', deviceClass: 'shade' }],
+      ['cover.demo_garage', { entityId: 'cover.demo_garage', name: 'Garage', state: 'closed', deviceClass: 'garage' }],
     ]) };
     expect(runChecks(mixedDoc, mixedHouse).problems.some(problem => problem.sentence.includes('door can open'))).toBe(true);
     const dragDoorSwipe = {
@@ -50,7 +50,7 @@ describe('Studio continuous commit policy', () => {
       action: undefined,
       onDragChange: {
         type: 'conditional',
-        cases: [{ when: { type: 'viewer', isAdmin: true }, then: { type: 'call-service', domain: 'cover', service: 'set_cover_position', target: { entity_id: { type: 'literal', value: 'cover.garage' } } } }],
+        cases: [{ when: { type: 'viewer', isAdmin: true }, then: { type: 'call-service', domain: 'cover', service: 'set_cover_position', target: { entity_id: { type: 'literal', value: 'cover.demo_garage' } } } }],
         otherwise: { type: 'none' },
       },
     };

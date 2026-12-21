@@ -165,7 +165,7 @@ describe('continuous preview hook', () => {
       dispatch: (_a, _v, scope, _cv, done) => { scopes.push(scope); done?.(true); },
       records: {
         sources: [{ id: 'items', kind: 'model', model: 'pipeline@1', inputs: { steps: [] } } as never],
-        use: () => ({ state: 'ready', records: [{ entity_id: 'light.a' }] }),
+        use: () => ({ state: 'ready', records: [{ entity_id: 'light.demo_a' }] }),
       },
       store: createSelectionStore(), previous: new Map(),
     };
@@ -190,8 +190,8 @@ describe('continuous preview hook', () => {
     expect(screen.getByText('60%')).toBeTruthy();
     fireEvent.pointerUp(input, { target: { value: '60' } });
     expect(scopes).toEqual([
-      { item: { entity_id: 'light.a' }, index: 0 },
-      { item: { entity_id: 'light.a' }, index: 0 },
+      { item: { entity_id: 'light.demo_a' }, index: 0 },
+      { item: { entity_id: 'light.demo_a' }, index: 0 },
     ]);
   });
   it('dispatches zeroAction through the preview adapter even when no primary action is authored', () => {
