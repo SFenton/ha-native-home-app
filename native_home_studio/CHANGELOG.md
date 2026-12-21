@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- add sh.tile-ground@1 tile ground colors and split-ink parity
+- add sh.continuous-commit@1 and sh.continuous-follow@1 continuous controls
+
 ## 0.5.0
 
 - add sheet modal push, swipe grabber, and uniform 72pt room light modals
