@@ -9,8 +9,15 @@ const postureControls: readonly { posture: Posture; label: string; icon: ReactNo
   { posture: 'unfolded', label: 'Unfolded', icon: <Columns2 size={18} aria-hidden/> },
 ];
 
+const delaySteps = [0, 300, 1000] as const;
+const delayLabel = (value: number) => value === 0 ? 'Off' : value === 300 ? '300ms' : '1s';
+
 export function DeviceDelay({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  return <label className="w2-rail-delay">Device Delay<select aria-label="Device Delay" value={value} onChange={event => onChange(Number(event.target.value))}><option value={0}>Off</option><option value={300}>300ms</option><option value={1000}>1s</option></select></label>;
+  const next = delaySteps[(delaySteps.indexOf(value as 0 | 300 | 1000) + 1) % delaySteps.length];
+  const label = delayLabel(value);
+  return <button type="button" className="w2-icon-button w2-rail-delay" aria-label="Device Delay" title={`Device Delay: ${label}`} aria-pressed={value > 0} data-delay={String(value)} onClick={() => onChange(next)}>
+    <span aria-hidden>{value === 0 ? '0ms' : value === 300 ? '300' : '1s'}</span>
+  </button>;
 }
 
 /**

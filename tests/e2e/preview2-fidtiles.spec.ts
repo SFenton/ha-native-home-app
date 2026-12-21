@@ -61,9 +61,9 @@ for (const view of viewports) for (const scheme of schemes) {
     await open(page, view, scheme, 'page:page-fid-custom-lights');
     await shot(page, 'item3-custom-lights', scheme, view);
     if (!checks) return;
-    const names = page.locator('.sh-dv-lighttile .sh-row-copy strong');
+    const names = page.locator('.sh-dv-lighttile-body .sh-row-copy strong');
     await expect(names).toHaveCount(4);
-    await expect(page.locator('.sh-dv-lighttile-glyph')).toHaveCount(4);
+    await expect(page.locator('.sh-dv-lighttile-body .sh-dv-lighttile-glyph')).toHaveCount(4);
     await expect(page.locator('.sh-dv-chev')).toHaveCount(3);
     for (const name of await names.all()) {
       const box = (await name.boundingBox())!;
@@ -72,7 +72,7 @@ for (const view of viewports) for (const scheme of schemes) {
       expect(await name.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     }
     for (const tileBox of await page.locator('.sh-dv-lighttile').all()) {
-      const power = (await tileBox.locator('.sh-dv-disc').boundingBox())!, copy = (await tileBox.locator('.sh-row-copy').boundingBox())!;
+      const power = (await tileBox.locator('.sh-dv-disc').boundingBox())!, copy = (await tileBox.locator('.sh-dv-lighttile-body .sh-row-copy').boundingBox())!;
       expect(power.x).toBeGreaterThanOrEqual(copy.x + copy.width - 1);
     }
   });
@@ -83,12 +83,12 @@ for (const view of viewports) for (const scheme of schemes) {
     if (!checks) return;
     const dim = tile(page, 'fid-room-dim');
     await expect(dim.locator('.sh-swipe-band')).toHaveCount(1);
-    await expect(dim.locator('.sh-tile-line')).toHaveText('50%');
+    await expect(dim.locator('.sh-tile-body .sh-tile-line')).toHaveText('50%');
     await expect(dim.locator('.sh-tile-disc')).toHaveCount(1);
-    await expect(tile(page, 'fid-room-plain').locator('.sh-tile-line')).toHaveText('On');
+    await expect(tile(page, 'fid-room-plain').locator('.sh-tile-body .sh-tile-line')).toHaveText('On');
     await expect(tile(page, 'fid-room-plain').locator('.sh-tile-disc')).toHaveCount(1);
-    await expect(tile(page, 'fid-room-off').locator('.sh-tile-line')).toHaveText('Off');
-    await expect(tile(page, 'fid-room-dead').locator('.sh-tile-line')).toHaveText('Unavailable');
+    await expect(tile(page, 'fid-room-off').locator('.sh-tile-body .sh-tile-line')).toHaveText('Off');
+    await expect(tile(page, 'fid-room-dead').locator('.sh-tile-body .sh-tile-line')).toHaveText('Unavailable');
     await expect(tile(page, 'fid-vent-open').locator('.sh-tile-line')).toHaveText('Open · 60%');
     await expect(tile(page, 'fid-vent-closed').locator('.sh-tile-line')).toHaveText('Closed');
     await expect(tile(page, 'fid-contact-plain').locator('.sh-tile-line')).toHaveCount(0);

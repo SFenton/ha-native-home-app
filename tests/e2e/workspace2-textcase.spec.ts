@@ -147,7 +147,11 @@ test('Colors: a state style fill can be a pair, and the tile draws the one for t
   const tile = previewRoot(page).locator('[data-sel="node:demo-garage"] .sh-state-tile, [data-sel="node:demo-garage"].sh-state-tile').first();
   const paint = (scheme?: 'light') => tile.evaluate((element, forced) => {
     if (forced) (element as HTMLElement).style.colorScheme = forced;
-    const color = getComputedStyle(element).backgroundColor;
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--fill)';
+    element.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
     (element as HTMLElement).style.colorScheme = '';
     return color;
   }, scheme);
@@ -159,6 +163,7 @@ test('Colors: a state style fill can be a pair, and the tile draws the one for t
   await page.getByRole('radio', { name: 'Pink' }).click();
   await back(page);
   await snap(page, `${prefix(page)}-state-style-pair`);
+  await expect(tile.locator('.sh-tile-band')).toBeVisible();
   await expect.poll(() => paint()).toBe('rgb(255, 45, 85)');
   expect(await paint('light')).toBe('rgb(48, 176, 199)');
 });

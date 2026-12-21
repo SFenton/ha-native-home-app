@@ -39,7 +39,7 @@ export function BrightnessTile({ title, entity, open, swipe, words, badge }: { t
     return <div className="sh-dv-lighttile" data-off={off ? '' : undefined} data-state={dead ? 'unavailable' : undefined} data-partial={partial ? 'true' : undefined} data-full={full ? 'true' : undefined} data-band-clip={bandClip ? 'true' : undefined} style={{ '--band': color, '--level': dead || swipe?.swipe.band === false ? '0%' : `${percent}%`, '--share': percent / 100, '--dv-reserve': open ? '92px' : '68px' } as CSSProperties}>
       <span className="sh-dv-lighttile-band" aria-hidden="true"/>
       <span className="sh-dv-lighttile-body">{foreground}</span>
-      <span className="sh-dv-lighttile-band-ink" aria-hidden="true" inert>{foreground}</span>
+      {bandClip && <span className="sh-dv-lighttile-band-ink" aria-hidden="true" inert>{foreground}</span>}
       <span className="sh-dv-lighttile-actions">
         <UseButton className="sh-dv-disc" label={`${off ? 'Turn On' : 'Turn Off'} ${title}`} disabled={dead}
           onPress={() => send(entity?.entityId, off ? 'turn_on' : 'turn_off')}><Power size={18}/></UseButton>

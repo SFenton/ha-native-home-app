@@ -37,7 +37,11 @@ for (const kind of ['dial', 'slider'] as const) test(`${kind}: Sends, Pace and D
   await expect(policy.getByRole('group', { name: 'Pace' })).toBeVisible();
   await snap(page, `${isPhone(page) ? 'phone' : 'desktop'}-${kind}-commit`);
   if (isPhone(page)) await panel.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByLabel('Device Delay', { exact: true })).toBeVisible();
-  await page.getByLabel('Device Delay', { exact: true }).selectOption('300');
-  await expect(page.getByLabel('Device Delay', { exact: true })).toHaveValue('300');
+  const delay = page.getByRole('button', { name: 'Device Delay', exact: true });
+  await expect(delay).toBeVisible();
+  await expect(delay).toHaveAttribute('data-delay', '0');
+  await delay.click();
+  await expect(delay).toHaveAttribute('data-delay', '300');
+  await delay.click();
+  await expect(delay).toHaveAttribute('data-delay', '1000');
 });
