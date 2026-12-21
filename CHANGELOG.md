@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Maintenance and internal changes.
+
 ## 0.7.0
 
 - add confirmation-based continuous commit hold and live-fade pacing presets
