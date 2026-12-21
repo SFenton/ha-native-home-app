@@ -18,7 +18,7 @@ node scripts/pr-shepherd.mjs preflight --json
 ```
 
 4. Resolve any `refusals` (dirty tree, protected branch, non-GitHub remote, diverged remote branch, secrets, or `.local/`/`data/` files) and check `warnings` (`stale-local-base`, `branch-behind-base`, `release-notes-body-only`). Exit `7` means zero commits ahead of `main` (`no-changes`); stop cleanly.
-5. Run `npm run scan:house` and the local checks indicated by `checkPlan` (computed from `scripts/pr-checks.mjs`):
+5. Run `npm run scan:house` and the local checks indicated by `checkPlan` (computed from `scripts/pr-checks.mjs`); `npm run ci:local -- --list --json` previews the offline command map and `npm run ci:local` executes it:
    - `npm run check:release` when release metadata changed.
    - `npm test` (or `npx vitest related ... --run` for scoped unit checks).
    - `EDIT_BOUNDARY_GATES=1 npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts` when edit-boundary files changed.
@@ -82,5 +82,6 @@ node scripts/pr-shepherd.mjs status --pr <number> --json
 
 - Never bypass dirty-worktree, diff-secret, `npm run scan:house`, local-remote, force-push, or diverged-remote refusals.
 - Never merge or enable auto-merge for anyone other than `SFenton`; if `nextAction` is `manual-merge-required`, hand back without merging.
-- Never edit or deploy the iOS app or `fenton_home` Core integration from this workflow.
+- Never edit or deploy the iOS app or Home Assistant Core integration from this workflow.
+- A delegated child must refuse PR work; in managed worktrees preflight exits `5` without `--allow-managed`. Only an operator-authorized orchestrator may pass that flag. Do not invoke this skill from a child brief.
 - Delegated child agents **never** call `watch_pull_request`, and their last line after PR work must be `PR <full URL>, head <SHA>, checks and reviews <state>`.

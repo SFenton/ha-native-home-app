@@ -1,7 +1,29 @@
-import { describe, expect, it } from 'vitest';
-import { fullChecksPlan, planPrChecks } from '../scripts/pr-checks.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { fullChecksPlan, localChangedFiles, localChecksPlan, planPrChecks, runLocalChecks } from '../scripts/pr-checks.mjs';
 
 const alwaysExists = () => true;
+const tempDirs: string[] = [];
+
+function temporary() {
+  const dir = mkdtempSync(join(tmpdir(), 'studio-ci-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function git(dir: string, ...args: string[]) {
+  const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(result.stderr);
+  return result.stdout.trim();
+}
+
+afterEach(() => {
+  while (tempDirs.length) rmSync(tempDirs.pop()!, { recursive: true, force: true });
+});
 
 describe('PR check planner', () => {
   it('skips code, test, e2e, and container jobs for docs-only or workflow-only changes', () => {
@@ -9,6 +31,7 @@ describe('PR check planner', () => {
       existsSync: alwaysExists,
       listE2eSpecs: () => [],
     });
+
     expect(plan).toEqual({
       full: false,
       runChecks: false,
@@ -97,6 +120,74 @@ describe('PR check planner', () => {
       runE2eChanged: false,
       runE2eFull: true,
       runContainer: true,
+    });
+  });
+
+  describe('offline local CI', () => {
+    it('finds the merge base offline and includes committed and working-tree changes', () => {
+      const dir = temporary();
+      git(dir, 'init', '-q');
+      git(dir, 'config', 'user.email', 'test@example.invalid');
+      git(dir, 'config', 'user.name', 'Test');
+      writeFileSync(join(dir, 'base.txt'), 'base');
+      git(dir, 'add', '.');
+      git(dir, 'commit', '-qm', 'base');
+      git(dir, 'branch', 'base');
+      git(dir, 'checkout', '-qb', 'feature');
+      writeFileSync(join(dir, 'committed.txt'), 'feature');
+      git(dir, 'add', '.');
+      git(dir, 'commit', '-qm', 'feature');
+      writeFileSync(join(dir, 'base.txt'), 'dirty');
+      expect(localChangedFiles('base', dir)).toEqual(['base.txt', 'committed.txt']);
+      expect(() => localChangedFiles('missing', dir)).toThrow();
+    });
+
+    it('always includes hygiene and emits the neutral command map with stable ids and cwd', () => {
+      const root = process.cwd();
+      const plan = localChecksPlan(['README.md'], { repoDir: root });
+      expect(plan).toEqual({ schema: 'tandem-ci/v1', repo: 'studio', tier: 'all', commands: [
+        { id: 'scan-house', cwd: root, cmd: ['npm', 'run', 'scan:house'], shell: 'npm run scan:house' },
+      ] });
+      const cli = spawnSync(process.execPath, [resolve('scripts/pr-checks.mjs'), 'local', '--list', '--json', '--base', 'HEAD'], { encoding: 'utf8' });
+      expect(cli.status).toBe(0);
+      expect(JSON.parse(cli.stdout)).toEqual(localChecksPlan(localChangedFiles('HEAD', root), { repoDir: root }));
+      expect(JSON.parse(cli.stdout).commands[0].cmd).toEqual(['npm', 'run', 'scan:house']);
+    });
+
+    it('matches workflow commands and runs selected commands sequentially, stopping at failure', () => {
+      const workflow = parse(readFileSync('.github/workflows/ci.yml', 'utf8'));
+      const steps = workflow.jobs.checks.steps as Array<{ name?: string; run?: string; if?: string }>;
+      const commands = steps.flatMap((step) => step.run ? [step.run] : []);
+      const e2eSteps = workflow.jobs['e2e-changed'].steps as Array<{ run?: string }>;
+      const e2eCommands = e2eSteps.flatMap((step) => step.run ? [step.run] : []);
+      const plan = localChecksPlan(['package.json', 'src/shared/composition/graph/edit.ts', 'tests/e2e/example.spec.ts'], {
+        repoDir: process.cwd(),
+        planOptions: { existsSync: () => true },
+      });
+      expect(plan.commands.map((item) => item.cmd.join(' '))).toEqual([
+        'npm run scan:house', 'npm run check:release', 'npm test',
+        'npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts',
+        'npm run build', 'npx playwright test tests/e2e/example.spec.ts',
+      ]);
+      for (const command of ['npm run scan:house', 'npm run check:release', 'npm test', 'npm run build',
+        'npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts']) expect(commands).toContain(command);
+      expect(commands).toContain('node scripts/pr-checks.mjs run-vitest');
+      expect(e2eCommands).toContain('node scripts/pr-checks.mjs run-e2e');
+      expect(commands).toContain('npm run typecheck');
+      expect(localChecksPlan(['server/app.ts'], { planOptions: { existsSync: () => true } }).commands.map((item) => item.cmd))
+        .toEqual([['npm', 'run', 'scan:house'], ['npx', 'vitest', 'related', 'server/app.ts', '--run', '--passWithNoTests'], ['npm', 'run', 'typecheck']]);
+      expect(localChecksPlan(['tests/e2e/example.spec.ts'], { planOptions: { existsSync: () => true } }).commands.at(-1)?.cmd)
+        .toEqual(['npx', 'playwright', 'test', 'tests/e2e/example.spec.ts']);
+      const calls: string[] = [];
+      const code = runLocalChecks(plan, { run: (cmd, args, _cwd, env) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const boundary = args.some((arg) => arg.endsWith('edit-boundary-cost.test.ts'));
+        if (boundary) expect(env.EDIT_BOUNDARY_GATES).toBe('1');
+        return { status: boundary ? 9 : 0 };
+      } });
+      expect(code).toBe(9);
+      expect(calls).toHaveLength(4);
+      expect(plan.commands.find((item) => item.id === 'edit-boundary')?.shell).toContain('EDIT_BOUNDARY_GATES=1 ');
     });
   });
 });
