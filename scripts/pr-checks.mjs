@@ -1,7 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+export const LOCAL_SCHEMA = 'tandem-ci/v1';
 
 const ALL_UNIT_TRIGGERS = new Set([
   'package.json',
@@ -186,6 +188,66 @@ function detectChangedFiles(baseSha) {
   }
 }
 
+function git(repoDir, args) {
+  return execFileSync('git', args, { cwd: repoDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+export function localChangedFiles(base = 'origin/main', repoDir = process.cwd()) {
+  const mergeBase = git(repoDir, ['merge-base', base, 'HEAD']);
+  return git(repoDir, ['diff', '--name-only', mergeBase]).split(/\r?\n/).filter(Boolean);
+}
+
+function quoteShell(value) {
+  return /^[A-Za-z0-9_./:=,@+-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/** Build the local command map from the same plan used by the CI workflow. */
+export function localChecksPlan(changedFiles, options = {}) {
+  const repoDir = options.repoDir ?? process.cwd();
+  const cwd = resolve(repoDir);
+  const plan = planPrChecks(changedFiles, {
+    existsSync: (file) => existsSync(resolve(cwd, file)),
+    listE2eSpecs: () => {
+      if (!existsSync(resolve(cwd, 'tests/e2e'))) return [];
+      return readdirSync(resolve(cwd, 'tests/e2e')).filter((name) => name.endsWith('.spec.ts')).sort().map((name) => `tests/e2e/${name}`);
+    },
+    readFileSync: (file) => readFileSync(resolve(cwd, file), 'utf8'),
+    ...options.planOptions,
+  });
+  const commands = [];
+  const add = (id, cmd) => commands.push({
+    id, cwd, cmd, shell: `${id === 'edit-boundary' ? 'EDIT_BOUNDARY_GATES=1 ' : ''}${cmd.map(quoteShell).join(' ')}`,
+  });
+  add('scan-house', ['npm', 'run', 'scan:house']);
+  if (plan.runReleaseCheck) add('release', ['npm', 'run', 'check:release']);
+  if (plan.runAllUnitTests) add('unit', ['npm', 'test']);
+  else if (plan.vitestRelated.length) add('unit-related', ['npx', 'vitest', 'related', ...plan.vitestRelated, '--run', '--passWithNoTests']);
+  if (plan.runEditBoundaryGates) add('edit-boundary', ['npx', 'vitest', 'run', 'tests/flows-canvas/integration/edit-boundary-cost.test.ts']);
+  if (plan.runBuild) add('build', ['npm', 'run', 'build']);
+  else if (plan.runTypecheck) add('typecheck', ['npm', 'run', 'typecheck']);
+  if (plan.runE2eChanged) add('e2e-changed', ['npx', 'playwright', 'test', ...plan.e2eSpecs]);
+  if (plan.runContainer) {
+    add('container-build', ['docker', 'build', '--tag', 'native-home-studio:check', '.']);
+    add('container-smoke', ['node', 'scripts/smoke-container.mjs']);
+  }
+  return { schema: LOCAL_SCHEMA, repo: 'studio', tier: 'all', commands };
+}
+
+export function runLocalChecks(document, options = {}) {
+  for (const command of document.commands) {
+    const env = { ...process.env };
+    if (command.id === 'edit-boundary') env.EDIT_BOUNDARY_GATES = '1';
+    const runner = options.run ?? ((cmd, args, cwd, environment) => spawnSync(cmd, args, {
+      cwd, env: environment, stdio: options.json ? ['ignore', 2, 'inherit'] : 'inherit',
+    }));
+    const result = runner(command.cmd[0], command.cmd.slice(1), command.cwd, env);
+    if (options.json && result.stdout) process.stderr.write(result.stdout);
+    if (result.error) throw result.error;
+    if (result.status !== 0) return result.status ?? 1;
+  }
+  return 0;
+}
+
 function writeOutputs(plan) {
   const lines = [
     `full=${plan.full}`,
@@ -229,11 +291,34 @@ function main() {
     const specs = parsePathList(process.env.E2E_SPECS, 'E2E_SPECS');
     if (specs.length === 0) return;
     execFileSync('npx', ['playwright', 'test', ...specs], { stdio: 'inherit' });
+  } else if (command === 'local') {
+    let list = false, json = false, base = 'origin/main';
+    for (let i = 3; i < process.argv.length; i += 1) {
+      const arg = process.argv[i];
+      if (arg === '--list') list = true;
+      else if (arg === '--json') json = true;
+      else if (arg === '--base') {
+        if (!process.argv[i + 1] || process.argv[i + 1].startsWith('--')) throw new Error('--base requires a value');
+        base = process.argv[++i];
+      } else if (arg.startsWith('--base=')) {
+        base = arg.slice('--base='.length);
+        if (!base) throw new Error('--base requires a value');
+      } else throw new Error(`unknown local option: ${arg}`);
+    }
+    const repoDir = git(process.cwd(), ['rev-parse', '--show-toplevel']);
+    const document = localChecksPlan(localChangedFiles(base, repoDir), { repoDir });
+    if (list) {
+      if (json) console.log(JSON.stringify(document));
+      else for (const item of document.commands) console.log(`${item.id}: ${item.shell}`);
+      return;
+    }
+    if (json) console.log(JSON.stringify(document));
+    process.exitCode = runLocalChecks(document, { json });
   } else {
-    throw new Error('Usage: node scripts/pr-checks.mjs plan|run-vitest|run-e2e');
+    throw new Error('Usage: node scripts/pr-checks.mjs plan|run-vitest|run-e2e|local [--list] [--json] [--base ref]');
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main();
+  try { main(); } catch (error) { console.error(`pr-checks: ${error.message}`); process.exitCode = 1; }
 }

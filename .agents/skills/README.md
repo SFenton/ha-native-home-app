@@ -4,5 +4,6 @@
 
 | Skill | Use for |
 |---|---|
-| [tandem-delegate](tandem-delegate/SKILL.md) | Operator-requested four-phase design, cross-review, implementation, and validation with deterministic sign-off gates |
+| [tandem-delegate](tandem-delegate/SKILL.md) | Operator-requested diagnosis, design, cross-review, implementation, and validation with deterministic gates |
+| [validate-and-fix](validate-and-fix/SKILL.md) | Scoped generic UX/functional validation and Studio-driven fixes, with optional reference-app comparison |
 | [pr](pr/SKILL.md) | End-to-end PR shepherding from branch preflight and PR creation through CI checks, review feedback, conflict resolution, and complete merge to `main` |

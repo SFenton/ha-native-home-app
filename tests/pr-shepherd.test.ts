@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   classifyChecks,
@@ -10,6 +14,25 @@ import {
 } from '../scripts/pr-shepherd.mjs';
 
 describe('pr-shepherd helpers', () => {
+  it('refuses managed preflight before remote operations unless explicitly allowed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'studio-pr-'));
+    try {
+      const git = (args: string[]) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+      expect(git(['init', '-q']).status).toBe(0);
+      const gitDir = git(['rev-parse', '--git-dir']).stdout.trim();
+      writeFileSync(resolve(dir, gitDir, 'tandem-managed.json'), '{"schema":"tandem-managed/v1"}');
+      const script = resolve('scripts/pr-shepherd.mjs');
+      const refused = spawnSync(process.execPath, [script, 'preflight', '--json'], { cwd: dir, encoding: 'utf8' });
+      expect(refused.status).toBe(5);
+      expect(JSON.parse(refused.stdout)).toMatchObject({ status: 'child_refused', refusals: [{ reason: 'managed-worktree' }] });
+      const allowed = spawnSync(process.execPath, [script, 'preflight', '--allow-managed', '--json'], { cwd: dir, encoding: 'utf8' });
+      expect(allowed.status).toBe(3);
+      expect(JSON.parse(allowed.stdout).refusals).not.toContainEqual(expect.objectContaining({ reason: 'managed-worktree' }));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('normalizes GitHub HTTPS and SSH remote URLs and rejects local paths', () => {
     expect(normalizeGithubSlug('https://github.com/SFenton/ha-native-home-app.git')).toBe('SFenton/ha-native-home-app');
     expect(normalizeGithubSlug('git@github.com:SFenton/ha-native-home-app.git')).toBe('SFenton/ha-native-home-app');

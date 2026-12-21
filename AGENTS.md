@@ -1,8 +1,16 @@
 # Native Home Studio
 
+## Delegated / Child-Mode Override
+
+This block preempts workflow routers when the prompt begins with `TANDEM-ROLE:`,
+uses a delegated-child header, or `<gitdir>/tandem-managed.json` is present.
+Do only the briefed role: do not invoke repository skills, start subagents,
+allocate worktrees or ports, commit, push, or open PRs. Write evidence only to
+`$TANDEM_EVIDENCE_DIR` when it is supplied; otherwise return it to the parent.
+
 This repository owns the Home Assistant App's configuration editor, preview,
 document contract, persistence, and publishing API. It does **not** own the iOS
-app or the existing `fenton_home` Core integration. Do not edit or deploy those
+app or the Home Assistant Core integration. Do not edit or deploy those
 projects as part of studio work.
 
 ## Architectural principles
@@ -25,7 +33,7 @@ projects as part of studio work.
 - All example content belongs in configuration. Settings, profile content,
   navigation, and support components must remain editable.
 - Browser device geometry and Live Activities are previews, not native hardware,
-  ActivityKit, or APNs validation. Never claim the unchanged iOS app renders SDUI.
+  ActivityKit, or APNs validation. Claim native rendering only with corresponding device evidence.
 - Prefer existing OSS primitives; retain licenses and document deviations.
 
 ## Verification
@@ -46,4 +54,5 @@ without corresponding evidence. Existing source research is not runtime proof.
 Repository agent skills live in `.agents/skills/`:
 
 - [tandem-delegate](.agents/skills/tandem-delegate/SKILL.md): operator-requested four-phase design, cross-review, implementation, and validation pass gated by `scripts/tandem-signoff.mjs`.
+- [validate-and-fix](.agents/skills/validate-and-fix/SKILL.md): scoped issue validation and generic Studio-configurable fixes.
 - [pr](.agents/skills/pr/SKILL.md): end-to-end pull request shepherding from setup and preflight through CI, review, conflict resolution, and complete merge to `main`, supported by `scripts/pr-shepherd.mjs`.

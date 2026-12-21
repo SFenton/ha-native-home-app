@@ -11,6 +11,7 @@
     "start": "NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "ci:local": "node scripts/pr-checks.mjs local",
     "typecheck": "tsc --noEmit",
     "scan:house": "tsx scripts/house-scan.ts",
     "check:release": "tsx scripts/release.ts check"

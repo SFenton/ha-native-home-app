@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { planPrChecks } from './pr-checks.mjs';
+import { managedWorktree } from './tandem-signoff.mjs';
 
 export const SCHEMA = 'studio.pr-shepherd/v1';
 export const REPO_SLUG = 'SFenton/ha-native-home-app';
@@ -283,6 +284,18 @@ function runPreflight(options) {
   const remote = options.remote ?? 'origin';
   const refusals = [];
   const warnings = [];
+
+  const managed = managedWorktree();
+  if (managed.managed && !options.allowManaged) {
+    return {
+      exitCode: 5,
+      document: {
+        schema: SCHEMA, command: 'preflight', ok: false, exitCode: 5, status: 'child_refused',
+        repoRoot: managed.repoDir, base, remote,
+        refusals: [{ reason: 'managed-worktree', detail: 'managed worktree requires --allow-managed for PR preflight' }],
+      },
+    };
+  }
 
   const rootRes = tryCommand('git', ['rev-parse', '--show-toplevel']);
   if (!rootRes.ok) {
@@ -599,7 +612,7 @@ function runStatus(options) {
 }
 
 function usageError(message) {
-  console.error('Usage: node scripts/pr-shepherd.mjs preflight [--base main] [--remote origin] [--allow-dirty] [--body-file <path>] [--json]');
+  console.error('Usage: node scripts/pr-shepherd.mjs preflight [--base main] [--remote origin] [--allow-dirty] [--allow-managed] [--body-file <path>] [--json]');
   console.error('       node scripts/pr-shepherd.mjs status [--pr <number>] [--json]');
   console.error(`pr-shepherd: error: ${message}`);
   process.exit(2);
@@ -610,11 +623,12 @@ function parseCliArgs(argv) {
   if (command !== 'preflight' && command !== 'status') {
     usageError('expected subcommand "preflight" or "status"');
   }
-  const options = { command, json: false, allowDirty: false, base: DEFAULT_BASE, remote: 'origin', bodyFile: null, pr: null };
+  const options = { command, json: false, allowDirty: false, allowManaged: false, base: DEFAULT_BASE, remote: 'origin', bodyFile: null, pr: null };
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--json') options.json = true;
     else if (arg === '--allow-dirty') options.allowDirty = true;
+    else if (arg === '--allow-managed' && command === 'preflight') options.allowManaged = true;
     else if (arg === '--base') { options.base = argv[i + 1] ?? usageError('--base requires a value'); i += 1; }
     else if (arg === '--remote') { options.remote = argv[i + 1] ?? usageError('--remote requires a value'); i += 1; }
     else if (arg === '--body-file') { options.bodyFile = argv[i + 1] ?? usageError('--body-file requires a value'); i += 1; }
