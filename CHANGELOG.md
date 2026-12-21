@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- add confirmation-based continuous commit hold and live-fade pacing presets
+
 ## 0.6.0
 
 - add sh.tile-ground@1 tile ground colors and split-ink parity
