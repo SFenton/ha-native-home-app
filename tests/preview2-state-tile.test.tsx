@@ -167,16 +167,38 @@ describe('a tap on a state tile in Use', () => {
   afterEach(() => { vi.useRealTimers(); });
   const lock = { entityId: 'lock.demo_front', builtIn: 'lock' };
 
-  it('shows the in-progress look for a second, then the entity’s state again, and notes the simulated call', () => {
+  it('plays the in-progress look while a tap declares a power-state intent, for a second at least, until the house confirms or the style settles', () => {
+    const declaring = { ...builtInStyle('lock')!, id: 'declares', base: 'lock', request: { ...builtInStyle('lock')!.request, pendingStates: { unlock: 'unlocked' } } };
+    const library = { type: 'state-styles@1', styles: [declaring] } as unknown as StateStyleLibrary;
+    const calls: string[] = [];
+    const base = home.pages[0];
+    const document = { ...home, stateStyles: library, navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null }, pages: [{ ...base, toolbar: { type: 'inherit' }, components: [tile({ entityId: 'lock.demo_front', styleId: 'declares' })] }], modals: [] } as unknown as CompositionDocument;
+    const view = render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      house={houseFrom({ states: [{ entityId: 'lock.demo_front', name: 'Front', state: 'locked' }] })} overlay={emptyOverlay} onOverlayChange={vi.fn()} onSimulatedCall={summary => calls.push(summary)}/>);
+    const element = view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"]')!;
+    expect(element.querySelector('.sh-class-in-progress')).toBeNull();
+    act(() => { fireEvent.click(element.querySelector('button')!); });
+    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(element.querySelector('.sh-class-in-progress')).toBeTruthy();
+    expect(element.querySelector('[data-testid="state-arc"]')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(900); });
+    expect(element.querySelector('.sh-class-in-progress')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(200); });
+    // The house (a static snapshot here) has not confirmed the declared state, so the look outlasts the one-second flap guard.
+    expect(element.querySelector('.sh-class-in-progress')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(900); });
+    // The style's settle timeout (2 s) clears the pending declaration; the tile shows the entity's own state again.
+    expect(element.querySelector('.sh-class-in-progress')).toBeNull();
+    expect(element.querySelector('.sh-class-resting')).toBeTruthy();
+    expect(calls).toEqual(['Front lock: Unlock']);
+  });
+
+  it('keeps the resting look for a tap whose style declares no power-state intent, and notes the simulated call', () => {
     const calls: string[] = [];
     const view = drawForced(lock, 'locked', { mode: 'use', onCall: summary => calls.push(summary) });
     expect(view.tile().querySelector('.sh-class-in-progress')).toBeNull();
     act(() => { fireEvent.click(view.press()); });
     expect(calls).toEqual(['Front lock: Unlock']);
-    expect(view.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
-    act(() => { vi.advanceTimersByTime(900); });
-    expect(view.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
-    act(() => { vi.advanceTimersByTime(200); });
     expect(view.tile().querySelector('.sh-class-in-progress')).toBeNull();
     expect(view.tile().querySelector('.sh-class-resting')).toBeTruthy();
   });

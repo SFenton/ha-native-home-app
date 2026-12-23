@@ -596,6 +596,14 @@
   .sh-preview2 .sh-effect-pulse .sh-tile-glyph, .sh-preview2 .sh-effect-breathe .sh-tile-glyph, .sh-preview2 .sh-effect-bounce .sh-tile-glyph, .sh-preview2 .sh-effect-wiggle .sh-tile-glyph { animation: none; }
 }
 
+/* The power disc's in-flight arc (`slider-power-spin`): while a power-state transition is pending, the disc crossfades its
+   glyph into the arc spinner, the mirror of the app's disc (`UKTileActions`). A discless tile keeps the face-glyph arc above. */
+.sh-preview2 .sh-tile-disc { position: relative; }
+.sh-preview2 .sh-tile-disc svg { transition: opacity .2s ease-out; }
+.sh-preview2 .sh-tile-disc[data-inflight] svg { opacity: 0; }
+.sh-preview2 .sh-tile-disc-arc { position: absolute; z-index: 3; inset: 0; margin: auto; width: 20px; height: 20px; box-sizing: border-box; pointer-events: none; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 22%, transparent); border-top-color: color-mix(in srgb, currentColor 96%, transparent); border-right-color: color-mix(in srgb, currentColor 72%, transparent); animation: sh-spin .82s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sh-preview2 .sh-tile-disc-arc { animation-duration: 1.64s; } }
+
 /* asks: badges, a disabled control and the filled tile face (`sh.badges@1`, `sh.enabled-when@1`, `sh.tile-look@1`) */
 .sh-preview2 .sh-badge { position: absolute; top: 6px; inset-inline-end: 6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #D93025; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; box-sizing: border-box; pointer-events: none; font-variant-numeric: tabular-nums; }
 .sh-preview2 .sh-tile, .sh-preview2 .sh-circle, .sh-preview2 .sh-tab-glyph { position: relative; }

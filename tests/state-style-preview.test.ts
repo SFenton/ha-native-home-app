@@ -12,7 +12,7 @@ describe('state-style preview, resolved the way the app resolves', () => {
           const tile = previewTile(built, state);
           expect(tile.stateClass, `${built.id}/${state}`).toBe(rule.class);
           expect(tile.text.length).toBeGreaterThan(0);
-          expect(tile.discOpacity).toBe(tile.showsArc ? 0 : tile.stateClass === 'unknown' ? 0.5 : 1);
+          expect(tile.discOpacity).toBe(tile.stateClass === 'unknown' ? 0.5 : (tile.showsArc && tile.verb === undefined) ? 0 : 1);
         }
       }
     }
