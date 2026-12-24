@@ -510,4 +510,53 @@ describe('a power-state swipe in Use', () => {
     expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
     expect(s.disc().getAttribute('aria-label')).toBe('Turn Off');
   });
+
+  it('a sustained hold at the bottom fires the zero action while the finger is still down, and the release adds nothing new', () => {
+    const calls: string[] = [];
+    const s = drawSlider(calls, 'on', 128);
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn Off');
+    // Drag to the bottom and HOLD: the first move flushes the dim turn-on (the mid-drag clamp maps exact zero to one
+    // step — the house sits at 1% while the hold begins). The zero window's dwell — one live interval at the bottom —
+    // then fires the zero action while the finger never lifts: the face says the zero word and the pending `off` arcs
+    // the disc. (Before the fix the hold only ever sent the dim turn-on: the house sat at 1% for the whole hold.)
+    act(() => {
+      s.frame.dispatchEvent(pointer('pointerdown', 1, 100));
+      window.dispatchEvent(pointer('pointermove', 1, 0));
+    });
+    expect(calls).toEqual(['Study Lights: turn on']);
+    act(() => { vi.advanceTimersByTime(500); }); // the dwell wake: 500 ms at the bottom is the live interval
+    expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn off']);
+    expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('Off');
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    // The release at the bottom adds nothing new: the zero already fired, so the in-flight one takes the final.
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, 0)); });
+    expect(calls).toHaveLength(2);
+    s.confirmed('off', 0);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
+  });
+
+  it('a transient dip into the zero window fires no zero action: back up out of it within the dwell and the light never blinks off', () => {
+    const calls: string[] = [];
+    const s = drawSlider(calls, 'on', 128);
+    // 60 -> 2: the dip enters the zero window, but the finger is moving — no dwell. The flush at value 2 declares `on`,
+    // equal to the live state: no pending, no arc.
+    act(() => {
+      s.frame.dispatchEvent(pointer('pointerdown', 2, 120));
+      window.dispatchEvent(pointer('pointermove', 2, 2));
+    });
+    expect(calls).toEqual(['Study Lights: turn on']);
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeNull();
+    act(() => { vi.advanceTimersByTime(300); }); // less than the dwell (500 ms)
+    act(() => { window.dispatchEvent(pointer('pointermove', 2, 120)); }); // back up out of the window: the dwell resets
+    expect(calls).toHaveLength(1);
+    act(() => { vi.advanceTimersByTime(200); }); // the due flush of the move back up lands (500 ms past the first)
+    expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn on']); // no turn-off anywhere in the dip
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, 120)); });
+    expect(calls).toHaveLength(2); // the release at 60 dedupes against the flush
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeNull();
+  });
 });

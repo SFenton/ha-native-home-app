@@ -20,12 +20,18 @@
  *    state), the arc plays from the release's turn-off declaration, and the drag ends as power-ON ("Turn On");
  *  - S2 (B): drag 0 -> 60 — the drag's FIRST live commit declares `on` (the live state is `off`), so the arc is up
  *    mid-drag, before the release, and stays up until the house confirms; the drag ends as power-OFF ("Turn Off");
- *  - S3 (C): a stay-on drag (60 -> 24 -> 68 -> 6 -> 90) — no power transition, so no arc and no in-progress class at any point;
+ *  - S3 (C): a stay-on drag — one CONTINUOUS drag (60 -> 24 -> 68 -> 1 -> 90) with a short hold at the bottom: the dip
+ *    lands inside the zero window, but the hold is shorter than the dwell (one live interval), so the transient dip
+ *    fires no zero action — no arc, no in-progress class, the light never blinks off/on;
  *  - S4: a drag to the bottom from on, released a couple of steps short of the mapped zero — the zero window reads it as
  *    the minimum, so the turn-off fires (never a dim turn-on the house clamps); the pending `off`'s arc plays, the face
  *    says the zero word, and the drag ends power-ON;
  *  - S5: the cycle's second leg — a drag up from the bottom across turns on at the dragged brightness (the optimistic
  *    face shows the dragged value), the arc runs mid-drag in the cycle's other direction, and the drag ends power-OFF;
+ *  - S6: the hold at the bottom — a sustained hold inside the zero window fires the zero action while the finger is
+ *    still down (the power disc inverts to the optimistic `off` and arcs it, in-progress class; Studio's face draws
+ *    the dragged value while the finger is down, native's reads the engine's zero word); the house confirms the held
+ *    off, and the same gesture dragging back up resumes normally (the arc runs mid-drag, the release lands the value);
  *  - S0: a tap on the power disc — the arc plays for a second at least, with the optimistic face, and ends as the
  *    confirmed state ("Turn On").
  */
@@ -202,8 +208,27 @@ async function dragTo(page: Page, from: number, to: number, ms: number): Promise
     await pause(ms / steps);
   }
 }
-const shot = (page: Page, name: string) =>
-  page.locator(`[data-sel="node:${TILE_ID}"] .sh-tile`).first().screenshot({ path: join(EVIDENCE, name), animations: 'disabled' });
+/** Grips the frame once for a multi-leg gesture: parks it mid-viewport and returns the x/y mapping (the button stays up). */
+async function grip(page: Page): Promise<{ x: (share: number) => number; y: number }> {
+  const frame = page.locator(`[data-sel="node:${TILE_ID}"]`).getByTestId('swipe-frame');
+  await frame.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await pause(200);
+  const box = (await frame.boundingBox())!;
+  return { x: share => box.x + box.width * share, y: box.y + box.height / 2 };
+}
+/** One leg of a grip'd gesture: travels `from` -> `to` over `ms` in 8 steps (the button is already down). */
+async function leg(page: Page, rig: { x: (share: number) => number; y: number }, from: number, to: number, ms: number): Promise<void> {
+  const steps = 8;
+  for (let i = 1; i <= steps; i += 1) {
+    await page.mouse.move(rig.x(from + (to - from) * i / steps), rig.y);
+    await pause(ms / steps);
+  }
+}
+/** Best-effort evidence shot: a tile mid-gesture can be mid-lift or between renders, and a missing photo never fails a scenario. */
+const shot = async (page: Page, name: string) => {
+  try { await page.locator(`[data-sel="node:${TILE_ID}"] .sh-tile`).first().screenshot({ path: join(EVIDENCE, name), animations: 'disabled', timeout: 4000 }); }
+  catch { /* the tile was unstable or detached for this frame; the timeline and samples still carry the proof */ }
+};
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** The house's confirmation of a call: after the ack delay the entity really changes, and the fake pushes it down the live stream. */
@@ -317,29 +342,45 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     await resultLine(viewport, 'S2 drag off to on', ok, `arc samples=${arcs}, end disc="${end.disc}"`);
   }
 
-  // S3 (operator C): a stay-on drag (60 -> 24 -> 68 -> 6 -> 90): no power transition, so no arc and no in-progress class anywhere.
-  // The dip stops at 6, above the release's zero window (5 on this range): a release "at the bottom" is a power transition,
-  // and this scenario's intent is a drag that never leaves the on state.
+  // S3 (operator C): a stay-on drag — ONE CONTINUOUS drag (the button never lifts): 60 -> 24 -> 68 -> 1 -> 90, with a
+  // short hold at the bottom. The dip lands inside the zero window (value 1), but the hold is shorter than the dwell
+  // (one live interval, 500 ms): the transient dip fires no zero action — no off call, no arc, the light never blinks
+  // off/on. The dip's proof is the absence: no pending off arcs the disc anywhere, and the face reads the dragged
+  // values throughout (1% at the bottom, never the zero word).
   {
     let stop = false;
     const tl = timeline(page, () => stop);
-    let i = 0;
-    for (const [from, to] of [[0.6, 0.24], [0.24, 0.68], [0.68, 0.06], [0.06, 0.9]] as const) {
-      i += 1;
-      await dragTo(page, from, to, 1400);
-      await pause(250); await shot(page, `after-${viewport}-s3-${String(i).padStart(2, '0')}-segment.png`);
-      await page.mouse.up();
-      await pause(350);
-    }
+    await shot(page, `after-${viewport}-s3-01-before.png`);
+    const preDrag = await sample(page);
+    const rig = await grip(page);
+    const dragBegin = Date.now();
+    await page.mouse.move(rig.x(0.6), rig.y);
+    await page.mouse.down();
+    await leg(page, rig, 0.6, 0.24, 500);
+    await leg(page, rig, 0.24, 0.68, 500);
+    await leg(page, rig, 0.68, 0.01, 500); // dips to value 1 — inside the zero window (5 on this range)
+    await pause(150); // the hold at the bottom: 150 ms inside the window, less than the 500 ms dwell — no zero fires
+    const held = await sample(page);
+    await shot(page, `after-${viewport}-s3-02-held-at-bottom.png`);
+    await leg(page, rig, 0.01, 0.9, 500);
+    const dragEnd = Date.now();
+    await page.mouse.up();
     await pause(1500); await shot(page, `after-${viewport}-s3-final.png`);
     stop = true;
     const samples = await tl;
     const end = await sample(page);
     const offending = samples.filter(item => item.discArc || item.inProgress || item.faceArc).length;
-    const ok = offending === 0 && !end.discArc && !end.inProgress;
-    results.push({ name: 'S3 stay-on drag', ok, detail: `offending samples (arc/in-progress)=${offending}`, end });
+    // The sequence: the drag never leaves the on state — every commit declares `on`, equal to the live state — the
+    // bottom hold is too short for the dwell, so no zero fires: no arc, no in-progress class anywhere, the face reads
+    // the dragged value at the bottom ("1%"), and the drag ends power-OFF ("Turn Off") quiet.
+    const quiet = (items: Sample[]) => items.every(item => !item.discArc && !item.inProgress);
+    const ok = preDrag.disc === 'Turn Off' && !preDrag.discArc && !preDrag.inProgress
+      && quiet(samples.filter(item => item.t < dragBegin))
+      && held.line === '1%' && !held.discArc && !held.inProgress
+      && offending === 0 && end.disc === 'Turn Off' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S3 stay-on drag', ok, detail: `offending samples (arc/in-progress)=${offending}, held line="${held.line}" arc=${held.discArc} in-progress=${held.inProgress}, end disc="${end.disc}"`, end });
     await writeFile(join(EVIDENCE, `after-${viewport}-s3-stay-on-drag.timeline.json`), JSON.stringify(samples, null, 1));
-    await resultLine(viewport, 'S3 stay-on drag', ok, `offending samples (arc/in-progress)=${offending}`);
+    await resultLine(viewport, 'S3 stay-on drag', ok, `offending samples (arc/in-progress)=${offending}, held line="${held.line}"`);
   }
 
   // S4: a drag to the bottom from on, released a couple of steps short of the mapped zero — the zero window reads the
@@ -347,17 +388,23 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
   // the house confirms, the optimistic face says the zero word, and the drag ends power-ON. Use-mode calls never reach the
   // house (the preview simulates them), so the proof is on the tile: a dim turn-on release would declare `on`, equal to the
   // live state — no arc, no in-progress, and before the fix that is exactly what happened (the light never turned off).
+  // The release follows the step into the zero window at once: the hold's dwell (one live interval) never gets its hold,
+  // so the turn-off here is the release's, not the dwell's (the dwell is S6's proof).
   {
     let stop = false;
     const tl = timeline(page, () => stop);
     await shot(page, `after-${viewport}-s4-01-before.png`);
     const preDrag = await sample(page);
+    const rig = await grip(page);
     const dragBegin = Date.now();
-    await dragTo(page, 0.5, 0.02, 2000); // 0.02 is value 2 — two steps short of the mapped zero, where a finger at the band's edge lands
+    await page.mouse.move(rig.x(0.5), rig.y);
+    await page.mouse.down();
+    await leg(page, rig, 0.5, 0.06, 1800); // value 6 — one step above the zero window, where a finger at the band's edge waits
     const dragEnd = Date.now();
-    await pause(250); await shot(page, `after-${viewport}-s4-02-mid-drag.png`);
     const midDrag = await sample(page);
-    await page.mouse.up();
+    await shot(page, `after-${viewport}-s4-02-mid-drag.png`);
+    await page.mouse.move(rig.x(0.02), rig.y); // 0.02 is value 2 — two steps short of the mapped zero: step into the window...
+    await page.mouse.up(); // ...and release at once, well inside the dwell
     const releasedAt = Date.now();
     const confirm = confirmLight({ state: 'off', brightness: 0 });
     await pause(300); await shot(page, `after-${viewport}-s4-03-release.png`);
@@ -422,6 +469,70 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     results.push({ name: 'S5 up-drag lands the brightness', ok, detail: `arc samples during drag=${arcs}, mid-drag arc=${midDrag.discArc}, release line="${afterRelease.line}", end disc="${end.disc}" class=${end.cls}`, end });
     await writeFile(join(EVIDENCE, `after-${viewport}-s5-up-drag.timeline.json`), JSON.stringify(samples, null, 1));
     await resultLine(viewport, 'S5 up-drag lands the brightness', ok, `release line="${afterRelease.line}", end disc="${end.disc}"`);
+  }
+
+  // S6: the hold at the bottom — the operator's complaint. ONE continuous gesture: down into the zero window, a
+  // sustained hold (the finger never lifts) — the dwell fires the zero action while the finger is still down: the
+  // pending `off` inverts the power disc ("Turn On") and arcs it, and the in-progress class marks the held zero.
+  // (Studio's face draws the dragged value while the finger is down — SwipeFrame's contract, its file read-only —
+  // while native's face reads the engine's shown and says the zero word at the same instant; the held-off frame
+  // carries the zero word on both.) The house confirms the held off, then the SAME gesture drags back up: the
+  // first up-flush declares `on` against the confirmed `off` — the arc runs mid-drag — and the release lands the
+  // dragged brightness. (Before the fix the hold only ever sent the clamped dim turn-on: the house sat at the
+  // light's minimum for the whole hold and the light never turned off.) Use-mode calls never reach the house (the
+  // preview simulates them), so the proof is on the tile: the inverted disc + arc while held, the mid-drag arc on
+  // the way back up, and the released face.
+  {
+    let stop = false;
+    const tl = timeline(page, () => stop);
+    await shot(page, `after-${viewport}-s6-01-before.png`);
+    const preDrag = await sample(page);
+    const rig = await grip(page);
+    const dragBegin = Date.now();
+    await page.mouse.move(rig.x(0.5), rig.y);
+    await page.mouse.down();
+    await leg(page, rig, 0.5, 0.02, 1000); // value 2 — inside the zero window; the mid-drag flushes send the dim turn_on
+    const heldAt = Date.now();
+    await pause(1300); // the hold: past the 500 ms dwell, the zero action fires while the finger is still down
+    const held = await sample(page);
+    await shot(page, `after-${viewport}-s6-02-held-off.png`);
+    const confirmOff = confirmLight({ state: 'off', brightness: 0 });
+    await pause(1400); // the house's ack + push and the one-second flap guard settle the confirmed off
+    await leg(page, rig, 0.02, 0.6, 1000); // the same gesture drags back up: the first up-flush declares `on`
+    const afterUp = await sample(page);
+    await shot(page, `after-${viewport}-s6-03-dragged-back-up.png`);
+    const dragEnd = Date.now();
+    await page.mouse.up();
+    const confirmOn = confirmLight({ state: 'on', brightness: 153 });
+    await pause(300); await shot(page, `after-${viewport}-s6-04-released.png`);
+    const afterRelease = await sample(page);
+    await pause(1500); await shot(page, `after-${viewport}-s6-05-settled.png`);
+    stop = true;
+    const samples = await tl;
+    await confirmOff;
+    await pause(300);
+    await confirmOn;
+    await pause(300); // the confirmation's push lands on the live stream; the tile settles one beat later
+    const end = await sample(page);
+    const holdArcs = samples.filter(item => item.t >= heldAt && item.t <= heldAt + 1300 && item.discArc).length;
+    const quiet = (items: Sample[]) => items.every(item => !item.discArc && !item.inProgress);
+    // The sequence: the tile rests quiet ("Turn Off"), the drag down stays quiet (its commits declare `on`, equal to
+    // the live state), the held dwell fires the zero — the power disc inverts to the optimistic `off` ("Turn On") and
+    // arcs WHILE THE FINGER IS DOWN, the in-progress class marks it — the house's off confirms it, the up-drag's first
+    // flush declares `on` against the confirmed off (the arc runs mid-drag, the cycle's other direction), the release
+    // lands the dragged brightness ("60%"), and the tile ends power-OFF ("Turn Off") quiet. The held face reads the
+    // dragged value in Studio (SwipeFrame draws the dragged value while dragging) — "2%" at the bottom of this drag —
+    // while native's face reads the engine's zero word; the power state is what the two share.
+    const ok = preDrag.disc === 'Turn Off' && !preDrag.discArc && !preDrag.inProgress
+      && quiet(samples.filter(item => item.t < dragBegin))
+      && held.disc === 'Turn On' && held.inProgress && held.discArc && held.line === '2%'
+      && holdArcs > 0
+      && afterUp.discArc && afterUp.inProgress
+      && afterRelease.line === '60%'
+      && end.disc === 'Turn Off' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S6 hold at bottom turns off', ok, detail: `held disc="${held.disc}" line="${held.line}" arc=${held.discArc} in-progress=${held.inProgress}, arc samples during hold=${holdArcs}, up-drag arc=${afterUp.discArc}, release line="${afterRelease.line}", end disc="${end.disc}"`, end });
+    await writeFile(join(EVIDENCE, `after-${viewport}-s6-hold-at-bottom.timeline.json`), JSON.stringify(samples, null, 1));
+    await resultLine(viewport, 'S6 hold at bottom turns off', ok, `held disc="${held.disc}" arc=${held.discArc}, arc samples during hold=${holdArcs}, release line="${afterRelease.line}", end disc="${end.disc}"`);
   }
 
   // S0: the tap on the power disc (the light is on again): the arc plays for a second at least, with the optimistic face.
