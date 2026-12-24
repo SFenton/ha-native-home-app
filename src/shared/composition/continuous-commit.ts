@@ -70,6 +70,16 @@ export const initialState = (value = 0): State => ({ phase: 'idle', start: value
 const same = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && a === b;
 const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance;
 const atBound = (v: number, bound: number, step: number) => Math.abs(v - bound) < Math.min(1e-6, step / 2);
+/**
+ * The bottom of a drag is a target zone, not a point. The value under a finger is the tile's full width mapped across
+ * the range and snapped to the step, so the mapped minimum is a sub-pixel target, the band's visual edge sits a few
+ * points in from it, and a finger "at the bottom" lands one to a few steps short of it. A release within this window
+ * of the minimum reads as the minimum — the zero action — so the drag's bottom is where the zero action fires,
+ * whatever point of the bottom the finger landed on. The window never falls below one step: the smallest nonzero
+ * value is the least a release near the minimum can give up to the zone.
+ */
+export const zeroWindow = (config: Config): number => Math.max(config.step, 0.05 * (config.max - config.min));
+const atZero = (v: number, config: Config) => v <= config.min + zeroWindow(config) + 1e-9;
 const hasCall = (c: Config) => c.hasAction || c.hasDragCall;
 const clampMidDrag = (v: number, c: Config) => c.hasZeroAction && atBound(v, c.min, c.step) ? Math.min(c.max, c.min + c.step) : v;
 const onDetent = (v: number, c: Config) => c.detent == null || atBound(v, c.min, c.step) || atBound(v, c.max, c.step) || near((v - c.min) / c.detent, Math.round((v - c.min) / c.detent), 1e-6);
@@ -138,17 +148,20 @@ export function step(previous: State, input: Input, config: Config): Result {
     submit(value, 'action', false, config.hasDragCall); s.lastSent = value; s.lastSentAt = input.now; s.anySent = true;
   };
   const release = (v: number) => {
-    setShown(v);
     if (same(v, s.start) && !s.anySent) { if (!s.inFlight) restore(); reset(); s.phase = 'idle'; return; }
-    const zero = config.hasZeroAction && atBound(v, config.min, config.step);
+    const zero = config.hasZeroAction && atZero(v, config);
+    // A release within the zero window reads as the minimum: the call, the emitted release and the hold all carry the
+    // true zero, so the optimistic face says the zero word at once and the house's confirmation of the minimum clears it.
+    const value = zero ? config.min : v;
+    setShown(value);
     const sends = zero || hasCall(config);
     if (sends) {
-      if (zero || !same(v, s.lastSent)) submit(v, zero ? 'zero' : 'action', true, !zero && !config.hasAction && config.hasDragCall);
+      if (zero || !same(value, s.lastSent)) submit(value, zero ? 'zero' : 'action', true, !zero && !config.hasAction && config.hasDragCall);
       else if (s.queued) { s.queued.isFinal = true; if (!config.hasAction && config.hasDragCall) s.queued.includeDragCall = true; }
       else if (s.inFlight) { s.inFlight.isFinal = true; if (!config.hasAction && config.hasDragCall) s.inFlight.includeDragCall = true; }
     }
-    if (!same(v, s.start)) effects.push({ type: 'emitRelease', value: v, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) });
-    s.hold = sends ? { value: v, until: input.now + holdMs, failed: false } : null;
+    if (!same(value, s.start)) effects.push({ type: 'emitRelease', value, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) });
+    s.hold = sends ? { value, until: input.now + holdMs, failed: false } : null;
     reset(); s.phase = 'idle';
   };
   const move = (v: number) => {

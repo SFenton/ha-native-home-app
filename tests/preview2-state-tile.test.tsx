@@ -467,4 +467,47 @@ describe('a power-state swipe in Use', () => {
     expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
     expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
   });
+
+  it('the full cycle: a release a couple of steps short of the mapped zero turns the light off, and the up-drag lands the dragged brightness', () => {
+    const calls: string[] = [];
+    const s = drawSlider(calls, 'on', 128);
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn Off');
+    // On -> off: the finger stops at the band's visual edge — two steps short of the mapped zero (the mapped zero is a
+    // sub-pixel target, so a release "at the bottom" lands a few steps short of it). The zero window reads the release
+    // as the minimum: the mid-drag commit sends `turn_on`, the release sends `turn_off` (never the dim `turn_on` the
+    // house clamps to the light's minimum), the optimistic face says the zero word at once, and the pending `off` arcs
+    // the disc until the house confirms. (Before the fix this released `turn_on@2`: the light stayed on, dim.)
+    act(() => {
+      s.frame.dispatchEvent(pointer('pointerdown', 1, 100));
+      window.dispatchEvent(pointer('pointermove', 1, 4));
+    });
+    expect(calls).toEqual(['Study Lights: turn on']);
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, 4)); });
+    expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn off']);
+    // The optimistic face says the zero word: the shown value snapped to the minimum, the house's live 128 differs.
+    expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('Off');
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    s.confirmed('off', 0);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
+    // Off -> on: the drag up from the bottom across turns — the first live commit sends `turn_on` mid-drag, the release
+    // lands the dragged value, and the optimistic face shows the dragged brightness while the house is still off.
+    act(() => {
+      s.frame.dispatchEvent(pointer('pointerdown', 2, 4));
+      window.dispatchEvent(pointer('pointermove', 2, 120));
+    });
+    expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn off', 'Study Lights: turn on']);
+    expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, 120)); });
+    // The release at 60 sends nothing new — the drag already sent it — and the face still reads the dragged brightness.
+    expect(calls).toHaveLength(3);
+    expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('60%');
+    // The house confirms `on` at the clamped brightness: the tile rests, the disc ends power-OFF, the arc is gone.
+    s.confirmed('on', 153);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
+    expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn Off');
+  });
 });

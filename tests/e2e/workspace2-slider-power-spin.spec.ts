@@ -20,7 +20,12 @@
  *    state), the arc plays from the release's turn-off declaration, and the drag ends as power-ON ("Turn On");
  *  - S2 (B): drag 0 -> 60 — the drag's FIRST live commit declares `on` (the live state is `off`), so the arc is up
  *    mid-drag, before the release, and stays up until the house confirms; the drag ends as power-OFF ("Turn Off");
- *  - S3 (C): a stay-on drag (60 -> 24 -> 68 -> 1 -> 90) — no power transition, so no arc and no in-progress class at any point;
+ *  - S3 (C): a stay-on drag (60 -> 24 -> 68 -> 6 -> 90) — no power transition, so no arc and no in-progress class at any point;
+ *  - S4: a drag to the bottom from on, released a couple of steps short of the mapped zero — the zero window reads it as
+ *    the minimum, so the turn-off fires (never a dim turn-on the house clamps); the pending `off`'s arc plays, the face
+ *    says the zero word, and the drag ends power-ON;
+ *  - S5: the cycle's second leg — a drag up from the bottom across turns on at the dragged brightness (the optimistic
+ *    face shows the dragged value), the arc runs mid-drag in the cycle's other direction, and the drag ends power-OFF;
  *  - S0: a tap on the power disc — the arc plays for a second at least, with the optimistic face, and ends as the
  *    confirmed state ("Turn On").
  */
@@ -312,12 +317,14 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     await resultLine(viewport, 'S2 drag off to on', ok, `arc samples=${arcs}, end disc="${end.disc}"`);
   }
 
-  // S3 (operator C): a stay-on drag (60 -> 24 -> 68 -> 1 -> 90): no power transition, so no arc and no in-progress class anywhere.
+  // S3 (operator C): a stay-on drag (60 -> 24 -> 68 -> 6 -> 90): no power transition, so no arc and no in-progress class anywhere.
+  // The dip stops at 6, above the release's zero window (5 on this range): a release "at the bottom" is a power transition,
+  // and this scenario's intent is a drag that never leaves the on state.
   {
     let stop = false;
     const tl = timeline(page, () => stop);
     let i = 0;
-    for (const [from, to] of [[0.6, 0.24], [0.24, 0.68], [0.68, 0.01], [0.01, 0.9]] as const) {
+    for (const [from, to] of [[0.6, 0.24], [0.24, 0.68], [0.68, 0.06], [0.06, 0.9]] as const) {
       i += 1;
       await dragTo(page, from, to, 1400);
       await pause(250); await shot(page, `after-${viewport}-s3-${String(i).padStart(2, '0')}-segment.png`);
@@ -333,6 +340,88 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     results.push({ name: 'S3 stay-on drag', ok, detail: `offending samples (arc/in-progress)=${offending}`, end });
     await writeFile(join(EVIDENCE, `after-${viewport}-s3-stay-on-drag.timeline.json`), JSON.stringify(samples, null, 1));
     await resultLine(viewport, 'S3 stay-on drag', ok, `offending samples (arc/in-progress)=${offending}`);
+  }
+
+  // S4: a drag to the bottom from on, released a couple of steps short of the mapped zero — the zero window reads the
+  // release as the minimum, so the turn-off fires (the light does not stay on, dim); the pending `off`'s arc plays until
+  // the house confirms, the optimistic face says the zero word, and the drag ends power-ON. Use-mode calls never reach the
+  // house (the preview simulates them), so the proof is on the tile: a dim turn-on release would declare `on`, equal to the
+  // live state — no arc, no in-progress, and before the fix that is exactly what happened (the light never turned off).
+  {
+    let stop = false;
+    const tl = timeline(page, () => stop);
+    await shot(page, `after-${viewport}-s4-01-before.png`);
+    const preDrag = await sample(page);
+    const dragBegin = Date.now();
+    await dragTo(page, 0.5, 0.02, 2000); // 0.02 is value 2 — two steps short of the mapped zero, where a finger at the band's edge lands
+    const dragEnd = Date.now();
+    await pause(250); await shot(page, `after-${viewport}-s4-02-mid-drag.png`);
+    const midDrag = await sample(page);
+    await page.mouse.up();
+    const releasedAt = Date.now();
+    const confirm = confirmLight({ state: 'off', brightness: 0 });
+    await pause(300); await shot(page, `after-${viewport}-s4-03-release.png`);
+    const afterRelease = await sample(page);
+    await pause(1600); await shot(page, `after-${viewport}-s4-04-settled.png`);
+    stop = true;
+    const samples = await tl;
+    await confirm;
+    await pause(300); // the confirmation's push lands on the live stream; the tile settles one beat later
+    const end = await sample(page);
+    const before = samples.filter(item => item.t < dragBegin);
+    const during = samples.filter(item => item.t >= dragBegin && item.t <= dragEnd);
+    const after = samples.filter(item => item.t > releasedAt);
+    const arcs = after.filter(item => item.discArc).length;
+    const quiet = (items: Sample[]) => items.every(item => !item.discArc && !item.inProgress);
+    // The sequence: the tile rests quiet ("Turn Off"), the drag stays quiet (its mid-drag commits declare `on`, equal to
+    // the live state), the release's zero window fires the turn-off — the pending `off` arcs the disc and the face reads
+    // the zero word ("Off") — and the tile ends power-ON ("Turn On") with no arc and no in-progress class.
+    const ok = preDrag.disc === 'Turn Off'
+      && quiet(before) && quiet(during) && !midDrag.discArc && !midDrag.inProgress
+      && afterRelease.discArc && afterRelease.inProgress && afterRelease.line === 'Off'
+      && arcs > 0 && end.disc === 'Turn On' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S4 release near zero turns off', ok, detail: `release arc=${afterRelease.discArc} in-progress=${afterRelease.inProgress} line="${afterRelease.line}", arc samples after release=${arcs}, end disc="${end.disc}"`, end });
+    await writeFile(join(EVIDENCE, `after-${viewport}-s4-release-near-zero.timeline.json`), JSON.stringify(samples, null, 1));
+    await resultLine(viewport, 'S4 release near zero turns off', ok, `release line="${afterRelease.line}", arc samples after release=${arcs}, end disc="${end.disc}"`);
+  }
+
+  // S5: the cycle's second leg — from off, a drag up from the bottom across turns on at the dragged brightness: the
+  // FIRST live commit declares `on` (the live state is `off`), so the arc is up mid-drag in the cycle's other direction;
+  // the optimistic face shows the dragged brightness (60%) while the house is still off, and the drag ends power-OFF.
+  {
+    let stop = false;
+    const tl = timeline(page, () => stop);
+    const preDrag = await sample(page);
+    const dragBegin = Date.now();
+    await dragTo(page, 0.02, 0.6, 2000);
+    const dragEnd = Date.now();
+    await pause(700); await shot(page, `after-${viewport}-s5-02-mid-drag.png`);
+    const midDrag = await sample(page);
+    await page.mouse.up();
+    const confirm = confirmLight({ state: 'on', brightness: 153 });
+    await pause(300); await shot(page, `after-${viewport}-s5-03-released.png`);
+    const afterRelease = await sample(page);
+    await pause(1500); await shot(page, `after-${viewport}-s5-04-settled.png`);
+    stop = true;
+    const samples = await tl;
+    await confirm;
+    await pause(300); // the confirmation's push lands on the live stream; the tile settles one beat later
+    const end = await sample(page);
+    const before = samples.filter(item => item.t < dragBegin);
+    const during = samples.filter(item => item.t >= dragBegin && item.t <= dragEnd);
+    const arcs = during.filter(item => item.discArc).length;
+    const quiet = (items: Sample[]) => items.every(item => !item.discArc && !item.inProgress);
+    // The sequence: the tile rests quiet ("Turn On"), the drag's first commit declares `on` — different from the live
+    // `off` — so the arc is up mid-drag; after the release the face reads the dragged brightness ("60%") while the house
+    // is still off; the tile ends power-OFF ("Turn Off") with no arc and no in-progress class.
+    const ok = preDrag.disc === 'Turn On' && !preDrag.discArc && !preDrag.inProgress
+      && quiet(before)
+      && midDrag.discArc && midDrag.inProgress
+      && arcs > 0 && afterRelease.line === '60%'
+      && end.disc === 'Turn Off' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S5 up-drag lands the brightness', ok, detail: `arc samples during drag=${arcs}, mid-drag arc=${midDrag.discArc}, release line="${afterRelease.line}", end disc="${end.disc}" class=${end.cls}`, end });
+    await writeFile(join(EVIDENCE, `after-${viewport}-s5-up-drag.timeline.json`), JSON.stringify(samples, null, 1));
+    await resultLine(viewport, 'S5 up-drag lands the brightness', ok, `release line="${afterRelease.line}", end disc="${end.disc}"`);
   }
 
   // S0: the tap on the power disc (the light is on again): the arc plays for a second at least, with the optimistic face.
@@ -370,7 +459,7 @@ test.describe('the power disc arcs only on a power-state transition', () => {
 
   test('desktop 1440x900', async ({ browser, request }, testInfo) => {
     if (testInfo.project.name !== 'desktop') testInfo.skip(true, 'desktop viewport only');
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 }, colorScheme: 'dark', baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${STUDIO_TOKEN}` },
       recordVideo: { dir: join(EVIDENCE, 'video'), size: { width: 1440, height: 900 } },
@@ -384,7 +473,7 @@ test.describe('the power disc arcs only on a power-state transition', () => {
 
   test('phone 390x844', async ({ browser, request }, testInfo) => {
     if (testInfo.project.name !== 'phone') testInfo.skip(true, 'phone viewport only');
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 }, colorScheme: 'dark', baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${STUDIO_TOKEN}` },
       recordVideo: { dir: join(EVIDENCE, 'video'), size: { width: 390, height: 844 } },
