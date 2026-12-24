@@ -287,6 +287,14 @@ describe('settings links', () => {
     row.action.pageId = 'missing';
     issue(() => compileCompositionDocument(publication.document), 'invalid_reference', '/document/pages/2/components/0/action/pageId');
     row.action.pageId = 'page-echo';
+    // A presented modal may wear its chevron or not; a tab-selection chevron is still rejected.
+    row.action = { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' };
+    expect(compileCompositionDocument(publication.document).capabilities).toContain('sh.settings-link@1');
+    row.props.showsChevron = false;
+    expect(compileCompositionDocument(publication.document).capabilities).toContain('sh.settings-link@1');
+    row.props.showsChevron = true;
+    row.action = { type: 'select-tab', tabId: 'tab-alpha' };
+    issue(() => compileCompositionDocument(publication.document), 'invalid_combination', '/document/pages/2/components/0/props/showsChevron');
     const grid = publication.document.pages[0].components[0];
     if (grid.type !== 'tile-grid') throw Error('Expected grid');
     grid.children[1] = { ...row, id: 'row-in-grid' };
