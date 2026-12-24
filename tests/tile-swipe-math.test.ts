@@ -33,6 +33,32 @@ describe('the maths of a tile swipe', () => {
     expect(valueAtX(150, 150, percent, true)).toBe(0);
     expect(valueAtX(37.5, 150, percent, true)).toBe(75);
   });
+  // The map runs across the tile's DRAWN track — the band and grabber's track, inset from the tile's edges by whatever the tile
+  // reserves (a chevron, a disc strip): the track's visual ends are the range's ends, not the tile's full width.
+  it('maps across the drawn track: its visual ends are the range\'s ends', () => {
+    const track = { leading: 3, trailing: 64 }; // a tile reserving a disc strip: the track spans [3, 136] of a 200-wide tile
+    expect(valueAtX(3, 200, percent, false, track)).toBe(0);
+    expect(valueAtX(136, 200, percent, false, track)).toBe(100);
+    expect(valueAtX(69.5, 200, percent, false, track)).toBe(50);
+    // The tile's full-width midpoint is not the track's midpoint: 100 of 200 sits at 73% of the [3, 136] track.
+    expect(valueAtX(100, 200, percent, false, track)).toBe(73);
+  });
+  it('clamps a finger past either end of the drawn track', () => {
+    const track = { leading: 3, trailing: 64 };
+    expect(valueAtX(-40, 200, percent, false, track)).toBe(0);
+    expect(valueAtX(240, 200, percent, false, track)).toBe(100);
+    // A tile that reserves the whole width has no map: the minimum.
+    expect(valueAtX(50, 60, percent, false, { leading: 30, trailing: 40 })).toBe(0);
+  });
+  it('mirrors right to left across the drawn track: the minimum stays on the leading edge', () => {
+    const track = { leading: 3, trailing: 64 };
+    expect(valueAtX(3, 200, percent, true, track)).toBe(100);
+    expect(valueAtX(136, 200, percent, true, track)).toBe(0);
+    expect(valueAtX(69.5, 200, percent, true, track)).toBe(50);
+    // A finger past the trailing edge clamps to the minimum; past the leading edge, to the maximum.
+    expect(valueAtX(240, 200, percent, true, track)).toBe(0);
+    expect(valueAtX(-40, 200, percent, true, track)).toBe(100);
+  });
   it('ticks when the snapped value crosses a detent line, either way, ends included', () => {
     const range = percent;
     expect(crossesDetent(5, 15, range, 10)).toBe(true);

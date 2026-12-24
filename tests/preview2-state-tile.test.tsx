@@ -16,6 +16,18 @@ const icon = { type: 'sf-symbol', name: 'circle', rendering: 'canonical', unavai
 const tile = (binding: Record<string, unknown>): CompositionNode =>
   ({ id: 'tile-lock', title: 'Front lock', type: 'state-tile', layout: { span: 1 }, icon, props: {}, binding }) as unknown as CompositionNode;
 
+/**
+ * The clientX that lands `value` (of 0..100) on the tile's DRAWN track — the band and grabber's track, inset by whatever the tile
+ * reserves, read from the face's own `--sh-track-*` variables. A tile that draws no track maps across its full width, and the
+ * variables are absent, so this is the share of the width: the helper answers the intent (the value under the finger) either way.
+ */
+const xFor = (frame: HTMLElement, value: number) => {
+  const drawn = frame.querySelector<HTMLElement>('.sh-state-tile');
+  const leading = parseFloat(drawn?.style.getPropertyValue('--sh-track-leading') ?? '') || 0;
+  const trailing = parseFloat(drawn?.style.getPropertyValue('--sh-track-trailing') ?? '') || 0;
+  return leading + (value / 100) * ((frame.offsetWidth || 200) - leading - trailing);
+};
+
 /** Draws one state tile in a one-page document and returns the tile's element. */
 function draw(binding: Record<string, unknown>, state: string, stateStyles?: StateStyleLibrary) {
   const base = home.pages[0];
@@ -278,12 +290,12 @@ describe('a tap on a state tile in Use', () => {
     expect(offView.frame.getAttribute('role')).toBe('slider');
     act(() => {
       offView.frame.dispatchEvent(pointer('pointerdown', 1, 10, 32));
-      window.dispatchEvent(pointer('pointermove', 1, 140, 32));
+      window.dispatchEvent(pointer('pointermove', 1, xFor(offView.frame, 70), 32));
     });
     expect(offTile().classList.contains('sh-filled')).toBe(true);
     expect(offTile().classList.contains('sh-glyph-tinted')).toBe(false);
     expect(offParts().getAttribute('data-face')).toBe('rest');
-    act(() => { window.dispatchEvent(pointer('pointerup', 1, 140, 32)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, xFor(offView.frame, 70), 32)); });
     cleanup();
 
     // On at rest -> filled face; dragging down to 0 -> unfilled resting face.
@@ -294,11 +306,11 @@ describe('a tap on a state tile in Use', () => {
     expect(onParts().getAttribute('data-face')).toBe('rest');
     act(() => {
       onView.frame.dispatchEvent(pointer('pointerdown', 2, 120, 32));
-      window.dispatchEvent(pointer('pointermove', 2, 0, 32));
+      window.dispatchEvent(pointer('pointermove', 2, xFor(onView.frame, 0), 32));
     });
     expect(onTile().classList.contains('sh-filled')).toBe(false);
     expect(onParts().getAttribute('data-face')).toBe('rest');
-    act(() => { window.dispatchEvent(pointer('pointerup', 2, 0, 32)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, xFor(onView.frame, 0), 32)); });
     cleanup();
 
     // band: false leaves the resting face (filled, glyph tint, subtitle) untouched during drag.
@@ -318,12 +330,12 @@ describe('a tap on a state tile in Use', () => {
     expect(noBandLine()).toBe('Off');
     act(() => {
       noBandView.frame.dispatchEvent(pointer('pointerdown', 3, 10, 32));
-      window.dispatchEvent(pointer('pointermove', 3, 140, 32));
+      window.dispatchEvent(pointer('pointermove', 3, xFor(noBandView.frame, 70), 32));
     });
     expect(noBandTile().classList.contains('sh-filled')).toBe(false);
     expect(noBandTile().classList.contains('sh-glyph-tinted')).toBe(true);
     expect(noBandLine()).toBe('Off');
-    act(() => { window.dispatchEvent(pointer('pointerup', 3, 140, 32)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 3, xFor(noBandView.frame, 70), 32)); });
     cleanup();
 
     // band: true without filledWhen keeps the face but still shows the dragged subtitle.
@@ -343,12 +355,12 @@ describe('a tap on a state tile in Use', () => {
     expect(noFillLine()).toBe('Off');
     act(() => {
       noFillView.frame.dispatchEvent(pointer('pointerdown', 4, 10, 32));
-      window.dispatchEvent(pointer('pointermove', 4, 140, 32));
+      window.dispatchEvent(pointer('pointermove', 4, xFor(noFillView.frame, 70), 32));
     });
     expect(noFillTile().classList.contains('sh-filled')).toBe(false);
     expect(noFillTile().classList.contains('sh-glyph-tinted')).toBe(true);
     expect(noFillLine()).toBe('70%');
-    act(() => { window.dispatchEvent(pointer('pointerup', 4, 140, 32)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 4, xFor(noFillView.frame, 70), 32)); });
   });
 });
 
@@ -420,14 +432,14 @@ describe('a power-state swipe in Use', () => {
     // so the pending spins the disc from that first commit, through the release, until the house confirms.
     act(() => {
       s.frame.dispatchEvent(pointer('pointerdown', 1, 10));
-      window.dispatchEvent(pointer('pointermove', 1, 140));
+      window.dispatchEvent(pointer('pointermove', 1, xFor(s.frame, 70)));
     });
     expect(calls).toHaveLength(1);
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
     // The house has not confirmed: the live state is still off, and the disc keeps its rule's action ("Turn On").
     expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
-    act(() => { window.dispatchEvent(pointer('pointerup', 1, 140)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, xFor(s.frame, 70))); });
     // The release at 70 sends nothing new — the drag already sent it — and the arc is still up.
     expect(calls).toHaveLength(1);
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
@@ -450,14 +462,14 @@ describe('a power-state swipe in Use', () => {
     // (the overlay's no-op rule), so the disc stays quiet through the drag.
     act(() => {
       s.frame.dispatchEvent(pointer('pointerdown', 2, 100));
-      window.dispatchEvent(pointer('pointermove', 2, 0));
+      window.dispatchEvent(pointer('pointermove', 2, xFor(s.frame, 0)));
     });
     expect(calls).toHaveLength(1);
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
     expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
     // The release at the zero boundary sends `turn_off`, declaring `off` — the live `on` differs, so the disc arcs from
     // that declaration until the house confirms.
-    act(() => { window.dispatchEvent(pointer('pointerup', 2, 0)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, xFor(s.frame, 0))); });
     expect(calls).toHaveLength(2);
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
@@ -479,10 +491,10 @@ describe('a power-state swipe in Use', () => {
     // the disc until the house confirms. (Before the fix this released `turn_on@2`: the light stayed on, dim.)
     act(() => {
       s.frame.dispatchEvent(pointer('pointerdown', 1, 100));
-      window.dispatchEvent(pointer('pointermove', 1, 4));
+      window.dispatchEvent(pointer('pointermove', 1, xFor(s.frame, 2)));
     });
     expect(calls).toEqual(['Study Lights: turn on']);
-    act(() => { window.dispatchEvent(pointer('pointerup', 1, 4)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, xFor(s.frame, 2))); });
     expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn off']);
     // The optimistic face says the zero word: the shown value snapped to the minimum, the house's live 128 differs.
     expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('Off');
@@ -495,11 +507,11 @@ describe('a power-state swipe in Use', () => {
     // lands the dragged value, and the optimistic face shows the dragged brightness while the house is still off.
     act(() => {
       s.frame.dispatchEvent(pointer('pointerdown', 2, 4));
-      window.dispatchEvent(pointer('pointermove', 2, 120));
+      window.dispatchEvent(pointer('pointermove', 2, xFor(s.frame, 60)));
     });
     expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn off', 'Study Lights: turn on']);
     expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
-    act(() => { window.dispatchEvent(pointer('pointerup', 2, 120)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, xFor(s.frame, 60))); });
     // The release at 60 sends nothing new — the drag already sent it — and the face still reads the dragged brightness.
     expect(calls).toHaveLength(3);
     expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('60%');
@@ -521,7 +533,7 @@ describe('a power-state swipe in Use', () => {
     // the disc. (Before the fix the hold only ever sent the dim turn-on: the house sat at 1% for the whole hold.)
     act(() => {
       s.frame.dispatchEvent(pointer('pointerdown', 1, 100));
-      window.dispatchEvent(pointer('pointermove', 1, 0));
+      window.dispatchEvent(pointer('pointermove', 1, xFor(s.frame, 0)));
     });
     expect(calls).toEqual(['Study Lights: turn on']);
     act(() => { vi.advanceTimersByTime(500); }); // the dwell wake: 500 ms at the bottom is the live interval
@@ -530,7 +542,7 @@ describe('a power-state swipe in Use', () => {
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
     // The release at the bottom adds nothing new: the zero already fired, so the in-flight one takes the final.
-    act(() => { window.dispatchEvent(pointer('pointerup', 1, 0)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, xFor(s.frame, 0))); });
     expect(calls).toHaveLength(2);
     s.confirmed('off', 0);
     act(() => { vi.advanceTimersByTime(1000); });
@@ -544,7 +556,7 @@ describe('a power-state swipe in Use', () => {
     // The finger is down, but the dwell has not elapsed: the face still draws the value under the finger.
     act(() => {
       s.frame.dispatchEvent(pointer('pointerdown', 1, 100));
-      window.dispatchEvent(pointer('pointermove', 1, 4));
+      window.dispatchEvent(pointer('pointermove', 1, xFor(s.frame, 2)));
     });
     expect(calls).toEqual(['Study Lights: turn on']);
     expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('2%');
@@ -557,7 +569,7 @@ describe('a power-state swipe in Use', () => {
     expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('Off');
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
-    act(() => { window.dispatchEvent(pointer('pointerup', 1, 4)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, xFor(s.frame, 2))); });
     expect(calls).toHaveLength(2);
     s.confirmed('off', 0);
     act(() => { vi.advanceTimersByTime(1000); });
@@ -571,7 +583,7 @@ describe('a power-state swipe in Use', () => {
     // equal to the live state: no pending, no arc.
     act(() => {
       s.frame.dispatchEvent(pointer('pointerdown', 2, 120));
-      window.dispatchEvent(pointer('pointermove', 2, 2));
+      window.dispatchEvent(pointer('pointermove', 2, xFor(s.frame, 1)));
     });
     expect(calls).toEqual(['Study Lights: turn on']);
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
@@ -580,11 +592,11 @@ describe('a power-state swipe in Use', () => {
     // the dwell has fired, and this dip never dwells.
     expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('1%');
     act(() => { vi.advanceTimersByTime(300); }); // less than the dwell (500 ms)
-    act(() => { window.dispatchEvent(pointer('pointermove', 2, 120)); }); // back up out of the window: the dwell resets
+    act(() => { window.dispatchEvent(pointer('pointermove', 2, xFor(s.frame, 60))); }); // back up out of the window: the dwell resets
     expect(calls).toHaveLength(1);
     act(() => { vi.advanceTimersByTime(200); }); // the due flush of the move back up lands (500 ms past the first)
     expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn on']); // no turn-off anywhere in the dip
-    act(() => { window.dispatchEvent(pointer('pointerup', 2, 120)); });
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, xFor(s.frame, 60))); });
     expect(calls).toHaveLength(2); // the release at 60 dedupes against the flush
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeNull();

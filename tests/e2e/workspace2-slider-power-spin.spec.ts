@@ -41,7 +41,7 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path, { join } from 'node:path';
-import { test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { fakeHomeAssistant } from '../fake-ha-publication';
 import { seed } from './workspace2-helpers';
 import { lightSwipeEnabled, lightSwipeValue } from '../../src/shared/composition/light-templates';
@@ -192,30 +192,49 @@ function timeline(page: Page, until: () => boolean): Promise<Sample[]> {
   })();
 }
 
-/** Presses at `from` (a share of the frame width), moves to `to` over `ms`, leaves the button down. */
+/**
+ * The tile's DRAWN track — the insets its band and grabber draw in, as the tile's own `--sh-track-*` variables, plus the frame's
+ * layout width and the preview's render scale. The insets are the frame's LAYOUT pixels; the preview may draw it scaled (the
+ * bounding box is the visual rect), so a share of the track converts through the scale — the same scale the face's press captures.
+ * A tile with no drawn track has no variables: it maps across its full width, and the helper answers either way.
+ */
+async function trackOf(frame: Locator): Promise<{ leading: number; trailing: number; width: number; scale: number }> {
+  return frame.evaluate(el => {
+    const node = el as HTMLElement;
+    const tile = node.querySelector('.sh-state-tile') as HTMLElement | null;
+    const width = node.clientWidth || node.offsetWidth;
+    const rect = node.getBoundingClientRect();
+    return {
+      leading: parseFloat(tile?.style.getPropertyValue('--sh-track-leading') ?? '') || 0,
+      trailing: parseFloat(tile?.style.getPropertyValue('--sh-track-trailing') ?? '') || 0,
+      width,
+      scale: width ? rect.width / width : 1,
+    };
+  });
+}
+
+/** Presses at `from` (a share of the drawn track), moves to `to` over `ms`, leaves the button down. */
 async function dragTo(page: Page, from: number, to: number, ms: number): Promise<void> {
+  const rig = await grip(page);
+  await page.mouse.move(rig.x(from), rig.y);
+  await page.mouse.down();
+  const steps = 10;
+  for (let i = 1; i <= steps; i += 1) {
+    await page.mouse.move(rig.x(from + (to - from) * i / steps), rig.y);
+    await pause(ms / steps);
+  }
+}
+/** Grips the frame once for a multi-leg gesture: parks it mid-viewport and returns the x/y mapping across the drawn track (the button stays up). */
+async function grip(page: Page): Promise<{ x: (share: number) => number; y: number }> {
   const frame = page.locator(`[data-sel="node:${TILE_ID}"]`).getByTestId('swipe-frame');
   // Park the tile mid-viewport: when it sits at the bottom, a press lands on the navigation tab bar
   // that overlaps it (a tab-label press switches pages and the frame disappears).
   await frame.evaluate(el => el.scrollIntoView({ block: 'center' }));
   await pause(200);
   const box = (await frame.boundingBox())!;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width * from, y);
-  await page.mouse.down();
-  const steps = 10;
-  for (let i = 1; i <= steps; i += 1) {
-    await page.mouse.move(box.x + box.width * (from + (to - from) * i / steps), y);
-    await pause(ms / steps);
-  }
-}
-/** Grips the frame once for a multi-leg gesture: parks it mid-viewport and returns the x/y mapping (the button stays up). */
-async function grip(page: Page): Promise<{ x: (share: number) => number; y: number }> {
-  const frame = page.locator(`[data-sel="node:${TILE_ID}"]`).getByTestId('swipe-frame');
-  await frame.evaluate(el => el.scrollIntoView({ block: 'center' }));
-  await pause(200);
-  const box = (await frame.boundingBox())!;
-  return { x: share => box.x + box.width * share, y: box.y + box.height / 2 };
+  const track = await trackOf(frame);
+  const trackWidth = track.width - track.leading - track.trailing;
+  return { x: share => box.x + (track.leading + trackWidth * share) * track.scale, y: box.y + box.height / 2 };
 }
 /** One leg of a grip'd gesture: travels `from` -> `to` over `ms` in 8 steps (the button is already down). */
 async function leg(page: Page, rig: { x: (share: number) => number; y: number }, from: number, to: number, ms: number): Promise<void> {
@@ -607,5 +626,50 @@ test.describe('the power disc arcs only on a power-state transition', () => {
     const video = page.video();
     await context.close();
     if (video) await video.saveAs(join(EVIDENCE, 'video', 'after-phone-all-scenarios.webm'));
+  });
+});
+
+// MARK: The drawn track
+
+/**
+ * The finger maps across the tile's DRAWN track, not the tile's full width: the face draws its band and grabber inside a track
+ * inset from the tile's edges by whatever the tile reserves (here the power disc's strip), so the track's visual ends are the
+ * range's ends. Before the fix the map ran across the full width: a finger at the visual max read below the max — the band's
+ * edge lagged the finger by the reserve, the lag the operator saw on the Duo.
+ */
+test.describe('the swipe maps across the drawn track', () => {
+  test.use({ baseURL: BASE, actionTimeout: 15_000 });
+
+  test('a finger at the track\'s visual max reads the range\'s max', async ({ browser, request }) => {
+    test.setTimeout(90_000);
+    const context = await browser.newContext({ baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${STUDIO_TOKEN}` } });
+    const page = await context.newPage();
+    fake.setEntity(ENTITY, 'on', { brightness: 128 });
+    await seed(request, buildDocument());
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Publish' }).waitFor({ timeout: 30_000 });
+    await page.locator('[data-preview-root]').waitFor({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Use', exact: true }).click();
+    const frame = page.locator(`[data-sel="node:${TILE_ID}"]`).getByTestId('swipe-frame');
+    await frame.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await pause(200);
+    const box = (await frame.boundingBox())!;
+    // The drawn track — the same insets the face's band and grabber draw in, as the tile's --sh-track-* variables, and the
+    // preview's render scale: the insets are layout pixels, the box is the visual rect, so the track converts through the scale.
+    const track = await trackOf(frame);
+    expect(track.trailing, 'the fixture tile draws a bounded track (a tile with none draws no track variables)').toBeGreaterThanOrEqual(3);
+    const y = box.y + box.height / 2;
+    // The visual max — the track's trailing edge in viewport pixels.
+    const xMax = box.x + (track.width - track.trailing) * track.scale;
+    // Press at the visual max, jiggle past the swipe threshold and back: the face reads the max.
+    await page.mouse.move(xMax, y);
+    await page.mouse.down();
+    await page.mouse.move(xMax - 10, y);
+    await page.mouse.move(xMax, y);
+    expect(await frame.getAttribute('data-swiping')).toBe('true');
+    await pause(100);
+    expect(await frame.getAttribute('aria-valuenow')).toBe('100');
+    await page.keyboard.press('Escape'); // drop the drag without committing
+    await context.close();
   });
 });

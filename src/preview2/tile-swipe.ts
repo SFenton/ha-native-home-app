@@ -15,10 +15,18 @@ const EPS = 1e-9;
 export const snap = quantize;
 /** The share of the range `value` is, 0 to 1: the band's width. */
 export const fraction = (value: number, range: SwipeRange) => Math.min(1, Math.max(0, (value - range.min) / (range.max - range.min)));
-/** The value under a finger `x` points from the tile's leading edge, across `width`: clamped, then snapped. Right to left mirrors it, so the minimum stays on the leading edge. */
-export function valueAtX(x: number, width: number, range: SwipeRange, rtl = false): number {
+/**
+ * The value under a finger `x` points across the tile's DRAWN track: the band and grabber's track, inset from the tile's edges by
+ * whatever the tile reserves (`track`'s leading/trailing; a tile that draws no inset track maps across its full width). The track's
+ * visual ends are the range's ends — a finger past either edge clamps. Clamped, then snapped. Right to left mirrors the map across
+ * the track — the band grows from the track's trailing edge — so the minimum stays on the leading edge (HIG Right to left: flip
+ * progress controls).
+ */
+export function valueAtX(x: number, width: number, range: SwipeRange, rtl = false, track?: { leading: number; trailing: number }): number {
   if (!(width > 0)) return range.min;
-  const share = Math.min(1, Math.max(0, x / width));
+  const leading = track?.leading ?? 0, trackWidth = width - leading - (track?.trailing ?? 0);
+  if (!(trackWidth > 0)) return range.min;
+  const share = Math.min(1, Math.max(0, (x - leading) / trackWidth));
   return snap(range.min + (rtl ? 1 - share : share) * (range.max - range.min), range);
 }
 /** The index of the detent line at or below `value`: lines sit at min + k * detent. */

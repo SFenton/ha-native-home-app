@@ -328,11 +328,13 @@ const OWN_TOUCH = '.sh-tile-disc, .sh-dv-disc, .sh-dv-chev';
  * The children get the value to draw: the dragged one while dragging — unless the zero window's dwell has fired and the engine's
  * shown has snapped to the minimum, which the face draws (native parity) — else the live one.
  */
-export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec | undefined; externalFrame?: { value: number; source: 'follow' | 'hold' }; children: (shown: number | undefined, dragging: boolean) => ReactNode }) {
+export function SwipeFrame({ spec, externalFrame, track, children }: { spec: SwipeSpec | undefined; externalFrame?: { value: number; source: 'follow' | 'hold' }; /** The tile's drawn track — the band and grabber's track, inset by whatever the tile reserves. The finger maps across it; undefined (a tile that draws no inset track) maps across the tile's full width. */ track?: SwipeTrackInsets; children: (shown: number | undefined, dragging: boolean) => ReactNode }) {
   const { mode } = useRender();
   const frame = useRef<HTMLDivElement>(null);
   const latest = useRef(spec);
   latest.current = spec;
+  const latestTrack = useRef(track);
+  latestTrack.current = track;
   const [drag, setDrag] = useState<{ value: number }>();
   const [ticks, setTicks] = useState(0);
   const active = mode === 'use' && Boolean(spec?.enabled) && spec?.current !== undefined;
@@ -341,7 +343,7 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
     const element = frame.current;
     // A tile in a row that scrolls sideways attaches no pan (C3): the row scrolls, and the keys and the slider role stay.
     if (!element || !active || element.closest('[data-type="paged-row"], [data-type="status-rail"]')) return;
-    let start: { id: number; x: number; y: number; box: DOMRect; width: number; scale: number; rtl: boolean } | undefined, began = false, last: number | undefined;
+    let start: { id: number; x: number; y: number; box: DOMRect; width: number; scale: number; rtl: boolean; track: SwipeTrackInsets | undefined } | undefined, began = false, last: number | undefined;
     const stop = () => {
       start = undefined; began = false; last = undefined;
       window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true);
@@ -351,10 +353,10 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
     const detent = () => latest.current!.swipe.detent ?? defaultDetent(range());
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || start || !(event.target instanceof Element) || event.target.closest(OWN_TOUCH)) return;
-      // The tile's box is taken at the press, before its lift scales it. No drag frame reads layout.
+      // The tile's box is taken at the press, before its lift scales it, and the drawn track with it: no drag frame reads layout.
       const box = element.getBoundingClientRect(), width = element.clientWidth || element.offsetWidth;
       start = { id: event.pointerId, x: event.clientX, y: event.clientY, box, width, scale: width ? box.width / width : 1,
-        rtl: getComputedStyle(element).direction === 'rtl' };
+        rtl: getComputedStyle(element).direction === 'rtl', track: latestTrack.current };
       began = false; last = undefined;
       // Registered before the preview's own pan (which listens on the stage root), so a horizontal drag can keep it from scrolling the page.
       window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);
@@ -372,8 +374,10 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
         try { element.setPointerCapture(event.pointerId); } catch { /* the pointer ended */ }
       }
       event.stopImmediatePropagation(); event.preventDefault();
-      const { box, width, scale, rtl } = start;
-      const value = valueAtX((event.clientX - box.left) / (scale || 1), width, range(), rtl);
+      const { box, width, scale, rtl, track } = start;
+      // The finger is the band's edge, and the map runs across the drawn track the press captured — the track the band and grabber
+      // draw in — so the track's visual ends are the range's ends (a tile with no drawn track maps across its full width).
+      const value = valueAtX((event.clientX - box.left) / (scale || 1), width, range(), rtl, track);
       if (latest.current!.swipe.haptic !== 'none' && crossesDetent(last, value, range(), detent())) setTicks(count => count + 1);
       last = value;
       latest.current?.move?.(value);
