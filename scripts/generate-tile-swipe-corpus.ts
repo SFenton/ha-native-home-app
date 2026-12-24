@@ -5,7 +5,7 @@
  *
  * Accepted cases are `reject/pending-tile-swipe-*` (the Studio compiles them, the shipped list refuses them first); refusals are `reject/tile-swipe-*` with the
  * Studio's first issue written here by hand. Demo ids only. The design is `build/design/tile-swipe.md`: absolute tracking (no `track`), a band that can be
- * switched off (`band`), a bubble that is always drawn (no `feedback`), at most 100 steps, a detent that is a multiple of the step with at most 25 across the range.
+ * switched off (`band`), the tile's line and spoken value always drawn (no `feedback`), at most 100 steps, a detent that is a multiple of the step with at most 25 across the range.
  */
 import { at, lit, node, read, writeFamily, type J, type TileCase } from './tilecontract-lib';
 
@@ -35,7 +35,7 @@ const swipePath = (index: number, rest: string) => at(index, `/props/swipe${rest
 
 // MARK: Accepted
 accept('light-minimal', 'A light group tile with the smallest swipe: the range is the light\'s own, 0 to 100 by 1, and the source owns the call.', [light(swipeBase(percent))]);
-accept('light-detent-haptic-none-band-off', 'A light group tile with its own detent, no haptic ticks and no band: the bubble still shows.', [light(swipeBase(percent, { detent: 20, haptic: 'none', band: false }))]);
+accept('light-detent-haptic-none-band-off', 'A light group tile with its own detent, no haptic ticks and no band: the value is still spoken.', [light(swipeBase(percent, { detent: 20, haptic: 'none', band: false }))]);
 accept('light-with-no-swipe-needs-no-id', 'A light group tile with no swipe needs no new id and is the tile it always was.', [light()]);
 accept('cover-position', 'A cover tile that sets its position from the drag: value is the entity\'s `current_position`, the call carries `control`.', [tile(position())]);
 accept('fan-percentage', 'A fan tile: the speed in percent, a step the fan reports (10) and a detent of 20.', [tile(swipeBase({ min: 0, max: 100, step: 10 }, {
@@ -45,14 +45,14 @@ accept('climate-setpoint-half-degrees', 'A setpoint from 60 to 85 by 0.5: 50 ste
 accept('volume-divide', 'A speaker\'s volume is a level from 0 to 1: the call divides `control` by 100, the shape a progress percentage uses.', [tile(swipeBase(percent, {
   value: { type: 'math', op: 'multiply', args: [read('speaker', ['attributes', 'volume_level'], 'number'), lit(100)] },
   action: service('media_player', 'volume_set', 'media_player.demo_speaker', 'volume_level', { type: 'math', op: 'divide', args: [control, lit(100)] }), label: 'volume', format: '{value}%' }), 'media_player.demo_speaker')]);
-accept('label-and-format', 'The words VoiceOver and the bubble use: a label and a format with the value token.', [tile(position({ label: 'position', format: 'Open {value}%' }))]);
+accept('label-and-format', 'The words VoiceOver and the tile's line use: a label and a format with the value token.', [tile(position({ label: 'position', format: 'Open {value}%' }))]);
 accept('together-with-progress-and-discs', 'A swipe beside the tile\'s progress and two buttons: one band, and the swipe\'s value is the one drawn.', [tile(position(), 'cover.demo_blinds', {}, {
   progress: read('blinds', ['attributes', 'current_position'], 'number'),
   discs: [{ id: 'open', icon: { type: 'sf-symbol', name: 'arrow.up', rendering: 'canonical', unavailable: 'fallback' }, label: 'Open', action: { type: 'call-service', domain: 'cover', service: 'open_cover', target: { entity_id: lit('cover.demo_blinds') } } }] })]);
 accept('one-hundred-steps', 'The most steps a range holds: 100 across 0 to 100 by 1 is allowed.', [light(swipeBase(percent))]);
 accept('twenty-five-detents', 'The most ticks across a range: a detent of 4 over 0 to 100 gives 25.', [light(swipeBase(percent, { detent: 4 }))]);
 accept('haptic-detent-explicit', 'The default haptic written out.', [light(swipeBase(percent, { haptic: 'detent', band: true }))]);
-accept('band-off-state-tile', 'A setpoint\'s share of its range means nothing to the eye: the band is off, the bubble stays.', [tile(position({ band: false }))]);
+accept('band-off-state-tile', 'A setpoint\'s share of its range means nothing to the eye: the band is off, the value is still spoken.', [tile(position({ band: false }))]);
 
 // MARK: Refused: the shape
 reject('axis-vertical', 'A vertical swipe belongs to the scroll: `axis` is a list of one.', [light(swipeBase(percent, { axis: 'vertical' }))], { code: 'unknown_variant', pointer: swipePath(0, '/axis') });
@@ -60,7 +60,7 @@ reject('axis-missing', '`axis` is required.', [light({ ...missing('axis'), axis:
 reject('commit-live', 'A throttled live commit is `@2`: `commit` is a list of one.', [light(swipeBase(percent, { commit: 'live' }))], { code: 'unknown_variant', pointer: swipePath(0, '/commit') });
 reject('commit-missing', '`commit` is required.', [light({ ...missing('commit'), commit: undefined })], { code: 'missing_required', pointer: swipePath(0, '/commit') });
 reject('track-field', 'Tracking is always absolute: there is no `track` field.', [light(swipeBase(percent, { track: 'relative' }))], { code: 'unknown_field', pointer: swipePath(0, '/track') });
-reject('feedback-field', 'The band is `band` and the bubble is always drawn: there is no `feedback` field.', [light(swipeBase(percent, { feedback: { fill: 'none', bubble: false } }))], { code: 'unknown_field', pointer: swipePath(0, '/feedback') });
+reject('feedback-field', 'The band is `band` and the feedback is always drawn: there is no `feedback` field.', [light(swipeBase(percent, { feedback: { fill: 'none', bubble: false } }))], { code: 'unknown_field', pointer: swipePath(0, '/feedback') });
 reject('extra-field', 'An unknown field is refused.', [light(swipeBase(percent, { sound: true }))], { code: 'unknown_field', pointer: swipePath(0, '/sound') });
 reject('on-another-tile', 'Only a light group tile and a state tile take a swipe: an action tile refuses it.', [node('power', 'action-tile', {
   icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' }, binding: { sourceId: 'source-power', projection: 'power-tile@1' },
@@ -82,7 +82,7 @@ reject('detent-negative', 'A negative `detent` is refused.', [tile(position({ de
 reject('detent-beyond-span', '`detent` beyond the span is refused.', [tile(position({ detent: 120 }))], { code: 'invalid_value', pointer: swipePath(0, '/detent') });
 reject('detent-not-a-multiple-of-step', '`detent` must be a multiple of `step`: 7 is not a multiple of 5.', [tile(position({ range: { min: 0, max: 100, step: 5 }, detent: 7 }))], { code: 'invalid_value', pointer: swipePath(0, '/detent') });
 reject('detent-over-25-ticks', 'More than 25 ticks across the range is under 6 points apart on the narrowest tile: 100 / 2 is 50.', [tile(position({ detent: 2 }))], { code: 'limit_exceeded', pointer: swipePath(0, '/detent') });
-reject('format-without-value', 'The bubble must show the number: a format with no `{value}` is refused.', [tile(position({ format: 'Open' }))], { code: 'invalid_value', pointer: swipePath(0, '/format') });
+reject('format-without-value', 'The value words must include the number: a format with no `{value}` is refused.', [tile(position({ format: 'Open' }))], { code: 'invalid_value', pointer: swipePath(0, '/format') });
 reject('format-unknown-token', 'The only token is `{value}`.', [tile(position({ format: '{percent}%' }))], { code: 'invalid_value', pointer: swipePath(0, '/format') });
 
 // MARK: Refused: a light group tile

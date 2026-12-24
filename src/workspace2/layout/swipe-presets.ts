@@ -1,6 +1,6 @@
 import type { Operand } from '../../shared/composition/expression';
 import { defaultDetent, detentOf, MAX_SWIPE_DETENTS, MAX_SWIPE_STEPS, swipeSteps, type SwipeTile, type TileSwipe } from '../../shared/composition/tile-swipe';
-import { formatSwipe, numberText } from '../../preview2/tile-swipe';
+import { numberText } from '../../preview2/tile-swipe';
 import { lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-templates';
 import { commitPreset, LIGHT_FADE_SECONDS } from '../commit-presets';
 
@@ -78,11 +78,10 @@ export function swipeSummary(swipe: TileSwipe | undefined, tile: SwipeTile): str
 // MARK: Checks
 
 /** One line the page shows under the row it concerns. `warning` is a fault the author should fix; `note` only says something. */
-export interface SwipeCheck { id: 'range' | 'tick' | 'text' | 'call' | 'asks' | 'sideways' | 'door' | 'volume' | 'progress' | 'only'; row: 'range' | 'tick' | 'text' | 'adjusts' | 'call' | 'band' | 'page'; tone: 'warning' | 'note'; text: string }
+export interface SwipeCheck { id: 'range' | 'tick' | 'call' | 'asks' | 'sideways' | 'door' | 'volume' | 'progress' | 'only'; row: 'range' | 'tick' | 'adjusts' | 'call' | 'band' | 'page'; tone: 'warning' | 'note'; text: string }
 /** What the page knows beyond the swipe. */
 export interface SwipeContext { tile: SwipeTile; inSidewaysRow?: boolean; deviceClass?: string; hasProgress?: boolean; hasOtherControl?: boolean }
-/** The narrowest tile the grid makes, in points, and what a character of the bubble's type takes. */
-const NARROWEST = 150, CHARACTER = 8.5, BUBBLE_PADDING = 24;
+
 
 /** The checks section 6 lists, each a line with the row it sits under. They never hold an edit back: the compiler's refusals say the same in Checks. */
 export function swipeChecks(swipe: TileSwipe, context: SwipeContext): SwipeCheck[] {
@@ -96,8 +95,7 @@ export function swipeChecks(swipe: TileSwipe, context: SwipeContext): SwipeCheck
     if (swipe.detent !== undefined && (!(swipe.detent > 0) || Math.abs(swipe.detent / step - Math.round(swipe.detent / step)) > 1e-6)) found.push({ id: 'tick', row: 'tick', tone: 'warning', text: 'Tick Every must be a multiple of Step.' });
     else if ((max - min) / detent > MAX_SWIPE_DETENTS + 1e-6) found.push({ id: 'tick', row: 'tick', tone: 'warning', text: `At most ${MAX_SWIPE_DETENTS} ticks fit across the range.` });
   }
-  const widest = Math.max(...[min, max].map(value => formatSwipe(swipe.format, value).length), 0);
-  if (context.tile === 'state-tile' && widest * CHARACTER + BUBBLE_PADDING > NARROWEST) found.push({ id: 'text', row: 'text', tone: 'warning', text: 'Value Text does not fit the bubble on the narrowest tile.' });
+
   if (context.tile === 'state-tile') {
     if (swipe.action && !JSON.stringify(swipe.action).includes('"control"')) found.push({ id: 'call', row: 'call', tone: 'warning', text: 'The call never uses the value, so a swipe would change nothing.' });
     if (swipe.action?.confirmation?.type === 'additional') found.push({ id: 'asks', row: 'call', tone: 'warning', text: 'A call that asks first is not allowed. A drag that ends in a question does not predict the result.' });

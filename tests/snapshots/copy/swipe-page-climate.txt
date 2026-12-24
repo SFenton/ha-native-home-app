@@ -13,7 +13,7 @@ Grabber
 None
 Grabber
 Zero Word
-The tile shows no band. The bubble still shows the value. Turn on Level Band to show a grabber.
+The tile shows no band; the dragged value is spoken instead. Turn on Level Band to show a grabber.
 Value Text
 Shows
 60°
