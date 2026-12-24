@@ -60,19 +60,37 @@ export interface State {
   phase: 'idle' | 'drag' | 'burst'; start: number; shown: number; lastLive: number; activeTag?: string; anySent: boolean; sent: number[]; priorHold: { hold: Hold; sent: number[]; start: number | null } | null; lastSent: number | null; lastSentAt: number | null;
   lastSubmitted: number | null; due: number | null; quietAt: number | null; burstEndAt: number | null;
   inFlight: Unit | null; queued: Unit | null; hold: Hold | null; attempt: number; step: number;
+  /** The zero window's dwell: when the finger entered the window (null = outside it) and whether the dwell's zero already fired. */
+  zeroSince: number | null; zeroFired: boolean;
 }
 export type Input = { type: 'begin'; value: number; now: number; tag?: string } | { type: 'step'; value: number; now: number; tag?: string; from?: number } | { type: 'move' | 'release' | 'liveUpdated'; value: number; now: number } |
   { type: 'cancel' | 'wake'; now: number } | { type: 'finished'; attempt: number; ok: boolean; now: number };
 export type Effect = { type: 'emitLocalDrag' | 'emitRelease'; value: number; tag?: string } | ({ type: 'startCall' } & Unit);
 export interface Result { state: State; effects: Effect[]; wakeAt: number | null }
 export const initialState = (value = 0): State => ({ phase: 'idle', start: value, shown: value, lastLive: value, anySent: false, sent: [], priorHold: null, lastSent: null, lastSentAt: null,
-  lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, inFlight: null, queued: null, hold: null, attempt: 0, step: 1 });
+  lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, inFlight: null, queued: null, hold: null, attempt: 0, step: 1, zeroSince: null, zeroFired: false });
 const same = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && a === b;
 const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance;
 const atBound = (v: number, bound: number, step: number) => Math.abs(v - bound) < Math.min(1e-6, step / 2);
+/**
+ * The bottom of a drag is a target zone, not a point. The value under a finger is the tile's full width mapped across
+ * the range and snapped to the step, so the mapped minimum is a sub-pixel target, the band's visual edge sits a few
+ * points in from it, and a finger "at the bottom" lands one to a few steps short of it. A release within this window
+ * of the minimum reads as the minimum — the zero action — so the drag's bottom is where the zero action fires,
+ * whatever point of the bottom the finger landed on. The window never falls below one step: the smallest nonzero
+ * value is the least a release near the minimum can give up to the zone.
+ */
+export const zeroWindow = (config: Config): number => Math.max(config.step, 0.05 * (config.max - config.min));
+const atZero = (v: number, config: Config) => v <= config.min + zeroWindow(config) + 1e-9;
 const hasCall = (c: Config) => c.hasAction || c.hasDragCall;
 const clampMidDrag = (v: number, c: Config) => c.hasZeroAction && atBound(v, c.min, c.step) ? Math.min(c.max, c.min + c.step) : v;
 const onDetent = (v: number, c: Config) => c.detent == null || atBound(v, c.min, c.step) || atBound(v, c.max, c.step) || near((v - c.min) / c.detent, Math.round((v - c.min) / c.detent), 1e-6);
+/**
+ * The zero window's dwell: a hold inside it must last one mid-drag cadence — the live interval, or the settle's quiet —
+ * before the zero action fires while the finger is still down. A release-only policy has no mid-drag cadence: there the
+ * zero fires on release alone, and no dwell exists.
+ */
+const dwellMs = (p: CommitPolicy): number | null => (typeof p === 'string' ? null : p.mode === 'live' ? p.intervalMs : p.quietMs);
 export function holdMsFor(call?: CallService): number {
   const seconds = call?.optimistic?.[0]?.revertAfterSeconds;
   return seconds !== undefined ? seconds * 1000 : HOLD_MS;
@@ -92,11 +110,13 @@ export function displayedValue(s: State, live: number, now: number): number {
   return s.hold && !s.hold.failed && now < s.hold.until && !confirms(s, live, s.hold.value, s.step) ? s.hold.value : live;
 }
 export function wakeAt(s: State, p: CommitPolicy): number | null {
+  const dwell = dwellMs(p);
   const values = [
     (s.phase === 'drag' || s.phase === 'burst') && typeof p !== 'string' && p.mode === 'live' && s.due !== null && s.lastSentAt !== null ? s.lastSentAt + p.intervalMs : null,
     s.phase === 'drag' && typeof p !== 'string' && p.mode === 'settle' ? s.quietAt : null,
     s.phase === 'burst' ? s.burstEndAt : null,
     s.phase === 'idle' && s.hold && !s.hold.failed ? s.hold.until : null,
+    (s.phase === 'drag' || s.phase === 'burst') && s.zeroSince !== null && !s.zeroFired && dwell !== null ? s.zeroSince + dwell : null,
   ].filter((value): value is number => value !== null);
   return values.length ? Math.min(...values) : null;
 }
@@ -138,22 +158,35 @@ export function step(previous: State, input: Input, config: Config): Result {
     submit(value, 'action', false, config.hasDragCall); s.lastSent = value; s.lastSentAt = input.now; s.anySent = true;
   };
   const release = (v: number) => {
-    setShown(v);
     if (same(v, s.start) && !s.anySent) { if (!s.inFlight) restore(); reset(); s.phase = 'idle'; return; }
-    const zero = config.hasZeroAction && atBound(v, config.min, config.step);
+    const zero = config.hasZeroAction && atZero(v, config);
+    // A release within the zero window reads as the minimum: the call, the emitted release and the hold all carry the
+    // true zero, so the optimistic face says the zero word at once and the house's confirmation of the minimum clears it.
+    const value = zero ? config.min : v;
+    setShown(value);
     const sends = zero || hasCall(config);
     if (sends) {
-      if (zero || !same(v, s.lastSent)) submit(v, zero ? 'zero' : 'action', true, !zero && !config.hasAction && config.hasDragCall);
+      // A dwell-fired zero is already the light's commanded state: with nothing pending, the release confirms the zero
+      // locally (the emitted release and the hold carry it) instead of firing a redundant second zero call. A zero
+      // still in flight or queued takes the final through submit's dedup below.
+      const zeroDone = zero && s.zeroFired && same(s.lastSent, config.min) && !s.inFlight && !s.queued;
+      if (!zeroDone && (zero || !same(value, s.lastSent))) submit(value, zero ? 'zero' : 'action', true, !zero && !config.hasAction && config.hasDragCall);
       else if (s.queued) { s.queued.isFinal = true; if (!config.hasAction && config.hasDragCall) s.queued.includeDragCall = true; }
       else if (s.inFlight) { s.inFlight.isFinal = true; if (!config.hasAction && config.hasDragCall) s.inFlight.includeDragCall = true; }
     }
-    if (!same(v, s.start)) effects.push({ type: 'emitRelease', value: v, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) });
-    s.hold = sends ? { value: v, until: input.now + holdMs, failed: false } : null;
+    if (!same(value, s.start)) effects.push({ type: 'emitRelease', value, ...(s.activeTag !== undefined ? { tag: s.activeTag } : {}) });
+    s.hold = sends ? { value, until: input.now + holdMs, failed: false } : null;
     reset(); s.phase = 'idle';
   };
   const move = (v: number) => {
     if (same(v, s.shown)) return;
     setShown(v);
+    // The zero window's dwell clock: entering the window starts it, leaving it resets it (and re-arms the zero for the
+    // next hold). A transient dip in and out of the window never dwells — the light never blinks off for it.
+    if (config.hasZeroAction) {
+      if (atZero(v, config)) { if (s.zeroSince === null) s.zeroSince = input.now; }
+      else { s.zeroSince = null; s.zeroFired = false; }
+    }
     if (!hasCall(config)) return;
     if (same(v, s.start) && !s.anySent) { s.due = null; return; }
     if (typeof p !== 'string' && p.mode === 'live') {
@@ -169,7 +202,8 @@ export function step(previous: State, input: Input, config: Config): Result {
       if (s.phase === 'burst') release(s.shown);
       const tag = input.tag ?? s.activeTag;
       const prior = s.hold && !s.hold.failed && input.now < s.hold.until && s.activeTag === tag ? { hold: s.hold, sent: [...s.sent], start: s.start } : null;
-      Object.assign(s, { phase: 'drag', start: input.value, shown: input.value, activeTag: tag, anySent: false, sent: [], priorHold: prior, lastSent: null, lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, hold: null });
+      Object.assign(s, { phase: 'drag', start: input.value, shown: input.value, activeTag: tag, anySent: false, sent: [], priorHold: prior, lastSent: null, lastSubmitted: null, due: null, quietAt: null, burstEndAt: null, hold: null,
+        zeroSince: config.hasZeroAction && atZero(input.value, config) ? input.now : null, zeroFired: false });
       break;
     case 'move': if (s.phase === 'drag' || s.phase === 'burst') move(input.value); break;
     case 'release': release(input.value); break;
@@ -184,10 +218,26 @@ export function step(previous: State, input: Input, config: Config): Result {
       if (s.phase === 'burst' && input.tag !== undefined && s.activeTag !== input.tag) release(s.shown);
       if (s.phase === 'idle') {
         const start = input.from ?? s.shown;
-        Object.assign(s, { phase: 'burst', start, shown: start, activeTag: input.tag ?? s.activeTag, anySent: false, sent: [], lastSent: null, lastSubmitted: null, hold: null });
+        Object.assign(s, { phase: 'burst', start, shown: start, activeTag: input.tag ?? s.activeTag, anySent: false, sent: [], lastSent: null, lastSubmitted: null, hold: null,
+          zeroSince: config.hasZeroAction && atZero(start, config) ? input.now : null, zeroFired: false });
       }
       move(input.value); s.burstEndAt = input.now + (typeof p !== 'string' && p.mode === 'settle' ? p.quietMs : STEP_QUIET_MS); break;
     case 'wake':
+      if ((s.phase === 'drag' || s.phase === 'burst') && config.hasZeroAction && !s.zeroFired && s.zeroSince !== null) {
+        const dwell = dwellMs(p);
+        if (dwell !== null && input.now >= s.zeroSince + dwell) {
+          // A sustained hold at the bottom is the drag's zero target: after one mid-drag cadence inside the window the
+          // zero action fires while the finger is still down — the house no longer waits for the release to turn off.
+          // The stale due/quiet goes with it: the zero is the last thing the drag commanded, so the next wake must not
+          // flush a brighter value behind it. The face snaps to the true zero — the zero word — and the release still
+          // decides the final: a pending zero takes it, one already fired and delivered is not sent again.
+          s.zeroFired = true;
+          s.due = null; s.quietAt = null;
+          submit(config.min, 'zero', false, false);
+          s.lastSentAt = input.now; s.anySent = true; // submit carries lastSent = the minimum
+          setShown(config.min);
+        }
+      }
       if (s.phase === 'drag' && typeof p !== 'string' && p.mode === 'live' && s.due !== null && (s.lastSentAt === null || input.now >= s.lastSentAt + p.intervalMs)) { flush(s.due); s.due = null; }
       if (s.phase === 'drag' && typeof p !== 'string' && p.mode === 'settle' && s.quietAt !== null && input.now >= s.quietAt) {
         const value = clampMidDrag(s.shown, config);

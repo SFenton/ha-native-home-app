@@ -30,7 +30,7 @@ const Line = ({ check }: { check: SwipeCheck }) => <p className="w2-caption w2-s
 
 /**
  * The page the Swipe to Adjust row opens (`build/design/tile-swipe.md`, section 6): a switch, off by default; then, for a state tile, the Adjusts menu
- * and the range, the ticks, the band, the bubble's words and the name; for a light group tile the same read-only where the light source owns it.
+ * and the range, the ticks, the band, the value's words and the name; for a light group tile the same read-only where the light source owns it.
  * A preset only fills fields: the document holds the expanded swipe.
  */
 export default function SwipePage({ path }: { path: EditorPath }) {
@@ -86,11 +86,11 @@ export default function SwipePage({ path }: { path: EditorPath }) {
       <Switch label="Level Band" checked={swipe.band !== false} onChange={on => { if (on) { without('band'); return; } const { rest: _rest, ...next } = swipe; void _rest; write({ ...next, band: false }); }}/>
       <ChoiceRow label="Grabber" value={swipe.rest ?? 'none'} options={[{ value: 'none', label: 'None' }, { value: 'grabber', label: 'Grabber', ...(swipe.band === false ? { unavailable: 'Turn on Level Band to show a grabber.' } : {}) }]} onChange={value => value === 'none' ? without('rest') : patch({ rest: 'grabber' })}/>
       <LabeledRow label="Zero Word"><TextInput label="Zero Word" value={swipe.zeroWord ?? ''} maxLength={40} onCommit={text => text.trim() ? patch({ zeroWord: text }) : without('zeroWord')}/></LabeledRow>
-      {swipe.band === false && <p className="w2-caption">The tile shows no band. The bubble still shows the value. Turn on Level Band to show a grabber.</p>}
+      {swipe.band === false && <p className="w2-caption">The tile shows no band; the dragged value is spoken instead. Turn on Level Band to show a grabber.</p>}
       {under('band')}
       <LabeledRow label="Value Text"><TextInput label="Value Text" value={swipe.format ?? ''} placeholder="{value}" maxLength={80} onCommit={text => text ? patch({ format: text }) : without('format')}/></LabeledRow>
       <p className="w2-caption">Shows {formatSwipe(swipe.format, swipe.range.min)} to {formatSwipe(swipe.format, swipe.range.max)}.</p>
-      {under('text')}
+
       <LabeledRow label="Name"><TextInput label="Name" value={swipe.label ?? ''} placeholder="position" maxLength={40} onCommit={text => text ? patch({ label: text }) : without('label')}/></LabeledRow>
       <p className="w2-caption">VoiceOver says “Swipe up or down to adjust {swipe.label || 'position'}.”</p>
       <CommitPolicyRows path={swipePath} site="swipe" range={swipe.range} zero={Boolean(swipe.zeroAction)}/>

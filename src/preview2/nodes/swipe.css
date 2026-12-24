@@ -1,4 +1,4 @@
-/* Swipe to adjust (`sh.tile-swipe@1`): the frame, the band's motion and the bubble. Under `.sh-preview2` like the rest. */
+  /* Swipe to adjust (`sh.tile-swipe@1`): the frame and the band's motion. Under `.sh-preview2` like the rest. */
 .sh-preview2 {
   .sh-swipe { position: relative; min-width: 0; height: 100%; touch-action: pan-y; border-radius: 22px; }
   .sh-swipe[data-swipe-tile]:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
@@ -37,14 +37,10 @@
   .sh-swipe[data-swiping] .sh-dv-lighttile-band, .sh-swipe[data-swiping] .sh-tile-band,
   .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-band-ink,
   .sh-swipe[data-swiping] .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-body, .sh-swipe[data-swiping] .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-band-ink { transition: none; }
-  /* The bubble: a capsule in the sheet-cell dark with white text in both appearances, monospaced digits, hidden from VoiceOver. */
-  .sh-swipe-bubble { position: absolute; z-index: 7; display: grid; place-items: center; padding: 0 12px; border-radius: 999px; background: #2C2C2E; color: #fff; font: 600 15px/1 var(--sh-font); font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); pointer-events: none; }
-  .sh-swipe[data-swiping] .sh-swipe-bubble { animation: sh-bubble-in .2s var(--ease-standard) both; }
   .sh-grid[data-equal] > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
   .sh-grid[data-equal] > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
   .sh-grid[data-equal] > .sh-node > .sh-swipe > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
 }
-@keyframes sh-bubble-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .sh-preview2 .sh-swipe[data-swiping] { transform: none; }
   .sh-preview2 .sh-swipe:not([data-swiping]) .sh-swipe-grabber-pill { transition: none; }

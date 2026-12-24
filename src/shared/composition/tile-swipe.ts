@@ -7,7 +7,7 @@ import { followPolicySchema } from './continuous-follow';
 /**
  * `sh.tile-swipe@1`: swipe to adjust a state tile. Absent means no recogniser, no
  * adjustable trait and no hint: off, and byte-identical to a tile that has no concept of it. The tile tracks the finger absolutely (the band's edge is
- * where the finger is), sends one call when the finger lifts, and the bubble always names the value the release will send (`build/design/tile-swipe.md`).
+ * where the finger is), sends one call when the finger lifts, and the tile's line always names the value the release will send (`build/design/tile-swipe.md`).
  */
 const object = z.strictObject;
 
@@ -37,9 +37,9 @@ export const swipeSchema = object({
   /** The haptic spacing and the VoiceOver step: a multiple of `step`, at most 25 across the range. Default a tenth of the range. */
   detent: z.number().optional(),
   haptic: z.enum(['detent', 'none']).optional(),
-  /** Whether the tile draws its band, at rest and in a drag. Default true. The bubble is always drawn. */
+  /** Whether the tile draws its band, at rest and in a drag. Default true. */
   band: z.boolean().optional(),
-  /** The bubble and the spoken value: `{value}` stands for the number ("{value}%"). */
+  /** The tile's line and the spoken value: `{value}` stands for the number ("{value}%"). */
   format: text(80).optional(),
   /** What is adjusted, for VoiceOver ("Swipe up or down to adjust position."). */
   label: text(40).optional(),
@@ -62,7 +62,7 @@ export function defaultDetent(range: TileSwipe['range']): number {
 /** The detent in force: the authored one, else the default. */
 export const detentOf = (swipe: Pick<TileSwipe, 'range' | 'detent'>) => swipe.detent ?? defaultDetent(swipe.range);
 
-/** The first problem a bubble format has, or undefined: it must hold `{value}` and no other token. */
+/** The first problem a swipe's format has, or undefined: it must hold `{value}` and no other token. */
 export function formatProblem(format: string): boolean {
   const tokens = format.match(/\{[^}]*\}/g) ?? [];
   return tokens.length === 0 || tokens.some(token => token !== '{value}') || /[{}]/.test(format.replace(/\{value\}/g, ''));

@@ -318,7 +318,9 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   </div>;
   };
   const held = followMode && links?.hasActiveHold(node.id) || isHolding(continuous.state, Date.now());
-  return spec ? <SwipeFrame spec={spec} externalFrame={followPreview !== undefined ? { value: followPreview, source: 'follow' } : held && shown !== undefined ? { value: shown, source: 'hold' } : undefined}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
+  // The finger maps across the drawn track when the face draws one (the grabber's inset track); a tile with no grabber draws its band
+  // across the full width, so its map is the full width too. The two gates are the same `showsGrabber`.
+  return spec ? <SwipeFrame spec={spec} track={showsGrabber ? track : undefined} externalFrame={followPreview !== undefined ? { value: followPreview, source: 'follow' } : held && shown !== undefined ? { value: shown, source: 'hold' } : undefined}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
 }
 type Disc = NonNullable<NodeOf<'state-tile'>['props']['discs']>[number];
 /**

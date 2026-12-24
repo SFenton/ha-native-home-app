@@ -111,7 +111,7 @@ describe('the checks the page shows', () => {
     expect(ids({ ...cover, range: { min: 0, max: 100, step: 5 }, detent: 7 })).toContain('tick');
     expect(ids({ ...cover, detent: 2 })).toContain('tick');
   });
-  it('value text: the longest value must fit the narrowest tile', () => expect(ids({ ...cover, format: 'Open all the way to {value} percent' })).toContain('text'));
+
   it('call: it never uses the value, or asks first', () => {
     expect(ids({ ...cover, action: { type: 'call-service', domain: 'cover', service: 'open_cover' } })).toContain('call');
     expect(ids({ ...cover, action: { ...cover.action!, confirmation: { type: 'additional', style: 'alert', title: 'Sure?', confirmLabel: 'Go', cancelLabel: 'Cancel', destructive: false } } })).toContain('asks');

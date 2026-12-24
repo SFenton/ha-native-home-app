@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
  * The tile contract lane (task `sim-fidelity`, ids `sh.tile-swipe@1`, `sh.state-words@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`): the simulator draws the
- * swipe band and bubble, the state words, the default ink and the state groups of the invented `tilecontract` story, on the iPhone, the Duo and the iPad, in light and dark.
+ * swipe band, the state words, the default ink and the state groups of the invented `tilecontract` story, on the iPhone, the Duo and the iPad, in light and dark.
  * `STUDIO_EVIDENCE_DIR` says where the screenshots go.
  */
 const evidence = process.env.STUDIO_EVIDENCE_DIR ?? join(process.cwd(), 'test-results', 'preview2-tilecontract');
@@ -73,7 +73,7 @@ async function dragTo(page: Page, id: string, from: number, to: number, dy = 0) 
 }
 
 for (const family of families) for (const scheme of schemes) {
-  test(`item 4: the swipe band at rest and the bubble in a drag (${family.name}, ${scheme})`, async ({ page }) => {
+  test(`item 4: the swipe band at rest and the tile's line in a drag (${family.name}, ${scheme})`, async ({ page }) => {
     await open(page, family, scheme, 'page:page-tc-swipe');
     await shot(page, 'swipe-at-rest', scheme, family);
     // A swiped light tile draws its band at rest: 128 of 255 is 50%.
@@ -82,14 +82,10 @@ for (const family of families) for (const scheme of schemes) {
     // The climate swipe has no band; the plain light tile has no swipe frame.
     await expect(tile(page, 'tc-climate').getByTestId('swipe-band')).toHaveCount(0);
     await expect(frame(page, 'tc-light-plain')).toHaveCount(0);
-    const box = await dragTo(page, 'tc-cover', 0.4, 0.7);
-    const bubble = tile(page, 'tc-cover').getByTestId('swipe-bubble');
-    await expect(bubble).toHaveText('70%');
-    const bubbleBox = (await bubble.boundingBox())!;
-    // The bubble sits above the tile's top edge, inside its width, 8 points clear (32 tall, centre 24 above the top).
-    expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(box.y + 1);
-    expect(bubbleBox.x).toBeGreaterThanOrEqual(box.x - 1);
-    expect(bubbleBox.x + bubbleBox.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    await dragTo(page, 'tc-cover', 0.4, 0.7);
+    // The tile's own line says the dragged value while the finger is down; no bubble floats over the band.
+    await expect(tile(page, 'tc-cover').locator('.sh-tile-line').first()).toHaveText('70%');
+    await expect(page.getByTestId('swipe-bubble')).toHaveCount(0);
     await shot(page, 'swipe-in-drag', scheme, family);
     await page.mouse.up();
   });
@@ -101,11 +97,11 @@ for (const family of families) {
     const cover = frame(page, 'tc-cover');
     await expect(cover).toHaveAttribute('aria-valuenow', '40');
     await dragTo(page, 'tc-cover', 0.4, 0.8);
-    await expect(tile(page, 'tc-cover').getByTestId('swipe-bubble')).toHaveText('80%');
+    await expect(tile(page, 'tc-cover').locator('.sh-tile-line').first()).toHaveText('80%');
     await expect(cover).toHaveAttribute('data-swiping', 'true');
     expect(await log(page).count()).toBe(0);
     await page.mouse.up();
-    await expect(tile(page, 'tc-cover').getByTestId('swipe-bubble')).toHaveCount(0);
+    await expect(cover).not.toHaveAttribute('data-swiping');
     await expect(log(page)).toHaveCount(1);
     await expect(log(page).first()).toHaveText('Blinds: set cover position');
     await expect(cover).toHaveAttribute('aria-valuenow', '80');
@@ -114,7 +110,8 @@ for (const family of families) {
     // A release at the value the tile shows plans nothing.
     const box = await dragTo(page, 'tc-cover', 0.8, 0.9);
     await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
-    await expect(tile(page, 'tc-cover').getByTestId('swipe-bubble')).toHaveText('80%');
+    await expect(tile(page, 'tc-cover').locator('.sh-tile-line').first()).toHaveText('80%');
+    await expect(cover).toHaveAttribute('data-swiping', 'true');
     await page.mouse.up();
     await expect(log(page)).toHaveCount(1);
   });
@@ -123,47 +120,48 @@ for (const family of families) {
 test('item 4: the light tile says "Off" at 0 and turns the light off; the other presets move their entities', async ({ page }) => {
   await open(page, families[0], 'dark', 'page:page-tc-swipe', { panel: true });
   await dragTo(page, 'tc-light-swipe', 0.5, 0);
-  await expect(tile(page, 'tc-light-swipe').getByTestId('swipe-bubble')).toHaveText('Off');
+  await expect(tile(page, 'tc-light-swipe').locator('.sh-tile-line').first()).toHaveText('Off');
   await expect(tile(page, 'tc-light-swipe').locator('.sh-tile')).not.toHaveClass(/sh-lit/);
   await page.mouse.up();
   await expect(log(page).last()).toHaveText('Lamp: turn off');
-  await expect(tile(page, 'tc-light-swipe').locator('.sh-tile-line')).toHaveText('Off');
+  await expect(tile(page, 'tc-light-swipe').locator('.sh-tile-line').first()).toHaveText('Off');
   await dragTo(page, 'tc-fan', 0.3, 0.9);
-  await expect(tile(page, 'tc-fan').getByTestId('swipe-bubble')).toHaveText('90%');
+  await expect(tile(page, 'tc-fan').locator('.sh-tile-line').first()).toHaveText('90%');
   await page.mouse.up();
   await expect(frame(page, 'tc-fan')).toHaveAttribute('aria-valuenow', '90');
   await dragTo(page, 'tc-volume', 0.3, 0.6);
   await page.mouse.up();
   await expect(frame(page, 'tc-volume')).toHaveAttribute('aria-valuenow', '60');
   await dragTo(page, 'tc-climate', 0.4, 0.6);
-  await expect(tile(page, 'tc-climate').getByTestId('swipe-bubble')).toHaveText(/^\d\d(\.5)?°$/);
+  // The climate tile has no band, so its line keeps the preset word; the dragged value is the spoken one.
+  await expect(frame(page, 'tc-climate')).toHaveAttribute('aria-valuetext', /^\d\d(\.5)?°$/);
   await page.mouse.up();
   expect(Number(await frame(page, 'tc-climate').getAttribute('aria-valuenow'))).toBeGreaterThan(72);
 });
 
-test('item 4: a vertical drag plans nothing and draws no bubble; Escape drops a drag', async ({ page }) => {
+test('item 4: a vertical drag plans nothing and starts no swipe; Escape drops a drag', async ({ page }) => {
   await open(page, families[0], 'dark', 'page:page-tc-swipe', { panel: true });
   await dragTo(page, 'tc-cover', 0.4, 0.42, 60);
-  await expect(page.getByTestId('swipe-bubble')).toHaveCount(0);
+  await expect(frame(page, 'tc-cover')).not.toHaveAttribute('data-swiping');
   await page.mouse.up();
   await expect(log(page)).toHaveCount(0);
   await dragTo(page, 'tc-cover', 0.4, 0.9);
-  await expect(page.getByTestId('swipe-bubble')).toHaveCount(1);
+  await expect(frame(page, 'tc-cover')).toHaveAttribute('data-swiping', 'true');
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('swipe-bubble')).toHaveCount(0);
+  await expect(frame(page, 'tc-cover')).not.toHaveAttribute('data-swiping');
   await page.mouse.up();
   await expect(log(page)).toHaveCount(0);
   await expect(frame(page, 'tc-cover')).toHaveAttribute('aria-valuenow', '40');
 });
 
-test('item 4: in Edit the same drag draws no bubble', async ({ page }) => {
+test('item 4: in Edit the same drag starts no swipe', async ({ page }) => {
   await open(page, families[0], 'dark', 'page:page-tc-swipe', { panel: true, mode: 'edit' });
   await tile(page, 'tc-cover').scrollIntoViewIfNeeded();
   const box = (await tile(page, 'tc-cover').boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, { steps: 6 });
-  await expect(page.getByTestId('swipe-bubble')).toHaveCount(0);
+  await expect(frame(page, 'tc-cover')).not.toHaveAttribute('data-swiping');
   await page.mouse.up();
   await expect(log(page)).toHaveCount(0);
 });
@@ -246,7 +244,7 @@ test('item 4: reduced motion keeps the scale off, and right to left mirrors the 
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2, { steps: 6 });
   // Minimum on the leading (right) edge: a finger a quarter in from the left is at 75%.
-  await expect(tile(page, 'tc-cover').getByTestId('swipe-bubble')).toHaveText('75%');
+  await expect(tile(page, 'tc-cover').locator('.sh-tile-line').first()).toHaveText('75%');
   await page.mouse.up();
 });
 
@@ -260,7 +258,7 @@ test('item 4: a swiped tile in a row that scrolls sideways has no pan; its slide
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 6 });
-  await expect(page.getByTestId('swipe-bubble')).toHaveCount(0);
+  await expect(inRow).not.toHaveAttribute('data-swiping');
   await page.mouse.up();
 });
 
