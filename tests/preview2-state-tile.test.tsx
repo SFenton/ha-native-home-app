@@ -454,6 +454,26 @@ describe('a power-state swipe in Use', () => {
     expect(s.tile().querySelector('.sh-class-resting')).toBeTruthy();
   });
 
+  it('off to on: the band follows the finger across the boundary while the turn-on is in flight — it never freezes', () => {
+    const calls: string[] = [];
+    const s = drawSlider(calls, 'off', 0);
+    const band = () => Number(s.frame.getAttribute('aria-valuenow'));
+    expect(band()).toBe(0); // at rest off, the band sits at the bottom
+    // Drag up across the boundary in steps, the finger never lifting. The first move past the bottom flushes turn_on — the
+    // optimistic `on` is declared while the house is still off — and the band's shown value must be at the finger at every
+    // step. Native's forced configure cross-dissolved the face here and froze the band's look until it completed (the
+    // operator's "the track stops following the finger"); Studio re-renders the band per move, so it never freezes.
+    act(() => { s.frame.dispatchEvent(pointer('pointerdown', 1, 10)); });
+    act(() => { window.dispatchEvent(pointer('pointermove', 1, xFor(s.frame, 30))); });
+    expect(band()).toBeCloseTo(30, 0); // the band is at the finger as the boundary is crossed
+    expect(calls).toContain('Study Lights: turn on'); // the boundary crossed: the turn-on is in flight
+    act(() => { window.dispatchEvent(pointer('pointermove', 1, xFor(s.frame, 60))); });
+    expect(band()).toBeCloseTo(60, 0); // the band keeps following the finger, the call still in flight
+    act(() => { window.dispatchEvent(pointer('pointermove', 1, xFor(s.frame, 80))); });
+    expect(band()).toBeCloseTo(80, 0);
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, xFor(s.frame, 80))); });
+  });
+
   it('on to off: the drag to zero keeps the disc quiet mid-drag and arcs when the zeroAction declares off', () => {
     const calls: string[] = [];
     const s = drawSlider(calls, 'on', 128);

@@ -155,12 +155,15 @@ async function waitForConnectedHa(): Promise<boolean> {
 
 // MARK: What the page shows
 
-interface Sample { t: number; cls: string; faceArc: boolean; discArc: boolean; inProgress: boolean; disc: string | null; line: string }
+interface Sample { t: number; cls: string; faceArc: boolean; discArc: boolean; inProgress: boolean; disc: string | null; line: string; value: number | null }
 async function sample(page: Page): Promise<Sample> {
   return page.evaluate((id) => {
     const root = document.querySelector(`[data-sel="node:${id}"]`);
     const tile = root?.querySelector('.sh-state-tile') as HTMLElement | null;
     const disc = root?.querySelector('button.sh-tile-disc') as HTMLButtonElement | null;
+    // The band's shown value: the swipe frame's aria-valuenow is the value the band draws (SwipeFrame binds it to `shown`), so a
+    // sample's `value` is what the band reads at that instant — the proof the band follows the finger across a power transition.
+    const raw = (root?.querySelector('[data-testid="swipe-frame"]') as HTMLElement | null)?.getAttribute('aria-valuenow');
     return {
       t: Date.now(),
       cls: tile ? (tile.className.match(/sh-class-\S+/)?.[0] ?? '') : '',
@@ -169,6 +172,7 @@ async function sample(page: Page): Promise<Sample> {
       inProgress: Boolean(root?.querySelector('.sh-class-in-progress')),
       disc: disc ? disc.getAttribute('aria-label') : null,
       line: (root?.querySelector('.sh-tile-line') as HTMLElement | null)?.textContent ?? '',
+      value: raw !== null && raw !== undefined ? Number(raw) : null,
     };
   }, TILE_ID);
 }
@@ -349,6 +353,13 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     const before = samples.filter(item => item.t < dragBegin);
     const during = samples.filter(item => item.t >= dragBegin && item.t <= dragEnd);
     const arcs = during.filter(item => item.discArc).length;
+    // The band follows the finger across the boundary — the mechanism the native render-level fix restores on the device. With the
+    // turn-on in flight, the band's shown value (the frame's aria-valuenow) tracks the finger up the drag: it advances across a wide
+    // range and ends at the finger, instead of freezing at the boundary. A frozen band (native's pre-fix cross-dissolve snapshot)
+    // would sit near the boundary value for the whole drag.
+    const bandDuring = during.map(item => item.value).filter((v): v is number => v !== null);
+    const bandAdvanced = bandDuring.length > 1 && Math.max(...bandDuring) - Math.min(...bandDuring) >= 30;
+    const bandAtFinger = midDrag.value !== null && midDrag.value >= 55;
     // The sequence: the tile rests quiet ("Turn On"), then the drag's FIRST live commit declares `on` — different from
     // the live `off` — so the arc is up mid-drag (before the release) and stays up until the house confirms; the tile
     // ends power-OFF ("Turn Off") with no arc and no in-progress class.
@@ -356,10 +367,11 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     const ok = preDrag.disc === 'Turn On' && !preDrag.discArc && !preDrag.inProgress
       && quiet(before)
       && midDrag.discArc && midDrag.inProgress
+      && bandAdvanced && bandAtFinger
       && arcs > 0 && end.disc === 'Turn Off' && !end.discArc && !end.inProgress;
-    results.push({ name: 'S2 drag off to on', ok, detail: `arc samples during drag=${arcs}, mid-drag arc=${midDrag.discArc} in-progress=${midDrag.inProgress}, end disc="${end.disc}" class=${end.cls}`, end });
+    results.push({ name: 'S2 drag off to on', ok, detail: `arc samples during drag=${arcs}, mid-drag arc=${midDrag.discArc} in-progress=${midDrag.inProgress}, band advanced=${bandAdvanced} (range=${bandDuring.length ? Math.max(...bandDuring) - Math.min(...bandDuring) : 0}) at finger=${midDrag.value}, end disc="${end.disc}" class=${end.cls}`, end });
     await writeFile(join(EVIDENCE, `after-${viewport}-s2-drag-off-to-on.timeline.json`), JSON.stringify(samples, null, 1));
-    await resultLine(viewport, 'S2 drag off to on', ok, `arc samples=${arcs}, end disc="${end.disc}"`);
+    await resultLine(viewport, 'S2 drag off to on', ok, `arc samples=${arcs}, band advanced=${bandAdvanced} at finger=${midDrag.value}, end disc="${end.disc}"`);
   }
 
   // S3 (operator C): a stay-on drag — ONE CONTINUOUS drag (the button never lifts): 60 -> 24 -> 68 -> 1 -> 90, with a
