@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { defaultDetent, type TileSwipe } from '../../shared/composition/tile-swipe';
-import { findScroller } from '../preview-pointer';
 import { useRender } from '../render-context';
 import {
-  adjust, bubbleCenter, bubbleText, bubbleTop, bubbleWidth, crossesDetent, fraction, releasePlans, SWIPE_THRESHOLD, valueAtX, BUBBLE, BUBBLE_LARGE,
+  adjust, bubbleText, crossesDetent, fraction, releasePlans, SWIPE_THRESHOLD, valueAtX,
 } from '../tile-swipe';
 import './swipe.css';
 
@@ -324,16 +323,16 @@ export function useGrabberLayout(tile: HTMLElement | null, track: SwipeTrackInse
 const OWN_TOUCH = '.sh-tile-disc, .sh-dv-disc, .sh-dv-chev';
 
 /**
- * The frame of a swiped tile (`build/design/tile-swipe.md`, section 7). In Use a horizontal drag of 6 pixels draws the band and the bubble under the
+ * The frame of a swiped tile (`build/design/tile-swipe.md`, section 7). In Use a horizontal drag of 6 pixels draws the band under the
  * pointer and sends one call on release; a vertical drag scrolls the preview and plans nothing; Escape drops the drag. In Edit it draws nothing of its own.
  * The children get the value to draw: the dragged one while dragging, else the live one.
  */
 export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec | undefined; externalFrame?: { value: number; source: 'follow' | 'hold' }; children: (shown: number | undefined, dragging: boolean) => ReactNode }) {
-  const { mode, largeText } = useRender();
+  const { mode } = useRender();
   const frame = useRef<HTMLDivElement>(null);
   const latest = useRef(spec);
   latest.current = spec;
-  const [drag, setDrag] = useState<{ value: number; room: number; rtl: boolean; width: number }>();
+  const [drag, setDrag] = useState<{ value: number }>();
   const [ticks, setTicks] = useState(0);
   const active = mode === 'use' && Boolean(spec?.enabled) && spec?.current !== undefined;
 
@@ -341,7 +340,7 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
     const element = frame.current;
     // A tile in a row that scrolls sideways attaches no pan (C3): the row scrolls, and the keys and the slider role stay.
     if (!element || !active || element.closest('[data-type="paged-row"], [data-type="status-rail"]')) return;
-    let start: { id: number; x: number; y: number; box: DOMRect; width: number; scale: number; rtl: boolean; room: number } | undefined, began = false, last: number | undefined;
+    let start: { id: number; x: number; y: number; box: DOMRect; width: number; scale: number; rtl: boolean } | undefined, began = false, last: number | undefined;
     const stop = () => {
       start = undefined; began = false; last = undefined;
       window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true);
@@ -353,9 +352,8 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
       if (event.button !== 0 || start || !(event.target instanceof Element) || event.target.closest(OWN_TOUCH)) return;
       // The tile's box is taken at the press, before its lift scales it. No drag frame reads layout.
       const box = element.getBoundingClientRect(), width = element.clientWidth || element.offsetWidth;
-      const scroller = findScroller(element, document.body, 'y');
       start = { id: event.pointerId, x: event.clientX, y: event.clientY, box, width, scale: width ? box.width / width : 1,
-        rtl: getComputedStyle(element).direction === 'rtl', room: scroller ? box.top - scroller.getBoundingClientRect().top : box.top };
+        rtl: getComputedStyle(element).direction === 'rtl' };
       began = false; last = undefined;
       // Registered before the preview's own pan (which listens on the stage root), so a horizontal drag can keep it from scrolling the page.
       window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);
@@ -373,12 +371,12 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
         try { element.setPointerCapture(event.pointerId); } catch { /* the pointer ended */ }
       }
       event.stopImmediatePropagation(); event.preventDefault();
-      const { box, width, scale, rtl, room } = start;
+      const { box, width, scale, rtl } = start;
       const value = valueAtX((event.clientX - box.left) / (scale || 1), width, range(), rtl);
       if (latest.current!.swipe.haptic !== 'none' && crossesDetent(last, value, range(), detent())) setTicks(count => count + 1);
       last = value;
       latest.current?.move?.(value);
-      setDrag({ value, rtl, width, room });
+      setDrag({ value });
     };
     const finish = (commit: boolean) => {
       const value = last, was = began;
@@ -402,7 +400,6 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
 
   const shown = drag?.value ?? externalFrame?.value ?? spec?.current;
   if (!spec) return <>{children(undefined, false)}</>;
-  const large = Boolean(largeText);
   const name = shown === undefined ? undefined : bubbleText('state', shown, spec.swipe.format, spec.swipe.zeroWord, spec.swipe.range.min);
   const spoken = spec.current === undefined ? undefined : bubbleText('state', spec.current, spec.swipe.format, spec.swipe.zeroWord, spec.swipe.range.min);
   const detent = spec.swipe.detent ?? defaultDetent(spec.swipe.range);
@@ -417,11 +414,6 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
     if (spec.step) spec.step(next);
     else if (releasePlans(spec.current, next)) spec.commit(next);
   };
-  const bubble = drag && name !== undefined ? (() => {
-    const wide = bubbleWidth(name, drag.width, large), height = (large ? BUBBLE_LARGE : BUBBLE).height;
-    const center = bubbleCenter(fraction(drag.value, spec.swipe.range), drag.width, wide, drag.rtl);
-    return <span className="sh-swipe-bubble" data-testid="swipe-bubble" aria-hidden="true" style={{ width: wide, height, insetInlineStart: center - wide / 2, top: bubbleTop(drag.room, large) - height / 2 } as CSSProperties}>{name}</span>;
-  })() : null;
   return <div ref={frame} className="sh-swipe" data-swiping={drag ? 'true' : undefined} data-swipe-ticks={ticks} data-testid="swipe-frame"
     {...(spec.enabled && spec.current !== undefined ? {
       'data-swipe-tile': '', role: 'slider', tabIndex: mode === 'use' ? 0 : -1, onKeyDown: key,
@@ -429,6 +421,5 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
       'aria-valuemin': spec.swipe.range.min, 'aria-valuemax': spec.swipe.range.max, 'aria-valuenow': shown, 'aria-valuetext': drag && name !== undefined ? name : spoken,
     } : {})}>
     {children(shown, Boolean(drag))}
-    {bubble}
   </div>;
 }

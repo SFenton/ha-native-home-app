@@ -9,9 +9,6 @@ export type SwipeRange = TileSwipe['range'];
 
 /** A pointer drag of this many screen pixels, more horizontal than vertical, begins the swipe (React's threshold, `LightBrightnessCard.tsx:11-14`). */
 export const SWIPE_THRESHOLD = 6;
-/** The bubble: a 32 point capsule at least 60 wide, 44 and 84 at accessibility text sizes (design values). */
-export const BUBBLE = { height: 32, minWidth: 60, padding: 12, rise: 24 } as const;
-export const BUBBLE_LARGE = { height: 44, minWidth: 84, padding: 12, rise: 30 } as const;
 
 const EPS = 1e-9;
 /** `value` pulled onto the range's step grid and into the range. */
@@ -39,31 +36,10 @@ export const releasePlans = (shown: number | undefined, released: number) => sho
 
 /** A number as text: whole numbers have no fraction and a decimal has no trailing zeros ("0.5", "72"). */
 export const numberText = (value: number) => String(Number(value.toFixed(6)));
-/** The bubble and the spoken value: `format` with `{value}` replaced by the number, else the bare number. */
+/** The value's words: `format` with `{value}` replaced by the number, else the bare number. */
 export const formatSwipe = (format: string | undefined, value: number) => (format ?? '{value}').replace(/\{value\}/g, numberText(value));
-/** What the bubble says: an authored zero word at the minimum, else the format. */
+/** What the tile's line and spoken value say: an authored zero word at the minimum, else the format. */
 export function bubbleText(kind: 'state', value: number, format: string | undefined, zeroWord?: string, minimum = 0): string {
   if (value <= minimum && zeroWord !== undefined) return zeroWord;
   return formatSwipe(format, value);
-}
-/** The bubble's width: its text at about 8 points a character, padded, never narrower than the minimum nor wider than the tile. */
-export function bubbleWidth(text: string, tileWidth: number, large = false): number {
-  const spec = large ? BUBBLE_LARGE : BUBBLE;
-  return Math.min(tileWidth, Math.max(spec.minWidth, text.length * (large ? 12 : 8.5) + spec.padding * 2));
-}
-/**
- * The bubble's centre across the tile: on the band's edge, clamped so the whole bubble stays inside the tile (flush with the leading edge at the
- * minimum and the trailing edge at the maximum). `share` is the value's share of the range; right to left mirrors the edge.
- */
-export function bubbleCenter(share: number, tileWidth: number, bubble: number, rtl = false): number {
-  const edge = (rtl ? 1 - share : share) * tileWidth;
-  return Math.min(tileWidth - bubble / 2, Math.max(bubble / 2, edge));
-}
-/**
- * The bubble centre's offset from the tile's top edge, negative above it: 24 points above (8 clear of the tile), or pulled down only as far as needed to stay
- * `inset` points inside the visible scroll area when `room` (the space between the tile's top and the area's top) is under 44. It never flips below the tile.
- */
-export function bubbleTop(room: number, large = false, inset = 4): number {
-  const spec = large ? BUBBLE_LARGE : BUBBLE;
-  return Math.max(-spec.rise, -room + inset + spec.height / 2);
 }

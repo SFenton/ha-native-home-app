@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjust, bubbleCenter, bubbleText, bubbleTop, bubbleWidth, crossesDetent, formatSwipe, fraction, releasePlans, snap, valueAtX } from '../src/preview2/tile-swipe';
+import { adjust, bubbleText, crossesDetent, formatSwipe, releasePlans, snap, valueAtX } from '../src/preview2/tile-swipe';
 import { defaultDetent, detentOf, isMultipleOf, swipeSteps } from '../src/shared/composition/tile-swipe';
 
 const percent = { min: 0, max: 100, step: 1 };
@@ -62,7 +62,7 @@ describe('the maths of a tile swipe', () => {
     expect(releasePlans(undefined, 41)).toBe(true);
     expect(releasePlans(72.5, 72.5)).toBe(false);
   });
-  it('writes the bubble: "Off" at 0 on the light tile, the format elsewhere', () => {
+  it('writes the value\'s words: "Off" at 0 on the light tile, the format elsewhere', () => {
     expect(bubbleText('state', 0, undefined)).toBe('0');
     expect(bubbleText('state', 45, undefined)).toBe('45');
     expect(bubbleText('state', 0, undefined, 'Dark')).toBe('Dark');
@@ -70,28 +70,6 @@ describe('the maths of a tile swipe', () => {
     expect(bubbleText('state', 72.5, '{value}°')).toBe('72.5°');
     expect(formatSwipe(undefined, 3)).toBe('3');
     expect(formatSwipe('{value}%', 0.1 + 0.2)).toBe('0.3%');
-  });
-  it('centres the bubble on the band edge, flush at both ends on a 150 point tile', () => {
-    const bubble = bubbleWidth('50%', 150);
-    expect(bubble).toBe(60);
-    expect(bubbleCenter(0, 150, bubble)).toBe(30);
-    expect(bubbleCenter(0.5, 150, bubble)).toBe(75);
-    expect(bubbleCenter(1, 150, bubble)).toBe(120);
-    expect(bubbleCenter(0, 150, bubble, true)).toBe(120);
-    expect(bubbleCenter(fraction(100, percent), 150, bubble)).toBe(120);
-  });
-  it('sizes the bubble from its text, never wider than the tile, larger at accessibility sizes', () => {
-    expect(bubbleWidth('9%', 150)).toBe(60);
-    expect(bubbleWidth('Open 100%', 150)).toBeGreaterThan(60);
-    expect(bubbleWidth('A very long bubble text that cannot fit', 150)).toBe(150);
-    expect(bubbleWidth('9%', 150, true)).toBe(84);
-  });
-  it('moves the bubble down only as far as needed when little room lies above the tile', () => {
-    expect(bubbleTop(200)).toBe(-24);
-    expect(bubbleTop(44)).toBe(-24);
-    expect(bubbleTop(30)).toBe(-10);
-    expect(bubbleTop(20)).toBe(0);
-    expect(bubbleTop(200, true)).toBe(-30);
   });
   it('counts the range: steps, the default detent and its multiples', () => {
     expect(swipeSteps(percent)).toBe(100);
