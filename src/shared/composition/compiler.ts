@@ -2270,7 +2270,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         case 'settings-link':
           require('settings-link');
           if (grid) add('invalid_combination', p);
-          if (item.props.showsChevron !== (item.action.type === 'push')) add('invalid_combination', `${p}/props/showsChevron`);
+          // A push row always wears its chevron; a presented modal may; tab selection never does.
+          if (item.props.showsChevron !== (item.action.type === 'push') && item.action.type !== 'present') add('invalid_combination', `${p}/props/showsChevron`);
           action(item.action, `${p}/action`); break;
         case 'account-header':
           require('profile-account'); require('bindings');
