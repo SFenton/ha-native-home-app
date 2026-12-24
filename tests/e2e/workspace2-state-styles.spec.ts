@@ -91,14 +91,13 @@ test('State Styles opens in the inspector from the Project menu and lists the sa
   await snap(page, isPhone(page) ? 'phone-state-style' : 'desktop-state-style');
 });
 
-test('a tap in Use mode shows the arc for about a second, then the entity’s state again', async ({ page }) => {
+test('a tap in Use mode keeps the resting look when the style declares no power-state intent', async ({ page }) => {
   await openWorkspace(page);
   await page.getByRole('button', { name: 'Use', exact: true }).click();
   const garageTile = tile(page, 'demo-garage');
   await garageTile.click();
-  await expect(garageTile).toHaveClass(/sh-class-in-progress/);
-  await expect(garageTile.getByTestId('state-arc')).toBeAttached();
-  await expect(garageTile).not.toHaveClass(/sh-class-in-progress/, { timeout: 2500 });
+  await expect(garageTile).not.toHaveClass(/sh-class-in-progress/);
+  await expect(garageTile.getByTestId('state-arc')).not.toBeAttached();
 });
 
 test('with reduced motion no pulse or wiggle plays and the arc turns at half speed', async ({ page }) => {

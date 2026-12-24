@@ -1,0 +1,368 @@
+/**
+ * The `slider-power-spin` AFTER suite: the power disc arcs only on a power-state transition, in the Studio preview on
+ * desktop (1440x900) and phone (390x844), with keyframes, per-scenario timelines and one video per viewport.
+ *
+ * The suite runs its own Studio against the repo's fake Home Assistant (`tests/fake-ha-publication.ts`), the way the
+ * live Data-tab suite does: a dedicated port, a temporary data directory, and the dev server pointed at the fake with
+ * `HA_URL`/`HA_TOKEN`, so the page sees real live states and the live stream. The fake confirms the tile's gestures the
+ * way a house does — the entity's state changes `ACK_DELAY_MS` after the gesture, and the fake pushes it to the server's
+ * `subscribe_entities` stream, which carries it to the page as an update, so the tile's pending declaration resolves the
+ * way it does against a live house (condition C3).
+ *
+ * Fixture: the draft-valid `home-domains` document with one tile shaped like the operator's `tpl-light-tile` — the
+ * operator's `light-power` style with the spec's `request` block (`pendingStates` for turn_on/turn_off), a brightness
+ * swipe whose `action` (`light.turn_on`) and `zeroAction` (`light.turn_off`) both carry an `optimistic` entry naming the
+ * tile's own entity, and the operator's live commit.
+ *
+ * Scenarios (the operator's acceptance sequence, in order, then the tap):
+ *  - S1 (A): drag to 0 from on — the disc arcs while the turn-off is pending and ends as power-ON ("Turn On");
+ *  - S2 (B): drag 0 -> 60 — the disc arcs while the turn-on is pending and ends as power-OFF ("Turn Off");
+ *  - S3 (C): a stay-on drag (60 -> 24 -> 68 -> 1 -> 90) — no power transition, so no arc and no in-progress class at any point;
+ *  - S0: a tap on the power disc — the arc plays for a second at least, with the optimistic face, and ends as the
+ *    confirmed state ("Turn On").
+ */
+import { spawn, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path, { join } from 'node:path';
+import { test, type APIRequestContext, type Page } from '@playwright/test';
+import { fakeHomeAssistant } from '../fake-ha-publication';
+import { seed } from './workspace2-helpers';
+import { lightSwipeEnabled, lightSwipeValue } from '../../src/shared/composition/light-templates';
+import { addStateTile, newStateTile } from '../../src/shared/composition/state-style-library';
+
+const FAKE_HA_TOKEN = 'fake-ha-token-for-slider-power-spin-e2e';
+const STUDIO_TOKEN = 'e2e-token-for-workspace2-tests-0001';
+const port = process.env.STUDIO_E2E_SLIDER_PORT ?? '4833';
+const BASE = `http://127.0.0.1:${port}`;
+const TILE_ID = 'demo-slider-tile';
+const ENTITY = 'light.demo_slider';
+const RAW = 'src-raw-slider';
+/** The house's ack delay before it confirms a call: the state changes this long after the gesture. */
+const ACK_DELAY_MS = 700;
+/** Where the after-captures land: the tandem evidence directory, else a repo-local folder the tandem runner ignores. */
+const EVIDENCE = process.env.TANDEM_EVIDENCE_DIR ?? './evidence';
+
+const home = (JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: unknown }).document;
+
+/** The operator's `light-power` style with the spec's `request` block (`hass/studio/published.json` plus the block the run publishes). */
+const operatorLightPower = {
+  actionId: 'power',
+  domain: 'light',
+  id: 'light-power',
+  name: 'Light Power',
+  rules: [
+    { states: ['on'], class: 'resting', active: true, text: 'On', action: { verb: 'Turn Off', icon: 'power', service: 'turn_off' } },
+    { states: ['off'], class: 'resting', active: false, text: 'Off', glyphTint: { type: 'solid-appearance', light: { type: 'solid-rgb', red: 110, green: 110, blue: 115 }, dark: { type: 'solid-rgb', red: 142, green: 142, blue: 147 } }, action: { verb: 'Turn On', icon: 'power', service: 'turn_on' } },
+    { states: ['unavailable', 'unknown'], class: 'unknown', active: false, text: 'Unavailable', icon: 'lightbulb.slash' },
+  ],
+  fallback: { class: 'unknown', active: false, text: 'Unavailable', icon: 'lightbulb.slash' },
+  request: { lockoutSeconds: 0, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 4, onTimeout: 'error', pendingStates: { turn_on: 'on', turn_off: 'off' } },
+};
+
+/** The home-domains draft with the operator-shaped light tile on the home page. */
+function buildDocument() {
+  const doc = structuredClone(home) as { stateStyles: { styles: Record<string, unknown>[] }; dataSources: Record<string, unknown>[]; pages: unknown };
+  doc.stateStyles.styles = doc.stateStyles.styles.filter(style => (style as { id?: string }).id !== 'light-power');
+  doc.stateStyles.styles.push(operatorLightPower);
+  doc.dataSources = [...doc.dataSources, { id: RAW, kind: 'ha-entity', entityId: { type: 'literal', value: ENTITY } }];
+  const tile = newStateTile(ENTITY, 'Study Lights', undefined, doc.stateStyles as never);
+  if (!tile) throw new Error('the light-power style did not resolve a tile');
+  tile.id = TILE_ID;
+  tile.props = {
+    glyphPlacement: 'leading',
+    swipe: {
+      axis: 'horizontal',
+      range: { min: 0, max: 100, step: 1 },
+      commit: { mode: 'live', intervalMs: 500, minDelta: 5 },
+      value: lightSwipeValue(RAW),
+      action: { type: 'call-service', domain: 'light', service: 'turn_on', target: { entity_id: { type: 'literal', value: ENTITY } },
+        data: { type: 'object', fields: { brightness_pct: { type: 'control' }, transition: { type: 'literal', value: 0.6 } } },
+        optimistic: [{ sourceId: RAW, value: 'on', revertAfterSeconds: 4, failsOnTimeout: false }] },
+      zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: { type: 'literal', value: ENTITY } },
+        optimistic: [{ sourceId: RAW, value: 'off', revertAfterSeconds: 4, failsOnTimeout: false }] },
+      enabledWhen: lightSwipeEnabled(RAW),
+      label: 'brightness', format: '{value}%', zeroWord: 'Off', rest: 'grabber', detent: 10,
+    },
+  };
+  return addStateTile(doc as never, 'page-home', tile as never) as unknown as Parameters<typeof seed>[1];
+}
+
+// MARK: The Studio against the fake house
+
+type Fake = Awaited<ReturnType<typeof fakeHomeAssistant>>;
+let fake: Fake;
+let server: ChildProcess;
+let data: string;
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(180_000);
+  fake = await fakeHomeAssistant({
+    token: FAKE_HA_TOKEN,
+    entities: { [ENTITY]: { state: 'on', attributes: { friendly_name: 'Study Lights', brightness: 128, supported_color_modes: ['brightness'] } } },
+    serviceResponse: () => undefined,
+  });
+  data = await mkdtemp(join(os.tmpdir(), 'studio-slider-power-spin-e2e-'));
+  server = spawn(process.execPath, [path.resolve('node_modules/tsx/dist/cli.mjs'), 'server/index.ts'], {
+    env: { ...process.env, PORT: port, HOST: '127.0.0.1', DATA_DIR: data, STUDIO_AUTH_TOKEN: STUDIO_TOKEN, HA_URL: fake.url, HA_TOKEN: FAKE_HA_TOKEN, NODE_ENV: 'development' },
+    stdio: 'ignore',
+  });
+  const ready = await waitForConnectedHa();
+  if (!ready) throw new Error('The slider-test Studio never connected to the fake Home Assistant');
+  // Warm the first page load (Vite's transform) before the tests start their clocks, the way the global warm-up does for the shared server.
+  const warm = await browser.newContext({ baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${STUDIO_TOKEN}` } });
+  const page = await warm.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Publish' }).waitFor({ timeout: 90_000 });
+  await warm.close();
+});
+test.afterAll(async () => {
+  const closed = new Promise<void>(resolve => { if (server.exitCode !== null) resolve(); else server.once('exit', () => resolve()); });
+  server.kill('SIGTERM');
+  await Promise.race([closed, new Promise(resolve => setTimeout(resolve, 8000))]);
+  if (server.exitCode === null) server.kill('SIGKILL');
+  await fake.close();
+  await rm(data, { recursive: true, force: true });
+});
+
+/** The dev server's health says whether its Home Assistant link (the fake HA) is up. */
+async function waitForConnectedHa(): Promise<boolean> {
+  for (let i = 0; i < 60; i += 1) {
+    try {
+      const health = await (await fetch(`${BASE}/api/health`, { headers: { Authorization: `Bearer ${STUDIO_TOKEN}` } })).json() as { haConnected?: boolean };
+      if (health.haConnected === true) return true;
+    } catch { /* the server is still starting */ }
+    await pause(500);
+  }
+  return false;
+}
+
+// MARK: What the page shows
+
+interface Sample { t: number; cls: string; faceArc: boolean; discArc: boolean; inProgress: boolean; disc: string | null; line: string }
+async function sample(page: Page): Promise<Sample> {
+  return page.evaluate((id) => {
+    const root = document.querySelector(`[data-sel="node:${id}"]`);
+    const tile = root?.querySelector('.sh-state-tile') as HTMLElement | null;
+    const disc = root?.querySelector('button.sh-tile-disc') as HTMLButtonElement | null;
+    return {
+      t: Date.now(),
+      cls: tile ? (tile.className.match(/sh-class-\S+/)?.[0] ?? '') : '',
+      faceArc: Boolean(root?.querySelector('.sh-state-arc')),
+      discArc: Boolean(root?.querySelector('.sh-tile-disc-arc')),
+      inProgress: Boolean(root?.querySelector('.sh-class-in-progress')),
+      disc: disc ? disc.getAttribute('aria-label') : null,
+      line: (root?.querySelector('.sh-tile-line') as HTMLElement | null)?.textContent ?? '',
+    };
+  }, TILE_ID);
+}
+
+/** Samples the tile ~10/s while `until()` is false; resolves with the samples when it stops. */
+function timeline(page: Page, until: () => boolean): Promise<Sample[]> {
+  const samples: Sample[] = [];
+  const start = Date.now();
+  let done = false;
+  const poll = async () => {
+    if (done) return;
+    try { samples.push(await sample(page)); } catch { /* the tile is between renders */ }
+    if (until() && Date.now() - start > 150) { done = true; return; }
+    setTimeout(poll, 100);
+  };
+  void poll();
+  return (async () => {
+    while (!done) await new Promise(r => setTimeout(r, 50));
+    await new Promise(r => setTimeout(r, 250));
+    return samples;
+  })();
+}
+
+/** Presses at `from` (a share of the frame width), moves to `to` over `ms`, leaves the button down. */
+async function dragTo(page: Page, from: number, to: number, ms: number): Promise<void> {
+  const frame = page.locator(`[data-sel="node:${TILE_ID}"]`).getByTestId('swipe-frame');
+  // Park the tile mid-viewport: when it sits at the bottom, a press lands on the navigation tab bar
+  // that overlaps it (a tab-label press switches pages and the frame disappears).
+  await frame.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await pause(200);
+  const box = (await frame.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * from, y);
+  await page.mouse.down();
+  const steps = 10;
+  for (let i = 1; i <= steps; i += 1) {
+    await page.mouse.move(box.x + box.width * (from + (to - from) * i / steps), y);
+    await pause(ms / steps);
+  }
+}
+const shot = (page: Page, name: string) =>
+  page.locator(`[data-sel="node:${TILE_ID}"] .sh-tile`).first().screenshot({ path: join(EVIDENCE, name), animations: 'disabled' });
+const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/** The house's confirmation of a call: after the ack delay the entity really changes, and the fake pushes it down the live stream. */
+let confirmTimer: ReturnType<typeof setTimeout> | undefined;
+function confirmLight(next: { state: 'on' | 'off'; brightness: number }, delayMs = ACK_DELAY_MS): Promise<void> {
+  return new Promise(resolve => {
+    if (confirmTimer) clearTimeout(confirmTimer);
+    confirmTimer = setTimeout(() => {
+      confirmTimer = undefined;
+      fake.setEntity(ENTITY, next.state, { brightness: next.brightness });
+      resolve();
+    }, delayMs);
+  });
+}
+
+async function resultLine(viewport: string, scenario: string, ok: boolean, detail: string): Promise<void> {
+  const path = join(EVIDENCE, 'after-e2e-RESULTS.md');
+  let current = '';
+  try { current = await readFile(path, 'utf8'); } catch { current = '# slider-power-spin: Studio e2e AFTER suite\n\n'; }
+  await writeFile(path, `${current}- ${viewport} / ${scenario}: ${ok ? 'PASS' : 'FAIL'} — ${detail}\n`);
+}
+
+// MARK: The suite
+
+interface ScenarioResult { name: string; ok: boolean; detail: string; end: Sample }
+function scenarioSamples(samples: Sample[], mark: number | undefined): Sample[] {
+  return mark === undefined ? samples : samples.filter(item => item.t >= mark);
+}
+
+async function runSuite(page: Page, request: APIRequestContext, viewport: string): Promise<void> {
+  // The light starts on (50%): reset the house before this viewport's run, then the draft.
+  fake.setEntity(ENTITY, 'on', { brightness: 128 });
+  await seed(request, buildDocument());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Publish' }).waitFor({ timeout: 30_000 });
+  await page.locator('[data-preview-root]').waitFor({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  const tile = page.locator(`[data-sel="node:${TILE_ID}"] .sh-tile`);
+  await tile.waitFor({ timeout: 15_000 });
+  await tile.scrollIntoViewIfNeeded();
+  await pause(400);
+  const results: ScenarioResult[] = [];
+
+  // S1 (operator A): drag to 0 — the light starts on (50%); the disc arcs while the turn-off is pending and ends power-ON.
+  {
+    let stop = false;
+    const tl = timeline(page, () => stop);
+    await shot(page, `after-${viewport}-s1-01-before.png`);
+    await dragTo(page, 0.5, 0.0, 2400);
+    await pause(250); await shot(page, `after-${viewport}-s1-02-mid-drag.png`);
+    await page.mouse.up();
+    const releasedAt = Date.now();
+    const confirm = confirmLight({ state: 'off', brightness: 0 });
+    await pause(300); await shot(page, `after-${viewport}-s1-03-release.png`);
+    await pause(1600); await shot(page, `after-${viewport}-s1-04-settled.png`);
+    stop = true;
+    const samples = await tl;
+    await confirm;
+    const end = await sample(page);
+    const arcs = scenarioSamples(samples, releasedAt).filter(item => item.discArc).length;
+    const ok = arcs > 0 && end.disc === 'Turn On' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S1 drag to zero', ok, detail: `arc samples after release=${arcs}, end disc="${end.disc}" class=${end.cls}`, end });
+    await writeFile(join(EVIDENCE, `after-${viewport}-s1-drag-to-zero.timeline.json`), JSON.stringify(samples, null, 1));
+    await resultLine(viewport, 'S1 drag to zero', ok, `arc samples after release=${arcs}, end disc="${end.disc}"`);
+  }
+
+  // S2 (operator B): drag 0 -> 60 — the light is off now; the disc arcs while the turn-on is pending and ends power-OFF.
+  {
+    let stop = false;
+    const tl = timeline(page, () => stop);
+    await dragTo(page, 0.03, 0.6, 2000);
+    await pause(700); await shot(page, `after-${viewport}-s2-02-mid-drag.png`);
+    await page.mouse.up();
+    const confirm = confirmLight({ state: 'on', brightness: 153 });
+    await pause(1800); await shot(page, `after-${viewport}-s2-03-settled.png`);
+    stop = true;
+    const samples = await tl;
+    await confirm;
+    const end = await sample(page);
+    const arcs = samples.filter(item => item.discArc).length;
+    const ok = arcs > 0 && end.disc === 'Turn Off' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S2 drag off to on', ok, detail: `arc samples=${arcs}, end disc="${end.disc}" class=${end.cls}`, end });
+    await writeFile(join(EVIDENCE, `after-${viewport}-s2-drag-off-to-on.timeline.json`), JSON.stringify(samples, null, 1));
+    await resultLine(viewport, 'S2 drag off to on', ok, `arc samples=${arcs}, end disc="${end.disc}"`);
+  }
+
+  // S3 (operator C): a stay-on drag (60 -> 24 -> 68 -> 1 -> 90): no power transition, so no arc and no in-progress class anywhere.
+  {
+    let stop = false;
+    const tl = timeline(page, () => stop);
+    let i = 0;
+    for (const [from, to] of [[0.6, 0.24], [0.24, 0.68], [0.68, 0.01], [0.01, 0.9]] as const) {
+      i += 1;
+      await dragTo(page, from, to, 1400);
+      await pause(250); await shot(page, `after-${viewport}-s3-${String(i).padStart(2, '0')}-segment.png`);
+      await page.mouse.up();
+      await pause(350);
+    }
+    await pause(1500); await shot(page, `after-${viewport}-s3-final.png`);
+    stop = true;
+    const samples = await tl;
+    const end = await sample(page);
+    const offending = samples.filter(item => item.discArc || item.inProgress || item.faceArc).length;
+    const ok = offending === 0 && !end.discArc && !end.inProgress;
+    results.push({ name: 'S3 stay-on drag', ok, detail: `offending samples (arc/in-progress)=${offending}`, end });
+    await writeFile(join(EVIDENCE, `after-${viewport}-s3-stay-on-drag.timeline.json`), JSON.stringify(samples, null, 1));
+    await resultLine(viewport, 'S3 stay-on drag', ok, `offending samples (arc/in-progress)=${offending}`);
+  }
+
+  // S0: the tap on the power disc (the light is on again): the arc plays for a second at least, with the optimistic face.
+  {
+    let stop = false;
+    const tl = timeline(page, () => stop);
+    await page.locator(`[data-sel="node:${TILE_ID}"]`).getByTestId('swipe-frame').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await pause(200);
+    await shot(page, `after-${viewport}-s0-tap-01.png`);
+    await page.locator(`[data-sel="node:${TILE_ID}"] button.sh-tile-disc`).click();
+    const tappedAt = Date.now();
+    await pause(250); await shot(page, `after-${viewport}-s0-tap-02-sending.png`);
+    const sending = await sample(page);
+    const confirm = confirmLight({ state: 'off', brightness: 0 });
+    await pause(1400); await shot(page, `after-${viewport}-s0-tap-03-settled.png`);
+    stop = true;
+    const samples = await tl;
+    await confirm;
+    const end = await sample(page);
+    const arcs = scenarioSamples(samples, tappedAt).filter(item => item.discArc).length;
+    const ok = arcs > 0 && sending.discArc && sending.inProgress && end.disc === 'Turn On' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S0 tap', ok, detail: `arc samples after tap=${arcs}, sending arc=${sending.discArc} in-progress=${sending.inProgress}, end disc="${end.disc}"`, end });
+    await writeFile(join(EVIDENCE, `after-${viewport}-s0-tap.timeline.json`), JSON.stringify(samples, null, 1));
+    await resultLine(viewport, 'S0 tap', ok, `arc samples after tap=${arcs}, end disc="${end.disc}"`);
+  }
+
+  await writeFile(join(EVIDENCE, `after-${viewport}-e2e-RESULTS.json`), JSON.stringify({ viewport, ackDelayMs: ACK_DELAY_MS, scenarios: results }, null, 1));
+  const failed = results.filter(item => !item.ok);
+  if (failed.length) throw new Error(`${viewport}: ${failed.map(item => `${item.name} (${item.detail})`).join('; ')}`);
+}
+
+test.describe('the power disc arcs only on a power-state transition', () => {
+  test.use({ baseURL: BASE, actionTimeout: 15_000 });
+  test.describe.configure({ mode: 'serial' });
+
+  test('desktop 1440x900', async ({ browser, request }, testInfo) => {
+    if (testInfo.project.name !== 'desktop') testInfo.skip(true, 'desktop viewport only');
+    test.setTimeout(120_000);
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 }, colorScheme: 'dark', baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${STUDIO_TOKEN}` },
+      recordVideo: { dir: join(EVIDENCE, 'video'), size: { width: 1440, height: 900 } },
+    });
+    const page = await context.newPage();
+    await runSuite(page, request, 'desktop');
+    const video = page.video();
+    await context.close();
+    if (video) await video.saveAs(join(EVIDENCE, 'video', 'after-desktop-all-scenarios.webm'));
+  });
+
+  test('phone 390x844', async ({ browser, request }, testInfo) => {
+    if (testInfo.project.name !== 'phone') testInfo.skip(true, 'phone viewport only');
+    test.setTimeout(120_000);
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 }, colorScheme: 'dark', baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${STUDIO_TOKEN}` },
+      recordVideo: { dir: join(EVIDENCE, 'video'), size: { width: 390, height: 844 } },
+    });
+    const page = await context.newPage();
+    await runSuite(page, request, 'phone');
+    const video = page.video();
+    await context.close();
+    if (video) await video.saveAs(join(EVIDENCE, 'video', 'after-phone-all-scenarios.webm'));
+  });
+});

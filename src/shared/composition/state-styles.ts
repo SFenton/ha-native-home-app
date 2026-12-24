@@ -90,6 +90,11 @@ const seconds = (minimum: number, maximum: number) => z.number().int().min(minim
 const requestSchema = object({
   lockoutSeconds: seconds(0, 60), ackTimeoutSeconds: seconds(1, 120), settleTimeoutSeconds: seconds(0, 600), errorHoldSeconds: seconds(0, 60),
   onTimeout: z.enum(['error', 'revert']),
+  /**
+   * The state the tile claims while a declared service is on its way: `turn_on` to `"on"` (`sh.state-style-requests@1`). A tap runs the
+   * state's service with this declaration, so the face flips to the claimed state (with the arc) the moment the call leaves.
+   */
+  pendingStates: z.record(serviceName, text(160)).refine(v => Object.keys(v).length <= 16).optional(),
   pendingWords: z.array(object({ service: serviceName, text: text(80) })).max(8).optional(),
   errorWords: text(80).optional(),
   /** The Home Assistant script and error timer the lifecycle reads; both or neither. The Studio installs neither. */

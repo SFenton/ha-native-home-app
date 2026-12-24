@@ -49,7 +49,8 @@ export interface TilePreview {
   acceptsTaps: boolean;
   /** The arc stands in the disc's place. */
   showsArc: boolean;
-  /** The disc's opacity: 0 while the arc stands in, 0.5 for the unknown class, else 1. */
+  /** The disc's opacity: 0 while the arc stands in for a discless face, 0.5 for the unknown class, else 1 — a disc that has a
+   *  glyph keeps its opacity while it crossfades that glyph into the arc in flight. */
   discOpacity: number;
   /** What VoiceOver reads for the value. */
   voiceOver: string;
@@ -111,7 +112,7 @@ export function previewTile(style: StateStyleDefinition, state: string | undefin
   return {
     state: state ?? 'unavailable', stateClass, active: rule.active, icon: synthesized ? nodeIcon ?? action?.icon ?? 'circle' : action?.icon ?? rule.icon ?? nodeIcon ?? 'circle', leadingIcon: rule.icon ?? nodeIcon ?? 'circle', text, indicator, colour,
     ...(rule.fill ? { fill: rule.fill } : {}), ...(rule.fill && rule.fillInk ? { fillInk: rule.fillInk } : {}), ...(rule.glyphTint && !unknown ? { glyphTint: rule.glyphTint } : {}), filled: faces?.filled === true && !unknown, ...(action ? { verb: action.verb } : {}), acceptsTaps: !showsArc && stateClass !== 'unknown',
-    showsArc, discOpacity: showsArc ? 0 : stateClass === 'unknown' ? 0.5 : 1,
+    showsArc, discOpacity: stateClass === 'unknown' ? 0.5 : showsArc && !action ? 0 : 1,
     voiceOver: showsArc ? `${spoken}, dimmed` : spoken,
   };
 }
