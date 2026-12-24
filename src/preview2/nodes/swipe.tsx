@@ -325,7 +325,8 @@ const OWN_TOUCH = '.sh-tile-disc, .sh-dv-disc, .sh-dv-chev';
 /**
  * The frame of a swiped tile (`build/design/tile-swipe.md`, section 7). In Use a horizontal drag of 6 pixels draws the band under the
  * pointer and sends one call on release; a vertical drag scrolls the preview and plans nothing; Escape drops the drag. In Edit it draws nothing of its own.
- * The children get the value to draw: the dragged one while dragging, else the live one.
+ * The children get the value to draw: the dragged one while dragging — unless the zero window's dwell has fired and the engine's
+ * shown has snapped to the minimum, which the face draws (native parity) — else the live one.
  */
 export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec | undefined; externalFrame?: { value: number; source: 'follow' | 'hold' }; children: (shown: number | undefined, dragging: boolean) => ReactNode }) {
   const { mode } = useRender();
@@ -398,7 +399,10 @@ export function SwipeFrame({ spec, externalFrame, children }: { spec: SwipeSpec 
     return () => { element.removeAttribute('data-no-pan-x'); element.removeEventListener('pointerdown', down); stop(); };
   }, [active]);
 
-  const shown = drag?.value ?? externalFrame?.value ?? spec?.current;
+  // The engine owns the face while the finger is down: a transient drag draws the value under the finger, but the zero
+  // window's dwell, once fired, snaps the engine's shown to the minimum — native's displayedValue says the zero word at
+  // that instant — so the engine's value draws the moment it falls below the finger's.
+  const shown = drag && spec?.current !== undefined && spec.current < drag.value ? spec.current : drag?.value ?? externalFrame?.value ?? spec?.current;
   if (!spec) return <>{children(undefined, false)}</>;
   const name = shown === undefined ? undefined : bubbleText('state', shown, spec.swipe.format, spec.swipe.zeroWord, spec.swipe.range.min);
   const spoken = spec.current === undefined ? undefined : bubbleText('state', spec.current, spec.swipe.format, spec.swipe.zeroWord, spec.swipe.range.min);

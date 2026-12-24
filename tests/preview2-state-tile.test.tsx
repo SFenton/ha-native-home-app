@@ -537,6 +537,33 @@ describe('a power-state swipe in Use', () => {
     expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
   });
 
+  it('the held face says the zero word while the dwell zero is out, not the value under the finger', () => {
+    const calls: string[] = [];
+    const s = drawSlider(calls, 'on', 128);
+    // Drag into the zero window and rest at value 2 — inside the window (5 on this range), above the mapped minimum.
+    // The finger is down, but the dwell has not elapsed: the face still draws the value under the finger.
+    act(() => {
+      s.frame.dispatchEvent(pointer('pointerdown', 1, 100));
+      window.dispatchEvent(pointer('pointermove', 1, 4));
+    });
+    expect(calls).toEqual(['Study Lights: turn on']);
+    expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('2%');
+    // The dwell fires the zero action while the finger never lifts: the engine's shown snaps to the minimum and the
+    // face says the zero word — native's face reads the engine's displayed value, so Studio must too (the face used
+    // to draw the dragged "2%" through the whole hold). The zero call is out: the pending `off` arcs the disc until
+    // the house confirms, and the release at the bottom adds nothing new.
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(calls).toEqual(['Study Lights: turn on', 'Study Lights: turn off']);
+    expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('Off');
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, 4)); });
+    expect(calls).toHaveLength(2);
+    s.confirmed('off', 0);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
+  });
+
   it('a transient dip into the zero window fires no zero action: back up out of it within the dwell and the light never blinks off', () => {
     const calls: string[] = [];
     const s = drawSlider(calls, 'on', 128);
@@ -549,6 +576,9 @@ describe('a power-state swipe in Use', () => {
     expect(calls).toEqual(['Study Lights: turn on']);
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeNull();
+    // The transient dip draws the value under the finger, not the zero word: the face says the zero word only once
+    // the dwell has fired, and this dip never dwells.
+    expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('1%');
     act(() => { vi.advanceTimersByTime(300); }); // less than the dwell (500 ms)
     act(() => { window.dispatchEvent(pointer('pointermove', 2, 120)); }); // back up out of the window: the dwell resets
     expect(calls).toHaveLength(1);
