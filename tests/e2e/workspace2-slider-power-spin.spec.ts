@@ -14,9 +14,12 @@
  * swipe whose `action` (`light.turn_on`) and `zeroAction` (`light.turn_off`) both carry an `optimistic` entry naming the
  * tile's own entity, and the operator's live commit.
  *
- * Scenarios (the operator's acceptance sequence, in order, then the tap):
- *  - S1 (A): drag to 0 from on — the disc arcs while the turn-off is pending and ends as power-ON ("Turn On");
- *  - S2 (B): drag 0 -> 60 — the disc arcs while the turn-on is pending and ends as power-OFF ("Turn Off");
+ * Scenarios (the operator's acceptance sequence, in order, then the tap), each asserting the arc's whole sequence —
+ * a quiet rest before the gesture, the arc's window while the pending state transition is up, and a settled end:
+ *  - S1 (A): drag to 0 from on — the drag itself stays quiet (its mid-drag commits declare `on`, equal to the live
+ *    state), the arc plays from the release's turn-off declaration, and the drag ends as power-ON ("Turn On");
+ *  - S2 (B): drag 0 -> 60 — the drag's FIRST live commit declares `on` (the live state is `off`), so the arc is up
+ *    mid-drag, before the release, and stays up until the house confirms; the drag ends as power-OFF ("Turn Off");
  *  - S3 (C): a stay-on drag (60 -> 24 -> 68 -> 1 -> 90) — no power transition, so no arc and no in-progress class at any point;
  *  - S0: a tap on the power disc — the arc plays for a second at least, with the optimistic face, and ends as the
  *    confirmed state ("Turn On").
@@ -244,7 +247,10 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     let stop = false;
     const tl = timeline(page, () => stop);
     await shot(page, `after-${viewport}-s1-01-before.png`);
+    const preDrag = await sample(page);
+    const dragBegin = Date.now();
     await dragTo(page, 0.5, 0.0, 2400);
+    const dragEnd = Date.now();
     await pause(250); await shot(page, `after-${viewport}-s1-02-mid-drag.png`);
     await page.mouse.up();
     const releasedAt = Date.now();
@@ -254,10 +260,20 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     stop = true;
     const samples = await tl;
     await confirm;
+    await pause(300); // the confirmation's push lands on the live stream; the tile settles one beat later
     const end = await sample(page);
-    const arcs = scenarioSamples(samples, releasedAt).filter(item => item.discArc).length;
-    const ok = arcs > 0 && end.disc === 'Turn On' && !end.discArc && !end.inProgress;
-    results.push({ name: 'S1 drag to zero', ok, detail: `arc samples after release=${arcs}, end disc="${end.disc}" class=${end.cls}`, end });
+    const before = samples.filter(item => item.t < dragBegin);
+    const during = samples.filter(item => item.t >= dragBegin && item.t <= dragEnd);
+    const after = samples.filter(item => item.t > dragEnd);
+    const arcs = after.filter(item => item.discArc).length;
+    // The sequence: the tile rests quiet, the drag itself stays quiet (its mid-drag commits declare `on`, equal to the
+    // live state — the no-op rule), the arc plays from the release's turn-off declaration until the house confirms, and
+    // the tile ends power-ON with no arc and no in-progress class.
+    const quiet = (items: Sample[]) => items.every(item => !item.discArc && !item.inProgress);
+    const ok = preDrag.disc === 'Turn Off' && !preDrag.discArc && !preDrag.inProgress
+      && quiet(before) && quiet(during)
+      && arcs > 0 && end.disc === 'Turn On' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S1 drag to zero', ok, detail: `arc samples after release=${arcs}, quiet before=${quiet(before)}, quiet during drag=${quiet(during)}, end disc="${end.disc}" class=${end.cls}`, end });
     await writeFile(join(EVIDENCE, `after-${viewport}-s1-drag-to-zero.timeline.json`), JSON.stringify(samples, null, 1));
     await resultLine(viewport, 'S1 drag to zero', ok, `arc samples after release=${arcs}, end disc="${end.disc}"`);
   }
@@ -266,18 +282,32 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
   {
     let stop = false;
     const tl = timeline(page, () => stop);
+    const preDrag = await sample(page);
+    const dragBegin = Date.now();
     await dragTo(page, 0.03, 0.6, 2000);
+    const dragEnd = Date.now();
     await pause(700); await shot(page, `after-${viewport}-s2-02-mid-drag.png`);
+    const midDrag = await sample(page);
     await page.mouse.up();
     const confirm = confirmLight({ state: 'on', brightness: 153 });
     await pause(1800); await shot(page, `after-${viewport}-s2-03-settled.png`);
     stop = true;
     const samples = await tl;
     await confirm;
+    await pause(300); // the confirmation's push lands on the live stream; the tile settles one beat later
     const end = await sample(page);
-    const arcs = samples.filter(item => item.discArc).length;
-    const ok = arcs > 0 && end.disc === 'Turn Off' && !end.discArc && !end.inProgress;
-    results.push({ name: 'S2 drag off to on', ok, detail: `arc samples=${arcs}, end disc="${end.disc}" class=${end.cls}`, end });
+    const before = samples.filter(item => item.t < dragBegin);
+    const during = samples.filter(item => item.t >= dragBegin && item.t <= dragEnd);
+    const arcs = during.filter(item => item.discArc).length;
+    // The sequence: the tile rests quiet ("Turn On"), then the drag's FIRST live commit declares `on` — different from
+    // the live `off` — so the arc is up mid-drag (before the release) and stays up until the house confirms; the tile
+    // ends power-OFF ("Turn Off") with no arc and no in-progress class.
+    const quiet = (items: Sample[]) => items.every(item => !item.discArc && !item.inProgress);
+    const ok = preDrag.disc === 'Turn On' && !preDrag.discArc && !preDrag.inProgress
+      && quiet(before)
+      && midDrag.discArc && midDrag.inProgress
+      && arcs > 0 && end.disc === 'Turn Off' && !end.discArc && !end.inProgress;
+    results.push({ name: 'S2 drag off to on', ok, detail: `arc samples during drag=${arcs}, mid-drag arc=${midDrag.discArc} in-progress=${midDrag.inProgress}, end disc="${end.disc}" class=${end.cls}`, end });
     await writeFile(join(EVIDENCE, `after-${viewport}-s2-drag-off-to-on.timeline.json`), JSON.stringify(samples, null, 1));
     await resultLine(viewport, 'S2 drag off to on', ok, `arc samples=${arcs}, end disc="${end.disc}"`);
   }

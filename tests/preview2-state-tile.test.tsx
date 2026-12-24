@@ -6,7 +6,7 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
-import { installLightTemplates, lightTemplateRef } from '../src/shared/composition/light-templates';
+import { installLightTemplates, lightPowerStyles, lightSwipeEnabled, lightSwipeValue, lightTemplateRef } from '../src/shared/composition/light-templates';
 import { previewTile } from '../src/shared/composition/state-style-preview';
 import { builtInStyle, type StateStyleLibrary } from '../src/shared/composition/state-styles';
 
@@ -349,5 +349,122 @@ describe('a tap on a state tile in Use', () => {
     expect(noFillTile().classList.contains('sh-glyph-tinted')).toBe(true);
     expect(noFillLine()).toBe('70%');
     act(() => { window.dispatchEvent(pointer('pointerup', 4, 140, 32)); });
+  });
+});
+
+// MARK: Slider power spin — the disc's arc follows the pending power state in both swipe directions
+
+describe('a power-state swipe in Use', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const entity = 'light.demo_slider';
+  const raw = 'src-raw-slider';
+  const style = lightPowerStyles.find(item => item.id === 'light-power')!;
+  const base = home.pages[0];
+  // The operator's tile shape (the published `tpl-light-tile`): the `light-power` style with a live-commit brightness
+  // swipe whose `action` (turn_on) and `zeroAction` (turn_off) each carry an `optimistic` entry naming the tile's own
+  // entity — the installed template's `service()` helper declares none, so the test authors its own.
+  const sliderTile = {
+    id: 'tile-slider', title: 'Study Lights', type: 'state-tile', layout: { span: 1 }, icon,
+    binding: { entityId: entity, styleId: 'light-power' },
+    props: {
+      glyphPlacement: 'leading',
+      swipe: {
+        axis: 'horizontal', range: { min: 0, max: 100, step: 1 },
+        commit: { mode: 'live', intervalMs: 500, minDelta: 5 },
+        value: lightSwipeValue(raw),
+        action: { type: 'call-service', domain: 'light', service: 'turn_on', target: { entity_id: { type: 'literal', value: entity } },
+          data: { type: 'object', fields: { brightness_pct: { type: 'control' }, transition: { type: 'literal', value: 0.6 } } },
+          optimistic: [{ sourceId: raw, value: 'on', revertAfterSeconds: 4, failsOnTimeout: false }] },
+        zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: { type: 'literal', value: entity } },
+          optimistic: [{ sourceId: raw, value: 'off', revertAfterSeconds: 4, failsOnTimeout: false }] },
+        enabledWhen: lightSwipeEnabled(raw),
+        label: 'brightness', format: '{value}%', zeroWord: 'Off', rest: 'grabber', detent: 10,
+      },
+    },
+  } as unknown as CompositionNode;
+  const document = {
+    ...home, stateStyles: { type: 'state-styles@1', styles: [style] },
+    dataSources: [...home.dataSources, { id: raw, kind: 'ha-entity', entityId: { type: 'literal', value: entity } }],
+    navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
+    pages: [{ ...base, toolbar: { type: 'inherit' }, components: [sliderTile] }], modals: [],
+  } as unknown as CompositionDocument;
+  const houseFor = (state: 'off' | 'on', brightness: number) =>
+    houseFrom({ states: [{ entityId: entity, name: 'Study Lights', state, supportedColorModes: ['brightness'], brightness }] });
+  const drawSlider = (calls: string[], state: 'off' | 'on', brightness: number) => {
+    const element = (house: ReturnType<typeof houseFor>) => <Preview2 document={document} mode="use" surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+      window={previewWindows[0]} bezel={false} house={house} overlay={emptyOverlay} onOverlayChange={vi.fn()} onSimulatedCall={summary => calls.push(summary)} />;
+    const view = render(element(houseFor(state, brightness)));
+    const frame = view.container.querySelector<HTMLElement>('[data-testid="swipe-frame"]')!;
+    Object.defineProperty(frame, 'offsetWidth', { value: 200, configurable: true });
+    frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 64, right: 200, bottom: 64, x: 0, y: 0, toJSON: () => ({}) });
+    frame.setPointerCapture = vi.fn();
+    frame.releasePointerCapture = vi.fn();
+    return { view, frame,
+      tile: () => view.container.querySelector<HTMLElement>('[data-sel="node:tile-slider"]')!,
+      disc: () => view.container.querySelector<HTMLElement>('button.sh-tile-disc')!,
+      /** The house confirms the call: the same mounted tile, with the entity's new state pushed down (a live stream's update). */
+      confirmed: (next: 'off' | 'on', brightness: number) => act(() => { view.rerender(element(houseFor(next, brightness))); }) };
+  };
+  const pointer = (type: string, pointerId: number, clientX: number) =>
+    Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 32 }), { pointerId });
+
+  it('off to on: the disc arcs from the first mid-drag commit and rests when the house confirms', () => {
+    const calls: string[] = [];
+    const s = drawSlider(calls, 'off', 0);
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
+    expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
+    // Drag up from zero: the first live commit sends `turn_on` mid-drag, declaring `on` — the house's live `off` differs,
+    // so the pending spins the disc from that first commit, through the release, until the house confirms.
+    act(() => {
+      s.frame.dispatchEvent(pointer('pointerdown', 1, 10));
+      window.dispatchEvent(pointer('pointermove', 1, 140));
+    });
+    expect(calls).toHaveLength(1);
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    // The house has not confirmed: the live state is still off, and the disc keeps its rule's action ("Turn On").
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
+    act(() => { window.dispatchEvent(pointer('pointerup', 1, 140)); });
+    // The release at 70 sends nothing new — the drag already sent it — and the arc is still up.
+    expect(calls).toHaveLength(1);
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    // The house confirms `on`: the pending matches the live state, but the one-second flap guard still holds the look...
+    s.confirmed('on', 128);
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    // ...until it expires: the tile rests on the confirmed state, the disc ends power-OFF ("Turn Off"), no arc remains.
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
+    expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn Off');
+    expect(s.tile().querySelector('.sh-class-resting')).toBeTruthy();
+  });
+
+  it('on to off: the drag to zero keeps the disc quiet mid-drag and arcs when the zeroAction declares off', () => {
+    const calls: string[] = [];
+    const s = drawSlider(calls, 'on', 128);
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn Off');
+    // Drag down to zero: the mid-drag commit sends `turn_on` — a declaration equal to the live `on` keeps no pending
+    // (the overlay's no-op rule), so the disc stays quiet through the drag.
+    act(() => {
+      s.frame.dispatchEvent(pointer('pointerdown', 2, 100));
+      window.dispatchEvent(pointer('pointermove', 2, 0));
+    });
+    expect(calls).toHaveLength(1);
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
+    expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
+    // The release at the zero boundary sends `turn_off`, declaring `off` — the live `on` differs, so the disc arcs from
+    // that declaration until the house confirms.
+    act(() => { window.dispatchEvent(pointer('pointerup', 2, 0)); });
+    expect(calls).toHaveLength(2);
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
+    expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    s.confirmed('off', 0);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(s.tile().querySelector('.sh-class-in-progress')).toBeNull();
+    expect(s.tile().querySelector('[data-testid="disc-arc"]')).toBeNull();
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
   });
 });
