@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4
+
+- Maintenance and internal changes.
+
 ## 0.7.3
 
 - Maintenance and internal changes.
