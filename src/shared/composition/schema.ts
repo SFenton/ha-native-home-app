@@ -361,7 +361,7 @@ const alarmNavigation = object({
 const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).max(32) });
 const roomCardProps = object({
   kind: z.enum(['air', 'appliance', 'climate', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
-    'light', 'media', 'occupancy', 'power', 'vacuum', 'vent', 'wake-light']),
+    'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']),
   showState: z.boolean(), subtitleSourceIds: z.array(id).max(16),
   activeStates: z.array(text(160)).max(32), disabledStates: z.array(text(160)).max(32),
   stateLabels: z.array(object({ state: text(160), label: title })).max(64),
@@ -409,7 +409,7 @@ const actionTile = object({
   ...node, type: z.literal('action-tile'), icon: symbol,
   binding: object({ sourceId: id, projection: z.enum(['power-tile@1', APP_LAUNCH_PROJECTION]) }),
   props: object({
-    family: z.enum(['neutral', 'lights', 'occupancy']).optional(), bodyActionId: z.literal('power').optional(),
+    family: z.enum(['neutral', 'lights']).optional(), bodyActionId: z.literal('power').optional(),
     actionOrder: z.tuple([z.literal('power')]).optional(), stateText: z.literal('provider').optional(), feedback: z.literal('policy').optional(),
     powerLabels: object({ on: title, off: title }).optional(),
     appFace: appFaceSchema.optional(),
@@ -1593,7 +1593,7 @@ const source = z.discriminatedUnion('kind', [
     object({
       id, kind: z.literal('model'), model: z.literal('home-status@1'),
       inputs: object({
-        projection: z.enum(['lights', 'climate', 'occupancy', 'contacts', 'air-quality', 'entity']),
+        projection: z.enum(['lights', 'climate', 'contacts', 'air-quality', 'entity']),
         format: z.enum(['summary', 'room', 'item', 'detail']),
         entityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(128),
         rangeEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),

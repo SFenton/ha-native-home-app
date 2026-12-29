@@ -45,9 +45,7 @@ describe('the home-status projection says what the app says (items 1, 2 and 7)',
     const states = [...story.house.states!.values()].map(state => state.entityId === 'light.demo_fid_office_group' ? { ...state, state: 'on' } : state);
     expect(fields('fid-st-office', houseFrom({ states }))).toMatchObject({ isActive: true, state: 'active', stateText: 'On' });
   });
-  it('words occupancy and contacts as sentences, and names their families and chip state', () => {
-    expect(fields('fid-st-occ-a')).toMatchObject({ stateText: 'Occupied', family: 'occupancy', isActive: true });
-    expect(fields('fid-st-occ-b')).toMatchObject({ stateText: 'Not Occupied', isActive: false });
+  it('words contacts as sentences, and names their family and chip state', () => {
     expect(fields('fid-st-contact')).toMatchObject({ stateText: 'Window Open', family: 'contact', state: 'open-home', isActive: true });
   });
   it('words a climate range and its sensors, and an air pair with the colour of its helper', () => {
@@ -82,10 +80,8 @@ describe('the overview tile is lit by its family (item 1)', () => {
     for (const id of ['fid-sheet-office', 'fid-sheet-hall']) expect(tileOf(container, id).className).not.toContain('sh-lit');
     expect(['fid-sheet-living', 'fid-sheet-bed', 'fid-sheet-kitchen', 'fid-sheet-office', 'fid-sheet-hall'].map(id => line(container, id))).toEqual(['1 On', '2 On', 'On', 'Off', 'Unavailable']);
   });
-  it('fills occupancy, contacts and air with their families, and leaves climate dark', () => {
+  it('fills contacts and air with their families, and leaves climate dark', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-overview' });
-    expect(tileOf(container, 'fid-ov-occ-a').style.getPropertyValue('--fill')).toBe('#2A732E');
-    expect(tileOf(container, 'fid-ov-occ-b').className).not.toContain('sh-lit');
     expect(tileOf(container, 'fid-ov-contact').style.getPropertyValue('--fill')).toBe('#3B523E');
     expect(tileOf(container, 'fid-ov-air').style.getPropertyValue('--fill')).toBe('#006E62');
     expect(tileOf(container, 'fid-ov-range').className).not.toContain('sh-lit');

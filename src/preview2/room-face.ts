@@ -8,7 +8,7 @@ export interface Family { glyph: string; fill?: string }
 export const families = {
   lights: { glyph: '#FF9630', fill: '#7A4A00' }, heating: { glyph: '#FF7A2F', fill: '#A8440A' }, cooling: { glyph: '#3FC6D2', fill: '#1B6F78' },
   vents: { glyph: '#8FA8FF', fill: '#3B58B8' }, air: { glyph: '#2FD3C1', fill: '#006E62' }, water: { glyph: '#4CC9F0', fill: '#076C91' },
-  occupancy: { glyph: '#5BD16A', fill: '#2A732E' }, contact: { glyph: '#7ED787', fill: '#3B523E' }, media: { glyph: '#FF7AA8', fill: '#A03A61' },
+  contact: { glyph: '#7ED787', fill: '#3B523E' }, media: { glyph: '#FF7AA8', fill: '#A03A61' },
   cleaning: { glyph: '#C88CFA', fill: '#7A3FB0' }, power: { glyph: '#FFD60A', fill: '#FFD60A' }, cooking: { glyph: '#FF8A4C', fill: '#A8420E' },
   climate: { glyph: '#FFCC00', fill: '#195482' }, neutral: { glyph: '#8E8E93' },
 } as const satisfies Record<string, Family>;
@@ -16,7 +16,7 @@ export const families = {
 export type FamilyName = keyof typeof families;
 
 /** The kinds of room card (`roomCardProps.kind`). */
-export type RoomKind = 'air' | 'appliance' | 'climate' | 'contact' | 'fan' | 'grill' | 'humidifier' | 'laundry' | 'light' | 'media' | 'occupancy' | 'power' | 'vacuum' | 'vent' | 'wake-light';
+export type RoomKind = 'air' | 'appliance' | 'climate' | 'contact' | 'fan' | 'grill' | 'humidifier' | 'laundry' | 'light' | 'media' | 'power' | 'vacuum' | 'vent' | 'wake-light';
 
 /** The icon a light card uses for a heater, which belongs to the power family (`RoomTileFace.powerIcons`). */
 const powerIcons = new Set(['mdi:heat-wave']);
@@ -28,7 +28,6 @@ export function roomFamily(kind: RoomKind, icon: string): FamilyName {
     case 'vent': return 'vents';
     case 'humidifier': return 'water';
     case 'climate': return 'neutral';
-    case 'occupancy': return 'occupancy';
     case 'contact': return 'contact';
     case 'vacuum': case 'appliance': case 'laundry': return 'cleaning';
     case 'media': return 'media';
@@ -68,7 +67,6 @@ export function roomFace(kind: RoomKind, icon: string, entity: NativeState | und
       if (action === 'cooling') return { family: 'cooling', active: true };
       return { family: entity.state === 'heat' ? 'heating' : 'cooling', active: false };
     }
-    case 'occupancy': return { family, active: ['on', 'active', 'occupied'].includes(entity.state) };
     case 'vacuum': return { family, active: on || entity.state === 'cleaning' };
     case 'wake-light': return { family, active: ['ramping', 'holding', 'snoozed'].includes(entity.state) };
     default: return { family, active: on };

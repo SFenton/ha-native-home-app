@@ -19,8 +19,8 @@ describe('sh.state-words@1 corpus', () => {
   it('is shipped and sorted, with compile cases and refusals that each carry an expect', () => {
     expect(pendingCompositionCapabilities).not.toContain('sh.state-words@1');
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
-    expect(ours.filter(item => item.outcome === 'reject').length).toBe(18);
-    expect(ours.filter(item => item.outcome === 'accept').length).toBe(6);
+    expect(ours.filter(item => item.outcome === 'reject').length).toBe(17);
+    expect(ours.filter(item => item.outcome === 'accept').length).toBe(5);
     for (const item of ours.filter(entry => entry.outcome === 'reject')) expect(item.issue).toMatchObject({ code: expect.any(String), pointer: expect.any(String) });
   });
   it.each(ours.filter(item => item.outcome === 'accept' && !item.file.includes('without-words')))('compiles $file and declares the id', item => {
@@ -51,7 +51,6 @@ describe('word problems', () => {
   });
   it('gives each overview projection its keys', () => {
     expect(overviewWordKeys('lights')).toEqual(['on', 'off', 'unavailable', 'count']);
-    expect(overviewWordKeys('occupancy')).toEqual(['on', 'off', 'unavailable']);
     expect(overviewWordKeys('contacts')).toEqual(['unavailable']);
   });
 });
@@ -78,7 +77,6 @@ describe('what the sim says', () => {
     expect(overviewLine({ off: 'All Dark' }, { ...lights, count: 0, total: 4 }, 'Off')).toBe('All Dark');
     expect(overviewLine({ off: 'All Dark' }, { ...lights, count: 0, total: 4, hasAggregate: true }, 'Off')).toBe('Off');
     expect(overviewLine({ unavailable: 'Gone' }, { ...lights, phase: 'unavailable' }, 'Unavailable')).toBe('Gone');
-    expect(overviewLine({ on: 'Here' }, { projection: 'occupancy', format: 'room', count: 1 }, 'Occupied')).toBe('Here');
     expect(overviewLine({ on: 'x' }, { projection: 'lights', format: 'summary', count: 1, total: 1 }, 'Keep')).toBe('Keep');
   });
 });

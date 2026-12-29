@@ -18,7 +18,7 @@ const fixture = (): CompositionDocument => JSON.parse(readFileSync('tests/fixtur
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const actionTile = (id: string, title: string, source: string, icon = 'power'): J => ({
   id, title, type: 'action-tile', layout: { span: 1 }, icon: symbol(icon), binding: { sourceId: source, projection: 'power-tile@1' },
-  props: { family: 'occupancy', bodyActionId: 'power', actionOrder: ['power'] }, action: { type: 'domain', sourceId: source, intent: 'power.toggle' },
+  props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'] }, action: { type: 'domain', sourceId: source, intent: 'power.toggle' },
 });
 const grid = (id: string, title: string, children: J[]): J => ({ id, title, type: 'tile-grid', layout: { span: 1 }, props: { maxColumns: 4, spacing: { type: 'token', name: 'm' } }, children });
 const withPage = (components: J[]): CompositionDocument => ({ ...fixture(), pages: fixture().pages.map((page, at) => ({ ...page, components: at === 0 ? components : [] })) } as unknown as CompositionDocument);

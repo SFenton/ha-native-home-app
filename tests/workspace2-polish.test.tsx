@@ -64,7 +64,7 @@ describe('Rule 1: the properties rows', () => {
     expect(choiceFits(['Half', 'Full'])).toBe(true);
     expect(choiceFits(['Same as App', 'Custom'])).toBe(true);
     expect(choiceFits(['Off', 'On', 'Auto'])).toBe(true);
-    expect(choiceFits(['Neutral', 'Lights', 'Occupancy'])).toBe(false);
+    expect(choiceFits(['Neutral', 'Lights', 'Something Longer'])).toBe(false);
     expect(choiceFits(['Form', 'Page'])).toBe(true);
     expect(choiceFits(['A first option', 'A second option'])).toBe(false);
   });

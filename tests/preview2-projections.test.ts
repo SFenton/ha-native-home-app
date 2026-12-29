@@ -75,7 +75,7 @@ describe('home-status', () => {
     expect(project('hc-status-lights', house())).toMatchObject({ phase: 'unavailable' });
     expect(project('hc-status-lights', {})).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading', state: 'loading' } });
   });
-  it('words a contact item, a contact summary, occupancy and an entity projection', () => {
+  it('words a contact item, a contact summary and an entity projection', () => {
     const contact = 'binary_sensor.demo_entity_77';
     expect(project('hc-reading-binary-sensor-demo-entity-77', house(entity(contact, 'on'))).fields.stateText).toBe('Open');
     expect(project('hc-reading-binary-sensor-demo-entity-77', house(entity(contact, 'off'))).fields.stateText).toBe('Closed');
@@ -83,8 +83,7 @@ describe('home-status', () => {
       .toMatchObject({ stateText: '1 Open', state: 'open-home', isActive: true });
     expect(project('hc-status-contacts', house(entity(contact, 'off'), entity('binary_sensor.demo_entity_78', 'off'), entity('binary_sensor.demo_entity_289', 'off'))).fields)
       .toMatchObject({ stateText: 'All Closed', state: 'idle' });
-    expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'on'))).fields).toMatchObject({ stateText: 'Detected', isActive: true });
-    expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'off'))).fields).toMatchObject({ stateText: 'Clear', isActive: false });
+    expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'on'))).fields).toMatchObject({ stateText: 'on', state: 'on', family: 'neutral' });
     expect(project('hc-status-security', house(entity('alarm_control_panel.demo_entity_125', 'armed_home'))).fields).toMatchObject({ stateText: 'armed_home', state: 'armed_home' });
   });
   it('words a climate range and an air-quality pair, and drops an unavailable member', () => {

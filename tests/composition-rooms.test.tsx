@@ -48,7 +48,7 @@ function fixture(): CompositionDocument {
     { id: 'demo-section', title: 'Devices', type: 'room-section', layout: { span: 1 },
       props: { arrangement: 'lead-row', leadJoinsAtRegularWidth: false }, children: [card,
         { ...card, id: 'demo-chip', type: 'room-chip', props: {
-          kind: 'occupancy', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [],
+          kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [],
         } }] },
     { id: 'demo-navigation', title: 'Rooms', type: 'room-navigation-grid', layout: { span: 1 },
       binding: { sourceId: 'source-rooms', projection: 'room-navigation@1' }, props: {} },

@@ -9,7 +9,7 @@ import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
 import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
 import {
-  airQualityChipSummary, airQualityColor, airSummary, cardSubtitle, climateSubtitle, climateText, contactChipState, css, detailSubtitle, isActive as roomIsActive, isOccupied, isOpen, isVentOpen,
+  airQualityChipSummary, airQualityColor, airSummary, cardSubtitle, climateSubtitle, climateText, contactChipState, css, isActive as roomIsActive, isOpen, isVentOpen,
   overviewActive, type Group,
 } from './room-overview';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
@@ -105,9 +105,6 @@ export function compactState(entity: NativeState | undefined): string {
   if (domainOf(entity.entityId) === 'light') return entity.state === 'on' ? 'On' : 'Off';
   return titleCase(entity.state);
 }
-const occupancyText = (entity: NativeState | undefined) =>
-  !entity || entity.state === 'unavailable' ? 'Unavailable' : entity.state === 'unknown' ? 'Unknown'
-    : ['on', 'active', 'occupied'].includes(entity.state) ? 'Detected' : ['off', 'inactive', 'clear', 'not_occupied'].includes(entity.state) ? 'Clear' : titleCase(entity.state);
 const contactText = (entity: NativeState | undefined) =>
   !entity || entity.state === 'unavailable' ? 'Unavailable' : entity.state === 'unknown' ? 'Unknown'
     : ['on', 'open'].includes(entity.state) ? 'Open' : ['off', 'closed'].includes(entity.state) ? 'Closed' : titleCase(entity.state);
@@ -134,7 +131,6 @@ function statusFamily(inputs: Extract<Source, { model: 'home-status@1' }>['input
     case 'lights': return 'lights';
     case 'climate': return inputs.format === 'item' && inputs.entityIds[0]?.value.startsWith('cover.') ? 'vents' : 'climate';
     case 'contacts': return 'contact';
-    case 'occupancy': return 'occupancy';
     case 'air-quality': return 'air';
     default: return 'neutral';
   }
@@ -142,7 +138,7 @@ function statusFamily(inputs: Extract<Source, { model: 'home-status@1' }>['input
 
 /**
  * `ServerUIHomeStatus.projectState`: the state, words and activity of a status source. The `room` and `detail` formats are the overview
- * sentences (`RoomOverview.cardSubtitle`, `detailSubtitle`, `climateSubtitle`, `RoomFormat.airSummary`, in `room-overview.ts`); `family` is the
+ * sentences (`RoomOverview.cardSubtitle`, `climateSubtitle`, `RoomFormat.airSummary`, in `room-overview.ts`); `family` is the
  * colour family the overview tile takes and `color` the AQI colour its helper gives (`value.color`).
  */
 function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: House, overlay: Overlay): Projection {
@@ -166,17 +162,17 @@ function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: 
       return { entityId: id, title: member?.title ?? '', contactCount: member?.contactCount ?? 1, contactKind: member?.contactKind };
     }),
   };
-  if (inputs.projection === 'lights' || inputs.projection === 'occupancy' || inputs.projection === 'contacts') {
+  if (inputs.projection === 'lights' || inputs.projection === 'contacts') {
     const kind = inputs.projection;
-    const test = kind === 'lights' ? roomIsActive : kind === 'occupancy' ? isOccupied : isOpen;
+    const test = kind === 'lights' ? roomIsActive : isOpen;
     const count = entities.filter(entity => test(entity)).length;
     const active = kind === 'lights' && inputs.format !== 'summary' ? overviewActive('lights', group, safe) : count > 0;
-    // A partial sensor set cannot vouch for a closed, unoccupied or off house.
+    // A partial sensor set cannot vouch for a closed or off house.
     if (missing > 0 && !active) return done('unavailable', labels.unavailable, 'unavailable');
     const text = inputs.format === 'item'
-      ? kind === 'contacts' ? contactText(entities[0]) : kind === 'occupancy' ? occupancyText(entities[0]) : compactState(entities[0])
-      : inputs.format === 'room' || inputs.format === 'detail' ? (inputs.format === 'detail' ? detailSubtitle : cardSubtitle)(kind, group, safe)
-        : active ? kind === 'occupancy' ? labels.active : `${count}${labels.countSuffix}` : labels.idle;
+      ? kind === 'contacts' ? contactText(entities[0]) : compactState(entities[0])
+      : inputs.format === 'room' || inputs.format === 'detail' ? cardSubtitle(kind, group, safe)
+        : active ? `${count}${labels.countSuffix}` : labels.idle;
     const away = (inputs.awayEntityIds ?? []).some(id => read(id.value)?.state === 'on');
     const state = kind === 'contacts' ? contactChipState(active, inputs.alarmEntityId ? read(inputs.alarmEntityId.value)?.state : undefined, away) : active ? 'active' : 'idle';
     return done(state, text, 'ready', { count, total: ids.length, hasAggregate: kind === 'lights' && Boolean(safe(group.entityId)) }, active);
