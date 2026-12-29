@@ -37,8 +37,8 @@ function draw({ house, mode = 'use' }: { house?: Partial<House>; mode?: 'use' | 
 }
 
 describe('tile body contract', () => {
-  it('has six accepted and eight refused cases', () => {
-    expect(ours.filter(item => item.outcome === 'accept')).toHaveLength(6);
+  it('has seven accepted and eight refused cases', () => {
+    expect(ours.filter(item => item.outcome === 'accept')).toHaveLength(7);
     expect(ours.filter(item => item.outcome === 'reject')).toHaveLength(8);
   });
   it('emits the capability only for its own fields', () => {
