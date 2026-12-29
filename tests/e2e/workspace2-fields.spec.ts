@@ -12,7 +12,6 @@ const withLaunch = () => ({
   ...fixture.document,
   bootstrap: {
     type: 'native-bootstrap@1', arrivalAnnouncement: 'Your home is ready.',
-    recovery: { loadingTitle: 'Getting your layout', unavailableTitle: 'Layout unavailable', unavailableMessage: 'Try again when your publisher is available.', retryLabel: 'Try Again' },
     setup: [
       { permission: 'notifications', explanation: 'Choose whether this device can receive home alerts.' },
       { permission: 'time-sensitive', explanation: 'Review how urgent home alerts reach this device.' },

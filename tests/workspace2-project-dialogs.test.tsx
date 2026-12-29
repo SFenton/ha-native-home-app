@@ -158,10 +158,13 @@ describe('App Launch', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Custom launch text' }));
     expect(last.bootstrap).toBeTruthy();
     const form = within(document.querySelector<HTMLElement>('.w2-form')!);
-    for (const label of ['Ready announcement', 'Loading title', 'Unavailable title', 'Unavailable message', 'Retry button', 'Notifications', 'Time Sensitive', 'Location']) expect(form.getByLabelText(label), label).toBeTruthy();
+    for (const label of ['Ready announcement', 'Notifications', 'Time Sensitive', 'Location']) expect(form.getByLabelText(label), label).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Why we ask' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Loading title'), { target: { value: 'Starting' } });
-    expect(last.bootstrap?.recovery.loadingTitle).toBe('Starting');
+    // The app words its own layout recovery: nothing here offers it, and a new block does not carry it.
+    for (const label of ['Loading title', 'Unavailable title', 'Unavailable message', 'Retry button']) expect(form.queryByLabelText(label), label).toBeNull();
+    expect(last.bootstrap).not.toHaveProperty('recovery');
+    fireEvent.change(screen.getByLabelText('Ready announcement'), { target: { value: 'Starting' } });
+    expect(last.bootstrap?.arrivalAnnouncement).toBe('Starting');
     fireEvent.click(screen.getByRole('switch', { name: 'Custom launch text' }));
     expect(last.bootstrap).toBeUndefined();
   });
