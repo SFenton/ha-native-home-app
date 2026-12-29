@@ -130,7 +130,7 @@ for (const view of viewports) for (const scheme of schemes) {
     expect(Math.abs(topEdges[0] - topEdges[1])).toBeLessThan(1);
   });
 
-  test(`item 7: occupancy, contact, air quality and climate tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
+  test(`item 7: contact, air quality and climate tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
     await open(page, view, scheme, 'page:page-fid-overview');
     await shot(page, 'item7-overviews', scheme, view);
     if (!checks) return;
@@ -141,10 +141,6 @@ for (const view of viewports) for (const scheme of schemes) {
     const spoken = await climate.ariaSnapshot();
     expect(spoken).toContain('Climate with no readings');
     expect(spoken.match(/2 sensors unavailable/g)).toHaveLength(1);
-    await expect(face(page, 'fid-ov-occ-a').locator('.sh-tile-line')).toHaveText('Occupied');
-    await expect(face(page, 'fid-ov-occ-b').locator('.sh-tile-line')).toHaveText('Not Occupied');
-    await expect(face(page, 'fid-ov-occ-a')).toHaveClass(/sh-lit/);
-    await expect(face(page, 'fid-ov-occ-b')).not.toHaveClass(/sh-lit/);
     await expect(face(page, 'fid-ov-contact').locator('.sh-tile-line')).toHaveCount(0);
     await expect(face(page, 'fid-ov-contact-shown').locator('.sh-tile-line')).toHaveText('Window Open');
     await expect(face(page, 'fid-ov-air').locator('.sh-tile-line')).toHaveText('42 • 9.5 µg/m³');

@@ -14,7 +14,6 @@ Full
 Color
 Neutral
 Lights
-Occupancy
 Badge
 None
 Partly Folded
@@ -52,7 +51,6 @@ Full
 Color
 Neutral
 Lights
-Occupancy
 Badge
 None
 Partly Folded

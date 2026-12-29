@@ -13,7 +13,7 @@ export interface GroupItem { entityId: string; title: string; contactCount: numb
 /** A room's group (`RoomGroup`): its own entity (a light group, or the climate range text) and its items. */
 export interface Group { entityId?: string; items: readonly GroupItem[] }
 /** The kinds of overview (`RoomOverviewKind`) a `home-status@1` projection can stand for. */
-export type OverviewKind = 'lights' | 'occupancy' | 'contacts';
+export type OverviewKind = 'lights' | 'contacts';
 
 const dead = (state: string | undefined) => !state || ['unavailable', 'unknown'].includes(state.trim().toLowerCase());
 /** `StateText.titleCase`: each word's first letter raised, underscores read as spaces. */
@@ -34,8 +34,6 @@ export function compact(entity: NativeState | undefined): string {
   if (domainOf(entity) === 'light') return entity.state === 'on' ? 'On' : 'Off';
   return titleCase(entity.state);
 }
-/** `RoomFormat.isOccupied`. */
-export const isOccupied = (entity: NativeState | undefined) => ['on', 'active', 'occupied'].includes(entity?.state ?? '');
 /** `RoomFormat.isOpen`. */
 export const isOpen = (entity: NativeState | undefined) => ['on', 'open'].includes(entity?.state ?? '');
 /** `RoomFormat.isActive`: alarm panels are active unless disarmed; others when on, open, playing, recording, home, heat or cool. */
@@ -43,13 +41,6 @@ export function isActive(entity: NativeState | undefined): boolean {
   if (!entity) return false;
   if (domainOf(entity) === 'alarm_control_panel') return entity.state !== 'disarmed';
   return ['on', 'open', 'playing', 'recording', 'home', 'heat', 'cool'].includes(entity.state);
-}
-/** `RoomFormat.occupancy`: Detected, Clear. */
-export function occupancy(entity: NativeState | undefined): string {
-  if (!entity || entity.state === 'unavailable') return 'Unavailable';
-  if (entity.state === 'unknown') return 'Unknown';
-  if (isOccupied(entity)) return 'Detected';
-  return ['off', 'inactive', 'clear', 'not_occupied'].includes(entity.state) ? 'Clear' : titleCase(entity.state);
 }
 /** `RoomFormat.contact`: Open, Closed. */
 export function contact(entity: NativeState | undefined): string {
@@ -123,7 +114,7 @@ export const airQualityColor = (colorText: string | undefined): Rgb => colorFrom
 /** A colour as the CSS the tiles take. */
 export const css = (color: Rgb) => `rgb(${color.red} ${color.green} ${color.blue})`;
 
-// MARK: Lights, occupancy, contacts
+// MARK: Lights, contacts
 
 /** `RoomOverview.lightActiveCount`. */
 export const lightActiveCount = (group: Group, read: Read) => group.items.filter(item => isActive(read(item.entityId))).length;
@@ -134,8 +125,6 @@ export function lightSubtitle(group: Group, read: Read): string {
   const entity = group.entityId ? read(group.entityId) : undefined;
   return entity ? compact(entity) : 'Off';
 }
-/** `RoomOverview.occupiedCount`. */
-export const occupiedCount = (group: Group, read: Read) => group.items.filter(item => isOccupied(read(item.entityId))).length;
 /** `RoomOverview.openCount`. */
 export const openCount = (group: Group, read: Read) => group.items.filter(item => isOpen(read(item.entityId))).length;
 const isWindow = (item: GroupItem) => item.contactKind ? item.contactKind === 'window' : `${item.title} ${item.entityId}`.toLowerCase().includes('window');
@@ -159,11 +148,10 @@ export function contactSummary(group: Group, read: Read): string {
   const parts = kinds.filter(kind => open[kind] > 0).map(summary);
   return parts.length ? parts.join(', ') : 'All Closed';
 }
-/** `RoomOverview.isActive`: a room card is lit while its group light is on or any of its items is active (lights), occupied or open. */
+/** `RoomOverview.isActive`: a room card is lit while its group light is on or any of its items is active (lights), or open. */
 export function overviewActive(kind: OverviewKind, group: Group, read: Read): boolean {
   switch (kind) {
     case 'lights': return (group.entityId ? isActive(read(group.entityId)) : false) || lightActiveCount(group, read) > 0;
-    case 'occupancy': return occupiedCount(group, read) > 0;
     case 'contacts': return openCount(group, read) > 0;
   }
 }
@@ -174,15 +162,8 @@ export function overviewActive(kind: OverviewKind, group: Group, read: Read): bo
 export function cardSubtitle(kind: OverviewKind, group: Group, read: Read): string {
   switch (kind) {
     case 'lights': return lightSubtitle(group, read);
-    case 'occupancy': return occupiedCount(group, read) > 0 ? 'Occupied' : 'Not Occupied';
     case 'contacts': return contactSummary(group, read);
   }
-}
-/** `RoomOverview.detailSubtitle`: occupancy counts its sensors; the rest read as the card does. */
-export function detailSubtitle(kind: OverviewKind, group: Group, read: Read): string {
-  if (kind !== 'occupancy') return cardSubtitle(kind, group, read);
-  const count = occupiedCount(group, read);
-  return `${count} sensor${count === 1 ? '' : 's'} occupied`;
 }
 /** `ContactChipState.resolve` as the state id the projection gives: `idle`, `open-home`, `open-away` or `open-armed`. */
 export function contactChipState(isOpenNow: boolean, alarmState: string | undefined, isAway: boolean): 'idle' | 'open-home' | 'open-away' | 'open-armed' {

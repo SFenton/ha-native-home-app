@@ -241,7 +241,6 @@ describe('H8 room cards', () => {
     expect(roomFace('climate', 'x', entity('climate.demo_t', 'heat', { hvacAction: 'heating' }), [])).toEqual({ family: 'heating', active: true });
     expect(roomFace('climate', 'x', entity('climate.demo_t', 'cool', { hvacAction: 'idle' }), [])).toEqual({ family: 'cooling', active: false });
     expect(roomFace('climate', 'x', entity('climate.demo_t', 'heat', { hvacAction: 'idle' }), []).family).toBe('heating');
-    expect(roomFace('occupancy', 'x', entity('binary_sensor.demo_o', 'occupied'), []).active).toBe(true);
     expect(roomFace('vacuum', 'x', entity('vacuum.demo_r', 'cleaning'), []).active).toBe(true);
     expect(roomFace('light', 'x', entity('light.demo_l', 'off'), []).active).toBe(false);
   });

@@ -453,7 +453,7 @@ export function StatusChipNode({ node }: { node: NodeOf<'status-chip'> }) {
 const quietContactStates = ['idle', 'open-home', 'open-away', 'open-armed'];
 /**
  * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names (lights, climate, vents,
- * contacts, occupancy, air quality), lit while the source is active or an AQI colour or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
+ * contacts, air quality), lit while the source is active or an AQI colour or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
  * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face. A contact overview may hide its line (`hidesContactSubtitle`).
  */
 export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-tile'> }) {

@@ -17,13 +17,13 @@ Trailing Side
 Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 Only show when
-Home status · occupancy is Active
+Home status · lights is Active
 Advanced
 
 [names]
 More
 Close
-Only show when: Home status · occupancy is Active.
+Only show when: Home status · lights is Active.
 
 [advanced]
 Conditional content
@@ -45,7 +45,7 @@ Trailing Side
 Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 Only show when
-Home status · occupancy is Active
+Home status · lights is Active
 Advanced
 ID
 Lead joins when wide
@@ -53,6 +53,6 @@ Lead joins when wide
 [names]
 More
 Close
-Only show when: Home status · occupancy is Active.
+Only show when: Home status · lights is Active.
 hc-home-guests-visible
 Copy ID

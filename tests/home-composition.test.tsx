@@ -61,10 +61,10 @@ describe('Home primitives and exact closure', () => {
     }, '/document/dataSources/1/inputs/weatherEntityId/value');
   });
 
-  it('accounts for all 15 surfaces and refuses incomplete parent recipes', () => {
+  it('accounts for all 14 surfaces and refuses incomplete parent recipes', () => {
     const recipes = homeRecipes(document());
-    expect(recipes).toHaveLength(15);
-    expect(new Set(recipes.map(recipe => recipe.surfaceId)).size).toBe(15);
+    expect(recipes).toHaveLength(14);
+    expect(new Set(recipes.map(recipe => recipe.surfaceId)).size).toBe(14);
     for (const recipe of recipes) {
       if (recipe.publicationReady) expect(requireCompleteHomeRecipe(recipe)).toBe(recipe);
       else expect(() => requireCompleteHomeRecipe(recipe)).toThrow('Capability gap');

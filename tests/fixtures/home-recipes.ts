@@ -31,7 +31,6 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   for (const [suffix, projection, target] of [
     ['lights', 'lights', 'light.demo_study'],
     ['climate', 'climate', 'sensor.demo_temperature'],
-    ['occupancy', 'occupancy', 'binary_sensor.demo_presence'],
     ['contacts', 'contacts', 'binary_sensor.demo_window'],
     ['air-quality', 'air-quality', 'sensor.demo_aqi'],
   ] as const) {

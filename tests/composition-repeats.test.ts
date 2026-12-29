@@ -16,7 +16,7 @@ const fixture = (): CompositionDocument => JSON.parse(readFileSync('tests/fixtur
 const tile = (id: string, title: string, entity: string): J => ({ id, title, type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'house', rendering: 'canonical', unavailable: 'fallback' }, props: {}, binding: { entityId: entity, builtIn: 'switch' } });
 const actionTile = (id: string, title: string, source: string): J => ({
   id, title, type: 'action-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' },
-  binding: { sourceId: source, projection: 'power-tile@1' }, props: { family: 'occupancy', bodyActionId: 'power', actionOrder: ['power'] },
+  binding: { sourceId: source, projection: 'power-tile@1' }, props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'] },
   action: { type: 'domain', sourceId: source, intent: 'power.toggle' },
 });
 const grid = (id: string, title: string, children: J[], columns = 4): J => ({ id, title, type: 'tile-grid', layout: { span: 1 }, props: { maxColumns: columns, spacing: { type: 'token', name: 'm' } }, children });
@@ -55,7 +55,7 @@ describe('the walk', () => {
 
   it('tells two shapes apart by the kind, control and family in the skeleton', () => {
     const family = (id: string, kind: string) => ({ ...actionTile(id, id, `src-${id}`), props: { family: kind, bodyActionId: 'power', actionOrder: ['power'] } });
-    const a = grid('a', 'A', [family('a1', 'occupancy'), family('a2', 'occupancy')]), b = grid('b', 'B', [family('b1', 'lights'), family('b2', 'lights')]);
+    const a = grid('a', 'A', [family('a1', 'neutral'), family('a2', 'neutral')]), b = grid('b', 'B', [family('b1', 'lights'), family('b2', 'lights')]);
     expect(findRepeats(withPage([a, b])).classes).toEqual([]);
   });
 
@@ -107,7 +107,7 @@ describe('what differs', () => {
   });
 
   it('calls a field with another length or a missing key a field a template cannot set', () => {
-    const doc = withPage([0, 1].map(n => grid(`g${n}`, 'Same', [{ ...actionTile(`a${n}1`, 'Lamp', 'src'), props: { family: 'occupancy', bodyActionId: 'power', actionOrder: n ? ['power', 'more'] : ['power'] } }, actionTile(`a${n}2`, 'Lamp', 'src'), actionTile(`a${n}3`, 'Lamp', 'src')])));
+    const doc = withPage([0, 1].map(n => grid(`g${n}`, 'Same', [{ ...actionTile(`a${n}1`, 'Lamp', 'src'), props: { family: 'lights', bodyActionId: 'power', actionOrder: n ? ['power', 'more'] : ['power'] } }, actionTile(`a${n}2`, 'Lamp', 'src'), actionTile(`a${n}3`, 'Lamp', 'src')])));
     const analysis = analyseRepeat(doc, findRepeats(doc).classes[0]);
     expect(analysis.unsettable.map(field => field.field)).toContain('props/actionOrder#length');
   });

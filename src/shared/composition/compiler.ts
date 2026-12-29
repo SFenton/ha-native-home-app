@@ -2387,7 +2387,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             break;
           }
           require('power-toggle');
-          if (item.props.powerLabels || item.props.family === 'occupancy') require('power-labels');
+          if (item.props.powerLabels) require('power-labels');
           powerRefs.push({ id: item.binding.sourceId, path: `${p}/binding/sourceId`, code: 'binding_type', bedSideDisc: false });
           if (!item.action) { add('missing_required', `${p}/action`); break; }
           if (item.binding.sourceId !== item.action.sourceId) add('invalid_combination', `${p}/action/sourceId`);

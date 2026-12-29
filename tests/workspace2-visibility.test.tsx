@@ -79,7 +79,7 @@ describe('state-based show rules in the inspector', () => {
     const node: CompositionNode = type === 'room-section' ? section() : {
       id: 'room', type, title: 'Living Room', layout: { span: 1 }, icon: compositionSymbol(),
       binding: { sourceId: 'occupancy-source', projection: 'room-state@1' },
-      props: { kind: 'occupancy', showState: true, subtitleSourceIds: [], activeStates: ['on'], disabledStates: [], stateLabels: [], visibility: stateRule },
+      props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: ['on'], disabledStates: [], stateLabels: [], visibility: stateRule },
     };
     await mount(documentFor(node));
     expect(disclosure().getAttribute('aria-label')).toBe('Only show when: Living Room Occupancy is On or Not home.');
@@ -174,9 +174,9 @@ describe('state-based show rules in the inspector', () => {
       { id: 'lights-status', kind: 'model', model: 'home-status@1',
         inputs: { projection: 'lights', format: 'summary', entityIds: [{ type: 'literal', value: 'light.demo_status' }], awayEntityIds: [] },
         labels: { idle: 'Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } },
-      { id: 'occupancy-status', kind: 'model', model: 'home-status@1',
-        inputs: { projection: 'occupancy', format: 'summary', entityIds: [{ type: 'literal', value: 'binary_sensor.demo_occupancy' }], awayEntityIds: [] },
-        labels: { idle: 'Unoccupied', active: 'Occupied', countSuffix: '', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } },
+      { id: 'contacts-status', kind: 'model', model: 'home-status@1',
+        inputs: { projection: 'contacts', format: 'summary', entityIds: [{ type: 'literal', value: 'binary_sensor.demo_occupancy' }], awayEntityIds: [] },
+        labels: { idle: 'Closed', active: 'Open', countSuffix: '', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } },
     );
     const { seen } = await mount(start, false);
     open();
@@ -193,15 +193,15 @@ describe('state-based show rules in the inspector', () => {
     expect(() => compileCompositionDocument(seen.draft!.get())).not.toThrow();
     const created = seen.draft!.get();
     fireEvent.click(screen.getByRole('button', { name: 'Source' }));
-    fireEvent.click(screen.getByRole('option', { name: /^Home status.*occupancy$/ }));
-    expect(visibility(seen.draft!.get())).toEqual({ sourceId: 'occupancy-status', states: ['active'] });
+    fireEvent.click(screen.getByRole('option', { name: /^Home status.*contacts$/ }));
+    expect(visibility(seen.draft!.get())).toEqual({ sourceId: 'contacts-status', states: ['active'] });
     undoDraft();
     expect(seen.draft!.get()).toBe(created);
     redoDraft();
     expect(() => compileCompositionDocument(seen.draft!.get())).not.toThrow();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(seen.changes).toBe(1);
-    expect(visibility(seen.document)).toEqual({ sourceId: 'occupancy-status', states: ['active'] });
+    expect(visibility(seen.document)).toEqual({ sourceId: 'contacts-status', states: ['active'] });
     expect(request.mock.calls.some(([url]) => url.includes('entity-states'))).toBe(false);
     expect(seen.errors).toEqual([]);
   });

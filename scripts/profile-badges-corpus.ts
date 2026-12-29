@@ -60,7 +60,7 @@ const doorTile = (rest: J = {}): J => node('front-door', 'door-tile', { props: {
   sendingOpenText: 'Sending Open...', sendingCloseText: 'Sending Close...', openLabel: 'Unlock', closeLabel: 'Lock', reverseLabel: 'Reverse' }, ...rest });
 const roomProps = (kind: string): J => ({ kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] });
 const roomCard = (rest: J = {}): J => node('card', 'room-card', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('power'), ...rest });
-const roomChip = (rest: J = {}): J => node('chip', 'room-chip', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('occupancy'), ...rest });
+const roomChip = (rest: J = {}): J => node('chip', 'room-chip', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('light'), ...rest });
 const actionTile = (rest: J = {}): J => node('power', 'action-tile', {
   icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
   action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, ...rest });
