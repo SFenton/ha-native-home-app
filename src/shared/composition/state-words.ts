@@ -10,9 +10,9 @@ const object = z.strictObject;
 const title = text(240);
 
 export const stateWordsSchema = object({
-  /** "On": a light group tile that does not dim, a room with one light, an occupancy that is occupied. */
+  /** "On": a light group tile that does not dim, a room with one light. */
   on: title.optional(),
-  /** "Off": a light that is off, a room with no lights on, an occupancy that is clear. */
+  /** "Off": a light that is off, a room with no lights on. */
   off: title.optional(),
   /** "Unavailable". */
   unavailable: title.optional(),
@@ -28,13 +28,12 @@ export const stateWordKeys: readonly StateWordKey[] = ['on', 'off', 'unavailable
 /** What a tile can draw: the keys it takes. A key it cannot draw is refused, so no document holds a dead word. */
 export const wordKeysFor = {
   'custom-light-control': ['off', 'unavailable', 'level'],
-  /** A `room-overview-tile` by its source's projection: lights say `on` for one light and `count` for more; occupancy its two words; the rest only the unavailable one. */
+  /** A `room-overview-tile` by its source's projection: lights say `on` for one light and `count` for more; the rest only the unavailable one. */
   lights: ['on', 'off', 'unavailable', 'count'],
-  occupancy: ['on', 'off', 'unavailable'],
   other: ['unavailable'],
 } as const satisfies Record<string, readonly StateWordKey[]>;
 /** The room overview's key set for a `home-status@1` projection. */
-export const overviewWordKeys = (projection: string): readonly StateWordKey[] => projection === 'lights' ? wordKeysFor.lights : projection === 'occupancy' ? wordKeysFor.occupancy : wordKeysFor.other;
+export const overviewWordKeys = (projection: string): readonly StateWordKey[] => projection === 'lights' ? wordKeysFor.lights : wordKeysFor.other;
 
 /** The token a word must hold, and the tokens it may not: `on`, `off` and `unavailable` hold none. */
 const required: Partial<Record<StateWordKey, string>> = { count: '{count}', level: '{value}' };

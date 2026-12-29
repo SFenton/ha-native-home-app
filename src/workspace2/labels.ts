@@ -58,7 +58,7 @@ const authored: Record<string, FieldLabel> = {
   '*.layout.span': entry('Width', { group: 'look', order: 1 }),
   // Which side of the hinge a section sits on while the Duo is partly folded (`sh.fold-sides@1`): the inspector draws the rows itself (`layout/FoldSides.tsx`).
   '*.layout.foldSide': entry('Partly Folded', { group: 'look', order: 2, hidden: true }), 'page.layout.foldSides': entry('Partly Folded', { group: 'look', order: 2, hidden: true }),
-  '*.props.family': entry('Color', { group: 'look', order: 2, options: { neutral: 'Neutral', lights: 'Lights', occupancy: 'Occupancy' } }),
+  '*.props.family': entry('Color', { group: 'look', order: 2, options: { neutral: 'Neutral', lights: 'Lights' } }),
   '*.action': behaviour('When tapped', 1), '*.onAction': behaviour('When turned on', 1), '*.offAction': behaviour('When turned off', 2), '*.visibleWhen': behaviour('Only show when', 2), '*.enabledWhen': behaviour('Only enabled when', 2.5),
   '*.badge': entry('Badge', { group: 'look', order: 8 }),
   'local-tabs.props.automatic': entry('Opens on', { group: 'what', order: 30 }), 'local-tabs.props.fallbackTabId': entry('If that tab is hidden', { group: 'what', order: 31 }),

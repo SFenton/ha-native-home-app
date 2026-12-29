@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NativeState } from '../src/shared/native-state';
 import {
   airMetric, airQualityChipSummary, airQualityColor, airSummary, cardState, cardSubtitle, climateSubtitle, climateText, colorFromCss, compact, contact, contactChipState,
-  contactSummary, contactTileSubtitle, detailSubtitle, isActive, normalizedRange, occupancy, overviewActive, titleCase, ventSubtitle, withUnit, type Group, type Read,
+  contactSummary, contactTileSubtitle, isActive, normalizedRange, overviewActive, titleCase, ventSubtitle, withUnit, type Group, type Read,
 } from '../src/preview2/room-overview';
 
 const e = (entityId: string, state: string, rest: Partial<NativeState> = {}): NativeState => ({ entityId, state, name: entityId, ...rest });
@@ -23,10 +23,7 @@ describe('RoomFormat', () => {
     expect(compact(e('select.demo_mode', 'not_home'))).toBe('Not Home');
     expect(titleCase('heat_cool')).toBe('Heat Cool');
   });
-  it('words occupancy and contacts, and leaves Open and Closed off a contact tile', () => {
-    expect(occupancy(e('binary_sensor.demo_a', 'on'))).toBe('Detected');
-    expect(occupancy(e('binary_sensor.demo_a', 'not_occupied'))).toBe('Clear');
-    expect(occupancy(e('binary_sensor.demo_a', 'unknown'))).toBe('Unknown');
+  it('words contacts, and leaves Open and Closed off a contact tile', () => {
     expect(contact(e('binary_sensor.demo_a', 'open'))).toBe('Open');
     expect(contact(e('binary_sensor.demo_a', 'off'))).toBe('Closed');
     expect(contactTileSubtitle(e('binary_sensor.demo_a', 'on'))).toBe('');
@@ -100,18 +97,7 @@ describe('lights overview', () => {
   });
 });
 
-describe('occupancy and contact overviews', () => {
-  const sensors: Group = { items: [item('binary_sensor.demo_a'), item('binary_sensor.demo_b')] };
-  it('says Occupied or Not Occupied, and counts the occupied sensors on the detail page', () => {
-    const busy = reader(e('binary_sensor.demo_a', 'on'), e('binary_sensor.demo_b', 'off')), quiet = reader(e('binary_sensor.demo_a', 'off'), e('binary_sensor.demo_b', 'off'));
-    expect(cardSubtitle('occupancy', sensors, busy)).toBe('Occupied');
-    expect(cardSubtitle('occupancy', sensors, quiet)).toBe('Not Occupied');
-    expect(detailSubtitle('occupancy', sensors, busy)).toBe('1 sensor occupied');
-    expect(detailSubtitle('occupancy', sensors, quiet)).toBe('0 sensors occupied');
-    expect(detailSubtitle('lights', { items: [item('light.demo_a')] }, reader(e('light.demo_a', 'on')))).toBe('On');
-    expect(overviewActive('occupancy', sensors, busy)).toBe(true);
-    expect(overviewActive('occupancy', sensors, quiet)).toBe(false);
-  });
+describe('contact overviews', () => {
   it('summarises doors and windows the way the app does', () => {
     const one: Group = { items: [item('binary_sensor.demo_d', 'Front Door', 1, 'door')] };
     expect(contactSummary(one, reader(e('binary_sensor.demo_d', 'on')))).toBe('Door Open');

@@ -160,7 +160,7 @@ export function Pressable({ action, control, className, style, children, label, 
 
 /** Colour families of the tile finish (`kit.css` `--fam-*`). */
 const families: Record<string, string> = {
-  neutral: 'neutral', lights: 'lights', occupancy: 'occupancy', groceries: 'groceries',
+  neutral: 'neutral', lights: 'lights', groceries: 'groceries',
   'chore-resident-1': 'chore-resident1', 'chore-resident-2': 'chore-resident2', 'chore-unassigned': 'chore-unassigned', 'chore-home': 'chore-home',
 };
 /** CSS variables for a family: the glyph colour and, where the family has one, the fill. */

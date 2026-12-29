@@ -86,7 +86,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/component-state-tile-body.json": "24413a1009bd898c4d5abf0911bb9eedffc4328ff24eb8549da9a03ef8d66773",
   "contract/corpus/accept/component-two-uses-one-page.json": "ff38373ea84c3345c8abc73123423830924b8bd57cacd483e35d5ebef89a462b",
   "contract/corpus/accept/component-unused-entry.json": "c81b54287013d4f8e04c6bfe6683b283e5423700677c553ccc5e4764fe618701",
-  "contract/corpus/accept/fixture-home-domains.json": "854f8a60ead709424a9a94314913eff2ee00df57e8024c21d27a74923bb488e0",
+  "contract/corpus/accept/fixture-home-domains.json": "adadd2d782af4782a075c22a1847747dd034aa5e13c2e796d644978f68248ef6",
   "contract/corpus/accept/fixture-home-primitives.json": "a1482de6fc7d6a3f9c07576fdc1992d79ddc0c957c4f011df3001baac8330a93",
   "contract/corpus/accept/grid-groups-order-follows-the-list.json": "b499df1cb6d704f2ec1496ba85110ce6e70033adb2321df1a1783fd2b9e364a3",
   "contract/corpus/accept/grid-groups-single-group.json": "d975fe637d93d1da65957debdfec05cb7ff00c2ee27d1a5a66407012432b2fc3",
@@ -95,8 +95,8 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/grid-groups-with-equal-row-heights.json": "d677a60c56ded2c28de3015798786fa88fb91e09f397ea605ca89092b16999ee",
   "contract/corpus/accept/grid-groups-without-groups-needs-no-id.json": "2e60431768c2bfc60952d95a11234d3109fd6ff9ff79881fb90d8091771055ae",
   "contract/corpus/accept/overview-glyph-tint-accept.json": "1c87c4f1ad8e4b8f9286f37f5c058939aa568c24e002cceac4c0056edce7d573",
-  "contract/corpus/accept/state-words-max-length-brightness.json": "71a7694efe92a1c23b5872a1092f4ce495cea161bf6fd1985f7d2fff88c8ed67",
-  "contract/corpus/accept/state-words-max-length-overview.json": "2ab97e45a2bb8d80c1fd11fec91e1ecd2d8bf473794db0bf7207e51b18cb3d68",
+  "contract/corpus/accept/state-words-max-length-brightness.json": "a987183ff28e7893095e1d5f8bcc92cefce95da463d18124617d5881b5d624f7",
+  "contract/corpus/accept/state-words-max-length-overview.json": "b6705dbc83c817d9290430fe91a7f860196193e959b633a75018b737f22f3c86",
   "contract/corpus/accept/tile-layout-options-accept.json": "33866d00d67b38786d0da877e21201976cf8d8203f5cdf378e2f295dce1071e5",
   "contract/corpus/accept/tile-swipe-haptic-detent-explicit.json": "495a68ec155253dce95e5631c43666f6c24e99514d10c0f42f1900f74c074fbb",
   "contract/corpus/accept/tile-swipe-light-detent-haptic-none-band-off.json": "628e01681d40251187543ef226e388834181f0b5283974ca4c559de0ed5224e0",
@@ -126,7 +126,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/home-node-action-replace.json": "d618ebd8d03e451e6b5c028a385bbb61388df1e7d2ea642bdc45c35e2d6e1f36",
   "contract/corpus/reject/overview-glyph-tint-capability-missing.json": "738e4009e900fea36514c772eb29bbe62d30c357182c4655bd3060bdb3795927",
   "contract/corpus/reject/state-words-blank-word.json": "42c48ba2592d53596722d5c1af8c7c62fb0373d83483e81d77a22c8e7b7251f8",
-  "contract/corpus/reject/state-words-capability-not-declared.json": "211864bf76066f49e87b9bd247a37e8b11f96b53f02a5127519d3db245dd6ec9",
+  "contract/corpus/reject/state-words-capability-not-declared.json": "241d3fcc1eb6fe2b7832279615c299aa34e5e79746a8662fd1448554568b44d7",
   "contract/corpus/reject/state-words-level-too-long.json": "7dd18c02a647c91580f6b79d5662c00af38327119e351520e3cd1e94d264a164",
   "contract/corpus/reject/state-words-level-with-count-token.json": "d4ce7138ed7e4e9b4ce7609f7bc50b140e3914f102243b53560eff2abc9436ea",
   "contract/corpus/reject/state-words-level-without-token.json": "8d66157e86c2c8f38e6c428ce9d69974b2aa5389cca66e07d9f225bdceab441a",
@@ -161,12 +161,12 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/sheet-modal-push-ground-mismatch-transitive.json": "a157a04dd7a93d5c8fc36a74d20a89cf33b7995a3bd1f3d9c1f3a42c6a017f86",
   "contract/corpus/reject/sheet-modal-push-ground-mismatch.json": "1fe736dca3a80c29e7e68ad96957ac136d5f6602bfbc61025cb43abd1aabbcb1",
   "contract/corpus/reject/sheet-modal-push-unknown-id.json": "615a8747858ad525e8c88ffb3177015ade35ec64f59a79375e89fef476170394",
-  "src/preview2/fixtures/home-domains.json": "80477240922ade58ac514ceccecd05eac2d7e54f12c4ee6eaa60f9adaefc55c9",
+  "src/preview2/fixtures/home-domains.json": "26e4c302303f60fbb51284f9c5ede713cd9e7f87bce3cc00b9c2cad1692cb565",
   "tests/fixtures/home-primitives.json": "c4ebdc3b621a82b1cebf52806f2764f95fb7a5f23c24511b9440e5a6fd4789c5",
-  "tests/fixtures/templates-lamps-set.json": "4cd75993f04d387e0bb4300ae7ae33760c109aa0002677507c6fb1f156070990",
-  "tests/fixtures/templates-lamps.json": "a495b02b786f4dcfb1a30f67badfd79babc96fa9502d0faffa0c753069d39884",
-  "tests/fixtures/templates-light-tile.json": "a273b863934418647023dfbc6147c6deecc0c556aabc2695dd7ee37a8717af66",
-  "tests/fixtures/templates-repeats.json": "88b0d54deb294f568ff75dcd0cf5c2288ddb398f42b6fd918fce979a519ab94c"
+  "tests/fixtures/templates-lamps-set.json": "34adbdfe7f711b4c5198d23ac3546607842762f683db422c55afe6105e1ac959",
+  "tests/fixtures/templates-lamps.json": "4f582960ce18151598893a89d94a9d3dc7f6c2190afbad9b89354d52fc0b1bf4",
+  "tests/fixtures/templates-light-tile.json": "d3880552df5cfdcd6ab2adfa43f49e9c235c79099c9ddcd7a2fbfc97e01046ef",
+  "tests/fixtures/templates-repeats.json": "154496857486df4b94e606cf95c1cceb391d517f002aa020d852d8c8aeefaee8"
 };
 
 export const newCompatibilityFiles = [
@@ -619,10 +619,10 @@ const reviewedChangeFiles = new Set([
 ]);
 
 export const compatibilityHashes = {
-  frozenCount: 1688,
-  activeCount: 2225,
-  frozenIdentity: '9971eef8e88cbc52f5250c3d467b3a005c5ea5497f1c61af0eb0d60b756adb8c',
-  frozenResult: '05ecbc0ff27fd5c3e8b41029357ac1e543c8d08222e53a8fff7b33b3530a296f',
+  frozenCount: 1686,
+  activeCount: 2223,
+  frozenIdentity: '753f1c608cfb7bd841410fa3917bdaed2235fb5853cedf36dd9b64802af3c058',
+  frozenResult: '9e2d76f021c4a72f23e622b7f6fb128e6cc72f85490e2722b532566bd9130149',
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {
