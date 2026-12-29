@@ -235,9 +235,9 @@ describe('H8 room cards', () => {
     expect(roomFace('vent', 'wind', undefined, ['open']).active).toBe(false);
   });
 
-  it('follows the rules of each kind: a purifier sensor is a reading, a thermostat changes family with its action', () => {
-    expect(roomFace('air', 'x', entity('sensor.demo_aqi', '12'), []).active).toBe(false);
-    expect(roomFace('air', 'x', entity('fan.demo_purifier', 'auto'), []).active).toBe(true);
+  it('follows the rules of each kind: a sensor on an air card is a reading, a thermostat changes family with its action', () => {
+    expect(roomFace('air', 'x', entity('sensor.demo_level', '12'), []).active).toBe(false);
+    expect(roomFace('air', 'x', entity('fan.demo_fan', 'auto'), []).active).toBe(true);
     expect(roomFace('climate', 'x', entity('climate.demo_t', 'heat', { hvacAction: 'heating' }), [])).toEqual({ family: 'heating', active: true });
     expect(roomFace('climate', 'x', entity('climate.demo_t', 'cool', { hvacAction: 'idle' }), [])).toEqual({ family: 'cooling', active: false });
     expect(roomFace('climate', 'x', entity('climate.demo_t', 'heat', { hvacAction: 'idle' }), []).family).toBe('heating');

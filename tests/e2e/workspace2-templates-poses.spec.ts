@@ -15,7 +15,7 @@ const lampsSet = JSON.parse(readFileSync(new URL('../fixtures/templates-lamps-se
 /** Thirteen templates (and a spare) placed in a grid at the top of every page. Entities are invented. */
 function bigDocument() {
   const document = JSON.parse(JSON.stringify(home.document)) as { pages: { id: string; components: unknown[] }[]; componentLibrary?: unknown[] };
-  const kinds: [string, string, number][] = [['Light Tile', 'lightbulb', 119], ['Occupancy Sensor Tile', 'figure.walk', 29], ['Room Lights Tile', 'lightbulb.2', 17], ['Room Occupancy Tile', 'person.2', 15], ['Light Chip', 'lightbulb', 15], ['Room Climate Tile', 'thermometer.medium', 14], ['Climate Chip', 'thermometer.medium', 14], ['Page Link Tile', 'alarm', 14], ['Contact Sensor Tile', 'door.left.hand.open', 12], ['Room Contacts Tile', 'door.left.hand.closed', 11], ['Camera Tile', 'video', 8], ['Air Quality Tile', 'aqi.medium', 6], ['Air Chip', 'wind', 6], ['Spare Tile', 'square', 0]];
+  const kinds: [string, string, number][] = [['Light Tile', 'lightbulb', 119], ['Occupancy Sensor Tile', 'figure.walk', 29], ['Room Lights Tile', 'lightbulb.2', 17], ['Room Occupancy Tile', 'person.2', 15], ['Light Chip', 'lightbulb', 15], ['Room Climate Tile', 'thermometer.medium', 14], ['Climate Chip', 'thermometer.medium', 14], ['Page Link Tile', 'alarm', 14], ['Contact Sensor Tile', 'door.left.hand.open', 12], ['Room Contacts Tile', 'door.left.hand.closed', 11], ['Camera Tile', 'video', 8], ['Energy Tile', 'bolt.fill', 6], ['Vent Chip', 'wind', 6], ['Spare Tile', 'square', 0]];
   const grids = new Map<string, { children: unknown[] }>();
   document.componentLibrary = kinds.map(([name, icon], at) => ({
     id: `demo-tpl-${at}`, name,

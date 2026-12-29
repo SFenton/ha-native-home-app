@@ -299,7 +299,7 @@ const authored: Record<string, FieldLabel> = {
  */
 const byKey: Record<string, readonly [string, FieldGroup?]> = {
   accessory: ['Accessory', 'look'], actionOrder: ['Action order', 'advanced'], activeStates: ['Active states', 'advanced'], alarmSourceId: ['Alarm', 'advanced'],
-  announcement: ['Announce changes', 'look'], aqiSourceId: ['Air quality', 'advanced'], arrangement: ['Arrangement', 'look'], automatic: ['Switch tabs by rule', 'advanced'],
+  announcement: ['Announce changes', 'look'], arrangement: ['Arrangement', 'look'], automatic: ['Switch tabs by rule', 'advanced'],
   awaySourceIds: ['Away sources', 'advanced'], bedroomLinks: ['Links', 'behaviour'], blue: ['Blue', 'look'], bodyHint: ['Hint', 'look'], bottom: ['Bottom', 'advanced'],
   cancel: ['Cancel button'], climateActionTone: ['Tint by mode', 'look'], closeLabel: ['Close button label'], colorSourceId: ['Color source', 'advanced'], compactHours: ['Hours, compact', 'look'],
   confirmLabel: ['Confirm button label'], control: ['Control'], controls: ['Controls'], density: ['Density', 'look'], destination: ['Opens', 'behaviour'], detailEntityId: ['Detail entity', 'advanced'],

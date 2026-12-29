@@ -130,7 +130,7 @@ for (const view of viewports) for (const scheme of schemes) {
     expect(Math.abs(topEdges[0] - topEdges[1])).toBeLessThan(1);
   });
 
-  test(`item 7: contact, air quality and climate tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
+  test(`item 7: contact and climate tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
     await open(page, view, scheme, 'page:page-fid-overview');
     await shot(page, 'item7-overviews', scheme, view);
     if (!checks) return;
@@ -143,12 +143,8 @@ for (const view of viewports) for (const scheme of schemes) {
     expect(spoken.match(/2 sensors unavailable/g)).toHaveLength(1);
     await expect(face(page, 'fid-ov-contact').locator('.sh-tile-line')).toHaveCount(0);
     await expect(face(page, 'fid-ov-contact-shown').locator('.sh-tile-line')).toHaveText('Window Open');
-    await expect(face(page, 'fid-ov-air').locator('.sh-tile-line')).toHaveText('42 • 9.5 µg/m³');
     await expect(face(page, 'fid-ov-range').locator('.sh-tile-line')).toHaveText('70.0°F - 72.9°F');
     await expect(face(page, 'fid-ov-sensors').locator('.sh-tile-line')).toHaveText('70.2°F - 72.1°F');
-    // With a colour helper the air tile is active: the air family's fill and white ink, as the app draws it.
-    await expect(face(page, 'fid-ov-air')).toHaveClass(/sh-lit-filled/);
-    expect(await face(page, 'fid-ov-air').evaluate(element => element.style.getPropertyValue('--fill'))).toBe('#006E62');
     await expect(face(page, 'fid-ov-contact')).toHaveClass(/sh-lit-filled/);
     await expect(face(page, 'fid-ov-range')).not.toHaveClass(/sh-lit/);
   });

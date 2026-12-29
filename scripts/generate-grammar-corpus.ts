@@ -81,6 +81,21 @@ accept('grammar-bound-stepper', 'A bound stepper with a range, a value format an
     { action: call('set_temperature', { data: { type: 'object', fields: { temperature: { type: 'math', op: 'clamp', args: [{ type: 'control' }, lit(60), lit(80)] } } } }, 'climate') })]);
 accept('grammar-bound-choice', 'A bound choice: each option has its own selectedWhen predicate and call.',
   [control('c', { kind: 'choice', options: ['low', 'high'].map(id => ({ id, label: id, selectedWhen: { type: 'state', sourceId: 'guest-fan', path: ['attributes', 'preset_mode'], in: [id] }, action: call(`set_${id}`) })) })]);
+const optionChoice = (id: string, sourceId: string, entityId: string, options: string[], rest: J = {}) => control(id, { kind: 'choice', options: options.map(option => ({
+  id: option.toLowerCase(), label: option, selectedWhen: { type: 'state', sourceId, path: ['state'], in: [option] },
+  action: call('select_option', { target: { entity_id: lit(entityId) }, data: { type: 'object', fields: { option: lit(option) } } }, 'select'),
+})) }, rest);
+accept('grammar-bound-choice-visible-when', 'Choices for one device: a mode select, and per mode a second select or a fan speed shown by visibleWhen.', [
+  optionChoice('mode', 'demo-mode', 'select.demo_mode', ['Manual', 'Auto']),
+  optionChoice('program', 'demo-program', 'select.demo_program', ['Default', 'Quiet'], { visibleWhen: { type: 'state', sourceId: 'demo-mode', path: ['state'], in: ['Auto'] }, whenUnknown: 'hide' }),
+  control('speed', { kind: 'choice', options: [['off', 0], ['low', 33], ['high', 100]].map(([id, percentage]) => ({
+    id, label: id, selectedWhen: { type: 'state', sourceId: 'guest-fan', path: ['attributes', 'percentage'], in: [String(percentage)] },
+    action: call('set_percentage', { data: { type: 'object', fields: { percentage: lit(percentage) } } }),
+  })) }, { visibleWhen: { type: 'state', sourceId: 'demo-mode', path: ['state'], in: ['Manual'] }, whenUnknown: 'hide' }),
+], { tweak: envelope => {
+  envelope.document.dataSources.push(
+    { id: 'demo-mode', kind: 'ha-entity', entityId: lit('select.demo_mode') }, { id: 'demo-program', kind: 'ha-entity', entityId: lit('select.demo_program') });
+} });
 accept('grammar-bound-button', 'A bound button with a confirmation and no control value.',
   [control('b', { kind: 'button' }, { action: call('toggle', { confirmation: { type: 'additional', style: 'dialog', title: 'Toggle the fan?', confirmLabel: 'Toggle', cancelLabel: 'Cancel', destructive: false } }) })]);
 accept('grammar-visible-when-node', 'A node shown by a combined predicate (state, viewer, viewer-person, numeric, not) with an explicit unknown policy.',

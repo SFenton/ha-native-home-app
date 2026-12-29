@@ -369,7 +369,7 @@ const roomCardProps = object({
   stateLabels: z.array(object({ state: text(160), label: title })).max(64),
   visibility: roomVisibility.optional(), action: navigationAction.optional(), power: roomPowerAction.optional(),
   alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
-  chipSources: object({ aqiSourceId: id.optional(), colorSourceId: id.optional(), alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
+  chipSources: object({ colorSourceId: id.optional(), alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
     awaySourceIds: z.array(id).max(16), pluralContacts: z.boolean() }).optional(),
   personalization: personalizationSchema.optional(),
   stateColors: z.array(object({ state: text(160), fill: solidSlot })).max(32).optional(),
@@ -1604,11 +1604,10 @@ const source = z.discriminatedUnion('kind', [
     object({
       id, kind: z.literal('model'), model: z.literal('home-status@1'),
       inputs: object({
-        projection: z.enum(['lights', 'climate', 'contacts', 'air-quality', 'entity']),
+        projection: z.enum(['lights', 'climate', 'contacts', 'entity']),
         format: z.enum(['summary', 'room', 'item', 'detail']),
         entityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(128),
         rangeEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        secondaryEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         alarmEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         awayEntityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(16),
         colorEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),

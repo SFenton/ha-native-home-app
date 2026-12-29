@@ -314,7 +314,7 @@ reject('choice-icons-hint-is-a-number', 'A hint is text.', ['choice-icons', 'loc
 reject('choice-icons-option-extra-field', 'An option has an id, a label, a symbol and a hint: a tint is refused.', ['choice-icons', 'local-state'], [],
   { code: 'unknown_field', pointer: '/document/localState/0/options/0/tint' }, modeState([optionOf('condition', { symbol: symbolOf('cloud.fill'), tint: solid(1, 2, 3) }), optionOf('wind', { symbol: symbolOf('wind') })]));
 reject('choice-icons-more-than-four-segments', 'A segmented choice holds at most four options, with symbols too.', ['choice-icons', 'local-controls', 'local-state'], segmented(),
-  { code: 'invalid_combination', pointer: at(0, '/props/stateId') }, modeState([...iconOptions(), optionOf('uv', { symbol: symbolOf('sun.max.fill') }), optionOf('aqi', { symbol: symbolOf('aqi.medium') })]));
+  { code: 'invalid_combination', pointer: at(0, '/props/stateId') }, modeState([...iconOptions(), optionOf('uv', { symbol: symbolOf('sun.max.fill') }), optionOf('snow', { symbol: symbolOf('snowflake') })]));
 
 // MARK: Evaluation: the stack's two arrangements, with the numbers of the app's hand-laid header
 export const wgStyleEvaluations: WgStyleEvaluation[] = [];

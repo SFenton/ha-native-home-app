@@ -12,7 +12,7 @@ Occupancy
 1
 Contact Sensors
 1
-Air Quality
+Energy
 1
 Weather
 5
@@ -38,8 +38,8 @@ Show what is in Occupancy
 More for Occupancy
 Show what is in Contact Sensors
 More for Contact Sensors
-Show what is in Air Quality
-More for Air Quality
+Show what is in Energy
+More for Energy
 Show what is in Weather
 More for Weather
 Show what is in Demo Camera

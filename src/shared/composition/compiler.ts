@@ -171,7 +171,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.home-status@1', 'sh.status-chip@1', 'sh.status-rail@1', 'sh.room-overview-tile@1',
   'sh.home-light@1', 'sh.room-light-power@1', 'sh.power-labels@1', 'sh.home-weather@1', 'sh.weather-panel@1',
-  'sh.air-purifier@1', 'sh.bathroom-fan@1', 'sh.grill@1', 'sh.humidifier@1', 'sh.humidifier-scheduling@1',
+  'sh.bathroom-fan@1', 'sh.grill@1', 'sh.humidifier@1', 'sh.humidifier-scheduling@1',
   ...remoteCapabilities,
   ...deviceProviderCapabilities,
   'sh.remote-speaker-targets@1',
@@ -982,7 +982,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     const chipSources = props.chipSources;
     if (chipSources) {
-      for (const key of ['aqiSourceId', 'colorSourceId', 'alarmSourceId', 'homeAwaySourceId'] as const) {
+      for (const key of ['colorSourceId', 'alarmSourceId', 'homeAwaySourceId'] as const) {
         const id = chipSources[key];
         if (id) source(id, `${path}/chipSources/${key}`);
       }
@@ -2547,9 +2547,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         const inputs = source.inputs, ids = inputs.entityIds.map(value => value.value);
         inputs.entityIds.forEach((value, i) => entity(value.value, `${p}/inputs/entityIds/${i}`));
         if (new Set(ids).size !== ids.length) add('invalid_combination', `${p}/inputs/entityIds`);
-        if ((['entity', 'air-quality'].includes(inputs.projection) || inputs.format === 'item') && ids.length !== 1) add('invalid_combination', `${p}/inputs/entityIds`);
+        if ((inputs.projection === 'entity' || inputs.format === 'item') && ids.length !== 1) add('invalid_combination', `${p}/inputs/entityIds`);
         if (inputs.rangeEntityId) entity(inputs.rangeEntityId.value, `${p}/inputs/rangeEntityId`);
-        if (inputs.secondaryEntityId) entity(inputs.secondaryEntityId.value, `${p}/inputs/secondaryEntityId`, ['sensor', 'input_text']);
         if (inputs.alarmEntityId) entity(inputs.alarmEntityId.value, `${p}/inputs/alarmEntityId`, ['alarm_control_panel']);
         inputs.awayEntityIds.forEach((value, i) => entity(value.value, `${p}/inputs/awayEntityIds/${i}`, ['input_boolean', 'binary_sensor']));
         if (inputs.colorEntityId) entity(inputs.colorEntityId.value, `${p}/inputs/colorEntityId`, ['sensor', 'input_text']);

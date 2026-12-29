@@ -4,7 +4,7 @@ Security: ID “hc-chip-1” is used twice. Give one of them a different name.
 Climate: ID “hc-chip-2” is used twice. Give one of them a different name.
 Occupancy: ID “hc-chip-3” is used twice. Give one of them a different name.
 Contact Sensors: ID “hc-chip-4” is used twice. Give one of them a different name.
-Air Quality: ID “hc-chip-5” is used twice. Give one of them a different name.
+Energy: ID “hc-chip-5” is used twice. Give one of them a different name.
 Status: ID “hc-status-rail” is used twice. Give one of them a different name.
 Weather: ID “hc-weather-summary” is used twice. Give one of them a different name.
 Demo Guests 1: ID “hc-home-guest-0” is used twice. Give one of them a different name.

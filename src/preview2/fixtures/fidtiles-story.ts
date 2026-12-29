@@ -7,7 +7,7 @@ import { deviceStates } from './device-house';
 
 /**
  * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and six pages
- * added to the device-controls fixture for the Lights overview, the other overviews (contacts, air quality, climate), a room page,
+ * added to the device-controls fixture for the Lights overview, the other overviews (contacts, climate), a room page,
  * a compact light pair, the Custom Lights page and the Quick Links. Synthetic `demo_fid` ids only. Open it at `/?preview2=1&fixture=fidtiles&surface=page:page-fid-lights`.
  */
 
@@ -111,8 +111,6 @@ export const fidtilesStates: NativeState[] = [
   { entityId: 'light.demo_fid_plain_off', state: 'off', name: 'Plain off', supportedColorModes: ['onoff'] },
   { entityId: 'light.demo_fid_dead', state: 'unavailable', name: 'Dead' },
   { entityId: 'binary_sensor.demo_fid_contact_window', state: 'on', name: 'Window' }, { entityId: 'binary_sensor.demo_fid_contact_door', state: 'off', name: 'Door' },
-  { entityId: 'sensor.demo_fid_aqi', state: '42', name: 'AQI' }, { entityId: 'sensor.demo_fid_pm25', state: '9.5', name: 'PM2.5', unit: 'µg/m³' },
-  { entityId: 'input_text.demo_fid_aqi_color', state: 'rgb(220, 120, 30)', name: 'AQI colour' },
   { entityId: 'input_text.demo_fid_range', state: '70.04°F - 72.99°F', name: 'Range' },
   { entityId: 'sensor.demo_fid_temp_a', state: '70.24', name: 'Temp A', unit: '°F' }, { entityId: 'sensor.demo_fid_temp_b', state: '72.18', name: 'Temp B', unit: '°F' },
   { entityId: 'cover.demo_fid_vent_open', state: 'open', name: 'Vent open', currentPosition: 60 }, { entityId: 'cover.demo_fid_vent_closed', state: 'closed', name: 'Vent closed' },
@@ -127,7 +125,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
     basePage('page-fid-lights', 'Lights', [lightRooms('fid-lights')]),
     basePage('page-fid-overview', 'Overviews', [grid('fid-overview-grid', 'Overviews', [
       overview('fid-ov-contact', 'Contacts', 'fid-st-contact', 'door.left.hand.open', true), overview('fid-ov-contact-shown', 'Contacts shown', 'fid-st-contact', 'door.left.hand.open'),
-      overview('fid-ov-air', 'Air Quality', 'fid-st-air', 'aqi.medium'), overview('fid-ov-range', 'Climate range', 'fid-st-range', 'thermometer.medium'),
+      overview('fid-ov-range', 'Climate range', 'fid-st-range', 'thermometer.medium'),
       overview('fid-ov-sensors', 'Climate sensors', 'fid-st-sensors', 'thermometer.medium'),
       { ...overview('fid-ov-missing', 'Climate with no readings', 'fid-st-missing', 'thermometer.medium'), action: undefined },
     ])]),
@@ -183,7 +181,6 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
     room('fid-st-kitchen', ['light.demo_fid_kitchen']), room('fid-st-office', ['light.demo_fid_office'], 'light.demo_fid_office_group'), room('fid-st-hall', ['light.demo_fid_hall']),
     homeStatus('fid-st-contact', { projection: 'contacts', entityIds: ['binary_sensor.demo_fid_contact_window', 'binary_sensor.demo_fid_contact_door'],
       members: ['binary_sensor.demo_fid_contact_window', 'binary_sensor.demo_fid_contact_door'].map((entityId, at) => ({ entityId: literal(entityId), title: at ? 'Door' : 'Window', contactCount: 1, contactKind: at ? 'door' : 'window' })) }),
-    homeStatus('fid-st-air', { projection: 'air-quality', entityIds: ['sensor.demo_fid_aqi'], secondaryEntityId: literal('sensor.demo_fid_pm25'), colorEntityId: literal('input_text.demo_fid_aqi_color') }),
     homeStatus('fid-st-range', { projection: 'climate', entityIds: ['sensor.demo_fid_temp_a'], rangeEntityId: literal('input_text.demo_fid_range') }),
     homeStatus('fid-st-sensors', { projection: 'climate', entityIds: ['sensor.demo_fid_temp_a', 'sensor.demo_fid_temp_b'] }),
     homeStatus('fid-st-missing', { projection: 'climate', entityIds: ['sensor.demo_fid_temp_missing_a', 'sensor.demo_fid_temp_missing_b'] }),

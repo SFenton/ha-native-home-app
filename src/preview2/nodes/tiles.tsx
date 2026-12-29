@@ -453,7 +453,7 @@ export function StatusChipNode({ node }: { node: NodeOf<'status-chip'> }) {
 const quietContactStates = ['idle', 'open-home', 'open-away', 'open-armed'];
 /**
  * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names (lights, climate, vents,
- * contacts, air quality), lit while the source is active or an AQI colour or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
+ * contacts), lit while the source is active or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
  * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face. A contact overview may hide its line (`hidesContactSubtitle`).
  */
 export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-tile'> }) {
@@ -467,7 +467,7 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const width = useElementWidth(frame);
   const { appearance, text, override } = useAppearance(node.id, node.props);
   const badge = useBadge(node.badge, `${node.id}/badge`);
-  const familyName = useSourceRead(node.props.sourceId, ['family']), tint = useSourceRead(node.props.sourceId, ['color']);
+  const familyName = useSourceRead(node.props.sourceId, ['family']);
   const active = useSourceRead(node.props.sourceId, ['isActive']), state = useSourceRead(node.props.sourceId, ['state']), phase = useSourceRead(node.props.sourceId, ['phase']);
   const facts = { projection: useSourceRead(node.props.sourceId, ['projection']), format: useSourceRead(node.props.sourceId, ['format']), count: useSourceRead(node.props.sourceId, ['count']), total: useSourceRead(node.props.sourceId, ['total']),
     unavailableCount: useSourceRead(node.props.sourceId, ['unavailableCount']) };
@@ -481,7 +481,7 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const name = (familyName.status === 'value' && typeof familyName.value === 'string' && familyName.value in families ? familyName.value : 'neutral') as FamilyName;
   const unavailable = phase.status === 'value' && phase.value === 'unavailable';
   const fill = unavailable ? undefined : rgb(appearance.fill), glyph = unavailable ? undefined : rgb(appearance.glyph);
-  const lit = !unavailable && (isTrue(active) || Boolean(fill) || (tint.status === 'value' && typeof tint.value === 'string'));
+  const lit = !unavailable && (isTrue(active) || Boolean(fill));
   const look = familyLook(name, lit && !fill);
   const hidden = node.props.hidesContactSubtitle && name === 'contact' && state.status === 'value' && quietContactStates.includes(String(state.value));
   const paint = fill ?? look.fill;

@@ -245,8 +245,8 @@ accept('pending-linear-gauge-ink-pairs', 'Inks that follow light and dark: the p
   [gaugeOf({ track: pair(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.22)), stops: [{ at: 0, ink: pair(solid(0, 140, 80), solid(60, 220, 140)) }, { at: 1, ink: pair(solid(200, 40, 30), solid(255, 110, 90)) }] })]);
 accept('pending-linear-gauge-height', 'A taller rail with a larger marker.', ['linear-gauge'], [gaugeOf({ height: 20, marker: { size: 20, ink: solid(255, 255, 255) } })]);
 accept('pending-linear-gauge-no-animation', 'A rail that jumps instead of gliding.', ['linear-gauge'], [gaugeOf({ animates: false })]);
-accept('pending-linear-gauge-a11y-value', 'A rail read as a value, with its spoken name and value.', ['linear-gauge'], [gaugeOf({}, { a11y: { element: 'value', label: lit('Air quality'), value: lit('72, moderate') } })]);
-accept('pending-linear-gauge-a11y-label-only', 'The spoken value may be left to the app.', ['linear-gauge'], [gaugeOf({}, { a11y: { element: 'value', label: lit('Air quality') } })]);
+accept('pending-linear-gauge-a11y-value', 'A rail read as a value, with its spoken name and value.', ['linear-gauge'], [gaugeOf({}, { a11y: { element: 'value', label: lit('Water level'), value: lit('72, moderate') } })]);
+accept('pending-linear-gauge-a11y-label-only', 'The spoken value may be left to the app.', ['linear-gauge'], [gaugeOf({}, { a11y: { element: 'value', label: lit('Water level') } })]);
 
 const worse = (name: string, note: string, props: J, expect: WgChartCase['expect'], rest: J = {}, needs = ['linear-gauge']) => reject(name, note, needs, [gaugeOf(props, rest)], expect);
 worse('linear-gauge-fill-unknown', 'The fills are scale and span.', { fill: 'track' }, { code: 'unknown_variant', pointer: at(0, '/props/fill') });

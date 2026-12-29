@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NativeState } from '../src/shared/native-state';
 import {
-  airMetric, airQualityChipSummary, airQualityColor, airSummary, cardState, cardSubtitle, climateSubtitle, climateText, colorFromCss, compact, contact, contactChipState,
+  cardState, cardSubtitle, climateSubtitle, climateText, compact, contact, contactChipState,
   contactSummary, contactTileSubtitle, isActive, normalizedRange, overviewActive, titleCase, ventSubtitle, withUnit, type Group, type Read,
 } from '../src/preview2/room-overview';
 
@@ -9,7 +9,7 @@ const e = (entityId: string, state: string, rest: Partial<NativeState> = {}): Na
 const reader = (...states: NativeState[]): Read => id => states.find(item => item.entityId === id && !['unavailable', 'unknown'].includes(item.state));
 const item = (entityId: string, title = '', contactCount = 1, contactKind?: 'door' | 'window') => ({ entityId, title, contactCount, contactKind });
 
-/** Each function mirrors one of `RoomOverview`, `RoomFormat`, `ClimateLogic` and `ChipWebColor` in HassCore. */
+/** Each function mirrors one of `RoomOverview`, `RoomFormat` and `ClimateLogic` in HassCore. */
 describe('RoomFormat', () => {
   it('words a state by its domain', () => {
     expect(compact(undefined)).toBe('Unavailable');
@@ -54,29 +54,6 @@ describe('RoomFormat', () => {
     expect(ventSubtitle(e('cover.demo_v', 'open'))).toBe('Open');
     expect(ventSubtitle(e('cover.demo_v', 'closed', { currentPosition: 0 }))).toBe('Closed');
     expect(ventSubtitle(undefined)).toBe('Unavailable');
-  });
-});
-
-describe('air quality', () => {
-  const aqi = e('sensor.demo_aqi', '42'), pm = e('sensor.demo_pm25', '9.5', { unit: 'µg/m³' });
-  it('words a metric with its unit, and the pair as "AQI • PM2.5"', () => {
-    expect(airMetric(pm)).toBe('9.5 µg/m³');
-    expect(airMetric(e('sensor.demo_x', '12.0'))).toBe('12');
-    expect(airMetric(e('sensor.demo_x', '7', { unit: '%' }))).toBe('7 %');
-    expect(airSummary(aqi, pm)).toBe('42 • 9.5 µg/m³');
-    expect(airSummary(undefined, e('sensor.demo_pm25', 'unavailable'))).toBe('Unavailable');
-    expect(airSummary(aqi, undefined)).toBe('42 • Unavailable');
-  });
-  it('words the chip summary as "AQI 12 · PM2.5 3.1"', () => {
-    expect(airQualityChipSummary(e('sensor.demo_aqi', '12'), e('sensor.demo_pm25', '3.1'))).toBe('AQI 12 · PM2.5 3.1');
-  });
-  it('reads the helper colour in its three spellings and falls back to the web teal', () => {
-    expect(colorFromCss('rgb(220, 120, 30)')).toEqual({ red: 220, green: 120, blue: 30 });
-    expect(colorFromCss('rgba(1, 2, 3, 0.5)')).toEqual({ red: 1, green: 2, blue: 3 });
-    expect(colorFromCss('#FF8000')).toEqual({ red: 255, green: 128, blue: 0 });
-    expect(colorFromCss('teal')).toBeUndefined();
-    expect(airQualityColor(undefined)).toEqual({ red: 0, green: 150, blue: 136 });
-    expect(airQualityColor('#102030')).toEqual({ red: 16, green: 32, blue: 48 });
   });
 });
 
