@@ -5,7 +5,7 @@ import { onGroundInk, solidColor } from '../../shared/composition/fill-css';
 import { useElementWidth } from '../useElementWidth';
 import { discTileWidths, stateTileWidths } from './tile-minimum';
 import { tileFit } from './vacuum';
-import { shownEntity } from '../projections';
+import { shownEntity, viewerResident } from '../projections';
 import { useRender } from '../render-context';
 import { isStateTileFaceBinding, isStateTileWakeFaceBinding, resolveTileStyle, ruleFor, type StateTileStyleBinding } from '../../shared/composition/state-styles';
 import { isOverviewPowerPair } from '../../shared/composition/overview-tile-edit';
@@ -73,7 +73,12 @@ function PowerActionTile({ node }: { node: NodeOf<'action-tile'> }) {
  */
 type IconStateTile = NodeOf<'state-tile'> & { icon: NonNullable<NodeOf<'state-tile'>['icon']> };
 
-export function StateTileNode({ node }: { node: NodeOf<'state-tile'> }) {
+export function StateTileNode({ node: authored }: { node: NodeOf<'state-tile'> }) {
+  const { house, mode } = useRender();
+  // Edit keeps the authored title, which is the one being typed; Use reads as the viewer does (`sh.tile-body@1`).
+  const personal = mode === 'use' ? authored.props.personalization : undefined;
+  const viewer = personal && viewerResident(house);
+  const node = personal && viewer ? { ...authored, title: viewer === personal.residentId ? personal.ownTitle : personal.otherTitle } : authored;
   const { sourceId, projection } = node.binding;
   if (projection === CAMERA_PREVIEW_PROJECTION) {
     if (!sourceId || !node.props.openHint || node.action?.type !== 'present' || node.action.ifPresented !== 'reject') {
@@ -249,10 +254,16 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     return { active: !zero && (active === undefined ? usable && Boolean(look?.colour.active) : active && usable), filled, hasFill, glyphTint, discTint, liveFill };
   };
   const discs = (node.props.discs ?? []).filter(disc => mode === 'edit' || ruleHolds(disc, env));
+  // A button that holds the in-progress look keeps its arc, and takes no tap, for as long as the state says so (`sh.tile-body@1`).
+  const holds = (disc: Disc) => Boolean(disc.holdsProgress && look?.stateClass === 'in-progress');
+  const bodyDisc = discs.find(disc => disc.id === node.props.bodyDiscId);
+  const bodyRuns = Boolean(bodyDisc && usable && ruleHolds(bodyDisc, env) && isEnabled(bodyDisc.enabledWhen, env) && !request.inFlight && !holds(bodyDisc));
   const leading = node.props.glyphPlacement === 'leading' && ruleAction && ruleAction.tappable !== false;
   const natural = node.cellFit === 'natural';
   const count = discs.length + (leading ? 1 : 0);
-  const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon, Boolean(node.action))) : 'natural';
+  // A tile that runs its button carries no glyph of its own while the button trails the text (`TileActionPlacement.carriesGlyph`).
+  const carried = Boolean(bodyDisc && node.props.glyphPlacement !== 'leading');
+  const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon || carried, Boolean(node.action))) : 'natural';
   const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
   const progress = tileProgress(node.props.progress, env);
   const track = swipeTrackMetrics({ fit, inlineDiscCount: count, showsChevron: Boolean(node.action) });
@@ -288,10 +299,10 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
       ...(showsArc ? { '--arc-ink': arcInBand ? 'var(--band-ink, var(--neutral-ink, var(--ink)))' : 'var(--rest-ink, var(--neutral-ink, var(--ink)))' } : {}),
     } as CSSProperties;
     const line = shown !== undefined && swipe && swipe.band !== false && (dragging || overriding) && enabled && !unavailable && !error ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || 'Unavailable';
-    const tappable = Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
+    const tappable = node.props.bodyDiscId !== undefined ? bodyRuns : Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
     const flat = !node.action && !tappable && !discs.length && !leading && !showsGrabber;
-    return <Face icon={!node.icon ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
-    style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={tappable ? play : undefined}
+    return <Face icon={!node.icon || (carried && fit !== 'below') ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
+    style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!tappable ? undefined : bodyDisc ? () => run(bodyDisc.action) : play}
     badge={badge} enabled={enabled} unavailable={unavailable} split={partial} bandClip={bandClip} bandInk={true} chevron={node.action ? <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/> : undefined}
     grabber={showsGrabber ? { track, level: share ?? 0, dragging, restInk: groundInk?.primary, restSolidInk: onGroundInk(ground, 'sheet')?.primary, bandInk: bandGroundInk, bandSolidInk, band, showsArc } : undefined}
     ornaments={(band || (!spec && progress !== null && usable && !error)) ? <span className={`sh-tile-band${spec ? ' sh-swipe-band' : ' sh-tile-progress'}`} data-testid={spec ? 'swipe-band' : 'tile-band'} aria-hidden={spec ? 'true' : undefined}
@@ -313,7 +324,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={actionFace} data-cell-fit={natural ? 'natural' : undefined}
     style={{ ...groundStyle, '--reserve': `${fit === 'below' ? 14 : reserve}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
     {face}
-    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} on={actionOn} inflight={request.inFlight}/>)}</span>}
+    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} on={actionOn} inflight={request.inFlight || holds(disc)} held={holds(disc)}/>)}</span>}
     {leading && ruleAction && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={ruleAction.verb} disabled={!usable} data-disabled={usable ? undefined : ''} data-inflight={request.inFlight ? '' : undefined} onClick={action && usable ? () => { mode === 'use' && play(); } : undefined}><Glyph symbol={{ name: ruleAction.icon }} size={18}/>{request.inFlight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</button></span>}
   </div>;
   };
@@ -327,13 +338,13 @@ type Disc = NonNullable<NodeOf<'state-tile'>['props']['discs']>[number];
  * One round button of a state tile. Its symbol and label follow their rule or expression (`sh.tile-disc-rules@1`); VoiceOver reads the label, and
  * the tile's title after it when the disc `namesTile`. A disc that is hidden by its rule still shows in Edit, dimmed.
  */
-function TileDisc({ disc, tile, enabled, face = 'rest', on: tileOn, inflight = false }: { disc: Disc; tile: NodeOf<'state-tile'>; enabled: boolean; face?: string; on?: boolean; inflight?: boolean }) {
+function TileDisc({ disc, tile, enabled, face = 'rest', on: tileOn, inflight = false, held = false }: { disc: Disc; tile: NodeOf<'state-tile'>; enabled: boolean; face?: string; on?: boolean; inflight?: boolean; /** Inert while the tile's state is in progress; it does not dim. */ held?: boolean }) {
   const { env } = useRender();
   const symbol = useSymbol(disc.icon, `${tile.id}/disc/${disc.id}/icon`);
   const words = useOperand(typeof disc.label === 'string' ? { type: 'literal', value: disc.label } : disc.label, '', `${tile.id}/disc/${disc.id}/label`).text;
   const holds = ruleHolds(disc, env), on = isEnabled(disc.enabledWhen, env) && enabled;
   const label = disc.namesTile ? `${words} ${tile.title}`.trim() : words;
-  return <Pressable action={disc.action} enabled={on} label={label} className="sh-tile-disc" style={holds ? undefined : { opacity: .45 }} data-face={face} data-on={tileOn ? '' : undefined} data-inflight={inflight ? '' : undefined}><Glyph symbol={symbol} size={18}/>{inflight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</Pressable>;
+  return <Pressable action={disc.action} enabled={on && !held} label={label} className="sh-tile-disc" style={holds ? undefined : { opacity: .45 }} data-face={face} data-on={tileOn ? '' : undefined} data-inflight={inflight ? '' : undefined}><Glyph symbol={symbol} size={18}/>{inflight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</Pressable>;
 }
 /** The fill from the tile's leading edge to a fraction (`sh.tile-parts@1`): a lighter band, a `progressbar` only while it has a number. */
 function TileProgress({ operand }: { operand: NodeOf<'state-tile'>['props']['progress'] }) {

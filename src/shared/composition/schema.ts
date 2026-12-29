@@ -359,6 +359,8 @@ const alarmNavigation = object({
   fallback: alarmAppearance, loadingText: title, unavailableText: title, errorText: title, hiddenText: title,
 });
 const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).max(32) });
+/** A title that follows the viewer: the named resident reads `ownTitle`, everyone else `otherTitle`. A viewer who is not known reads the node's own title. */
+const personalizationSchema = object({ residentId: id, ownTitle: title, otherTitle: title });
 const roomCardProps = object({
   kind: z.enum(['air', 'appliance', 'climate', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
     'light', 'media', 'occupancy', 'power', 'vacuum', 'vent', 'wake-light']),
@@ -369,7 +371,7 @@ const roomCardProps = object({
   alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
   chipSources: object({ aqiSourceId: id.optional(), colorSourceId: id.optional(), alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
     awaySourceIds: z.array(id).max(16), pluralContacts: z.boolean() }).optional(),
-  personalization: object({ residentId: id, ownTitle: title, otherTitle: title }).optional(),
+  personalization: personalizationSchema.optional(),
   stateColors: z.array(object({ state: text(160), fill: solidSlot })).max(32).optional(),
   climateActionTone: z.boolean().optional(),
 });
@@ -447,6 +449,8 @@ const tileDisc = object({
   label: z.union([label, textValue(80, false)]),
   /** The label is followed by the tile's own title for VoiceOver, so "Start" reads "Start Main Floor" (`sh.tile-disc-rules@1`). */
   namesTile: z.boolean().optional(),
+  /** While the tile's state reads in progress the button shows the arc and takes no tap, however the change began (`sh.tile-body@1`). */
+  holdsProgress: z.boolean().optional(),
   action: ruledAction, ...visibilityFields,
   enabledWhen: enabledWhenSchema.optional(),
 });
@@ -469,6 +473,10 @@ const stateTile = object({
     /** A number from 0 to 1 (clamped); the fill from the leading edge. Anything that is not a number draws no progress. */
     progress: operandSchema.optional(),
     discs: z.array(tileDisc).max(2).optional(),
+    /** A tap on the tile itself runs this button (`sh.tile-body@1`); not with a destination. */
+    bodyDiscId: id.optional(),
+    /** The title the named resident reads, and the one everyone else does (`sh.tile-body@1`). */
+    personalization: personalizationSchema.optional(),
     /** Swipe to adjust (`sh.tile-swipe@1`): off unless present. */
     swipe: swipeSchema.optional(),
     /** Copy owned by the native Wake face's separate provider feedback line (`sh.wake-tile-face@1`). */
@@ -508,7 +516,10 @@ const stateTile = object({
   const overview = tile.binding.projection === 'status-overview@1';
   const camera = tile.binding.projection === CAMERA_PREVIEW_PROJECTION;
   const projected = tile.binding.projection !== undefined;
-  if (projected && tile.props.glyphPlacement !== undefined) issue(['props', 'glyphPlacement'], 'unknown_field');
+  if (projected) {
+    for (const key of ['glyphPlacement', 'bodyDiscId', 'personalization'] as const) if (tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
+    if (tile.binding.projection === 'tile-face@1') tile.props.discs?.forEach((disc, index) => { if (disc.holdsProgress !== undefined) issue(['props', 'discs', index, 'holdsProgress'], 'unknown_field'); });
+  }
   if (projected && tile.props.swipe) {
     for (const key of ['rest', 'zeroWord', 'zeroAction', 'enabledWhen', 'onDragChange', 'onRelease', 'follow'] as const) if (tile.props.swipe[key] !== undefined) issue(['props', 'swipe', key], 'unknown_field');
     if (tile.props.swipe.commit !== 'release') issue(['props', 'swipe', 'commit'], 'unknown_variant');

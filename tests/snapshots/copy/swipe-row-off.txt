@@ -1,6 +1,8 @@
 Hall Lights
 State tile · Swipe › Swipe
 Title
+Title by viewer
+None
 3 rules
 Remove
 Icon
@@ -76,6 +78,7 @@ Advanced
 [names]
 More
 Close
+Add Title by viewer
 Subtitle: 3 rules.
 Remove Subtitle
 Active when: From the style.

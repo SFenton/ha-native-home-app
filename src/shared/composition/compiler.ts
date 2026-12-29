@@ -144,6 +144,8 @@ export const firstSliceCapabilities = [
 export const INK_DEFAULT_CAPABILITY = 'sh.tile-ink-default@1';
 export const TILE_SWIPE_OPTIONS_CAPABILITY = 'sh.tile-swipe-options@2';
 export const TILE_LAYOUT_OPTIONS_CAPABILITY = 'sh.tile-layout-options@2';
+/** A state tile whose body runs one of its buttons, whose button holds the in-progress look, or whose title follows the viewer. */
+export const TILE_BODY_CAPABILITY = 'sh.tile-body@1';
 /** A compiled manifest as it was before {@link INK_DEFAULT_CAPABILITY}: the same list without that id. */
 export const legacyManifest = (capabilities: readonly string[]): string[] => capabilities.filter(name => name !== INK_DEFAULT_CAPABILITY);
 export const supportedCompositionCapabilities: readonly string[] = [
@@ -182,7 +184,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.home-status-counts@1', 'sh.overlay@1', 'sh.rules@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tab-fallback@1', 'sh.tile-look@1', 'sh.tile-parts@1',
   'sh.list-read@1', 'sh.raw-state@1', 'sh.state-style-fills@1',
   'sh.bound-options-read@1', 'sh.tile-disc-rules@1', 'sh.grid-min-columns@1', 'sh.bound-row-parts@1', 'sh.check-face@1',
-  'sh.pipeline@1', 'sh.pipeline-operands@1', 'sh.list-parts@1', 'sh.text-case-words@1', 'sh.solid-appearance@1', 'sh.tile-ink@1', 'sh.tile-ground@1',
+  'sh.pipeline@1', 'sh.pipeline-operands@1', 'sh.list-parts@1', 'sh.text-case-words@1', 'sh.solid-appearance@1', 'sh.tile-ink@1', 'sh.tile-ground@1', TILE_BODY_CAPABILITY,
   // Shipped at native-home ios/v2611.18.09.
   'sh.arc-track@1', 'sh.chart@1', 'sh.choice-icons@1', 'sh.count@1', 'sh.countdown@1', 'sh.dial@1',
   'sh.duration-format@1', 'sh.entity-time@1', 'sh.flow-extras@1', 'sh.grid-state-groups@1', 'sh.linear-gauge@1',
@@ -1629,10 +1631,17 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (disc.action.type === 'conditional') {
         for (const plain of plainActions(disc.action, `${at}/action`)) if (plain.action.type === 'domain') add('invalid_combination', `${plain.path}/type`);
       }
+      if (disc.holdsProgress !== undefined) capabilities.add(TILE_BODY_CAPABILITY);
       action(disc.action, `${at}/action`, true);
       visibility(disc, at);
       enabled(disc.enabledWhen, at);
     });
+    if (parts.bodyDiscId !== undefined) {
+      capabilities.add(TILE_BODY_CAPABILITY);
+      if (!ids.has(parts.bodyDiscId)) add('invalid_reference', `${p}/props/bodyDiscId`);
+      else if (item.action) add('invalid_combination', `${p}/props/bodyDiscId`);
+    }
+    if (parts.personalization) capabilities.add(TILE_BODY_CAPABILITY);
     if (item.action) action(item.action, `${p}/action`);
     swipe(item.props.swipe, 'state-tile', `${p}/props/swipe`, item.props.swipe?.value);
   }
