@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- State tiles can run a button from a tap on the tile, keep that button spinning until the change finishes, and show a different title to each resident.
+
 ## 0.7.4
 
 - Maintenance and internal changes.
