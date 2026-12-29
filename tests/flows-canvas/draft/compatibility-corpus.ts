@@ -253,6 +253,7 @@ export const newCompatibilityFiles = [
   'accept/tile-body-holds-progress.json',
   'accept/tile-body-personalization.json',
   'accept/tile-body-all.json',
+  'accept/tile-body-runs-an-action-by-rule.json',
   'accept/tile-body-on-component-template-node.json',
   'accept/tile-body-absent-needs-no-capability.json',
   'reject/tile-body-capability-missing.json',
@@ -619,7 +620,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1686,
-  activeCount: 2222,
+  activeCount: 2223,
   frozenIdentity: '753f1c608cfb7bd841410fa3917bdaed2235fb5853cedf36dd9b64802af3c058',
   frozenResult: '9e2d76f021c4a72f23e622b7f6fb128e6cc72f85490e2722b532566bd9130149',
 };
