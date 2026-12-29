@@ -63,7 +63,10 @@ export function writeFamily(family: string, cases: TileCase[], needsIds: Record<
   const shipped = shippedCapabilities(root);
   const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?${family}-`).test(String(file));
   const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
+  // The family keeps its place in the index, so regenerating one leaves the others where they are.
+  const place = index.cases.findIndex(entry => own(entry.file));
   index.cases = index.cases.filter(entry => !own(entry.file));
+  const written: J[] = [];
   for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
   const problems: string[] = [];
   for (const item of cases) {
@@ -89,9 +92,10 @@ export function writeFamily(family: string, cases: TileCase[], needsIds: Record<
     if (item.reject && !item.expect) problems.push(`${item.name} has no expect`);
     const { file, entry } = placeCase(item.name, item.note, item.reject ? 'reject' : 'accept', shippedIssue(shipped, draft.capabilities), item.reject ? studioIssue : undefined);
     writeFileSync(path.join(root, file), `${JSON.stringify(draft)}\n`);
-    index.cases.push(entry);
+    written.push(entry);
   }
   if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  index.cases.splice(place < 0 ? index.cases.length : place, 0, ...written);
   writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   console.log(`${family}: wrote ${cases.length} cases (${cases.filter(item => !item.reject).length} compile)`);
 }

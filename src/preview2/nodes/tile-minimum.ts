@@ -54,7 +54,8 @@ export function nodeMinimumWidth(node: CompositionNode): number {
     if (node.props.overviewFace?.powerSourceId) return discTileWidths(node.title, 1).minimum;
     const discs = (node.props.discs?.length ?? 0) + (node.props.glyphPlacement === 'leading' ? 1 : 0);
     if (!discs) return 0;
-    return stateTileWidths(node.title, discs, !node.icon, Boolean(node.action)).minimum;
+    const carried = node.props.bodyDiscId !== undefined && node.props.glyphPlacement !== 'leading';
+    return stateTileWidths(node.title, discs, !node.icon || carried, Boolean(node.action)).minimum;
   }
   if (node.type === 'room-overview-tile' && node.props.powerSourceId) return discTileWidths(node.title, 1).minimum;
   if (node.type === 'custom-light-control') return node.props.kind === 'brightness' ? lightTileWidths(node.title, Boolean(node.props.action)).minimum : 0;

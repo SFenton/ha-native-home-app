@@ -1,6 +1,8 @@
 Blinds
 State tile · Swipe › Swipe
 Title
+Title by viewer
+None
 Subtitle
 None
 Icon
@@ -73,6 +75,7 @@ Advanced
 [names]
 More
 Close
+Add Title by viewer
 Add Subtitle
 Active when: From the style.
 Filled when: From the style.

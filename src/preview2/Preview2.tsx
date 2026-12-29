@@ -1,12 +1,12 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CompositionActionSlot, CompositionDocument } from '../shared/composition/schema';
 import type { Json } from '../shared/types';
-import { planAction } from './actions';
+import { planAction, type ActionPlan } from './actions';
 import { AlertOverlay } from './AlertOverlay';
 import type { AlertSpec } from './alert';
 import { DeviceFrame, STAGE_PADDING, useAutoFit } from './DeviceFrame';
 import { usePreviewClock, useReadsSecondClock } from './clock';
-import { createEnvironment, localValue, type House, type Overlay } from './projections';
+import { createEnvironment, localValue, revertOptimistic, type House, type Overlay } from './projections';
 import { buildDocumentIndex, type SelectionKey } from './model';
 import { currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, type NavAction, type NavState, type NavSurface } from './navigation';
 import { deliverCall } from './live-calls';
@@ -125,9 +125,25 @@ export default function Preview2(props: Preview2Props) {
   const completionTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const echoTimers = useRef(new Map<string, Set<ReturnType<typeof setTimeout>>>());
   const echoPrevious = useRef(new Map<string, number>());
+  const heldTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => () => {
     for (const timer of completionTimers.current) clearTimeout(timer);
     for (const timers of echoTimers.current.values()) for (const timer of timers) clearTimeout(timer);
+    for (const timer of heldTimers.current.values()) clearTimeout(timer);
+  }, []);
+  /** Lays a plan's change over the house, and takes each declared state off again after its time. */
+  const lay = useCallback((plan: ActionPlan) => {
+    if (!plan.overlay) return;
+    const write = (overlay: Overlay) => { latest.current = { ...latest.current, overlay }; latest.current.onOverlayChange(overlay); };
+    write(plan.overlay);
+    for (const held of plan.held ?? []) {
+      clearTimeout(heldTimers.current.get(held.entityId));
+      heldTimers.current.set(held.entityId, setTimeout(() => {
+        heldTimers.current.delete(held.entityId);
+        const next = revertOptimistic(latest.current.overlay, held);
+        if (next !== latest.current.overlay) write(next);
+      }, held.revertAfterMs));
+    }
   }, []);
   const commit = useCallback((next: NavState) => {
     const from = latest.current;
@@ -147,7 +163,7 @@ export default function Preview2(props: Preview2Props) {
     const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
     if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
     markPerson();
-    if (plan.overlay) { latest.current = { ...now, overlay: plan.overlay }; now.onOverlayChange(plan.overlay); }
+    lay(plan);
     if (plan.call) deliverCall(plan.call);
     if (plan.simulated) now.onSimulatedCall?.(plan.simulated);
     if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender));
@@ -156,8 +172,7 @@ export default function Preview2(props: Preview2Props) {
       const apply = (value: Json | undefined) => {
         const current = latest.current;
         const input = { document: current.document, house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control: value, controlValues, confirmed, scope };
-        const next = planAction(action, input).overlay;
-        if (next) { latest.current = { ...current, overlay: next }; current.onOverlayChange(next); }
+        lay(planAction(action, input));
       };
       const site = call.entityIds.join(',') || `${call.domain}.${call.service}`;
       for (const timer of echoTimers.current.get(site) ?? []) clearTimeout(timer);
@@ -183,7 +198,7 @@ export default function Preview2(props: Preview2Props) {
         completionTimers.current.add(timer);
       } else { if (!echo) apply(control); onComplete?.(true); }
     } else onComplete?.(true);
-  }, [commit]);
+  }, [commit, lay]);
   /** Navigation that Edit keeps live: Back in the sheet's bar and rail steps out of a level. Everything else in Edit selects. */
   const navigate = useCallback((action: NavAction) => commit(reduceNavigation(latest.current.document, latest.current.nav, action)), [commit]);
   const run = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string) => execute(action, control, false, scope, controlValues, sender), [execute]);

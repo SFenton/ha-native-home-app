@@ -1,6 +1,8 @@
 Front lock
 State tile · Home
 Title
+Title by viewer
+None
 Subtitle
 None
 Icon
@@ -76,6 +78,7 @@ Advanced
 [names]
 More
 Close
+Add Title by viewer
 Add Subtitle
 Active when: From the style.
 Filled when: From the style.
@@ -95,6 +98,8 @@ Swipe to Adjust, Off
 Front lock
 State tile · Home
 Title
+Title by viewer
+None
 Subtitle
 None
 Icon
@@ -172,6 +177,7 @@ Set by the app: how it is drawn, the unavailable look, the motion between states
 [names]
 More
 Close
+Add Title by viewer
 Add Subtitle
 Active when: From the style.
 Filled when: From the style.
