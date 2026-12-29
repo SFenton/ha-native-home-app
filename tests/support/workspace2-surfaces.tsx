@@ -39,7 +39,6 @@ function withEverything(document: CompositionDocument): CompositionDocument {
     ...document,
     bootstrap: {
       type: 'native-bootstrap@1', arrivalAnnouncement: 'Your home is ready.',
-      recovery: { loadingTitle: 'Getting your layout', unavailableTitle: 'Layout unavailable', unavailableMessage: 'Try again in a moment.', retryLabel: 'Try Again' },
       setup: [{ permission: 'notifications', explanation: 'Choose.' }, { permission: 'time-sensitive', explanation: 'Review.' }, { permission: 'location', explanation: 'Share.' }],
     },
     liveActivities: [{ id: 'activity-1', jobId: 'dryer', type: 'activity-presentation@1', title: 'Dryer', glyph: 'dryer', tint: 'cleaning', source: 'activity-engine@1', privacy: 'system-sensitive@1', updates: 'engine@1', intents: 'engine-safe@1' }],

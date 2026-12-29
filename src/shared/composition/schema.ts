@@ -1802,7 +1802,8 @@ export const compositionDocumentSchema = object({
   logicUseBindings: logicUseBindingsSchema.optional(),
   bootstrap: object({
     type: z.literal('native-bootstrap@1'), arrivalAnnouncement: title,
-    recovery: object({ loadingTitle: title, unavailableTitle: title, unavailableMessage: text(2000), retryLabel: label }),
+    /** Never read or offered: the app words its own recovery. Accepted only so a layout saved before the field was retired still opens. */
+    recovery: object({ loadingTitle: title, unavailableTitle: title, unavailableMessage: text(2000), retryLabel: label }).optional(),
     setup: z.array(object({
       permission: z.enum(['notifications', 'time-sensitive', 'location']), explanation: text(2000).optional(),
     })).length(3),

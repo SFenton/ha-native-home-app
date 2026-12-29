@@ -236,8 +236,6 @@ const authored: Record<string, FieldLabel> = {
   '*.path': entry('Path'), '*.aliases': entry('Aliases'), '*.keywords': entry('Keywords'), '*.siri': entry('Siri phrase'),
   '*.anchors': entry('Sheets opened first'),
   '*.arrivalAnnouncement': entry('Ready announcement'),
-  '*.recovery.loadingTitle': entry('Loading title'), '*.recovery.unavailableTitle': entry('Unavailable title'),
-  '*.recovery.unavailableMessage': entry('Unavailable message'), '*.recovery.retryLabel': entry('Retry button'),
   '*.explanation': entry('Why we ask'),
   '*.id': advanced('ID'),
   '*.icon.name': entry('Icon', { order: 3 }),
