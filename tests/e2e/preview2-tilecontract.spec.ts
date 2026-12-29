@@ -368,3 +368,19 @@ test('item 7: a grid in edit mode groups too, and keeps its add slot', async ({ 
   await expect.poll(() => order(page, 'tc-groups-grid')).toEqual(['head:group-on', 'tc-g-lamp', 'tc-g-plain', 'tc-g-switch', 'head:group-off', 'tc-g-dark', 'tc-g-dead', 'tc-g-dark2']);
   await expect(tile(page, 'tc-groups-grid').locator("> .sh-grid > .sh-add-slot")).toHaveCount(1);
 });
+
+test('a tile body runs its button, and the button keeps its arc while the state is in progress (sh.tile-body@1)', async ({ page }) => {
+  for (const family of families) for (const scheme of schemes) {
+    await open(page, family, scheme, 'page:page-tc-body');
+    await expect(tile(page, 'tc-body-starting').getByTestId('disc-arc')).toBeVisible();
+    await expect(tile(page, 'tc-body-stopping').locator('.sh-tile-disc')).toBeDisabled();
+    await expect(tile(page, 'tc-body-running').getByTestId('disc-arc')).toHaveCount(0);
+    await shot(page, 'tile-body', scheme, family);
+  }
+  await open(page, families[0], 'dark', 'page:page-tc-body', { panel: true });
+  const idle = tile(page, 'tc-body-idle');
+  await idle.locator('.sh-state-tile').click();
+  await expect(idle.locator('.sh-tile-line').first()).toHaveText('Starting…');
+  await expect(idle.getByTestId('disc-arc')).toBeVisible();
+  await expect(log(page)).toHaveCount(1);
+});

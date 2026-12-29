@@ -5,7 +5,7 @@ import type { Json } from '../shared/types';
 import { alertOf, type AlertSpec } from './alert';
 import { evaluateOperand } from './evaluate';
 import { isNavAction, type NavAction } from './navigation';
-import { applyCall, applyLocal, createEnvironment, shownEntity, type House, type Overlay, type ResolvedCall, resolveCall } from './projections';
+import { applyCall, applyLocal, applyOptimistic, createEnvironment, shownEntity, type House, type OptimisticState, type Overlay, type ResolvedCall, resolveCall } from './projections';
 
 /** What an action does in the preview. Every field is optional: an action the preview does not simulate plans nothing. */
 export interface ActionPlan {
@@ -13,6 +13,8 @@ export interface ActionPlan {
   nav?: NavAction;
   /** The overlay after a simulated change, only when it differs from the one passed in. */
   overlay?: Overlay;
+  /** The declared states in `overlay` that go back by themselves when nothing confirms them. */
+  held?: OptimisticState[];
   /** The line for the Checks pill, such as `Kitchen light: turn on`. */
   simulated?: string;
   /** The resolved call behind `simulated`, handed to `deliverCall` (which only ever simulates it). */
@@ -73,8 +75,9 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput, dela
     case 'call-service': {
       const resolved = resolveCall(action, env);
       if (!resolved) return {};
-      const next = delay ? undefined : applyCall(input.house, input.overlay, resolved);
-      return { simulated: summary(resolved, input), call: resolved, overlay: next === input.overlay ? undefined : next };
+      if (delay) return { simulated: summary(resolved, input), call: resolved };
+      const { overlay: next, held } = applyOptimistic(input.house, input.overlay, applyCall(input.house, input.overlay, resolved), action, env);
+      return { simulated: summary(resolved, input), call: resolved, overlay: next === input.overlay ? undefined : next, ...(held.length ? { held } : {}) };
     }
     case 'domain': {
       const source = input.document.dataSources.find(item => item.id === action.sourceId);

@@ -13,7 +13,7 @@ import { useDataTag, useDraftEnvironment } from '../expr/useExpr';
 import { EntityField } from '../pickers/PickerField';
 import { Tag, usePush } from '../kit';
 import { ObjectRows, summarize, useRows } from '../rows';
-import { TextInput } from '../editors/controls';
+import { Switch, TextInput } from '../editors/controls';
 import { Rows } from '../rowsContext';
 import ValueField from '../expr/ValueField';
 import { AddressedField } from '../logic-fields/AddressedField';
@@ -21,12 +21,12 @@ import { useLogicFields } from '../logic-fields/LogicFields';
 
 // MARK: Progress
 
-type Tile = { props: { progress?: Operand; discs?: Disc[] } };
+type Tile = { binding?: { projection?: string }; action?: unknown; props: { progress?: Operand; discs?: Disc[]; bodyDiscId?: string } };
 /** A text slot as the contract holds it (`sh.tile-disc-rules@1`): plain words, or an object that reads or follows an expression. */
 type DiscLabel = string | { type: 'literal'; value: string } | { type: 'read' | 'expr' };
 /** A button's symbol: exact, or one that follows a rule or an entity (`sh.tile-disc-rules@1`), which has no `name` of its own. */
 type DiscIcon = { type: 'sf-symbol'; name: string } | { type: 'conditional' | 'bound-symbol' };
-interface Disc { id: string; icon: DiscIcon; label: DiscLabel; namesTile?: boolean; action: unknown; visibleWhen?: unknown; enabledWhen?: { condition: unknown } }
+interface Disc { id: string; icon: DiscIcon; label: DiscLabel; namesTile?: boolean; holdsProgress?: boolean; action: unknown; visibleWhen?: unknown; enabledWhen?: { condition: unknown } }
 
 /** The words a button's row shows: its label when that is plain words, else "Button" (the label follows a rule or an entity). */
 export const discWords = (disc: Pick<Disc, 'label'>): string => typeof disc.label === 'string' ? disc.label : disc.label.type === 'literal' ? (disc.label as { value: string }).value : 'Button';
@@ -108,6 +108,14 @@ function DiscLabel({ path, disc, tileTitle }: { path: EditorPath; disc: Disc; ti
   </Rows.Provider>;
 }
 
+/** The tile's props with these buttons: no list when it is empty, and no tap on the tile for a button that is gone. */
+function withDiscs(tile: Tile, discs: Disc[]): Record<string, unknown> {
+  const props = { ...tile.props } as Record<string, unknown>;
+  if (discs.length) props.discs = discs; else delete props.discs;
+  if (!discs.some(disc => disc.id === tile.props.bodyDiscId)) delete props.bodyDiscId;
+  return props;
+}
+
 /** One button's page (pushed): Label (VoiceOver reads it, it is never drawn), Icon, then Behavior, with Remove Button at the foot. */
 function ButtonPage({ path, index }: { path: EditorPath; index: number }) {
   const { document, onChange } = useRows();
@@ -116,14 +124,21 @@ function ButtonPage({ path, index }: { path: EditorPath; index: number }) {
   const disc = tile?.props.discs?.[index];
   if (!tile || !disc) return null;
   const discPath = [...path, 'props', 'discs', index];
+  const projected = tile.binding?.projection !== undefined;
   return <div className="w2-editor-page" data-testid="button-page">
     <DiscLabel path={[...discPath, 'label']} disc={disc} tileTitle={(tile as unknown as { title?: string }).title ?? ''}/>
-    <ObjectRows path={discPath} owner="tile-disc" skip={at => at.at(-1) === 'id' || at.at(-1) === 'label'}/>
+    <ObjectRows path={discPath} owner="tile-disc" skip={at => at.at(-1) === 'id' || at.at(-1) === 'label' || (projected && at.at(-1) === 'holdsProgress')}/>
+    {!projected && <div data-field-path={[...path, 'props', 'bodyDiscId'].join('/')}>
+      <Switch label="Tapping the tile does this" checked={tile.props.bodyDiscId === disc.id} onChange={on => {
+        const { bodyDiscId: _gone, ...props } = tile.props;
+        void _gone;
+        onChange(replaceAt(document, [...path, 'props'], on ? { ...props, bodyDiscId: disc.id } : props));
+      }}/>
+      {tile.action !== undefined && <p className="w2-caption">A tile that opens something cannot also run a button. Remove Opens to use this.</p>}
+    </div>}
     <div className="w2-editor-foot-inline"><button type="button" className="w2-remove" onClick={() => {
       const rest = (tile.props.discs ?? []).filter((_, at) => at !== index);
-      const props = { ...tile.props } as Record<string, unknown>;
-      if (rest.length) props.discs = rest; else delete props.discs;
-      onChange(replaceAt(document, [...path, 'props'], props));
+      onChange(replaceAt(document, [...path, 'props'], withDiscs(tile, rest)));
       push?.pop();
     }}>Remove Button</button></div>
   </div>;
@@ -137,11 +152,7 @@ export function ButtonsGroup({ path }: { path: EditorPath }) {
   const tile = valueAt(document, path) as Tile | undefined;
   if (!tile) return null;
   const discs = tile.props.discs ?? [];
-  const write = (next: Disc[]) => {
-    const props = { ...tile.props } as Record<string, unknown>;
-    if (next.length) props.discs = next; else delete props.discs;
-    onChange(replaceAt(document, [...path, 'props'], props));
-  };
+  const write = (next: Disc[]) => onChange(replaceAt(document, [...path, 'props'], withDiscs(tile, next)));
   const move = (at: number, offset: number) => { const next = [...discs]; const [moved] = next.splice(at, 1); next.splice(at + offset, 0, moved); write(next); };
   const state = (disc: Disc) => {
     if (!env) return '';

@@ -153,23 +153,51 @@ const groundPage = () => page('page-tc-ground', 'Tile Ground', [
   ]),
 ]);
 
+/** Tile bodies (`sh.tile-body@1`): a machine that takes a while to start and to stop, once in each of its states, and a title that follows the viewer. */
+const stages = { idle: 'Idle', starting: 'Starting', running: 'Running', stopping: 'Stopping', failed: 'Start timed out' } as const;
+const stageOf = (name: string) => `input_text.demo_tc_stage_${name}`;
+const bodyTile = (name: string, title: string, props: Record<string, unknown> = {}) => {
+  const press = (button: string, value: string) => ({ type: 'call-service', domain: 'input_button', service: 'press', target: { entity_id: literal(`input_button.demo_tc_${button}`) },
+    optimistic: [{ sourceId: `tc-e-stage-${name}`, value, revertAfterSeconds: 15, failsOnTimeout: true }] });
+  const running = { type: 'state', sourceId: `tc-e-stage-${name}`, path: ['state'], in: ['Running'] };
+  return { id: `tc-body-${name}`, title, type: 'state-tile', layout: {}, icon: symbol('gearshape'), binding: { entityId: stageOf(name), styleId: 'tc-stage' }, props: {
+    discs: [{ id: 'power', icon: symbol('power'), label: { type: 'expr', value: { type: 'choose', cases: [{ when: running, then: literal('Turn Off') }], otherwise: literal('Turn On') } }, namesTile: true, holdsProgress: true,
+      action: { type: 'conditional', cases: [{ when: running, then: press('stop', 'Stopping') }], otherwise: press('start', 'Starting') } }],
+    bodyDiscId: 'power', ...props,
+  } };
+};
+const bodyPage = () => page('page-tc-body', 'Tile Bodies', [
+  grid('tc-body-grid', 'Bodies', [
+    bodyTile('idle', 'Mill'), bodyTile('starting', 'Lathe'), bodyTile('running', 'Press'), bodyTile('stopping', 'Kiln'), bodyTile('failed', 'Saw'),
+    { ...bodyTile('own', 'Bench', { personalization: { residentId: 'demo-resident', ownTitle: 'Your Bench', otherTitle: 'Alex’s Bench' } }) },
+  ]),
+]);
+
 export function tilecontractStory(): { document: CompositionDocument; house: House } {
   const story = fidtilesStory();
   const document = story.document as CompositionDocument & Record<string, unknown>;
   const ground = groundPage();
-  document.pages = [...document.pages, swipePage(), wordsPage(), inkPage(), groupsPage(), ground] as CompositionDocument['pages'];
+  document.pages = [...document.pages, swipePage(), wordsPage(), inkPage(), groupsPage(), ground, bodyPage()] as CompositionDocument['pages'];
   const sheetBase = structuredClone(document.modals.find(item => item.id === 'modal-demo')!) as unknown as Record<string, unknown>;
   document.modals = [...document.modals, { ...sheetBase, id: 'modal-tc-ground', title: 'Tile Ground', components: ground.components }] as CompositionDocument['modals'];
   document.dataSources = [...document.dataSources,
     lightSource('tc-src-lamp', 'light.demo_tc_lamp'), lightSource('tc-src-plain', 'light.demo_tc_plain'), lightSource('tc-src-dark', 'light.demo_tc_dark'), lightSource('tc-src-dead', 'light.demo_tc_dead'), lightSource('tc-src-switch', 'light.demo_tc_switch'),
     ...['zero', 'twenty', 'fifty', 'full'].flatMap(name => [lightSource(`tc-src-${name}`, `light.demo_tc_${name}`), entitySource(`tc-raw-${name}`, `light.demo_tc_${name}`)]),
     ...['lamp', 'plain', 'dark', 'dead', 'switch'].map(name => entitySource(`tc-raw-${name}`, `light.demo_tc_${name}`)),
+    ...[...Object.keys(stages), 'own'].map(name => entitySource(`tc-e-stage-${name}`, stageOf(name))),
     entitySource('tc-e-blinds', 'cover.demo_tc_blinds'), entitySource('tc-e-fan', 'fan.demo_tc_fan'), entitySource('tc-e-thermostat', 'climate.demo_tc_thermostat'), entitySource('tc-e-speaker', 'media_player.demo_tc_speaker'),
   ] as CompositionDocument['dataSources'];
   document.stateStyles = { type: 'state-styles@1', styles: [...['light', 'fan', 'climate', 'media_player'].map(demoStyle), {
     id: 'tc-ground-colored', name: 'Colored', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true, fill: solid(122, 63, 176) }], fallback: { class: 'resting', active: false },
+  }, {
+    id: 'tc-stage', name: 'Stage', domain: 'input_text', rules: [
+      { states: ['Idle'], class: 'resting', active: false }, { states: ['Running'], class: 'resting', active: true, fill: solid(42, 115, 46) },
+      { states: ['Starting'], class: 'in-progress', active: false, text: 'Starting…' }, { states: ['Stopping'], class: 'in-progress', active: true, text: 'Stopping…', fill: solid(42, 115, 46) },
+      { states: ['Start timed out'], class: 'error', active: false }, { states: ['unavailable', 'unknown'], class: 'unknown', active: false, text: 'Unavailable' },
+    ], fallback: { class: 'unknown', active: false }, request: { pendingWords: {}, pendingStates: {}, errorWords: 'Didn’t Respond', settleTimeoutSeconds: 45, onTimeout: 'error' },
   }] } as CompositionDocument['stateStyles'];
   return { document, house: houseFrom({ states: [...story.house.states!.values(), ...tilecontractStates,
+    ...Object.entries(stages).map(([name, state]) => ({ entityId: stageOf(name), state, name: `Stage ${name}` })), { entityId: stageOf('own'), state: 'Idle', name: 'Stage own' },
     { entityId: 'light.demo_tc_zero', state: 'on', name: 'Zero', brightness: 0, supportedColorModes: ['brightness'] },
     { entityId: 'light.demo_tc_twenty', state: 'on', name: 'Twenty', brightness: 51, supportedColorModes: ['brightness'] },
     { entityId: 'light.demo_tc_fifty', state: 'on', name: 'Fifty', brightness: 128, supportedColorModes: ['brightness'] },

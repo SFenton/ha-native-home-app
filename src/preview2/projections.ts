@@ -410,6 +410,44 @@ export function applyCall(house: House, overlay: Overlay, call: ResolvedCall): O
   for (const id of call.entityIds) apply(id);
   return changed ? { ...overlay, entities } : overlay;
 }
+/** What a call's `optimistic` entry put on an entity, and when it goes back. */
+export interface OptimisticState { entityId: string; value: string; revertAfterMs: number }
+/**
+ * The states a call declares until Home Assistant's own arrive (`call-service.optimistic`), laid over `after`, the overlay with the
+ * simulated call. An entity the simulation already moved keeps that answer: it stands for the house's confirmation.
+ */
+export function applyOptimistic(house: House, before: Overlay, after: Overlay, call: CallService, env: Environment): { overlay: Overlay; held: OptimisticState[] } {
+  let overlay = after;
+  const held: OptimisticState[] = [];
+  for (const entry of call.optimistic ?? []) {
+    const read = env.read(entry.sourceId, ['entityId']);
+    if (read.status !== 'value' || typeof read.value !== 'string') continue;
+    const entityId = read.value, was = shownEntity(house, before, entityId);
+    if (!was || was.state !== shownEntity(house, after, entityId)?.state || was.state === entry.value) continue;
+    overlay = { ...overlay, entities: { ...overlay.entities, [entityId]: { ...overlay.entities[entityId], state: entry.value } } };
+    held.push({ entityId, value: entry.value, revertAfterMs: entry.revertAfterSeconds * 1000 });
+  }
+  return { overlay, held };
+}
+/** Takes an optimistic state off again, unless something else has changed the entity since. */
+export function revertOptimistic(overlay: Overlay, { entityId, value }: OptimisticState): Overlay {
+  if (overlay.entities[entityId]?.state !== value) return overlay;
+  const { state: _state, ...rest } = overlay.entities[entityId];
+  void _state;
+  const { [entityId]: _entity, ...others } = overlay.entities;
+  void _entity;
+  return { ...overlay, entities: Object.keys(rest).length ? { ...others, [entityId]: rest } : others };
+}
+/**
+ * The key of the person whose Home Assistant user is looking, from the house's own people (`roomResidentID` in the app); undefined
+ * until both are known.
+ */
+export function viewerResident(house: House): string | undefined {
+  const viewer = house.viewer?.userId?.toLowerCase(), people = jsonRecord(house.houseConfig?.chores)?.people;
+  if (!viewer || !Array.isArray(people)) return undefined;
+  const person = people.map(jsonRecord).find(item => typeof item?.haUserId === 'string' && item.haUserId.toLowerCase() === viewer);
+  return typeof person?.key === 'string' ? person.key : undefined;
+}
 /** Writes a `set-local` value into the overlay. */
 export const applyLocal = (overlay: Overlay, stateId: string, next: LocalValue): Overlay =>
   ({ ...overlay, local: { ...overlay.local, [stateId]: next } });

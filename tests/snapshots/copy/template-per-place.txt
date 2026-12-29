@@ -7,6 +7,8 @@ Each place sets (1)
 Entity
 Entity · Entity of Demo First
 Title
+Title by viewer
+None
 Subtitle
 None
 Icon
@@ -74,6 +76,7 @@ Advanced
 More
 Close
 Each place sets
+Add Title by viewer
 Add Subtitle
 Set Per Place: Entity
 Active when: From the style.

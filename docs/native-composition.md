@@ -917,6 +917,21 @@ Studio paints custom ground at 78% over the glass underlay on pages and opaque o
 The rest ink is chosen adaptively for contrast; split foregrounds are disjointly clipped.
 The corpus generator is `scripts/generate-tile-ground-corpus.ts`.
 
+#### Tile bodies (`sh.tile-body@1`)
+
+Three optional fields of an ordinary `state-tile`, each refused (`unknown_field`) on a projected face:
+
+- `props.bodyDiscId`: a tap on the tile runs that button's action. It names one of the tile's own `discs`
+  (`invalid_reference` otherwise) and cannot join a navigation `action` (`invalid_combination`). The tile takes the tap only
+  while the button would: visible, enabled and not in progress.
+- `props.discs[].holdsProgress`: while the state style's class is `in-progress` the button draws the arc over its symbol and
+  takes no tap, whoever started the change. Without it a button only waits for its own call, so a robot's Pause stays usable.
+- `props.personalization` `{ residentId, ownTitle, otherTitle }`: the title for that resident and for everyone else, as on room
+  cards. A viewer who is not known, and a redacted screen, read the node's own title.
+
+The preview applies a call's `optimistic` states too, and takes each off again after `revertAfterSeconds`, unless the simulated call
+already moved the entity. The corpus generator is `scripts/generate-tile-body-corpus.ts`.
+
 #### Fills and hidden words (`sh.state-style-fills@1`)
 
 A style may give each state its own solid fill and the words a redacted screen shows. This is what the retired `door-tile` set on every
@@ -1991,6 +2006,7 @@ first, then `scripts/generate-layout-corpus.ts`.
 | exact binding `{ "sourceId": "<bed-side model source>", "projection": "tile-face@1" }` | `state-tile.binding` alternative | `sh.bedside-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "bed-side"`. Wake, other or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`; entity/style fields mixed with the projection are `unknown_field`, and an unknown projection is `unknown_variant` at `binding/projection`. The provider owns family, fill and availability. The authored title, icon, subtitle, presentation, body navigation and typed Power parts remain independent. Studio marks the face as native-only instead of reconstructing signed level, power, availability or Hot Flash policy from fixture entities. |
 | exact binding `{ "sourceId": "<wake-light model source>", "projection": "wake-tile-face@1" }`, `props.providerFeedback { label, unavailableText }` and a navigation `action` | `state-tile` alternative | `sh.wake-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "wake-light"`; Bed, draft, entity or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`. Feedback uses the legacy nonblank 240-character limits and is required only here. The authored title, sunrise icon, existing modal/page action policy and optional `layout.span` stay generic Studio fields. No subtitle, progress, discs, swipe, badge, enabled/read/look override or tile ink fields are accepted (`unknown_field`). Studio previews only the authored face and navigation marker, never runtime Wake words. The legacy `wake-tile`, raw-state room-card/chip and importer remain unchanged. |
 | exact binding `{ "sourceId": "<entity source>", "projection": "room-state@1" }` with `props.roomFace` | `state-tile` alternative | `sh.room-tile-face@1` (pending) | `roomFace` carries the existing Room Card settings, including state words, subtitle sources, optional navigation and an independently bound typed Power action. Native compiles it to the same room face and action targets. Studio's **Add → Tile → Show a Room Face** starts with a passive face; **Convert to State Tile** retains an existing card's sources and layout. This projection rejects style overrides, generic swipe and extra tile discs; legacy cards, chips and imports remain compatible. |
+| `state-tile` with `props.bodyDiscId`, `props.discs[].holdsProgress` or `props.personalization` | ordinary state tile | `sh.tile-body@1` | See [Tile bodies](#tile-bodies-shtile-body1). Not accepted on projected faces. |
 | `state-tile` with `props.glyphPlacement` | ordinary state tile | `sh.tile-layout-options@2` | `glyphPlacement` is `disc` (the default) or `leading`. This generic field is not accepted on projected faces. Studio's **Light Tile** and **Power Light Tile** templates compose ordinary state tiles with a leading glyph and an action disc. |
 | `state-tile.props.swipe.rest`, `zeroWord`, `zeroAction`, `enabledWhen` | ordinary state tile | `sh.tile-swipe-options@2` | Rest is `none` (the default) or `grabber`; a grabber requires a band. `zeroWord` replaces the bubble and live subtitle at minimum; `zeroAction` sends a call without `control` at minimum and rejects an additional confirmation. `enabledWhen` uses `sh.enabled-when@1`. |
 | `room-overview-tile` state and fallback `appearance.glyph` | room overview or projected status overview | `sh.overview-glyph-tint@1` | Authored glyph colors are used while available; unavailable rooms retain the muted neutral glyph. |
