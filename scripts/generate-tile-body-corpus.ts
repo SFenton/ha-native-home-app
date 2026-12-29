@@ -14,8 +14,8 @@ const personalization: J = { residentId: 'demo-resident', ownTitle: 'Your Machin
 const tile = (props: J, rest: J = {}): J => node('stage-tile', 'state-tile', { icon: symbolOf('gearshape'), binding: { entityId: 'input_text.demo_stage', styleId: 'stage-style' }, props, ...rest });
 const withStyle: TileCase['tweak'] = envelope => { envelope.document.stateStyles = { type: 'state-styles@1', styles: [style] }; };
 const cases: TileCase[] = [];
-const accept = (name: string, note: string, components: J[], tweak = withStyle) =>
-  cases.push({ name: `tile-body-${name}`, note, components, needs: ['tile-body'], reject: false, tweak });
+const accept = (name: string, note: string, components: J[], tweak = withStyle, needs = ['tile-body']) =>
+  cases.push({ name: `tile-body-${name}`, note, components, needs, reject: false, tweak });
 const reject = (name: string, note: string, components: J[], code: string, pointer: string, finish?: TileCase['finish']) =>
   cases.push({ name: `tile-body-${name}`, note, components, needs: ['tile-body'], reject: true, expect: { code, pointer }, tweak: withStyle, finish });
 
@@ -23,6 +23,9 @@ accept('runs-a-button', 'A tap on the tile runs the button it names.', [tile({ d
 accept('holds-progress', 'A button keeps the arc while the state is in progress.', [tile({ discs: [disc({ holdsProgress: true })] })]);
 accept('personalization', 'The title follows the viewer.', [tile({ personalization })]);
 accept('all', 'The three together, with a second button beside.', [tile({ discs: [disc({ holdsProgress: true, namesTile: true }), disc({ id: 'other' })], bodyDiscId: 'start', personalization })]);
+const running: J = { type: 'state', sourceId: 'stage', path: ['state'], in: ['Running'] };
+accept('runs-an-action-by-rule', 'The button the body runs chooses its action by rule (`sh.action-rules@1`).',
+  [tile({ discs: [disc({ action: { type: 'conditional', cases: [{ when: running, then: { ...press, target: { entity_id: lit('input_button.demo_stop') } } }], otherwise: press } })], bodyDiscId: 'start' })], withStyle, ['tile-body', 'action-rules']);
 accept('on-component-template-node', 'A library body declares the capability even when unused.', [], envelope => {
   withStyle!(envelope);
   envelope.document.componentLibrary = [{ id: 'stage-template', name: 'Stage', node: tile({ discs: [disc()], bodyDiscId: 'start' }) }];

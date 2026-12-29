@@ -2203,6 +2203,7 @@
     "accept/tile-body-holds-progress.json": "5e23c82b1310e2e2edc08d96fc3d6b840311b8532b4dc5d8cab49c062f129da3",
     "accept/tile-body-personalization.json": "b5643c35707e3ac6f86b51162396b3315e274ccd2fda1285b6ad397700a032d8",
     "accept/tile-body-all.json": "28c8ed5075254c6b70eeb568a8b1173e33d75ed0515f7273f8ebcf72fc38c827",
+    "accept/tile-body-runs-an-action-by-rule.json": "4678bc40764761b1894dca6ebfa7cb408403a2c6adb098431e5def2afbc6b131",
     "accept/tile-body-on-component-template-node.json": "bcd602f9237effedc2df1c5a3b5982eae81e2aab95695f36075f30ae6f5334ad",
     "accept/tile-body-absent-needs-no-capability.json": "8be40b03c0a1e100a8c4a494b382ff16b120706cf38ed6c32aeff9ebe5388f06",
     "reject/tile-body-capability-missing.json": "8ee21951f42d9cc91f4f58c060db5f2ba4aa66280513a6cf99ee0cd244bc9224",
