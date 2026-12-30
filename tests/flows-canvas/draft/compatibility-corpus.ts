@@ -243,8 +243,9 @@ export const newCompatibilityFiles = [
   'accept/tile-ground-absent-needs-no-capability.json',
   'reject/tile-ground-capability-missing.json',
   'reject/tile-ground-standard.json',
-  'reject/tile-ground-conditional.json',
-  'reject/tile-ground-bound-color.json',
+  'accept/tile-ground-bound-color.json',
+  'accept/tile-ground-conditional.json',
+  'reject/tile-ground-bound-color-standard-fallback.json',
   'reject/tile-ground-rgba.json',
   'reject/tile-ground-hex-string.json',
   'reject/tile-ground-over-255.json',
@@ -622,7 +623,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1685,
-  activeCount: 2224,
+  activeCount: 2225,
   frozenIdentity: 'f0f9f6d45623b8e1659de90251e61f7dc6a61575019dd27985093f81957203ab',
   frozenResult: '163914fcebb3b4758735c70bc12bb3a48f8d43dd1a2e170fbf54edd0ff4b23da',
 };

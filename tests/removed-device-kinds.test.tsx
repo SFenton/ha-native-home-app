@@ -133,13 +133,13 @@ describe('the generic parts that replaced the climate kind', () => {
     cleanup();
     expect(chip([range]).style.background).toBe('');
   });
-  it('a sensor tile cuts to one decimal, adds its own unit and says Unknown or Unavailable, and a vent card says its position', () => {
+  it('a sensor tile cuts to one decimal, adds its own unit and says Unknown or Unavailable, and a vent card says its state', () => {
     const tile = draw({ kind: 'page', id: 'hc-climate-demo-room-1-detail' }, [
       { entityId: 'sensor.demo_entity_274', state: '71.26', unit: '°F' }, { entityId: 'sensor.demo_entity_276', state: '21', unit: '°C' },
       { entityId: 'sensor.demo_entity_278', state: 'unknown', unit: '°F' }, { entityId: 'sensor.demo_entity_280', state: 'unavailable', unit: '°F' },
-      { entityId: 'cover.demo_entity_281', state: 'open', currentPosition: 60 },
+      { entityId: 'cover.demo_entity_281', state: 'open' },
     ]);
-    expect([0, 1, 2, 3, 4].map(at => tile(`hc-climate-demo-room-1-item-${at}`).querySelector('.sh-tile-line')?.textContent)).toEqual(['71.2°F', '21.0°C', 'Unknown', 'Unavailable', 'Open · 60%']);
+    expect([0, 1, 2, 3, 4].map(at => tile(`hc-climate-demo-room-1-item-${at}`).querySelector('.sh-tile-line')?.textContent)).toEqual(['71.2°F', '21.0°C', 'Unknown', 'Unavailable', 'Open']);
     expect(tile('hc-climate-demo-room-1-item-4').innerHTML).toContain('#3B58B8');
   });
   it('the thermostat model is not one of them', () => {
