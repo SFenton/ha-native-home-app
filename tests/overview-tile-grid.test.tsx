@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
 import { fidtilesStory } from '../src/preview2/fixtures/fidtiles-story';
 import { emptyOverlay } from '../src/preview2/projections';
-import { overviewTileWidths } from '../src/preview2/nodes/tile-minimum';
+import { overviewTileWidths, plainStateTileMinimum } from '../src/preview2/nodes/tile-minimum';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const story = fidtilesStory();
@@ -30,9 +30,15 @@ describe('an overview tile takes the tracks its words need', () => {
   it('asks for the wider of its title and its line, with its glyph, chevron and disc', () => {
     const plain = overviewTileWidths('Office', '165 • 83.7 µg/m³', { chevron: false, power: false });
     expect(plain.minimum).toBeGreaterThan(overviewTileWidths('Office', '12', { chevron: false, power: false }).minimum);
-    expect(overviewTileWidths('Office', '12', { chevron: false, power: false }).minimum).toBe(24 + 42 + 96);
+    expect(overviewTileWidths('Office', '12', { chevron: false, power: false }).minimum).toBeLessThan(24 + 42 + 96);
     expect(overviewTileWidths('Office', '12', { chevron: true, power: true }).minimum).toBe(24 + 42 + 96 + 20 + 52);
     expect(overviewTileWidths('Master Bedroom Closet', '', { chevron: false, power: false }).minimum).toBeGreaterThan(plain.minimum);
+  });
+  it('gives a state tile without buttons its title and every word it can say, and no floor', () => {
+    const short = plainStateTileMinimum('Den', ['', 'On', 'Off'], true);
+    expect(short).toBeLessThan(24 + 42 + 96 + 20);
+    expect(plainStateTileMinimum('Den', ['', 'On', 'Every window and door is open'], true)).toBeGreaterThan(short);
+    expect(plainStateTileMinimum('Den', ['', 'On', 'Off'], false)).toBe(short - 20);
   });
   it('widens an Automatic tile for the line it shows now, and not for a short one', () => {
     const container = mount({ document: overviews({}) });

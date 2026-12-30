@@ -4,7 +4,8 @@ import { isEnabled, ruleHolds, tileFaces, tileProgress } from '../../shared/comp
 import { onGroundInk, solidColor } from '../../shared/composition/fill-css';
 import { useElementWidth } from '../useElementWidth';
 import { useMinimumReport } from '../grid-groups';
-import { discTileWidths, overviewTileWidths, stateTileWidths } from './tile-minimum';
+import { TILE_CHEVRON, TILE_PADDING } from '../grid';
+import { discTileWidths, overviewTileWidths, plainStateTileMinimum, stateTileWidths } from './tile-minimum';
 import { tileFit } from './vacuum';
 import { shownEntity, viewerResident } from '../projections';
 import { useRender } from '../render-context';
@@ -134,7 +135,7 @@ function NativeStateTileNode({ node }: { node: IconStateTile }) {
 }
 
 function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding: StateTileStyleBinding } }) {
-  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, dispatch, surface = 'page' } = useRender();
+  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, dispatch, surface = 'page', textScale } = useRender();
   const binding = node.binding;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   const badge = useBadge(node.badge, `${node.id}/badge`);
@@ -267,8 +268,11 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const count = discs.length + (leading ? 1 : 0);
   // A tile that runs its button carries no glyph of its own while the button trails the text (`TileActionPlacement.carriesGlyph`).
   const carried = Boolean(bodyDisc && node.props.glyphPlacement !== 'leading');
+  // A tile without buttons asks for its title and every word its style can say (`UKServerUIStateTileViews`, `stateCandidates`); one with buttons is measured by `nodeMinimumWidth`.
+  useMinimumReport(count ? 0 : plainStateTileMinimum(node.title, [...(style?.rules ?? []).flatMap(rule => rule.text ?? []), authoredLine ?? '', 'Unavailable'], Boolean(node.action), textScale));
   const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon || carried, Boolean(node.action))) : 'natural';
-  const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
+  // Without buttons only the chevron and the tile's padding are kept clear (`GlassTileFace.chevronReserve`).
+  const reserve = !count && node.action ? TILE_CHEVRON + TILE_PADDING : count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
   const progress = tileProgress(node.props.progress, env);
   const track = swipeTrackMetrics({ fit, inlineDiscCount: count, showsChevron: Boolean(node.action) });
   const showsGrabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false && !error);
