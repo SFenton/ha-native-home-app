@@ -51,7 +51,7 @@ describe('word problems', () => {
   });
   it('gives each overview projection its keys', () => {
     expect(overviewWordKeys('lights')).toEqual(['on', 'off', 'unavailable', 'count']);
-    expect(overviewWordKeys('contacts')).toEqual(['unavailable']);
+    expect(overviewWordKeys('entity')).toEqual(['unavailable']);
   });
 });
 
@@ -85,7 +85,7 @@ describe('the State Words fold', () => {
   it('lists the keys a tile can draw, in the table order', () => {
     expect(wordRowsFor('state-tile')).toEqual(['unavailable']);
     expect(wordRowsFor('room-overview-tile', 'lights')).toEqual(['on', 'off', 'unavailable', 'count']);
-    expect(wordRowsFor('room-overview-tile', 'contacts')).toEqual(['unavailable']);
+    expect(wordRowsFor('room-overview-tile', 'entity')).toEqual(['unavailable']);
   });
   it('summarises as Default or N Changed', () => {
     expect(wordsSummary(undefined)).toBe('Default');

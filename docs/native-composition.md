@@ -848,7 +848,7 @@ standalone-sheet recipes. `tests/fixtures/security-nodes.json` is the same
 synthetic wire fixture used by native Core and hosted tests.
 
 These are atomic security controls, **not** a complete Security-page recipe.
-Camera, contacts/status rail, split sections and conditional guest-presence
+Camera, status rail, split sections and conditional guest-presence
 composition still require the owning camera/shell interfaces. No unsupported
 surface is replaced with a successful placeholder.
 
@@ -978,12 +978,13 @@ classes are the door's own, and the door's authored fields are written over it:
 | `errorText` | `request.errorWords` |
 | `sendingOpenText`, `sendingCloseText` (garage) | `request.pendingWords` for `open_cover`, `close_cover` |
 | `openLabel`, `closeLabel`, `reverseLabel` | the action verbs; `reverseLabel` is the verb of `opening` and `closing` |
-| `loadingText` | `props.subtitle`: an `expr` that is the words while the `security-door@1` source's `phase` read equals `loading`, else blank |
+| `loadingText` | `props.subtitle`: an `expr` that is the words while the `security-door@1` source's `phase` read equals `loading`, else no answer |
 
 Not mapped, and reported in `unmapped`: `sendingOpenText` and `sendingCloseText` on a lock (it never showed them); the stop command's words,
 which keep the built-in "Stopping..." (the door had no field); a state no built-in rule names (it becomes a rule with no action). The door's
-`security-door@1` source stays in `dataSources`, because the subtitle reads its `phase`. A non-blank subtitle takes the place of the state's
-words, as the simulator draws it; the app must do the same for the first load to read as the door did.
+`security-door@1` source stays in `dataSources`, because the subtitle reads its `phase`. A subtitle that has an answer takes the place
+of the state's words, and a blank answer draws no line: the state's word is then only spoken. A subtitle with no answer leaves the words. Preview and the
+app do the same.
 
 **Authoring.** The 1.0 Styles section is gone with the 1.0 workspace, and the 2.0 editor for state styles has not landed. What
 exists now: the contract and the corpus above (a style library, per-state rules, per-tile overrides), validation, and the 2.0
@@ -2012,7 +2013,7 @@ first, then `scripts/generate-layout-corpus.ts`.
 | `state-tile` with `props.glyphPlacement` | ordinary state tile | `sh.tile-layout-options@2` | `glyphPlacement` is `disc` (the default) or `leading`. This generic field is not accepted on projected faces. Studio's **Light Tile** and **Power Light Tile** templates compose ordinary state tiles with a leading glyph and an action disc. |
 | `state-tile.props.swipe.rest`, `zeroWord`, `zeroAction`, `enabledWhen` | ordinary state tile | `sh.tile-swipe-options@2` | Rest is `none` (the default) or `grabber`; a grabber requires a band. `zeroWord` replaces the bubble and live subtitle at minimum; `zeroAction` sends a call without `control` at minimum and rejects an additional confirmation. `enabledWhen` uses `sh.enabled-when@1`. |
 | `room-overview-tile` state and fallback `appearance.glyph` | room overview or projected status overview | `sh.overview-glyph-tint@1` | Authored glyph colors are used while available; unavailable rooms retain the muted neutral glyph. |
-| exact binding `{ "sourceId": "<Home Status model source>", "projection": "status-overview@1" }`, `props.overviewFace`, and optional `props.words` | `state-tile` alternative | `sh.overview-tile-face@1` (pending) | **Add → Tile → Show a Status Overview** starts from a `home-status@1` source without a tap action, or **Convert to State Tile** keeps an existing Overview's copy and destinations. `overviewFace` owns the state appearances, fallback appearance, announcements, optional suppression of quiet contact text, and optional ruled navigation `action`. It can add a separate `powerSourceId` only if navigation is present and the `home-light@1` aggregate and members exactly match the room lights status source. Unavailable Power does not disable navigation. Native uses the same renderer and typed command as the legacy `room-overview-tile`; Studio Preview simulates the changes only in its overlay. |
+| exact binding `{ "sourceId": "<Home Status model source>", "projection": "status-overview@1" }`, `props.overviewFace`, and optional `props.words` | `state-tile` alternative | `sh.overview-tile-face@1` (pending) | **Add → Tile → Show a Status Overview** starts from a `home-status@1` source without a tap action, or **Convert to State Tile** keeps an existing Overview's copy and destinations. `overviewFace` owns the state appearances, fallback appearance, announcements, and optional ruled navigation `action`. It can add a separate `powerSourceId` only if navigation is present and the `home-light@1` aggregate and members exactly match the room lights status source. Unavailable Power does not disable navigation. Native uses the same renderer and typed command as the legacy `room-overview-tile`; Studio Preview simulates the changes only in its overlay. |
 | exact binding `{ "sourceId": "<Media Remote model source>", "projection": "app-launch@1" }`, `props.appFace` and `feedback` | `action-tile` alternative | `sh.app-launch-tile@1` (pending), `sh.tiles@1` | **Add → Tile → Launch an App** chooses a `media-remote@1` source and either picks from its document catalog or enters an exact reader-installed title. **Convert to Action Tile** retains a legacy app tile's layout, visibility, icon, artwork and feedback. `appFace` carries `key`, `artwork` (`none` or `provider`), `whiteBackground` and spoken `activeText`; `feedback` carries `loadingText` and `errorText`. Raw actions, badges and Power fields are not allowed. Native preflights the exact key, then uses the same app tile and provider command as the legacy wire. Preview shows the fallback icon and known catalog state only; it neither fetches provider artwork nor launches apps. |
 | status pill `tone` as a rule | `status-pill` | `sh.rules@1` | the cases hold tones (`neutral`, `success`, `warning`, `error`); an unknown tone is `unknown_variant` at `/props/tone` |
 
@@ -2028,8 +2029,8 @@ existing navigation face.
 
 A temperature range is an `entity` source over the Home Assistant helper that
 holds its text. A sensor reading is a `state-tile` whose subtitle gives the state
-one decimal place and the sensor's own unit, and whose `offFill` can follow a color helper. When some of a lights or
-contacts source's members have no reading, Preview says how many for assistive
+one decimal place and the sensor's own unit, and whose `offFill` can follow a color helper. When some of a lights
+source's members have no reading, Preview says how many for assistive
 technology, as the app does.
 
 **Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.

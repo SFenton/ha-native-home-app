@@ -15,7 +15,7 @@ import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
 import { CAMERA_PREVIEW_PROJECTION } from '../../shared/composition/camera';
 import { previewTile } from '../../shared/composition/state-style-preview';
 import { families, familyLook, roomBackground, roomFace, type FamilyName } from '../room-face';
-import { cardState, contactTileSubtitle, pluralCount, withUnit } from '../room-overview';
+import { cardState, withUnit } from '../room-overview';
 import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
@@ -139,6 +139,8 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   const badge = useBadge(node.badge, `${node.id}/badge`);
   const subtitle = useOperand(node.props.subtitle, '', `${node.id}/subtitle`);
+  // An authored line that has an answer is the tile's line, and a blank answer draws none; the style's words stand in only for no answer (`UKServerUIStateTileParts.apply`).
+  const authoredLine = node.props.subtitle && subtitle.state === 'ready' ? subtitle.text : subtitle.text || undefined;
   const entity = shownEntity(house, overlay, binding.entityId);
   const style = resolveTileStyle(binding, stateStyles);
   // In Use a tap or a swipe commit that declares a power-state intent — the style's `request.pendingStates` (a tap) or the
@@ -300,7 +302,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
       ...(bandInk ? { '--band-ink': bandInk } : {}), ...(bandLine ? { '--band-line': bandLine } : {}), ...(warmLit ? { '--band-glyph': '#D97A00' } : {}),
       ...(showsArc ? { '--arc-ink': arcInBand ? 'var(--band-ink, var(--neutral-ink, var(--ink)))' : 'var(--rest-ink, var(--neutral-ink, var(--ink)))' } : {}),
     } as CSSProperties;
-    const line = shown !== undefined && swipe && swipe.band !== false && (dragging || overriding) && enabled && !unavailable && !error ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || 'Unavailable';
+    const line = shown !== undefined && swipe && swipe.band !== false && (dragging || overriding) && enabled && !unavailable && !error ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : authoredLine ?? look?.text ?? 'Unavailable';
     const tappable = node.props.bodyDiscId !== undefined ? bodyRuns : Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
     const flat = !node.action && !tappable && !discs.length && !leading && !showsGrabber;
     return <Face icon={!node.icon || (carried && fit !== 'below') ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
@@ -311,6 +313,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
       {...(!spec && share !== null ? { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': share, 'aria-label': 'Progress' } : {})}/> : undefined}
     className={`sh-state-tile${look ? ` sh-class-${look.colour.class}${look.indicator === 'arc-spinner' && !showsArc ? '' : ` sh-effect-${look.indicator}`}${warmLit ? ' sh-filled' : ''}${authoredFill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}${ground ? ' sh-custom-ground' : ''}${band ? ' sh-has-band' : ''}${flat ? ' sh-flat' : ''}${error ? ' sh-ground-error' : ''}${warning ? ' sh-ground-warning' : ''}`.trim()}>
     {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
+    {line === '' && look?.text ? <span className="sh-visually-hidden" data-testid="state-spoken">{`, ${look.text}`}</span> : null}
     {showsArc ? <span className="sh-state-arc" data-testid="state-arc" data-region={arcInBand ? 'band' : 'rest'} aria-hidden="true"/> : null}
   </Face>;
   };
@@ -378,15 +381,11 @@ function useSourceEntities(sourceIds: readonly string[]): (NativeState | undefin
 }
 /**
  * The state line of a room card (`UKServerUIRooms.bind`): the sources' states with their units joined by " • ", else the card's state when it
- * asks for it (`RoomFormat.cardState`). A contact card with no action,
- * no power, no sources and no state asks for none, but still says Unavailable or Unknown (`RoomFormat.contactTileSubtitle`).
+ * asks for it (`RoomFormat.cardState`).
  */
 export function roomCardLine(props: NodeOf<'room-card'>['props'], entity: NativeState | undefined, sources: readonly (NativeState | undefined)[]): string {
   if (sources.length) return sources.map(withUnit).join(' • ');
-  if (props.showState) {
-    return cardState(props.stateLabels, entity);
-  }
-  return props.kind === 'contact' && !props.action && !props.power ? contactTileSubtitle(entity) : '';
+  return props.showState ? cardState(props.stateLabels, entity) : '';
 }
 /** `room-card`: a room with its glyph and its state line, in its kind's colour family. */
 export function RoomCardNode({ node }: { node: NodeOf<'room-card'> }) {
@@ -451,12 +450,9 @@ export function StatusChipNode({ node }: { node: NodeOf<'status-chip'> }) {
     <Badge badge={badge}/>
   </Pressable>;
 }
-/** The states a contact overview reads as "the contact sensors are fine to show quietly" (`UKServerUIPage` `hiddenSubtitle`). */
-const quietContactStates = ['idle', 'open-home', 'open-away', 'open-armed'];
 /**
- * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names (lights,
- * contacts), lit while the source is active or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
- * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face. A contact overview may hide its line (`hidesContactSubtitle`).
+ * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names, lit while the source is active or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
+ * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face.
  */
 export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-tile'> }) {
   const { run, sources, textScale } = useRender();
@@ -470,7 +466,7 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const { appearance, text, override } = useAppearance(node.id, node.props);
   const badge = useBadge(node.badge, `${node.id}/badge`);
   const familyName = useSourceRead(node.props.sourceId, ['family']);
-  const active = useSourceRead(node.props.sourceId, ['isActive']), state = useSourceRead(node.props.sourceId, ['state']), phase = useSourceRead(node.props.sourceId, ['phase']);
+  const active = useSourceRead(node.props.sourceId, ['isActive']), phase = useSourceRead(node.props.sourceId, ['phase']);
   const facts = { projection: useSourceRead(node.props.sourceId, ['projection']), format: useSourceRead(node.props.sourceId, ['format']), count: useSourceRead(node.props.sourceId, ['count']), total: useSourceRead(node.props.sourceId, ['total']),
     unavailableCount: useSourceRead(node.props.sourceId, ['unavailableCount']) };
   const hasAggregate = isTrue(useSourceRead(node.props.sourceId, ['hasAggregate']));
@@ -480,21 +476,20 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const unavailableWord = node.props.words?.unavailable ?? (status?.kind === 'model' && status.model === 'home-status@1' ? status.labels.unavailable : 'Unavailable');
   // Members that cannot be read are said, not shown (`ServerUIHomeStatus.projectState`, `spoken`).
   const missingNote = said(phase) === 'ready' && typeof missing === 'number' && missing > 0
-    ? said(facts.projection) === 'contacts' && said(facts.format) === 'room' && unavailableWord === 'Unavailable' ? `${pluralCount(missing, 'sensor')} unavailable` : `${missing} ${unavailableWord}` : undefined;
+    ? `${missing} ${unavailableWord}` : undefined;
   const name = (familyName.status === 'value' && typeof familyName.value === 'string' && familyName.value in families ? familyName.value : 'neutral') as FamilyName;
   const unavailable = phase.status === 'value' && phase.value === 'unavailable';
   const fill = unavailable ? undefined : rgb(appearance.fill), glyph = unavailable ? undefined : rgb(appearance.glyph);
   const lit = !unavailable && (isTrue(active) || Boolean(fill));
   const look = familyLook(name, lit && !fill);
-  const hidden = node.props.hidesContactSubtitle && name === 'contact' && state.status === 'value' && quietContactStates.includes(String(state.value));
   const paint = fill ?? look.fill;
   const withPower = Boolean(node.action && node.props.powerSourceId);
   // An Automatic width (`layout.span` unset) is sized by the words the tile shows, and they stay on one line (`UKGlassTileView.isContentAware`).
   const automatic = node.layout.span === undefined;
-  const widths = overviewTileWidths(node.title, hidden ? '' : words, { chevron: Boolean(node.action), power: withPower, textScale });
+  const widths = overviewTileWidths(node.title, words, { chevron: Boolean(node.action), power: withPower, textScale });
   useMinimumReport(widths.minimum);
   const chevron = node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>;
-  const face = <Face icon={appearance.icon} title={node.title} line={hidden ? '' : words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
+  const face = <Face icon={appearance.icon} title={node.title} line={words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
     className={`${fill ? 'sh-colored' : look.className} ${automatic ? 'sh-one-line' : ''}`.trim()}
     style={{ ...(!unavailable ? { '--glyph': glyph ?? look.glyph } : {}), ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
     {missingNote && <span className="sh-visually-hidden" data-testid="overview-missing-spoken">{`, ${missingNote}`}</span>}

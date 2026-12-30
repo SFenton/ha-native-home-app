@@ -15,7 +15,6 @@ None
 Kind
 Air
 Appliance
-Contact
 Fan
 Grill
 Humidifier
@@ -70,7 +69,6 @@ None
 Kind
 Air
 Appliance
-Contact
 Fan
 Grill
 Humidifier
@@ -109,8 +107,6 @@ Power
 None
 Alternate
 None
-Chip sources
-None
 Personalization
 None
 Set by the app: how it is drawn, the unavailable look, what data it reads.
@@ -126,5 +122,4 @@ hc-open-contact-0
 Copy ID
 Add Power
 Add Alternate
-Add Chip sources
 Add Personalization

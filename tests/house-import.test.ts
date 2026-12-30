@@ -51,8 +51,8 @@ const lightHouse = () => ({
     lightGroups: [{
       room: 'Den', entityId: 'light.demo_den',
       items: [
-        { title: 'Back Right', entityId: 'light.demo_den_back_right', contactCount: 1 },
-        { title: 'Front Left', entityId: 'light.demo_den_front_left', contactCount: 1 },
+        { title: 'Back Right', entityId: 'light.demo_den_back_right' },
+        { title: 'Front Left', entityId: 'light.demo_den_front_left' },
       ],
     }],
     pages: [{

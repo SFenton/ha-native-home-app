@@ -45,7 +45,7 @@ const sources: J[] = [
   { id: 'speed', kind: 'ha-entity', entityId: lit('select.demo_fan_speed') },
   { id: 'auto-clean', kind: 'ha-entity', entityId: lit('input_boolean.demo_auto_clean') },
   { id: 'room', kind: 'ha-entity', entityId: lit('input_boolean.demo_room') },
-  { id: 'dock', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')], awayEntityIds: [] },
+  { id: 'dock', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
     labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
 ];
 

@@ -75,14 +75,7 @@ describe('home-status', () => {
     expect(project('hc-status-lights', house())).toMatchObject({ phase: 'unavailable' });
     expect(project('hc-status-lights', {})).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading', state: 'loading' } });
   });
-  it('words a contact item, a contact summary and an entity projection', () => {
-    const contact = 'binary_sensor.demo_entity_77';
-    expect(project('hc-reading-binary-sensor-demo-entity-77', house(entity(contact, 'on'))).fields.stateText).toBe('Open');
-    expect(project('hc-reading-binary-sensor-demo-entity-77', house(entity(contact, 'off'))).fields.stateText).toBe('Closed');
-    expect(project('hc-status-contacts', house(entity(contact, 'on'), entity('binary_sensor.demo_entity_78', 'off'), entity('binary_sensor.demo_entity_289', 'off'))).fields)
-      .toMatchObject({ stateText: '1 Open', state: 'open-home', isActive: true });
-    expect(project('hc-status-contacts', house(entity(contact, 'off'), entity('binary_sensor.demo_entity_78', 'off'), entity('binary_sensor.demo_entity_289', 'off'))).fields)
-      .toMatchObject({ stateText: 'All Closed', state: 'idle' });
+  it('gives an entity projection its state as it is', () => {
     expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'on'))).fields).toMatchObject({ stateText: 'on', state: 'on', family: 'neutral' });
     expect(project('hc-status-security', house(entity('alarm_control_panel.demo_entity_125', 'armed_home'))).fields).toMatchObject({ stateText: 'armed_home', state: 'armed_home' });
   });
@@ -111,8 +104,8 @@ describe('home-status', () => {
     }
   });
   it('counts the members that have no reading', () => {
-    const some = house(entity('binary_sensor.demo_entity_77', 'on'), entity('binary_sensor.demo_entity_78', 'unavailable'));
-    expect(project('hc-status-contacts', some).fields).toMatchObject({ stateText: '1 Open', count: 1, total: 3, unavailableCount: 2 });
+    const some = house(entity(lights[0], 'on'), entity(lights[1], 'unavailable'));
+    expect(project('hc-status-lights', some).fields).toMatchObject({ stateText: '1 On', count: 1, total: 6, unavailableCount: 5 });
   });
 });
 
