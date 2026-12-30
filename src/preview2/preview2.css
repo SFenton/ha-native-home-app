@@ -136,15 +136,18 @@
   .sh-hbar-thumb:hover, .sh-hbar-thumb:active { background: rgba(255, 255, 255, .85); }
   .sh-dots { display: flex; justify-content: center; gap: 6px; padding: 8px 0 0; } .sh-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .3); } .sh-dots i[data-on] { background: #fff; }
   .sh-local-tabs { display: flex; flex-direction: column; gap: 12px; } .sh-local-tab-body { display: flex; flex-direction: column; gap: var(--gap, 12px); }
-  .sh-segments { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(118, 118, 128, .24); gap: 2px; }
+  /* The app's segmented control (`UKSegmentedChoice`, a `UISegmentedControl` at least 44 high): a capsule, the chosen segment grey on dark and white on light. */
+  .sh-segments { display: inline-flex; padding: 2px; border-radius: 22px; background: light-dark(rgba(118, 118, 128, .12), rgba(118, 118, 128, .24)); gap: 2px; }
   .sh-local-tabs > .sh-segments { display: flex; }
-  .sh-segments button { flex: 1; min-height: 32px; padding: 0 12px; border-radius: 7px; text-align: center; font-size: 13px; font-weight: 500; white-space: nowrap; }
-  .sh-segments button[aria-selected=true], .sh-segments button[aria-checked=true] { background: #fff; color: #000; font-weight: 600; }
-  .sh-segments button[data-selected]::after { inset: -3px; border-radius: 10px; }
+  .sh-segments button { flex: 1; min-height: 40px; padding: 0 12px; border-radius: 20px; text-align: center; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .sh-segments button[aria-selected=true], .sh-segments button[aria-checked=true] { background: light-dark(#fff, #6c6c71); color: light-dark(#000, #fff); }
+  .sh-segments button[data-selected]::after { inset: -3px; border-radius: 22px; }
 
   /* Tiles, chips, rows: default matches Native `TileLayout.standard = .row` (leading 30 pt glyph column beside vertically centred title + subtitle, 72 pt min height, 12 pt padding). `.sh-anchored` keeps the stacked anchored-bottom layout. */
   .sh-tile { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-content: center; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; min-height: 72px; padding: 12px; border-radius: 22px; text-align: start; color: var(--ink);
     background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(0, 0, 0, .18)), var(--tile-bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); overflow: hidden; }
+  .sh-tile.sh-flat:not(.sh-state-tile) { background: var(--tile-bg); box-shadow: none; }
+  .sh-tile.sh-flat.sh-lit:not(.sh-state-tile) { background: var(--fill, var(--tile-bg)); }
   .sh-tile:not(:has(> .sh-tile-glyph)):not(:has(> .sh-tile-body)) { grid-template-columns: minmax(0, 1fr); }
   .sh-tile > .sh-tile-glyph { grid-column: 1; grid-row: 1 / span 2; justify-self: center; align-self: center; }
   .sh-tile:has(> .sh-tile-line + .sh-tile-line) > .sh-tile-glyph { grid-row: 1 / span 3; }
@@ -192,7 +195,7 @@
   &[data-ink=muted] .sh-tile:not(.sh-state-tile):not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink-2); }
   .sh-tile-title { font-size: 15px; font-weight: 700; line-height: 1.25; } .sh-tile-line { font-size: 13px; line-height: 1.25; color: var(--ink-2); }
   .sh-tile-text-ink { display: inline-block; max-width: 100%; vertical-align: top; }
-  .sh-tile-parts[data-fit=ticker] .sh-tile-text-ink { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-tile.sh-one-line .sh-tile-text-ink, .sh-tile-parts[data-fit=ticker] .sh-tile-text-ink { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The app's chevron: trailing edge, vertically centred, 12 pt in, with 20 pt kept clear for the words (`GlassTileFace.chevronReserve`). */
   .sh-tile-chevron { position: absolute; top: 50%; transform: translateY(-50%); inset-inline-end: 12px; opacity: .8; color: var(--ink-2); }
   .sh-tile:has(> .sh-tile-chevron) { padding-inline-end: max(var(--reserve, 12px), 34px); }
@@ -221,6 +224,9 @@
   .sh-control .sh-row-glyph { color: var(--glyph, var(--action)); }
   .sh-control[data-metrics=module] { min-height: 52px; gap: 14px; } .sh-control[data-metrics=module]:has(.sh-row-secondary) { min-height: 60px; } .sh-control[data-metrics=module] .sh-row-glyph { width: 24px; justify-content: center; }
   .sh-control[data-metrics=form] { min-height: 44px; padding-block: 4px; gap: 12px; } .sh-control[data-metrics=form] .sh-row-glyph { width: 28px; justify-content: center; }
+  /* A segmented choice is a bare row: its title line, then the control across the row (`UKRowView.setBody`). */
+  .sh-control:has(> .sh-segments) { flex-wrap: wrap; row-gap: 0; padding-block: 0 8px; background: transparent; }
+  .sh-control:has(> .sh-segments) > .sh-row-primary { display: flex; align-items: center; min-height: 36px; } .sh-control > .sh-segments { flex: 1 0 100%; }
   .sh-control:has(.sh-control-failure) { flex-wrap: wrap; } .sh-control-failure { flex: 1 0 100%; font-size: 13px; color: var(--danger, #ff453a); }
   /* The check face (`sh.check-face@1`): one checkbox row, a circle the size of the title in the leading slot. */
   .sh-control-check { min-height: 44px; padding: 11px 16px; } .sh-control-check > button { display: flex; align-items: center; gap: 14px; flex: 1; text-align: left; min-height: 24px; }

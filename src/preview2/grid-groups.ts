@@ -8,6 +8,8 @@ import type { GroupState } from '../shared/composition/grid-groups';
 
 /** The grid that asks its tiles for the face they draw; absent outside a grouped grid. */
 export const GridFaces = createContext<((nodeId: string, state: GroupState) => void) | undefined>(undefined);
+/** The grid that asks its tiles for the width their words need now; absent outside a grid. */
+export const GridMinimums = createContext<((nodeId: string, minimum: number) => void) | undefined>(undefined);
 /** The id of the node a frame draws, for the tile inside it to report under. */
 export const NodeIdContext = createContext<string | undefined>(undefined);
 
@@ -18,6 +20,12 @@ export const faceState = (unavailable: boolean, lit: boolean): GroupState => una
 export function useFaceReport(state: GroupState): void {
   const report = useContext(GridFaces), id = useContext(NodeIdContext);
   useLayoutEffect(() => { if (report && id) report(id, state); }, [report, id, state]);
+}
+
+/** A tile whose words are live tells its grid the least width that shows them on one line. A layout effect, so the first paint is already placed. */
+export function useMinimumReport(minimum: number): void {
+  const report = useContext(GridMinimums), id = useContext(NodeIdContext);
+  useLayoutEffect(() => { if (report && id) report(id, minimum); }, [report, id, minimum]);
 }
 
 // MARK: The cause of a move

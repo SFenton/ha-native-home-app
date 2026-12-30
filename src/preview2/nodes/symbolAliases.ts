@@ -1,11 +1,12 @@
 import {
-  AirVent, AlarmClock, ArrowDownToLine, ArrowUpToLine, Blinds, AppWindow, Apple, Armchair, ArrowUp, ArrowUpDown, Bath, Bot, Briefcase, Cable, ChevronDown, ChevronLeft, Circle, CircleAlert, CircleGauge, CirclePause, CircleX,
+  AlarmClock, ArrowDownToLine, ArrowUpToLine, Blinds, AppWindow, Apple, Armchair, ArrowUp, ArrowUpDown, Bath, Bot, Briefcase, Cable, ChevronDown, ChevronLeft, Circle, CircleAlert, CircleGauge, CirclePause, CircleX,
   ClipboardList, Cloud, CloudFog, CloudHail, CloudLightning, CloudMoon, CloudMoonRain, CloudRain, CloudRainWind, CloudSnow, Computer, CookingPot, Crop,
   DoorClosed, Droplets, Dumbbell, Fan, Footprints, Gamepad2, Guitar, Hammer, Heater, History, Image, Inbox, Key, Layers, LightbulbOff,
   ListChecks, ListFilter, LogOut, MapPin, Microwave, Monitor, Music, Pause, PawPrint, Plug, PlugZap, Projector, Refrigerator, RotateCw, ScanBarcode, Server, ShieldCheck, ShoppingBasket,
   ShoppingCart, ShowerHead, SkipBack, SkipForward, Snowflake, Speaker, SprayCan, Square, SquarePlay, Star, Sun, Thermometer, ThermometerSnowflake, ThermometerSun, ToggleLeft, TriangleAlert, Tv, Undo2, Utensils, Wind,
   Volume1, Volume2, WashingMachine, Grid2X2, Lightbulb, Palette, Paperclip, RotateCcw, type LucideIcon,
 } from 'lucide-react';
+import { AirPurifier } from './drawn-symbols';
 
 /**
  * SF Symbol names (and plain icon names from older drafts) the Studio's other icon tables lack, each mapped to the nearest lucide
@@ -19,7 +20,7 @@ export const symbolAliases: Record<string, LucideIcon> = {
   pawprint: PawPrint, photo: Image, 'poweroutlet.type.b': Plug, refrigerator: Refrigerator, shower: ShowerHead, 'speaker.wave.2': Volume2,
   'sprinkler.and.droplets': SprayCan, sprinkler: SprayCan, star: Star, 'switch.2': ToggleLeft, 'thermometer.snowflake': ThermometerSnowflake, 'thermometer.sun': ThermometerSun,
   // Symbols the documents and the existing drafts use.
-  'air.purifier': AirVent, alarm: AlarmClock, 'app.fill': AppWindow, 'apple.logo': Apple, 'appletvremote.gen4': Tv, 'arrow.up.arrow.down': ArrowUpDown,
+  'air.purifier': AirPurifier, 'air.purifier.fill': AirPurifier, alarm: AlarmClock, 'app.fill': AppWindow, 'apple.logo': Apple, 'appletvremote.gen4': Tv, 'arrow.up.arrow.down': ArrowUpDown,
   'arrowtriangle.down.fill': ChevronDown, 'backward.end': SkipBack, 'barcode.viewfinder': ScanBarcode, basket: ShoppingBasket, bathtub: Bath, cabinet: DoorClosed,
   'cable.connector': Cable, 'carseat.left': Armchair, 'cart.circle.fill': ShoppingCart, checklist: ListChecks, 'chevron.down': ChevronDown, 'chevron.left': ChevronLeft,
   'circle.fill': Circle, crop: Crop, desktopcomputer: Computer, dishwasher: WashingMachine, dumbbell: Dumbbell, 'ev.charger': PlugZap, 'exclamationmark.circle': CircleAlert,

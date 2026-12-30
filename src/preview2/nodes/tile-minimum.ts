@@ -18,6 +18,25 @@ export function discTileWidths(title: string, discs: number): TileWidths {
   };
 }
 
+const ruler: { context?: CanvasRenderingContext2D | null } = {};
+/** The width of `text` on one line at the tile's own text: the 15 point bold title, or the 13 point state line. Estimated from its length where there is no canvas to measure on. */
+function lineWidth(text: string, state: boolean): number {
+  if (!text) return 0;
+  const size = state ? 13 : 15;
+  if (ruler.context === undefined) ruler.context = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d') ?? null;
+  if (!ruler.context) return Math.ceil(text.length * size * .54);
+  ruler.context.font = `${state ? 400 : 700} ${size}px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif`;
+  return Math.ceil(ruler.context.measureText(text).width);
+}
+/** The two widths of an overview tile: its title and the line it shows now, beside its glyph and what else it draws. */
+export function overviewTileWidths(title: string, line: string, { chevron, power, textScale = 1 }: { chevron: boolean; power: boolean; textScale?: number }): TileWidths {
+  const strip = tileStrip(power ? 1 : 0), end = chevron ? TILE_CHEVRON : 0;
+  return {
+    minimum: tileMinimumWidth(Math.max(lineWidth(title, false), lineWidth(line, true)) * textScale, TILE_GLYPH_COLUMN, end, strip),
+    floor: tileMinimumWidth(TILE_TEXT_FLOOR, TILE_GLYPH_COLUMN, end, strip),
+  };
+}
+
 /** The widest state line a light tile shows, by points at the tile's 13 point state text ("Didn't Respond", `UKBrightnessTileView.stateCandidates`). */
 const WIDEST_LIGHT_STATE = 96;
 function lightWidths(title: string, glyph: number, chevron: boolean): TileWidths {
@@ -46,18 +65,17 @@ export function stateTileWidths(title: string, discs: number, noGlyph: boolean, 
 /**
  * The minimum width a grid child declares, or 0 for none (`UKGridMeasuring.gridMinimumWidth`). Only a tile with controls of its own
  * declares one: the vacuum tile (`UKServerUIVacuumView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
- * disc, and the chevron of a Custom Lights tile that opens details); every other node keeps its span.
+ * disc, and the chevron of a Custom Lights tile that opens details); every other node keeps its span. An overview tile's width follows the line
+ * it shows, so it tells its grid itself (`useMinimumReport`).
  */
 export function nodeMinimumWidth(node: CompositionNode): number {
   // A state tile with buttons reports the width its buttons need (`sh.tile-parts@1`); the grid then widens it when its automatic width is unset.
   if (node.type === 'state-tile') {
-    if (node.props.overviewFace?.powerSourceId) return discTileWidths(node.title, 1).minimum;
     const discs = (node.props.discs?.length ?? 0) + (node.props.glyphPlacement === 'leading' ? 1 : 0);
     if (!discs) return 0;
     const carried = node.props.bodyDiscId !== undefined && node.props.glyphPlacement !== 'leading';
     return stateTileWidths(node.title, discs, !node.icon || carried, Boolean(node.action)).minimum;
   }
-  if (node.type === 'room-overview-tile' && node.props.powerSourceId) return discTileWidths(node.title, 1).minimum;
   if (node.type === 'custom-light-control') return node.props.kind === 'brightness' ? lightTileWidths(node.title, Boolean(node.props.action)).minimum : 0;
   if (node.type !== 'vacuum-control' || node.props.primitive.kind !== 'card') return 0;
   return discTileWidths(node.title, node.props.primitive.commands.length).minimum;
