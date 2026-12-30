@@ -218,7 +218,7 @@ const authored: Record<string, FieldLabel> = {
   'sheet.presentation.height': entry('Height', { group: 'look', order: 1, options: { full: 'Full', fitted: 'Fitted' } }),
   'sheet.presentation.height.follows': advanced('Fit to', { options: { root: 'First page', 'top-page': 'Top page' } }),
   'sheet.presentation.width': entry('Width on iPad', { group: 'look', order: 2, options: { form: 'Form', page: 'Page' } }),
-  'sheet.presentation.subtitle': entry('Navigation Subtitle', { group: 'look', order: 3, caption: 'A live line below the title on the first page only.' }),
+  'sheet.presentation.subtitle': entry('Navigation Subtitle', { group: 'look', order: 3, caption: 'A live line below the title, also when this sheet opens inside another.' }),
   'sheet.layout.ground': entry('Ground', { group: 'look', order: 3 }),
   'sheet.presentation.appearance': entry('Appearance', { group: 'look', order: 4, options: { system: 'System', dark: 'Dark' } }),
   'sheet.presentation.adaptive': entry('Open beside the list when there is room', { group: 'look', order: 5 }),

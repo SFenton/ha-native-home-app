@@ -15,7 +15,7 @@ import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
 import { CAMERA_PREVIEW_PROJECTION } from '../../shared/composition/camera';
 import { previewTile } from '../../shared/composition/state-style-preview';
 import { families, familyLook, roomBackground, roomFace, type FamilyName } from '../room-face';
-import { cardState, contactTileSubtitle, pluralCount, ventSubtitle, withUnit } from '../room-overview';
+import { cardState, contactTileSubtitle, pluralCount, withUnit } from '../room-overview';
 import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
@@ -168,13 +168,14 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const usable = enabled && !unavailable;
   const error = look?.stateClass === 'error';
   const warning = usable && !error && look?.stateClass === 'warning';
-  const ground = error || warning ? undefined : !usable ? node.disabledFill ?? node.offFill : node.offFill;
+  const offFill = useFill(node.offFill, 'fill', `${node.id}/offFill`), disabledFill = useFill(node.disabledFill, 'fill', `${node.id}/disabledFill`);
+  const ground = error || warning ? undefined : !usable ? disabledFill ?? offFill : offFill;
   const groundInk = onGroundInk(ground, surface);
   const groundTokens = groundInk ? {
     '--rest-ink': groundInk.primary, '--rest-line': groundInk.secondary, '--rest-glyph': groundInk.glyph,
     '--rest-disc-bg': groundInk.restDiscBg, '--rest-disc-glyph': groundInk.restDiscGlyph, '--rest-disc-on-glyph': groundInk.restDiscOnGlyph,
   } : {};
-  const groundStyle = { ...(!error && !warning && node.offFill ? { '--off-fill': solidColor(node.offFill) } : {}), ...(!error && !warning && node.disabledFill ? { '--disabled-fill': solidColor(node.disabledFill) } : {}), ...groundTokens } as CSSProperties;
+  const groundStyle = { ...(!error && !warning && offFill ? { '--off-fill': solidColor(offFill) } : {}), ...(!error && !warning && disabledFill ? { '--disabled-fill': solidColor(disabledFill) } : {}), ...groundTokens } as CSSProperties;
   // The rule's action, whatever the request phase: it names the disc's glyph and words, so a power transition keeps the disc
   // mounted (the arc crossfades over its glyph) instead of unmounting it. `action` is the tappable copy, gone while a request
   // is in flight or failed.
@@ -377,13 +378,13 @@ function useSourceEntities(sourceIds: readonly string[]): (NativeState | undefin
 }
 /**
  * The state line of a room card (`UKServerUIRooms.bind`): the sources' states with their units joined by " • ", else the card's state when it
- * asks for it (`RoomFormat.cardState`, a vent's `ClimateLogic.ventSubtitle` while it has no label for the state). A contact card with no action,
+ * asks for it (`RoomFormat.cardState`). A contact card with no action,
  * no power, no sources and no state asks for none, but still says Unavailable or Unknown (`RoomFormat.contactTileSubtitle`).
  */
 export function roomCardLine(props: NodeOf<'room-card'>['props'], entity: NativeState | undefined, sources: readonly (NativeState | undefined)[]): string {
   if (sources.length) return sources.map(withUnit).join(' • ');
   if (props.showState) {
-    return props.kind === 'vent' && !props.stateLabels.some(item => item.state === entity?.state) ? ventSubtitle(entity) : cardState(props.stateLabels, entity);
+    return cardState(props.stateLabels, entity);
   }
   return props.kind === 'contact' && !props.action && !props.power ? contactTileSubtitle(entity) : '';
 }

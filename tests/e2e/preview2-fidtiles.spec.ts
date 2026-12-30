@@ -89,7 +89,7 @@ for (const view of viewports) for (const scheme of schemes) {
     await expect(tile(page, 'fid-room-plain').locator('.sh-tile-disc')).toHaveCount(1);
     await expect(tile(page, 'fid-room-off').locator('.sh-tile-body .sh-tile-line')).toHaveText('Off');
     await expect(tile(page, 'fid-room-dead').locator('.sh-tile-body .sh-tile-line')).toHaveText('Unavailable');
-    await expect(tile(page, 'fid-vent-open').locator('.sh-tile-line')).toHaveText('Open · 60%');
+    await expect(tile(page, 'fid-vent-open').locator('.sh-tile-line')).toHaveText('Open');
     await expect(tile(page, 'fid-vent-closed').locator('.sh-tile-line')).toHaveText('Closed');
     await expect(tile(page, 'fid-contact-plain').locator('.sh-tile-line')).toHaveCount(0);
     await expect(tile(page, 'fid-contact-state').locator('.sh-tile-line')).toHaveText('Open');

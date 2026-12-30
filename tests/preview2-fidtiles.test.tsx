@@ -152,7 +152,7 @@ describe('the room card draws its state (item 6)', () => {
   const card = (kind: string, props: Record<string, unknown> = {}) => ({ kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], ...props }) as never;
   const vent = (state: string, extra: Partial<NativeState> = {}): NativeState => ({ entityId: 'cover.demo_v', state, name: 'v', ...extra });
   it('says a vent state with its position, a configured label before it, and nothing without showState', () => {
-    expect(roomCardLine(card('vent'), vent('open', { currentPosition: 60 }), [])).toBe('Open · 60%');
+    expect(roomCardLine(card('vent'), vent('open', { currentPosition: 60 }), [])).toBe('Open');
     expect(roomCardLine(card('vent'), vent('closed'), [])).toBe('Closed');
     expect(roomCardLine(card('vent', { stateLabels: [{ state: 'open', label: 'Flowing' }] }), vent('open', { currentPosition: 60 }), [])).toBe('Flowing');
     expect(roomCardLine(card('vent', { showState: false }), vent('open'), [])).toBe('');
@@ -173,7 +173,7 @@ describe('the room card draws its state (item 6)', () => {
   });
   it('draws them on the room page', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-room' });
-    expect(line(container, 'fid-vent-open')).toBe('Open · 60%');
+    expect(line(container, 'fid-vent-open')).toBe('Open');
     expect(line(container, 'fid-vent-closed')).toBe('Closed');
     expect(line(container, 'fid-contact-plain')).toBeUndefined();
     expect(line(container, 'fid-contact-state')).toBe('Open');

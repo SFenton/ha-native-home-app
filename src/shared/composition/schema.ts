@@ -494,10 +494,10 @@ const stateTile = object({
   glyphTint: solidLook.optional(),
   /** The same slot for the symbols of the tile's buttons on a dark face (`sh.tile-ink@1`). Absent: white. A filled face keeps its black 18% button with a white symbol. */
   discGlyphTint: solidLook.optional(),
-  /** Off and unreached ground (`sh.tile-ground@1`). */
-  offFill: solidLook.optional(),
+  /** Off and unreached ground (`sh.tile-ground@1`): exact, or following a rule or an entity's color (`sh.rules@1`). */
+  offFill: solidSlot.optional(),
   /** Disabled/unavailable ground; absent uses offFill, then the standard ground (`sh.tile-ground@1`). */
-  disabledFill: solidLook.optional(),
+  disabledFill: solidSlot.optional(),
   /**
    * How the tile sits in a taller grid cell (`sh.tile-ink@1`): `fill` (the default, and what a tile does today) stretches it to the cell; `natural` keeps its own height,
    * top-aligned, while the row stays as tall as its tallest cell (a grid with `equalRowHeights`).

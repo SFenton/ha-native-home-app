@@ -59,14 +59,6 @@ export function withUnit(entity: NativeState | undefined): string {
   const unit = entity?.unit;
   return !unit || value === 'Unavailable' || value === 'Unknown' || value.endsWith(unit) ? value : value + unit;
 }
-/** `ClimateLogic.isVentOpen`. */
-export const isVentOpen = (entity: NativeState | undefined) => entity?.state === 'open' || entity?.state === 'opening';
-/** `ClimateLogic.ventSubtitle`: "Open · 60%" while open with a reported position, else the compact state. */
-export function ventSubtitle(entity: NativeState | undefined): string {
-  const state = compact(entity);
-  const position = entity?.currentPosition;
-  return isVentOpen(entity) && typeof position === 'number' && Number.isFinite(position) ? `${state} · ${Math.round(position)}%` : state;
-}
 /** `RoomFormat.cardState`: a configured label for the state, else the compact state. */
 export function cardState(stateLabels: readonly { state: string; label: string }[], entity: NativeState | undefined): string {
   if (!entity) return 'Unavailable';

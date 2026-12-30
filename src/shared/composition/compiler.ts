@@ -2342,7 +2342,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           badge(item.badge, `${p}/badge`); break;
         case 'state-tile':
           require('tiles');
-          if (item.offFill !== undefined || item.disabledFill !== undefined) require('tile-ground');
+          for (const key of ['offFill', 'disabledFill'] as const) if (item[key] !== undefined) { require('tile-ground'); ruleSlot(item[key], `${p}/${key}`); }
           if (item.binding.projection === CAMERA_PREVIEW_PROJECTION && item.binding.sourceId && item.action?.type === 'present') {
             require('camera-tile-face');
             cameraTile(item.binding.sourceId, `${p}/binding/sourceId`, item.action, `${p}/action`);

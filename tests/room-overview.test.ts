@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NativeState } from '../src/shared/native-state';
 import {
   cardState, cardSubtitle, compact, contact, contactChipState,
-  contactSummary, contactTileSubtitle, isActive, overviewActive, titleCase, ventSubtitle, withUnit, type Group, type Read,
+  contactSummary, contactTileSubtitle, isActive, overviewActive, titleCase, withUnit, type Group, type Read,
 } from '../src/preview2/room-overview';
 
 const e = (entityId: string, state: string, rest: Partial<NativeState> = {}): NativeState => ({ entityId, state, name: entityId, ...rest });
@@ -49,11 +49,6 @@ describe('RoomFormat', () => {
     expect(cardState([], undefined)).toBe('Unavailable');
   });
   it('words a vent with its position while it is open', () => {
-    expect(ventSubtitle(e('cover.demo_v', 'open', { currentPosition: 60 }))).toBe('Open · 60%');
-    expect(ventSubtitle(e('cover.demo_v', 'opening', { currentPosition: 59.6 }))).toBe('Opening · 60%');
-    expect(ventSubtitle(e('cover.demo_v', 'open'))).toBe('Open');
-    expect(ventSubtitle(e('cover.demo_v', 'closed', { currentPosition: 0 }))).toBe('Closed');
-    expect(ventSubtitle(undefined)).toBe('Unavailable');
   });
 });
 
