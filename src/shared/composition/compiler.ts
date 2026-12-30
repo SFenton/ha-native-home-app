@@ -982,7 +982,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     const chipSources = props.chipSources;
     if (chipSources) {
-      for (const key of ['colorSourceId', 'alarmSourceId', 'homeAwaySourceId'] as const) {
+      for (const key of ['alarmSourceId', 'homeAwaySourceId'] as const) {
         const id = chipSources[key];
         if (id) source(id, `${path}/chipSources/${key}`);
       }
@@ -2551,7 +2551,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         if (inputs.rangeEntityId) entity(inputs.rangeEntityId.value, `${p}/inputs/rangeEntityId`);
         if (inputs.alarmEntityId) entity(inputs.alarmEntityId.value, `${p}/inputs/alarmEntityId`, ['alarm_control_panel']);
         inputs.awayEntityIds.forEach((value, i) => entity(value.value, `${p}/inputs/awayEntityIds/${i}`, ['input_boolean', 'binary_sensor']));
-        if (inputs.colorEntityId) entity(inputs.colorEntityId.value, `${p}/inputs/colorEntityId`, ['sensor', 'input_text']);
         const members = inputs.members ?? [];
         members.forEach((member, index) => entity(member.entityId.value, `${p}/inputs/members/${index}/entityId`, ['binary_sensor']));
         if (members.length && (inputs.projection !== 'contacts' || members.length !== ids.length

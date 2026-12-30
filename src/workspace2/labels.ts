@@ -299,7 +299,7 @@ const byKey: Record<string, readonly [string, FieldGroup?]> = {
   accessory: ['Accessory', 'look'], actionOrder: ['Action order', 'advanced'], activeStates: ['Active states', 'advanced'], alarmSourceId: ['Alarm', 'advanced'],
   announcement: ['Announce changes', 'look'], arrangement: ['Arrangement', 'look'], automatic: ['Switch tabs by rule', 'advanced'],
   awaySourceIds: ['Away sources', 'advanced'], bedroomLinks: ['Links', 'behaviour'], blue: ['Blue', 'look'], bodyHint: ['Hint', 'look'], bottom: ['Bottom', 'advanced'],
-  cancel: ['Cancel button'], climateActionTone: ['Tint by mode', 'look'], closeLabel: ['Close button label'], colorSourceId: ['Color source', 'advanced'], compactHours: ['Hours, compact', 'look'],
+  cancel: ['Cancel button'], closeLabel: ['Close button label'], compactHours: ['Hours, compact', 'look'],
   confirmLabel: ['Confirm button label'], control: ['Control'], controls: ['Controls'], density: ['Density', 'look'], destination: ['Opens', 'behaviour'], detailEntityId: ['Detail entity', 'advanced'],
   disabledStates: ['Disabled states', 'advanced'], dismissLabel: ['Dismiss button label'], domain: ['Domain', 'advanced'], empty: ['Empty message'], emptyText: ['Empty text'],
   enableLabel: ['Enable button label'], equalRowHeights: ['Equal row heights', 'look'], error: ['Error text'], errorText: ['Error text'], failed: ['Failed text'], fallbackName: ['Name when signed out'],

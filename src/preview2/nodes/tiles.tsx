@@ -357,7 +357,7 @@ function TileProgress({ operand }: { operand: NodeOf<'state-tile'>['props']['pro
 /**
  * How a room card or chip is coloured (`RoomTileFace.resolve`, `RoomFormat.background`, `TileFaceStyle.resolve`): the kind's colour family on the
  * glyph, and the family's face while the entity is active (`activeStates`, else `RoomFormat.isActive`): the lights family is the warm lit tile,
- * any other family its fill with white ink. A `stateColors` entry or the climate action tone paints the fill instead.
+ * any other family its fill with white ink. A `stateColors` entry paints the fill instead.
  */
 function useRoomLook(props: NodeOf<'room-card'>['props'], bindingSourceId: string, icon: string): { style: CSSProperties; lit: boolean; className: string; entity: NativeState | undefined } {
   const entityId = useSourceRead(bindingSourceId, ['entityId']);
@@ -453,7 +453,7 @@ export function StatusChipNode({ node }: { node: NodeOf<'status-chip'> }) {
 /** The states a contact overview reads as "the contact sensors are fine to show quietly" (`UKServerUIPage` `hiddenSubtitle`). */
 const quietContactStates = ['idle', 'open-home', 'open-away', 'open-armed'];
 /**
- * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names (lights, climate, vents,
+ * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names (lights,
  * contacts), lit while the source is active or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
  * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face. A contact overview may hide its line (`hidesContactSubtitle`).
  */
@@ -475,10 +475,11 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const hasAggregate = isTrue(useSourceRead(node.props.sourceId, ['hasAggregate']));
   const said = (read: { status: string; value?: unknown }) => read.status === 'value' ? read.value : undefined;
   const words = override ?? overviewLine(node.props.words, { projection: said(facts.projection), format: said(facts.format), count: said(facts.count), total: said(facts.total), phase: said(phase), hasAggregate }, text);
-  const missing = said(facts.unavailableCount), format = said(facts.format);
+  const missing = said(facts.unavailableCount);
   const unavailableWord = node.props.words?.unavailable ?? (status?.kind === 'model' && status.model === 'home-status@1' ? status.labels.unavailable : 'Unavailable');
-  const missingNote = said(facts.projection) === 'climate' && (format === 'room' || format === 'detail') && typeof missing === 'number' && missing > 0
-    ? format === 'room' && unavailableWord === 'Unavailable' ? `${pluralCount(missing, 'sensor')} unavailable` : `${missing} ${unavailableWord}` : undefined;
+  // Members that cannot be read are said, not shown (`ServerUIHomeStatus.projectState`, `spoken`).
+  const missingNote = said(phase) === 'ready' && typeof missing === 'number' && missing > 0
+    ? said(facts.projection) === 'contacts' && said(facts.format) === 'room' && unavailableWord === 'Unavailable' ? `${pluralCount(missing, 'sensor')} unavailable` : `${missing} ${unavailableWord}` : undefined;
   const name = (familyName.status === 'value' && typeof familyName.value === 'string' && familyName.value in families ? familyName.value : 'neutral') as FamilyName;
   const unavailable = phase.status === 'value' && phase.value === 'unavailable';
   const fill = unavailable ? undefined : rgb(appearance.fill), glyph = unavailable ? undefined : rgb(appearance.glyph);

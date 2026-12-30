@@ -125,6 +125,8 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
       const index = buildDocumentIndex(document);
       for (const entry of index.entries.values()) {
         if (entry.kind !== 'node' || !entry.node || seen.has(entry.node.type)) continue;
+        // The room card with a visibility rule, so its words are part of the copy.
+        if (entry.node.type === 'room-card' && !entry.node.props.visibility) continue;
         seen.add(entry.node.type);
         const ws = Project.workspace(document, { kind: 'node', key: entry.key, path: entry.path });
         const { container, unmount } = render(<PropertiesPanel ws={ws} onClose={() => {}} onOpenProject={() => {}} onError={() => {}}/>);

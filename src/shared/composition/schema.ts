@@ -362,18 +362,17 @@ const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).
 /** A title that follows the viewer: the named resident reads `ownTitle`, everyone else `otherTitle`. A viewer who is not known reads the node's own title. */
 const personalizationSchema = object({ residentId: id, ownTitle: title, otherTitle: title });
 const roomCardProps = object({
-  kind: z.enum(['air', 'appliance', 'climate', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
+  kind: z.enum(['air', 'appliance', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
     'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']),
   showState: z.boolean(), subtitleSourceIds: z.array(id).max(16),
   activeStates: z.array(text(160)).max(32), disabledStates: z.array(text(160)).max(32),
   stateLabels: z.array(object({ state: text(160), label: title })).max(64),
   visibility: roomVisibility.optional(), action: navigationAction.optional(), power: roomPowerAction.optional(),
   alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
-  chipSources: object({ colorSourceId: id.optional(), alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
+  chipSources: object({ alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
     awaySourceIds: z.array(id).max(16), pluralContacts: z.boolean() }).optional(),
   personalization: personalizationSchema.optional(),
   stateColors: z.array(object({ state: text(160), fill: solidSlot })).max(32).optional(),
-  climateActionTone: z.boolean().optional(),
 });
 const roomCard = object({
   ...node, type: z.literal('room-card'), icon: symbol,
@@ -1604,13 +1603,12 @@ const source = z.discriminatedUnion('kind', [
     object({
       id, kind: z.literal('model'), model: z.literal('home-status@1'),
       inputs: object({
-        projection: z.enum(['lights', 'climate', 'contacts', 'entity']),
+        projection: z.enum(['lights', 'contacts', 'entity']),
         format: z.enum(['summary', 'room', 'item', 'detail']),
         entityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(128),
         rangeEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         alarmEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         awayEntityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(16),
-        colorEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         members: z.array(object({
           entityId: object({ type: z.literal('literal'), value: text(160) }), title,
           contactCount: integer(1, 128), contactKind: z.enum(['door', 'window']),

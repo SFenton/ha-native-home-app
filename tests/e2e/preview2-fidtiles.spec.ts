@@ -130,21 +130,25 @@ for (const view of viewports) for (const scheme of schemes) {
     expect(Math.abs(topEdges[0] - topEdges[1])).toBeLessThan(1);
   });
 
-  test(`item 7: contact and climate tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
+  test(`item 7: contact, range and sensor tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
     await open(page, view, scheme, 'page:page-fid-overview');
     await shot(page, 'item7-overviews', scheme, view);
     if (!checks) return;
-    const climate = face(page, 'fid-ov-missing');
-    await expect(climate.locator('.sh-tile-line')).toHaveText('2 sensors');
-    await expect(climate.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
-    await expect(climate.getByRole('button')).toHaveCount(0);
-    const spoken = await climate.ariaSnapshot();
-    expect(spoken).toContain('Climate with no readings');
-    expect(spoken.match(/2 sensors unavailable/g)).toHaveLength(1);
+    const missing = face(page, 'fid-ov-missing');
+    await expect(missing.locator('.sh-tile-line')).toHaveText('Unavailable');
+    await expect(missing.getByRole('button')).toHaveCount(0);
+    const spoken = await missing.ariaSnapshot();
+    expect(spoken).toContain('Range with no reading');
+    expect(spoken.match(/Unavailable/g)).toHaveLength(1);
+    const partial = face(page, 'fid-ov-contact-partial');
+    await expect(partial.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
+    await expect(partial.getByRole('button')).toHaveCount(0);
+    expect((await partial.ariaSnapshot()).match(/1 sensor unavailable/g)).toHaveLength(1);
     await expect(face(page, 'fid-ov-contact').locator('.sh-tile-line')).toHaveCount(0);
     await expect(face(page, 'fid-ov-contact-shown').locator('.sh-tile-line')).toHaveText('Window Open');
-    await expect(face(page, 'fid-ov-range').locator('.sh-tile-line')).toHaveText('70.0°F - 72.9°F');
-    await expect(face(page, 'fid-ov-sensors').locator('.sh-tile-line')).toHaveText('70.2°F - 72.1°F');
+    await expect(face(page, 'fid-ov-range').locator('.sh-tile-line')).toHaveText('70.0°F - 73.0°F');
+    await expect(face(page, 'fid-ov-sensor').locator('.sh-tile-line')).toHaveText('70.2°F');
+    await expect(face(page, 'fid-ov-sensor-gone').locator('.sh-tile-line')).toHaveText('Unavailable');
     await expect(face(page, 'fid-ov-contact')).toHaveClass(/sh-lit-filled/);
     await expect(face(page, 'fid-ov-range')).not.toHaveClass(/sh-lit/);
   });
