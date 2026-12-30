@@ -79,9 +79,11 @@ export function Face({ icon, title, line, action, press, lit, style, className =
     {children}
     <Badge badge={badge}/>
   </>;
+  // A tile that does nothing is flat: no sheen or outline (`TileBehavior.inert`).
+  const flat = !action && !press && !grabber && !className.includes('sh-state-tile');
   const tileStyle = grabber ? { ...style, ...swipeTrackStyle(grabber.track) } : style;
   const extra = { 'data-partial': split ? 'true' : undefined, 'data-band-clip': bandClip ? 'true' : undefined, 'data-swipe-track': grabber ? 'bounded' : undefined };
   if (press) return <button ref={setTile as Ref<HTMLButtonElement>} type="button" className={`sh-tile ${lit ? 'sh-lit' : ''} ${unavailable ? 'sh-unavailable' : ''} sh-pressable ${className}`.trim()} style={tileStyle} disabled={!enabled} data-disabled={enabled ? undefined : ''} {...extra}
     onClick={() => { if (mode === 'use' && enabled) press(); }}>{body}</button>;
-  return <Pressable elementRef={setTile} action={action} enabled={enabled} className={`sh-tile ${lit ? 'sh-lit' : ''} ${unavailable ? 'sh-unavailable' : ''} ${action ? 'sh-pressable' : ''} ${className}`.trim()} style={tileStyle} {...extra}>{body}</Pressable>;
+  return <Pressable elementRef={setTile} action={action} enabled={enabled} className={`sh-tile ${lit ? 'sh-lit' : ''} ${unavailable ? 'sh-unavailable' : ''} ${action ? 'sh-pressable' : ''} ${flat ? 'sh-flat' : ''} ${className}`.trim()} style={tileStyle} {...extra}>{body}</Pressable>;
 }

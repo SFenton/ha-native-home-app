@@ -3,7 +3,8 @@ import { ChevronRight, Power } from 'lucide-react';
 import { isEnabled, ruleHolds, tileFaces, tileProgress } from '../../shared/composition/evaluator';
 import { onGroundInk, solidColor } from '../../shared/composition/fill-css';
 import { useElementWidth } from '../useElementWidth';
-import { discTileWidths, stateTileWidths } from './tile-minimum';
+import { useMinimumReport } from '../grid-groups';
+import { discTileWidths, overviewTileWidths, stateTileWidths } from './tile-minimum';
 import { tileFit } from './vacuum';
 import { shownEntity, viewerResident } from '../projections';
 import { useRender } from '../render-context';
@@ -457,7 +458,7 @@ const quietContactStates = ['idle', 'open-home', 'open-away', 'open-armed'];
  * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face. A contact overview may hide its line (`hidesContactSubtitle`).
  */
 export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-tile'> }) {
-  const { run, sources } = useRender();
+  const { run, sources, textScale } = useRender();
   const power = sources?.find(source => source.id === node.props.powerSourceId);
   const status = sources?.find(source => source.id === node.props.sourceId);
   const sourceReady = isTrue(useSourceRead(node.props.powerSourceId, ['roomPowerReady']));
@@ -486,15 +487,19 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const hidden = node.props.hidesContactSubtitle && name === 'contact' && state.status === 'value' && quietContactStates.includes(String(state.value));
   const paint = fill ?? look.fill;
   const withPower = Boolean(node.action && node.props.powerSourceId);
+  // An Automatic width (`layout.span` unset) is sized by the words the tile shows, and they stay on one line (`UKGlassTileView.isContentAware`).
+  const automatic = node.layout.span === undefined;
+  const widths = overviewTileWidths(node.title, hidden ? '' : words, { chevron: Boolean(node.action), power: withPower, textScale });
+  useMinimumReport(widths.minimum);
   const chevron = node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>;
   const face = <Face icon={appearance.icon} title={node.title} line={hidden ? '' : words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
-    className={fill ? 'sh-colored' : look.className}
+    className={`${fill ? 'sh-colored' : look.className} ${automatic ? 'sh-one-line' : ''}`.trim()}
     style={{ ...(!unavailable ? { '--glyph': glyph ?? look.glyph } : {}), ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
     {missingNote && <span className="sh-visually-hidden" data-testid="overview-missing-spoken">{`, ${missingNote}`}</span>}
     {!withPower && chevron}
   </Face>;
   if (!withPower) return face;
-  const fit = tileFit(width, discTileWidths(node.title, 1));
+  const fit = tileFit(width, widths);
   return <div ref={frame} className="sh-tile-parts" data-fit={fit} style={{ '--reserve': `${fit === 'below' ? 14 : 44 + 28 + 22}px` } as CSSProperties}>
     {face}
     <span className="sh-tile-discs"><UseButton className="sh-tile-disc" label={`${powerOn ? 'Turn Off' : 'Turn On'} ${node.title} lights`} disabled={!powerReady} onPress={() => {

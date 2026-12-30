@@ -17,7 +17,7 @@ import { useTabHint } from '../selection-store';
 import { useRender } from '../render-context';
 import { TabDockContext, docksAtBottom } from '../tab-dock';
 import { arrange, groupStates, type GridGroups, type GroupState } from '../../shared/composition/grid-groups';
-import { GridFaces, useRegroupMotion } from '../grid-groups';
+import { GridFaces, GridMinimums, useRegroupMotion } from '../grid-groups';
 import { Children } from './Children';
 import { GridPlacement } from './grid-placement';
 import { HorizontalScroller } from './HorizontalScroller';
@@ -61,6 +61,9 @@ function FoldedGridBox({ nodes, owner, minimum, maxColumns, gap, minimumColumns,
   // Group by state: the tiles say which face they draw (until they have, every tile is idle), and the grid draws the headings and the tiles in one list.
   const [faces, setFaces] = useState<ReadonlyMap<string, GroupState>>(() => new Map());
   const report = useCallback((id: string, state: GroupState) => setFaces(previous => previous.get(id) === state ? previous : new Map(previous).set(id, state)), []);
+  // The width each tile's live words need, as the tiles report it.
+  const [reported, setReported] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const reportMinimum = useCallback((id: string, minimum: number) => setReported(previous => previous.get(id) === minimum ? previous : new Map(previous).set(id, minimum)), []);
   const items = useMemo<GroupedItem[] | undefined>(() => groups
     ? arrange(groups, shown.map(child => ({ key: child.id, state: faces.get(child.id) ?? groupStates[1], tile: child }))).flatMap(bucket => [
       { kind: 'heading' as const, key: `head:${bucket.group.id}`, title: bucket.group.title, group: bucket.group.id },
@@ -68,7 +71,8 @@ function FoldedGridBox({ nodes, owner, minimum, maxColumns, gap, minimumColumns,
     ])
     : undefined, [groups, faces, shown.map(child => child.id).join(',')]);
   const spans = items ? items.map(item => item.kind === 'heading' ? MAX_TILE_COLUMNS : ignoreSpans ? 1 : item.child.layout.span) : shown.map(child => ignoreSpans ? 1 : child.layout.span);
-  const minimums = items ? items.map(item => item.kind === 'heading' || ignoreSpans ? 0 : nodeMinimumWidth(item.child) || settingsRowMinimum(item.child)) : shown.map(child => ignoreSpans ? 0 : nodeMinimumWidth(child) || settingsRowMinimum(child));
+  const minimumOf = (child: FoldedGridBoxProps['nodes'][number]) => ignoreSpans ? 0 : nodeMinimumWidth(child) || settingsRowMinimum(child) || (reported.get(child.id) ?? 0);
+  const minimums = items ? items.map(item => item.kind === 'heading' ? 0 : minimumOf(item.child)) : shown.map(minimumOf);
   const grid = useFoldedGrid(ref, { minimum, maxColumns, gap, minimumColumns, spans, minimums, fill, follows });
   const placement = useMemo(() => {
     if (!grid.lines) return undefined;
@@ -77,14 +81,14 @@ function FoldedGridBox({ nodes, owner, minimum, maxColumns, gap, minimumColumns,
   useRegroupMotion(ref, items?.map(item => item.key).join(',') ?? '', useMemo(() => new Map(items?.map(item => [item.key, item.group]) ?? []), [items]));
   const style = { '--min': `${minimum}px`, '--max': maxColumns, '--gap': `${gap}px`, ...(grid.template ? { gridTemplateColumns: grid.template } : {}) } as CSSProperties;
   return <div ref={ref} className="sh-grid" style={style} data-equal={equal ? '' : undefined} data-columns={grid.columns} data-banded={grid.banded ? '' : undefined} data-grouped={groups ? '' : undefined}>
-    <GridPlacement.Provider value={placement}><GridFaces.Provider value={groups ? report : undefined}>
+    <GridPlacement.Provider value={placement}><GridMinimums.Provider value={reportMinimum}><GridFaces.Provider value={groups ? report : undefined}>
       {items
         ? items.map(item => item.kind === 'heading'
           ? <h2 key={item.key} className="sh-section-header sh-grid-heading" data-group-item={item.key} data-group={item.group} style={lineStyle(placement?.get(item.key)) ?? { gridColumn: '1 / -1' }}>{item.title}</h2>
           : <Fragment key={item.key}><Children nodes={[item.child]}/></Fragment>)
         : <Children nodes={nodes} owner={owner}/>}
       {items && ctx.mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}
-    </GridFaces.Provider></GridPlacement.Provider>
+    </GridFaces.Provider></GridMinimums.Provider></GridPlacement.Provider>
   </div>;
 }
 /**
