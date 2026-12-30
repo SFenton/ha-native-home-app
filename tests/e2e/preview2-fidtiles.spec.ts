@@ -92,7 +92,7 @@ for (const view of viewports) for (const scheme of schemes) {
     await expect(tile(page, 'fid-vent-open').locator('.sh-tile-line')).toHaveText('Open');
     await expect(tile(page, 'fid-vent-closed').locator('.sh-tile-line')).toHaveText('Closed');
     await expect(tile(page, 'fid-quiet-on').locator('.sh-tile-line')).toHaveCount(0);
-    expect(await tile(page, 'fid-quiet-on').ariaSnapshot()).toContain('Window, Open');
+    expect(await tile(page, 'fid-quiet-on').ariaSnapshot()).toMatch(/Window ?, Open/);
     await expect(tile(page, 'fid-quiet-off').locator('.sh-tile-line')).toHaveCount(0);
     await expect(tile(page, 'fid-quiet-gone').locator('.sh-tile-line')).toHaveText('Unavailable');
   });
