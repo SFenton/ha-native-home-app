@@ -22,12 +22,11 @@ const numberRange = (minimum: number, maximum: number) => z.number().superRefine
 });
 
 export const FORM_FLOW_CAPABILITY = 'sh.form-flow@1';
-export const BARCODE_SCANNER_CAPABILITY = 'sh.barcode-scanner@1';
-export const PHOTO_CAPTURE_CAPABILITY = 'sh.photo-capture@1';
+export const FORM_CAMERA_CAPABILITY = 'sh.form-camera@1';
 export const FORM_FLOW_LIMITS = {
   draft: 32, steps: 8, operations: 16, data: 32, fields: 64, groups: 8, groupFields: 12,
   assigns: 16, then: 4, thenDepth: 4, instructions: 3, presets: 8, refresh: 8, ensure: 4,
-  operationOperandNodes: 128, symbologies: 8, concurrent: 4, status: 4,
+  operationOperandNodes: 128, cameraFormats: 16, concurrent: 4, status: 4,
 } as const;
 
 const text80 = text(80);
@@ -106,26 +105,31 @@ export const operationSchema = object({
 });
 export type FormFlowOperation = z.infer<typeof operationSchema>;
 
-const scannerSchema = object({
-  symbologies: z.array(z.enum(['ean-13', 'ean-8', 'upc-e', 'upc-a', 'code-128', 'code-39', 'qr', 'data-matrix']))
-    .min(1).max(FORM_FLOW_LIMITS.symbologies),
+/** Reads a value from the feed into the field's key. `formats` are the reader platform's own identifiers, passed through. */
+const detectCameraSchema = object({
+  type: z.literal('detect'),
+  formats: z.array(text80).min(1).max(FORM_FLOW_LIMITS.cameraFormats),
   cooldownMs: integer(250, 5000),
+  activityText: text80.optional(),
   armedWhen: formFlowPredicateBase.optional(),
   onValue: z.array(flowActionSchema).max(6),
 });
-const captureSchema = object({
+/** Takes one photo for an operation; it never binds a key. */
+const photoCameraSchema = object({
+  type: z.literal('photo'),
   maxSide: integer(640, 2048),
   quality: numberRange(0.3, 0.95),
   shutterLabel: text(40),
   onCapture: z.array(flowActionSchema).min(1).max(6),
 });
+const cameraSchema = z.discriminatedUnion('type', [detectCameraSchema, photoCameraSchema]);
 
 export const flowFieldSchema = object({
   id: id.optional(),
   key: flowKey.optional(),
   label: text80,
   control: z.enum(['text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'percent', 'segmented',
-    'date-presets', 'button', 'note', 'barcode-scanner', 'photo-capture']),
+    'date-presets', 'button', 'note', 'camera']),
   placeholder: text80.optional(),
   required: z.boolean().optional(),
   visibleWhen: formFlowPredicateBase.optional(),
@@ -138,10 +142,10 @@ export const flowFieldSchema = object({
   also: z.array(flowActionSchema).max(2).optional(),
   do: actionList.optional(),
   role: z.enum(['default', 'destructive']).optional(),
-  scanner: scannerSchema.optional(),
-  capture: captureSchema.optional(),
+  camera: cameraSchema.optional(),
 });
 export type FormFlowField = z.infer<typeof flowFieldSchema>;
+export type FormFlowCamera = z.infer<typeof cameraSchema>;
 
 const stepActionSchema = object({ label: formFlowOperandBase, do: actionList, enabledWhen: formFlowPredicateBase.optional() });
 const groupSchema = object({
@@ -264,7 +268,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
   const facts: ExpressionFacts[] = [];
   const captureOps = new Set<string>();
   for (const step of flow.steps) for (const group of step.groups) for (const field of group.fields)
-    field.capture?.onCapture.forEach(action => { if (action.type === 'run') captureOps.add(action.operation); });
+    if (field.camera?.type === 'photo') field.camera.onCapture.forEach(action => { if (action.type === 'run') captureOps.add(action.operation); });
 
   const inspectPredicate = (predicate: FormFlowPredicate, found: string, initial = false) => {
     if (predicate.type === 'touched') {
@@ -433,15 +437,16 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
         if (field.visibleWhen) checkPredicateAt(field.visibleWhen, at(fieldPath, 'visibleWhen'));
         if (field.enabledWhen) checkPredicateAt(field.enabledWhen, at(fieldPath, 'enabledWhen'));
         if (field.value) checkOperandAt(field.value, at(fieldPath, 'value'));
-        if (field.scanner?.armedWhen) checkPredicateAt(field.scanner.armedWhen, at(fieldPath, 'scanner', 'armedWhen'));
-        checkActionList(field.scanner?.onValue ?? [], at(fieldPath, 'scanner', 'onValue'));
-        checkActionList(field.capture?.onCapture ?? [], at(fieldPath, 'capture', 'onCapture'));
+        if (field.camera?.type === 'detect') {
+          if (field.camera.armedWhen) checkPredicateAt(field.camera.armedWhen, at(fieldPath, 'camera', 'armedWhen'));
+          checkActionList(field.camera.onValue, at(fieldPath, 'camera', 'onValue'));
+        } else if (field.camera) checkActionList(field.camera.onCapture, at(fieldPath, 'camera', 'onCapture'));
         checkActionList(field.do ?? [], at(fieldPath, 'do'));
         checkActionList(field.also ?? [], at(fieldPath, 'also'));
         const draft = field.key === undefined ? undefined : drafts.get(field.key)?.entry;
         const expected = field.control === 'toggle' ? 'boolean' : ['number', 'percent'].includes(field.control) ? 'number'
           : ['choice', 'segmented'].includes(field.control) ? 'choice' : ['date', 'time', 'date-presets'].includes(field.control) ? 'date' : 'text';
-        const needsKey = !['button', 'note', 'photo-capture'].includes(field.control);
+        const needsKey = !['button', 'note'].includes(field.control) && field.camera?.type !== 'photo';
         if (needsKey && !draft) add(field.key === undefined ? 'missing_required' : 'invalid_reference', at(fieldPath, 'key'));
         if (!needsKey && field.key !== undefined) add('invalid_combination', at(fieldPath, 'key'));
         if (draft && needsKey && draft.kind !== expected) add('binding_type', at(fieldPath, 'control'));
@@ -454,13 +459,10 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
         if (field.control === 'note') {
           if (!field.value) add('missing_required', at(fieldPath, 'value'));
         } else if (field.value !== undefined) add('invalid_combination', at(fieldPath, 'value'));
-        if (field.control === 'barcode-scanner') {
-          if (!field.scanner) add('missing_required', at(fieldPath, 'scanner'));
-        } else if (field.scanner !== undefined) add('invalid_combination', at(fieldPath, 'scanner'));
-        if (field.control === 'photo-capture') {
-          if (!field.capture) add('missing_required', at(fieldPath, 'capture'));
-          else {
-            const runs = field.capture.onCapture.filter(action => action.type === 'run');
+        if (field.control === 'camera') {
+          if (!field.camera) add('missing_required', at(fieldPath, 'camera'));
+          else if (field.camera.type === 'photo') {
+            const runs = field.camera.onCapture.filter(action => action.type === 'run');
             const carriesInput = runs.some(action => ops.get(action.operation)?.entry.data.some(entry => {
               if (!('value' in entry)) return false;
               let found = false;
@@ -469,9 +471,9 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
               if (entry.when) walkPredicate(entry.when, '', () => {}, readsInput);
               return found;
             }));
-            if (!runs.length || !carriesInput) add('invalid_value', at(fieldPath, 'capture', 'onCapture'));
+            if (!runs.length || !carriesInput) add('invalid_value', at(fieldPath, 'camera', 'onCapture'));
           }
-        } else if (field.capture !== undefined) add('invalid_combination', at(fieldPath, 'capture'));
+        } else if (field.camera !== undefined) add('invalid_combination', at(fieldPath, 'camera'));
       });
     });
   });
@@ -560,8 +562,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
 export function formFlowCapabilities(flow: FormFlow): string[] {
   const capabilities = new Set<string>([FORM_FLOW_CAPABILITY]);
   const fields = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields));
-  if (fields.some(field => field.control === 'barcode-scanner')) capabilities.add(BARCODE_SCANNER_CAPABILITY);
-  if (fields.some(field => field.control === 'photo-capture')) capabilities.add(PHOTO_CAPTURE_CAPABILITY);
+  if (fields.some(field => field.control === 'camera')) capabilities.add(FORM_CAMERA_CAPABILITY);
   const predicateTypes = new Set(['state', 'numeric', 'viewer', 'viewer-person', 'all', 'any', 'not', 'compare', 'in', 'exists', 'touched', 'operation']);
   const hasPredicate = (value: unknown): boolean => {
     if (value === null || typeof value !== 'object') return false;

@@ -788,7 +788,7 @@ const collection = object({
 });
 export const providerFormProps = object({ providerId: id, saveLabel: label, selectionOnly: z.boolean(),
   fields: z.array(object({ key: id, label, control: z.enum([
-    'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'scan-camera', 'schedule-date-time',
+    'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'schedule-date-time',
   ]) })).min(1).max(32),
   /** Native-owned presentation of provider-authored form copy (`sh.form-presentation@1`); an omitted object preserves the existing renderer. */
   presentation: object({
@@ -907,12 +907,7 @@ const formProps = object({
       return;
     }
     if (typeof top === 'string' && OUTER_CHECKED.has(top) && Reflect.get(props, top) !== undefined) return;
-    const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number'
-      && Array.isArray(props.fields) ? props.fields[issue.path[1]] : undefined;
-    const control = field !== null && typeof field === 'object' ? Reflect.get(field, 'control') : undefined;
-    if (issue.path.at(-1) === 'control' && (control === 'barcode-scanner' || control === 'photo-capture')) {
-      context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
-    } else replayProviderIssue(context, issue, props);
+    replayProviderIssue(context, issue, props);
   });
 }, {
   // A document without `flow` must report every provider-form diagnostic it did before flows existed, even when an outer

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import {
-  BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
+  FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY,
   formFlowCapabilities, formFlowSampleKey, lowerFormFlows, type FormFlow,
 } from '../src/shared/composition/form-flow';
 import { CompositionValidationError } from '../src/shared/composition/json';
@@ -52,19 +52,18 @@ describe('form-flow contract', () => {
       FORM_FLOW_CAPABILITY, 'sh.form@1', 'sh.operands@1',
     ]));
     expect(shippedCompositionCapabilities).toEqual(expect.arrayContaining([
-      BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
+      FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY,
     ]));
   });
 
-  it('requires scanner and capture capabilities only when their controls exist', () => {
+  it('requires the camera capability only when a camera field exists', () => {
     const envelope = addItem();
     delete form(envelope).props.flow.submit.refresh;
     expect(formFlowCapabilities(form(envelope).props.flow)).toEqual([
-      BARCODE_SCANNER_CAPABILITY, 'sh.conditions@1', 'sh.enabled-when@1', FORM_FLOW_CAPABILITY,
-      PHOTO_CAPTURE_CAPABILITY, 'sh.visible-when@1',
+      'sh.conditions@1', 'sh.enabled-when@1', FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, 'sh.visible-when@1',
     ]);
     expect(compile(envelope.document).capabilities).toEqual(expect.arrayContaining([
-      BARCODE_SCANNER_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
+      FORM_CAMERA_CAPABILITY,
     ]));
   });
 
@@ -185,7 +184,7 @@ describe('form-flow contract', () => {
     const index: { cases: { file: string; issue?: { code: string; pointer: string }; studioIssue?: { code: string; pointer: string } }[] } =
       JSON.parse(readFileSync('contract/corpus/index.json', 'utf8'));
     const cases = new Map(index.cases.map(entry => [entry.file, entry]));
-    expect(Object.keys(formFlowSpecFirstIssues)).toHaveLength(61);
+    expect(Object.keys(formFlowSpecFirstIssues)).toHaveLength(63);
     for (const [name, expected] of Object.entries(formFlowSpecFirstIssues)) {
       const entry = cases.get(`reject/${name}.json`);
       expect(entry, name).toBeDefined();
@@ -339,7 +338,7 @@ describe('form-flow contract', () => {
     expect(firstIssue(envelope.document)).toBeUndefined();
     form(envelope).props.flow.operations[3].data[0].when = { type: 'exists', value: { type: 'literal', value: 'x' } };
     expect(firstIssue(envelope.document)).toEqual({
-      code: 'invalid_value', pointer: expect.stringMatching(/\/capture\/onCapture$/),
+      code: 'invalid_value', pointer: expect.stringMatching(/\/camera\/onCapture$/),
     });
   });
 
@@ -503,15 +502,14 @@ describe('form-flow contract', () => {
 
   it('requires the exact predicate and presentation-slot capability closure', () => {
     const flowIds = new Set(['sh.form-flow@1', 'sh.conditions@1', 'sh.visible-when@1', 'sh.enabled-when@1',
-      'sh.barcode-scanner@1', 'sh.photo-capture@1']);
+      FORM_CAMERA_CAPABILITY]);
     const envelope = JSON.parse(readFileSync('contract/corpus/accept/form-flow-predicates.json', 'utf8'));
     expect(compile(envelope.document).capabilities.filter((capability: string) => flowIds.has(capability))).toEqual([
       'sh.conditions@1', 'sh.enabled-when@1', 'sh.form-flow@1', 'sh.visible-when@1',
     ]);
     const reference = addItem();
     expect(formFlowCapabilities(form(reference).props.flow).sort()).toEqual([
-      'sh.barcode-scanner@1', 'sh.conditions@1', 'sh.enabled-when@1', 'sh.form-flow@1',
-      'sh.photo-capture@1', 'sh.visible-when@1',
+      'sh.conditions@1', 'sh.enabled-when@1', FORM_CAMERA_CAPABILITY, 'sh.form-flow@1', 'sh.visible-when@1',
     ]);
   });
 

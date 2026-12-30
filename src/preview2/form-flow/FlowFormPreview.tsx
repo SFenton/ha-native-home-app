@@ -10,8 +10,7 @@ import { loadServices } from '../../workspace2/pickers/services';
 import { flowSampleVariants } from '../../workspace2/flow-form/sampleVariants';
 import { useRender } from '../render-context';
 import { createPreviewFlowHost, type PreviewFlowHost } from './previewHost';
-import SimulatedScanner from './SimulatedScanner';
-import SimulatedCapture from './SimulatedCapture';
+import SimulatedCamera from './SimulatedCamera';
 
 const operandText = (session: FlowSession, operand: FormFlowOperand | undefined, fallback = '') =>
   operand ? scalarText(evaluateFlowOperand(session, operand) ?? null) ?? fallback : fallback;
@@ -27,14 +26,12 @@ function Field({ field, flow, session, snapshot }: {
     {operandText(session, field.value)}</p>;
   if (field.control === 'button') return <button type="button" className={`sh-row sh-flow-action-row ${field.role === 'destructive' ? 'sh-flow-destructive' : ''}`}
     data-testid={`formflow.${id}`} disabled={!enabled} onClick={() => void session.press(id)}>{field.label}</button>;
-  if (field.control === 'barcode-scanner') {
-    const defaultArmed = current === undefined || current === '';
-    const armed = enabled && (!field.scanner?.armedWhen || evaluateFlowPredicate(session, field.scanner.armedWhen))
-      && defaultArmed;
-    return <SimulatedScanner armed={armed} onScan={code => void session.scan(code)}/>;
+  if (field.camera) {
+    const armed = enabled && (field.camera.type === 'photo' || ((current === undefined || current === '')
+      && (!field.camera.armedWhen || evaluateFlowPredicate(session, field.camera.armedWhen))));
+    return <SimulatedCamera label={field.label} camera={field.camera} armed={armed}
+      onValue={value => void session.detect(value)} onCapture={data => void session.capture(data)}/>;
   }
-  if (field.control === 'photo-capture') return <SimulatedCapture label={field.capture?.shutterLabel ?? 'Capture'}
-    disabled={!enabled} onCapture={data => void session.capture(data)}/>;
   if (field.control === 'date-presets') return <div className="sh-flow-presets" aria-label={field.label}>
     {field.presets?.map((preset, index) => {
       const selected = session.presetSelected(id, index);

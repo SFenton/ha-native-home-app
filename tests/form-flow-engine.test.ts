@@ -243,8 +243,8 @@ describe('form-flow engine', () => {
     value.steps[0].groups[0].fields.push({
       id: 'photo', label: 'Photo note', control: 'note', value: literal('Not a capture field'),
     }, {
-      id: 'picture-input', label: 'Picture', control: 'photo-capture',
-      capture: { maxSide: 1600, quality: 0.8, shutterLabel: 'Read', onCapture: [{ type: 'run', operation: 'save' }] },
+      id: 'picture-input', label: 'Picture', control: 'camera',
+      camera: { type: 'photo', maxSide: 1600, quality: 0.8, shutterLabel: 'Read', onCapture: [{ type: 'run', operation: 'save' }] },
     });
     value.operations![0].data = [{ key: 'image', value: {
       type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable',

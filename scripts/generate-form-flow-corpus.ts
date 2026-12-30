@@ -230,8 +230,9 @@ addItem.steps = [
     choice([{ when: any(B('manual'), exists(D('barcode'))), then: L('') }], L('Center the barcode inside the camera window and hold steady.')),
   ], groups: [
     { id: 'camera', visibleWhen: all(not(B('manual')), not(exists(D('barcode')))), fields: [
-      { key: 'barcode', label: 'Barcode', control: 'barcode-scanner', scanner: {
-        symbologies: ['ean-13', 'ean-8', 'upc-e', 'upc-a', 'code-128'], cooldownMs: 800, onValue: [{ type: 'run', operation: 'resolve' }],
+      { key: 'barcode', label: 'Live barcode camera feed', control: 'camera', camera: {
+        type: 'detect', formats: ['org.gs1.EAN-13', 'org.gs1.EAN-8', 'org.gs1.UPC-E', 'org.iso.Code128'], cooldownMs: 800,
+        activityText: 'Looking for a Barcode', onValue: [{ type: 'run', operation: 'resolve' }],
       } },
       { id: 'manualName', label: 'Manually Enter Name', control: 'button', do: [set('manual', L(true))] },
     ] },
@@ -256,8 +257,8 @@ addItem.steps = [
     choice([{ when: all(not(B('expiryManual')), not(B('hasExpiry'))), then: L('Center it inside the camera window and keep the label flat.') }], L('')),
   ], groups: [
     { id: 'camera', visibleWhen: all(not(B('expiryManual')), not(B('hasExpiry'))), fields: [
-      { id: 'photo', label: 'Expiration Date', control: 'photo-capture', capture: {
-        maxSide: 1600, quality: 0.8, shutterLabel: 'Read Expiration Date', onCapture: [{ type: 'run', operation: 'readExpiry' }],
+      { id: 'photo', label: 'Live expiration date camera feed', control: 'camera', camera: {
+        type: 'photo', maxSide: 1600, quality: 0.8, shutterLabel: 'Read Expiration Date', onCapture: [{ type: 'run', operation: 'readExpiry' }],
       } },
       { id: 'manualDate', label: 'Manually Enter Expiration Date', control: 'button', do: [set('expiryManual', L(true))] },
     ] },
@@ -388,18 +389,18 @@ presets.steps[0].groups[0].fields.push({ key: 'expiry', label: 'Quick Dates', co
 ], also: [set('done', L(true))] });
 accept('form-flow-date-presets', 'Date presets cover days and months and run a follow-up action.', presets);
 
-const scanner = minimalFlow();
-scanner.steps[0].groups[0].fields[0].control = 'barcode-scanner';
-scanner.steps[0].groups[0].fields[0].scanner = { symbologies: ['ean-13', 'qr', 'data-matrix'], cooldownMs: 500,
-  armedWhen: compare(D('title'), L('')), onValue: [{ type: 'run', operation: 'save' }] };
-accept('barcode-scanner-basic', 'A flow barcode scanner declares symbologies, cooldown, arming and onValue actions.', scanner);
+const detect = minimalFlow();
+detect.steps[0].groups[0].fields[0].control = 'camera';
+detect.steps[0].groups[0].fields[0].camera = { type: 'detect', formats: ['org.iso.QRCode', 'vendor.future-format'], cooldownMs: 500,
+  activityText: 'Looking', armedWhen: compare(D('title'), L('')), onValue: [{ type: 'run', operation: 'save' }] };
+accept('form-camera-detect', 'A detecting camera passes platform format ids through and declares cooldown, activity text, arming and onValue actions.', detect);
 
 const capture = minimalFlow();
-capture.steps[0].groups[0].fields.push({ id: 'photo', label: 'Photo', control: 'photo-capture', capture: {
-  maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }],
+capture.steps[0].groups[0].fields.push({ id: 'photo', label: 'Photo', control: 'camera', camera: {
+  type: 'photo', maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }],
 } });
 capture.operations[0].data = [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }];
-accept('photo-capture-basic', 'Photo capture runs an operation whose data reads the scoped input image.', capture);
+accept('form-camera-photo', 'A photo camera runs an operation whose data reads the scoped input image.', capture);
 
 reject('form-flow-provider-and-flow', 'Flow and provider props are mutually exclusive.', copy => {
   node(copy).props = { ...legacyProps(), flow: minimalFlow() };
@@ -481,32 +482,36 @@ reject('form-flow-button-with-key', 'A button carries an id, not a draft key.', 
 reject('form-flow-two-forms', 'A surface still holds only one form.', copy => {
   copy.document.pages[2].components.push({ ...structuredClone(node(copy)), id: 'second-form' });
 }, issue('invalid_combination', '/document/pages/2/components/1'));
-reject('barcode-scanner-outside-flow', 'A barcode scanner cannot stand on a provider form.', copy => {
-  node(copy).props = { ...legacyProps(), fields: [{ key: 'title', label: 'Barcode', control: 'barcode-scanner' }] };
-}, issue('invalid_combination', '/document/pages/2/components/0/props/fields/0/control'));
-reject('barcode-scanner-missing-config', 'A barcode scanner requires scanner settings.', copy => { field(copy).control = 'barcode-scanner'; }, issue('missing_required', pointer('/steps/0/groups/0/fields/0/scanner')));
-reject('barcode-scanner-unknown-symbology', 'Barcode symbologies come from the closed capability list.', copy => {
-  field(copy).control = 'barcode-scanner'; field(copy).scanner = { symbologies: ['pdf-417'], cooldownMs: 500, onValue: [] };
-}, issue('unknown_variant', pointer('/steps/0/groups/0/fields/0/scanner/symbologies/0')));
-reject('barcode-scanner-cooldown-range', 'Barcode cooldown starts at 250 milliseconds.', copy => {
-  field(copy).control = 'barcode-scanner'; field(copy).scanner = { symbologies: ['qr'], cooldownMs: 100, onValue: [] };
-}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/scanner/cooldownMs')));
-reject('barcode-scanner-bound-non-text', 'A barcode scanner binds a text draft key.', copy => {
+const detectCamera = (extra: J = {}) => ({ type: 'detect', formats: ['org.iso.QRCode'], cooldownMs: 500, onValue: [], ...extra });
+reject('form-camera-outside-flow', 'A camera cannot stand on a provider form.', copy => {
+  node(copy).props = { ...legacyProps(), fields: [{ key: 'title', label: 'Camera', control: 'camera' }] };
+}, specFirstIssues['form-camera-outside-flow']);
+reject('form-camera-missing-config', 'A camera field requires camera settings.', copy => { field(copy).control = 'camera'; }, specFirstIssues['form-camera-missing-config']);
+reject('form-camera-config-on-text', 'Camera settings stand only on a camera field.', copy => { field(copy).camera = detectCamera(); }, specFirstIssues['form-camera-config-on-text']);
+reject('form-camera-unknown-type', 'A camera detects a value or takes a photo.', copy => {
+  field(copy).control = 'camera'; field(copy).camera = detectCamera({ type: 'video' });
+}, specFirstIssues['form-camera-unknown-type']);
+reject('form-camera-no-formats', 'A detecting camera names at least one format.', copy => {
+  field(copy).control = 'camera'; field(copy).camera = detectCamera({ formats: [] });
+}, specFirstIssues['form-camera-no-formats']);
+reject('form-camera-cooldown-range', 'Camera cooldown starts at 250 milliseconds.', copy => {
+  field(copy).control = 'camera'; field(copy).camera = detectCamera({ cooldownMs: 100 });
+}, specFirstIssues['form-camera-cooldown-range']);
+reject('form-camera-bound-non-text', 'A detecting camera binds a text draft key.', copy => {
   flow(copy).draft.push({ key: 'done', kind: 'boolean' });
-  const target = field(copy); target.id = 'barcode'; target.key = 'done'; target.control = 'barcode-scanner';
-  target.scanner = { symbologies: ['qr'], cooldownMs: 500, onValue: [] };
-}, specFirstIssues['barcode-scanner-bound-non-text']);
-reject('photo-capture-with-key', 'Photo capture never binds a draft key.', copy => {
-  field(copy).control = 'photo-capture'; field(copy).capture = { maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }] };
+  const target = field(copy); target.id = 'code'; target.key = 'done'; target.control = 'camera'; target.camera = detectCamera();
+}, specFirstIssues['form-camera-bound-non-text']);
+reject('form-camera-photo-with-key', 'A photo camera never binds a draft key.', copy => {
+  field(copy).control = 'camera'; field(copy).camera = { type: 'photo', maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }] };
   op(copy).data = [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }];
 }, issue('invalid_combination', pointer('/steps/0/groups/0/fields/0/key')));
-reject('photo-capture-no-run', 'Capture actions include a run operation.', copy => {
-  delete field(copy).key; field(copy).id = 'photo'; field(copy).control = 'photo-capture'; field(copy).capture = { maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'cancel', operation: 'save' }] };
-}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/capture/onCapture')));
-reject('photo-capture-size-range', 'Photo maximum side stops at 2048.', copy => {
-  delete field(copy).key; field(copy).id = 'photo'; field(copy).control = 'photo-capture'; field(copy).capture = { maxSide: 4096, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }] };
+reject('form-camera-photo-no-run', 'Capture actions include a run operation.', copy => {
+  delete field(copy).key; field(copy).id = 'photo'; field(copy).control = 'camera'; field(copy).camera = { type: 'photo', maxSide: 1600, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'cancel', operation: 'save' }] };
+}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/camera/onCapture')));
+reject('form-camera-photo-size-range', 'Photo maximum side stops at 2048.', copy => {
+  delete field(copy).key; field(copy).id = 'photo'; field(copy).control = 'camera'; field(copy).camera = { type: 'photo', maxSide: 4096, quality: 0.8, shutterLabel: 'Capture', onCapture: [{ type: 'run', operation: 'save' }] };
   op(copy).data = [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }];
-}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/capture/maxSide')));
+}, issue('invalid_value', pointer('/steps/0/groups/0/fields/0/camera/maxSide')));
 reject('form-flow-capability-missing', 'The publication manifest declares form-flow when its document uses one.', copy => {
   copy.capabilities = copy.capabilities.filter((capability: string) => capability !== 'sh.form-flow@1');
 }, issue('capability_manifest_mismatch', '/capabilities'), true);
@@ -521,8 +526,8 @@ reject('form-flow-status-limit', 'An operation holds at most four status entries
 const index = JSON.parse(readFileSync(indexPath, 'utf8'));
 const next = new Set(entries.map(entry => entry.file));
 for (const { file } of index.cases)
-  if (/^reject\/(?:pending-)?(?:form-flow|barcode-scanner|photo-capture)-/.test(file) && !next.has(file)) unlinkSync(path.join(root, file));
-index.cases = index.cases.filter((item: J) => !/^(?:accept|reject)\/(?:pending-)?(?:form-flow|barcode-scanner|photo-capture)-/.test(item.file));
+  if (/^reject\/(?:pending-)?(?:form-flow|form-camera)-/.test(file) && !next.has(file)) unlinkSync(path.join(root, file));
+index.cases = index.cases.filter((item: J) => !/^(?:accept|reject)\/(?:pending-)?(?:form-flow|form-camera)-/.test(item.file));
 index.cases.push(...entries);
 writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
 
@@ -788,16 +793,16 @@ months.steps = [{
 }];
 evaluation('form-flow-date-presets-months', 'Adding a calendar month clamps January 31 to February 28 and runs also.', months, [{ press: 'expiryQuick' }]);
 
-const scannerFlow = evalFlow([evalOperation('resolve')], { draft: [{ key: 'barcode', kind: 'text' }] });
-scannerFlow.steps = [{ ...evalStep('scan', { type: 'submit' }, [
-  { key: 'barcode', label: 'Barcode', control: 'barcode-scanner', scanner: {
-    symbologies: ['ean-13'], cooldownMs: 800, armedWhen: not(exists(D('barcode'))), onValue: [{ type: 'run', operation: 'resolve' }],
+const cameraFlow = evalFlow([evalOperation('resolve')], { draft: [{ key: 'code', kind: 'text' }] });
+cameraFlow.steps = [{ ...evalStep('camera', { type: 'submit' }, [
+  { key: 'code', label: 'Camera', control: 'camera', camera: {
+    type: 'detect', formats: ['org.iso.QRCode'], cooldownMs: 800, armedWhen: not(exists(D('code'))), onValue: [{ type: 'run', operation: 'resolve' }],
   } },
-  { id: 'clear', label: 'Clear', control: 'button', do: [{ type: 'set', key: 'barcode', value: { type: 'clear' } }] },
+  { id: 'clear', label: 'Clear', control: 'button', do: [{ type: 'set', key: 'code', value: { type: 'clear' } }] },
 ]) }];
-evaluation('form-flow-scanner-armed', 'A scan is ignored when its key is set; within cooldown a fresh scan is ignored too.', scannerFlow, [
-  { set: { key: 'barcode', value: 'Existing' } }, { scan: 'First' }, { press: 'clear' }, { scan: 'Second' },
-  { settle: 'resolve' }, { press: 'clear' }, { scan: 'Third' }, { tick: 900 }, { scan: 'Fourth' }, { settle: 'resolve' },
+evaluation('form-flow-camera-armed', 'A detected value is ignored when its key is set; within cooldown a fresh value is ignored too.', cameraFlow, [
+  { set: { key: 'code', value: 'Existing' } }, { detect: 'First' }, { press: 'clear' }, { detect: 'Second' },
+  { settle: 'resolve' }, { press: 'clear' }, { detect: 'Third' }, { tick: 900 }, { detect: 'Fourth' }, { settle: 'resolve' },
 ], evalEnv({ resolve: [{ after: 0, json: {} }, { after: 0, json: {} }] }));
 
 const picked = evalFlow([evalOperation('source'), evalOperation('consume')]);
@@ -815,7 +820,7 @@ const addHappy = {
   add: { success: true },
 };
 const happyEvents: EvaluationEvent[] = [
-  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
+  { detect: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
   { press: 'primary' }, { capture: 'data:image/jpeg;base64,AAA=' }, { settle: 'readExpiry' },
   { press: 'primary' }, { press: 'primary' }, { settle: 'add' },
 ];
@@ -837,7 +842,7 @@ evaluation('form-flow-add-item-required-name-whitespace', 'Setting the required 
 
 const barcodeUsed = addItemEvaluation();
 evaluation('form-flow-add-item-barcode-used', 'A prepare barcode_already_used response blocks Add and preserves the message.', barcodeUsed, [
-  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { press: 'primary' }, { press: 'primary' },
+  { detect: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { press: 'primary' }, { press: 'primary' },
   { press: 'primary' }, { settle: 'prepare' },
 ], evalEnv({
   resolve: [{ after: 0, json: addHappy.resolve }], prepare: [
@@ -847,21 +852,21 @@ evaluation('form-flow-add-item-barcode-used', 'A prepare barcode_already_used re
 }));
 
 const manual = addItemEvaluation();
-evaluation('form-flow-add-item-manual', 'Manual Add Item skips the scanner and carries mode manual with no barcode.', manual, [
+evaluation('form-flow-add-item-manual', 'Manual Add Item skips the camera and carries mode manual with no barcode.', manual, [
   { press: 'manualName' }, { set: { key: 'name', value: 'Loose Tomatoes' } }, { press: 'primary' },
   { settle: 'prepare' }, { settle: 'suggest' },
 ], evalEnv({ prepare: [{ after: 0, json: addHappy.prepare }], suggest: [{ after: 0, json: { ...addHappy.suggest, location: 'frigo' } }] }));
 
 const scanAgain = addItemEvaluation();
 evaluation('form-flow-add-item-scan-again', 'Scan Again clears barcode and product linkage, re-arms, and lets a fresh resolve replace it.', scanAgain, [
-  { scan: '12345' }, { settle: 'resolve' }, { press: 'scanAgain' }, { tick: 900 }, { scan: '67890' }, { settle: 'resolve' },
+  { detect: '12345' }, { settle: 'resolve' }, { press: 'scanAgain' }, { tick: 900 }, { detect: '67890' }, { settle: 'resolve' },
 ], evalEnv({ resolve: [
   { after: 0, json: addHappy.resolve }, { after: 0, json: { ...addHappy.resolve, product: { ...addHappy.resolve.product, id: 84, name: 'Beans' } } },
 ], prepare: [{ after: 0, json: addHappy.prepare }] }));
 
 const scanAgainManual = addItemEvaluation();
 evaluation('form-flow-add-item-scan-again-manual', 'Scan Again followed by a manual name cannot carry result data from the cancelled barcode lookup.', scanAgainManual, [
-  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
+  { detect: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
   { press: 'scanAgain' }, { press: 'manualName' }, { set: { key: 'name', value: 'Loose Apples' } },
   { press: 'primary' }, { settle: 'prepare' }, { settle: 'suggest' },
 ], evalEnv({
@@ -874,12 +879,12 @@ evaluation('form-flow-add-item-scan-again-manual', 'Scan Again followed by a man
 
 const firstStatus = addItemEvaluation();
 evaluation('form-flow-status-first-match', 'Resolve uses the first matching warning status and a later edit clears the line.', firstStatus, [
-  { scan: 'missing' }, { settle: 'resolve' }, { set: { key: 'name', value: 'Manual' } },
+  { detect: 'missing' }, { settle: 'resolve' }, { set: { key: 'name', value: 'Manual' } },
 ], evalEnv({ resolve: [{ after: 0, json: { found: false } }], prepare: [{ after: 0, json: addHappy.prepare }] }));
 
 const unknown = addItemEvaluation();
 evaluation('form-flow-suggest-unknown', 'An unknown suggestion succeeds, leaves the default location, and changes no data.', unknown, [
-  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
+  { detect: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
 ], evalEnv({
   resolve: [{ after: 0, json: addHappy.resolve }], prepare: [{ after: 0, json: addHappy.prepare }],
   suggest: [{ after: 0, json: { success: true, location: 'unknown' } }],
@@ -893,8 +898,8 @@ evaluation('form-flow-presets-also', 'Choosing a date preset touches expiry and 
 
 const exits = addItemEvaluation();
 evaluation('form-flow-exit-per-op', 'Exit silently cancels a default operation, then Add requires and accepts confirmation.', exits, [
-  { scan: '12345' }, { exit: true, decision: { action: 'close' } }, { settle: 'resolve' }, { reopen: true },
-  { scan: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
+  { detect: '12345' }, { exit: true, decision: { action: 'close' } }, { settle: 'resolve' }, { reopen: true },
+  { detect: '12345' }, { settle: 'resolve' }, { settle: 'prepare' }, { settle: 'suggest' },
   { press: 'primary' }, { capture: 'data:image/jpeg;base64,AAA=' }, { settle: 'readExpiry' },
   { press: 'primary' }, { press: 'primary' }, { exit: true, decision: {
     action: 'confirm', title: 'Stop Waiting?', message: 'The item may still be added.', confirmLabel: 'Stop',
