@@ -32,15 +32,13 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
     ['lights', 'lights', 'light.demo_study'],
     ['climate', 'climate', 'sensor.demo_temperature'],
     ['contacts', 'contacts', 'binary_sensor.demo_window'],
-    ['air-quality', 'air-quality', 'sensor.demo_aqi'],
   ] as const) {
     const source: Source = { ...clone(status), inputs: {
       ...clone(status.inputs), projection, format: 'room', entityIds: [{ type: 'literal', value: target }],
-      ...(projection === 'air-quality' ? { secondaryEntityId: { type: 'literal', value: 'sensor.demo_pm25' } } : {}),
     } };
     add(`room-overview-${suffix}`, [grid], [
       'shell: stable-keyed live grouped collection (active/idle sections, empty section removal) and live sheet subtitle',
-      ...(projection === 'air-quality' ? [] : ['rooms: injected group-detail destination and member metadata, not room ranking']),
+      'rooms: injected group-detail destination and member metadata, not room ranking',
       ...(projection === 'lights' ? ['lights: canonical RoomLightsPowerActions disc attachment; no generic toggle substitution'] : []),
     ], [source]);
   }

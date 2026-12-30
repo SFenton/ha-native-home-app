@@ -7,7 +7,7 @@ Security
 Climate
 Occupancy
 Contact Sensors
-Air Quality
+Energy
 Add Here
 Settings
 
@@ -27,6 +27,6 @@ More for Occupancy
 Move Occupancy
 More for Contact Sensors
 Move Contact Sensors
-More for Air Quality
-Move Air Quality
+More for Energy
+Move Energy
 Status Rail Settings

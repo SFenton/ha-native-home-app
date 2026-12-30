@@ -29,7 +29,6 @@ const labels = {
 function source(model: typeof deviceModels[number]) {
   const inputs: Record<string, unknown> = Object.fromEntries(Object.entries(deviceDomains[model]).map(([field, domain]) =>
     [field, `${domain}.synthetic_${field.toLowerCase()}`]));
-  if (model === 'air-purifier@1') inputs.roomTitle = 'Synthetic Room';
   if (model === 'bathroom-fan@1') Object.assign(inputs, { id: 'synthetic-fan', roomTitle: 'Synthetic Room', scriptService: 'synthetic_fan_command' });
   if (model === 'grill@1') Object.assign(inputs, {
     title: 'Synthetic Grill', roomTitle: 'Synthetic Room',
@@ -42,13 +41,10 @@ function source(model: typeof deviceModels[number]) {
   return roomDeviceSourceSchema.parse({ id: `source-${model.slice(0, -2)}`, kind: 'model', model, inputs });
 }
 function atom(kind: DeviceControlKind): RoomDeviceControl {
-  const options = kind === 'purifier-mode' ? [{ value: 'Auto', label: 'Automatic' }, { value: 'Manual', label: 'Manual output' }]
-    : kind === 'purifier-auto' ? [{ value: 'Quiet', label: 'Quiet output' }]
-      : kind === 'purifier-speed' ? [{ value: '100', label: 'Fast' }, { value: '0', label: 'Stopped' }]
-        : kind === 'fan-timer' ? [{ value: '10', label: 'Ten minutes', actionLabel: 'Stop after ten minutes' }]
-          : kind === 'humidifier-mode' ? [{ value: 'Sleep', label: 'Quiet hours' }, { value: 'Manual', label: 'My output' }]
-            : kind === 'humidifier-presets' ? [{ value: '8', label: 'Strong output' }]
-              : kind === 'humidifier-warm' ? [{ value: '0', label: 'No heat' }, { value: '3', label: 'Warm' }] : [];
+  const options = kind === 'fan-timer' ? [{ value: '10', label: 'Ten minutes', actionLabel: 'Stop after ten minutes' }]
+    : kind === 'humidifier-mode' ? [{ value: 'Sleep', label: 'Quiet hours' }, { value: 'Manual', label: 'My output' }]
+      : kind === 'humidifier-presets' ? [{ value: '8', label: 'Strong output' }]
+        : kind === 'humidifier-warm' ? [{ value: '0', label: 'No heat' }, { value: '3', label: 'Warm' }] : [];
   return roomDeviceControlSchema.parse({
     id: `atom-${kind}`, title: `My ${kind}`, type: 'room-device-control', layout: { span: 1 }, icon: compositionSymbol('drop'),
     binding: { sourceId: `source-${deviceControlModel(kind).slice(0, -2)}` },

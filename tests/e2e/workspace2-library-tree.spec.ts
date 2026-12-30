@@ -62,7 +62,7 @@ for (const view of viewports) {
       await rowOf(page, 'Status').click();
       await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Status');
       await expect(panel(page).getByRole('navigation', { name: 'Path' })).toHaveText('Tabs›Home');
-      expect(await titles(page)).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Air Quality']);
+      expect(await titles(page)).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Energy']);
       if (view.docked && view.width >= 1100) await expect(page.getByLabel('Properties').getByRole('heading', { name: 'Status' })).toBeVisible();
       else { await expect(panel(page)).toBeVisible(); await expect(page.getByLabel('Properties')).toHaveCount(0); }
       await snap(page, `ltree-status-${view.width}`);
@@ -167,7 +167,7 @@ test.describe('on the desktop', () => {
     await openTabs(page);
     await rowOf(page, 'Home').click();
     await rowOf(page, 'Status').click();
-    expect(await titles(page)).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Air Quality']);
+    expect(await titles(page)).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Energy']);
     const grip = rowOf(page, 'Lights').getByRole('button', { name: 'Move Lights' });
     const from = await stable(grip), target = await stable(rowOf(page, 'Climate'));
     await page.mouse.move(from.x + 8, from.y + 8);
@@ -176,10 +176,10 @@ test.describe('on the desktop', () => {
     await page.mouse.move(target.x + 60, target.y + target.height * 0.9, { steps: 8 });
     await expect(page.getByTestId('drop-cue')).toBeVisible();
     await page.mouse.up();
-    await expect.poll(() => titles(page)).toEqual(['Security', 'Climate', 'Lights', 'Occupancy', 'Contact Sensors', 'Air Quality']);
+    await expect.poll(() => titles(page)).toEqual(['Security', 'Climate', 'Lights', 'Occupancy', 'Contact Sensors', 'Energy']);
     await page.waitForTimeout(150);
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect.poll(() => titles(page)).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Air Quality']);
+    await expect.poll(() => titles(page)).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Energy']);
   });
 
   test('a drop on a crumb moves the node to the end of that level, as one undo step', async ({ page }) => {

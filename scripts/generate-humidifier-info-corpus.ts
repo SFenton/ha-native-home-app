@@ -117,10 +117,10 @@ reject('humidifier-info-wrong-source-kind', 'A projected Status Pill accepts a m
 reject('humidifier-info-wrong-source-model', 'A projected Status Pill accepts only model humidifier@1, not another room-device model.', infoNode('output'),
   { code: 'binding_type', pointer: `${T}/binding/sourceId` }, document => {
     document.dataSources = document.dataSources.map((item: J) => item.id === source.id ? {
-      id: source.id, kind: 'model', model: 'air-purifier@1',
+      id: source.id, kind: 'model', model: 'grill@1',
       inputs: {
-        roomTitle: 'Demo Room', pm25EntityId: 'sensor.demo_pm25', aqiEntityId: 'sensor.demo_aqi',
-        autoModeEntityId: 'select.demo_mode', fanEntityId: 'fan.demo_purifier', modeEntityId: 'select.demo_fan_mode',
+        title: 'Demo Grill', roomTitle: 'Demo Room', stateEntityId: 'sensor.demo_grill',
+        details: [{ title: 'Probe', entityId: 'sensor.demo_probe', icon: 'thermometer' }],
       },
     } : item);
   });

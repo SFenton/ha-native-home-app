@@ -48,15 +48,9 @@ describe('the home-status projection says what the app says (items 1, 2 and 7)',
   it('words contacts as sentences, and names their family and chip state', () => {
     expect(fields('fid-st-contact')).toMatchObject({ stateText: 'Window Open', family: 'contact', state: 'open-home', isActive: true });
   });
-  it('words a climate range and its sensors, and an air pair with the colour of its helper', () => {
+  it('words a climate range and its sensors', () => {
     expect(fields('fid-st-range')).toMatchObject({ stateText: '70.0°F - 72.9°F', family: 'climate' });
     expect(fields('fid-st-sensors').stateText).toBe('70.2°F - 72.1°F');
-    expect(fields('fid-st-air')).toMatchObject({ stateText: '42 • 9.5 µg/m³', family: 'air', color: 'rgb(220 120 30)' });
-  });
-  it('gives the colour of an air tile only when the document names a colour helper', () => {
-    const bare = structuredClone(source('fid-st-air')) as Extract<ReturnType<typeof source>, { model: 'home-status@1' }>;
-    delete bare.inputs.colorEntityId;
-    expect(projectSource(bare, story.house, emptyOverlay, literalOf).fields).not.toHaveProperty('color');
   });
   it('reads the entity of a light, for the tile that draws it', () => {
     expect(fields('fid-light-dim')).toMatchObject({ entityId: 'light.demo_fid_dimmer', isOn: true });
@@ -80,10 +74,9 @@ describe('the overview tile is lit by its family (item 1)', () => {
     for (const id of ['fid-sheet-office', 'fid-sheet-hall']) expect(tileOf(container, id).className).not.toContain('sh-lit');
     expect(['fid-sheet-living', 'fid-sheet-bed', 'fid-sheet-kitchen', 'fid-sheet-office', 'fid-sheet-hall'].map(id => line(container, id))).toEqual(['1 On', '2 On', 'On', 'Off', 'Unavailable']);
   });
-  it('fills contacts and air with their families, and leaves climate dark', () => {
+  it('fills contacts with their family, and leaves climate dark', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-overview' });
     expect(tileOf(container, 'fid-ov-contact').style.getPropertyValue('--fill')).toBe('#3B523E');
-    expect(tileOf(container, 'fid-ov-air').style.getPropertyValue('--fill')).toBe('#006E62');
     expect(tileOf(container, 'fid-ov-range').className).not.toContain('sh-lit');
   });
   it('hides the line of a contact overview that asks to, and keeps the other', () => {

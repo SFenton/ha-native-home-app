@@ -62,11 +62,11 @@ const linesBody = (): J[] => [
   node('wc-empty', 'chart', { props: { mark: 'bar', series: points(hours, [null, null, null]), domain: { type: 'ceiling', step: 10, min: 10, max: 100 }, tint: blue, axis: axisOf('{value}%'), emptyText: 'Unavailable' }, a11y: spoken('Share of capacity') }),
 ];
 
-const aqiStops = [[0.30, 0.85, 0.45], [1, 0.85, 0.25], [1, 0.55, 0.2], [0.95, 0.3, 0.3], [0.7, 0.4, 0.95], [0.65, 0.2, 0.3]].map(([r, g, b], index, all) =>
+const bandStops = [[0.30, 0.85, 0.45], [1, 0.85, 0.25], [1, 0.55, 0.2], [0.95, 0.3, 0.3], [0.7, 0.4, 0.95], [0.65, 0.2, 0.3]].map(([r, g, b], index, all) =>
   ({ at: index / (all.length - 1), ink: solid(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)) }));
 const gaugeBody = (): J[] => [
   title('wc-g-scale', 'A gradient over the whole track, a marker at the reading'),
-  node('wc-scale', 'linear-gauge', { props: { value: read('level', ['state'], 'number'), scale: 'percent', fill: 'scale', stops: aqiStops, track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255), border: { ink: rgba(0, 0, 0, 0.45), width: 1.5 } } }, a11y: { element: 'value', label: lit('Level'), value: lit('72, moderate') } }),
+  node('wc-scale', 'linear-gauge', { props: { value: read('level', ['state'], 'number'), scale: 'percent', fill: 'scale', stops: bandStops, track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255), border: { ink: rgba(0, 0, 0, 0.45), width: 1.5 } } }, a11y: { element: 'value', label: lit('Level'), value: lit('72, moderate') } }),
   title('wc-g-span', 'A gradient over a span, with a marker inside it'),
   node('wc-span', 'linear-gauge', { props: { value: lit(0.5), fill: 'span', span: { start: lit(0.25), size: lit(0.5) }, stops: [{ at: 0, ink: solid(90, 200, 255) }, { at: 0.5, ink: solid(255, 217, 77) }, { at: 1, ink: solid(255, 140, 51) }], track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255), border: { ink: rgba(0, 0, 0, 0.45), width: 1.5 } } }, a11y: { element: 'hidden' } }),
   title('wc-g-computed', 'The span and the marker computed from numbers, with the grammar'),
@@ -75,7 +75,7 @@ const gaugeBody = (): J[] => [
     fill: 'span', span: { start: lit(0.1), size: lit(0.6) }, stops: [{ at: 0, ink: solid(90, 200, 255) }, { at: 1, ink: solid(255, 140, 51) }], track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255), border: { ink: rgba(0, 0, 0, 0.45), width: 1.5 } },
   }, a11y: { element: 'value', label: lit('Today so far') } }),
   title('wc-g-nomarker', 'No value: the marker is hidden'),
-  node('wc-nomarker', 'linear-gauge', { props: { value: read('missing', ['state'], 'number'), fill: 'scale', stops: aqiStops.slice(0, 3), track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255) } }, a11y: { element: 'hidden' } }),
+  node('wc-nomarker', 'linear-gauge', { props: { value: read('missing', ['state'], 'number'), fill: 'scale', stops: bandStops.slice(0, 3), track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255) } }, a11y: { element: 'hidden' } }),
   title('wc-g-tall', 'A taller rail, a larger marker'),
   node('wc-tall', 'linear-gauge', { props: { value: lit(0.85), fill: 'scale', stops: [{ at: 0, ink: pair(solid(0, 140, 80), solid(60, 220, 140)) }, { at: 1, ink: pair(solid(200, 40, 30), solid(255, 110, 90)) }], track: ink(0.12, 0.22), height: 20, marker: { size: 20, ink: solid(255, 255, 255), border: { ink: rgba(0, 0, 0, 0.45), width: 2 } } }, a11y: { element: 'hidden' } }),
 ];
@@ -83,7 +83,7 @@ const gaugeBody = (): J[] => [
 const cardBody = (): J[] => [
   stack('wc-card', [
     stack('wc-head', [text('wc-name', 'Cellar', { style: 'headline', ink: ink(0.85, 0.85) }), text('wc-value', read('level', ['state']), { style: 'title2', font: { weight: 'bold', digits: 'monospaced' }, ink: ink(0.85, 0.85) })], { axis: 'horizontal', distribution: 'spread', align: 'center' }),
-    node('wc-card-gauge', 'linear-gauge', { props: { value: read('level', ['state'], 'number'), scale: 'percent', fill: 'scale', stops: aqiStops.slice(0, 4), track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255), border: { ink: rgba(0, 0, 0, 0.45), width: 1.5 } } }, a11y: { element: 'value', label: lit('Level') } }),
+    node('wc-card-gauge', 'linear-gauge', { props: { value: read('level', ['state'], 'number'), scale: 'percent', fill: 'scale', stops: bandStops.slice(0, 4), track: ink(0.12, 0.22), marker: { size: 12, ink: solid(255, 255, 255), border: { ink: rgba(0, 0, 0, 0.45), width: 1.5 } } }, a11y: { element: 'value', label: lit('Level') } }),
     node('wc-card-chart', 'chart', { props: { mark: 'area', series: points(hours.slice(0, 6), [20, 35, 30, 55, 70, 72]), domain: { type: 'ceiling', step: 10, min: 10, max: 100 }, tint: teal, axis: axisOf('{value}%'), height: 64, labels: 'all', emptyText: 'Unavailable' }, a11y: spoken('Level over the last hours') }),
   ], { spacing: space('m'), padding: pad('l'), surface: { type: 'module', density: 'thin' } }),
 ];

@@ -271,6 +271,29 @@ describe('Preview2 Use actions', () => {
     expect(calls).toEqual(['Kitchen: turn on', 'Kitchen: turn off']);
   });
 
+  it('shows only the choices of the current mode, marks each from its own rule, and sends one call per option', () => {
+    const document: CompositionDocument = JSON.parse(readFileSync(path.join(corpus, 'grammar-bound-choice-visible-when.json'), 'utf8')).document;
+    const house = (mode: string) => houseFrom({ states: [
+      { entityId: 'select.demo_mode', state: mode, name: 'Mode' }, { entityId: 'select.demo_program', state: 'Quiet', name: 'Program' },
+      { entityId: 'fan.demo_bath_fan', state: 'on', name: 'Fan', percentage: 33 },
+    ] });
+    const calls: string[] = [];
+    const shell = (mode: string) => <Shell document={document} mode="use" start={{ kind: 'page', id: document.pages[2].id }} house={house(mode)} onCall={line => calls.push(line)}/>;
+    const { rerender } = render(shell('Manual'));
+    const checked = (group: string) => within(screen.getByRole('radiogroup', { name: group })).getAllByRole('radio').filter(item => item.getAttribute('aria-checked') === 'true').map(item => item.textContent);
+    const choose = (group: string, name: string) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name }));
+    expect([checked('mode'), checked('speed')]).toEqual([['Manual'], ['low']]);
+    expect(screen.queryByRole('radiogroup', { name: 'program' })).toBeNull();
+    choose('speed', 'high');
+    expect(checked('speed')).toEqual(['high']);
+    choose('mode', 'Auto');
+    expect(calls).toHaveLength(2);
+    // The preview does not play `select_option` back; the house does.
+    rerender(shell('Auto'));
+    expect([checked('mode'), checked('program')]).toEqual([['Auto'], ['Quiet']]);
+    expect(screen.queryByRole('radiogroup', { name: 'speed' })).toBeNull();
+  });
+
   it('writes a set-local control into the overlay and shows it', () => {
     const document = corpusDocuments.find(item => item.localState?.some(field => field.type === 'boolean'))!;
     const field = document.localState?.find(item => item.type === 'boolean');

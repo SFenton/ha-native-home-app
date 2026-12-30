@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { cleanup, render } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Preview2, { previewWindows } from '../src/preview2/Preview2';
+import { emptyOverlay, houseFrom } from '../src/preview2/projections';
+import { compileCompositionDocument, supportedCompositionCapabilities } from '../src/shared/composition/compiler';
+import { CompositionValidationError } from '../src/shared/composition/json';
+import type { CompositionDocument } from '../src/shared/composition/schema';
+
+/** The device-specific readings and controls that generic primitives replaced. This file is the one place that still spells them: each must be refused. */
+type J = Record<string, any>;
+const corpus = (name: string): J => JSON.parse(readFileSync(path.resolve(__dirname, `../contract/corpus/accept/${name}.json`), 'utf8')).document;
+const issues = (document: J) => {
+  try { compileCompositionDocument(document); return []; }
+  catch (error) {
+    if (!(error instanceof CompositionValidationError)) throw error;
+    return error.issues.map(({ code, pointer }) => ({ code, pointer }));
+  }
+};
+const homeStatus = (inputs: J): J => ({
+  id: 'reading', kind: 'model', model: 'home-status@1',
+  inputs: { projection: 'entity', format: 'room', entityIds: [{ type: 'literal', value: 'sensor.demo_level' }], awayEntityIds: [], ...inputs },
+  labels: { idle: 'Idle', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' },
+});
+const withSource = (source: J) => {
+  const document = corpus('fixture-home-domains');
+  const at = document.dataSources.push(source) - 1;
+  return { document, at: `/document/dataSources/${at}` };
+};
+
+describe('removed device-specific kinds are refused', () => {
+  it('the air-quality projection', () => {
+    const { document, at } = withSource(homeStatus({ projection: 'air-quality' }));
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/inputs/projection` });
+  });
+  it('the second reading of a home-status source', () => {
+    const { document, at } = withSource(homeStatus({ secondaryEntityId: { type: 'literal', value: 'sensor.demo_second' } }));
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/inputs/secondaryEntityId` });
+  });
+  it('the air chip source, while the climate colour source stays', () => {
+    const document = corpus('family-room-chip');
+    const chip = document.pages[0].components[0].children[1];
+    const source = document.dataSources[0].id;
+    chip.props.chipSources = { colorSourceId: source, awaySourceIds: [], pluralContacts: false };
+    expect(issues(document)).toEqual([]);
+    chip.props.chipSources.aqiSourceId = source;
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: '/document/pages/0/components/0/children/1/props/chipSources/aqiSourceId' });
+  });
+  it('the air purifier model and its capability', () => {
+    const { document, at } = withSource({ id: 'purifier', kind: 'model', model: 'air-purifier@1', inputs: {
+      roomTitle: 'Demo Room', pm25EntityId: 'sensor.demo_a', aqiEntityId: 'sensor.demo_b',
+      autoModeEntityId: 'select.demo_auto', fanEntityId: 'fan.demo_fan', modeEntityId: 'select.demo_mode',
+    } });
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/model` });
+    expect(supportedCompositionCapabilities).not.toContain('sh.air-purifier@1');
+  });
+  it.each(['purifier-mode', 'purifier-auto', 'purifier-speed'])('the %s control', control => {
+    const document = corpus('family-bathroom-fan');
+    document.pages[0].components[0].props.control = control;
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: '/document/pages/0/components/0/props/control' });
+  });
+});
+
+describe('the room card of kind air', () => {
+  afterEach(cleanup);
+  const draw = (state: string) => {
+    const document = corpus('fixture-home-domains') as CompositionDocument & J;
+    document.dataSources.push({ id: 'demo-fan', kind: 'ha-entity', entityId: { type: 'literal', value: 'fan.demo_card' } });
+    document.pages[0].components = [{
+      id: 'demo-card', title: 'Demo Fan', type: 'room-card', layout: { span: 1 },
+      icon: { type: 'sf-symbol', name: 'fan', rendering: 'canonical', unavailable: 'fallback' },
+      binding: { sourceId: 'demo-fan', projection: 'room-state@1' },
+      props: { kind: 'air', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] },
+    }] as never;
+    compileCompositionDocument(document);
+    const { container } = render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: document.pages[0].id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+      window={previewWindows[0]} bezel={false} house={houseFrom({ states: [{ entityId: 'fan.demo_card', state, name: 'Demo' }] })} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    return container.querySelector<HTMLElement>('[data-sel="node:demo-card"]')!;
+  };
+  it('still compiles, says its state and fills with its family while on', () => {
+    const card = draw('on');
+    expect(card.textContent).toContain('Demo Fan');
+    expect(card.textContent).toContain('On');
+    expect(card.innerHTML).toContain('#006E62');
+    cleanup();
+    expect(draw('off').innerHTML).not.toContain('#006E62');
+  });
+});

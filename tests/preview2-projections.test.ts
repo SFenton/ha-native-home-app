@@ -86,9 +86,8 @@ describe('home-status', () => {
     expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'on'))).fields).toMatchObject({ stateText: 'on', state: 'on', family: 'neutral' });
     expect(project('hc-status-security', house(entity('alarm_control_panel.demo_entity_125', 'armed_home'))).fields).toMatchObject({ stateText: 'armed_home', state: 'armed_home' });
   });
-  it('words a climate range and an air-quality pair, and drops an unavailable member', () => {
+  it('words a climate range', () => {
     expect(project('hc-status-climate', house(entity('input_text.demo_entity_127', '68-72'))).fields.stateText).toBe('68-72');
-    expect(project('hc-air-0', house(entity('sensor.demo_entity_206', '42'), entity('sensor.demo_entity_210', '9.1', { unit: 'µg/m³' }))).fields.stateText).toBe('42 • 9.1 µg/m³');
   });
   it.each(['room', 'detail'] as const)('falls back through climate %s helper, unitless sensors and the configured member count', format => {
     const base = structuredClone(source('hc-status-climate'));

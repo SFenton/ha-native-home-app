@@ -9,7 +9,7 @@ import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
 import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
 import {
-  airQualityChipSummary, airQualityColor, airSummary, cardSubtitle, climateSubtitle, climateText, contactChipState, css, isActive as roomIsActive, isOpen, isVentOpen,
+  cardSubtitle, climateSubtitle, climateText, contactChipState, isActive as roomIsActive, isOpen, isVentOpen,
   overviewActive, type Group,
 } from './room-overview';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
@@ -18,7 +18,7 @@ import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value,
  * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity`, `power-toggle@1`,
  * `home-status@1`, `home-light@1`, `alarm-mode@1` and `security-door@1`; every other model is `unavailable`, which a node
  * draws as its own `unavailableText`. The text rules follow `RoomFormat` and `ServerUIHomeStatus` in the app; the room and
- * detail sentences and the climate and air-quality summaries are simplified (a state, not the full sentence).
+ * detail sentences and the climate summaries are simplified (a state, not the full sentence).
  */
 
 /** The house as the preview sees it: `states` is undefined until the first read arrives. */
@@ -131,15 +131,13 @@ function statusFamily(inputs: Extract<Source, { model: 'home-status@1' }>['input
     case 'lights': return 'lights';
     case 'climate': return inputs.format === 'item' && inputs.entityIds[0]?.value.startsWith('cover.') ? 'vents' : 'climate';
     case 'contacts': return 'contact';
-    case 'air-quality': return 'air';
     default: return 'neutral';
   }
 }
 
 /**
  * `ServerUIHomeStatus.projectState`: the state, words and activity of a status source. The `room` and `detail` formats are the overview
- * sentences (`RoomOverview.cardSubtitle`, `climateSubtitle`, `RoomFormat.airSummary`, in `room-overview.ts`); `family` is the
- * colour family the overview tile takes and `color` the AQI colour its helper gives (`value.color`).
+ * sentences (`RoomOverview.cardSubtitle`, `climateSubtitle`, in `room-overview.ts`); `family` is the colour family the overview tile takes.
  */
 function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: House, overlay: Overlay): Projection {
   const { inputs, labels } = source, read = (id: string) => shownEntity(house, overlay, id);
@@ -152,7 +150,7 @@ function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: 
   if (!ids.length) return done('empty', labels.empty, 'ready');
   const entities = ids.map(read), missing = entities.filter(entity => !entity || isDead(entity.state)).length;
   const climateGroup = inputs.projection === 'climate' && (inputs.format === 'room' || inputs.format === 'detail');
-  const rescued = inputs.projection === 'climate' ? Boolean(safe(inputs.rangeEntityId?.value)) : inputs.projection === 'air-quality' ? Boolean(safe(inputs.secondaryEntityId?.value)) : false;
+  const rescued = inputs.projection === 'climate' && Boolean(safe(inputs.rangeEntityId?.value));
   if (missing === entities.length && !rescued && !climateGroup) return done('unavailable', labels.unavailable, 'unavailable');
   if (inputs.projection === 'entity') return entities[0] ? done(entities[0].state, entities[0].state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
   const group: Group = {
@@ -177,18 +175,13 @@ function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: 
     const state = kind === 'contacts' ? contactChipState(active, inputs.alarmEntityId ? read(inputs.alarmEntityId.value)?.state : undefined, away) : active ? 'active' : 'idle';
     return done(state, text, 'ready', { count, total: ids.length, hasAggregate: kind === 'lights' && Boolean(safe(group.entityId)) }, active);
   }
-  if (inputs.projection === 'climate') {
-    const cover = inputs.format === 'item' && entities[0]?.entityId.startsWith('cover.') === true && isVentOpen(entities[0]);
-    if (inputs.format === 'item') return done(cover ? 'active' : 'idle', climateText(entities[0]), 'ready', {}, cover);
-    if (inputs.format === 'summary') {
-      const lead = safe(inputs.rangeEntityId?.value ?? ids[0]);
-      return lead ? done('idle', lead.state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
-    }
-    return done('idle', climateSubtitle(group, safe), 'ready', { total: ids.length, unavailableCount: missing });
+  const cover = inputs.format === 'item' && entities[0]?.entityId.startsWith('cover.') === true && isVentOpen(entities[0]);
+  if (inputs.format === 'item') return done(cover ? 'active' : 'idle', climateText(entities[0]), 'ready', {}, cover);
+  if (inputs.format === 'summary') {
+    const lead = safe(inputs.rangeEntityId?.value ?? ids[0]);
+    return lead ? done('idle', lead.state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
   }
-  const aqi = safe(ids[0]), pm25 = safe(inputs.secondaryEntityId?.value);
-  const color: Record<string, Json> = inputs.colorEntityId ? { color: css(airQualityColor(safe(inputs.colorEntityId.value)?.state)) } : {};
-  return done('idle', inputs.format === 'summary' ? airQualityChipSummary(aqi, pm25) : airSummary(aqi, pm25), 'ready', color);
+  return done('idle', climateSubtitle(group, safe), 'ready', { total: ids.length, unavailableCount: missing });
 }
 
 const sourceIndexes = new WeakMap<object, ReadonlyMap<string, Source>>();

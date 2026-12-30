@@ -103,7 +103,7 @@ describe('a child row goes into its level', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Status');
     expect(screen.getByRole('button', { name: 'Back to Home' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Path' }).textContent).toContain('Tabs');
-    expect(titles()).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Air Quality']);
+    expect(titles()).toEqual(['Lights', 'Security', 'Climate', 'Occupancy', 'Contact Sensors', 'Energy']);
   });
 
   it('tells the workspace to keep the panel, which is how the flyout stays in the panel while the child is selected', () => {
@@ -192,9 +192,9 @@ describe('searching and Use mode', () => {
     render(<Harness ws={ws} category="tabs"/>);
     fireEvent.click(row('Home'));
     fireEvent.click(row('Status'));
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'air' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ener' } });
     expect(screen.getByRole('tree', { name: 'Results in Status' })).toBeTruthy();
-    fireEvent.click(row('Air Quality'));
+    fireEvent.click(row('Energy'));
     expect(ws.selectAnywhere).toHaveBeenLastCalledWith('node:hc-chip-5');
   });
 
@@ -230,7 +230,7 @@ describe('copy', () => {
     fireEvent.click(row('Status'));
     await expect(copyOf(panel())).toMatchFileSnapshot('./snapshots/copy/library-level.txt');
     const issues = [voiceIssues(panel())];
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'air' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ener' } });
     await expect(copyOf(panel())).toMatchFileSnapshot('./snapshots/copy/library-search.txt');
     issues.push(voiceIssues(panel()));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });

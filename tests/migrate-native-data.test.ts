@@ -57,7 +57,7 @@ describe('migrateComposition', () => {
   it('preserves unrelated component parameters named density when not bound to state-tile props/density', () => {
     const document = structuredClone(corpus.document);
     const body = { id: 'body', type: 'state-tile', title: 'Tile', props: {} };
-    const ref = { id: 'ref', type: 'component-ref', componentId: 'custom-tpl', values: { density: 'air-quality' } };
+    const ref = { id: 'ref', type: 'component-ref', componentId: 'custom-tpl', values: { density: 'compact' } };
     const input = {
       ...document,
       pages: [{ ...document.pages[0], components: [ref] }],

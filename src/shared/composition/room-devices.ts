@@ -10,9 +10,8 @@ const object = z.strictObject;
 const text = (max: number, blank = false) => z.string().max(max).refine(value => blank || Boolean(value.trim()));
 const entity = text(160), title = text(240), id = identifierSchema;
 const symbol = object({ type: z.literal('sf-symbol'), name: text(80), rendering: z.literal('canonical'), unavailable: symbolUnavailable });
-export const deviceModels = ['air-purifier@1', 'bathroom-fan@1', 'grill@1', 'humidifier@1'] as const;
+export const deviceModels = ['bathroom-fan@1', 'grill@1', 'humidifier@1'] as const;
 export const deviceDomains: Record<typeof deviceModels[number], Record<string, string>> = {
-  'air-purifier@1': { pm25EntityId: 'sensor', aqiEntityId: 'sensor', autoModeEntityId: 'select', fanEntityId: 'fan', modeEntityId: 'select' },
   'bathroom-fan@1': {
     autoUnlockEntityId: 'input_boolean', deadlineEntityId: 'input_datetime', lockEntityId: 'input_boolean',
     pendingEntityId: 'input_boolean', powerEntityId: 'switch', timerEntityId: 'timer',
@@ -27,9 +26,6 @@ export const deviceDomains: Record<typeof deviceModels[number], Record<string, s
   },
 };
 export const roomDeviceSourceSchema = z.discriminatedUnion('model', [
-  object({ id, kind: z.literal('model'), model: z.literal('air-purifier@1'), inputs: object({
-    roomTitle: title, pm25EntityId: entity, aqiEntityId: entity, autoModeEntityId: entity, fanEntityId: entity, modeEntityId: entity,
-  }) }),
   object({ id, kind: z.literal('model'), model: z.literal('bathroom-fan@1'), inputs: object({
     id, roomTitle: title, autoUnlockEntityId: entity, deadlineEntityId: entity, lockEntityId: entity,
     pendingEntityId: entity, powerEntityId: entity, scriptService: entity, timerEntityId: entity,
@@ -56,7 +52,7 @@ export function isRoomDeviceSource(source: { kind: string; model?: string }): so
   return source.kind === 'model' && deviceModels.some(model => model === source.model);
 }
 export const deviceControlKinds = [
-  'purifier-mode', 'purifier-auto', 'purifier-speed', 'fan-power', 'fan-lock', 'fan-timer', 'fan-room', 'grill-detail',
+  'fan-power', 'fan-lock', 'fan-timer', 'fan-room', 'grill-detail',
   'humidifier-mode', 'humidifier-presets', 'humidifier-warm', 'humidifier-mist', 'humidifier-target',
   'humidifier-power', 'humidifier-display', 'humidifier-timer', 'humidifier-info', 'humidifier-scheduling',
   'humidifier-fault-notice',
@@ -68,7 +64,7 @@ export const isHumidifierSuppressor = (kind: DeviceControlKind) =>
 export const roomDeviceFaultLabelsRequired = (props: { control: DeviceControlKind; faultFeedback?: 'shared' }) =>
   props.control === 'humidifier-fault-notice' || props.faultFeedback !== 'shared' || !isHumidifierSuppressor(props.control);
 export function deviceControlModel(kind: DeviceControlKind): RoomDeviceSource['model'] {
-  return kind.startsWith('purifier-') ? 'air-purifier@1' : kind.startsWith('fan-') ? 'bathroom-fan@1'
+  return kind.startsWith('fan-') ? 'bathroom-fan@1'
     : kind === 'grill-detail' ? 'grill@1' : 'humidifier@1';
 }
 export const roomDeviceControlSchema = object({
@@ -131,8 +127,7 @@ export function validateDeviceControl(control: RoomDeviceControl, path: string, 
     if (control.props.labels.waterFault === undefined) add('missing_required', `${path}/props/labels/waterFault`);
   }
   const allowed: Partial<Record<DeviceControlKind, readonly string[]>> = {
-    'purifier-mode': ['Manual', 'Sleep', 'Auto'], 'purifier-auto': ['Default', 'Quiet', 'Efficient'],
-    'purifier-speed': ['0', '33', '66', '100'], 'fan-timer': ['5', '10', '15', '20', '30', '60'],
+    'fan-timer': ['5', '10', '15', '20', '30', '60'],
     'humidifier-mode': humidifierChoiceValues.mode, 'humidifier-presets': humidifierChoiceValues.presets,
     'humidifier-warm': humidifierChoiceValues.warm,
   };

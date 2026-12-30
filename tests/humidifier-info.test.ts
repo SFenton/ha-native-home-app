@@ -123,10 +123,10 @@ describe('the Humidifier Info Status Pill projection', () => {
     expect(issues(pill(), wrongKind)).toContainEqual({ code: 'binding_type', pointer: at('/binding/sourceId') });
 
     const wrongModel: J = {
-      id: source.id, kind: 'model', model: 'air-purifier@1',
+      id: source.id, kind: 'model', model: 'grill@1',
       inputs: {
-        roomTitle: 'Demo Room', pm25EntityId: 'sensor.demo_pm25', aqiEntityId: 'sensor.demo_aqi',
-        autoModeEntityId: 'select.demo_mode', fanEntityId: 'fan.demo_purifier', modeEntityId: 'select.demo_fan_mode',
+        title: 'Demo Grill', roomTitle: 'Demo Room', stateEntityId: 'sensor.demo_grill',
+        details: [{ title: 'Probe', entityId: 'sensor.demo_probe', icon: 'thermometer' }],
       },
     };
     expect(issues(pill(), wrongModel)).toContainEqual({ code: 'binding_type', pointer: at('/binding/sourceId') });

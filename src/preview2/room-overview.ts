@@ -2,7 +2,7 @@ import type { NativeState } from '../shared/native-state';
 
 /**
  * The words a room overview tile and a room card draw, as the app computes them (`HassCore/Rooms/RoomOverview.swift`, `RoomFormat.swift`,
- * `Climate/ClimateLogic.swift`, `Chips/ChipWebColor.swift`, `Chips/ContactChipState.swift`). Pure functions over entities; the
+ * `Climate/ClimateLogic.swift`, `Chips/ContactChipState.swift`). Pure functions over entities; the
  * `home-status@1` projection and the `room-card` node call them.
  */
 
@@ -73,46 +73,6 @@ export function cardState(stateLabels: readonly { state: string; label: string }
   if (!entity) return 'Unavailable';
   return stateLabels.find(item => item.state === entity.state)?.label ?? compact(entity);
 }
-
-// MARK: Air quality
-
-/** `RoomFormat.airMetric`: value and unit ("12 µg/m³"), or a unitless value without a trailing `.0`. */
-export function airMetric(entity: NativeState | undefined): string {
-  if (!entity) return 'Unavailable';
-  const raw = entity.state.trim();
-  if (!raw || dead(raw)) return compact(entity);
-  const unit = entity.unit ?? '';
-  const value = !unit && raw.endsWith('.0') ? raw.slice(0, -2) : raw;
-  return unit && !value.includes(unit) ? `${value} ${unit}` : value;
-}
-/** `RoomFormat.airSummary`: "AQI • PM2.5", one word when both sensors are dead. */
-export function airSummary(aqi: NativeState | undefined, pm25: NativeState | undefined): string {
-  if ((!aqi || dead(aqi.state)) && (!pm25 || dead(pm25.state))) return 'Unavailable';
-  return `${airMetric(aqi)} • ${airMetric(pm25)}`;
-}
-/** `RoomOverview.airQualityChipSummary`: "AQI 12 · PM2.5 3.1". */
-export const airQualityChipSummary = (aqi: NativeState | undefined, pm25: NativeState | undefined) => `AQI ${compact(aqi)} · PM2.5 ${compact(pm25)}`;
-
-/** A colour as its channels, 0 to 255. */
-export interface Rgb { red: number; green: number; blue: number }
-/** `RoomOverview.colorFromRgba`: `rgb(r, g, b)` or `rgba(r, g, b, a)`; the alpha is ignored. */
-export function colorFromRgba(text: string | undefined): Rgb | undefined {
-  const match = text ? /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*[\d.]+)?\s*\)/i.exec(text) : undefined;
-  return match ? { red: Math.round(Number(match[1])), green: Math.round(Number(match[2])), blue: Math.round(Number(match[3])) } : undefined;
-}
-/** `RoomOverview.colorFromCss`: `rgb()`, `rgba()` or `#rrggbb`. */
-export function colorFromCss(text: string | undefined): Rgb | undefined {
-  const found = colorFromRgba(text);
-  if (found) return found;
-  const hex = text ? /^#([0-9a-f]{6})$/i.exec(text) : undefined;
-  return hex ? { red: parseInt(hex[1].slice(0, 2), 16), green: parseInt(hex[1].slice(2, 4), 16), blue: parseInt(hex[1].slice(4, 6), 16) } : undefined;
-}
-/** `ChipWebColor.airTeal`. */
-export const airTeal: Rgb = { red: 0, green: 150, blue: 136 };
-/** `ChipWebColor.airQuality`: the helper's colour, else the web teal. */
-export const airQualityColor = (colorText: string | undefined): Rgb => colorFromCss(colorText) ?? airTeal;
-/** A colour as the CSS the tiles take. */
-export const css = (color: Rgb) => `rgb(${color.red} ${color.green} ${color.blue})`;
 
 // MARK: Lights, contacts
 
