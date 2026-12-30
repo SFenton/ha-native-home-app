@@ -211,4 +211,24 @@ describe('authored sheet navigation subtitle', () => {
     view.rerender(preview(unavailable));
     expect(subtitle()).toBe('Unavailable');
   });
+
+  it('shows a pushed modal its own subtitle, not the one of the sheet it opens in', () => {
+    const value = document();
+    const host = value.modals[0];
+    const target = { ...structuredClone(host), id: 'room-detail', title: 'Room', components: [] };
+    target.presentation.subtitle = { type: 'literal', value: '70 - 72' };
+    value.modals.push(target);
+    const link = host.components.find(node => node.id === 'node-palette-local');
+    if (link?.type !== 'navigation-tile') throw new Error('Expected a sheet navigation tile');
+    link.action = { type: 'push', pageId: target.id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' };
+    const view = render(<Preview2 document={value} mode="use" surface={{ kind: 'modal', id: host.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+      window={previewWindows[0]} bezel={false} house={humidifierHouse()} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    const subtitle = () => view.container.querySelector('.sh-sheet-subtitle')?.textContent;
+    expect(subtitle()).toBe('Humidifying • 44%');
+    fireEvent.click(view.getByRole('button', { name: new RegExp(link.title) }));
+    expect(view.container.querySelector('.sh-sheet-title')?.textContent).toBe('Room');
+    expect(subtitle()).toBe('70 - 72');
+    fireEvent.click(view.getByRole('button', { name: /^Back$/ }));
+    expect(subtitle()).toBe('Humidifying • 44%');
+  });
 });

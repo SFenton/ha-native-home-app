@@ -1,11 +1,12 @@
 /**
- * `sh.tile-ground@1`: exact off/disabled grounds on state tiles, including component library bodies.
+ * `sh.tile-ground@1`: off/disabled grounds on state tiles, including component library bodies.
  * Run with `npx tsx scripts/generate-tile-ground-corpus.ts`.
  */
 import { at, node, symbolOf, writeFamily, type J, type TileCase } from './tilecontract-lib';
 
 const solid = (red = 58, green = 58, blue = 60): J => ({ type: 'solid-rgb', red, green, blue });
 const pair = (light = solid(255, 255, 255), dark = solid()): J => ({ type: 'solid-appearance', light, dark });
+const bound = (): J => ({ type: 'bound-color', value: { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'string', missing: 'unavailable' }, fallback: solid() });
 const tile = (rest: J = {}): J => node('ground', 'state-tile', { icon: symbolOf('lightbulb'), binding: { entityId: 'light.demo_lamp', styleId: 'demo-light' }, props: {}, ...rest });
 const cases: TileCase[] = [];
 const accept = (name: string, note: string, components: J[], tweak?: TileCase['tweak']) =>
@@ -20,13 +21,14 @@ accept('both', 'An off ground and a separate disabled ground.', [tile({ offFill:
 accept('on-component-template-node', 'A library body declares the capability even when unused.', [], envelope => {
   envelope.document.componentLibrary = [{ id: 'ground-template', name: 'Ground', node: tile({ offFill: solid() }) }];
 });
+accept('bound-color', 'A ground can follow the color an entity holds as text.', [tile({ offFill: bound() })]);
+accept('conditional', 'A ground can follow a rule.', [tile({ disabledFill: { type: 'conditional', cases: [{ when: { type: 'state', sourceId: 'source-entity', path: ['state'], in: ['on'] }, then: pair() }], otherwise: solid() } })]);
 accept('absent-needs-no-capability', 'No authored ground needs no new capability.', [tile()]);
 reject('capability-missing', 'The manifest must declare the ground capability.', [tile({ offFill: solid() })], 'capability_manifest_mismatch', '/capabilities', envelope => {
   envelope.capabilities = envelope.capabilities.filter((id: string) => id !== 'sh.tile-ground@1');
 });
 reject('standard', 'A standard fill is not an exact solid ground.', [tile({ offFill: { type: 'standard' } })], 'unknown_variant', at(0, '/offFill/type'));
-reject('conditional', 'A conditional fill is not an exact solid ground.', [tile({ offFill: { type: 'conditional', cases: [], otherwise: solid() } })], 'unknown_variant', at(0, '/offFill/type'));
-reject('bound-color', 'A bound color is not an exact solid ground.', [tile({ disabledFill: { type: 'bound-color', value: { type: 'literal', value: 'x' }, fallback: solid() } })], 'unknown_variant', at(0, '/disabledFill/type'));
+reject('bound-color-standard-fallback', 'A bound ground falls back to an exact color.', [tile({ disabledFill: { ...bound(), fallback: { type: 'standard' } } })], 'unknown_variant', at(0, '/disabledFill/fallback/type'));
 reject('rgba', 'RGBA is not an exact solid ground.', [tile({ offFill: { type: 'rgba', red: 1, green: 2, blue: 3, alpha: .5 } })], 'unknown_variant', at(0, '/offFill/type'));
 reject('hex-string', 'A hex string is not an exact solid ground.', [tile({ offFill: '#3A3A3C' })], 'invalid_value', at(0, '/offFill'));
 reject('over-255', 'Channels are bounded at 255.', [tile({ disabledFill: solid(1, 256, 3) })], 'limit_exceeded', at(0, '/disabledFill/green'));

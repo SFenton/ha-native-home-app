@@ -15,7 +15,6 @@ None
 Kind
 Air
 Appliance
-Climate
 Contact
 Fan
 Grill
@@ -31,8 +30,6 @@ Show state
 Words by state
 None
 Colors by state
-None
-Tint by mode
 None
 Partly Folded
 Automatic
@@ -52,7 +49,6 @@ More
 Close
 State Tile
 Add Colors by state
-Add Tint by mode
 Add When tapped
 Only show when: binary_sensor.demo_entity_77 is On or Open.
 
@@ -74,7 +70,6 @@ None
 Kind
 Air
 Appliance
-Climate
 Contact
 Fan
 Grill
@@ -90,8 +85,6 @@ Show state
 Words by state
 None
 Colors by state
-None
-Tint by mode
 None
 Partly Folded
 Automatic
@@ -127,7 +120,6 @@ More
 Close
 State Tile
 Add Colors by state
-Add Tint by mode
 Add When tapped
 Only show when: binary_sensor.demo_entity_77 is On or Open.
 hc-open-contact-0

@@ -30,7 +30,7 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   ]);
   for (const [suffix, projection, target] of [
     ['lights', 'lights', 'light.demo_study'],
-    ['climate', 'climate', 'sensor.demo_temperature'],
+    ['entity', 'entity', 'sensor.demo_temperature'],
     ['contacts', 'contacts', 'binary_sensor.demo_window'],
   ] as const) {
     const source: Source = { ...clone(status), inputs: {

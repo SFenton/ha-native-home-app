@@ -296,9 +296,10 @@ the native renderer owns the moving atmosphere layers. A target without the
 capability refuses the publication rather than drawing a substitute.
 Fixed native policy constants are visible but read-only.
 
-`modals[].presentation.subtitle` is an optional text slot for the sheet root
+`modals[].presentation.subtitle` is an optional text slot for the sheet
 (`sh.sheet-subtitle@1`). It accepts a literal, a typed string read, or a string
-expression. Pushed levels have no copy of the subtitle; Back resolves it
+expression. A modal pushed inside another sheet (`sh.sheet-modal-push@1`) shows its own;
+pushed pages and levels have none. Back resolves the root's
 against the current state without drawing or remembering unseen updates.
 The sheet keeps the same binding's last shown text while loading, and `whenUnavailable: "keep"`
 keeps its last answer rather than its fallback. Changing or removing the
@@ -908,7 +909,8 @@ A tile applies a style by id:
 #### Tile grounds (`sh.tile-ground@1`)
 
 `state-tile` optionally accepts `offFill` and `disabledFill`, each an exact `solid-rgb` or
-`solid-appearance` pair. The off ground covers off tiles and the remainder past a swipe or
+`solid-appearance` pair, a `conditional` of those, or a `bound-color` that follows an entity's color
+(both `sh.rules@1`; a bound color is clamped like a chip's fill, so white words read on it). The off ground covers off tiles and the remainder past a swipe or
 progress band. The disabled ground covers disabled and unavailable tiles; when absent it
 uses `offFill`, then the standard neutral ground. The fields are forbidden on projected
 faces. The capability is emitted only when either field is present, including in unused
@@ -2024,10 +2026,11 @@ Studio light templates keep a leading glyph separate from the trailing Power
 disc. Compact tiles can share a row when both fit. Custom Lights keeps its
 existing navigation face.
 
-For Climate room and detail overviews, Preview shows the range helper or the
-available numeric sensor range, without inventing a unit. If no reading
-remains, it shows the configured sensor count and includes the missing count
-for assistive technology. Item and summary formats keep their own fallback.
+A temperature range is an `entity` source over the Home Assistant helper that
+holds its text. A sensor reading is a `state-tile` whose subtitle gives the state
+one decimal place and the sensor's own unit, and whose `offFill` can follow a color helper. When some of a lights or
+contacts source's members have no reading, Preview says how many for assistive
+technology, as the app does.
 
 **Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.
 

@@ -39,14 +39,40 @@ describe('removed device-specific kinds are refused', () => {
     const { document, at } = withSource(homeStatus({ secondaryEntityId: { type: 'literal', value: 'sensor.demo_second' } }));
     expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/inputs/secondaryEntityId` });
   });
-  it('the air chip source, while the climate colour source stays', () => {
+  it.each(['aqiSourceId', 'colorSourceId'])('the %s of a room chip', key => {
     const document = corpus('family-room-chip');
     const chip = document.pages[0].components[0].children[1];
     const source = document.dataSources[0].id;
-    chip.props.chipSources = { colorSourceId: source, awaySourceIds: [], pluralContacts: false };
+    chip.props.chipSources = { alarmSourceId: source, awaySourceIds: [], pluralContacts: false };
     expect(issues(document)).toEqual([]);
-    chip.props.chipSources.aqiSourceId = source;
-    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: '/document/pages/0/components/0/children/1/props/chipSources/aqiSourceId' });
+    chip.props.chipSources[key] = source;
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `/document/pages/0/components/0/children/1/props/chipSources/${key}` });
+  });
+  it('the climate projection and its color', () => {
+    const climate = withSource(homeStatus({ projection: 'climate' }));
+    expect(issues(climate.document)).toContainEqual({ code: 'unknown_variant', pointer: `${climate.at}/inputs/projection` });
+    const color = withSource(homeStatus({ colorEntityId: { type: 'literal', value: 'input_text.demo_color' } }));
+    expect(issues(color.document)).toContainEqual({ code: 'unknown_field', pointer: `${color.at}/inputs/colorEntityId` });
+  });
+  it.each(['room-card', 'room-chip'])('the climate kind and the climate tone of a %s', type => {
+    const document = corpus('family-room-chip');
+    const node = document.pages[0].components[0].children[1];
+    node.type = type;
+    const at = '/document/pages/0/components/0/children/1/props';
+    node.props.climateActionTone = false;
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/climateActionTone` });
+    delete node.props.climateActionTone;
+    node.props.kind = 'climate';
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/kind` });
+  });
+  it('the climate kind and tone of a room face on a state tile', () => {
+    const document = corpus('room-tile-face');
+    const face = document.pages[0].components[0].props.roomFace, at = '/document/pages/0/components/0/props/roomFace';
+    face.climateActionTone = true;
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/climateActionTone` });
+    delete face.climateActionTone;
+    face.kind = 'climate';
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/kind` });
   });
   it('the air purifier model and its capability', () => {
     const { document, at } = withSource({ id: 'purifier', kind: 'model', model: 'air-purifier@1', inputs: {
@@ -86,5 +112,38 @@ describe('the room card of kind air', () => {
     expect(card.innerHTML).toContain('#006E62');
     cleanup();
     expect(draw('off').innerHTML).not.toContain('#006E62');
+  });
+});
+
+describe('the generic parts that replaced the climate kind', () => {
+  afterEach(cleanup);
+  const document = corpus('fixture-home-domains') as CompositionDocument & J;
+  const draw = (surface: { kind: 'page' | 'modal'; id: string }, states: J[]) => {
+    const { container } = render(<Preview2 document={document} mode="use" surface={surface} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      house={houseFrom({ states: states.map(state => ({ name: 'Demo', ...state })) as never })} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    return (id: string) => container.querySelector<HTMLElement>(`[data-sel="node:${id}"]`)!;
+  };
+  it('a range chip reads its helper and fills with the color a second helper holds', () => {
+    const range = { entityId: 'input_text.demo_entity_127', state: '68.0°F - 72.9°F' };
+    const chip = (states: J[]) => draw({ kind: 'page', id: document.pages[0].id }, states)('hc-chip-2').querySelector<HTMLElement>('.sh-chip')!;
+    const colored = chip([range, { entityId: 'input_text.demo_entity_126', state: '#195482' }]);
+    expect(colored.textContent).toContain('68.0°F - 72.9°F');
+    // The helper's color, scaled as every bound fill is (`fillScale`).
+    expect(colored.style.background).toBe('rgb(18, 61, 95)');
+    cleanup();
+    expect(chip([range]).style.background).toBe('');
+  });
+  it('a sensor tile cuts to one decimal, adds its own unit and says Unknown or Unavailable, and a vent card says its state', () => {
+    const tile = draw({ kind: 'page', id: 'hc-climate-demo-room-1-detail' }, [
+      { entityId: 'sensor.demo_entity_274', state: '71.26', unit: '°F' }, { entityId: 'sensor.demo_entity_276', state: '21', unit: '°C' },
+      { entityId: 'sensor.demo_entity_278', state: 'unknown', unit: '°F' }, { entityId: 'sensor.demo_entity_280', state: 'unavailable', unit: '°F' },
+      { entityId: 'cover.demo_entity_281', state: 'open' },
+    ]);
+    expect([0, 1, 2, 3, 4].map(at => tile(`hc-climate-demo-room-1-item-${at}`).querySelector('.sh-tile-line')?.textContent)).toEqual(['71.2°F', '21.0°C', 'Unknown', 'Unavailable', 'Open']);
+    expect(tile('hc-climate-demo-room-1-item-4').innerHTML).toContain('#3B58B8');
+  });
+  it('the thermostat model is not one of them', () => {
+    expect(document.dataSources.some(source => source.kind === 'model' && source.model === 'climate@1')).toBe(true);
+    expect(issues(document)).toEqual([]);
   });
 });

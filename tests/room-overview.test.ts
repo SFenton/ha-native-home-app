@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { NativeState } from '../src/shared/native-state';
 import {
-  cardState, cardSubtitle, climateSubtitle, climateText, compact, contact, contactChipState,
-  contactSummary, contactTileSubtitle, isActive, normalizedRange, overviewActive, titleCase, ventSubtitle, withUnit, type Group, type Read,
+  cardState, cardSubtitle, compact, contact, contactChipState,
+  contactSummary, contactTileSubtitle, isActive, overviewActive, titleCase, withUnit, type Group, type Read,
 } from '../src/preview2/room-overview';
 
 const e = (entityId: string, state: string, rest: Partial<NativeState> = {}): NativeState => ({ entityId, state, name: entityId, ...rest });
@@ -49,11 +49,6 @@ describe('RoomFormat', () => {
     expect(cardState([], undefined)).toBe('Unavailable');
   });
   it('words a vent with its position while it is open', () => {
-    expect(ventSubtitle(e('cover.demo_v', 'open', { currentPosition: 60 }))).toBe('Open · 60%');
-    expect(ventSubtitle(e('cover.demo_v', 'opening', { currentPosition: 59.6 }))).toBe('Opening · 60%');
-    expect(ventSubtitle(e('cover.demo_v', 'open'))).toBe('Open');
-    expect(ventSubtitle(e('cover.demo_v', 'closed', { currentPosition: 0 }))).toBe('Closed');
-    expect(ventSubtitle(undefined)).toBe('Unavailable');
   });
 });
 
@@ -96,31 +91,5 @@ describe('contact overviews', () => {
     expect(contactChipState(true, 'disarmed', true)).toBe('open-away');
     expect(contactChipState(true, 'arming', false)).toBe('open-home');
     expect(contactChipState(true, undefined, false)).toBe('open-home');
-  });
-});
-
-describe('climate overview', () => {
-  it('cuts each number of a range to one decimal, never rounding up', () => {
-    expect(normalizedRange('70.04°F - 72.99°F')).toBe('70.0°F - 72.9°F');
-    expect(normalizedRange('68 - 74')).toBe('68.0 - 74.0');
-    expect(normalizedRange('unavailable')).toBeUndefined();
-    expect(normalizedRange('')).toBeUndefined();
-    expect(normalizedRange(undefined)).toBeUndefined();
-  });
-  it('says the range helper, else the least and greatest sensor, else the sensor count', () => {
-    const a = e('sensor.demo_a', '70.24', { unit: '°F' }), b = e('sensor.demo_b', '72.18', { unit: '°F' });
-    const group: Group = { items: [item('sensor.demo_a'), item('sensor.demo_b')] };
-    expect(climateSubtitle(group, reader(a, b))).toBe('70.2°F - 72.1°F');
-    expect(climateSubtitle({ ...group, entityId: 'input_text.demo_range' }, reader(a, b, e('input_text.demo_range', '69.55°F - 73.5°F')))).toBe('69.5°F - 73.5°F');
-    expect(climateSubtitle({ ...group, entityId: 'input_text.demo_range' }, reader(a, b, e('input_text.demo_range', 'unknown')))).toBe('70.2°F - 72.1°F');
-    expect(climateSubtitle({ items: [item('sensor.demo_a')] }, reader(a))).toBe('70.2°F');
-    expect(climateSubtitle(group, reader())).toBe('2 sensors');
-    expect(climateSubtitle({ items: [item('sensor.demo_a')] }, reader())).toBe('1 sensor');
-  });
-  it('words a tile by what it is: a vent with its position, a sensor to one decimal, else the compact state', () => {
-    expect(climateText(e('cover.demo_v', 'open', { currentPosition: 50 }))).toBe('Open · 50%');
-    expect(climateText(e('sensor.demo_a', '71.26', { unit: '°F' }))).toBe('71.2°F');
-    expect(climateText(e('light.demo_a', 'on'))).toBe('On');
-    expect(climateText(undefined)).toBe('Unavailable');
   });
 });

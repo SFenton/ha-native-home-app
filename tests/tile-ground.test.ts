@@ -22,9 +22,9 @@ const compile = (fields: Record<string, unknown>, page = 2) => {
 };
 
 describe('tile ground contract', () => {
-  it('has six accepted and ten rejected fixtures in the exact index', () => {
-    expect(ours.filter(item => item.outcome === 'accept')).toHaveLength(6);
-    expect(ours.filter(item => item.outcome === 'reject')).toHaveLength(10);
+  it('has eight accepted and nine rejected fixtures in the exact index', () => {
+    expect(ours.filter(item => item.outcome === 'accept')).toHaveLength(8);
+    expect(ours.filter(item => item.outcome === 'reject')).toHaveLength(9);
     const shipped = JSON.parse(bytes('capabilities.json')) as string[];
     expect(shipped).toEqual([...shipped].sort());
     expect(shipped).toContain('sh.tile-ground@1');

@@ -56,7 +56,7 @@ describe('Rule 1: the properties rows', () => {
     expect(summarize(home, 'states', ['on', 'open'])).toBe('2 states');
     expect(summarize(home, 'states', ['on'])).toBe('1 state');
     expect(summarize(home, 'stateLabels', [])).toBe('None');
-    expect(summarize(home, 'colorSourceId', undefined)).toBe('None');
+    expect(summarize(home, 'alarmSourceId', undefined)).toBe('None');
     expect(summarize(home, 'action', undefined)).toBe('Nothing');
   });
 

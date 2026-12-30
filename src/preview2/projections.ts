@@ -9,7 +9,7 @@ import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
 import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
 import {
-  cardSubtitle, climateSubtitle, climateText, contactChipState, isActive as roomIsActive, isOpen, isVentOpen,
+  cardSubtitle, contactChipState, isActive as roomIsActive, isOpen,
   overviewActive, type Group,
 } from './room-overview';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
@@ -18,7 +18,7 @@ import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value,
  * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity`, `power-toggle@1`,
  * `home-status@1`, `home-light@1`, `alarm-mode@1` and `security-door@1`; every other model is `unavailable`, which a node
  * draws as its own `unavailableText`. The text rules follow `RoomFormat` and `ServerUIHomeStatus` in the app; the room and
- * detail sentences and the climate summaries are simplified (a state, not the full sentence).
+ * detail sentences are simplified (a state, not the full sentence).
  */
 
 /** The house as the preview sees it: `states` is undefined until the first read arrives. */
@@ -129,29 +129,29 @@ const result = (model: string, phase: Phase, fields: Record<string, Json>): Proj
 function statusFamily(inputs: Extract<Source, { model: 'home-status@1' }>['inputs']): string {
   switch (inputs.projection) {
     case 'lights': return 'lights';
-    case 'climate': return inputs.format === 'item' && inputs.entityIds[0]?.value.startsWith('cover.') ? 'vents' : 'climate';
     case 'contacts': return 'contact';
     default: return 'neutral';
   }
 }
 
+/** `EntityState.isUnavailable`: only a missing entity and Home Assistant's own two words. A helper that holds the text "Unknown" has an answer. */
+const noAnswer = (entity: NativeState | undefined) => !entity || entity.state === 'unavailable' || entity.state === 'unknown';
+
 /**
  * `ServerUIHomeStatus.projectState`: the state, words and activity of a status source. The `room` and `detail` formats are the overview
- * sentences (`RoomOverview.cardSubtitle`, `climateSubtitle`, in `room-overview.ts`); `family` is the colour family the overview tile takes.
+ * sentences (`RoomOverview.cardSubtitle`, in `room-overview.ts`); `family` is the colour family the overview tile takes.
  */
 function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: House, overlay: Overlay): Projection {
   const { inputs, labels } = source, read = (id: string) => shownEntity(house, overlay, id);
-  const safe = (id: string | undefined) => { const found = id ? read(id) : undefined; return found && !isDead(found.state) ? found : undefined; };
+  const safe = (id: string | undefined) => { const found = id ? read(id) : undefined; return noAnswer(found) ? undefined : found; };
   const family = statusFamily(inputs);
   const done = (state: string, text: string, phase: Phase, extra: Record<string, Json> = {}, active = false) =>
     result(source.model, phase, { stateText: text, state, isActive: active, phase, family, projection: inputs.projection, format: inputs.format, ...extra });
   if (!house.states) return done('loading', labels.loading, 'loading');
   const ids = inputs.entityIds.map(entry => entry.value);
   if (!ids.length) return done('empty', labels.empty, 'ready');
-  const entities = ids.map(read), missing = entities.filter(entity => !entity || isDead(entity.state)).length;
-  const climateGroup = inputs.projection === 'climate' && (inputs.format === 'room' || inputs.format === 'detail');
-  const rescued = inputs.projection === 'climate' && Boolean(safe(inputs.rangeEntityId?.value));
-  if (missing === entities.length && !rescued && !climateGroup) return done('unavailable', labels.unavailable, 'unavailable');
+  const entities = ids.map(read), missing = entities.filter(noAnswer).length;
+  if (missing === entities.length) return done('unavailable', labels.unavailable, 'unavailable');
   if (inputs.projection === 'entity') return entities[0] ? done(entities[0].state, entities[0].state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
   const group: Group = {
     entityId: inputs.rangeEntityId?.value,
@@ -160,28 +160,19 @@ function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: 
       return { entityId: id, title: member?.title ?? '', contactCount: member?.contactCount ?? 1, contactKind: member?.contactKind };
     }),
   };
-  if (inputs.projection === 'lights' || inputs.projection === 'contacts') {
-    const kind = inputs.projection;
-    const test = kind === 'lights' ? roomIsActive : isOpen;
-    const count = entities.filter(entity => test(entity)).length;
-    const active = kind === 'lights' && inputs.format !== 'summary' ? overviewActive('lights', group, safe) : count > 0;
-    // A partial sensor set cannot vouch for a closed or off house.
-    if (missing > 0 && !active) return done('unavailable', labels.unavailable, 'unavailable');
-    const text = inputs.format === 'item'
-      ? kind === 'contacts' ? contactText(entities[0]) : compactState(entities[0])
-      : inputs.format === 'room' || inputs.format === 'detail' ? cardSubtitle(kind, group, safe)
-        : active ? `${count}${labels.countSuffix}` : labels.idle;
-    const away = (inputs.awayEntityIds ?? []).some(id => read(id.value)?.state === 'on');
-    const state = kind === 'contacts' ? contactChipState(active, inputs.alarmEntityId ? read(inputs.alarmEntityId.value)?.state : undefined, away) : active ? 'active' : 'idle';
-    return done(state, text, 'ready', { count, total: ids.length, hasAggregate: kind === 'lights' && Boolean(safe(group.entityId)) }, active);
-  }
-  const cover = inputs.format === 'item' && entities[0]?.entityId.startsWith('cover.') === true && isVentOpen(entities[0]);
-  if (inputs.format === 'item') return done(cover ? 'active' : 'idle', climateText(entities[0]), 'ready', {}, cover);
-  if (inputs.format === 'summary') {
-    const lead = safe(inputs.rangeEntityId?.value ?? ids[0]);
-    return lead ? done('idle', lead.state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
-  }
-  return done('idle', climateSubtitle(group, safe), 'ready', { total: ids.length, unavailableCount: missing });
+  const kind = inputs.projection;
+  const test = kind === 'lights' ? roomIsActive : isOpen;
+  const count = entities.filter(entity => test(entity)).length;
+  const active = kind === 'lights' && inputs.format !== 'summary' ? overviewActive('lights', group, safe) : count > 0;
+  // A partial sensor set cannot vouch for a closed or off house.
+  if (missing > 0 && !active) return done('unavailable', labels.unavailable, 'unavailable');
+  const text = inputs.format === 'item'
+    ? kind === 'contacts' ? contactText(entities[0]) : compactState(entities[0])
+    : inputs.format === 'room' || inputs.format === 'detail' ? cardSubtitle(kind, group, safe)
+      : active ? `${count}${labels.countSuffix}` : labels.idle;
+  const away = (inputs.awayEntityIds ?? []).some(id => read(id.value)?.state === 'on');
+  const state = kind === 'contacts' ? contactChipState(active, inputs.alarmEntityId ? read(inputs.alarmEntityId.value)?.state : undefined, away) : active ? 'active' : 'idle';
+  return done(state, text, 'ready', { count, total: ids.length, unavailableCount: missing, hasAggregate: kind === 'lights' && Boolean(safe(group.entityId)) }, active);
 }
 
 const sourceIndexes = new WeakMap<object, ReadonlyMap<string, Source>>();

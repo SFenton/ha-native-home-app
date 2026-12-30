@@ -86,7 +86,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/component-state-tile-body.json": "24413a1009bd898c4d5abf0911bb9eedffc4328ff24eb8549da9a03ef8d66773",
   "contract/corpus/accept/component-two-uses-one-page.json": "ff38373ea84c3345c8abc73123423830924b8bd57cacd483e35d5ebef89a462b",
   "contract/corpus/accept/component-unused-entry.json": "c81b54287013d4f8e04c6bfe6683b283e5423700677c553ccc5e4764fe618701",
-  "contract/corpus/accept/fixture-home-domains.json": "39f0d32eddbc17cf602699b9d00d6d93ca0d96e1ac5793918d4a4aef1bd27e54",
+  "contract/corpus/accept/fixture-home-domains.json": "4f655aaf4f51e2fc1372de931db37270e41e7790fa4b17edaf4afc74fca38c7e",
   "contract/corpus/accept/fixture-home-primitives.json": "a1482de6fc7d6a3f9c07576fdc1992d79ddc0c957c4f011df3001baac8330a93",
   "contract/corpus/accept/grid-groups-order-follows-the-list.json": "b499df1cb6d704f2ec1496ba85110ce6e70033adb2321df1a1783fd2b9e364a3",
   "contract/corpus/accept/grid-groups-single-group.json": "d975fe637d93d1da65957debdfec05cb7ff00c2ee27d1a5a66407012432b2fc3",
@@ -161,12 +161,12 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/sheet-modal-push-ground-mismatch-transitive.json": "a157a04dd7a93d5c8fc36a74d20a89cf33b7995a3bd1f3d9c1f3a42c6a017f86",
   "contract/corpus/reject/sheet-modal-push-ground-mismatch.json": "1fe736dca3a80c29e7e68ad96957ac136d5f6602bfbc61025cb43abd1aabbcb1",
   "contract/corpus/reject/sheet-modal-push-unknown-id.json": "615a8747858ad525e8c88ffb3177015ade35ec64f59a79375e89fef476170394",
-  "src/preview2/fixtures/home-domains.json": "c35dc370eb0ec76448911a9225376756b3fcac189ddba3df61a53c3d51bd37fb",
+  "src/preview2/fixtures/home-domains.json": "c47d144de6f23bf5ad31617e4c4888d64b97348e15c546db4402d901bc5e1745",
   "tests/fixtures/home-primitives.json": "c4ebdc3b621a82b1cebf52806f2764f95fb7a5f23c24511b9440e5a6fd4789c5",
-  "tests/fixtures/templates-lamps-set.json": "0e724b2406f5a7ebc3336a073923291926edc25f07bfe1ad9ec4814e9705b430",
-  "tests/fixtures/templates-lamps.json": "419de707b946a3d4cd8ba539f634e65bbd00d87b7723e17c904f0f6cbc14c1fc",
-  "tests/fixtures/templates-light-tile.json": "1c1f76922a810143232f2b235a5f59e62545a0f57843f7306b17ebec15a87ad5",
-  "tests/fixtures/templates-repeats.json": "531d26c76c0d257b69aa6ae9109b4a92ef925c7a8ec77dd88c7b907d71946a6c"
+  "tests/fixtures/templates-lamps-set.json": "15e5d7548ae66bae260b5eb4ef670c2c1437c94b16a83c5f3739df876d697141",
+  "tests/fixtures/templates-lamps.json": "ab1bdaf18e7de0f91de27ad9247f9ae3f3eb4fb053c1ab36762dbb9dd88adde1",
+  "tests/fixtures/templates-light-tile.json": "50da48ea37e7486b8ed4abfbbb0daa45e2f16224961cee77cdbe38b991d0c7e8",
+  "tests/fixtures/templates-repeats.json": "e98237e44d8b3b02b459686836f48dff4a502f2e1f64856f59401b8df9f17162"
 };
 
 export const newCompatibilityFiles = [
@@ -234,6 +234,7 @@ export const newCompatibilityFiles = [
   'reject/continuous-commit-swipe-stopper.json',
   'reject/grammar-bound-slider-invalid-range.json',
   'accept/grammar-bound-choice-visible-when.json',
+  'accept/grammar-state-tile-reading-with-unit.json',
   'accept/tile-ground-off-fill.json',
   'accept/tile-ground-off-fill-pair.json',
   'accept/tile-ground-disabled-fill.json',
@@ -242,8 +243,9 @@ export const newCompatibilityFiles = [
   'accept/tile-ground-absent-needs-no-capability.json',
   'reject/tile-ground-capability-missing.json',
   'reject/tile-ground-standard.json',
-  'reject/tile-ground-conditional.json',
-  'reject/tile-ground-bound-color.json',
+  'accept/tile-ground-bound-color.json',
+  'accept/tile-ground-conditional.json',
+  'reject/tile-ground-bound-color-standard-fallback.json',
   'reject/tile-ground-rgba.json',
   'reject/tile-ground-hex-string.json',
   'reject/tile-ground-over-255.json',
@@ -621,7 +623,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1685,
-  activeCount: 2223,
+  activeCount: 2225,
   frozenIdentity: 'f0f9f6d45623b8e1659de90251e61f7dc6a61575019dd27985093f81957203ab',
   frozenResult: '163914fcebb3b4758735c70bc12bb3a48f8d43dd1a2e170fbf54edd0ff4b23da',
 };
