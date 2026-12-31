@@ -571,52 +571,41 @@ reject('values-key-capability-missing', 'A use that holds a values key must list
 
 // MARK: Examples
 // The four examples of the templates research note (build/research/component-templates.md 5.1), compiled. Every entity id is a placeholder.
-/** The humidifier source the sheet reads: one model source, every entity id invented. */
-const humidifierSource: J = {
-  id: 'humidifier-main', kind: 'model', model: 'humidifier@1', inputs: {
-    id: 'humidifier-main', title: 'Humidifier', applyProfileScriptService: 'example_humidifier_profile', currentHumidityEntityId: 'sensor.example_humidifier_humidity',
-    currentTemperatureEntityId: 'sensor.example_humidifier_temperature', displayEntityId: 'switch.example_humidifier_display',
-    humidifyingEntityId: 'binary_sensor.example_humidifier_running', mistLevelEntityId: 'number.example_humidifier_mist', modeEntityId: 'select.example_humidifier_mode',
-    powerEntityId: 'switch.example_humidifier_power', scheduleEnabledEntityId: 'input_boolean.example_humidifier_schedule_on', scheduleEntityId: 'schedule.example_humidifier',
-    scheduleId: 'example_humidifier', setLevelScriptService: 'example_humidifier_level', tankRemovedEntityId: 'binary_sensor.example_humidifier_tank',
-    targetHumidityEntityId: 'number.example_humidifier_target', timerMinutesEntityId: 'number.example_humidifier_timer', timerRemainingEntityId: 'sensor.example_humidifier_remaining',
-    vacationModeEntityId: 'input_boolean.example_humidifier_vacation', warmLevelEntityId: 'number.example_humidifier_warm', waterLowEntityId: 'binary_sensor.example_humidifier_water',
+/** The fan source the sheet reads: one model source, every entity id invented. */
+const fanSource: J = {
+  id: 'fan-main', kind: 'model', model: 'bathroom-fan@1', inputs: {
+    id: 'fan-main', roomTitle: 'Bathroom', autoUnlockEntityId: 'input_boolean.example_fan_unlock', deadlineEntityId: 'input_datetime.example_fan_deadline',
+    lockEntityId: 'input_boolean.example_fan_lock', pendingEntityId: 'input_boolean.example_fan_pending', powerEntityId: 'switch.example_fan_power',
+    scriptService: 'example_fan_timer', timerEntityId: 'timer.example_fan',
   },
 };
-const deviceLabels = { loading: 'Loading', unavailable: 'Unavailable', failed: 'Failed', on: 'On', off: 'Off', action: 'Apply', cancel: 'Cancel', footnote: '',
-  sleep: 'Sleep', tankFault: 'Tank removed', waterFault: 'Water low', invalidTarget: 'Invalid', highTarget: 'High' };
+const deviceLabels = { loading: 'Loading', unavailable: 'Unavailable', failed: 'Failed', on: 'On', off: 'Off', action: 'Apply', cancel: 'Cancel', footnote: '' };
 const deviceControl = (id: string, title: string, control: string, extra: J = {}): J => node(id, 'room-device-control', {
-  title, icon: symbol('humidifier'), binding: { sourceId: 'humidifier-main' }, props: { control, family: 'water', options: [], labels: deviceLabels, ...extra },
+  title, icon: symbol('fan'), binding: { sourceId: 'fan-main' }, props: { control, family: 'air', options: [], labels: deviceLabels, ...extra },
 });
-const humidifierBody = (): J => node('tabs', 'local-tabs', {
-  title: 'Humidifier', props: { stateId: 'humidifier-tab', transition: 'canonical-swap@1' },
+const fanBody = (): J => node('tabs', 'local-tabs', {
+  title: 'Fan', props: { stateId: 'fan-tab', transition: 'canonical-swap@1' },
   tabs: [
-    { id: 'controls', label: 'Controls', children: [
-      deviceControl('power', 'Power', 'humidifier-power'),
-      deviceControl('mode', 'Mode', 'humidifier-mode', { options: ['Manual', 'Target Humidity', 'Sleep'].map(value => ({ value, label: value })) }),
-      deviceControl('target', 'Target', 'humidifier-target'),
-      deviceControl('timer', 'Timer', 'humidifier-timer'),
-      deviceControl('display', 'Display', 'humidifier-display'),
-      deviceControl('level', 'Humidity', 'humidifier-info', { info: 'humidity' }),
-    ] },
-    { id: 'schedules', label: 'Schedules', children: [deviceControl('scheduling', 'Schedules', 'humidifier-scheduling')] },
+    { id: 'controls', label: 'Controls', children: [deviceControl('power', 'Power', 'fan-power'), deviceControl('lock', 'Lock', 'fan-lock')] },
+    { id: 'timer', label: 'Timer', children: [deviceControl('timer', 'Timer', 'fan-timer', {
+      options: ['15', '30'].map(value => ({ value, label: `${value} Minutes`, actionLabel: `Run ${value} Minutes` })), initialMinutes: 30 })] },
   ],
 });
-const humidifierBindings = (): J[] => [
+const fanBindings = (): J[] => [
   { param: 'tabs', nodeId: 'tabs', field: 'props/stateId' },
-  ...['power', 'mode', 'target', 'timer', 'display', 'level', 'scheduling'].map(nodeId => ({ param: 'device', nodeId, field: 'binding/sourceId' })),
+  ...['power', 'lock', 'timer'].map(nodeId => ({ param: 'device', nodeId, field: 'binding/sourceId' })),
 ];
-const humidifierSheet = (): J => entry('humidifier-sheet', 'Humidifier Sheet', humidifierBody(), {
-  origin: { id: 'kit.humidifier-sheet', version: 1 },
-  params: [{ name: 'device', kind: 'source-id', label: 'Humidifier' }, { name: 'tabs', kind: 'state-id', label: 'Tab' }], bindings: humidifierBindings(),
+const fanSheet = (): J => entry('fan-sheet', 'Fan Sheet', fanBody(), {
+  origin: { id: 'kit.fan-sheet', version: 1 },
+  params: [{ name: 'device', kind: 'source-id', label: 'Fan' }, { name: 'tabs', kind: 'state-id', label: 'Tab' }], bindings: fanBindings(),
 });
-const humidifierTabs = (id: string): J => ({ id, type: 'choice', initial: 'controls', options: [{ id: 'controls', label: 'Controls' }, { id: 'schedules', label: 'Schedules' }] });
-accept('example-humidifier-sheet', 'Humidifier sheet (research 5.1): a tab body of room-device controls, one source parameter and one tab-state parameter; two sheets keep two tab selections.', {
-  sources: [humidifierSource, { ...humidifierSource, id: 'humidifier-second', inputs: { ...humidifierSource.inputs, id: 'humidifier-second' } }],
-  localState: [humidifierTabs('humidifier-tab'), humidifierTabs('humidifier-tab-2')],
-  library: [humidifierSheet()],
-  components: [ref('humidifier-body', 'humidifier-sheet', { args: { device: 'humidifier-main', tabs: 'humidifier-tab' } }),
-    ref('humidifier-body-2', 'humidifier-sheet', { args: { device: 'humidifier-second', tabs: 'humidifier-tab-2' } })],
+const fanTabs = (id: string): J => ({ id, type: 'choice', initial: 'controls', options: [{ id: 'controls', label: 'Controls' }, { id: 'timer', label: 'Timer' }] });
+accept('example-fan-sheet', 'Fan sheet: a tab body of room-device controls, one source parameter and one tab-state parameter; two sheets keep two tab selections.', {
+  sources: [fanSource, { ...fanSource, id: 'fan-second', inputs: { ...fanSource.inputs, id: 'fan-second' } }],
+  localState: [fanTabs('fan-tab'), fanTabs('fan-tab-2')],
+  library: [fanSheet()],
+  components: [ref('fan-body', 'fan-sheet', { args: { device: 'fan-main', tabs: 'fan-tab' } }),
+    ref('fan-body-2', 'fan-sheet', { args: { device: 'fan-second', tabs: 'fan-tab-2' } })],
 });
 
 /** A light button from generic parts: a toggle tile whose state read and two service targets follow one entity parameter. */

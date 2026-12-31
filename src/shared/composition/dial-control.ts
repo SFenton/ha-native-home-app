@@ -26,7 +26,6 @@ export const DIAL_TEMPERATURE_COMMAND_CAPABILITY = 'sh.dial-temperature-command@
 export const DIAL_SYSTEM_INK_CAPABILITY = 'sh.dial-system-ink@1';
 export const DIAL_CAPTION_CONTEXT_CAPABILITY = 'sh.dial-caption-context@1';
 export const DIAL_BED_SIDE_TARGET_CAPABILITY = 'sh.dial-bed-side-target@1';
-export const DIAL_HUMIDIFIER_NUMBER_CAPABILITY = 'sh.dial-humidifier-number@1';
 
 const stopperCaption = object({
   type: z.literal('stopper-values'),
@@ -110,53 +109,6 @@ export const bedSideDialControlPropsSchema = object({
 });
 /** The projected dial's spoken readout is an authored literal only. */
 export const bedSideDialControlA11ySchema = object({ label: literalTextValue });
-export const humidifierDialControlCommandSchema = z.string().pipe(z.enum(['mist', 'target-humidity']));
-export type HumidifierDialControlCommand = z.infer<typeof humidifierDialControlCommandSchema>;
-/** The exact Humidifier provider owned by a numeric dial projection. */
-export const humidifierDialControlBindingSchema = object({
-  projection: z.literal('humidifier-number@1'), sourceId: id, command: humidifierDialControlCommandSchema,
-});
-/** The copy a Humidifier dial consumes. Command-specific fields are checked with the binding command. */
-export const humidifierDialControlLabelsSchema = object({
-  action: text(240), loading: text(240), unavailable: text(240), failed: text(240),
-  off: text(240).optional(), sleep: text(240).optional(),
-  invalidTarget: text(240).optional(), highTarget: text(240).optional(),
-  tankFault: text(240).optional(), waterFault: text(240).optional(),
-  footnote: text(2000).optional(),
-});
-/** A Humidifier dial's closed, provider-owned props. The provider supplies range, value, ink and behavior. */
-export const humidifierDialControlPropsSchema = object({
-  labels: humidifierDialControlLabelsSchema,
-  faultFeedback: z.literal('shared').optional(),
-  presentation: object({ type: z.enum(['section-heading', 'capsule']) }).optional(),
-});
-export interface HumidifierDialControlProblem {
-  code: 'missing_required' | 'unknown_field' | 'invalid_combination';
-  at: string;
-}
-/** The command-specific copy and opt-ins shared by the schema and legacy Humidifier atoms. */
-export function humidifierDialControlProblems(
-  command: HumidifierDialControlCommand,
-  props: z.infer<typeof humidifierDialControlPropsSchema>,
-): HumidifierDialControlProblem[] {
-  const out: HumidifierDialControlProblem[] = [];
-  const labels = props.labels;
-  const required = command === 'mist'
-    ? ['off', 'sleep'] as const
-    : ['invalidTarget', 'highTarget'] as const;
-  const other = command === 'mist'
-    ? ['invalidTarget', 'highTarget'] as const
-    : ['off', 'sleep'] as const;
-  for (const key of required) if (labels[key] === undefined) out.push({ code: 'missing_required', at: `/props/labels/${key}` });
-  for (const key of other) if (labels[key] !== undefined) out.push({ code: 'unknown_field', at: `/props/labels/${key}` });
-  if (props.faultFeedback !== 'shared') {
-    for (const key of ['tankFault', 'waterFault'] as const)
-      if (labels[key] === undefined) out.push({ code: 'missing_required', at: `/props/labels/${key}` });
-  }
-  if (props.presentation && (command !== 'target-humidity' || props.presentation.type !== 'section-heading'))
-    out.push({ code: 'invalid_combination', at: '/props/presentation/type' });
-  return out;
-}
 /** A structural problem and where it is, relative to the node (`/props/range/max`). */
 export interface DialControlProblem { code: 'invalid_value' | 'limit_exceeded' | 'duplicate_id' | 'missing_required' | 'invalid_combination' | 'invalid_reference'; at: string }
 

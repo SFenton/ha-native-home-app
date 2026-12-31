@@ -630,7 +630,7 @@ describe('the handshake for sh.component-ref@1', () => {
 
   it('compiles the four template examples and expands them into plain nodes over declared sources', () => {
     const examples = cases.filter(item => /accept\/component-example-/.test(item.file));
-    expect(examples.map(item => item.file.replace(/^.*component-example-|\.json$/g, '')).sort()).toEqual(['bed-sheet', 'humidifier-sheet', 'light-button', 'vent-tile']);
+    expect(examples.map(item => item.file.replace(/^.*component-example-|\.json$/g, '')).sort()).toEqual(['bed-sheet', 'fan-sheet', 'light-button', 'vent-tile']);
     for (const item of examples) {
       const document = JSON.parse(corpus(item.file).toString('utf8')).document as CompositionDocument;
       expect(() => compileCompositionDocument(document)).not.toThrow();

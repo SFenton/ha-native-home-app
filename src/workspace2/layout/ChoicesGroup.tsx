@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp, Check, ChevronRight, Plus, Trash2 } from 'lucide-re
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import { evaluatePredicate } from '../../preview2/evaluate';
 import { createId } from '../../shared/ids';
-import { HUMIDIFIER_CHOICE_PROJECTION } from '../../shared/composition/humidifier-choice';
 import { ensureSource } from '../add/sources';
 import { defaultAction } from '../editors/action';
 import { TextInput } from '../editors/controls';
@@ -13,7 +12,7 @@ import { EntityField } from '../pickers/PickerField';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import { ObjectRows, useRows } from '../rows';
 import OptionsFromEntity from './OptionsFromEntity';
-import { HumidifierChoiceInspector } from './HumidifierChoiceInspector';
+import { ClimateChoiceInspector } from './ClimatePresentationInspector';
 import { CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
 
 /** The most choices a Choice holds, and the count past which a phone may cut the segments. */
@@ -68,9 +67,8 @@ function ChoicePage({ path, index }: { path: EditorPath; index: number }) {
 /** The Choices group of a Choice: a 44 px row for each choice, Add Choice (up to 12) and Fill From an Entity…. */
 export default function ChoicesGroup({ path }: { path: EditorPath }) {
   const { document } = useRows();
-  const projection = valueAt(document, [...path, 'binding', 'projection']);
-  const projected = projection === HUMIDIFIER_CHOICE_PROJECTION || projection === CLIMATE_MENUS_PROJECTION;
-  return <><HumidifierChoiceInspector path={path}/>{!projected && <GenericChoicesGroup path={path}/>}</>;
+  const projected = valueAt(document, [...path, 'binding', 'projection']) === CLIMATE_MENUS_PROJECTION;
+  return <><ClimateChoiceInspector path={path}/>{!projected && <GenericChoicesGroup path={path}/>}</>;
 }
 
 function GenericChoicesGroup({ path }: { path: EditorPath }) {

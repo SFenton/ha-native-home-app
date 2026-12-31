@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import { replaceAt, type EditorPath } from '../../composition-editor';
+import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import { acceptsClimateMenus, acceptsClimateNotice } from '../../shared/composition/climate';
-import { authoredClimateMenus, authoredClimateNotice, climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
-import type { ClimateAwayInlineAlertNode, ClimateMenusControlNode, CompositionNode } from '../../shared/composition/schema';
+import { authoredClimateMenus, authoredClimateNotice, climateMenusFrom, climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
+import { isClimateMenusControlNode, type BoundControlNode, type InlineAlertNode, type ClimateMenusControlNode, type CompositionNode } from '../../shared/composition/schema';
 import { TextField } from '../../ui';
 import { IconField } from '../pickers/PickerField';
+import { SelectMenu } from '../SelectMenu';
 import SourceField from '../pickers/SourceField';
 import { useRows } from '../rows';
 
@@ -13,7 +14,7 @@ const Row = ({ children }: { children: ReactNode }) => <div className="w2-row">{
 const Group = ({ title, children }: { title: string; children: ReactNode }) =>
   <section className="w2-group" aria-label={title}><h3 className="w2-group-title">{title}</h3>{children}</section>;
 
-function PresentationSource({ path, node }: { path: EditorPath; node: ClimateAwayInlineAlertNode | ClimateMenusControlNode }) {
+function PresentationSource({ path, node }: { path: EditorPath; node: InlineAlertNode | ClimateMenusControlNode }) {
   const { document, onChange } = useRows();
   const notice = node.type === 'inline-alert';
   const models = climateSourcesFor(document, notice ? acceptsClimateNotice : acceptsClimateMenus);
@@ -27,7 +28,7 @@ function PresentationSource({ path, node }: { path: EditorPath; node: ClimateAwa
   </Group>;
 }
 
-export function ClimateMenusInspector({ path, node }: { path: EditorPath; node: ClimateMenusControlNode }) {
+function ClimateMenusInspector({ path, node }: { path: EditorPath; node: ClimateMenusControlNode }) {
   const { document, onChange } = useRows();
   const { menus } = node.props;
   const menu = (kind: 'modes' | 'fans') => {
@@ -84,7 +85,28 @@ export function ClimateMenusInspector({ path, node }: { path: EditorPath; node: 
   </>;
 }
 
-export function ClimateAwayInspector({ path, node }: { path: EditorPath; node: ClimateAwayInlineAlertNode }) {
+function StartChoice({ path, node }: { path: EditorPath; node: Exclude<BoundControlNode, { binding: unknown }> }) {
+  const { document, onChange } = useRows();
+  const [start, setStart] = useState('generic');
+  return <Group title="Start From">
+    <Row><span className="w2-row-label">Preset</span><SelectMenu label="Preset" value={start} onChange={setStart}
+      options={[{ value: 'generic', label: 'Generic Choice' }, { value: 'climate-menus', label: 'Thermostat Menus' }]}/></Row>
+    {start === 'climate-menus' && <SourceField label="Choose a Thermostat Source" acceptsEntity={false}
+      models={climateSourcesFor(document, acceptsClimateMenus)} onPickEntity={() => {}}
+      onPickSource={sourceId => onChange(replaceAt(document, path, climateMenusFrom(node, sourceId)))}/>}
+  </Group>;
+}
+
+/** Turns a generic Choice into Thermostat Menus only after an existing Climate model has been selected. */
+export function ClimateChoiceInspector({ path }: { path: EditorPath }) {
+  const { document } = useRows();
+  const node = valueAt(document, path) as BoundControlNode | undefined;
+  if (node?.type !== 'bound-control' || node.props.kind !== 'choice') return null;
+  if (isClimateMenusControlNode(node)) return <ClimateMenusInspector path={path} node={node}/>;
+  return 'binding' in node ? null : <StartChoice path={path} node={node}/>;
+}
+
+export function ClimateAwayInspector({ path, node }: { path: EditorPath; node: InlineAlertNode }) {
   const { document, onChange } = useRows();
   const fields = [
     ['awayText', 'Away', 2000], ['vacationText', 'Vacation', 2000], ['unknownText', 'Unknown Mode', 240],

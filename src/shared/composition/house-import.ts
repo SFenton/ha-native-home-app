@@ -24,7 +24,7 @@ export interface HouseImportResult {
 }
 
 const identifier = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
-const roomKinds = new Set(['air', 'appliance', 'fan', 'grill', 'humidifier', 'laundry',
+const roomKinds = new Set(['air', 'appliance', 'fan', 'grill', 'laundry',
   'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']);
 const literal = (value: string) => ({ type: 'literal', value });
 const isRecord = (value: unknown): value is J => typeof value === 'object' && value !== null && !Array.isArray(value);

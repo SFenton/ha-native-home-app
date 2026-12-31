@@ -15,7 +15,7 @@ import { ActionRow } from './workspace2/editors/ActionEditor';
 import { useLogicFields } from './workspace2/logic-fields/LogicFields';
 import { changeFieldType } from './workspace2/editors/provenance';
 import { fieldTypeWords, LinkLossQuestion, type LinkLoss } from './workspace2/LinkLossQuestion';
-import { deviceControlModel, isHumidifierSuppressor, roomDeviceFaultLabelsRequired, type DeviceControlKind } from './shared/composition/room-devices';
+import { deviceControlModel, type DeviceControlKind } from './shared/composition/room-devices';
 
 /**
  * Opt-in behaviour for the workspace. Without it the form renders its plain default: generated labels, "Include"
@@ -71,29 +71,17 @@ const fieldKey = (path: EditorPath) => path.at(-2) === 'subtitleSourceIds' ? 'so
 function fieldRequired(document: CompositionDocument, path: EditorPath, name: string, required: string[] | undefined) {
   if (required?.includes(name)) return true;
   if (path.at(-1) === 'props' && providerFormPropRequired(valueAt(document, path.slice(0, -1)), name)) return true;
-  if (name === 'options' && path.at(-1) === 'props') {
-    const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
-    return node?.type === 'room-device-control' && node.props.control !== 'humidifier-fault-notice';
-  }
   if (name === 'unavailableText' && path.at(-1) === 'props') {
     const node = valueAt(document, path.slice(0, -1)) as { type?: string; binding?: unknown } | undefined;
     return node?.type === 'bound-control' && node.binding === undefined;
   }
-  if (!['tankFault', 'waterFault'].includes(name) || path.at(-2) !== 'props' || path.at(-1) !== 'labels') return false;
-  const node = valueAt(document, path.slice(0, -2)) as CompositionDocument['pages'][number]['components'][number] | undefined;
-  return node?.type === 'room-device-control' && roomDeviceFaultLabelsRequired(node.props);
+  return false;
 }
 function fieldHidden(document: CompositionDocument, path: EditorPath, name: string) {
   if (path.at(-1) !== 'props') return false;
   const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
-  if (node?.type === 'form') return formPropExcluded(node, name);
-  if (node?.type !== 'room-device-control') return false;
-  if (name === 'faultFeedback') return !isHumidifierSuppressor(node.props.control);
-  return node.props.control === 'humidifier-fault-notice'
-    && ['options', 'presentation', 'detailEntityId', 'info', 'initialMinutes', 'modalId', 'fanRail'].includes(name);
+  return node?.type === 'form' && formPropExcluded(node, name);
 }
-const faultFeedbackField = (document: CompositionDocument, path: EditorPath, name: string) =>
-  name === 'faultFeedback' && path.at(-1) === 'props' && !fieldHidden(document, path, name);
 /** Which dedicated editor, if any, takes over the object at `path`: the service-call, predicate or operand editor. */
 export function specialEditor(document: CompositionDocument, path: EditorPath, value: Json): 'call-service' | 'predicate' | 'operand' | undefined {
   const object = value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, Json> : undefined;
@@ -220,18 +208,7 @@ export default function CompositionFields(props: Props) {
     const visible = roomDevice ? [...new Set([...allowed, roomDevice.props.control])] : allowed;
     const choices = visible.map(item => ({ value: String(item), label: options?.valueLabel?.(path, String(item)) ?? String(item) }));
     const choose = roomDevice ? (next: string) => {
-      const props = structuredClone(roomDevice.props);
-      const control = next as DeviceControlKind;
-      props.control = control;
-      if (control === 'humidifier-fault-notice') {
-        delete props.options;
-        for (const field of ['presentation', 'detailEntityId', 'info', 'initialMinutes', 'modalId', 'fanRail', 'faultFeedback'] as const)
-          delete props[field];
-      } else {
-        props.options ??= [];
-        if (!isHumidifierSuppressor(control)) delete props.faultFeedback;
-      }
-      onChange(replaceAt(document, [...path.slice(0, -1)], props));
+      onChange(replaceAt(document, [...path.slice(0, -1)], { ...structuredClone(roomDevice.props), control: next as DeviceControlKind }));
     } : set;
     return leaf(options?.rows ? <ChoiceRow label={label} value={String(value)} options={choices} onChange={choose}/> : <SelectField label={label} value={String(value)} options={choices} onChange={choose}/>);
   }
@@ -241,7 +218,7 @@ export default function CompositionFields(props: Props) {
       return <DictionaryFields {...props} schema={schema} itemSchema={schema.additionalProperties} value={value}/>;
     }
     if (!properties.length) return null;
-    const editable = properties.filter(([name, child]) => (child.const === undefined || faultFeedbackField(document, path, name)) && !fieldHidden(document, path, name) && !options?.skip?.([...path, name])
+    const editable = properties.filter(([name, child]) => child.const === undefined && !fieldHidden(document, path, name) && !options?.skip?.([...path, name])
       && !(options?.rows && resolveField(child).enum?.length === 1));
     const members = <>
       {editable.map(([name, child]) => {

@@ -13,7 +13,6 @@ import { cameraStreamSources } from '../../shared/composition/video-edit';
 import { CAMERA_LIVE_PROJECTION } from '../../shared/composition/camera';
 import { appLaunchCatalog, appLaunchSources, canSetAppLaunchTarget } from '../../shared/composition/app-launch-tile-edit';
 import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
-import { HUMIDIFIER_FAULT_PROJECTION } from '../../shared/composition/room-devices';
 import { acceptsClimateNotice } from '../../shared/composition/climate';
 import { climateSourcesFor, newClimateNotice } from '../../shared/composition/climate-presentation-edit';
 
@@ -91,7 +90,7 @@ const entries: readonly Entry[] = [
       props: { appFace: { key, artwork: !catalog || app?.imagePath ? 'provider' : 'none', whiteBackground: app?.whiteBackground ?? false, activeText: 'Playing' } },
       feedback: { loadingText: 'Reading app state', errorText: `Could not launch ${key}` } } };
   } },
-  { type: 'bound-control', name: 'Toggle', glyph: 'toggle-right', domains: ['light', 'fan', 'media_player', 'humidifier'], make({ document, entityId = 'light.example', name }) {
+  { type: 'bound-control', name: 'Toggle', glyph: 'toggle-right', domains: ['light', 'fan', 'media_player'], make({ document, entityId = 'light.example', name }) {
     const { source, created } = sourceFor(document, id => ({ id, kind: 'ha-entity', entityId: literal(entityId) }), item => holdsEntity(item, undefined, entityId), entityId);
     const call = (service: string) => ({ type: 'call-service' as const, domain: entityId.split('.')[0], service, target: { entity_id: literal(entityId) } });
     const node = { ...base('toggle', name ?? entityId), type: 'bound-control' as const, icon: symbol(entityId.startsWith('light.') ? 'lightbulb' : 'power'),
@@ -195,14 +194,9 @@ const entries: readonly Entry[] = [
   { type: 'primary-button', name: 'Button', glyph: 'rectangle-horizontal', make: () => ({ sources: [], node: { ...base('button', 'New button'), type: 'primary-button', props: {}, action: { type: 'back' } } }) },
   { type: 'text', name: 'Text', glyph: 'type', make: () => ({ sources: [], node: { ...base('text', 'New text'), type: 'text', props: { value: literal('New text'), style: 'body', unavailableText: 'Unavailable' } } }) },
   { type: 'inline-alert', name: 'Inline Alert', glyph: 'triangle-alert', asks: 'inline-alert', make({ document, sourceId }) {
-    if (sourceId !== undefined && climateSourcesFor(document, acceptsClimateNotice).some(source => source.id === sourceId))
-      return { sources: [], node: newClimateNotice(base('alert', 'Away Mode'), sourceId) };
-    if (sourceId === undefined || !humidifiersOf(document).some(source => source.id === sourceId)) {
-      throw new Error('Choose a Humidifier or Away Status source first.');
-    }
-    return { sources: [], node: { ...base('alert', 'Humidifier Fault'), type: 'inline-alert', icon: symbol('exclamationmark.triangle.fill'),
-      binding: { projection: HUMIDIFIER_FAULT_PROJECTION, sourceId },
-      props: { labels: { tankFault: 'Reseat the water tank.', waterFault: 'Refill the water tank.' } } } };
+    if (sourceId === undefined || !climateSourcesFor(document, acceptsClimateNotice).some(source => source.id === sourceId))
+      throw new Error('Choose an Away Status source first.');
+    return { sources: [], node: newClimateNotice(base('alert', 'Away Mode'), sourceId) };
   } },
   { type: 'settings-link', name: 'Settings link', glyph: 'settings', make: ({ document }) => ({ sources: [], node: { ...base('link', 'New link'), type: 'settings-link', icon: symbol('gearshape'),
     props: { subtitle: '', showsChevron: true }, action: { type: 'push', pageId: firstOtherPage(document), arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } } }) },
@@ -225,10 +219,6 @@ const entries: readonly Entry[] = [
 ];
 /** The catalog: every entry with its key (the node type unless it says otherwise). */
 export const tileTypes: readonly TileType[] = entries.map(entry => ({ ...entry, key: entry.key ?? entry.type }));
-
-/** This alert follows the Humidifier provider, never a raw Home Assistant sensor. */
-export const humidifiersOf = (document: CompositionDocument) =>
-  document.dataSources.filter(source => source.kind === 'model' && source.model === 'humidifier@1');
 
 /** The map of a robot: the primitive's starting values, over the document's vacuum source. */
 export function makeMap(sourceId: string, title: string): Made {

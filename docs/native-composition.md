@@ -109,18 +109,6 @@ its tree uses, in sorted order.
 | `primary-button` | title, optional icon, action, explicit empty props | `UKPrimaryButton`; local/navigation actions only |
 | `row-collection` | providerId and loading/empty/unavailable/error/stale copy | injected `ServerUIRowCollection`, at most 100 unique read-only rows; no paging, filtering, row actions or virtualization |
 
-The existing `row-collection` wire may instead be provider-projected with
-`props: { "providerId": <humidifier@1 source>, "projection": "humidifier-activities@1", ... }`.
-The exact `humidifier@1` device source owns activity availability and row identity; the author keeps the ordinary
-loading, empty, unavailable, error and stale copy plus the optional `emptyMessage`. A projection demands
-`sh.row-humidifier-activities@1` alongside `sh.row-collection@1` and the existing `sh.humidifier@1` demand.
-That capability is Studio-known and Native-pending. A projected list rejects `rowAction` and `refreshable` as
-`invalid_combination` even when the latter is `false`, and names only a declared Humidifier model
-(`invalid_reference` for missing, `binding_type` for another source). Plain row collections and `collection` keep
-their existing wire. Studio's preview is passive: without explicit Show state data it draws the authored unavailable
-state, never an invented successful empty list. This freezes a staged candidate only; mounted geometry, design
-comparison and the matching Native reader still determine whether the presentation can ship.
-
 `row` and `primary-button` reject domain actions. A domain-specific busy/failure
 and confirmation adapter is required before such commands can be exposed there;
 the existing action tile keeps its existing power semantics.
@@ -577,63 +565,7 @@ Rules the corpus pins down:
   It displays a signed level on a neutral ring with a thermal handle and a current-temperature caption when available.
   It uses its authored scope copy; Studio previews the choices without issuing a bed command.
   The app's bedroom controller decides which edits and choices are allowed.
-- **Humidifier atoms** keep their `humidifier@1` source and `room-device-control` wire. The preview projects the source's
-  individual entities into the same numeric dial face used by authored controls: modal mist 0–9, compact relative humidity
-  40–80% in 5% steps, with the canonical reading marker and comfort/high bands. Edit mode is inert; Use follows power,
-  mode, fault and per-entity availability, and the preview sends no Home Assistant action. Native revalidates the same typed
-  source at release and sends one domain intent. Info readouts use the entities required by each field: a missing power
-  state does not hide a working humidity or temperature sensor. The atom supplies the loading and unavailable copy.
-  The ordinary `status-pill` host also has one closed provider projection:
-  `{ "projection": "humidifier-info@1", "sourceId": <humidifier@1 source>,
-  "info": "output" | "water" | "tank" | "mode" | "display" | "warm" | "humidity" | "temperature" | "mist" | "timer" }`.
-  It keeps the existing node base and required icon, while projected props are exactly
-  `{ "labels": { "loading", "unavailable", "tankFault"?, "waterFault"? }, "faultFeedback"?: "shared" }`.
-  Both fault labels are required unless `faultFeedback` is `shared`; no action, generic value/detail/tone slot or
-  legacy room-device field crosses this boundary. The projection derives `sh.status-pill-humidifier-info@1` together
-  with `sh.status-pill@1`, `sh.bindings@1` and `sh.humidifier@1`; shared feedback additionally derives the existing
-  `sh.humidifier-fault-notice@1`. It remains pending. Preview dispatches the new wire to the same Humidifier device-cell
-  readout and shared source projection as the old `room-device-control` atom, never to generic pill geometry or an action.
-  A passive `humidifier-fault-notice` uses the same `binding.sourceId`; it has no options, action, control details or
-  presentation, and draws the existing projection's tank-before-water fault from `props.labels.tankFault` and
-  `props.labels.waterFault`. Both labels remain required on the notice and on legacy atoms. Only an existing Humidifier
-  atom may opt into `props.faultFeedback: "shared"`; then its unused fault pair may be omitted. That opt-in suppresses
-  only the shared fault copy, never loading, genuine unavailability, Target warnings or local refusal feedback. The notice
-  and the suppressor each declare `sh.humidifier-fault-notice@1`; it is pending until native targets ship that capability.
-  The compiler never searches for a mounted notice, invents ownership, reads raw fault sensors or adds a write.
-  The `inline-alert` alternative uses `{ "projection": "humidifier-fault@1", "sourceId": <humidifier@1 source> }`
-  with `props: { "labels": { "tankFault", "waterFault" } }`, a required icon and the standard identity and layout.
-  Both messages must be nonempty. No action, visibility predicate, tone or room-device control details are accepted.
-  The new `sh.inline-alert-humidifier-fault@1` capability is pending. The alert itself does not require the legacy notice
-  capability; controls opting into shared fault feedback still require it. Both wires render the same passive warning.
-  A generic `dial-control` can bind the same typed source with
-  `{ "projection": "humidifier-number@1", "sourceId": <humidifier source>, "command": "mist" | "target-humidity" }`.
-  This closed projection owns no service, entity address, range, stopper, reading, ink, size, accessibility override or gate:
-  both commands reuse the legacy Humidifier dial's source policy, fixed face, copy, availability and disablement. Its props carry
-  action/loading/unavailable/failed copy, Mist off/sleep copy or Target invalid/high-target copy, the existing per-dial
-  `tankFault`/`waterFault` pair unless `faultFeedback: "shared"` opts out, and optional nonempty footnote copy. Only a Target
-  command may carry `presentation: { "type": "section-heading" }`. In the Dial Inspector, **Start From** offers **Humidifier Mist**
-  and **Humidifier Target**. Both ask for an existing Humidifier model; Target also offers the optional section heading.
-  Studio dispatches Bed and Humidifier projections explicitly, keeps the legacy atoms on their old wire, and lets Preview
-  edits stay local without dispatching a service. The projection derives
-  `sh.dial-humidifier-number@1` only when mounted, alongside `sh.dial-control@1`, `sh.bindings@1` and `sh.humidifier@1`, plus
-  the existing presentation/shared-notice opt-ins when named. It remains pending; no production migration is allowed until native ships it.
-  A generic `bound-control` has a closed boolean projection for Humidifier Power, Display and Scheduling:
-  `{ "projection": "humidifier-boolean@1", "sourceId": <humidifier source>, "command": "power" | "display" | "scheduling" }`.
-  The node keeps only `id`, `title`, `layout`, `type`, its switch `icon` and
-  `props: { "kind": "toggle", "labels": ... }`. All commands require loading, unavailable and failed copy, plus the
-  tank/water fault pair unless `faultFeedback: "shared"` delegates that pair to an existing same-source notice.
-  Power alone may opt into `presentation: { "type": "capsule" }`; a capsule has no authored icon and requires `on` and
-  `off` as its next-action copy. Switches require an authored SF Symbol; `on` and `off` are refused there. A capsule on
-  Display or Scheduling is invalid, and no raw action, predicate, visibility gate, `family`, option, value, range or row
-  face can cross the closed boundary. The provider remains the sole source of state, readiness and typed dispatch.
-  The Toggle Inspector applies Power switch, Power capsule, Display or Scheduling presets only after the author chooses an
-  existing `humidifier@1` model. Preview edits are local, with zero service dispatch. The Scheduling preview shows the master
-  switch state but stays read-only because the entity snapshot does not contain loaded activity rules. Native requires loaded,
-  nonempty activities, an available schedule master and no active vacation before changing the master. This does not edit activities.
-  The projection derives `sh.bound-humidifier-boolean@1` only when mounted, alongside
-  `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; presentation and shared-fault capabilities are opt-in.
-  Scheduling also requires `sh.humidifier-scheduling@1` and `sh.bound-humidifier-scheduling@1` so that readers
-  supporting only Power and Display reject it. The legacy Scheduling wire remains supported.
+- **Climate presentations.**
   For a Climate switch, `bound-control` kind `toggle` also accepts `{ "projection": "climate-toggle@1", "sourceId": <climate@1 source> }`.
   The source must target a `switch` or `input_boolean`. The node takes a standard icon and optional visibility, and its props
   take `hint`, `loadingText`, `unavailableText` and `errorText`. No control value, gate, face or raw command fields are accepted:
@@ -650,24 +582,6 @@ Rules the corpus pins down:
   `props.notice` uses the legacy notice’s mode policy, tone and copy. Both forms use the same provider-owned Away, vacation,
   unknown and unavailable rules, with no command slot. The new capability is `sh.inline-alert-climate-away@1`.
   Both are pending for publication until the matching Native reader ships; legacy Hub and Notice wires still compile.
-  A generic `bound-control` Choice can render the existing Mode, Mist Presets or Warm Mist segmented section with
-  `{ "projection": "humidifier-choice@1", "sourceId": <humidifier source>, "command": "mode" | "presets" | "warm" }`.
-  Author one to nine distinct ordered `{ value, label }` options: `Manual`, `Target Humidity` or `Sleep` for Mode;
-  `"1"`–`"9"` for Mist Presets; `"0"`–`"3"` for Warm Mist. Loading, unavailable and failed labels are required, with
-  an optional footnote and a tank/water fault pair unless `faultFeedback: "shared"` delegates it to the same-source notice.
-  The Choice Inspector's **Start From** presets apply only after the author picks an existing `humidifier@1` model.
-  They expose labels, order and typed values, not actions, predicates, icons or alternate faces. Preview is passive;
-  Native's retained provider still owns selection, Sleep and fault gating, optimistic feedback, and command dispatch.
-  Existing `room-device-control` Choices remain readable. The mounted projection adds `sh.bound-humidifier-choice@1`
-  alongside `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; it remains pending until Native ships it.
-  The same Humidifier source may feed a generic `row-collection` through
-  `{ "projection": "humidifier-activities@1", "providerId": <humidifier source> }`. The node has no authored row
-  action or refresh policy; loading, empty, unavailable, error and stale copy remain authored, as does the optional
-  `emptyMessage`. The Rows from picker in Studio offers **Humidifier Activities** for compatible model sources only,
-  writes provider and projection in one change, and removes stale row-action/refresh fields. Choosing a Data Flow,
-  built-in list or new flow removes the projection. Preview can force an ordinary list state but otherwise reports
-  unavailability rather than manufacturing activity data or making an HA request. The mounted projection derives
-  `sh.row-humidifier-activities@1`; that requirement is not a presentation approval.
 - **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
   body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
   The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
@@ -1561,7 +1475,7 @@ shipped id's cases are `accept/` files or plain `reject/` files; so is a case th
 | `conditional` action | any action slot of a row, button, tile, header button, `rowAction` | `sh.action-rules@1` | 1 to 16 cases, `otherwise` an action or `none`, one level only; every case is checked like a plain action; a power action stays off a row or button, also inside a case |
 | `confirmation.when` | `additional` confirmation of a service call or power action | `sh.confirm-when@1` | the question is asked unless the answer is `no`, so an unknown answer asks; `policy` takes no `when` (`unknown_field`) |
 | `fallbackTabId` | `local-tabs` props | `sh.tab-fallback@1` | must name a tab of the container (`invalid_reference`); used when the stored choice names no tab |
-| `rowAction`, `refreshable`, `emptyMessage` | `row-collection` props | `sh.list-parts@1` | `refreshable` needs a flow with `inputs.refresh.on` including `manual` (`invalid_combination` at `/props/refreshable`); `collection` has none of the three; a `humidifier-activities@1` projection rejects authored `rowAction` and `refreshable`, including `false` |
+| `rowAction`, `refreshable`, `emptyMessage` | `row-collection` props | `sh.list-parts@1` | `refreshable` needs a flow with `inputs.refresh.on` including `manual` (`invalid_combination` at `/props/refreshable`); `collection` has none of the three |
 | `formats[name] = { date: { style } }` | `format` operand | `sh.pipeline-operands@1` | six closed styles (`short-date`, `long-date`, `weekday-date`, `time`, `date-time`, `relative`); the argument must be text (`binding_type`); never a pattern string |
 | `formats[name] = { number: { maximumFractionDigits, minimumFractionDigits } }` | `format` operand | `sh.pipeline-operands@1` when `minimumFractionDigits` is there | 0 to 6, the minimum not above the maximum (`invalid_combination` at `/number/minimumFractionDigits`); zeros are trimmed down to the minimum, so 72 with 1 and 1 is "72.0"; a result that rounds to zero has no sign |
 | `formats[name] = { text: { case: "title" } }` | `format` operand | `sh.pipeline-operands@1` | the argument must be text (`binding_type`); only `_` separates words, an ASCII first letter of a word is upper-cased, the rest stays, words join with one space |
@@ -1612,7 +1526,7 @@ order. Evaluation answers are hand-written in `scripts/neoperands-corpus.ts` fro
 
 | Style | Example | Rule (the shipped code it reproduces) |
 |---|---|---|
-| `compact` | `30m`, `1h`, `1h 30m` | minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1 (`HumidifierController.formatMinutes`, `formatSeconds`); under 60 minutes `Nm`, else `Nh` or `Nh Mm` |
+| `compact` | `30m`, `1h`, `1h 30m` | minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1; under 60 minutes `Nm`, else `Nh` or `Nh Mm` |
 | `clock` | `05:00`, `01:00:00` | whole seconds rounded down, never below `00:00`; hours only from one hour; two digits each (`BathroomFanController.formatRemaining`) |
 | `minutes-seconds` | `4:30`, `75:00` | seconds rounded **up**, never below `0:00`; minutes are unbounded (`BedFormat.countdown`) |
 | `span` | `1 hour`, `3 days`, `3 weeks`, `2 months` | the size of the number, its sign ignored: under a day in hours, under 21 days in days, under 60 days in weeks, else months of 30 days; the amount is rounded (a tie away from zero), at least 1; plural unless 1 (`TodoItem.dueLabel`). A sign is a rule's business: "Due in {span}" and "{span} overdue" are two `format` strings under a `choose` |

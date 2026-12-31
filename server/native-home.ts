@@ -389,9 +389,6 @@ export function projectNativeState(raw: unknown, wantedAttributes?: ReadonlySet<
   }
   if (domain === 'select' || domain === 'input_select') projectFields(projected, attributes, { options: 'options' });
   if (domain === 'number' || domain === 'input_number') projectFields(projected, attributes, { min: 'min', max: 'max', step: 'step' });
-  if (domain === 'humidifier') projectFields(projected, attributes, {
-    current_humidity: 'currentHumidity', humidity: 'targetHumidity', min_humidity: 'minHumidity', max_humidity: 'maxHumidity',
-  });
   if (domain === 'fan') projectFields(projected, attributes, {
     percentage_step: 'percentageStep', preset_mode: 'presetMode', preset_modes: 'presetModes', direction: 'direction', oscillating: 'oscillating',
   });

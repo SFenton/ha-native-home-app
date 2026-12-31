@@ -53,7 +53,7 @@ const cases: { name: string; capabilities: string[]; note: string; node: unknown
     node: { ...hub, props: { ...hub.props, menus: { ...hub.props.menus, fans: [mode, mode] } } }, code: 'invalid_combination', at: 'props/menus/fans' },
   { name: 'away-no-status', capabilities: alertCaps, note: 'An Away Notice needs a Climate source with the homeAway inputs.',
     node: bind(alert, plain.id), code: 'binding_type', at: 'binding/sourceId' },
-  { name: 'away-mixed-copy', capabilities: alertCaps, note: 'Humidifier fault labels do not belong on an Away Notice.',
+  { name: 'away-mixed-copy', capabilities: alertCaps, note: 'Labels do not belong on an Away Notice.',
     node: { ...alert, props: { ...alert.props, labels: { tankFault: 'Tank', waterFault: 'Water' } } }, code: 'unknown_field', at: 'props/labels' },
   { name: 'away-raw-action', capabilities: alertCaps, note: 'The Away Notice is passive.',
     node: { ...alert, action: { type: 'back' } }, code: 'unknown_field', at: 'action' },

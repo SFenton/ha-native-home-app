@@ -19,7 +19,7 @@ const pages: { name: string; query: string; types: string[] }[] = [
   { name: 'weather-sheet', query: 'surface=modal:hc-weather-sheet', types: ['weather-panel'] },
   { name: 'home', query: 'surface=page:page-home', types: ['weather-panel'] },
   { name: 'rooms', query: 'fixture=family-room-chip', types: ['room-navigation-grid'] },
-  { name: 'room-device', query: 'fixture=family-humidifier-scheduling', types: ['room-device-control'] },
+  { name: 'room-device', query: 'fixture=family-bathroom-fan', types: ['room-device-control'] },
   { name: 'bedroom-tile', query: 'fixture=family-bed-tile', types: ['bedroom-control'] },
   { name: 'bedroom-weekdays', query: 'fixture=family-alarm-weekdays', types: ['bedroom-control'] },
   { name: 'records', query: 'fixture=family-collection&surface=page:page-echo', types: ['collection', 'form', 'pinned-actions', 'recipe-part'] },

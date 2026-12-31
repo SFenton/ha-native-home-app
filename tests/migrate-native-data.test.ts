@@ -39,6 +39,16 @@ describe('migrateComposition', () => {
     expect(migrateComposition({ dataSources: [null, { model: 'bedroom-config@1', inputs: { beds: 'x', environment: [] } }] }).changes).toEqual([]);
   });
 
+  it('removes the copy no room device control says any more, on pages and in saved components', () => {
+    const node = (labels: object) => ({ id: 'fan', type: 'room-device-control', props: { control: 'fan-power', labels: { on: 'On', ...labels } } });
+    const other = { id: 'other', type: 'text', props: { labels: { sleep: 'Kept' } } };
+    const input = (labels: object) => ({ pages: [{ id: 'page', components: [node(labels), other] }], componentLibrary: [{ id: 'saved', node: node(labels) }] });
+    const old = { sleep: 'Sleep', tankFault: 'Tank', waterFault: 'Water', invalidTarget: 'Target', highTarget: 'High' };
+    const { document, changes } = migrateComposition(input(old));
+    expect(document).toEqual(input({}));
+    expect(changes).toEqual(['/pages/0/components/0', '/componentLibrary/0/node'].flatMap(at => Object.keys(old).map(label => `remove ${at}/props/labels/${label}`)));
+  });
+
   it('removes the contact settings of status tiles and Home status sources, and nothing beside them', () => {
     const tile = (extra: object) => ({ id: 'tile', type: 'status-tile', props: { appearance: 'standard', ...extra } });
     const input = (tileExtra: object, inputsExtra: object) => ({

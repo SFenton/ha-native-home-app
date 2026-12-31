@@ -214,7 +214,6 @@ describe('H8 room cards', () => {
     expect(roomFamily('vent', 'wind')).toBe('vents');
     expect(roomFamily('light', 'lightbulb')).toBe('lights');
     expect(roomFamily('light', 'mdi:heat-wave')).toBe('power');
-    expect(roomFamily('humidifier', 'x')).toBe('water');
     expect(roomFamily('laundry', 'x')).toBe('cleaning');
     expect(roomFamily('grill', 'x')).toBe('cooking');
   });

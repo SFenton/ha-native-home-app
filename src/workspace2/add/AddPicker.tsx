@@ -13,7 +13,7 @@ import { canSetAppLaunchTarget, type AppLaunchTarget } from '../../shared/compos
 import { Icon } from '../../ui';
 import EntityList from '../pickers/EntityList';
 import { recents, remember } from '../pickers/entities';
-import { humidifiersOf, NO_STYLE_FITS, tileChoices, tileKinds, tileTypes, type Made, type TileType } from './catalog';
+import { NO_STYLE_FITS, tileChoices, tileKinds, tileTypes, type Made, type TileType } from './catalog';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import type { EntityRow } from '../pickers/entities';
 import { canHold, ownerTitle, type Destination } from './insert';
@@ -148,7 +148,6 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
     </div>;
   }
   if (modelAsk?.asks === 'inline-alert') {
-    const sources = humidifiersOf(document);
     const awaySources = climateSourcesFor(document, acceptsClimateNotice);
     const addAlert = (sourceId: string) => {
       remember('tiles', modelAsk.key);
@@ -156,15 +155,6 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
     };
     return <div className="w2-add" data-testid="add-picker">
       <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
-      {sources.length > 0 && <>
-        <h3 className="w2-add-question">Humidifier Fault</h3>
-        <p className="w2-caption">Choose the Humidifier model whose warning this alert shows.</p>
-        <div className="w2-add-choices" role="group" aria-label="Humidifier models">
-          {sources.map(source => <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => addAlert(source.id)}>
-            <span className="w2-add-choice-name">{source.inputs.title}</span><span className="w2-add-choice-detail">{source.id}</span>
-          </button>)}
-        </div>
-      </>}
       {awaySources.length > 0 && <>
         <h3 className="w2-add-question">Away Notice</h3>
         <p className="w2-caption">Choose the Climate model whose Away status this alert shows.</p>
@@ -174,7 +164,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
           </button>)}
         </div>
       </>}
-      {sources.length === 0 && awaySources.length === 0 && <p className="w2-caption">Add a Humidifier model or a Climate model with Away status in Data first.</p>}
+      {awaySources.length === 0 && <p className="w2-caption">Add a Climate model with Away status in Data first.</p>}
       <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
     </div>;
   }

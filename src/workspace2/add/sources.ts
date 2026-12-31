@@ -1,9 +1,9 @@
 import type { CompositionDocument } from '../../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
-import { holdsEntity, humidifiersOf } from './catalog';
+import { holdsEntity } from './catalog';
 import type { ComponentEntry } from '../../shared/composition/schema';
 import { defaultOf } from '../params';
-import { acceptsClimateMenus, acceptsClimateNotice, CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
+import { acceptsClimateMenus, acceptsClimateNotice, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
 import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
 import { overviewTileSources } from '../../shared/composition/overview-tile-edit';
 import { overviewWordKeys, wordProblems } from '../../shared/composition/state-words';
@@ -126,13 +126,10 @@ export function sourceChoices(document: CompositionDocument, path: EditorPath): 
     return { acceptsEntity: false, models: overviewTileSources(document, props.overviewFace?.powerSourceId)
       .filter(source => !props.words || !wordProblems(props.words, overviewWordKeys(source.inputs.projection)).length) };
   }
-  if (node?.type === 'inline-alert' && node.binding?.projection === CLIMATE_AWAY_PROJECTION)
+  if (node?.type === 'inline-alert')
     return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateNotice) };
   if (node?.type === 'bound-control' && node.binding?.projection === CLIMATE_MENUS_PROJECTION)
     return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateMenus) };
-  if (node?.type === 'inline-alert' || (node?.type === 'room-device-control' && node.props?.control === 'humidifier-fault-notice')) {
-    return { acceptsEntity: false, models: humidifiersOf(document) };
-  }
   if (bedFace || wakeFace) return {
     acceptsEntity: false,
     models: document.dataSources.filter(source => source.kind === 'model' && source.model === 'bedroom-provider@1'

@@ -3,9 +3,7 @@ import { CommitPolicyRows } from './editors/CommitPolicyRows';
 import { FollowControlsRows } from './editors/FollowControlsRows';
 import { ClimateToggleMigration, ToggleControlInspector } from './toggle/ToggleControlInspector';
 import { ClimateAwayInspector, ClimatePresentationMigration } from './layout/ClimatePresentationInspector';
-import { CLIMATE_AWAY_PROJECTION } from '../shared/composition/climate';
-import type { ClimateAwayInlineAlertNode } from '../shared/composition/schema';
-import { HumidifierTimerInspector } from './controls/HumidifierTimerInspector';
+import type { InlineAlertNode } from '../shared/composition/schema';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { TemplateUsesList } from './TemplateUses';
 import { templateWords } from './templateWords';
@@ -76,7 +74,6 @@ import { FoldSideRow } from './layout/FoldSides';
 import { StateWordsFold } from './layout/StateWordsFold';
 import { GroupsRow } from './layout/GroupsRow';
 import ToneField from './layout/ToneField';
-import { ReadoutInspector } from './readout/ReadoutInspector';
 import ChoicesGroup from './layout/ChoicesGroup';
 import ChildPosition from './layout/ChildPosition';
 import RepeatProposal from './repeats/RepeatProposal';
@@ -84,12 +81,11 @@ import { pieceText, repeatedText } from './repeats/repeatWords';
 import MapOrientation from './controls/MapOrientation';
 import MapButtons from './controls/MapButtons';
 import { DialControlInspector, ThermostatInspector } from './dial/DialControlInspector';
-import { isHumidifierNumberDial, isThermostatDial } from '../shared/composition/dial-control-edit';
+import { isThermostatDial } from '../shared/composition/dial-control-edit';
 import LogicEditor from './data/logic/LogicEditor';
 import { LogicScopeProvider } from './data/logic/logicScope';
 import { entryOf, kindWord, useCount } from './data/logic/logicModel';
 import { logicWords } from './data/logic/logicWords';
-import { isHumidifierSuppressor } from '../shared/composition/room-devices';
 
 /** The header every properties surface has: icon, title, one line of context, tags, More, Close (spec 5.2). */
 function Header({ icon, title, line, tags, more, onClose, grab }: { icon: string; title: string; line: string; tags?: ReactNode; more?: ReactNode; onClose: () => void; grab?: boolean }) {
@@ -201,53 +197,38 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   const actionTile = nodeType === 'action-tile' ? node as Extract<CompositionNode, { type: 'action-tile' }> : undefined;
   const appFace = actionTile?.binding.projection === APP_LAUNCH_PROJECTION ? actionTile.props.appFace : undefined;
   const remoteApp = !template && nodeType === 'remote-control' ? authoredAppLaunchTile(node as Extract<CompositionNode, { type: 'remote-control' }>) : undefined;
-  const roomDevice = nodeType === 'room-device-control' ? node as Extract<CompositionNode, { type: 'room-device-control' }> : undefined;
   const climate = nodeType === 'climate-control' ? node as Extract<CompositionNode, { type: 'climate-control' }> : undefined;
-  const climateAlert = nodeType === 'inline-alert' && valueAt(document, [...path, 'binding', 'projection']) === CLIMATE_AWAY_PROJECTION
-    ? node as ClimateAwayInlineAlertNode : undefined;
+  const climateAlert = nodeType === 'inline-alert' ? node as InlineAlertNode : undefined;
   const toggle = nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'toggle'
     ? node as { binding?: { projection?: string } }
     : undefined;
-  const projectedToggle = toggle?.binding?.projection === 'humidifier-boolean@1';
-  const stepper = nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'stepper';
   // A rule's "when unknown" policy is part of the rule: without one there is nothing to apply it to.
   // The root of a linked component edits the body for everything but its Width, which is this place's own (the reference's `layout.span`).
   // The Tabs list, the Tab Bar group and the Position group draw what these fields hold; a generic row for them would be a second copy.
   // A map draws its Orientation and Map Buttons groups itself: `locate` follows the buttons and `controls` is the list they edit.
   const isMap = nodeType === 'vacuum-control' && (node as { props?: { primitive?: { kind?: string } } }).props?.primitive?.kind === 'map';
   const readout = nodeType === 'status-pill';
-  const projectedReadout = readout && (node as { binding?: { projection?: string } }).binding?.projection === 'humidifier-info@1';
   const projection = nodeType === 'state-tile' ? (node as { binding?: { projection?: string } }).binding?.projection : undefined;
   const roomFace = projection === 'room-state@1';
   const overviewFace = projection === 'status-overview@1';
   const cameraFace = projection === CAMERA_PREVIEW_PROJECTION ? stateTile : undefined;
   const projectedFace = projection !== undefined;
   const wakeFace = projection === 'wake-tile-face@1';
-  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (projectedReadout && /^(binding|props|icon|action)(\.|$)/.test(rel)) || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))) || (projectedToggle && (/^(binding|props|icon|onAction|offAction|action|enabledWhen|visibleWhen|whenUnknown)(\.|$)/.test(rel))); };
+  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))); };
   // A dial control draws its own groups (stoppers, between, when released...); a thermostat dial draws its range, and the model owns the rest.
   const dialRel = (at: EditorPath) => at.slice(path.length).join('.');
   const boundSlider = nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider';
   const isDialControl = nodeType === 'dial-control', isThermostat = isThermostatDial(node as never);
   const projectedDial = isDialControl && (node as { binding?: unknown }).binding !== undefined;
-  const humidifierDial = projectedDial && isHumidifierNumberDial(node as { binding?: unknown });
   const contextualDial = isDialControl && valueAt(document, [...path, 'props', 'center', 'caption', 'context']) !== undefined;
   const dialDrawn = (at: EditorPath) => {
     const rel = dialRel(at);
     return (boundSlider && /^(props\.commit|props\.follow|onDragChange|onRelease)(\.|$)/.test(rel))
       || (isDialControl && (/^(props|action|onDragChange|onRelease|enabledWhen)(\.|$)/.test(rel) || (projectedDial && /^(binding|a11y)(\.|$)/.test(rel))))
-      || (humidifierDial && /^(visibleWhen|whenUnknown)(\.|$)/.test(rel))
       || (contextualDial && /^a11y\.value(\.|$)/.test(rel))
       || (isThermostat && /^props\.(dial|kind)(\.|$)/.test(rel));
   };
-  const roomDeviceHidden = (at: EditorPath) => {
-    const rel = dialRel(at);
-    if (!roomDevice) return false;
-    if (rel === 'props.faultFeedback' && !isHumidifierSuppressor(roomDevice.props.control)) return true;
-    return roomDevice.props.control === 'humidifier-fault-notice'
-      && ['props.options', 'props.presentation', 'props.detailEntityId', 'props.info', 'props.initialMinutes', 'props.modalId', 'props.fanRail']
-        .some(field => rel === field || rel.startsWith(`${field}.`));
-  };
-  const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || roomDeviceHidden(at) || dialRel(at) === 'props.visibility' || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
+  const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || dialRel(at) === 'props.visibility' || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
     || (climateAlert !== undefined && /^(binding|icon|props)(\.|$)/.test(dialRel(at)))
     || (tileGrid && (/^binding(\.|$)/.test(dialRel(at)) || (tileGrid.binding && ['props.minimum', 'props.minimumColumns'].includes(dialRel(at)))))
     || (video && /^(binding|props\.controls)(\.|$)/.test(dialRel(at)))
@@ -290,7 +271,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     </> : roomFace || overviewFace ? undefined : <><StateTapRow path={path}/>{!wakeFace && own('props/swipe', <SwipeRow path={path}/>)}</>,
   } : undefined;
   const rows = <>
-    {readout && <ReadoutInspector path={path}/>}
     {toggle && <ToggleControlInspector path={path}/>}
     {climate?.props.kind === 'toggle' && <ClimateToggleMigration path={path} node={climate}/>}
     {climate && <ClimatePresentationMigration path={path} node={climate}/>}
@@ -341,7 +321,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       }}>Convert to Editable Weather Summary</button>
     </section>}
     {video && <VideoInspector video={video} path={path}/>}
-    {stepper && <HumidifierTimerInspector key={node.id} path={path}/>}
     {isDialControl && <DialControlInspector path={path} own={template ? own : undefined}/>}
     {nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string; range?: { min: number; max: number; step: number } } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider' && <CommitPolicyRows path={path} site="slider" range={(node as { props?: { range?: { min: number; max: number; step: number } } }).props?.range ?? { min: 0, max: 100, step: 5 }}/>}
     {boundSlider && <FollowControlsRows path={[...path, 'props', 'follow']}/>}
@@ -350,7 +329,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (nodeType === 'room-overview-tile' ? { what: own('props/words', <StateWordsFold path={path}/>) } : tileGrid ? {
         look: !tileGrid.binding && own('props/groups', <GroupsRow path={path}/>),
         what: !template && !tileGrid.children.length && !tileGrid.props.groups && tileGrid.props.minimumColumns === undefined && <NavigationGridSourceRow grid={tileGrid} path={path}/>,
-      } : readout && !projectedReadout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
+      } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
     {isMap && <><MapOrientation path={path}/><MapButtons path={path}/></>}
     <ChildPosition path={path}/>
   </>;

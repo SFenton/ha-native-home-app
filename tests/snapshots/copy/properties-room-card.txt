@@ -17,7 +17,6 @@ Air
 Appliance
 Fan
 Grill
-Humidifier
 Laundry
 Light
 Media
@@ -71,7 +70,6 @@ Air
 Appliance
 Fan
 Grill
-Humidifier
 Laundry
 Light
 Media

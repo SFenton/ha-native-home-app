@@ -81,8 +81,10 @@ accept('pending-conditions-model-read-operand', 'An operand can read a model sou
   [node('go', 'primary-button', { props: {}, action: { type: 'call-service', domain: 'x', service: 'y', data: { type: 'object', fields: { v: read('lights', ['isActive'], 'boolean') } } } })]);
 accept('pending-conditions-model-read-predicate', 'A condition can read a model source: shown while a home status is active.', ['conditions'],
   when({ type: 'state', sourceId: 'lights', path: ['state'], in: ['active'] }));
-const roomDevice = JSON.parse(readFileSync(path.join(root, 'accept/family-humidifier-scheduling.json'), 'utf8'))
-  .document.dataSources.find((source: J) => source.model === 'humidifier@1');
+const roomDevice = {
+  id: 'grill', kind: 'model', model: 'grill@1',
+  inputs: { title: 'Grill', roomTitle: 'Patio', stateEntityId: 'sensor.demo_grill', details: [{ title: 'Probe', entityId: 'sensor.demo_grill_probe', icon: 'thermometer.medium' }] },
+};
 const withRoomDevice = (envelope: J) => envelope.document.dataSources.push(roomDevice);
 accept('pending-conditions-room-device-reads', 'A room-device condition reads phase directly and stateText through a typed operand.', ['conditions', 'room-device-expressions'],
   when({ type: 'all', of: [
