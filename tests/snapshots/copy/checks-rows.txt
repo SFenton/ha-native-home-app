@@ -20,3 +20,12 @@ Security System has no way in.
 Security has no way in.
 Climate has no way in.
 Orphan has no way in.
+Home: A alarm_control_panel.alarm_arm_home call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Away: A alarm_control_panel.alarm_arm_away call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Night: A alarm_control_panel.alarm_arm_night call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Home: A alarm_control_panel.alarm_arm_home call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Away: A alarm_control_panel.alarm_arm_away call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Night: A alarm_control_panel.alarm_arm_night call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Home: A alarm_control_panel.alarm_arm_home call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Away: A alarm_control_panel.alarm_arm_away call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.
+Night: A alarm_control_panel.alarm_arm_night call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.

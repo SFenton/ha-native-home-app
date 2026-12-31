@@ -56,7 +56,7 @@ describe('pick 7A: Advanced opens in place', () => {
   });
 
   it('keeps it open per node type for the session', () => {
-    const chips = entries(home, 'status-chip'), others = entries(home, 'door-tile');
+    const chips = entries(home, 'status-chip'), others = entries(home, 'climate-control');
     expect(chips.length).toBeGreaterThan(0);
     const first = panel(home, chips[0]);
     fireEvent.click(fold());

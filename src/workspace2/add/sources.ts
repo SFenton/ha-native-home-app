@@ -41,7 +41,7 @@ export function nodeSourceId(document: CompositionDocument, path: EditorPath): s
   return typeof id === 'string' && id ? id : undefined;
 }
 
-/** A model source that reads one entity through a literal `entityId` input (a power switch, a light, a camera, a door, an alarm). */
+/** A model source that reads one entity through a literal `entityId` input (a power switch, a light, a camera). */
 const entityModel = (source: Source | undefined) => source?.kind === 'model' && sourceEntity(source) !== undefined ? source : undefined;
 
 /**
@@ -161,8 +161,6 @@ export const modelDomains = (source: Source): readonly string[] | undefined => {
     case 'power-toggle@1': return ['switch', 'input_boolean'];
     case 'home-light@1': return ['light', 'switch', 'input_boolean'];
     case 'camera-stream@1': return ['camera'];
-    case 'alarm-mode@1': return ['alarm_control_panel'];
-    case 'security-door@1': return [source.inputs.kind === 'lock' ? 'lock' : 'cover'];
     case 'household-away-status@1': return ['sensor'];
     default: return undefined;
   }

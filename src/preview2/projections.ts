@@ -17,7 +17,7 @@ import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value,
 
 /**
  * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity`, `power-toggle@1`,
- * `home-status@1`, `home-light@1`, `alarm-mode@1` and `security-door@1`; every other model is `unavailable`, which a node
+ * `home-status@1`, and `home-light@1`; every other model is `unavailable`, which a node
  * draws as its own `unavailableText`. The text rules follow `RoomFormat` and `ServerUIHomeStatus` in the app; the room and
  * detail sentences are simplified (a state, not the full sentence).
  */
@@ -105,10 +105,9 @@ export function compactState(entity: NativeState | undefined): string {
   if (domainOf(entity.entityId) === 'light') return entity.state === 'on' ? 'On' : 'Off';
   return titleCase(entity.state);
 }
-/** `RoomFormat.isActive`: alarm panels are active unless disarmed; others when on, open, playing, recording, home, heat or cool. */
+/** `RoomFormat.isActive`: active when on, open, playing, recording, home, heat or cool. */
 export function isActiveState(entity: NativeState | undefined): boolean {
   if (!entity) return false;
-  if (domainOf(entity.entityId) === 'alarm_control_panel') return entity.state !== 'disarmed';
   return ['on', 'open', 'playing', 'recording', 'home', 'heat', 'cool'].includes(entity.state);
 }
 
@@ -188,17 +187,6 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
         roomPowerOn: roomIsActive(found) || members.some(roomIsActive),
         brightnessPercent: typeof brightness === 'number' ? Math.round(brightness / 255 * 100) : null,
         memberCount: members.length, membersOn: members.filter(member => member?.state === 'on').length,
-      });
-    }
-    case 'alarm-mode@1': {
-      const found = entity(literal(source.inputs.entityId)), phase = phaseOf(house, found);
-      return result(source.model, phase, { phase, state: found?.state ?? 'unavailable', isActive: isActiveState(found) });
-    }
-    case 'security-door@1': {
-      const found = entity(literal(source.inputs.entityId)), phase = phaseOf(house, found), kind = source.inputs.kind;
-      const state = found?.state ?? 'unavailable';
-      return result(source.model, phase, {
-        phase, state, kind, isActive: kind === 'lock' ? state !== 'locked' : state !== 'closed', isError: state === 'jammed',
       });
     }
     default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? projectPanelSource(source, house, overlay) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});

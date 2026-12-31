@@ -15,7 +15,8 @@ describe('Home domain production recipes', () => {
     expect(new Set(weather)).toEqual(new Set(['summary', 'hero', 'briefing', 'hourly', 'daily', 'highlights']));
     expect(result.document.modals.filter(x => x.id.startsWith('hc-overview-'))).toHaveLength(5);
     expect(locations.some(({ node }) => node.type === 'camera-viewer')).toBe(true);
-    expect(locations.some(({ node }) => node.type === 'alarm-panel')).toBe(true);
+    expect(locations.filter(({ node }) => node.type === 'stack' && node.action?.type === 'conditional' && node.action.cases.some(item => item.then.type === 'call-service' && item.then.domain === 'alarm_control_panel')))
+      .toHaveLength(12);
     const tabs = locations.find(({ node }) => node.type === 'local-tabs')?.node;
     expect(tabs?.type === 'local-tabs' && tabs.tabs.map(tab => tab.id)).toEqual(['rooms', 'automation', 'tracking']);
     expect(locations.filter(({ node }) => node.type === 'climate-control' && node.props.kind === 'options')).toHaveLength(2);

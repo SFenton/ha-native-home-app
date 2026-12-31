@@ -1,0 +1,134 @@
+Badge
+Symbol · Security System
+Title
+8 rules
+Points
+Scales like
+Large title
+Title
+Title
+Title
+Headline
+Body
+Callout
+Subheadline
+Footnote
+Caption
+Caption
+Remove
+Most it grows
+None
+Diameter
+8 rules
+Width
+Automatic
+Half
+Full
+Colors
+Multicolor
+One color
+Multicolor draws the symbol’s own colors; the preview shows a stand-in glyph.
+Color
+White
+Color opacity
+%
+Color differs in dark mode
+Remove
+Trim leading space
+None
+Turn
+None
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Only a page’s top-level sections take a side.
+Behavior
+Only show when
+Always
+Accessibility
+Advanced
+
+[names]
+More
+Close
+Symbol: 8 rules.
+Remove Scales like
+Add Most it grows
+Disc color: 8 rules.
+Color value: Fixed
+Remove Color
+Add Trim leading space
+Add Turn
+Only show when: Always.
+
+[advanced]
+Badge
+Symbol · Security System
+Title
+8 rules
+Points
+Scales like
+Large title
+Title
+Title
+Title
+Headline
+Body
+Callout
+Subheadline
+Footnote
+Caption
+Caption
+Remove
+Most it grows
+None
+Diameter
+8 rules
+Width
+Automatic
+Half
+Full
+Colors
+Multicolor
+One color
+Multicolor draws the symbol’s own colors; the preview shows a stand-in glyph.
+Color
+White
+Color opacity
+%
+Color differs in dark mode
+Remove
+Trim leading space
+None
+Turn
+None
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Only a page’s top-level sections take a side.
+Behavior
+Only show when
+Always
+Accessibility
+Advanced
+ID
+Set by the app: how it is drawn, the unavailable look.
+
+[names]
+More
+Close
+Symbol: 8 rules.
+Remove Scales like
+Add Most it grows
+Disc color: 8 rules.
+Color value: Fixed
+Remove Color
+Add Trim leading space
+Add Turn
+Only show when: Always.
+hc-alarm-local-panel-badge
+Copy ID
