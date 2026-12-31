@@ -6,6 +6,7 @@ import { areasToNode, type TabsNode } from './layout-blocks';
 
 const removedBedroomBedFields = ['tonightScript', 'outsideScheduleScript'] as const;
 const removedBedroomEnvironmentFields = ['scheduleSetTopic', 'hotFlashBrokerScript', 'householdAwayScript'] as const;
+const removedHomeStatusFields = ['awayEntityIds', 'alarmEntityId'] as const;
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -23,6 +24,11 @@ export function migrateComposition(input: unknown): CompositionMigration {
   const changes: string[] = [];
   const sources = record(document) && Array.isArray(document.dataSources) ? document.dataSources : [];
   sources.forEach((source, index) => {
+    if (record(source) && source.model === 'home-status@1' && record(source.inputs)) {
+      for (const field of removedHomeStatusFields) {
+        if (Object.hasOwn(source.inputs, field)) { delete source.inputs[field]; changes.push(`remove /dataSources/${index}/inputs/${field}`); }
+      }
+    }
     if (!record(source) || source.model !== 'bedroom-config@1' || !record(source.inputs)) return;
     const base = `/dataSources/${index}/inputs`;
     const beds = Array.isArray(source.inputs.beds) ? source.inputs.beds : [];
@@ -85,6 +91,9 @@ export function migrateComposition(input: unknown): CompositionMigration {
     const visit = (value: unknown, at: string) => {
       if (Array.isArray(value)) { value.forEach((child, index) => visit(child, `${at}/${index}`)); return; }
       if (!record(value)) return;
+      if (typeof value.type === 'string' && record(value.props) && Object.hasOwn(value.props, 'hidesContactSubtitle')) {
+        delete value.props.hidesContactSubtitle; changes.push(`remove ${at}/props/hidesContactSubtitle`);
+      }
       if (tile(value) && record(value.props)) {
         if (Object.hasOwn(value.props, 'density')) { delete value.props.density; changes.push(`remove ${at}/props/density`); }
         if (record(value.props.swipe)) {
