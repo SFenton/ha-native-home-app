@@ -6,7 +6,7 @@ import type { Json } from '../src/shared/types';
 export type EvaluationEvent =
   | { set: { key: string; value: Json } }
   | { press: string }
-  | { scan: string }
+  | { detect: string }
   | { capture: string }
   | { settle: string }
   | { clear: string }
@@ -72,7 +72,7 @@ export async function runEvaluation(entry: EvaluationCase, options: EvaluationRu
     for (const event of entry.expected.events) {
       if ('set' in event) session.set(event.set.key, event.set.value);
       else if ('press' in event) void session.press(event.press);
-      else if ('scan' in event) void session.scan(event.scan);
+      else if ('detect' in event) void session.detect(event.detect);
       else if ('capture' in event) void session.capture(event.capture);
       else if ('clear' in event) session.clear(event.clear);
       else if ('tick' in event) {

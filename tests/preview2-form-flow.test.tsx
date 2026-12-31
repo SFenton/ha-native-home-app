@@ -34,7 +34,7 @@ describe('form-flow preview', () => {
     render(<StrictMode><Preview2 document={document} mode="use" surface={{ kind: 'page', id: story.document.pages[2].id }}
       onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
       house={story.house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/></StrictMode>);
-    fireEvent.click(screen.getByTestId('scan.simulate'));
+    fireEvent.click(screen.getByTestId('formCamera.simulate'));
     expect(screen.getByTestId('formflow.busy').textContent).toContain('Looking Up Product');
   });
 
@@ -50,7 +50,7 @@ describe('form-flow preview', () => {
       onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
       house={story.house} formFlowSamples={formflowStorySamples} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
     expect(form.type).toBe('form');
-    fireEvent.click(screen.getByTestId('scan.simulate'));
+    fireEvent.click(screen.getByTestId('formCamera.simulate'));
     expect(screen.getByTestId('formflow.busy').textContent).toContain('Looking Up Product');
     rerender(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: story.document.pages[2].id }}
       onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}

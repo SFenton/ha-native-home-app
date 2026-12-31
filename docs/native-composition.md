@@ -1029,7 +1029,7 @@ omit the presentation and its capability. The Studio preview remains the existin
 structural form placeholder and does not fake provider data, focus, keyboard or
 Return behavior.
 
-### Form flows (`sh.form-flow@1`, `sh.barcode-scanner@1`, and `sh.photo-capture@1`, shipped)
+### Form flows (`sh.form-flow@1` and `sh.form-camera@1`, shipped)
 
 A modal form may be provider-backed or flow-backed. `form.props.flow` is the
 flow variant; `providerId` and `presentation` are invalid with it. Its strict
@@ -1040,7 +1040,7 @@ layout is embedded in Studio or the publication.
 |---|---|
 | Draft | 1–32 scalar keys (`text`, `number`, `boolean`, `date`, `choice`), optional initial value, text length, number bounds and choice options |
 | Steps | 1–8 steps, each with 1–8 groups and 1–12 fields; each primary or secondary action list ends in exactly one `next`, `goto`, or `submit` |
-| Fields | text, multiline, number, toggle, choice, date, time, percent, segmented, date presets, button, note, barcode scanner and photo capture; duplicate draft bindings are allowed only with distinct field ids |
+| Fields | text, multiline, number, toggle, choice, date, time, percent, segmented, date presets, button, note and camera; duplicate draft bindings are allowed only with distinct field ids |
 | Actions | `set`, `run`, `cancel`, `next`, `goto`, `back`, `submit`; set values may clear, use an operand, or use today plus a calendar offset |
 | Operations | 0–16 calls to `domain.service`, `fire` or `response`, with a required 1–60 second timeout, blocking or background mode, data, optional target, assigns, `then`, status, reuse, idempotency key and failure copy |
 | Submit and exit | One blocking submit operation, optional ensure/requires/refresh rules, confirm or dismiss completion, and cancel/confirm behavior while busy and with draft changes |
@@ -1057,9 +1057,9 @@ expressions.
 | step | `id`, `title?`, `instructions?` (≤ 3 operands), `groups` (1–8), `primary` step action, `secondary?` step action, `onEnter?` (≤ 4 actions) |
 | step action | `label` operand, `do` (1–6 actions, ending in exactly one `next`, `goto` or `submit`), `enabledWhen?` |
 | group | `id`, `title?`, `footer?`, `visibleWhen?`, `fields` (1–12) |
-| field | `id?` (required without `key`), `key?` (required for input controls), `label`, `control`, `placeholder?`, `required?`, `visibleWhen?`, `enabledWhen?`, `value?` (note), `presets?` (1–8 `{label, add: {days 0–3650} or {months 1–120}}`, date presets), `also?` (≤ 2 actions, date presets), `do?` (1–6 actions, button), `role?` (`default`, `destructive`; button), `scanner?`, `capture?` |
-| `scanner` | `symbologies` (1–8 of `ean-13`, `ean-8`, `upc-e`, `upc-a`, `code-128`, `code-39`, `qr`, `data-matrix`), `cooldownMs` (250–5000), `armedWhen?`, `onValue` (≤ 6 actions); required on and only on a barcode scanner |
-| `capture` | `maxSide` (640–2048), `quality` (0.3–0.95), `shutterLabel` (text ≤ 40), `onCapture` (1–6 actions, running an operation that reads `input`); photo capture binds no key |
+| field | `id?` (required without `key`), `key?` (required for input controls), `label`, `control`, `placeholder?`, `required?`, `visibleWhen?`, `enabledWhen?`, `value?` (note), `presets?` (1–8 `{label, add: {days 0–3650} or {months 1–120}}`, date presets), `also?` (≤ 2 actions, date presets), `do?` (1–6 actions, button), `role?` (`default`, `destructive`; button), `camera?` (required on and only on a camera field) |
+| `camera`, `type: "detect"` | `formats` (1–16 ids), `cooldownMs` (250–5000), `activityText?` (text ≤ 80, shown over the feed while looking), `armedWhen?`, `onValue` (≤ 6 actions). The value read goes into the field's text `key`. A format id is the reader platform's own, passed through unchanged: on iOS an `AVMetadataObject.ObjectType` such as `org.iso.QRCode`, `org.gs1.EAN-13` or `org.iso.Code128`. A device skips ids it does not know, and shows the camera as unavailable when it knows none |
+| `camera`, `type: "photo"` | `maxSide` (640–2048), `quality` (0.3–0.95), `shutterLabel` (text ≤ 40), `onCapture` (1–6 actions, running an operation that reads `input`); binds no key |
 | action | `{set, key, value}`, `{run, operation}`, `{cancel, operation}`, `{next}`, `{goto, step}`, `{back}`, `{submit}`; a set value is `{clear}`, `{operand, value}` or `{today, add?}` with `days` ±3650 or `months` ±120 |
 | operation | `id`, `kind` (`response`, `fire`), `service` (`domain.service`), `target?`, `data` (≤ 32 entries: `{key, value, when?}` or `{pick, from: {operation, path}}`), `timeoutSeconds` (1–60), `mode` (`blocking`, `background`), `busyText?`, `when?`, `reuse?` (`same-input`), `idempotencyKey?`, `failWhen?`, `failureText`, `blocksSubmit?`, `assign?` (response only; ≤ 16 `{key, value, policy: always or untouched, when?}`), `then?` (≤ 4 ids), `status?` (1–4 `{when?, text, severity}`), `exitWhileBusy?` (`cancel`, `confirm`) |
 | `submit` | `operation` (a blocking operation), `ensure?` (≤ 4 ids), `requires?` with `requiresText`, `done` `{mode: confirm or dismiss, title, message?}`, `refresh?` (≤ 8 `{providerId}` collections or `{sourceId}` Data Flows) |
@@ -1069,7 +1069,7 @@ expressions.
 |---|---|---|
 | Draft read | `{"type":"read","from":{"type":"draft","key":"name"},…}` | The draft value; a date or choice reads as text, a cleared key is unavailable |
 | Result read | `{"type":"read","from":{"type":"result","operation":"resolve","path":["product","name"]},…}` | The operation's last successful response at `path`; unavailable while idle, running, failed or skipped |
-| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by `capture.onCapture`, in an entry's `value` or `when`: a JPEG data URL |
+| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by a photo camera's `onCapture`, in an entry's `value` or `when`: a JPEG data URL |
 | Step | `{"type":"step","part":"number"\|"count"\|"id"}` | The 1-based current step, the step count or the step id |
 | Touched predicate | `{"type":"touched","key":"location"}` | The user edited the key since open or its last `set clear` |
 | Operation predicate | `{"type":"operation","id":"prepare","is":["running","failed"]}` | The operation is in one of `idle`, `running`, `succeeded`, `failed`, `skipped` |
@@ -1099,12 +1099,12 @@ eight refresh targets, four ensure operations and 128 operand nodes across an
 operation's target, conditions and data.
 
 `sh.form-flow@1` covers all actions, operands, predicates, flow copy and the
-button, note and date-preset controls. `sh.barcode-scanner@1` is added for a
-barcode field; `sh.photo-capture@1` is added for photo capture. Conditions and
+button, note and date-preset controls. `sh.form-camera@1` is added for a camera
+field, whose `label` is what VoiceOver reads for the feed. Conditions and
 ordinary operands retain their existing capability ids. `sh.form-presentation@1`
 is rejected on a flow because the flow owns each step's header.
 
-Studio's shipped target lists all three ids. It keeps the flow, strips any
+Studio's shipped target lists both ids. It keeps the flow, strips any
 Studio-only `fallback`, and publishes the flow capabilities directly. An
 explicitly injected legacy target that lacks `sh.form-flow@1` still serves an
 authored provider `fallback`; lowering removes both `flow` and `fallback`, while
@@ -1167,8 +1167,8 @@ while those uses remain. Operation samples are local Studio samples under
 `form-flow:<nodeId>:<operationId>`, including named variants, and never enter the
 document, export or publication.
 
-The preview uses the same flow session with simulated scanner and capture
-controls. It creates the session inside the effect so React StrictMode keeps a
+The preview uses the same flow session with a simulated camera
+card. It creates the session inside the effect so React StrictMode keeps a
 live session, reads changing preview environment values by reference, and closes
 the previous session when it is replaced. A presented flow owns the sheet's
 leading Close/Back and trailing submit or Done control, including the exit guard.

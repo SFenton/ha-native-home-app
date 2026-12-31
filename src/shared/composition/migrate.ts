@@ -8,6 +8,25 @@ const removedBedroomBedFields = ['tonightScript', 'outsideScheduleScript'] as co
 const removedBedroomEnvironmentFields = ['scheduleSetTopic', 'hotFlashBrokerScript', 'householdAwayScript'] as const;
 const removedHomeStatusFields = ['awayEntityIds', 'alarmEntityId'] as const;
 
+/** The symbologies the removed scanner control named, as the platform's own ids. UPC-A is read as EAN-13. */
+const scannerFormats: Record<string, string> = {
+  'ean-13': 'org.gs1.EAN-13', 'upc-a': 'org.gs1.EAN-13', 'ean-8': 'org.gs1.EAN-8', 'upc-e': 'org.gs1.UPC-E', 'code-128': 'org.iso.Code128',
+};
+/** A removed scanner or photo field as the one `camera` field, with the words the app used to supply. Delete once no stored layout holds one. */
+function cameraField(field: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (field.control === 'barcode-scanner' && record(field.scanner)) {
+    const { scanner, ...kept } = field;
+    const { symbologies, ...rest } = scanner as Record<string, unknown>;
+    const formats = [...new Set((Array.isArray(symbologies) ? symbologies : []).map(name => scannerFormats[String(name)] ?? String(name)))];
+    return { ...kept, control: 'camera', label: 'Live barcode camera feed', camera: { type: 'detect', formats, activityText: 'Looking for a Barcode', ...rest } };
+  }
+  if (field.control === 'photo-capture' && record(field.capture)) {
+    const { capture, ...kept } = field;
+    return { ...kept, control: 'camera', label: 'Live expiration date camera feed', camera: { type: 'photo', ...(capture as Record<string, unknown>) } };
+  }
+  return undefined;
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -110,6 +129,13 @@ export function migrateComposition(input: unknown): CompositionMigration {
             changes.push(`remove ${at}/values/${name}`);
           }
         }
+      }
+      if (Array.isArray(value.fields)) {
+        value.fields = value.fields.map((field, index) => {
+          const camera = record(field) ? cameraField(field) : undefined;
+          if (camera) changes.push(`rewrite ${at}/fields/${index} to a camera field`);
+          return camera ?? field;
+        });
       }
       for (const [key, child] of Object.entries(value)) if (key !== 'params' && key !== 'bindings') visit(child, `${at}/${key}`);
     };

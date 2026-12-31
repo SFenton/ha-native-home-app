@@ -512,10 +512,13 @@
   .sh-flow-status-warning { color: var(--warn); } .sh-flow-status-error { color: var(--danger); } .sh-flow-status-info { color: var(--ink-2); }
   .sh-flow-busy { min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--ink-2); text-align: center; }
   .sh-spinner { width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, .18); border-top-color: var(--action); border-radius: 50%; animation: sh-spin .8s linear infinite; }
-  .sh-flow-camera { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: rgba(0, 0, 0, .42); }
-  .sh-flow-camera-label { color: var(--ink-2); font-size: 13px; } .sh-flow-camera input { min-height: 40px; padding: 8px 10px; border-radius: 10px; background: rgba(118, 118, 128, .2); }
-  .sh-flow-camera button, .sh-flow-presets button, .sh-flow-action-row { min-height: 44px; padding: 8px 12px; border-radius: 14px; background: rgba(118, 118, 128, .24); color: var(--action); text-align: center; font-weight: 600; }
-  .sh-flow-camera[data-armed] .sh-flow-camera-label { color: var(--ok); }
+  .sh-flow-camera { display: flex; flex-direction: column; align-items: center; }
+  .sh-flow-camera-card { position: relative; width: 100%; max-width: 400px; aspect-ratio: 4 / 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; border-radius: 26px; background: #000; color: rgba(255, 255, 255, .8); }
+  .sh-flow-camera-card input { width: 100%; max-width: 220px; min-height: 40px; padding: 8px 10px; border-radius: 10px; background: rgba(118, 118, 128, .4); color: #fff; text-align: center; }
+  .sh-flow-camera-card button { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--action); color: #fff; font-weight: 600; } .sh-flow-camera-card button:disabled { opacity: .4; }
+  .sh-flow-camera-pill { position: absolute; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 999px; background: rgba(60, 60, 60, .8); color: #fff; font: 600 15px/1.25 var(--sh-font); } .sh-flow-camera-pill .sh-spinner { flex: none; width: 20px; height: 20px; border-width: 2.5px; border-top-color: #fff; }
+  .sh-flow-camera > button { min-height: 44px; padding: 8px 12px; color: var(--action); font-weight: 600; } .sh-flow-camera > button:disabled { opacity: .4; }
+  .sh-flow-presets button, .sh-flow-action-row { min-height: 44px; padding: 8px 12px; border-radius: 14px; background: rgba(118, 118, 128, .24); color: var(--action); text-align: center; font-weight: 600; }
   .sh-flow-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px; }
   .sh-flow-note, .sh-section-footer { padding: 8px; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
   .sh-flow-destructive { color: var(--danger); } .sh-flow-footer { margin-top: auto; padding: 4px 0; } .sh-flow-footer button { width: 100%; }

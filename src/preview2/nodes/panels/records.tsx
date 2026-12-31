@@ -68,7 +68,7 @@ function FieldControl({ control, label }: { control: ProviderFormProps['fields']
     case 'toggle': return <span className="sh-switch" role="switch" aria-checked={false} aria-label={label}><span/></span>;
     case 'segmented': case 'weekdays': case 'options': return <span className="sh-segments" aria-hidden="true"><span>&nbsp;</span><span>&nbsp;</span><span>&nbsp;</span></span>;
     case 'multiline': return <span className="sh-field-box sh-field-tall" aria-hidden="true"/>;
-    case 'attachment': case 'scan-camera': return <span className="sh-field-box sh-field-attach" aria-hidden="true"/>;
+    case 'attachment': return <span className="sh-field-box sh-field-attach" aria-hidden="true"/>;
     default: return <span className="sh-field-box" aria-hidden="true"/>;
   }
 }
