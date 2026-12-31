@@ -32,12 +32,11 @@ describe('RoomFormat', () => {
     expect(contactTileSubtitle(e('binary_sensor.demo_a', 'unknown'))).toBe('Unknown');
     expect(contactTileSubtitle(undefined)).toBe('Unavailable');
   });
-  it('knows an active state, an alarm panel being active unless disarmed', () => {
+  it('knows an active state', () => {
     expect(isActive(e('light.demo_a', 'on'))).toBe(true);
     expect(isActive(e('climate.demo_a', 'heat'))).toBe(true);
     expect(isActive(e('light.demo_a', 'off'))).toBe(false);
-    expect(isActive(e('alarm_control_panel.demo_a', 'armed_away'))).toBe(true);
-    expect(isActive(e('alarm_control_panel.demo_a', 'disarmed'))).toBe(false);
+    expect(isActive(e('switch.demo_a', 'off'))).toBe(false);
     expect(isActive(undefined)).toBe(false);
   });
   it('adds a unit once, and takes a configured label before the compact state', () => {
@@ -84,12 +83,9 @@ describe('contact overviews', () => {
     // A kind that is not authored comes from the title and the entity id.
     expect(contactSummary({ items: [item('binary_sensor.demo_window_a', 'Study')] }, reader(e('binary_sensor.demo_window_a', 'on')))).toBe('Window Open');
   });
-  it('says which of the four contact chip states the house is in, the alarm first', () => {
-    expect(contactChipState(false, 'armed_away', true)).toBe('idle');
-    expect(contactChipState(true, 'armed_home', false)).toBe('open-armed');
-    expect(contactChipState(true, 'triggered', false)).toBe('open-armed');
-    expect(contactChipState(true, 'disarmed', true)).toBe('open-away');
-    expect(contactChipState(true, 'arming', false)).toBe('open-home');
-    expect(contactChipState(true, undefined, false)).toBe('open-home');
+  it('says which of the three contact chip states the house is in', () => {
+    expect(contactChipState(false, true)).toBe('idle');
+    expect(contactChipState(true, true)).toBe('open-away');
+    expect(contactChipState(true, false)).toBe('open-home');
   });
 });

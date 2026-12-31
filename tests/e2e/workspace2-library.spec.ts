@@ -62,6 +62,32 @@ test('a type that needs an entity opens the Add picker on its entities instead',
   await expect(page.getByText('Choose an entity for the Toggle.')).toBeVisible();
 });
 
+test('the Security System template dragged onto the page asks for its entity, then adds the card at the drop', async ({ page }) => {
+  test.skip(isPhone(page), 'The mouse route is wide');
+  await openWorkspace(page);
+  await openLibrary(page, 'Components');
+  const cell = page.getByRole('list', { name: 'Ready-Made' }).getByRole('button', { name: 'Security System', exact: true });
+  await cell.scrollIntoViewIfNeeded();
+  const from = await centre(cell), to = await centre(previewTile(page, 'Demo Guests 2'));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 12, from.y + 8, { steps: 3 });
+  await page.mouse.move(to.x, to.y + 8, { steps: 10 });
+  await expect(page.getByTestId('drop-cue')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.getByText('Choose an entity for the Security System.')).toBeVisible();
+  await page.getByTestId('add-picker').getByRole('option').first().click();
+  await expect(page.getByTestId('add-picker')).toHaveCount(0);
+  const card = previewRoot(page).locator('[data-type=stack]').filter({ has: page.locator('[data-type=tile-grid]') }).last();
+  await expect(card.locator('[data-type=tile-grid] [data-type=stack]')).toHaveCount(4);
+  // One line for the state (empty until Home Assistant reports it), and four buttons in one row.
+  await expect(card.locator('.sh-text-title2')).toHaveCount(1);
+  const tops = await card.locator('[data-type=tile-grid] [data-type=stack]').evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await undo(page);
+  await expect(card).toHaveCount(0);
+});
+
 test('in Use the palette cells and the grips stay in place, disabled', async ({ page }) => {
   test.skip(isPhone(page), 'Wide');
   await openWorkspace(page);

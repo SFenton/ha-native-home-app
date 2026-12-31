@@ -30,6 +30,9 @@ Gauge
 Dial
 Dial Control
 Arc
+Ready-Made
+1
+Security System
 Drag onto the page, or click to add after the selection.
 
 [names]

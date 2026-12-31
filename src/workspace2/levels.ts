@@ -239,7 +239,7 @@ export const typeGlyphs: Readonly<Record<string, string>> = {
   row: 'List', 'row-collection': 'ListTree', collection: 'ListTree', 'paged-row': 'ListTree', text: 'Type', 'info-box': 'Info', 'primary-button': 'RectangleHorizontal',
   'action-tile': 'Power', 'navigation-tile': 'CircleArrowRight', 'state-tile': 'Activity', 'bound-control': 'ToggleRight', 'local-control': 'ToggleRight', 'settings-link': 'Settings', 'settings-control': 'Settings2',
   'room-card': 'Sofa', 'room-chip': 'Tag', 'room-section': 'LayoutList', 'room-overview-tile': 'LayoutDashboard', 'room-navigation-grid': 'Grid2x2',
-  'climate-control': 'Thermometer', 'weather-panel': 'CloudSun', 'alarm-panel': 'ShieldAlert', 'door-tile': 'DoorClosed', 'camera-tile': 'Cctv', 'camera-viewer': 'Cctv',
+  'climate-control': 'Thermometer', 'weather-panel': 'CloudSun', 'camera-tile': 'Cctv', 'camera-viewer': 'Cctv',
   'camera-video': 'Video', 'camera-controls': 'Video', video: 'Video', 'remote-control': 'Gamepad2', 'bedroom-control': 'BedDouble', 'account-header': 'CircleUser', form: 'ClipboardList',
   'pinned-actions': 'Pin', 'recipe-part': 'Puzzle', 'bootstrap-message': 'MessageSquare', 'notification-permission-banner': 'BellRing',
   dial: 'CircleGauge', 'dial-control': 'CircleGauge', 'arc-track': 'Spline',

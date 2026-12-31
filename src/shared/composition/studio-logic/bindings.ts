@@ -11,10 +11,9 @@ import { logicUseBindingsSchema, type StoredLogicUseBinding } from './schemas';
 /** Only source-valued tile fields from the existing component definitions participate. */
 export const tileSourceFields: Readonly<Partial<Record<CompositionNode['type'], readonly string[]>>> = {
   'action-tile': ['/binding/sourceId'],
-  'navigation-tile': ['/props/titleProviderId', '/props/alarm/sourceId'],
+  'navigation-tile': ['/props/titleProviderId'],
   'room-card': ['/binding/sourceId'],
   'room-chip': ['/binding/sourceId'],
-  'door-tile': ['/props/sourceId'],
   'camera-tile': ['/props/sourceId'],
   'room-overview-tile': ['/props/sourceId', '/props/powerSourceId'],
   'state-tile': ['/binding/sourceId', '/props/overviewFace/powerSourceId'],

@@ -164,6 +164,7 @@ const authored: Record<string, FieldLabel> = {
   'symbol.props.size.points': entry('Points'), 'symbol.props.size.relativeTo': entry('Scales like'), 'symbol.props.size.maxScale': entry('Most it grows', { caption: 'A multiple of the size: 2 at most doubles it.' }),
   'symbol.props.rendering': entry('Colors', { group: 'look', order: 3, options: { multicolor: 'Multicolor', monochrome: 'One color' }, caption: 'Multicolor draws the symbol’s own colors; the preview shows a stand-in glyph.' }),
   'symbol.props.tint': entry('Color', { group: 'look', order: 4 }), 'symbol.props.trim': entry('Trim leading space', { group: 'look', order: 5, options: { none: 'No', leading: 'Yes' }, caption: 'Lines the symbol’s ink up with the text beneath it.' }),
+  'symbol.props.disc': entry('Disc', { group: 'look', order: 7, caption: 'A circle behind the symbol.' }), 'symbol.props.disc.size': entry('Diameter'), 'symbol.props.disc.fill': entry('Disc color'),
   'symbol.props.rotate': entry('Turn', { group: 'look', order: 6, caption: 'A number of degrees, clockwise.' }),
   'symbol.a11y': entry('Accessibility', { group: 'behaviour', order: 6 }), 'symbol.a11y.element': entry('Read as', { options: { hidden: 'Nothing', image: 'An image' } }), 'symbol.a11y.label': entry('Spoken name'),
   // The data parts (`sh.chart@1`, `sh.linear-gauge@1`): a chart's mark, points, scale, axis and look; a rail's value, span, gradient and marker.
@@ -296,7 +297,7 @@ const authored: Record<string, FieldLabel> = {
  * in the "what it shows" group. Technical ids and per-state tables sit under Advanced.
  */
 const byKey: Record<string, readonly [string, FieldGroup?]> = {
-  accessory: ['Accessory', 'look'], actionOrder: ['Action order', 'advanced'], activeStates: ['Active states', 'advanced'], alarmSourceId: ['Alarm', 'advanced'],
+  accessory: ['Accessory', 'look'], actionOrder: ['Action order', 'advanced'], activeStates: ['Active states', 'advanced'],
   announcement: ['Announce changes', 'look'], arrangement: ['Arrangement', 'look'], automatic: ['Switch tabs by rule', 'advanced'],
   awaySourceIds: ['Away sources', 'advanced'], bedroomLinks: ['Links', 'behaviour'], blue: ['Blue', 'look'], bodyHint: ['Hint', 'look'], bottom: ['Bottom', 'advanced'],
   cancel: ['Cancel button'], closeLabel: ['Close button label'], compactHours: ['Hours, compact', 'look'],

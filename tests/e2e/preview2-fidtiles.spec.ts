@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 /**
  * The simulator draws the production tiles (lane `fidtiles`, task `sim-fidelity`, items 1, 2, 3, 6, 7 and 10b): a room overview tile lit by
  * its family while its rooms are active, with the words the app computes; a room card with its state; a light tile with its band, percent and
- * disc; a Custom Lights tile that asks the grid for the width it needs; the Security System tile in its alarm colour. It runs on the invented
+ * disc; a Custom Lights tile that asks the grid for the width it needs. It runs on the invented
  * `fidtiles` story, whose house has lights on in some rooms, at the iPhone, the Duo and the iPad, in light and dark.
  * `FID_PHASE=before` only takes the screenshots (to compare an older build); `STUDIO_EVIDENCE_DIR` says where they go.
  */
@@ -153,15 +153,4 @@ for (const view of viewports) for (const scheme of schemes) {
     await expect(face(page, 'fid-ov-range')).not.toHaveClass(/sh-lit/);
   });
 
-  test(`item 10b: the Security System tile draws its alarm colour, icon and words (${view.name}, ${scheme})`, async ({ page }) => {
-    await open(page, view, scheme, 'page:page-fid-quick');
-    await shot(page, 'item10b-quick-links', scheme, view);
-    if (!checks) return;
-    const security = face(page, 'fid-quick-security');
-    await expect(security.locator('.sh-tile-line')).toHaveText('Armed Away');
-    expect(await security.evaluate(element => element.style.getPropertyValue('--fill'))).toBe('rgb(229 57 53)');
-    await expect(security).toHaveClass(/sh-lit/);
-    expect(await security.locator('.sh-tile-glyph').evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
-    await expect(face(page, 'fid-quick-chores')).not.toHaveClass(/sh-lit/);
-  });
 }

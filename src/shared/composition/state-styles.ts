@@ -31,7 +31,7 @@ export const colourClasses: readonly StateClass[] = ['resting', 'in-progress'];
 /** Whether a state of `stateClass` may carry a colour token. */
 export const colourAllowed = (stateClass: StateClass): boolean => colourClasses.includes(stateClass);
 /** The built-in style ids, in the library's order. */
-export const builtInStyleIds = ['garage-door', 'lock', 'blind', 'alarm', 'robot', 'detector', 'notice', 'switch'] as const;
+export const builtInStyleIds = ['garage-door', 'lock', 'blind', 'robot', 'detector', 'notice', 'switch'] as const;
 export type StateClass = typeof stateClasses[number];
 export type StateIndicator = typeof stateIndicators[number];
 export type StateColour = typeof stateColours[number];
@@ -52,7 +52,7 @@ const actionSchema = object({
   requiresFeature: z.number().int().min(1).max(65_535).optional(), otherwise: alternative.optional(),
 });
 /**
- * An authored fill: the document's `solid-rgb` colour, three channels from 0 to 255, exactly as `alarm-panel` and `door-tile` write it, or a
+ * An authored fill: the document's `solid-rgb` colour, three channels from 0 to 255, or a
  * `solid-appearance` pair of them (`sh.solid-appearance@1`).
  * A state's fill is a solid face behind the tile's icon and words (`sh.state-style-fills@1`); unlike `colour` it is a value, not a token.
  */
@@ -168,9 +168,6 @@ const unknownStates = ['unavailable', 'unknown'];
 const act = (verb: string, icon: string, service: string | undefined, rest: Partial<StateStyleAction> = {}): StateStyleAction =>
   ({ verb, icon, ...(service ? { service } : {}), ...rest });
 const stopOr = (alt: StateStyleAction['otherwise']): Partial<StateStyleAction> => ({ requiresFeature: 8, ...(alt ? { otherwise: alt } : {}) });
-const disarmConfirmation = { title: 'Disarm the Security System?', message: 'Doors and motion stop triggering the alarm.', confirmVerb: 'Disarm' };
-const armHome = act('Arm Home', 'shield.lefthalf.filled', 'alarm_arm_home');
-const disarm = act('Disarm', 'shield.slash', 'alarm_disarm', { confirmation: disarmConfirmation });
 /** A map ends with a fallback: a copy of its own unknown rule that names no state, as the app's `StateStyle` appends one. */
 const withFallback = (rules: StateRule[]): { rules: StateRule[]; fallback: StateFallback } => {
   const unknown = rules.find(rule => rule.class === 'unknown')!;
@@ -215,18 +212,6 @@ const blind: StateStyleDefinition = {
   ]),
   request: { lockoutSeconds: 2, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 4, onTimeout: 'error', errorWords: "Didn't Respond" },
 };
-const alarm: StateStyleDefinition = {
-  id: 'alarm', name: 'Alarm', domain: 'alarm_control_panel', actionId: 'alarm',
-  ...withFallback([
-    { states: ['disarmed'], class: 'resting', active: false, action: armHome },
-    { states: ['armed_home', 'armed_away', 'armed_night', 'armed_vacation', 'armed_custom_bypass'], class: 'resting', active: true, action: disarm },
-    { states: ['arming'], class: 'in-progress', active: true, action: disarm },
-    { states: ['pending'], class: 'warning', active: true, action: disarm },
-    { states: ['disarming'], class: 'in-progress', active: false, action: act('Arm Home', 'shield.lefthalf.filled', 'alarm_arm_home', { tappable: false }) },
-    { states: ['triggered'], class: 'error', active: true, action: disarm },
-    { states: unknownStates, class: 'unknown', active: false, icon: 'shield.lefthalf.filled', action: act('Arm Home', 'shield.lefthalf.filled', 'alarm_arm_home', { tappable: false }) },
-  ]),
-};
 const robot: StateStyleDefinition = {
   id: 'robot', name: 'Robot', domain: 'vacuum', actionId: 'robot',
   ...withFallback([
@@ -261,8 +246,8 @@ const switchStyle: StateStyleDefinition = {
   ]),
 };
 
-/** The eight built-in styles, in the library's order. Read-only: the Studio duplicates one to edit it. */
-export const builtInStyles: readonly StateStyleDefinition[] = [garageDoor, lock, blind, alarm, robot, detector, notice, switchStyle];
+/** The seven built-in styles, in the library's order. Read-only: the Studio duplicates one to edit it. */
+export const builtInStyles: readonly StateStyleDefinition[] = [garageDoor, lock, blind, robot, detector, notice, switchStyle];
 const builtInById = new Map<string, StateStyleDefinition>(builtInStyles.map(style => [style.id, style]));
 /** The built-in style with `id`, if any. */
 export const builtInStyle = (id: string | undefined): StateStyleDefinition | undefined => (id === undefined ? undefined : builtInById.get(id));
@@ -274,7 +259,6 @@ export function suggestBuiltInStyle(entityId: string, deviceClass?: string): Bui
   const domain = entityId.split('.')[0];
   if (domain === 'cover') return deviceClass && ['garage', 'gate', 'door'].includes(deviceClass) ? 'garage-door' : 'blind';
   if (domain === 'lock') return 'lock';
-  if (domain === 'alarm_control_panel') return 'alarm';
   if (domain === 'vacuum' || domain === 'lawn_mower') return 'robot';
   if (domain === 'switch' || domain === 'input_boolean') return 'switch';
   if (domain === 'binary_sensor') {

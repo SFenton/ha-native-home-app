@@ -273,43 +273,11 @@ describe('the grid is asked for the width a light tile needs (item 3)', () => {
   });
 });
 
-describe('the Security System tile draws its alarm (item 10b)', () => {
-  const states = (state: string) => houseFrom({ states: [...story.house.states!.values()].map(entity => entity.entityId === 'alarm_control_panel.demo_fid' ? { ...entity, state } : entity) });
-  const draw = (state: string, over: Partial<Preview2Props> = {}) => { const { container } = mount({ kind: 'page', id: 'page-fid-quick' }, { house: states(state), ...over }); return tileOf(container, 'fid-quick-security'); };
-  it('takes the colour, icon words and white ink of the alarm state', () => {
-    const away = draw('armed_away');
-    expect(away.style.getPropertyValue('--fill')).toBe('rgb(229 57 53)');
-    expect(away.className).toContain('sh-lit');
-    expect(away.className).toContain('sh-colored');
-    expect(away.querySelector('.sh-tile-line')!.textContent).toBe('Armed Away');
-    cleanup();
-    const disarmed = draw('disarmed');
-    expect(disarmed.style.getPropertyValue('--fill')).toBe('rgb(67 160 71)');
-    expect(disarmed.querySelector('.sh-tile-line')!.textContent).toBe('Disarmed');
-  });
-  it('draws the fallback for a state the document does not list, and the unavailable words for a gone alarm', () => {
-    const other = draw('armed_vacation');
-    expect(other.style.getPropertyValue('--fill')).toBe('rgb(84 110 122)');
-    expect(other.querySelector('.sh-tile-line')!.textContent).toBe('Unknown');
-    cleanup();
-    const gone = draw('unavailable');
-    expect(gone.querySelector('.sh-tile-line')!.textContent).toBe('Unavailable');
-    cleanup();
-    const unknown = draw('unknown');
-    expect(unknown.querySelector('.sh-tile-line')!.textContent).toBe('Unavailable');
-  });
-  it('says Loading before the first read, and a tile with no alarm keeps its own look', () => {
-    const { container } = mount({ kind: 'page', id: 'page-fid-quick' }, { house: {} });
-    expect(line(container, 'fid-quick-security')).toBe('Loading');
+describe('a navigation tile with no fill', () => {
+  it('keeps its own look', () => {
+    const { container } = mount({ kind: 'page', id: 'page-fid-quick' });
     const chores = tileOf(container, 'fid-quick-chores');
     expect(chores.className).not.toContain('sh-colored');
     expect(chores.className).not.toContain('sh-lit');
-  });
-});
-
-describe('the story', () => {
-  it('names an alarm source the Security System tile can read', () => {
-    const doc = story.document as CompositionDocument;
-    expect(doc.dataSources.some(item => item.id === 'fid-alarm')).toBe(true);
   });
 });

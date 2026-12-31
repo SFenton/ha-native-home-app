@@ -49,14 +49,14 @@ const style = (seen: { document: CompositionDocument }, id = 'house-lock') => se
 const row = (name: RegExp | string) => screen.getByRole('button', { name });
 
 describe('pick 7: State Styles', () => {
-  it('lists the saved styles with their uses, and the eight built-ins with a lock', () => {
+  it('lists the saved styles with their uses, and the seven built-ins with a lock', () => {
     mount(withStyle(2));
     const savedList = within(screen.getByRole('region', { name: 'Saved' }));
     expect(savedList.getByText('House lock')).toBeTruthy();
     expect(savedList.getByText('Used by 2 tiles')).toBeTruthy();
     const built = within(screen.getByRole('region', { name: 'Built-In' }));
-    expect(built.getAllByRole('button')).toHaveLength(8);
-    expect(window.document.querySelectorAll('.w2-lock')).toHaveLength(8);
+    expect(built.getAllByRole('button')).toHaveLength(7);
+    expect(window.document.querySelectorAll('.w2-lock')).toHaveLength(7);
     expect(screen.getByRole('button', { name: /New Style From an Entity…/ })).toBeTruthy();
   });
 

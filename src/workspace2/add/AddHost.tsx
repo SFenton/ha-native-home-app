@@ -13,8 +13,8 @@ import { tileType } from './catalog';
 
 /** What the triggers call. */
 export interface AddApi {
-  /** Opens the picker for a destination; a wide picker anchors to `anchor`. */
-  open(destination: Destination, anchor?: HTMLElement | null): void;
+  /** Opens the picker for a destination; a wide picker anchors to `anchor`. With a catalog `type` it asks only what that type needs. */
+  open(destination: Destination, anchor?: HTMLElement | null, type?: string): void;
   /** Opens it after the selected node, else at the end of the page being shown. */
   openDefault(anchor?: HTMLElement | null): void;
   /** Adds a catalog type after the selection, else at the end of the page; one that needs an entity opens the picker on its Entities segment. */
@@ -59,9 +59,9 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
   const [state, setState] = useState<{ destination: Destination; anchor?: HTMLElement | null; type?: string }>();
   const { document, mode, surface, selection, select, studio } = ws;
   const accepts = useCallback((destination: Destination) => document ? offeredTypes(document, destination, []).length > 0 : false, [document]);
-  const open = useCallback((destination: Destination, anchor?: HTMLElement | null) => {
+  const open = useCallback((destination: Destination, anchor?: HTMLElement | null, type?: string) => {
     if (narrow) select(undefined); // one open sheet on narrow widths
-    setState({ destination, anchor });
+    setState({ destination, anchor, type });
   }, [narrow, select]);
   const defaultDestination = useCallback((): Destination | undefined => {
     if (!document || !surface) return undefined;

@@ -33,12 +33,12 @@ describe('state-style preview, resolved the way the app resolves', () => {
     expect(locking).toMatchObject({ showsArc: true, verb: 'Unlock' });
   });
   it('keeps the disc, with no arc, for an in-progress state whose tap still works', () => {
-    const arming = previewTile(style('alarm'), 'arming');
-    expect(arming).toMatchObject({ stateClass: 'in-progress', indicator: 'none', showsArc: false, acceptsTaps: true });
-    expect(arming.voiceOver).toBe('Arming, in progress');
+    const opening = previewTile(style('garage-door'), 'opening');
+    expect(opening).toMatchObject({ stateClass: 'in-progress', indicator: 'none', showsArc: false, acceptsTaps: true });
+    expect(opening.voiceOver).toBe('Opening, in progress');
   });
   it('plays the three warning defaults as a pulse', () => {
-    for (const [id, state] of [['alarm', 'pending'], ['lock', 'open'], ['robot', 'paused']] as const) {
+    for (const [id, state] of [['lock', 'open'], ['robot', 'paused']] as const) {
       const tile = previewTile(style(id), state);
       expect(tile.stateClass, `${id}/${state}`).toBe('warning');
       expect(tile.indicator).toBe('pulse');

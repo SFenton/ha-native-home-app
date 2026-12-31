@@ -150,8 +150,7 @@ export const TILE_BODY_CAPABILITY = 'sh.tile-body@1';
 export const legacyManifest = (capabilities: readonly string[]): string[] => capabilities.filter(name => name !== INK_DEFAULT_CAPABILITY);
 export const supportedCompositionCapabilities: readonly string[] = [
   ...firstSliceCapabilities, 'sh.grid-dynamic-type@1', 'sh.sheet-fit@1', 'sh.tile-presentation@1',
-  'sh.alarm-mode@1', 'sh.inventory-summary@1', 'sh.alarm-panel@1',
-  'sh.security-door@1', ...climateCapabilities, 'sh.todo-counts@1',
+  'sh.inventory-summary@1', ...climateCapabilities, 'sh.todo-counts@1',
   'sh.settings-link@1', 'sh.settings-controls@1', 'sh.room-navigation@1', 'sh.room-card@1',
   'sh.room-chip@1', 'sh.room-power-icon@1', 'sh.room-section@1', 'sh.room-visibility@1',
   ...bedroomCapabilities, 'sh.sprinkler-state@1', ...vacuumCapabilities,
@@ -203,7 +202,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, 'sh.overview-glyph-tint@1', COMPONENT_VALUES_CAPABILITY,
   `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`, 'sh.room-device-presentation@1', 'sh.room-tile-face@1',
   ROW_HUMIDIFIER_ACTIVITIES_CAPABILITY, 'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
-  'sh.stack-background-action@1', STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
+  'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', STATUS_PILL_HUMIDIFIER_INFO_CAPABILITY, 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
   WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
   BARCODE_SCANNER_CAPABILITY, FORM_FLOW_CAPABILITY, PHOTO_CAPTURE_CAPABILITY,
@@ -769,11 +768,9 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   /** The references that give arguments to bound fields, checked once the whole document is walked (see `checkArgUses`). */
   const argUses: { ref: ComponentRefNode; entry: ComponentEntry; path: string }[] = [];
   const powerRefs: { id: string; path: string; code: CompositionIssue['code']; bedSideDisc: boolean }[] = [];
-  const alarmRefs: { id: string; path: string }[] = [];
   const homeRefs: { id: string; model: string; path: string }[] = [];
   const overviewWords: { sourceId: string; words: StateWords; path: string }[] = [];
   const homePowerRefs: { status: string; power: string; path: string }[] = [];
-  const doorRefs: { id: string; kind: 'lock' | 'garage'; path: string }[] = [];
   const climateRefs: { props: ClimateProps; path: string; sourceAt?: string; menusAt?: string }[] = [];
   const roomRefs: { id: string; path: string; navigation: boolean }[] = [];
   const visibilityRefs: { id: string; path: string }[] = [];
@@ -830,6 +827,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       const kind = operandKind(operand);
       if (kind !== undefined && kind !== 'string') add('binding_type', `${path}/value`);
     }
+  }
+  /** An ink that may follow a rule (`sh.ink-rules@1`). */
+  function inkSlot(value: { type: string } | undefined, path: string) {
+    if (value?.type === 'conditional') require('ink-rules');
+    ruleSlot(value, path);
   }
   function look(appearance: { icon: { type: string }; glyph?: { type: string }; fill: { type: string } }, path: string) {
     for (const slot of ['icon', 'glyph', 'fill'] as const) ruleSlot(appearance[slot], `${path}/${slot}`);
@@ -982,7 +984,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     const chipSources = props.chipSources;
     if (chipSources) {
-      for (const key of ['alarmSourceId', 'homeAwaySourceId'] as const) {
+      for (const key of ['homeAwaySourceId'] as const) {
         const id = chipSources[key];
         if (id) source(id, `${path}/chipSources/${key}`);
       }
@@ -1254,6 +1256,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (props.actionScope === 'background') {
       require('stack-background-action');
       if (!item.action) add('invalid_combination', `${p}/props/actionScope`);
+    }
+    if (props.surface?.type === 'fill') {
+      inkSlot(props.surface.fill, `${p}/props/surface/fill`);
+      inkSlot(props.surface.border?.ink, `${p}/props/surface/border/ink`);
     }
     if (props.groups) partition(props.groups, `${p}/props/groups`);
     if (collapse) {
@@ -2079,29 +2085,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.action && item.props.panel !== 'summary') add('invalid_combination', `${p}/action`);
           if (item.action) action(item.action, `${p}/action`);
           break;
-        case 'alarm-panel': {
-          require('alarm-panel'); require('alarm-mode'); require('bindings');
-          alarmRefs.push({ id: item.props.sourceId, path: `${p}/props/sourceId` });
-          for (const key of ['modes', 'states'] as const) {
-            const states = new Set<string>();
-            item.props[key].forEach((value, i) => {
-              if (states.has(value.state)) add('invalid_combination', `${p}/props/${key}/${i}/state`);
-              states.add(value.state);
-            });
-          }
-          break;
-        }
-        case 'door-tile': {
-          require('security-door'); require('bindings'); require('tiles');
-          doorRefs.push({ id: item.props.sourceId, kind: item.props.kind, path: `${p}/props/sourceId` });
-          const seen = new Set<string>(), allowed = item.props.kind === 'lock'
-            ? ['locked', 'unlocked', 'locking', 'unlocking', 'open', 'jammed'] : ['closed', 'open', 'opening', 'closing'];
-          item.props.states.forEach((value, i) => {
-            if (seen.has(value.state) || !allowed.includes(value.state)) add('invalid_combination', `${p}/props/states/${i}/state`);
-            seen.add(value.state);
-          });
-          break;
-        }
         case 'climate-control':
           require('bindings'); require('climate-source'); capabilities.add(climateCapability(item.props.kind));
           if (['link', 'room-tile'].includes(item.props.kind) !== Boolean(item.action)) add('invalid_combination', `${p}/action`);
@@ -2239,6 +2222,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (look.style === 'section-title') require('section-title');
           if (!baseTextStyles.includes(look.style) || look.font || look.ink || look.lines !== undefined || look.align || look.overflow) require('text-style');
           if (look.font?.scale?.maxPoints !== undefined && look.font.scale.maxPoints < look.font.scale.points) add('invalid_value', `${p}/props/font/scale/maxPoints`);
+          inkSlot(look.ink, `${p}/props/ink`);
           // A ticker slides one line.
           if (look.overflow === 'ticker-wrap') require('text-ticker-wrap');
           if ((look.overflow === 'ticker' || look.overflow === 'ticker-wrap') && look.lines !== 1) add('invalid_combination', `${p}/props/overflow`);
@@ -2250,12 +2234,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         case 'dial-control': dialControl(item, p); break;
         case 'stack': stack(item, p, depth); break;
         case 'repeat': repeat(item, p, depth); break;
-        case 'shape': require('stack'); require('text-style'); break;
+        case 'shape': require('stack'); require('text-style'); inkSlot(item.props.fill, `${p}/props/fill`); break;
         case 'symbol': {
           require('symbol-part'); require('text-style');
           ruleSlot(item.props.name, `${p}/props/name`);
           const { size, rotate, tint, rendering } = item.props;
           if (size.maxScale !== undefined && size.relativeTo === undefined) add('invalid_combination', `${p}/props/size/maxScale`);
+          inkSlot(tint, `${p}/props/tint`);
+          if (item.props.disc) { require('symbol-disc'); inkSlot(item.props.disc.fill, `${p}/props/disc/fill`); }
           // A multicolor symbol draws its own colors: a tint is for a monochrome one.
           if (tint !== undefined && rendering === 'multicolor') add('invalid_combination', `${p}/props/tint`);
           if (rotate) {
@@ -2323,21 +2309,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.props.presentation && item.props.presentation.fill.type !== 'standard' && item.props.family !== 'neutral')
             add('invalid_combination', `${p}/props/family`);
           if (item.props.presentation) ruleSlot(item.props.presentation.fill, `${p}/props/presentation/fill`);
-          if (item.props.alarm) {
-            require('alarm-mode'); require('bindings');
-            alarmRefs.push({ id: item.props.alarm.sourceId, path: `${p}/props/alarm/sourceId` });
-            if (item.props.family !== 'neutral') add('invalid_combination', `${p}/props/family`);
-            if (item.props.selected !== 'none') add('invalid_combination', `${p}/props/selected`);
-            if (item.props.presentation && item.props.presentation.fill.type !== 'standard')
-              add('invalid_combination', `${p}/props/presentation/fill`);
-            if (item.props.subtitle.type !== 'literal' || item.props.subtitle.value !== '')
-              add('invalid_combination', `${p}/props/subtitle`);
-            const states = new Set<string>();
-            item.props.alarm.states.forEach((state, index) => {
-              if (states.has(state.state)) add('invalid_combination', `${p}/props/alarm/states/${index}/state`);
-              states.add(state.state);
-            });
-          }
           binding(item.props.subtitle, 'string', `${p}/props/subtitle`); action(item.action, `${p}/action`);
           badge(item.badge, `${p}/badge`); break;
         case 'state-tile':
@@ -2549,7 +2520,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         if (new Set(ids).size !== ids.length) add('invalid_combination', `${p}/inputs/entityIds`);
         if ((inputs.projection === 'entity' || inputs.format === 'item') && ids.length !== 1) add('invalid_combination', `${p}/inputs/entityIds`);
         if (inputs.rangeEntityId) entity(inputs.rangeEntityId.value, `${p}/inputs/rangeEntityId`);
-        if (inputs.alarmEntityId) entity(inputs.alarmEntityId.value, `${p}/inputs/alarmEntityId`, ['alarm_control_panel']);
         inputs.awayEntityIds.forEach((value, i) => entity(value.value, `${p}/inputs/awayEntityIds/${i}`, ['input_boolean', 'binary_sensor']));
         const members = inputs.members ?? [];
         members.forEach((member, index) => entity(member.entityId.value, `${p}/inputs/members/${index}/entityId`, ['binary_sensor']));
@@ -2636,9 +2606,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           literalEntity(source.inputs.recording.stateEntityId.value, `${p}/inputs/recording/stateEntityId`, 'input_boolean');
           literalEntity(source.inputs.recording.scriptEntityId.value, `${p}/inputs/recording/scriptEntityId`, 'script');
         }
-      } else if (source.model === 'alarm-mode@1') literalEntity(source.inputs.entityId.value, `${p}/inputs/entityId`, 'alarm_control_panel');
-      else if (source.model === 'security-door@1') literalEntity(source.inputs.entityId.value, `${p}/inputs/entityId`, source.inputs.kind === 'lock' ? 'lock' : 'cover');
-      else if (source.model === 'household-away-status@1') literalEntity(source.inputs.entityId.value, `${p}/inputs/entityId`, 'sensor');
+      } else if (source.model === 'household-away-status@1') literalEntity(source.inputs.entityId.value, `${p}/inputs/entityId`, 'sensor');
       else if (source.model === 'sprinkler-state@1') {
         const inputs = source.inputs;
         const fields = {
@@ -2763,16 +2731,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (source.kind !== 'model' || source.model !== 'bedroom-provider@1' || source.inputs.kind !== 'bed-side') add(ref.code, ref.path);
     }
     else if (source.kind !== 'model' || source.model !== 'power-toggle@1') add(ref.code, ref.path);
-  }
-  for (const ref of alarmRefs) {
-    const source = collected.source(ref.id, ref.path);
-    if (!source) add('invalid_reference', ref.path);
-    else if (source.kind !== 'model' || source.model !== 'alarm-mode@1') add('binding_type', ref.path);
-  }
-  for (const ref of doorRefs) {
-    const source = collected.source(ref.id, ref.path);
-    if (!source) add('invalid_reference', ref.path);
-    else if (source.kind !== 'model' || source.model !== 'security-door@1' || source.inputs.kind !== ref.kind) add('binding_type', ref.path);
   }
   for (const ref of cameraRefs) {
     const source = collected.source(ref.id, ref.path);

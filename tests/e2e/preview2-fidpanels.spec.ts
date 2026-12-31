@@ -3,9 +3,8 @@ import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
- * The panels the simulator draws as the app does (lane `fidpanels`, `build/research/sim-fidelity-classify.md` items 5, 9, 12, 13 and 16): the alarm panel's chosen
- * mode without a selection ring, a thermostat hero with no card and no step buttons and with its range handles, a hub menu that shows its glyph and value and
- * keeps its label for VoiceOver, a door tile drawn as the state tile it lowers to, and settings rows that never paint under one another in a grid. It runs on the
+ * The panels the simulator draws as the app does (lane `fidpanels`, `build/research/sim-fidelity-classify.md` items 12, 13 and 16): a thermostat hero with no card and no step buttons and with its range handles, a hub menu that shows its glyph and value and
+ * keeps its label for VoiceOver, and settings rows that never paint under one another in a grid. It runs on the
  * invented `fidpanels` story at the iPhone, Duo and iPad windows, light and dark. `FIDPANELS_PHASE=before` only takes the screenshots (to compare an older build);
  * `STUDIO_EVIDENCE_DIR` says where they go.
  */
@@ -65,28 +64,6 @@ for (const view of views) {
 for (const view of views) for (const scheme of ['light', 'dark'] as const) {
   const tag = `${scheme}-${view.name}`;
 
-  test(`item 5 the chosen alarm mode has no selection ring (${tag})`, async ({ page }) => {
-    await open(page, view, scheme, 'modal:modal-fid-security', '&mode=use');
-    await shot(page, `5-alarm-${tag}`);
-    if (!checks) return;
-    const chosen = page.locator('.sh-alarm-mode[data-chosen]');
-    await expect(chosen).toHaveCount(1);
-    await expect(chosen).toContainText('Home');
-    expect(await afterContent(chosen)).toBe('none');
-    await expect(page.locator('.sh-alarm-mode[data-selected]')).toHaveCount(0);
-    // Its own look is a filled mode: the mode's colour, not the page's.
-    expect(await chosen.evaluate(node => getComputedStyle(node).backgroundImage)).toContain('gradient');
-  });
-
-  test(`item 5 an alarm panel selected in Edit keeps its own ring and the chosen mode none (${tag})`, async ({ page }) => {
-    await open(page, view, scheme, 'modal:modal-fid-security', '&mode=edit&select=node:fid-alarm');
-    await shot(page, `5-alarm-edit-${tag}`);
-    if (!checks) return;
-    await expect(page.locator('[data-selected]')).toHaveCount(1);
-    expect(await afterContent(page.locator('[data-selected]'))).not.toBe('none');
-    expect(await afterContent(page.locator('.sh-alarm-mode[data-chosen]'))).toBe('none');
-  });
-
   test(`item 12 the thermostat hero has no card and no step buttons, and draws its range handles (${tag})`, async ({ page }) => {
     await open(page, view, scheme, 'modal:modal-fid-thermostat', '&mode=use');
     await shot(page, `12-hero-${tag}`);
@@ -128,18 +105,6 @@ for (const view of views) for (const scheme of ['light', 'dark'] as const) {
     await expect(menus.nth(1)).toContainText('Auto');
   });
 
-  test(`item 9 a door tile draws as the state tile it lowers to (${tag})`, async ({ page }) => {
-    await open(page, view, scheme, 'modal:modal-fid-security', '&mode=use');
-    await shot(page, `9-door-${tag}`);
-    if (!checks) return;
-    const locked = page.locator('[data-sel="node:fid-door-front"] .sh-state-tile'), unlocked = page.locator('[data-sel="node:fid-door-back"] .sh-state-tile');
-    await expect(locked).toBeVisible();
-    await expect(locked).toContainText('Locked');
-    // On a fill the title and the icon keep white ink, light sheet or dark.
-    expect(await locked.locator('.sh-tile-title').evaluate(node => getComputedStyle(node).color)).toBe('rgb(255, 255, 255)');
-    await expect(unlocked).toContainText('Unlocked');
-    await expect(unlocked).toHaveClass(/sh-lit|sh-filled|sh-class-active|sh-fill-ink/);
-  });
 }
 
 for (const view of views) for (const scheme of ['light', 'dark'] as const) {
@@ -178,7 +143,7 @@ for (const view of views) {
     ['follow', 'light', LIGHT_GROUND, DARK_GROUND], ['follow', 'dark', DARK_GROUND, DARK_GROUND],
   ] as const) {
     test(`item 11 Studio ${studio} under a ${browser} browser: a system sheet is ${system === LIGHT_GROUND ? 'light' : 'dark'}, a dark sheet is dark (${view.name})`, async ({ page }) => {
-      await openWith(page, view, studio, browser, 'modal-fid-security');
+      await openWith(page, view, studio, browser, 'modal-fid-thermostat');
       await shot(page, `11-system-sheet-studio-${studio}-browser-${browser}-${view.name}`);
       if (checks) expect(await ground(page)).toBe(system);
       await openWith(page, view, studio, browser, 'modal-fid-dark');

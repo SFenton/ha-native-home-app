@@ -90,9 +90,6 @@ describe('a badge on each kind that carries one since sh.badge-nodes@1', () => {
     ['room-card', node('k', 'room-card', { icon, binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: { kind: 'power', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] }, badge })],
     ['room-chip', node('k', 'room-chip', { icon, binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] }, badge })],
     ['settings-link', node('k', 'settings-link', { icon, props: { subtitle: '', showsChevron: true }, action: push(home.pages[1].id), badge })],
-    ['door-tile', node('k', 'door-tile', { props: { sourceId: 'room-state', kind: 'lock', states: [{ state: 'on', appearance: { icon: { ...icon, name: 'lock.fill' }, fill: { type: 'solid-rgb', red: 67, green: 160, blue: 71 }, text: 'Locked' }, active: false, error: false }],
-      fallback: { icon, fill: { type: 'solid-rgb', red: 84, green: 110, blue: 122 }, text: 'Unknown' }, loadingText: 'Loading', unavailableText: 'Unavailable', hiddenText: 'Hidden', errorText: "Didn't Respond",
-      sendingOpenText: 'Sending Open...', sendingCloseText: 'Sending Close...', openLabel: 'Unlock', closeLabel: 'Lock', reverseLabel: 'Reverse' }, badge })],
     ['state-tile', node('k', 'state-tile', { icon, binding: { entityId: 'light.demo_entity_307', styleId: 'light-power' }, props: {}, badge })],
   ];
   it.each(kinds)('draws the count on a %s', (_name, item) => { expect(badgeOf(draw([item]))?.textContent).toBe('3'); });

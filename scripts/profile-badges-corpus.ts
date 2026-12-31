@@ -1,7 +1,7 @@
 /**
  * The corpus cases of the four ids of the Profile Icon and badges lane (`pb-contract`): `sh.shell-profile@1` (the `profile` block of the `shell-header` item), `sh.avatar@1`
  * (the `avatar` node, "Profile Icon" in the Studio), `sh.badge-spoken@1` (a `spoken` text operand on a value badge) and `sh.badge-nodes@1` (a `badge` on `action-tile`,
- * `door-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button`). Demo ids only.
+ * `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button`). Demo ids only.
  *
  * `generate-expression-corpus.ts` writes them with its own, so one generator owns `contract/corpus/evaluation`. Publication cases are `pending-profile-badges-*` (the Studio
  * compiles them) and `profile-badges-*` (the Studio refuses them); every refusal records the Studio's first issue here by hand in `expect`, and the generator fails when the
@@ -51,13 +51,7 @@ const overdue = (): J => value(cappedValue(COUNT, 9), spokenValue(COUNT, undefin
 // MARK: Nodes that can carry a badge
 const avatar = (props: J = {}, rest: J = {}, id = 'me'): J => node(id, 'avatar', { props: { person: { type: 'viewer' }, ...props }, ...rest });
 const roomState: J = { id: 'room-state', kind: 'ha-entity', entityId: lit('switch.demo_room') };
-const doorSource: J = { id: 'door', kind: 'model', model: 'security-door@1', inputs: { entityId: lit('lock.demo_entity_406'), kind: 'lock' } };
 const demoSources = (envelope: J, ...extra: J[]) => { envelope.document.dataSources.push(...extra); };
-const doorState = (state: string, text: string, fill: J, active: boolean): J => ({ state, appearance: { icon: symbol('lock.fill'), fill, text }, active, error: false });
-const doorTile = (rest: J = {}): J => node('front-door', 'door-tile', { props: {
-  sourceId: 'door', kind: 'lock', states: [doorState('locked', 'Locked', { type: 'solid-rgb', red: 67, green: 160, blue: 71 }, false), doorState('unlocked', 'Unlocked', { type: 'solid-rgb', red: 229, green: 57, blue: 53 }, true)],
-  fallback: { icon: symbol('lock'), fill: { type: 'solid-rgb', red: 84, green: 110, blue: 122 }, text: 'Unknown' }, loadingText: 'Loading', unavailableText: 'Unavailable', hiddenText: 'Hidden', errorText: "Didn't Respond",
-  sendingOpenText: 'Sending Open...', sendingCloseText: 'Sending Close...', openLabel: 'Unlock', closeLabel: 'Lock', reverseLabel: 'Reverse' }, ...rest });
 const roomProps = (kind: string): J => ({ kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] });
 const roomCard = (rest: J = {}): J => node('card', 'room-card', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('power'), ...rest });
 const roomChip = (rest: J = {}): J => node('chip', 'room-chip', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('light'), ...rest });
@@ -119,11 +113,10 @@ accept('avatar-badge', 'A Profile Icon with a count and the words VoiceOver says
 // MARK: Accepted: a badge on each kind that could not carry one (sh.badge-nodes@1) and the spoken words (sh.badge-spoken@1)
 const on = (name: string, note: string, build: (badge: J) => J, extra: J[] = []) => accept(`badge-${name}`, note, ['badge-nodes', 'badge-spoken'], [build(overdue())], envelope => demoSources(envelope, ...extra));
 on('action-tile', 'A power tile with a count, "9+" above nine, and the words VoiceOver says.', badge => actionTile({ badge }));
-on('door-tile', 'A door tile with a count.', badge => doorTile({ badge }), [doorSource]);
 on('room-card', 'A room card with a count.', badge => roomCard({ badge }), [roomState]);
 on('room-chip', 'A room chip with a count.', badge => roomChip({ badge }), [roomState]);
 on('settings-link', 'A settings row with a capsule before its chevron.', badge => settingsLink({ badge }));
-accept('badge-text-four-characters', 'A text badge of four characters, the most it draws.', ['badge-nodes'], [doorTile({ badge: value(lit('NEW!')) })], envelope => demoSources(envelope, doorSource));
+accept('badge-text-four-characters', 'A text badge of four characters, the most it draws.', ['badge-nodes'], [settingsLink({ badge: value(lit('NEW!')) })]);
 accept('badge-none-on-a-kind', 'A badge of none on a kind that could not carry one: the field is there, so the id is declared.', ['badge-nodes'], [actionTile({ badge: { type: 'none' } })]);
 accept('badge-chrome-button', 'A header button whose badge is a value: drawn since this id, so the id is declared.', ['badge-nodes'], pageOnly, chromeButton(value(read('temp', ['state'], 'number'))));
 accept('badge-chrome-button-none-needs-no-id', 'A header button whose badge is none is the button it always was: no new id.', [], pageOnly, chromeButton({ type: 'none' }));
@@ -155,7 +148,7 @@ reject('spoken-not-text', 'The spoken words are text: a number is refused.', ['b
 reject('spoken-boolean', 'A boolean read is not text either.', ['badge-spoken'], pageOnly, { code: 'binding_type', pointer: '/document/navigation/tabs/0/badge/spoken' }, tabBadge(value(COUNT, read('temp', ['state'], 'boolean'))));
 reject('spoken-on-none', 'A badge of none says nothing else.', ['badge-spoken'], pageOnly, { code: 'unknown_field', pointer: '/document/navigation/tabs/0/badge/spoken' }, tabBadge({ type: 'none', spoken: lit('x') }));
 reject('spoken-unknown-reference', 'The spoken words read a source the document has.', ['badge-spoken'], pageOnly, { code: 'invalid_reference', pointer: '/document/navigation/tabs/0/badge/spoken/from/sourceId' }, tabBadge(value(COUNT, read('missing', ['state']))));
-reject('badge-text-too-long', 'A badge draws at most four characters: five are refused on a kind that carries one since this id.', ['badge-nodes'], [doorTile({ badge: value(lit('Alert')) })], { code: 'limit_exceeded', pointer: at(0, '/badge/value') }, envelope => demoSources(envelope, doorSource));
+reject('badge-text-too-long', 'A badge draws at most four characters: five are refused on a kind that carries one since this id.', ['badge-nodes'], [settingsLink({ badge: value(lit('Alert')) })], { code: 'limit_exceeded', pointer: at(0, '/badge/value') });
 reject('badge-text-too-long-in-a-rule', 'A text a rule can give is held to the same four characters.', ['badge-nodes'], [actionTile({ badge: value({ type: 'choose', cases: [{ when: { type: 'compare', op: 'above', left: COUNT, right: lit(9) }, then: lit('Many!') }], otherwise: lit('1') }) })],
   { code: 'limit_exceeded', pointer: at(0, '/badge/value') });
 reject('badge-on-a-kind-boolean', 'A badge is a number or text on every kind.', ['badge-nodes'], [roomChip({ badge: value(read('temp', ['state'], 'boolean')) })], { code: 'binding_type', pointer: at(0, '/badge/value') }, envelope => demoSources(envelope, roomState));
@@ -167,7 +160,7 @@ reject('spoken-as-left-in-a-publication', 'Spoken As is the Studio\'s: a publica
 reject('avatar-capability-not-declared', 'A Profile Icon whose manifest does not list `sh.avatar@1` does not match the document.', ['avatar'], [avatar()], { code: 'capability_manifest_mismatch', pointer: '/capabilities' }, undefined, without('sh.avatar@1'));
 reject('shell-profile-capability-not-declared', 'A profile block whose manifest does not list `sh.shell-profile@1` does not match the document.', ['shell-profile'], pageOnly, { code: 'capability_manifest_mismatch', pointer: '/capabilities' }, withHeader({ look: 'photo' }), without('sh.shell-profile@1'));
 reject('badge-spoken-capability-not-declared', 'A spoken badge whose manifest does not list `sh.badge-spoken@1` does not match the document.', ['badge-spoken'], pageOnly, { code: 'capability_manifest_mismatch', pointer: '/capabilities' }, tabBadge(overdue()), without('sh.badge-spoken@1'));
-reject('badge-nodes-capability-not-declared', 'A badge on a door tile whose manifest does not list `sh.badge-nodes@1` does not match the document.', ['badge-nodes'], [actionTile({ badge: value(COUNT) })], { code: 'capability_manifest_mismatch', pointer: '/capabilities' }, undefined, without('sh.badge-nodes@1'));
+reject('badge-nodes-capability-not-declared', 'A badge on a tile whose manifest does not list `sh.badge-nodes@1` does not match the document.', ['badge-nodes'], [actionTile({ badge: value(COUNT) })], { code: 'capability_manifest_mismatch', pointer: '/capabilities' }, undefined, without('sh.badge-nodes@1'));
 
 // MARK: Evaluation cases
 const env = (count?: unknown): J => count === undefined ? {} : { reads: { 'temp/state': count === 'loading' ? { status: 'loading' } : { status: 'value', value: count } } };

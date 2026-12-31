@@ -51,6 +51,9 @@ export const migratedCompatibilityCases: readonly { before: string; after: strin
 ];
 
 export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
+  "contract/corpus/accept/state-style-every-built-in-copy.json": "a1cbd04ac78f4c3842cdd22d87c39d491f891e3af2b4773666afd10f8627ac0c",
+  "contract/corpus/accept/state-style-fills-subtitle-from-phase.json": "24c7f1109ce6b719c7a6786f598402a705b2c4233b9ea70c49d401bb8008744a",
+  "contract/corpus/reject/pending-profile-badges-badge-text-four-characters.json": "a7855051fa14b6a954fb259c5e76cd6ded395c8d8090a80b8133658ae8743f93",
   "contract/corpus/reject/component-values-key-capability-missing.json": "3a3acf7823844110b7315398e7c1f62625b3b8ed99252131d1cc7c38d006fea5",
   "contract/corpus/reject/component-values-capability-missing.json": "59b5cc2f693f60dedba03e23e0db043ebc9fa234d94bc45ff3c70e08ddd68737",
   "contract/corpus/accept/component-across-surfaces.json": "e3c3d49fd22e80a8db2aa4a75d13b5bb92354a523037906b9ea15e8c082558ff",
@@ -86,7 +89,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/component-state-tile-body.json": "24413a1009bd898c4d5abf0911bb9eedffc4328ff24eb8549da9a03ef8d66773",
   "contract/corpus/accept/component-two-uses-one-page.json": "ff38373ea84c3345c8abc73123423830924b8bd57cacd483e35d5ebef89a462b",
   "contract/corpus/accept/component-unused-entry.json": "c81b54287013d4f8e04c6bfe6683b283e5423700677c553ccc5e4764fe618701",
-  "contract/corpus/accept/fixture-home-domains.json": "4f655aaf4f51e2fc1372de931db37270e41e7790fa4b17edaf4afc74fca38c7e",
+  "contract/corpus/accept/fixture-home-domains.json": "a2f0baee410266e81c7107bc0663e3215230e90665f4e8a09edb723134f18fbb",
   "contract/corpus/accept/fixture-home-primitives.json": "a1482de6fc7d6a3f9c07576fdc1992d79ddc0c957c4f011df3001baac8330a93",
   "contract/corpus/accept/grid-groups-order-follows-the-list.json": "b499df1cb6d704f2ec1496ba85110ce6e70033adb2321df1a1783fd2b9e364a3",
   "contract/corpus/accept/grid-groups-single-group.json": "d975fe637d93d1da65957debdfec05cb7ff00c2ee27d1a5a66407012432b2fc3",
@@ -161,15 +164,22 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/sheet-modal-push-ground-mismatch-transitive.json": "a157a04dd7a93d5c8fc36a74d20a89cf33b7995a3bd1f3d9c1f3a42c6a017f86",
   "contract/corpus/reject/sheet-modal-push-ground-mismatch.json": "1fe736dca3a80c29e7e68ad96957ac136d5f6602bfbc61025cb43abd1aabbcb1",
   "contract/corpus/reject/sheet-modal-push-unknown-id.json": "615a8747858ad525e8c88ffb3177015ade35ec64f59a79375e89fef476170394",
-  "src/preview2/fixtures/home-domains.json": "c47d144de6f23bf5ad31617e4c4888d64b97348e15c546db4402d901bc5e1745",
+  "src/preview2/fixtures/home-domains.json": "33e0db9769f0e344ef58cb56b9e4779a0bb96bcced1f163ec7be6f0a01dff6a9",
   "tests/fixtures/home-primitives.json": "c4ebdc3b621a82b1cebf52806f2764f95fb7a5f23c24511b9440e5a6fd4789c5",
-  "tests/fixtures/templates-lamps-set.json": "15e5d7548ae66bae260b5eb4ef670c2c1437c94b16a83c5f3739df876d697141",
-  "tests/fixtures/templates-lamps.json": "ab1bdaf18e7de0f91de27ad9247f9ae3f3eb4fb053c1ab36762dbb9dd88adde1",
-  "tests/fixtures/templates-light-tile.json": "50da48ea37e7486b8ed4abfbbb0daa45e2f16224961cee77cdbe38b991d0c7e8",
-  "tests/fixtures/templates-repeats.json": "e98237e44d8b3b02b459686836f48dff4a502f2e1f64856f59401b8df9f17162"
+  "tests/fixtures/templates-lamps-set.json": "b3e7d4f7fde291bdd6eff2e8f07a1513b45772737b73e17ebb71f5483620ad21",
+  "tests/fixtures/templates-lamps.json": "d23280626dbbda06f7787388cdc3ddf55bdeddde8bf6a9e8705c21808e1ed9a4",
+  "tests/fixtures/templates-light-tile.json": "23c57e832eda8a2814a3af3b9b161ccb2d0de4af2579117469eb5f86ea8b63c2",
+  "tests/fixtures/templates-repeats.json": "2830c094c104b9768254d65483face7f3d141c4fe370a0f273e96109a5dd5564"
 };
 
 export const newCompatibilityFiles = [
+  'accept/ink-rules-every-slot.json',
+  'accept/ink-rules-template-card.json',
+  'reject/ink-rules-disc-too-large.json',
+  'reject/ink-rules-dividers.json',
+  'reject/ink-rules-missing-source.json',
+  'reject/ink-rules-nested.json',
+  'reject/ink-rules-undeclared.json',
   'accept/continuous-follow-valid-scale-mean.json',
   'accept/continuous-follow-valid-snap-max.json',
   'accept/continuous-follow-valid-none-own.json',
@@ -622,10 +632,10 @@ const reviewedChangeFiles = new Set([
 ]);
 
 export const compatibilityHashes = {
-  frozenCount: 1685,
-  activeCount: 2225,
-  frozenIdentity: 'f0f9f6d45623b8e1659de90251e61f7dc6a61575019dd27985093f81957203ab',
-  frozenResult: '163914fcebb3b4758735c70bc12bb3a48f8d43dd1a2e170fbf54edd0ff4b23da',
+  frozenCount: 1678,
+  activeCount: 2228,
+  frozenIdentity: '2d82e473b880c1553cb7c0c7d5b06a2e902fc90881dd96abf030e3357a6581f6',
+  frozenResult: '9659072a8efc33bc780c459b664e867857e2bf009abfe0df629c923ef9c54f98',
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {

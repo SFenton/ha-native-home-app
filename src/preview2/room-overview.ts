@@ -35,10 +35,9 @@ export function compact(entity: NativeState | undefined): string {
 }
 /** `RoomFormat.isOpen`. */
 export const isOpen = (entity: NativeState | undefined) => ['on', 'open'].includes(entity?.state ?? '');
-/** `RoomFormat.isActive`: alarm panels are active unless disarmed; others when on, open, playing, recording, home, heat or cool. */
+/** `RoomFormat.isActive`: active when on, open, playing, recording, home, heat or cool. */
 export function isActive(entity: NativeState | undefined): boolean {
   if (!entity) return false;
-  if (domainOf(entity) === 'alarm_control_panel') return entity.state !== 'disarmed';
   return ['on', 'open', 'playing', 'recording', 'home', 'heat', 'cool'].includes(entity.state);
 }
 /** `RoomFormat.contact`: Open, Closed. */
@@ -116,9 +115,8 @@ export function cardSubtitle(kind: OverviewKind, group: Group, read: Read): stri
     case 'contacts': return contactSummary(group, read);
   }
 }
-/** `ContactChipState.resolve` as the state id the projection gives: `idle`, `open-home`, `open-away` or `open-armed`. */
-export function contactChipState(isOpenNow: boolean, alarmState: string | undefined, isAway: boolean): 'idle' | 'open-home' | 'open-away' | 'open-armed' {
+/** `ContactChipState.resolve` as the state id the projection gives: `idle`, `open-home` or `open-away`. */
+export function contactChipState(isOpenNow: boolean, isAway: boolean): 'idle' | 'open-home' | 'open-away' {
   if (!isOpenNow) return 'idle';
-  if (alarmState && (alarmState.startsWith('armed_') || alarmState === 'triggered')) return 'open-armed';
   return isAway ? 'open-away' : 'open-home';
 }

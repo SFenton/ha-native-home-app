@@ -8,6 +8,7 @@ import type { Workspace2 } from '../useWorkspace2';
 import { cueFor, locateOnCanvas, type Cue, type Hit } from './geometry';
 import { insertType } from '../add/insert';
 import { tileType } from '../add/catalog';
+import { useAdd } from '../add/AddHost';
 import { insertPlace } from '../linked';
 import { libraryById } from '../../shared/composition/components';
 import { movedIntoProblems, moveToSlot, placementOf, spoken, validSlots } from './moves';
@@ -123,8 +124,9 @@ export default function DragLayer({ ws, stage, narrow, onError, children }: { ws
   const [session, setSession] = useState<Session>();
   const [announcement, setAnnouncement] = useState('');
   const live = useRef<Session | undefined>(undefined);
-  const latest = useRef({ ws, onError });
-  latest.current = { ws, onError };
+  const add = useAdd();
+  const latest = useRef({ ws, onError, add });
+  latest.current = { ws, onError, add };
   const locator = useRef<Locator>(() => undefined);
   const scrollRef = useRef({ speed: 0, scroller: null as HTMLElement | null, frame: 0 });
   const keyboard = useRef<{ slots: Destination[]; cursor: number; cue?: (destination: Destination) => Cue | undefined } | undefined>(undefined);
@@ -195,6 +197,9 @@ export default function DragLayer({ ws, stage, narrow, onError, children }: { ws
       return;
     }
     if (current.carry) {
+      // A type that needs an entity or a source asks for it first; the picker then adds the node at the drop.
+      const kind = tileType(current.carry);
+      if (kind && (kind.domains || kind.asks)) { latest.current.add?.open(current.hit.destination, undefined, kind.key); return; }
       // A new node from the library: it is added at the drop, selected, and is one undo step.
       try {
         const added = insertType(document, current.hit.destination, current.carry);

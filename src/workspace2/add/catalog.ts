@@ -4,6 +4,7 @@ import { builtInStyles, type StateStyleDefinition } from '../../shared/compositi
 import { newStateTile } from '../../shared/composition/state-style-library';
 import { newRepeat } from './repeat';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
+import { securitySystemRef, securitySystemTemplate } from '../../shared/composition/security-system-template';
 import { newRoomTile } from '../../shared/composition/room-tile-edit';
 import { lightTemplates, lightPowerStyles, lightTemplateRef } from '../../shared/composition/light-templates';
 import { authoredOverviewTile, overviewTileSources } from '../../shared/composition/overview-tile-edit';
@@ -118,6 +119,11 @@ const entries: readonly Entry[] = [
     return { node: { ...ref, componentId: key }, sources: [], components: document.componentLibrary?.some(item => item.id === key) ? [] : [component],
       stateStyles: lightPowerStyles.filter(style => !document.stateStyles?.styles.some(item => item.id === style.id)) };
   } })),
+  // A ready-made card of ordinary parts, saved in the document as a template the author edits.
+  { type: 'component-ref', key: securitySystemTemplate.id, name: securitySystemTemplate.name, glyph: 'shield', domains: ['alarm_control_panel'], make: ({ document, entityId = 'alarm_control_panel.example' }) => ({
+    node: securitySystemRef(nodeId('security'), entityId), sources: [],
+    components: document.componentLibrary?.some(item => item.id === securitySystemTemplate.id) ? [] : [securitySystemTemplate],
+  }) },
   { type: 'state-tile', key: 'overview-state-tile', name: 'Status overview', glyph: 'activity', asks: 'status', make({ document, sourceId, name }) {
     const source = overviewTileSources(document).find(item => item.id === sourceId);
     if (!source) throw new Error('Choose a Home Status source.');
@@ -266,6 +272,7 @@ export const paletteGroups: Record<PaletteKind, readonly { id: string; title: st
     { id: 'layout', title: 'Layout', keys: ['section', 'tile-grid', 'status-rail', 'local-tabs', 'overlay', 'stack', 'repeat'] },
     { id: 'tiles', title: 'Tiles', keys: ['action-tile', 'navigation-tile', 'state-tile'] },
     { id: 'content', title: 'Content', keys: ['row', 'text', 'readout', 'video', 'map', 'symbol', 'shape', 'chart', 'linear-gauge', 'dial', 'dial-control', 'arc-track'] },
+    { id: 'ready-made', title: 'Ready-Made', keys: [securitySystemTemplate.id] },
   ],
   controls: [{ id: 'controls', title: 'Controls', keys: ['bound-control', 'command', 'choice', 'primary-button', 'settings-link'] }],
 };

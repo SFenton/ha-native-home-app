@@ -4,10 +4,10 @@ Device
 iPhone
 Duo
 iPad
-Lock
+Demo Lock 1
 Locked
 VoiceOver: “
-Lock
+Demo Lock 1
 ,
 Locked
 ”

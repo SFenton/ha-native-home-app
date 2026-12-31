@@ -128,23 +128,6 @@ describe('home-light', () => {
   });
 });
 
-describe('alarm-mode and security-door', () => {
-  it('projects the alarm state and activity', () => {
-    const panel = 'alarm_control_panel.demo_entity_125';
-    expect(project('source-security-panel', house(entity(panel, 'disarmed')))).toMatchObject({ phase: 'ready', fields: { state: 'disarmed', isActive: false } });
-    expect(project('source-security-panel', house(entity(panel, 'armed_away'))).fields).toMatchObject({ state: 'armed_away', isActive: true });
-    expect(project('source-security-panel', house(entity(panel, 'unknown')))).toMatchObject({ phase: 'unavailable' });
-    expect(project('source-security-panel', {})).toMatchObject({ phase: 'loading' });
-  });
-  it('projects a lock and a garage door', () => {
-    expect(project('hc-door-1', house(entity('lock.demo_entity_406', 'locked')))).toMatchObject({ phase: 'ready', fields: { kind: 'lock', state: 'locked', isActive: false, isError: false } });
-    expect(project('hc-door-1', house(entity('lock.demo_entity_406', 'jammed'))).fields).toMatchObject({ isActive: true, isError: true });
-    expect(project('hc-door-2', house(entity('cover.demo_entity_393', 'closed'))).fields).toMatchObject({ kind: 'garage', isActive: false });
-    expect(project('hc-door-2', house(entity('cover.demo_entity_393', 'open'))).fields).toMatchObject({ kind: 'garage', isActive: true });
-    expect(project('hc-door-2', house())).toMatchObject({ phase: 'unavailable' });
-  });
-});
-
 describe('models phase 1 does not resolve', () => {
   it('are unavailable once the house is read, loading before', () => {
     expect(project('home-weather', house())).toMatchObject({ phase: 'unavailable', fields: {} });

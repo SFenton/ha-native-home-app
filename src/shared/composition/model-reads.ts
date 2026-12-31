@@ -81,7 +81,6 @@ export function modelReadFields(source: Source): Record<string, Kind> | undefine
     case 'vacuum@1': return { stateText: 'string', batteryText: 'string', phase: 'string' };
     case 'household-away-status@1': return { mode: 'string', state: 'string', phase: 'string' };
     case 'camera-stream@1': return { stateText: 'string', phase: 'string' };
-    case 'alarm-mode@1': case 'security-door@1': return { phase: 'string' };
     case 'app-state@1': return appStateFields[source.inputs.topic];
     default: return undefined;
   }

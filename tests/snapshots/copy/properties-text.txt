@@ -1,15 +1,29 @@
-Shelf Description
-Text · Shelf
+State
+Text · Security System
 Title
-Value
+Custom value
+Made outside this editor. It's kept as it is.
 Unavailable text
-Description unavailable
+Unavailable
+Weight
+Ultra light
+Thin
+Light
+Regular
+Medium
+Semibold
+Bold
+Heavy
+Black
+Remove
+Digits
+None
+Size that scales
+None
 Width
 Automatic
 Half
 Full
-Font
-None
 Color
 None
 Most lines
@@ -36,7 +50,7 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Only a page’s top-level sections take a side.
 Behavior
 Only show when
 Always
@@ -45,8 +59,10 @@ Advanced
 [names]
 More
 Close
-Value value: Fixed
-Add Font
+Value: Custom value. Made outside this editor. It's kept as it is.
+Remove Weight
+Add Digits
+Add Size that scales
 Add Color
 Add Most lines
 Add Alignment
@@ -54,18 +70,32 @@ Add When it does not fit
 Only show when: Always.
 
 [advanced]
-Shelf Description
-Text · Shelf
+State
+Text · Security System
 Title
-Value
+Custom value
+Made outside this editor. It's kept as it is.
 Unavailable text
-Description unavailable
+Unavailable
+Weight
+Ultra light
+Thin
+Light
+Regular
+Medium
+Semibold
+Bold
+Heavy
+Black
+Remove
+Digits
+None
+Size that scales
+None
 Width
 Automatic
 Half
 Full
-Font
-None
 Color
 None
 Most lines
@@ -92,7 +122,7 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Only a page’s top-level sections take a side.
 Behavior
 Only show when
 Always
@@ -102,12 +132,14 @@ ID
 [names]
 More
 Close
-Value value: Fixed
-Add Font
+Value: Custom value. Made outside this editor. It's kept as it is.
+Remove Weight
+Add Digits
+Add Size that scales
 Add Color
 Add Most lines
 Add Alignment
 Add When it does not fit
 Only show when: Always.
-node-shelf-copy
+hc-alarm-local-panel-state
 Copy ID

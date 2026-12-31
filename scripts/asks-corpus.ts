@@ -116,13 +116,6 @@ reject('bound-color-inside-conditional', 'A conditional case holds an exact colo
   [chip({ icon: symbol('lightbulb.fill'), fill: conditional([[hot, { type: 'bound-color', value: read('temp', ['state']), fallback: STANDARD }]], STANDARD) })]);
 reject('bound-color-bad-reference', 'The value reads a source the document has.', ['rules'],
   [chip({ icon: symbol('lightbulb.fill'), fill: { type: 'bound-color', value: read('missing', ['state']), fallback: STANDARD } })]);
-reject('bound-color-on-alarm-fill', 'A keyed state table stays literal: an alarm appearance takes no bound color.', ['rules'], [
-  navTile('n', undefined, { props: {
-    family: 'neutral', selected: 'none', subtitle: lit(''),
-    alarm: { sourceId: 'alarm', projection: 'alarm-navigation@1', states: [{ state: 'armed_home', appearance: { icon: symbol('lock'), fill: { type: 'bound-color', value: read('temp', ['state']), fallback: tealFallback }, text: 'Home' } }],
-      fallback: { icon: symbol('lock'), fill: rgb(1, 2, 3), text: 'x' }, loadingText: 'a', unavailableText: 'b', errorText: 'c', hiddenText: 'd' },
-  } })],
-envelope => { envelope.document.dataSources.push({ id: 'alarm', kind: 'model', model: 'alarm-mode@1', inputs: { entityId: lit('alarm_control_panel.demo_home') } }); });
 
 // MARK: bound-symbol
 accept('pending-bound-symbol-chip', 'A chip icon named by an entity, with a required fallback symbol.', ['rules'],

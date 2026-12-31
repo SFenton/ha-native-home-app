@@ -20,8 +20,6 @@ function issue(run: () => unknown, code: string, pointer?: string) {
 function liveFixture() {
   const publication = fixture(), document = publication.document;
   document.dataSources.push(
-    { id: 'source-panel', kind: 'model', model: 'alarm-mode@1',
-      inputs: { entityId: { type: 'literal', value: 'alarm_control_panel.demo_panel' } } },
     { id: 'source-stock', kind: 'model', model: 'inventory-summary@1',
       inputs: { totalEntityId: { type: 'literal', value: 'sensor.demo_total' },
         expiringEntityId: { type: 'literal', value: 'sensor.demo_expiry' },
@@ -31,21 +29,8 @@ function liveFixture() {
   );
   const grid = document.pages[0].components[0], text = document.pages[2].components[0];
   if (grid.type !== 'tile-grid' || grid.children[1].type !== 'navigation-tile' || text.type !== 'text') throw Error('Fixture shape changed');
-  const tile = grid.children[1];
-  tile.props.selected = 'none';
-  tile.props.subtitle = { type: 'literal', value: '' };
-  tile.props.alarm = {
-    sourceId: 'source-panel', projection: 'alarm-navigation@1',
-    states: [{ state: 'disarmed', appearance: {
-      icon: { type: 'sf-symbol', name: 'shield.slash', rendering: 'canonical', unavailable: 'fallback' },
-      fill: { type: 'solid-rgb', red: 67, green: 160, blue: 71 }, text: 'At rest',
-    } }],
-    fallback: { icon: { type: 'sf-symbol', name: 'shield', rendering: 'canonical', unavailable: 'fallback' },
-      fill: { type: 'solid-rgb', red: 84, green: 110, blue: 122 }, text: 'Panel' },
-    loadingText: 'Reading panel', unavailableText: 'Panel unavailable', errorText: 'No response', hiddenText: 'Private',
-  };
   text.props.value = { type: 'read', from: { type: 'source', sourceId: 'source-stock', path: ['stateText'] }, as: 'string', missing: 'unavailable' };
-  return { publication, tile, text };
+  return { publication, text };
 }
 describe('configured live adapters', () => {
   it('negotiates supporting text styles without changing the original text contract', () => {
@@ -200,33 +185,18 @@ describe('configured live adapters', () => {
     issue(() => compileCompositionDocument({ ...document, liveActivities: [activity, { ...activity, id: 'other' }] }),
       'duplicate_id', '/document/liveActivities/0/jobId');
   });
-  it('negotiates alarm navigation and inventory with arbitrary identities and editable structured fields', () => {
-    const { publication, tile } = liveFixture();
+  it('negotiates inventory with arbitrary identities and editable structured fields', () => {
+    const { publication } = liveFixture();
     issue(() => validateCompositionPublication(publication), 'capability_manifest_mismatch');
     publication.capabilities = compileCompositionDocument(publication.document).capabilities;
-    expect(legacyManifest(publication.capabilities)).toEqual([...firstSliceCapabilities, 'sh.alarm-mode@1', 'sh.inventory-summary@1', 'sh.tile-presentation@1'].sort());
+    expect(legacyManifest(publication.capabilities)).toEqual([...firstSliceCapabilities, 'sh.inventory-summary@1'].sort());
     expect(validateCompositionPublication(publication).document.pages[0].components[0]).toEqual(publication.document.pages[0].components[0]);
-    expect(tile.action.type).toBe('push');
     const schema = JSON.stringify(z.toJSONSchema(compositionDocumentSchema, { target: 'draft-7' }));
-    for (const field of ['alarm-navigation@1', 'alarm-mode@1', 'inventory-summary@1', 'expiringEntityId',
-      'spaceEntityIds', 'expiringSuffix', 'hiddenText', 'fallback']) expect(schema).toContain(`"${field}"`);
+    for (const field of ['inventory-summary@1', 'expiringEntityId',
+      'spaceEntityIds', 'expiringSuffix', 'fallback']) expect(schema).toContain(`"${field}"`);
   });
-  it('rejects mismatched references, ambiguous alarm states and ignored subtitles', () => {
-    const { publication, tile, text } = liveFixture(), alarm = tile.props.alarm!;
-    alarm.sourceId = 'source-stock';
-    issue(() => compileCompositionDocument(publication.document), 'binding_type', '/document/pages/0/components/0/children/1/props/alarm/sourceId');
-    alarm.sourceId = 'missing';
-    issue(() => compileCompositionDocument(publication.document), 'invalid_reference');
-    alarm.sourceId = 'source-panel';
-    alarm.states.push(structuredClone(alarm.states[0]));
-    issue(() => compileCompositionDocument(publication.document), 'invalid_combination', '/document/pages/0/components/0/children/1/props/alarm/states/1/state');
-    alarm.states.pop();
-    tile.props.subtitle = { type: 'literal', value: 'Frozen' };
-    issue(() => compileCompositionDocument(publication.document), 'invalid_combination', '/document/pages/0/components/0/children/1/props/subtitle');
-    tile.props.subtitle.value = '';
-    tile.props.selected = 'navigation-path';
-    issue(() => compileCompositionDocument(publication.document), 'invalid_combination');
-    tile.props.selected = 'none';
+  it('rejects mismatched references', () => {
+    const { publication, text } = liveFixture();
     if (text.props.value.type !== 'read') throw Error('Expected summary read');
     text.props.value.from.path = ['isOn'];
     issue(() => compileCompositionDocument(publication.document), 'invalid_reference');
@@ -234,31 +204,26 @@ describe('configured live adapters', () => {
     text.props.value.as = 'entity-id';
     issue(() => compileCompositionDocument(publication.document), 'binding_type');
   });
-  it('rejects wrong entity domains, read-derived alarm targets, missing copy and extra executable fields', () => {
+  it('rejects wrong entity ids, missing copy and extra executable fields', () => {
     const { publication } = liveFixture();
     const input = JSON.parse(JSON.stringify(publication.document));
-    input.dataSources[2].inputs.entityId.value = 'switch.demo_panel';
-    issue(() => compileCompositionDocument(input), 'invalid_combination', '/document/dataSources/2/inputs/entityId/value');
-    input.dataSources[2].inputs.entityId.value = 'alarm_control_panel.demo_panel';
-    input.dataSources[3].inputs.totalEntityId.value = 'sensor.demo_total\n';
+    input.dataSources[2].inputs.totalEntityId.value = 'sensor.demo_total\n';
     issue(() => compileCompositionDocument(input), 'invalid_value');
-    input.dataSources[3].inputs.totalEntityId.value = 'sensor.demo_total';
-    input.dataSources[3].inputs.spaceEntityIds = [];
+    input.dataSources[2].inputs.totalEntityId.value = 'sensor.demo_total';
+    input.dataSources[2].inputs.spaceEntityIds = [];
     issue(() => compileCompositionDocument(input), 'limit_exceeded');
-    input.dataSources[3].inputs.spaceEntityIds = [{ type: 'literal', value: 'sensor.demo_space' }];
-    delete input.dataSources[3].labels.unavailableText;
-    issue(() => compileCompositionDocument(input), 'missing_required', '/document/dataSources/3/labels/unavailableText');
-    input.dataSources[3].labels.unavailableText = 'No data';
-    input.dataSources[3].labels.expression = 'return 12';
-    issue(() => compileCompositionDocument(input), 'unknown_field', '/document/dataSources/3/labels/expression');
-    delete input.dataSources[3].labels.expression;
-    input.dataSources[2].inputs.entityId = { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'entity-id', missing: 'unavailable' };
-    expect(() => compileCompositionDocument(input)).toThrow(CompositionValidationError);
+    input.dataSources[2].inputs.spaceEntityIds = [{ type: 'literal', value: 'sensor.demo_space' }];
+    delete input.dataSources[2].labels.unavailableText;
+    issue(() => compileCompositionDocument(input), 'missing_required', '/document/dataSources/2/labels/unavailableText');
+    input.dataSources[2].labels.unavailableText = 'No data';
+    input.dataSources[2].labels.expression = 'return 12';
+    issue(() => compileCompositionDocument(input), 'unknown_field', '/document/dataSources/2/labels/expression');
+    delete input.dataSources[2].labels.expression;
   });
   it('keeps power actions and entity-id dependency graphs closed to the new models', () => {
     const { publication } = liveFixture(), grid = publication.document.pages[0].components[0];
     if (grid.type !== 'tile-grid' || grid.children[0].type !== 'action-tile' || !grid.children[0].action) throw Error('Fixture shape changed');
-    grid.children[0].binding.sourceId = grid.children[0].action.sourceId = 'source-panel';
+    grid.children[0].binding.sourceId = grid.children[0].action.sourceId = 'source-stock';
     issue(() => compileCompositionDocument(publication.document), 'binding_type');
     const source = publication.document.dataSources[0];
     if (source.kind !== 'ha-entity') throw Error('Expected HA source');

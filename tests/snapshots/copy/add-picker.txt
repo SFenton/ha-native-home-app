@@ -4,6 +4,7 @@ Cancel
 Tiles
 Entities
 Tile
+Security System
 Tabs
 Overlay
 Stack
