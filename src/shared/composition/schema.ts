@@ -362,18 +362,17 @@ const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).
 /** A title that follows the viewer: the named resident reads `ownTitle`, everyone else `otherTitle`. A viewer who is not known reads the node's own title. */
 const personalizationSchema = object({ residentId: id, ownTitle: title, otherTitle: title });
 const roomCardProps = object({
-  kind: z.enum(['air', 'appliance', 'climate', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
+  kind: z.enum(['air', 'appliance', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
     'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']),
   showState: z.boolean(), subtitleSourceIds: z.array(id).max(16),
   activeStates: z.array(text(160)).max(32), disabledStates: z.array(text(160)).max(32),
   stateLabels: z.array(object({ state: text(160), label: title })).max(64),
   visibility: roomVisibility.optional(), action: navigationAction.optional(), power: roomPowerAction.optional(),
   alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
-  chipSources: object({ colorSourceId: id.optional(), alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
+  chipSources: object({ alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
     awaySourceIds: z.array(id).max(16), pluralContacts: z.boolean() }).optional(),
   personalization: personalizationSchema.optional(),
   stateColors: z.array(object({ state: text(160), fill: solidSlot })).max(32).optional(),
-  climateActionTone: z.boolean().optional(),
 });
 const roomCard = object({
   ...node, type: z.literal('room-card'), icon: symbol,
@@ -495,10 +494,10 @@ const stateTile = object({
   glyphTint: solidLook.optional(),
   /** The same slot for the symbols of the tile's buttons on a dark face (`sh.tile-ink@1`). Absent: white. A filled face keeps its black 18% button with a white symbol. */
   discGlyphTint: solidLook.optional(),
-  /** Off and unreached ground (`sh.tile-ground@1`). */
-  offFill: solidLook.optional(),
+  /** Off and unreached ground (`sh.tile-ground@1`): exact, or following a rule or an entity's color (`sh.rules@1`). */
+  offFill: solidSlot.optional(),
   /** Disabled/unavailable ground; absent uses offFill, then the standard ground (`sh.tile-ground@1`). */
-  disabledFill: solidLook.optional(),
+  disabledFill: solidSlot.optional(),
   /**
    * How the tile sits in a taller grid cell (`sh.tile-ink@1`): `fill` (the default, and what a tile does today) stretches it to the cell; `natural` keeps its own height,
    * top-aligned, while the row stays as tall as its tallest cell (a grid with `equalRowHeights`).
@@ -1599,13 +1598,12 @@ const source = z.discriminatedUnion('kind', [
     object({
       id, kind: z.literal('model'), model: z.literal('home-status@1'),
       inputs: object({
-        projection: z.enum(['lights', 'climate', 'contacts', 'entity']),
+        projection: z.enum(['lights', 'contacts', 'entity']),
         format: z.enum(['summary', 'room', 'item', 'detail']),
         entityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(128),
         rangeEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         alarmEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         awayEntityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(16),
-        colorEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
         members: z.array(object({
           entityId: object({ type: z.literal('literal'), value: text(160) }), title,
           contactCount: integer(1, 128), contactKind: z.enum(['door', 'window']),

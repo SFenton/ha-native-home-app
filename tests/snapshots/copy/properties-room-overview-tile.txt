@@ -1,11 +1,11 @@
 Demo Device 1
-Room overview tile · Demo Room 1 Climate › Temperature Sensors
+Room overview tile · Demo Room 1 Occupancy › Occupancy Sensors
 Convert to State Tile
 Title
 Icon
-Thermometer
+figure.stand
 Entity
-Home status · climate
+Home status · entity
 State Words
 Default
 Width
@@ -15,7 +15,7 @@ Full
 Badge
 None
 By state
-None
+1 state
 Icon color
 None
 Fill
@@ -48,13 +48,13 @@ Only show when: Always.
 
 [advanced]
 Demo Device 1
-Room overview tile · Demo Room 1 Climate › Temperature Sensors
+Room overview tile · Demo Room 1 Occupancy › Occupancy Sensors
 Convert to State Tile
 Title
 Icon
-Thermometer
+figure.stand
 Entity
-Home status · climate
+Home status · entity
 State Words
 Default
 Width
@@ -64,7 +64,7 @@ Full
 Badge
 None
 By state
-None
+1 state
 Icon color
 None
 Fill
@@ -98,6 +98,6 @@ Icon value: Fixed
 Add Icon color
 Fill value: Fixed
 Only show when: Always.
-hc-climate-demo-room-1-item-0
+hc-occupancy-demo-room-1-item-0
 Copy ID
 Add Power
