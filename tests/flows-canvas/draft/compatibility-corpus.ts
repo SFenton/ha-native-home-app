@@ -625,7 +625,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1685,
-  activeCount: 2225,
+  activeCount: 2227,
   frozenIdentity: 'f0f9f6d45623b8e1659de90251e61f7dc6a61575019dd27985093f81957203ab',
   frozenResult: '163914fcebb3b4758735c70bc12bb3a48f8d43dd1a2e170fbf54edd0ff4b23da',
 };
