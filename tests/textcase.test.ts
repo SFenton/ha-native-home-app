@@ -29,7 +29,7 @@ const words: J = { text: { case: 'words' } }, title: J = { text: { case: 'title'
 const sources: J[] = [
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
   { id: 'robot', kind: 'ha-entity', entityId: lit('vacuum.demo_robot') },
-  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')], awayEntityIds: [] },
+  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
     labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
 ];
 type Outcome = { capabilities: string[]; issues: CompositionIssue[] };

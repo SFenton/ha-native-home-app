@@ -8,7 +8,7 @@ import { isPhone, openWorkspace, previewRoot, seed, selectTile, snap } from './w
  */
 type J = Record<string, any>;
 const lightTile = (id: string, title: string, props: J = {}): J => ({ id, title, type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: props.sourceId === 'tc-src-dark' ? 'light.demo_tc_dark' : 'light.demo_tc_lamp', styleId: 'light-power' }, props: { ...props, sourceId: undefined } });
-const overview: J = { id: 'words-light', title: 'Words Light', type: 'room-overview-tile', layout: {}, props: { sourceId: 'tc-status', states: [], fallback: { icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, fill: { type: 'standard' } }, announcement: 'none', hidesContactSubtitle: false, words: { off: 'All Dark', on: 'Glowing' } } };
+const overview: J = { id: 'words-light', title: 'Words Light', type: 'room-overview-tile', layout: {}, props: { sourceId: 'tc-status', states: [], fallback: { icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, fill: { type: 'standard' } }, announcement: 'none', words: { off: 'All Dark', on: 'Glowing' } } };
 const fixture = JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: J };
 const lit = (value: unknown): J => ({ type: 'literal', value });
 const lightSource = (id: string, entityId: string): J => ({ id, kind: 'model', model: 'home-light@1', inputs: { entityId: lit(entityId) } });
@@ -28,7 +28,7 @@ const components = [
 ];
 const document = { ...fixture.document, pages: fixture.document.pages.map((page: J, at: number) => at === 0 ? { ...page, components } : page),
   dataSources: [...fixture.document.dataSources, lightSource('tc-src-lamp', 'light.demo_tc_lamp'), lightSource('tc-src-dark', 'light.demo_tc_dark'), { id: 'tc-e-blinds', kind: 'ha-entity', entityId: lit('cover.demo_tc_blinds') },
-    { id: 'tc-status', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'room', entityIds: [lit('light.demo_tc_lamp')], awayEntityIds: [] }, labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' } }] };
+    { id: 'tc-status', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'room', entityIds: [lit('light.demo_tc_lamp')] }, labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' } }] };
 const house = { mode: 'live', houseConfig: { schema: 2, hash: 'a'.repeat(64), config: {} }, states: [
   { entityId: 'light.demo_tc_lamp', state: 'on', name: 'Lamp', brightness: 128, supportedColorModes: ['brightness'] },
   { entityId: 'light.demo_tc_dark', state: 'off', name: 'Dark lamp', supportedColorModes: ['brightness'] },

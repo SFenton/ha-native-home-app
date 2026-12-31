@@ -17,25 +17,25 @@ const reject = (name: string, note: string, components: J[], expect: TileCase['e
 // MARK: Builders
 const labels = { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' };
 const status = (id: string, projection: string, entityIds: string[]): J => ({
-  id, kind: 'model', model: 'home-status@1', labels, inputs: { projection, format: 'room', entityIds: entityIds.map(value => lit(value)), awayEntityIds: [] },
+  id, kind: 'model', model: 'home-status@1', labels, inputs: { projection, format: 'room', entityIds: entityIds.map(value => lit(value)) },
 });
 const sources: J[] = [
   ...demoSources, status('rooms-lights', 'lights', ['light.demo_a', 'light.demo_b']),
-  status('rooms-contacts', 'contacts', ['binary_sensor.demo_contact']),
+  status('rooms-reading', 'entity', ['sensor.demo_reading']),
   { id: 'custom-lights', kind: 'model', model: 'custom-lights@1', inputs: {
     sectionTitle: 'Demo', manualTitle: 'Manual', modeTitle: 'Mode', manualEntityId: 'input_boolean.demo_manual', modeEntityId: 'input_select.demo_mode', groupEntityId: 'light.demo_group',
     customMode: 'Custom', fallbackModes: ['Warm White', 'Custom'], palettes: [], resetKelvin: 2700, resetBrightness: 255, resetTransition: 1, lights: [{ title: 'Lamp', entityId: 'light.demo_lamp' }] } },
 ];
 const brightness = (words?: J, kind = 'brightness'): J => node('lamp-control', 'custom-light-control', { props: { sourceId: 'custom-lights', kind, ...(kind === 'brightness' ? { entityId: 'light.demo_lamp' } : {}), ...(words ? { words } : {}) } });
 const overview = (sourceId: string, words?: J): J => node('room', 'room-overview-tile', {
-  props: { sourceId, states: [], fallback: { icon: symbolOf('lightbulb'), fill: { type: 'standard' } }, announcement: 'none', hidesContactSubtitle: false, ...(words ? { words } : {}) },
+  props: { sourceId, states: [], fallback: { icon: symbolOf('lightbulb'), fill: { type: 'standard' } }, announcement: 'none', ...(words ? { words } : {}) },
 });
 const wordsPath = (rest: string) => at(0, `/props/words${rest}`);
 
 // MARK: Accepted
 accept('custom-light-brightness', 'The Custom Lights brightness tile takes off, unavailable and the level.', [brightness({ off: 'Dark', unavailable: 'Gone', level: '{value}%' })]);
 accept('overview-lights-all-keys', 'A lights room overview: on for a room with one light, count for more, off and unavailable.', [overview('rooms-lights', { on: 'Lit', off: 'Dark', unavailable: 'No Answer', count: '{count} Lit' })]);
-accept('overview-contacts-unavailable', 'A contacts overview takes only the unavailable word: its other phrases are computed ("2 Doors Open").', [overview('rooms-contacts', { unavailable: 'No Answer' })]);
+accept('overview-entity-unavailable', 'An overview that is not a lights room takes only the unavailable word: it draws its entity\'s own state.', [overview('rooms-reading', { unavailable: 'No Answer' })]);
 accept('max-length-brightness', 'The longest brightness words: 240 characters for off and unavailable, 80 for level.', [brightness({ off: 'a'.repeat(240), unavailable: 'a'.repeat(240), level: `${'a'.repeat(72)} {value}` })]);
 accept('max-length-overview', 'The longest overview words: 240 characters for on, off and unavailable, 80 for count.', [overview('rooms-lights', { on: 'a'.repeat(240), off: 'a'.repeat(240), unavailable: 'a'.repeat(240), count: `${'a'.repeat(72)} {count}` })]);
 
@@ -44,8 +44,8 @@ reject('custom-light-on', 'The brightness tile has no "on": it says the level, o
 reject('custom-light-count', 'The brightness tile has no count.', [brightness({ count: '{count} On' })], { code: 'invalid_combination', pointer: wordsPath('/count') });
 reject('custom-light-other-kind', 'Only the brightness kind takes `words`: a manual switch has nothing to say.', [brightness({ off: 'Dark' }, 'manual')], { code: 'unknown_field', pointer: wordsPath('') });
 reject('overview-lights-level', 'A lights overview has no level: it counts its lights.', [overview('rooms-lights', { level: '{value}%' })], { code: 'invalid_combination', pointer: wordsPath('/level') });
-reject('overview-contacts-on', 'A contacts overview computes its phrases: "on" is a key it cannot draw.', [overview('rooms-contacts', { on: 'Open' })], { code: 'invalid_combination', pointer: wordsPath('/on') });
-reject('overview-contacts-off', 'A contacts overview has no "off" either.', [overview('rooms-contacts', { off: 'Closed' })], { code: 'invalid_combination', pointer: wordsPath('/off') });
+reject('overview-entity-on', 'An entity overview draws the state itself: "on" is a key it cannot draw.', [overview('rooms-reading', { on: 'Open' })], { code: 'invalid_combination', pointer: wordsPath('/on') });
+reject('overview-entity-off', 'An entity overview has no "off" either.', [overview('rooms-reading', { off: 'Dark' })], { code: 'invalid_combination', pointer: wordsPath('/off') });
 
 // MARK: Refused: tokens, length, shape
 reject('count-without-token', 'Count Text must hold `{count}`, or every room would read the same.', [overview('rooms-lights', { count: 'Some On' })], { code: 'invalid_value', pointer: wordsPath('/count') });

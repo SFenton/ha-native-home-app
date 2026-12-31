@@ -37,6 +37,12 @@ export function overviewTileWidths(title: string, line: string, { chevron, power
   };
 }
 
+/** The least width of a state tile with no controls: its title and the longest line it can show, so a change of state never moves its neighbours. */
+export function plainStateTileMinimum(title: string, lines: readonly string[], chevron: boolean, textScale = 1): number {
+  const text = Math.max(lineWidth(title, false), ...lines.map(line => lineWidth(line, true))) * textScale;
+  return tileMinimumWidth(text, TILE_GLYPH_COLUMN, chevron ? TILE_CHEVRON : 0, 0);
+}
+
 /** The widest state line a light tile shows, by points at the tile's 13 point state text ("Didn't Respond", `UKBrightnessTileView.stateCandidates`). */
 const WIDEST_LIGHT_STATE = 96;
 function lightWidths(title: string, glyph: number, chevron: boolean): TileWidths {
@@ -65,8 +71,8 @@ export function stateTileWidths(title: string, discs: number, noGlyph: boolean, 
 /**
  * The minimum width a grid child declares, or 0 for none (`UKGridMeasuring.gridMinimumWidth`). Only a tile with controls of its own
  * declares one: the vacuum tile (`UKServerUIVacuumView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
- * disc, and the chevron of a Custom Lights tile that opens details); every other node keeps its span. An overview tile's width follows the line
- * it shows, so it tells its grid itself (`useMinimumReport`).
+ * disc, and the chevron of a Custom Lights tile that opens details); every other node keeps its span. An overview tile and a state tile
+ * without buttons are sized by their words, so they tell their grid themselves (`useMinimumReport`).
  */
 export function nodeMinimumWidth(node: CompositionNode): number {
   // A state tile with buttons reports the width its buttons need (`sh.tile-parts@1`); the grid then widens it when its automatic width is unset.

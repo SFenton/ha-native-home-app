@@ -8,7 +8,7 @@ import { entityRows, type PipelineInputs } from '../../shared/composition/pipeli
 import type { SimulationCase } from '../../shared/composition/graph/types';
 import { valueAt } from '../../shared/composition/evaluator';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
-import { heldEntity } from '../data/samples';
+import { heldEntity } from '../../shared/native-state';
 import { needsServer, useLiveRun, type LiveRun } from '../data/liveRun';
 import { clockInstant } from './presentation';
 import { flowFingerprint, type SimulationProgram } from './program';

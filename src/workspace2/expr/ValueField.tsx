@@ -9,7 +9,7 @@ import { TextInput } from '../editors/controls';
 import { useRows } from '../rowsContext';
 import LookControl, { LookGlyph, type LookKind } from './LookControl';
 import ValueEditor, { type ValueMode } from './ValueEditor';
-import { operandName } from './condition';
+import { lineName, operandName } from './condition';
 import { modeOf, rulesOf, rulesProblem, ruleStatus, toSlot, type Kind, type RulesDraft } from './value';
 import { parseLine, slotOperand } from './tokens';
 import { ValueButton } from './ui';
@@ -55,7 +55,7 @@ function ValueFace({ slot, kind, look, label, onOpen }: { slot: Slot; kind: Kind
   } else {
     const bound = kind !== 'text' && (slot.type === 'bound-color' || slot.type === 'bound-symbol');
     const operand = bound ? slot.value as Operand : slotOperand(slot), parts = operand && !bound ? parseLine(operand) : undefined;
-    line1 = bound ? (operand ? operandName(operand, ctx) : label) : parts ? parts.map(part => 'text' in part ? part.text : operandName(part.token.operand, ctx)).join('') || label : words.customValue;
+    line1 = bound ? (operand ? operandName(operand, ctx) : label) : parts ? lineName(parts, ctx) || label : words.customValue;
     const result = operand && env ? evaluateOperand(operand, env) : undefined;
     line2 = result ? result.status === 'value' ? `Now: ${scalarText(result.value) ?? ''} · ${tag}` : "Can't tell yet" : '';
     glyph = <Link2 size={18} aria-hidden/>; name = `${label}: ${line1}.${line2 ? ` ${line2.replace(' · ', ', ')}` : ''}`;

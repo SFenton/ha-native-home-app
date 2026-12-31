@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Operand } from '../src/shared/composition/expression';
 import { MAX_TOKENS, hasBraces, operandSlot, parseLine, slotOperand, stripBraces, tokenCount, tooMany, wordingFor01, writeLine, type Part } from '../src/workspace2/expr/tokens';
+import { lineName } from '../src/workspace2/expr/condition';
 
 const read = (name: string, as: 'string' | 'number' = 'string'): Operand => ({ type: 'read', from: { type: 'source', sourceId: name, path: ['state'] }, as, missing: 'unavailable' });
 
@@ -95,3 +96,16 @@ describe('Wording for 0 and 1…', () => {
     expect(wordingFor01([{ text: 'x' }], 0)).toBeUndefined();
   });
 });
+
+describe('a value its author named', () => {
+  const rule = (word: string) => ({ type: 'choose' as const, cases: [{ when: { type: 'literal' as const, value: true }, then: { type: 'literal' as const, value: word } }], otherwise: { type: 'literal' as const, value: '' } }) as never;
+  it('keeps the name through the line, and shows it where the value has no words of its own', () => {
+    const operand = { type: 'format' as const, pattern: '{status}{rest}', args: { status: rule('Open'), rest: rule('') } };
+    const parts = parseLine(operand)!;
+    expect(writeLine(parts)).toEqual(operand);
+    expect(lineName(parts, { document: { dataSources: [] } } as never)).toBe('Status Rest');
+    // Pasted twice, the second takes a name of its own.
+    expect(writeLine([...parts, parts[0]])).toMatchObject({ pattern: '{status}{rest}{c}' });
+  });
+});
+

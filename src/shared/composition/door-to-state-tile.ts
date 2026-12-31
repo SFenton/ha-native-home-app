@@ -27,8 +27,7 @@ import {
  * - the door's `sourceId` source stays in `dataSources`: the subtitle reads its `phase`, so the caller must not remove it;
  * - `sendingOpenText` and `sendingCloseText` on a lock;
  * - a stop command's words (`stop_cover`) keep the built-in "Stopping…": the door has no field for them;
- * - `loadingText` is a subtitle: while it is not blank it takes the place of the state's words (the Studio preview draws it so), and a blank one
- *   leaves the words. Native must draw a non-blank subtitle in place of the words for the first load to read as the door did.
+ * - `loadingText` is a subtitle: while it has an answer it takes the place of the state's words, and while it has none the words stay.
  * - a state that no built-in rule names is added as a rule with no action.
  */
 
@@ -120,7 +119,7 @@ export function convertDoorTile(door: DoorTileNode, sources: readonly DataSource
       : entry.service === 'close_cover' ? { ...entry, text: props.sendingCloseText } : entry);
     unmapped.push('The stop command keeps the built-in words "Stopping…": the door has no field for them.');
   } else unmapped.push('sendingOpenText and sendingCloseText are dropped: a lock never showed them.');
-  unmapped.push('loadingText is a subtitle that takes the place of the state words while it is not blank; native must do the same.');
+  unmapped.push('loadingText is a subtitle that takes the place of the state words while the door is loading.');
 
   const style: StateStyleDefinition = {
     id, name: `${door.title} look`.slice(0, 80), base: baseId, domain: base.domain, ...(base.actionId ? { actionId: base.actionId } : {}),
@@ -132,9 +131,11 @@ export function convertDoorTile(door: DoorTileNode, sources: readonly DataSource
 
   const { props: _props, type: _type, ...shared } = door;
   const subtitle = {
-    type: 'expr' as const, fallback: '',
+    type: 'expr' as const,
     value: {
-      type: 'choose' as const, otherwise: { type: 'literal' as const, value: '' },
+      // Dividing by zero has no answer, so the state's words stay. A blank answer would draw no line at all.
+      type: 'choose' as const,
+      otherwise: { type: 'format' as const, pattern: '{none}', args: { none: { type: 'math' as const, op: 'divide' as const, args: [1, 0].map(value => ({ type: 'literal' as const, value })) } } },
       cases: [{
         when: {
           type: 'compare' as const, op: 'eq' as const, right: { type: 'literal' as const, value: 'loading' },

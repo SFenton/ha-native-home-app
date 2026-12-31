@@ -40,7 +40,7 @@ const chip = (id: string, title: string, sourceId: string, icon: string, fill?: 
 });
 const homeStatus = (id: string, projection: string, entityIds: string[]) => ({
   id, kind: 'model', model: 'home-status@1',
-  inputs: { projection, format: 'summary', entityIds: entityIds.map(value => ({ type: 'literal', value })), awayEntityIds: [] },
+  inputs: { projection, format: 'summary', entityIds: entityIds.map(value => ({ type: 'literal', value })) },
   labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' },
 });
 
@@ -79,8 +79,8 @@ export function simfixStory(): { document: CompositionDocument; house: House } {
         card('sim-vent-open', 'Hall Vent', 'sim-vent-open-source', 'vent', 'wind', { showState: false, subtitleSourceIds: [], activeStates: ['open'] }),
         card('sim-vent-closed', 'Study Vent', 'sim-vent-closed-source', 'vent', 'wind', { showState: false, subtitleSourceIds: [], activeStates: ['open'] }),
         card('sim-lamp-on', 'Lamp A', 'sim-lamp-a-source', 'light', 'lightbulb'), card('sim-lamp-off', 'Lamp C', 'sim-lamp-c-source', 'light', 'lightbulb'),
-        card('sim-guest', 'Guest Room', 'sim-guest-source', 'contact', 'bed.double', { visibility: { sourceId: 'sim-guest-source', states: ['on'] } }),
-        card('sim-party', 'Party Room', 'sim-party-source', 'contact', 'party.popper', { visibility: { sourceId: 'sim-party-source', states: ['on'] } }),
+        card('sim-guest', 'Guest Room', 'sim-guest-source', 'appliance', 'bed.double', { visibility: { sourceId: 'sim-guest-source', states: ['on'] } }),
+        card('sim-party', 'Party Room', 'sim-party-source', 'appliance', 'party.popper', { visibility: { sourceId: 'sim-party-source', states: ['on'] } }),
       ], 'tile@1'),
       { id: 'sim-cooking', title: 'Cooking', type: 'room-section', layout: { span: 1 }, props: { arrangement: 'two-column-fill', leadJoinsAtRegularWidth: false },
         children: [
