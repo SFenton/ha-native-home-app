@@ -9,7 +9,7 @@ import { PickerRow } from '../pickers/PickerField';
 import TokenLine from './TokenLine';
 import TokenSettings from './TokenSettings';
 import ValuePicker from './ValuePicker';
-import { operandName } from './condition';
+import { tokenName } from './condition';
 import { describeToken } from '../data/logic/logicTokens';
 import { MAX_TOKENS, newToken, operandSlot, parseLine, slotOperand, tokenCount, writeLine, type Part, type Token } from './tokens';
 import { useNameContext } from './useExpr';
@@ -66,7 +66,7 @@ export default function TokenField({ draft, address, label, onWording }: { draft
   }}/>;
   return <div className="w2-token-field" data-testid="token-field">
     <div className="w2-token-row">
-      <TokenLine label={label} parts={parts} nameOf={token => operandName(token.operand, ctx)} describe={token => describeToken(token.operand, ctx)} onChange={(next, typing) => writeParts(draft, address, next, typing, insertionBase.current)}
+      <TokenLine label={label} parts={parts} nameOf={token => tokenName(token, ctx)} describe={token => describeToken(token.operand, ctx)} onChange={(next, typing) => writeParts(draft, address, next, typing, insertionBase.current)}
         onOpenToken={openToken} onAsk={() => setAsking(true)} onNote={setNote} register={fn => { insert.current = fn; }} describedBy={note ? noteId : undefined}/>
       <PickerRow stacked title={words.insertValue} primary={<Plus size={16} aria-hidden/>} popupClassName="w2-expr-addpop">
         {close => picker(close)}

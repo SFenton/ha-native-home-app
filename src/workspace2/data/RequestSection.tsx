@@ -5,7 +5,7 @@ import { SelectMenu } from '../SelectMenu';
 import { EntityField, ServiceField, PickerRow } from '../pickers/PickerField';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import { TextInput } from '../editors/controls';
-import { heldEntity } from './samples';
+import { heldEntity } from '../../shared/native-state';
 import EntitiesChooser from './EntitiesChooser';
 import { defaultInputs, flowLimits, requestKind, requestKinds, requestWords, type RequestKind } from './flow';
 import { AddressedField } from '../logic-fields/AddressedField';

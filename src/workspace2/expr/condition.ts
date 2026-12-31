@@ -1,3 +1,4 @@
+import type { Part, Token } from './tokens';
 import { MAX_CONDITION_DEPTH, MAX_CONDITION_NODES, MAX_EXPRESSION_DEPTH, MAX_EXPRESSION_NODES, operandKind, type FormFlowOperand, type Operand, type Predicate } from '../../shared/composition/expression';
 import type { Tri } from '../../shared/composition/evaluator';
 import type { Json } from '../../shared/types';
@@ -95,6 +96,14 @@ export function withLeft(leaf: Leaf, left: Operand): Leaf {
   const numbers = comparison === 'is above' || comparison === 'is below';
   return { left, comparison, right: comparison === leaf.comparison && leaf.right.every(item => item.type === 'literal' && (typeof item.value === 'number') === numbers) ? leaf.right : numbers ? [lit(0)] : [] };
 }
+/** What a value in a line of text is called: what it reads, or for a value with no words of its own (a rule) the name its author gave it. */
+export function tokenName(token: Token, ctx: NameContext): string {
+  const name = operandName(token.operand, ctx);
+  return name === 'a value' && token.name ? titleCase(token.name) : name;
+}
+/** A whole line in words: its text as typed and its values by name, apart where two stand side by side. */
+export const lineName = (parts: readonly Part[], ctx: NameContext): string =>
+  parts.map((part, at) => 'text' in part ? part.text : `${at > 0 && 'token' in parts[at - 1] ? ' ' : ''}${tokenName(part.token, ctx)}`).join('');
 /** The entity id a source reads, when it is one `ha-entity`. */
 export function entityOfSource(ctx: NameContext, sourceId: string): string | undefined {
   const source = ctx.document.dataSources.find(item => item.id === sourceId);

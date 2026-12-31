@@ -87,7 +87,7 @@ const isUnavailable = (state: string | undefined) => !state || state === 'unavai
  */
 export function previewTile(style: StateStyleDefinition, state: string | undefined, overrides: StateOverride[] = [], request: PreviewRequest = {}, nodeIcon?: string, faces?: TileFacesInput): TilePreview {
   const unknown = isUnavailable(state);
-  const base = ruleFor(style, unknown ? 'unavailable' : state!);
+  const base = ruleFor(style, state || 'unavailable');
   const layer = overrides.find(item => item.state === state);
   const rule = { ...base, ...(layer?.icon ? { icon: layer.icon } : {}), ...(layer?.text ? { text: layer.text } : {}),
     ...(layer?.indicator ? { indicator: layer.indicator } : {}), ...(layer?.colour ? { colour: layer.colour } : {}) };

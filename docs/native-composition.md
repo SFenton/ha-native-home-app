@@ -1575,7 +1575,9 @@ Swift evaluator is later work and must pass `contract/corpus/pipelines`.
   parameter, `viewer` only in a parameter or the request, `item` only in a step or a row.
 - **Output**: `rows` (`row` with `id`, `title`, optional `subtitle` and `value` operands over each final item, `max` 1 to 100), `record` (the
   final value is one object, read by field name) or `scalar` (read at `["value"]`). `schema` is the authored shape of the final value: the compiler
-  proves the steps produce it, and nodes' `read`s are checked against it. A list cannot be read (no index); a `row-collection` or a
+  proves the steps produce it, and nodes' `read`s are checked against it. Any text, rule or color that takes a value can read a record or scalar flow, so a tile can
+  say what a flow counted; it follows the flow's data, is loading until the first answer and unavailable when the flow gave nothing. The Studio preview runs such a
+  flow over the house it draws; one that asks a service or a live list draws as unavailable there. A list cannot be read (no index); a `row-collection` or a
   `collection` with the `rows` template shows a rows flow through its `providerId`, which must name a rows flow when it names a flow.
 - **Limits**: 32 flows per document; operand depth 8 and 64 nodes; conditions 32 nodes and depth 6; shapes depth 6, 64 fields, 8 enum values.
 - **Evaluation** is pure and total, and the step budget is 100,000 units (a step costs 1 plus its items; every operand and condition node

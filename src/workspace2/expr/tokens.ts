@@ -20,6 +20,7 @@ export const isLogicOperand = (operand: unknown): boolean => {
 /** A value inside text: the operand it reads, and the decimals when it is a number. */
 export interface Token {
   operand: Operand; digits?: number;
+  /** The name the text gives the value, when an author chose one: it is kept on writing and names a value that has no words of its own (a rule). */ name?: string;
   /** Set (to the same count as `digits`, or fewer) when the number keeps its trailing zeros: 72 reads 72.0 (`minimumFractionDigits`). */
   minDigits?: number;
   /** Set when the number drops its extra decimals instead of rounding (`sh.math-truncate@1`): written as `truncate(value, digits)`. Needs `digits`. */ truncate?: boolean;
@@ -47,6 +48,7 @@ export const tokenCount = (parts: readonly Part[]) => parts.filter(part => 'toke
 export const tooMany = (parts: readonly Part[]) => tokenCount(parts) > MAX_TOKENS;
 
 const argName = (index: number) => index < 26 ? String.fromCharCode(97 + index) : `v${index}`;
+const isArgName = (name: string) => /^([a-z]|v\d+)$/.test(name);
 
 /** Merges neighbouring text and drops empty text, so a line has one canonical form. */
 export function tidy(parts: readonly Part[]): Part[] {
@@ -72,7 +74,7 @@ export function writeLine(parts: readonly Part[]): Operand {
   let pattern = '', index = 0;
   for (const part of line) {
     if ('text' in part) { pattern += part.text; continue; }
-    const name = argName(index++);
+    const auto = argName(index++), name = part.token.name && !Object.hasOwn(args, part.token.name) ? part.token.name : auto;
     args[name] = part.token.truncate && part.token.digits !== undefined && !part.token.duration ? { type: 'math', op: 'truncate', args: [part.token.operand, { type: 'literal', value: part.token.digits }] } : part.token.operand; pattern += `{${name}}`;
     if (part.token.dateStyle !== undefined) formats[name] = { date: { style: part.token.dateStyle } };
     else if (part.token.textCase) formats[name] = { text: { case: part.token.textCase } };
@@ -100,7 +102,7 @@ export function parseLine(operand: Operand): Part[] | undefined {
     const spec = operand.formats?.[name], cut = arg.type === 'math' && arg.op === 'truncate' && arg.args.length === 2 && arg.args[1].type === 'literal' && spec && 'number' in spec && spec.number.maximumFractionDigits === arg.args[1].value;
     const digits = spec && 'number' in spec ? spec.number.maximumFractionDigits : undefined, dateStyle = spec && 'date' in spec ? spec.date.style : undefined;
     const minDigits = spec && 'number' in spec ? spec.number.minimumFractionDigits : undefined;
-    parts.push({ token: { operand: cut ? (arg as Extract<Operand, { type: 'math' }>).args[0] : arg, ...(cut ? { truncate: true } : {}), ...(digits !== undefined ? { digits } : {}), ...(minDigits !== undefined ? { minDigits } : {}), ...(dateStyle !== undefined ? { dateStyle } : {}), ...(spec && 'text' in spec ? { textCase: spec.text.case } : {}), ...(spec && 'duration' in spec ? { duration: spec.duration } : {}) } });
+    parts.push({ token: { operand: cut ? (arg as Extract<Operand, { type: 'math' }>).args[0] : arg, ...(isArgName(name) ? {} : { name }), ...(cut ? { truncate: true } : {}), ...(digits !== undefined ? { digits } : {}), ...(minDigits !== undefined ? { minDigits } : {}), ...(dateStyle !== undefined ? { dateStyle } : {}), ...(spec && 'text' in spec ? { textCase: spec.text.case } : {}), ...(spec && 'duration' in spec ? { duration: spec.duration } : {}) } });
     rest = rest.slice(close + 1);
   }
   parts.push({ text: rest });

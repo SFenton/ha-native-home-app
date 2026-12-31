@@ -127,6 +127,15 @@ describe('a style with no unknown rule, as the app synthesizes one', () => {
     expect(previewTile(noUnknown(), 'unavailable', [], {}, 'fan')).toMatchObject({ verb: 'Turn off' });
     expect(previewTile(noUnknown(), 'jammed', [], {}, 'fan')).toMatchObject({ stateClass: 'resting', text: 'Authored fallback', acceptsTaps: true });
   });
+  it('draws the words of the rule that names the state when unavailable and unknown each have their own', () => {
+    const two: StateStyleDefinition = { ...noUnknown(), rules: [...noUnknown().rules,
+      { states: ['unavailable'], class: 'unknown', active: false, icon: 'fan', text: 'Offline' },
+      { states: ['unknown'], class: 'unknown', active: false, icon: 'fan', text: 'Not Known' }] };
+    expect(['unavailable', 'unknown', undefined].map(state => previewTile(two, state).text)).toEqual(['Offline', 'Not Known', 'Offline']);
+    // A map that names only one of them uses it for both.
+    const one = { ...two, rules: two.rules.slice(0, 3) };
+    expect(previewTile(one, 'unknown').text).toBe('Offline');
+  });
   it('leaves a style that authors its unknown rule as it is', () => {
     const tile = previewTile(style('garage-door'), 'unavailable', [], {}, 'ignored');
     expect(tile.icon).toBe('door.garage.closed');

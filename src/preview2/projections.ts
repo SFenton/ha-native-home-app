@@ -2,8 +2,10 @@ import type { CompositionDocument, CallService } from '../shared/composition/sch
 import { deviceModels } from '../shared/composition/room-devices';
 import { initialLocalValue, type LocalValue } from '../shared/composition/shell';
 import { isWeatherSource, weatherBriefingFields, weatherSummaryFields } from '../shared/composition/model-reads';
-import type { NativeCurrentUser, NativeState } from '../shared/native-state';
+import { heldEntity, type NativeCurrentUser, type NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
+import { evaluatePipeline, heldResponse, type PipelineInputs } from '../shared/composition/pipeline';
+import { wallClock } from './clock';
 import { isDateTimeText } from '../shared/composition/pipeline/dates';
 import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
@@ -208,11 +210,21 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
 /**
  * An evaluation environment over `document`'s sources, the house and the overlay. A `ha-entity` read of `['state']` gives
  * the state text, `['attributes', name]` an attribute; a model read gives the field it names (`stateText`, `isOn`, `phase`,
- * `isActive` and so on). A source of a model phase 1 does not resolve reads as unavailable, or loading before the first read.
+ * `isActive` and so on), and a Data Flow of one record or value the field of its answer. A source of a model phase 1 does not resolve reads as unavailable, or loading before the first read.
  */
 export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock): Environment {
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
+  /** The field of the one record a flow gives (a single value is read at `value`), run over the house. A flow that must ask a server has no answer here. */
+  const readFlow = (inputs: PipelineInputs, path: string[]): ReadResult => {
+    if (!house.states) return loading;
+    const response = heldResponse(inputs.request, id => heldEntity(shownEntity(house, overlay, id)));
+    if (response === undefined) return unavailable;
+    const run = evaluatePipeline(inputs, response, { clock: clock ?? wallClock(), viewer: house.viewer, read: (id, at) => { const found = env.read(id, at); return found.status === 'value' ? found.value : undefined; } });
+    if (run.status !== 'ok') return unavailable;
+    const found = path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, inputs.output.kind === 'scalar' ? { value: run.output } : run.output);
+    return found === undefined || found === null ? unavailable : value(found);
+  };
   const env: Environment = {
     viewer: house.viewer,
     controlValue: control,
@@ -236,6 +248,7 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
     read(sourceId, path) {
       const source = sources.get(sourceId);
       if (!source) return unavailable;
+      if (source.kind === 'model' && source.model === 'pipeline@1') return readFlow(source.inputs, path);
       if (isWeatherSource(source) && path.length === 1) {
         const project = Object.hasOwn(weatherBriefingFields, path[0]) ? projectWeatherBriefing
           : Object.hasOwn(weatherSummaryFields, path[0]) ? projectWeatherSummary : undefined;

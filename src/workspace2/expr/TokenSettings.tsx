@@ -7,7 +7,7 @@ import { SelectMenu } from '../SelectMenu';
 import { Switch, TextInput } from '../editors/controls';
 import { ValuePickerRow } from './ValuePicker';
 import { lineOperand, writeParts, type LineAddress } from './TokenField';
-import { operandName } from './condition';
+import { tokenName } from './condition';
 import { newToken, parseLine, wordingFor01, type Part } from './tokens';
 import { useNameContext } from './useExpr';
 import LogicUseSettings from '../data/logic/LogicUse';
@@ -71,9 +71,9 @@ export default function TokenSettings({ draft, address, index, onWording, onClos
   const setDigits = (digits: number) => update({ digits, ...(token.minDigits !== undefined ? { minDigits: digits } : {}) });
   const leave = () => { onClose?.(); if (!onClose) push?.pop(); };
   return <div className="w2-token-settings" data-testid="token-settings">
-    <p className="w2-expr-tokenname"><strong>{operandName(token.operand, ctx)}</strong></p>
+    <p className="w2-expr-tokenname"><strong>{tokenName(token, ctx)}</strong></p>
     {canvasField}
-    <ValuePickerRow draft={draft} label={words.value} title={words.value} stacked={false} primary={operandName(token.operand, ctx)}
+    <ValuePickerRow draft={draft} label={words.value} title={words.value} stacked={false} primary={tokenName(token, ctx)}
       onPick={picked => writeParts(draft, address, parts.map((item, i) => i === at ? { token: newToken(picked.operand) } : item), false, picked.document)}/>
     {token.operand.type === 'read' && <div className="w2-row-segment"><span className="w2-row-label">Show as</span>
       <div className="w2-expr-control"><SelectMenu label="Show as" value={token.dateStyle ? 'date' : numeric ? 'number' : 'string'} options={[{ value: 'string', label: 'Text' }, { value: 'number', label: 'Number' }, { value: 'date', label: words.dateShow }]}

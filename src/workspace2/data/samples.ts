@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import type { Json } from '../../shared/types';
 import {
-  entityRows, evaluatePipeline, requestShape, type FlowContext, type PipelineInputs, type RunResult, type Shape,
+  evaluatePipeline, heldResponse, requestShape, type FlowContext, type PipelineInputs, type RunResult, type Shape,
 } from '../../shared/composition/pipeline';
-import type { NativeState } from '../../shared/native-state';
+import { heldEntity, type NativeState } from '../../shared/native-state';
 
 /**
  * Samples (studio-pipes D4): the data a flow's editor and the simulator draw. They live beside the draft, in this browser, and are never part
@@ -112,17 +112,6 @@ export function demoLive(request: Extract<PipelineInputs['request'], { type: 'ha
 
 // MARK: Running over what is held
 
-/** What Home Assistant holds about an entity as a flow reads it: the state and the attributes by their snake-case names. */
-export function heldEntity(state: NativeState | undefined): { state: string; attributes: { [key: string]: Json } } | undefined {
-  if (!state) return undefined;
-  const attributes: { [key: string]: Json } = {};
-  for (const [key, value] of Object.entries(state)) {
-    if (['entityId', 'state', 'name'].includes(key) || value === undefined || typeof value === 'function') continue;
-    attributes[key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)] = value as Json;
-  }
-  return { state: state.state, attributes };
-}
-
 /** Where the data a flow draws came from: the house (`live`), a kept run (`sample`), made-up data (`demo`), or nothing yet. */
 export type DataSource = 'live' | 'sample' | 'demo' | 'none';
 /** What a flow gives over some data. */
@@ -134,14 +123,10 @@ export interface FlowData { source: DataSource; response?: Json; result?: RunRes
 export function flowData(inputs: PipelineInputs, held: { states?: ReadonlyMap<string, NativeState>; sample?: Sample; hide?: boolean; /** What the server's read-only run returned for a service or a live list. */ live?: Json; context: FlowContext }): FlowData {
   const { request } = inputs;
   let response: Json | undefined, source: DataSource = 'none';
-  if (request.type === 'none') { source = 'live'; response = null; }
-  else if (request.type === 'entities') {
-    if (held.states && held.states.size > 0) { source = 'live'; response = entityRows(request, id => heldEntity(held.states!.get(id))); }
-    else { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
-  } else if (request.type === 'entity-attribute' && held.states?.get(request.entityId.value)) {
-    const entity = heldEntity(held.states.get(request.entityId.value))!;
-    const value = request.path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? (at as { [key: string]: Json })[key] : undefined, entity.attributes);
-    if (value !== undefined) { source = 'live'; response = value; }
+  if (request.type === 'entities' && !held.states?.size) { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
+  else {
+    response = heldResponse(request, id => heldEntity(held.states?.get(id)));
+    if (response !== undefined) source = 'live';
   }
   if (response === undefined && held.live !== undefined && !held.hide && (request.type === 'service-response' || request.type === 'ha-subscription')) { source = 'live'; response = held.live; }
   if (response === undefined && held.sample && !held.hide) { source = 'sample'; response = held.sample.json; }
