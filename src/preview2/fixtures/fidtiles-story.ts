@@ -7,7 +7,7 @@ import { deviceStates } from './device-house';
 
 /**
  * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and six pages
- * added to the device-controls fixture for the Lights overview, the other overviews (contacts, a temperature range), a room page,
+ * added to the device-controls fixture for the Lights overview, the other overviews (a partial room, a temperature range), a room page,
  * a compact light pair, the Custom Lights page and the Quick Links. Synthetic `demo_fid` ids only. Open it at `/?preview2=1&fixture=fidtiles&surface=page:page-fid-lights`.
  */
 
@@ -27,16 +27,16 @@ const grid = (id: string, title: string, children: unknown[], minimum = 'tile@1'
 const labels = { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' };
 const homeStatus = (id: string, inputs: Record<string, unknown>) => ({
   id, kind: 'model', model: 'home-status@1', labels,
-  inputs: { format: 'room', awayEntityIds: [], ...inputs, entityIds: (inputs.entityIds as string[]).map(literal) },
+  inputs: { format: 'room', ...inputs, entityIds: (inputs.entityIds as string[]).map(literal) },
 });
 const lightSource = (id: string, entityId: string, members: string[] = []) => ({
   id, kind: 'model', model: 'home-light@1', inputs: { entityId: literal(entityId), ...(members.length ? { memberEntityIds: members.map(literal) } : {}) },
 });
 const entitySource = (id: string, entityId: string) => ({ id, kind: 'ha-entity', entityId: literal(entityId) });
 const appearance = (icon: string) => ({ icon: symbol(icon), fill: standard });
-const overview = (id: string, title: string, sourceId: string, icon: string, hidesContactSubtitle = false) => ({
+const overview = (id: string, title: string, sourceId: string, icon: string) => ({
   id, title, type: 'room-overview-tile', layout: { span: 1 },
-  props: { sourceId, states: [], fallback: appearance(icon), announcement: 'none', hidesContactSubtitle },
+  props: { sourceId, states: [], fallback: appearance(icon), announcement: 'none' },
   action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 /** The Lights overview's grid: one tile per room, with the rooms' ids prefixed so the page and the sheet can both hold one. */
@@ -57,6 +57,11 @@ const sensorTile = (id: string, title: string, sourceId: string, entityId: strin
     } } },
   };
 };
+/** A tile whose glyph and fill say its state, so its line stays blank unless the sensor has no reading. */
+const quietTile = (id: string, title: string, sourceId: string, entityId: string) => ({
+  id, title, type: 'state-tile', layout: { span: 1 }, icon: symbol('window.vertical.closed'), binding: { entityId, styleId: 'open-shut' },
+  props: { glyphPlacement: 'leading', subtitle: { type: 'expr', value: { type: 'map', of: { type: 'raw-state', sourceId }, cases: [{ equals: 'on', then: literal('') }, { equals: 'off', then: literal('') }], otherwise: literal('Unavailable') } } },
+});
 const roomCard = (id: string, title: string, sourceId: string, kind: string, icon: string, props: Record<string, unknown> = {}) => ({
   id, title, type: 'room-card', layout: { span: 1 }, icon: symbol(icon), binding: { sourceId, projection: 'room-state@1' },
   props: { kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], ...props },
@@ -122,11 +127,10 @@ export const fidtilesStates: NativeState[] = [
   { entityId: 'light.demo_fid_plain', state: 'on', name: 'Plain', supportedColorModes: ['onoff'] },
   { entityId: 'light.demo_fid_plain_off', state: 'off', name: 'Plain off', supportedColorModes: ['onoff'] },
   { entityId: 'light.demo_fid_dead', state: 'unavailable', name: 'Dead' },
-  { entityId: 'binary_sensor.demo_fid_contact_window', state: 'on', name: 'Window' }, { entityId: 'binary_sensor.demo_fid_contact_door', state: 'off', name: 'Door' },
   { entityId: 'input_text.demo_fid_range', state: '70.0°F - 73.0°F', name: 'Range' },
   { entityId: 'sensor.demo_fid_temp_a', state: '70.24', name: 'Temp A', unit: '°F' }, { entityId: 'sensor.demo_fid_temp_gone', state: 'unavailable', name: 'Temp gone', unit: '°F' },
   { entityId: 'cover.demo_fid_vent_open', state: 'open', name: 'Vent open', currentPosition: 60 }, { entityId: 'cover.demo_fid_vent_closed', state: 'closed', name: 'Vent closed' },
-  { entityId: 'binary_sensor.contact_demo_fid_card', state: 'on', name: 'Contact card' }, { entityId: 'binary_sensor.contact_demo_fid_card_closed', state: 'off', name: 'Contact card closed' },
+  { entityId: 'binary_sensor.demo_fid_window', state: 'on', name: 'Window' }, { entityId: 'binary_sensor.demo_fid_window_off', state: 'off', name: 'Closed window' },
   { entityId: 'alarm_control_panel.demo_fid', state: 'armed_away', name: 'Alarm' },
 ];
 
@@ -136,8 +140,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
   const pages = [
     basePage('page-fid-lights', 'Lights', [lightRooms('fid-lights')]),
     basePage('page-fid-overview', 'Overviews', [grid('fid-overview-grid', 'Overviews', [
-      overview('fid-ov-contact', 'Contacts', 'fid-st-contact', 'door.left.hand.open', true), overview('fid-ov-contact-shown', 'Contacts shown', 'fid-st-contact', 'door.left.hand.open'),
-      { ...overview('fid-ov-contact-partial', 'Contacts, one missing', 'fid-st-contact-partial', 'door.left.hand.open'), action: undefined },
+      { ...overview('fid-ov-partial', 'Lights, one missing', 'fid-st-partial', 'lightbulb'), action: undefined },
       overview('fid-ov-range', 'Range', 'fid-st-range', 'thermometer.medium'),
       { ...overview('fid-ov-missing', 'Range with no reading', 'fid-st-missing', 'thermometer.medium'), action: undefined },
       sensorTile('fid-ov-sensor', 'Sensor', 'fid-temp-a', 'sensor.demo_fid_temp_a'), sensorTile('fid-ov-sensor-gone', 'Sensor with no reading', 'fid-temp-gone', 'sensor.demo_fid_temp_gone'),
@@ -150,9 +153,8 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
       grid('fid-room-cards', 'Cards', [
         roomCard('fid-vent-open', 'Hall Vent', 'fid-vent-open-source', 'vent', 'wind', { activeStates: ['open'] }),
         roomCard('fid-vent-closed', 'Study Vent', 'fid-vent-closed-source', 'vent', 'wind', { activeStates: ['open'] }),
-        roomCard('fid-contact-plain', 'Window', 'fid-contact-card-source', 'contact', 'window.vertical.open', { showState: false }),
-        roomCard('fid-contact-state', 'Window state', 'fid-contact-card-source', 'contact', 'window.vertical.open', { showState: true }),
-        roomCard('fid-contact-closed', 'Closed window', 'fid-contact-closed-source', 'contact', 'window.vertical.open', { showState: true }),
+        quietTile('fid-quiet-on', 'Window', 'fid-window-source', 'binary_sensor.demo_fid_window'), quietTile('fid-quiet-off', 'Closed Window', 'fid-window-off-source', 'binary_sensor.demo_fid_window_off'),
+        quietTile('fid-quiet-gone', 'Missing Window', 'fid-window-gone-source', 'binary_sensor.demo_fid_window_gone'),
         roomCard('fid-light-card', 'Lamp', 'fid-lamp-source', 'light', 'lightbulb'),
         roomCard('fid-source-line', 'Vent with a line', 'fid-vent-open-source', 'vent', 'wind', { showState: false, subtitleSourceIds: ['fid-vent-open-source'], activeStates: ['open'] }),
       ], 'tile@1', 2),
@@ -173,9 +175,8 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
   // The Lights chip's sheet: the same grid in a sheet that follows the device's appearance (`presentation.appearance: system`).
   const sheet = structuredClone(document.modals.find(item => item.id === 'modal-demo')!) as unknown as Record<string, unknown>;
   document.modals = [...document.modals, { ...sheet, id: 'modal-fid-lights', title: 'Lights', components: [lightRooms('fid-sheet')] }] as CompositionDocument['modals'];
-  const room = (id: string, entityIds: string[], range?: string, members?: string[]) => homeStatus(id, {
+  const room = (id: string, entityIds: string[], range?: string) => homeStatus(id, {
     projection: 'lights', entityIds, ...(range ? { rangeEntityId: literal(range) } : {}),
-    ...(members ? { members: members.map(entityId => ({ entityId: literal(entityId), title: entityId.split('.')[1].replace(/^demo_fid_/, ''), contactCount: 1, contactKind: 'window' })) } : {}),
   });
   Object.assign(document, installLightTemplates(document, { overwrite: true }));
   document.stateStyles = {
@@ -187,6 +188,9 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
         rules: [{ states: ['on'], class: 'resting', active: true, text: 'On' }, { states: ['off'], class: 'resting', active: false, text: 'Off' }],
         fallback: { class: 'unknown', active: false, text: 'Unavailable' },
       },
+      { id: 'open-shut', name: 'Open or Shut', domain: 'binary_sensor',
+        rules: [{ states: ['on'], class: 'resting', active: true, text: 'Open', icon: 'window.vertical.open', fill: { type: 'solid-rgb', red: 59, green: 82, blue: 62 } }, { states: ['off'], class: 'resting', active: false, text: 'Closed', icon: 'window.vertical.closed' }],
+        fallback: { class: 'unknown', active: false, text: 'Unavailable', icon: 'window.vertical.closed' } },
       { id: 'sensor-reading', name: 'Sensor Reading', domain: 'sensor', rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false, icon: 'thermometer.medium' }],
         fallback: { class: 'resting', active: false, icon: 'thermometer.medium' } },
     ],
@@ -194,14 +198,12 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
   document.dataSources = [...document.dataSources,
     room('fid-st-living', ['light.demo_fid_living_a', 'light.demo_fid_living_b']), room('fid-st-bed', ['light.demo_fid_bed_a', 'light.demo_fid_bed_b']),
     room('fid-st-kitchen', ['light.demo_fid_kitchen']), room('fid-st-office', ['light.demo_fid_office'], 'light.demo_fid_office_group'), room('fid-st-hall', ['light.demo_fid_hall']),
-    homeStatus('fid-st-contact', { projection: 'contacts', entityIds: ['binary_sensor.demo_fid_contact_window', 'binary_sensor.demo_fid_contact_door'],
-      members: ['binary_sensor.demo_fid_contact_window', 'binary_sensor.demo_fid_contact_door'].map((entityId, at) => ({ entityId: literal(entityId), title: at ? 'Door' : 'Window', contactCount: 1, contactKind: at ? 'door' : 'window' })) }),
-    homeStatus('fid-st-contact-partial', { projection: 'contacts', entityIds: ['binary_sensor.demo_fid_contact_window', 'binary_sensor.demo_fid_contact_gone'] }),
+    room('fid-st-partial', ['light.demo_fid_kitchen', 'light.demo_fid_hall']),
     homeStatus('fid-st-range', { projection: 'entity', entityIds: ['input_text.demo_fid_range'] }), homeStatus('fid-st-missing', { projection: 'entity', entityIds: ['input_text.demo_fid_range_gone'] }),
     entitySource('fid-temp-a', 'sensor.demo_fid_temp_a'), entitySource('fid-temp-gone', 'sensor.demo_fid_temp_gone'),
     lightSource('fid-light-dim', 'light.demo_fid_dimmer'), lightSource('fid-light-plain', 'light.demo_fid_plain'), lightSource('fid-light-off', 'light.demo_fid_office'), lightSource('fid-light-dead', 'light.demo_fid_dead'),
     entitySource('fid-vent-open-source', 'cover.demo_fid_vent_open'), entitySource('fid-vent-closed-source', 'cover.demo_fid_vent_closed'),
-    entitySource('fid-contact-card-source', 'binary_sensor.contact_demo_fid_card'), entitySource('fid-contact-closed-source', 'binary_sensor.contact_demo_fid_card_closed'),
+    entitySource('fid-window-source', 'binary_sensor.demo_fid_window'), entitySource('fid-window-off-source', 'binary_sensor.demo_fid_window_off'), entitySource('fid-window-gone-source', 'binary_sensor.demo_fid_window_gone'),
     entitySource('fid-lamp-source', 'light.demo_fid_dimmer'),
     { id: 'fid-custom-lights', kind: 'model', model: 'custom-lights@1', inputs: {
       sectionTitle: 'Fidelity', manualTitle: 'Manual', modeTitle: 'Mode', manualEntityId: 'input_boolean.demo_manual', modeEntityId: 'input_select.demo_mode', groupEntityId: 'light.demo_group',

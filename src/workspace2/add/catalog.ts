@@ -123,7 +123,7 @@ const entries: readonly Entry[] = [
     if (!source) throw new Error('Choose a Home Status source.');
     return { node: authoredOverviewTile({ ...base('tile', name ?? 'Status Overview'), type: 'room-overview-tile',
       props: { sourceId: source.id, states: [], fallback: { icon: symbol('circle'), fill: { type: 'standard' } },
-        announcement: 'none', hidesContactSubtitle: false } }), sources: [] };
+        announcement: 'none' } }), sources: [] };
   } },
   { type: 'state-tile', key: 'camera-preview-tile', name: 'Camera preview', glyph: 'activity', asks: 'camera-preview', make({ document, cameraTargetKey }) {
     const target = cameraTileTargets(document).find(item => item.key === cameraTargetKey);

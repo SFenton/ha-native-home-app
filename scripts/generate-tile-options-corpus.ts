@@ -15,7 +15,7 @@ const cases = (family: string, id: string, accepted: J[], rejected: [string, J[]
   }
   writeFamily(family, items, { [id]: id.startsWith('sh.') ? id : `sh.${id}@1` }, [...demoSources,
     { id: 'source-bedroom', kind: 'model', model: 'bedroom-provider@1', inputs: { providerId: 'demo', kind: 'bed-side' } },
-    { id: 'rooms-lights', kind: 'model', model: 'home-status@1', labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' }, inputs: { projection: 'lights', format: 'room', entityIds: [lit('light.demo_lamp')], awayEntityIds: [] } },
+    { id: 'rooms-lights', kind: 'model', model: 'home-status@1', labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' }, inputs: { projection: 'lights', format: 'room', entityIds: [lit('light.demo_lamp')] } },
   ]);
 };
 const pointer = (path: string) => at(0, path);
@@ -33,7 +33,7 @@ cases('tile-swipe-options', TILE_SWIPE_OPTIONS_CAPABILITY, [tile({ swipe: swipe(
   ['tile-face', [tile({ swipe: swipe({ rest: 'grabber' }) }, { sourceId: 'source-bedroom', projection: 'tile-face@1' })], 'unknown_field', pointer('/props/swipe/rest')],
 ]);
 const appearance = { icon: symbolOf('lightbulb'), fill: { type: 'standard' }, glyph: { type: 'solid-appearance', light: { type: 'solid-rgb', red: 110, green: 110, blue: 115 }, dark: { type: 'solid-rgb', red: 142, green: 142, blue: 147 } } };
-const overview = (glyph = true): J => node('overview', 'room-overview-tile', { props: { sourceId: 'rooms-lights', states: [{ state: 'idle', appearance: glyph ? appearance : { icon: appearance.icon, fill: appearance.fill } }], fallback: glyph ? appearance : { icon: appearance.icon, fill: appearance.fill }, announcement: 'none', hidesContactSubtitle: false } });
+const overview = (glyph = true): J => node('overview', 'room-overview-tile', { props: { sourceId: 'rooms-lights', states: [{ state: 'idle', appearance: glyph ? appearance : { icon: appearance.icon, fill: appearance.fill } }], fallback: glyph ? appearance : { icon: appearance.icon, fill: appearance.fill }, announcement: 'none' } });
 cases('overview-glyph-tint', 'overview-glyph-tint', [overview()], [['capability-missing', [overview()], 'capability_manifest_mismatch', '/capabilities']]);
 
 for (const file of ['src/preview2/fixtures/home-domains.json', 'contract/corpus/accept/fixture-home-domains.json']) {

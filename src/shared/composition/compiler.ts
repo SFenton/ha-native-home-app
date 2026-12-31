@@ -980,14 +980,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       source(alternate.sourceId, `${path}/alternate/sourceId`);
       subtitles(alternate.subtitleSourceIds, `${path}/alternate/subtitleSourceIds`);
     }
-    const chipSources = props.chipSources;
-    if (chipSources) {
-      for (const key of ['alarmSourceId', 'homeAwaySourceId'] as const) {
-        const id = chipSources[key];
-        if (id) source(id, `${path}/chipSources/${key}`);
-      }
-      subtitles(chipSources.awaySourceIds, `${path}/chipSources/awaySourceIds`);
-    }
     const colors = new Set<string>();
     props.stateColors?.forEach((value, index) => {
       if (colors.has(value.state)) add('invalid_combination', `${path}/stateColors/${index}/state`);
@@ -2549,13 +2541,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         if (new Set(ids).size !== ids.length) add('invalid_combination', `${p}/inputs/entityIds`);
         if ((inputs.projection === 'entity' || inputs.format === 'item') && ids.length !== 1) add('invalid_combination', `${p}/inputs/entityIds`);
         if (inputs.rangeEntityId) entity(inputs.rangeEntityId.value, `${p}/inputs/rangeEntityId`);
-        if (inputs.alarmEntityId) entity(inputs.alarmEntityId.value, `${p}/inputs/alarmEntityId`, ['alarm_control_panel']);
-        inputs.awayEntityIds.forEach((value, i) => entity(value.value, `${p}/inputs/awayEntityIds/${i}`, ['input_boolean', 'binary_sensor']));
-        const members = inputs.members ?? [];
-        members.forEach((member, index) => entity(member.entityId.value, `${p}/inputs/members/${index}/entityId`, ['binary_sensor']));
-        if (members.length && (inputs.projection !== 'contacts' || members.length !== ids.length
-          || new Set(members.map(member => member.entityId.value)).size !== ids.length
-          || members.some(member => !ids.includes(member.entityId.value)))) add('invalid_combination', `${p}/inputs/members`);
       } else if (source.model === 'home-weather@1') {
         entity(source.inputs.weatherEntityId.value, `${p}/inputs/weatherEntityId`, ['weather']);
         if (source.inputs.sunEntityId) entity(source.inputs.sunEntityId.value, `${p}/inputs/sunEntityId`, ['sun']);

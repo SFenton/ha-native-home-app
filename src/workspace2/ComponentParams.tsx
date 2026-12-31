@@ -68,7 +68,7 @@ export function TemplateSettings({ ws, document, component, refPath, onError }: 
         const preset = pairing.domains ? [...pairing.domains] : domainOf(sourceEntity(document.dataSources.find(source => source.id === defaultOf(component, param.name))) ?? '');
         return <EntitySetting key={param.name} label={only ? 'Entity' : `${label} Entity`} title={only ? 'Entity' : `Entity for ${label}`} value={entityId} domains={preset} restrict={pairing.domains} onPick={pair} path={`args/${param.name}`}/>;
       }
-      const choices: Choice[] = param.kind === 'source-id' ? document.dataSources.map(source => ({ id: source.id, label: sourceName(source), detail: source.id }))
+      const choices: Choice[] = param.kind === 'source-id' ? sourcesLike(document, defaultOf(component, param.name)).map(source => ({ id: source.id, label: sourceName(source), detail: source.id }))
         : param.kind === 'page-id' ? [...document.pages.map(item => ({ id: item.id, label: item.title, group: 'Pages' })),
           ...(document.levels ?? []).map(item => ({ id: item.id, label: item.title, group: 'Levels' })),
           ...document.modals.map(item => ({ id: item.id, label: item.title, group: 'Sheets and Modals' }))]
@@ -76,6 +76,13 @@ export function TemplateSettings({ ws, document, component, refPath, onError }: 
       return <ChoiceField key={param.name} label={label} title={`${kindWords[param.kind]} for ${label}`} choices={choices} value={value} onPick={next => set(param.name, next)} path={`args/${param.name}`}/>;
     })}
   </section>;
+}
+
+/** The sources a setting can take: a template built on a Data Flow reads the flow's fields, so only flows that give the same kind of answer fit it. */
+function sourcesLike(document: CompositionDocument, base: string): CompositionDocument['dataSources'] {
+  const kindOf = (source?: CompositionDocument['dataSources'][number]) => source?.kind === 'model' && source.model === 'pipeline@1' ? source.inputs.output.kind : undefined;
+  const wanted = kindOf(document.dataSources.find(source => source.id === base));
+  return wanted ? document.dataSources.filter(source => kindOf(source) === wanted) : document.dataSources;
 }
 
 /** The Studio's entity row (the name over the id) and its picker page; the template default's domain chip is pressed on, not restricted. */

@@ -38,5 +38,5 @@ reject('on-a-room-face', 'A projected room face rejects a ground.', [tile({ bind
 
 writeFamily('tile-ground', cases, { 'tile-ground': 'sh.tile-ground@1' }, [
   { id: 'light-main', kind: 'model', model: 'home-light@1', inputs: { entityId: { type: 'literal', value: 'light.demo_lamp' } } },
-  { id: 'room', kind: 'model', model: 'home-status@1', labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' }, inputs: { projection: 'lights', format: 'room', entityIds: [{ type: 'literal', value: 'light.demo_lamp' }], awayEntityIds: [] } },
+  { id: 'room', kind: 'model', model: 'home-status@1', labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' }, inputs: { projection: 'lights', format: 'room', entityIds: [{ type: 'literal', value: 'light.demo_lamp' }] } },
 ]);
