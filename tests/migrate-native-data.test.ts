@@ -37,6 +37,19 @@ describe('migrateComposition', () => {
     expect(migrateComposition({ dataSources: [null, { model: 'bedroom-config@1', inputs: { beds: 'x', environment: [] } }] }).changes).toEqual([]);
   });
 
+  it('removes the contact settings of status tiles and Home status sources, and nothing beside them', () => {
+    const tile = (extra: object) => ({ id: 'tile', type: 'status-tile', props: { appearance: 'standard', ...extra } });
+    const input = (tileExtra: object, inputsExtra: object) => ({
+      dataSources: [{ id: 'home', model: 'home-status@1', inputs: { projection: 'lights', ...inputsExtra } }, { id: 'other', model: 'entity@1', inputs: { awayEntityIds: [] } }],
+      pages: [{ id: 'page', components: [tile(tileExtra)] }], componentLibrary: [{ id: 'saved', node: tile(tileExtra) }],
+    });
+    const { document, changes } = migrateComposition(input({ hidesContactSubtitle: false }, { awayEntityIds: [], alarmEntityId: { type: 'literal', value: 'alarm.demo' } }));
+    expect(document).toEqual(input({}, {}));
+    expect(changes).toEqual(['remove /dataSources/0/inputs/awayEntityIds', 'remove /dataSources/0/inputs/alarmEntityId',
+      'remove /pages/0/components/0/props/hidesContactSubtitle', 'remove /componentLibrary/0/node/props/hidesContactSubtitle']);
+    expect(migrateComposition(document).changes).toEqual([]);
+  });
+
   it('upgrades only state-tile density and swipe rest, and removes template density values and bindings', () => {
     const document = structuredClone(corpus.document);
     const tile = { id: 'tile', type: 'state-tile', props: { density: 'compact', swipe: { rest: 'track' } } };
