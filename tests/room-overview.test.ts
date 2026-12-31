@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { NativeState } from '../src/shared/native-state';
 import {
-  cardState, cardSubtitle, compact, contact, contactChipState,
-  contactSummary, contactTileSubtitle, isActive, overviewActive, titleCase, withUnit, type Group, type Read,
+  cardState, compact, isActive, lightsActive, lightSubtitle, titleCase, withUnit, type Group, type Read,
 } from '../src/preview2/room-overview';
 
 const e = (entityId: string, state: string, rest: Partial<NativeState> = {}): NativeState => ({ entityId, state, name: entityId, ...rest });
 const reader = (...states: NativeState[]): Read => id => states.find(item => item.entityId === id && !['unavailable', 'unknown'].includes(item.state));
-const item = (entityId: string, title = '', contactCount = 1, contactKind?: 'door' | 'window') => ({ entityId, title, contactCount, contactKind });
 
 /** Each function mirrors one of `RoomOverview`, `RoomFormat` and `ClimateLogic` in HassCore. */
 describe('RoomFormat', () => {
@@ -15,22 +13,13 @@ describe('RoomFormat', () => {
     expect(compact(undefined)).toBe('Unavailable');
     expect(compact(e('light.demo_a', 'on'))).toBe('On');
     expect(compact(e('light.demo_a', 'off'))).toBe('Off');
-    expect(compact(e('binary_sensor.contact_demo_a', 'on'))).toBe('Open');
-    expect(compact(e('binary_sensor.contact_demo_a', 'off'))).toBe('Closed');
+    // The name of a sensor decides nothing: a door sensor reads as any other until its tile is given words.
+    expect(compact(e('binary_sensor.contact_demo_a', 'on'))).toBe('Active');
     expect(compact(e('binary_sensor.demo_motion', 'on'))).toBe('Active');
     expect(compact(e('binary_sensor.demo_motion', 'off'))).toBe('Clear');
     expect(compact(e('cover.demo_vent', 'unavailable'))).toBe('Unavailable');
     expect(compact(e('select.demo_mode', 'not_home'))).toBe('Not Home');
     expect(titleCase('heat_cool')).toBe('Heat Cool');
-  });
-  it('words contacts, and leaves Open and Closed off a contact tile', () => {
-    expect(contact(e('binary_sensor.demo_a', 'open'))).toBe('Open');
-    expect(contact(e('binary_sensor.demo_a', 'off'))).toBe('Closed');
-    expect(contactTileSubtitle(e('binary_sensor.demo_a', 'on'))).toBe('');
-    expect(contactTileSubtitle(e('binary_sensor.demo_a', 'off'))).toBe('');
-    expect(contactTileSubtitle(e('binary_sensor.demo_a', 'unavailable'))).toBe('Unavailable');
-    expect(contactTileSubtitle(e('binary_sensor.demo_a', 'unknown'))).toBe('Unknown');
-    expect(contactTileSubtitle(undefined)).toBe('Unavailable');
   });
   it('knows an active state', () => {
     expect(isActive(e('light.demo_a', 'on'))).toBe(true);
@@ -47,45 +36,21 @@ describe('RoomFormat', () => {
     expect(cardState([], e('light.demo_a', 'on'))).toBe('On');
     expect(cardState([], undefined)).toBe('Unavailable');
   });
-  it('words a vent with its position while it is open', () => {
-  });
 });
 
 describe('lights overview', () => {
-  const lights = (...ids: string[]): Group => ({ items: ids.map(id => item(id)) });
+  const lights = (...ids: string[]): Group => ({ items: ids });
   it('says "On" for one light, "N On" for several, else the group light or "Off"', () => {
     const read = reader(e('light.demo_a', 'on'), e('light.demo_b', 'on'), e('light.demo_c', 'off'));
-    expect(cardSubtitle('lights', lights('light.demo_a'), read)).toBe('On');
-    expect(cardSubtitle('lights', lights('light.demo_a', 'light.demo_b', 'light.demo_c'), read)).toBe('2 On');
-    expect(cardSubtitle('lights', lights('light.demo_c'), read)).toBe('Off');
-    expect(cardSubtitle('lights', { entityId: 'light.demo_group', items: [item('light.demo_c')] }, reader(e('light.demo_c', 'off'), e('light.demo_group', 'off')))).toBe('Off');
-    expect(cardSubtitle('lights', { entityId: 'light.demo_group', items: [item('light.demo_c')] }, reader(e('light.demo_c', 'off')))).toBe('Off');
+    expect(lightSubtitle(lights('light.demo_a'), read)).toBe('On');
+    expect(lightSubtitle(lights('light.demo_a', 'light.demo_b', 'light.demo_c'), read)).toBe('2 On');
+    expect(lightSubtitle(lights('light.demo_c'), read)).toBe('Off');
+    expect(lightSubtitle({ entityId: 'light.demo_group', items: ['light.demo_c'] }, reader(e('light.demo_c', 'off'), e('light.demo_group', 'off')))).toBe('Off');
+    expect(lightSubtitle({ entityId: 'light.demo_group', items: ['light.demo_c'] }, reader(e('light.demo_c', 'off')))).toBe('Off');
   });
   it('is active while its group light is on or any of its lights is', () => {
-    expect(overviewActive('lights', { entityId: 'light.demo_group', items: [item('light.demo_c')] }, reader(e('light.demo_group', 'on'), e('light.demo_c', 'off')))).toBe(true);
-    expect(overviewActive('lights', lights('light.demo_c'), reader(e('light.demo_c', 'off')))).toBe(false);
-    expect(overviewActive('lights', lights('light.demo_a'), reader(e('light.demo_a', 'on')))).toBe(true);
-  });
-});
-
-describe('contact overviews', () => {
-  it('summarises doors and windows the way the app does', () => {
-    const one: Group = { items: [item('binary_sensor.demo_d', 'Front Door', 1, 'door')] };
-    expect(contactSummary(one, reader(e('binary_sensor.demo_d', 'on')))).toBe('Door Open');
-    expect(contactSummary(one, reader(e('binary_sensor.demo_d', 'off')))).toBe('Door Closed');
-    const doors: Group = { items: [item('binary_sensor.demo_d1', 'A', 1, 'door'), item('binary_sensor.demo_d2', 'B', 1, 'door'), item('binary_sensor.demo_d3', 'C', 1, 'door')] };
-    expect(contactSummary(doors, reader(e('binary_sensor.demo_d1', 'off'), e('binary_sensor.demo_d2', 'off'), e('binary_sensor.demo_d3', 'off')))).toBe('All Doors Closed');
-    expect(contactSummary(doors, reader(e('binary_sensor.demo_d1', 'on'), e('binary_sensor.demo_d2', 'off'), e('binary_sensor.demo_d3', 'off')))).toBe('1 Door Open');
-    expect(contactSummary(doors, reader(e('binary_sensor.demo_d1', 'on'), e('binary_sensor.demo_d2', 'on'), e('binary_sensor.demo_d3', 'on')))).toBe('All Doors Open');
-    const mixed: Group = { items: [item('binary_sensor.demo_w', 'Study', 2, 'window'), item('binary_sensor.demo_d', 'Hall', 1, 'door')] };
-    expect(contactSummary(mixed, reader(e('binary_sensor.demo_w', 'on'), e('binary_sensor.demo_d', 'on')))).toBe('1 Window Open, Door Open');
-    expect(contactSummary(mixed, reader(e('binary_sensor.demo_w', 'off'), e('binary_sensor.demo_d', 'off')))).toBe('All Closed');
-    // A kind that is not authored comes from the title and the entity id.
-    expect(contactSummary({ items: [item('binary_sensor.demo_window_a', 'Study')] }, reader(e('binary_sensor.demo_window_a', 'on')))).toBe('Window Open');
-  });
-  it('says which of the three contact chip states the house is in', () => {
-    expect(contactChipState(false, true)).toBe('idle');
-    expect(contactChipState(true, true)).toBe('open-away');
-    expect(contactChipState(true, false)).toBe('open-home');
+    expect(lightsActive({ entityId: 'light.demo_group', items: ['light.demo_c'] }, reader(e('light.demo_group', 'on'), e('light.demo_c', 'off')))).toBe(true);
+    expect(lightsActive(lights('light.demo_c'), reader(e('light.demo_c', 'off')))).toBe(false);
+    expect(lightsActive(lights('light.demo_a'), reader(e('light.demo_a', 'on')))).toBe(true);
   });
 });

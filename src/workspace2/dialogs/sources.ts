@@ -27,13 +27,13 @@ export function modelName(model: string): string {
 
 const literal = (value: unknown): string | undefined => value && typeof value === 'object' && (value as { type?: string }).type === 'literal' ? String((value as { value: Json }).value) : undefined;
 
-/** What a source is called in the list: the entity it reads, or its model, with what sets it apart. */
+/** What a source is called in the list: the entity it reads, its own title, or its model, with what sets it apart. */
 export function sourceName(source: Source, entityNames?: ReadonlyMap<string, string>): string {
   if (source.kind === 'ha-entity') {
     const entityId = literal(source.entityId);
     return (entityId && entityNames?.get(entityId)) || entityId || 'Entity';
   }
-  if (source.model === 'humidifier@1' && source.inputs.title.trim()) return source.inputs.title;
+  if ((source.model === 'humidifier@1' || source.model === 'pipeline@1') && source.inputs.title.trim()) return source.inputs.title;
   const model = modelName(source.model);
   const inputs = (source as { inputs?: Record<string, unknown> }).inputs;
   const detail = typeof inputs?.projection === 'string' ? inputs.projection.replace(/-/g, ' ') : undefined;

@@ -45,9 +45,6 @@ describe('the home-status projection says what the app says (items 1, 2 and 7)',
     const states = [...story.house.states!.values()].map(state => state.entityId === 'light.demo_fid_office_group' ? { ...state, state: 'on' } : state);
     expect(fields('fid-st-office', houseFrom({ states }))).toMatchObject({ isActive: true, state: 'active', stateText: 'On' });
   });
-  it('words contacts as sentences, and names their family and chip state', () => {
-    expect(fields('fid-st-contact')).toMatchObject({ stateText: 'Window Open', family: 'contact', state: 'open-home', isActive: true });
-  });
   it('says a range as its helper holds it, in no colour family', () => {
     expect(fields('fid-st-range')).toMatchObject({ stateText: '70.0°F - 73.0°F', family: 'neutral', isActive: false });
     expect(fields('fid-st-missing')).toMatchObject({ stateText: 'Unavailable', phase: 'unavailable' });
@@ -71,9 +68,8 @@ describe('the overview tile is lit by its family (item 1)', () => {
     for (const id of ['fid-sheet-office', 'fid-sheet-hall']) expect(tileOf(container, id).className).not.toContain('sh-lit');
     expect(['fid-sheet-living', 'fid-sheet-bed', 'fid-sheet-kitchen', 'fid-sheet-office', 'fid-sheet-hall'].map(id => line(container, id))).toEqual(['1 On', '2 On', 'On', 'Off', 'Unavailable']);
   });
-  it('fills contacts with their family, and leaves a range dark', () => {
+  it('leaves a range dark', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-overview' });
-    expect(tileOf(container, 'fid-ov-contact').style.getPropertyValue('--fill')).toBe('#3B523E');
     expect(tileOf(container, 'fid-ov-range').className).not.toContain('sh-lit');
     expect(line(container, 'fid-ov-range')).toBe('70.0°F - 73.0°F');
     expect(line(container, 'fid-ov-missing')).toBe('Unavailable');
@@ -100,39 +96,37 @@ describe('the overview tile is lit by its family (item 1)', () => {
     expect(line(container, 'fid-ov-sensor-gone')).toBe('Unavailable');
     expect(tileOf(container, 'fid-ov-sensor').className).not.toContain('sh-lit');
   });
-  it('hides the line of a contact overview that asks to, and keeps the other', () => {
-    const { container } = mount({ kind: 'page', id: 'page-fid-overview' });
-    expect(line(container, 'fid-ov-contact')).toBeUndefined();
-    expect(line(container, 'fid-ov-contact-shown')).toBe('Window Open');
-  });
   it('does not light a room that is unavailable, even with an authored fill', () => {
     const states = [...story.house.states!.values()].map(state => state.entityId === 'light.demo_fid_living_a' ? { ...state, state: 'unavailable' } : state);
     const { container } = mount({ kind: 'page', id: 'page-fid-lights' }, { house: houseFrom({ states }) });
     expect(line(container, 'fid-lights-living')).toBe('Unavailable');
     expect(tileOf(container, 'fid-lights-living').className).not.toContain('sh-lit');
   });
-  it('says how many contact sensors have no reading without drawing it, and changes no passive or action semantics', () => {
-    const missing = houseFrom({ states: [...story.house.states!.values()].filter(state => state.entityId !== 'binary_sensor.demo_fid_contact_door') });
-    const spoken = (container: HTMLElement) => frame(container, 'fid-ov-contact-shown').querySelector('[data-testid="overview-missing-spoken"]')?.textContent;
+  it('says how many lights have no reading without drawing it, and changes no passive or action semantics', () => {
+    const spoken = (container: HTMLElement) => frame(container, 'fid-ov-partial').querySelector('[data-testid="overview-missing-spoken"]')?.textContent;
     const document = structuredClone(story.document);
-    const node = nodes([...document.pages, ...document.modals]).find(node => node.id === 'fid-ov-contact-shown');
-    if (node?.type !== 'room-overview-tile') throw new Error('Expected the contact overview tile');
-    delete node.action;
+    const node = nodes([...document.pages, ...document.modals]).find(node => node.id === 'fid-ov-partial');
+    if (node?.type !== 'room-overview-tile') throw new Error('Expected the lights overview tile');
+    const action = nodes(document.pages).find(node => node.id === 'fid-ov-range');
+    if (action?.type !== 'room-overview-tile') throw new Error('Expected the range tile');
     node.props.words = { unavailable: 'Offline' };
-    const passive = mount({ kind: 'page', id: 'page-fid-overview' }, { document, house: missing });
-    expect(line(passive.container, 'fid-ov-contact-shown')).toBe('Window Open');
+    const passive = mount({ kind: 'page', id: 'page-fid-overview' }, { document });
+    expect(line(passive.container, 'fid-ov-partial')).toBe('1 On');
     expect(spoken(passive.container)).toBe(', 1 Offline');
-    expect(tileOf(passive.container, 'fid-ov-contact-shown').tagName).toBe('DIV');
+    expect(tileOf(passive.container, 'fid-ov-partial').tagName).toBe('DIV');
     cleanup();
     const onSurfaceChange = vi.fn();
-    const actionable = mount({ kind: 'page', id: 'page-fid-overview' }, { house: missing, onSurfaceChange });
-    expect(spoken(actionable.container)).toBe(', 1 sensor unavailable');
-    const button = tileOf(actionable.container, 'fid-ov-contact-shown');
+    delete node.props.words;
+    node.action = action.action;
+    const actionable = mount({ kind: 'page', id: 'page-fid-overview' }, { document, onSurfaceChange });
+    expect(spoken(actionable.container)).toBe(', 1 Unavailable');
+    const button = tileOf(actionable.container, 'fid-ov-partial');
     expect(button.tagName).toBe('BUTTON');
     fireEvent.click(button);
     expect(onSurfaceChange).toHaveBeenCalledWith({ kind: 'page', id: 'page-fid-room' });
     cleanup();
-    expect(spoken(mount({ kind: 'page', id: 'page-fid-overview' }).container)).toBeUndefined();
+    const answered = houseFrom({ states: [...story.house.states!.values()].map(state => state.entityId === 'light.demo_fid_hall' ? { ...state, state: 'off' } : state) });
+    expect(spoken(mount({ kind: 'page', id: 'page-fid-overview' }, { house: answered }).container)).toBeUndefined();
   });
 });
 
@@ -163,20 +157,21 @@ describe('the room card draws its state (item 6)', () => {
     expect(roomCardLine(card('vent'), vent('open'), [humidity, temp])).toBe('45% • 70°F');
     expect(roomCardLine(card('vent'), vent('open'), [undefined])).toBe('Unavailable');
   });
-  it('leaves Open and Closed off a contact card that asks for no state, but keeps Unavailable and a card that shows one', () => {
-    const sensor = (state: string): NativeState => ({ entityId: 'binary_sensor.contact_demo_c', state, name: 'c' });
-    expect(roomCardLine(card('contact', { showState: false }), sensor('on'), [])).toBe('');
-    expect(roomCardLine(card('contact', { showState: false }), sensor('unavailable'), [])).toBe('Unavailable');
-    expect(roomCardLine(card('contact', { showState: true }), sensor('on'), [])).toBe('Open');
-    expect(roomCardLine(card('contact', { showState: true }), sensor('off'), [])).toBe('Closed');
-    expect(roomCardLine(card('contact', { showState: false, action: { type: 'push' } }), sensor('on'), [])).toBe('');
+  it('draws no line for an authored blank one, says the state\'s word to assistive technology, and keeps a word that is not blank', () => {
+    const { container } = mount({ kind: 'page', id: 'page-fid-room' });
+    const spoken = (id: string) => frame(container, id).querySelector('[data-testid="state-spoken"]')?.textContent;
+    expect(line(container, 'fid-quiet-on')).toBeUndefined();
+    expect(spoken('fid-quiet-on')).toBe(', Open');
+    expect(tileOf(container, 'fid-quiet-on').style.getPropertyValue('--fill')).toBe('rgb(59 82 62)');
+    expect(line(container, 'fid-quiet-off')).toBeUndefined();
+    expect(spoken('fid-quiet-off')).toBe(', Closed');
+    expect(line(container, 'fid-quiet-gone')).toBe('Unavailable');
+    expect(spoken('fid-quiet-gone')).toBeUndefined();
   });
   it('draws them on the room page', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-room' });
     expect(line(container, 'fid-vent-open')).toBe('Open');
     expect(line(container, 'fid-vent-closed')).toBe('Closed');
-    expect(line(container, 'fid-contact-plain')).toBeUndefined();
-    expect(line(container, 'fid-contact-state')).toBe('Open');
     expect(line(container, 'fid-source-line')).toBe('Open');
     expect(tileOf(container, 'fid-vent-open').style.getPropertyValue('--fill')).toBe('#3B58B8');
     expect(tileOf(container, 'fid-vent-closed').className).not.toContain('sh-lit');

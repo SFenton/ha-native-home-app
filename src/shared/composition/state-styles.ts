@@ -345,17 +345,18 @@ export function indicatorOptions(rule: { class: StateClass; action?: unknown }):
 
 /** The first rule that names `state`, else the fallback: the same order the app resolves in, with the unknown rule below. */
 export function ruleFor(style: Pick<StateStyleDefinition, 'rules' | 'fallback'>, state: string): StateRule | StateFallback {
-  if (state === 'unavailable' || state === 'unknown') return unknownRuleFor(style);
+  if (state === 'unavailable' || state === 'unknown') return unknownRuleFor(style, state);
   return style.rules.find(rule => rule.states.includes(state)) ?? style.fallback;
 }
 
 /**
- * The rule an unavailable or unknown entity takes. The app's `StateStyle` resolves them to the first rule of the unknown class, and a
- * map with none gets one made for it: no icon of its own (the node's icon is drawn), the words "Unavailable", unlit, and an untappable
- * copy of the map's first action, so an unavailable entity never reads as resting or offers a tap. The authored fallback is not used.
+ * The rule an unavailable or unknown entity takes. The app's `StateStyle` resolves them to the rule of the unknown class that names the
+ * state (each may have its own words), else to the first of that class. A map with none gets one made for it: no icon of its own (the
+ * node's icon is drawn), the state's own name as the words, unlit, and an untappable copy of the map's first action, so an unavailable entity never reads as resting or offers a tap. The authored fallback is not used.
  */
-export function unknownRuleFor(style: Pick<StateStyleDefinition, 'rules' | 'fallback'>): StateRule {
-  const authored = style.rules.find(rule => rule.class === 'unknown');
+export function unknownRuleFor(style: Pick<StateStyleDefinition, 'rules' | 'fallback'>, state: 'unavailable' | 'unknown' = 'unavailable'): StateRule {
+  const unknown = style.rules.filter(rule => rule.class === 'unknown');
+  const authored = unknown.find(rule => rule.states.includes(state)) ?? unknown[0];
   if (authored) return authored;
   const first = style.rules.find(rule => rule.action)?.action;
   return {

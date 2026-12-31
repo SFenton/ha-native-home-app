@@ -50,7 +50,7 @@ const exprText = (operand: J): J[] => [text('t', { type: 'expr', value: operand 
 const appState = (topic: string): J => ({ id: `app-${topic}`, kind: 'model', model: 'app-state@1', inputs: { topic } });
 const homeStatus: J = {
   id: 'lights', kind: 'model', model: 'home-status@1',
-  inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')], awayEntityIds: [] },
+  inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
   labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' },
 };
 const sources: J[] = [

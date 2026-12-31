@@ -21,7 +21,7 @@ const issues = (document: J) => {
 };
 const homeStatus = (inputs: J): J => ({
   id: 'reading', kind: 'model', model: 'home-status@1',
-  inputs: { projection: 'entity', format: 'room', entityIds: [{ type: 'literal', value: 'sensor.demo_level' }], awayEntityIds: [], ...inputs },
+  inputs: { projection: 'entity', format: 'room', entityIds: [{ type: 'literal', value: 'sensor.demo_level' }], ...inputs },
   labels: { idle: 'Idle', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' },
 });
 const withSource = (source: J) => {
@@ -39,14 +39,29 @@ describe('removed device-specific kinds are refused', () => {
     const { document, at } = withSource(homeStatus({ secondaryEntityId: { type: 'literal', value: 'sensor.demo_second' } }));
     expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/inputs/secondaryEntityId` });
   });
-  it.each(['aqiSourceId', 'colorSourceId'])('the %s of a room chip', key => {
+  it('the contacts projection and what only it read', () => {
+    const contacts = withSource(homeStatus({ projection: 'contacts' }));
+    expect(issues(contacts.document)).toContainEqual({ code: 'unknown_variant', pointer: `${contacts.at}/inputs/projection` });
+    for (const [key, value] of Object.entries({ awayEntityIds: [], alarmEntityId: { type: 'literal', value: 'alarm_control_panel.demo' }, members: [] })) {
+      const { document, at } = withSource(homeStatus({ [key]: value }));
+      expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/inputs/${key}` });
+    }
+  });
+  it.each(['room-card', 'room-chip'])('the contact kind and the house posture of a %s', type => {
     const document = corpus('family-room-chip');
-    const chip = document.pages[0].components[0].children[1];
-    const source = document.dataSources[0].id;
-    chip.props.chipSources = { awaySourceIds: [], pluralContacts: false };
-    expect(issues(document)).toEqual([]);
-    chip.props.chipSources[key] = source;
-    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `/document/pages/0/components/0/children/1/props/chipSources/${key}` });
+    const node = document.pages[0].components[0].children[1], at = '/document/pages/0/components/0/children/1/props';
+    node.type = type;
+    node.props.chipSources = { awaySourceIds: [], pluralContacts: false };
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/chipSources` });
+    delete node.props.chipSources;
+    node.props.kind = 'contact';
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/kind` });
+  });
+  it('the contact line switch of an overview tile', () => {
+    const document = corpus('overview-tile-face');
+    const find = (value: any): J | undefined => value && typeof value === 'object' ? value.overviewFace ?? Object.values(value).map(find).find(Boolean) : undefined;
+    find(document.pages)!.hidesContactSubtitle = false;
+    expect(issues(document).some(issue => issue.code === 'unknown_field' && issue.pointer.endsWith('/overviewFace/hidesContactSubtitle'))).toBe(true);
   });
   it('the climate projection and its color', () => {
     const climate = withSource(homeStatus({ projection: 'climate' }));
@@ -100,13 +115,6 @@ describe('the security system kinds are refused', () => {
   it.each([['alarm-mode@1', {}], ['security-door@1', { kind: 'lock' }]])('the %s model', (model, extra) => {
     const { document, at } = withSource({ id: 'old', kind: 'model', model, inputs: { entityId: { type: 'literal', value: 'lock.demo_old' }, ...extra } });
     expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/model` });
-  });
-  it('the alarm entity of a home-status source and the alarm source of a room chip', () => {
-    const { document, at } = withSource(homeStatus({ alarmEntityId: { type: 'literal', value: 'sensor.demo_second' } }));
-    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/inputs/alarmEntityId` });
-    const chips = corpus('family-room-chip');
-    chips.pages[0].components[0].children[1].props.chipSources = { alarmSourceId: chips.dataSources[0].id, awaySourceIds: [], pluralContacts: false };
-    expect(issues(chips)).toContainEqual({ code: 'unknown_field', pointer: '/document/pages/0/components/0/children/1/props/chipSources/alarmSourceId' });
   });
   it('the alarm look of a navigation tile', () => {
     const document = corpus('fixture-home-domains');

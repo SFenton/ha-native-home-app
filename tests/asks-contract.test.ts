@@ -32,7 +32,7 @@ const text = (value: J): J => node('text', { props: { value, style: 'body', unav
 const rule = (cases: [J, J][], otherwise: J): J => ({ type: 'conditional', cases: cases.map(([when, then]) => ({ when, then })), otherwise });
 const sources: J[] = [
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
-  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')], awayEntityIds: [] },
+  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
     labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
 ];
 function compile(components: J[], tweak?: (document: J) => void) {

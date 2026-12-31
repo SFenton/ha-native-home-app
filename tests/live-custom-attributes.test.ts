@@ -147,7 +147,7 @@ describe('draft-scoped Home Assistant attribute reads', () => {
     const expanded = expandDocument(publishedDocument(document));
     const env = createEnvironment(expanded, houseFrom({ states: [projectNativeState(raw({ line: 'Global' }), new Set(['line']))] }));
     expect(env.read(sourceId, ['attributes', 'line'])).toEqual(value('Global'));
-    expect(env.read('demo-private-instance~demo-source', ['attributes', 'line'])).toEqual(unavailable);
+    expect(env.read('demo-private-instance~demo-source', ['attributes', 'line'])).toEqual(value('Private'));
     expect(JSON.stringify(document)).toBe(before);
     document.pages[2].components = [];
     expect(documentAttributeReads(document).get(entityId)).toBeUndefined();

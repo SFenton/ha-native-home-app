@@ -22,12 +22,7 @@ describe('Home domain production recipes', () => {
     expect(locations.filter(({ node }) => node.type === 'climate-control' && node.props.kind === 'options')).toHaveLength(2);
   });
 
-  it('rejects off-scope contact metadata and non-readable visibility sources', () => {
-    const { document } = compile();
-    const contact = document.dataSources.find(source => source.kind === 'model' && source.model === 'home-status@1' && source.inputs.members?.length);
-    if (contact?.kind !== 'model' || contact.model !== 'home-status@1') throw new Error('Missing contact recipe');
-    contact.inputs.members![0].entityId.value = 'binary_sensor.demo_not_a_member';
-    expect(() => compileCompositionDocument(document)).toThrow();
+  it('rejects non-readable visibility sources and a second entity on an item status', () => {
     const other = compile().document;
     const index = other.dataSources.findIndex(source => source.id === 'hc-guests-status');
     other.dataSources[index] = { id: 'hc-guests-status', kind: 'model', model: 'power-toggle@1',
