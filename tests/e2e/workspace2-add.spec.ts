@@ -487,15 +487,16 @@ test('under a coarse pointer the Not Saved tag, the Tabs heading and a target ch
   expect(remove!.height).toBeGreaterThanOrEqual(43.5);
 });
 
+// A page and a sheet may share a title too; the group heading ("Demo · Page", "Demo · Sheet") tells those apart.
 test('Move To… tells apart places that share a title by their page and containers', async ({ page }) => {
   await openWorkspace(page);
   const panel = await selectTile(page, 'Weather');
   if (isPhone(page)) await page.evaluate(() => window.dispatchEvent(new CustomEvent('w2:sheet-snap', { detail: 'full' })));
   await panel.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Move To…' }).click();
-  const rows = await page.locator('.w2-move .w2-link-row').evaluateAll(list => list.map(row => ({ title: row.querySelector('span')?.textContent ?? '', via: row.querySelector('.w2-page-via')?.textContent ?? '' })));
+  const rows = await page.locator('.w2-move .w2-link-row').evaluateAll(list => list.map(row => ({ title: row.querySelector('span')?.textContent ?? '', via: row.querySelector('.w2-page-via')?.textContent ?? '', group: row.closest('section')?.getAttribute('aria-label') ?? '' })));
   const titles = new Map<string, string[]>();
-  for (const row of rows) titles.set(row.title, [...(titles.get(row.title) ?? []), row.via]);
+  for (const row of rows) titles.set(row.title, [...(titles.get(row.title) ?? []), row.via && `${row.group}: ${row.via}`]);
   const shared = [...titles].filter(([, vias]) => vias.length > 1);
   expect(shared.length).toBeGreaterThan(0);
   for (const [title, vias] of shared) { expect(vias.every(Boolean), title).toBe(true); expect(new Set(vias).size, title).toBe(vias.length); }

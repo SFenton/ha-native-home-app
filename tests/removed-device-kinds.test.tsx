@@ -104,6 +104,33 @@ describe('removed device-specific kinds are refused', () => {
   });
 });
 
+describe('the security system kinds are refused', () => {
+  const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
+  const look = { icon: symbol('shield'), fill: { type: 'solid-rgb', red: 1, green: 2, blue: 3 }, text: 'Off' };
+  it.each(['alarm-panel', 'door-tile'])('the %s node', type => {
+    const document = corpus('fixture-home-domains');
+    document.pages[0].components = [{ id: 'old', title: 'Old', type, layout: { span: 1 }, props: { sourceId: 'x', states: [], fallback: look } }];
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: '/document/pages/0/components/0/type' });
+  });
+  it.each([['alarm-mode@1', {}], ['security-door@1', { kind: 'lock' }]])('the %s model', (model, extra) => {
+    const { document, at } = withSource({ id: 'old', kind: 'model', model, inputs: { entityId: { type: 'literal', value: 'lock.demo_old' }, ...extra } });
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/model` });
+  });
+  it('the alarm look of a navigation tile', () => {
+    const document = corpus('fixture-home-domains');
+    document.pages[0].components = [{ id: 'old', title: 'Old', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('shield'),
+      props: { family: 'neutral', selected: 'none', subtitle: { type: 'literal', value: '' }, alarm: { sourceId: 'x', states: [], fallback: look } },
+      action: { type: 'push', pageId: document.pages[1].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }];
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: '/document/pages/0/components/0/props/alarm' });
+  });
+  it('the built-in alarm style and the capabilities', () => {
+    const document = corpus('fixture-home-domains');
+    document.pages[0].components = [{ id: 'old', title: 'Old', type: 'state-tile', layout: { span: 1 }, icon: symbol('shield'), binding: { entityId: 'sensor.demo_old', builtIn: 'alarm' }, props: {} }];
+    expect(issues(document).map(issue => issue.pointer)).toContain('/document/pages/0/components/0/binding/builtIn');
+    for (const id of ['sh.alarm-mode@1', 'sh.alarm-panel@1', 'sh.security-door@1']) expect(supportedCompositionCapabilities).not.toContain(id);
+  });
+});
+
 describe('the room card of kind air', () => {
   afterEach(cleanup);
   const draw = (state: string) => {

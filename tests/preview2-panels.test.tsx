@@ -484,7 +484,7 @@ function humidifierHouse(values: Partial<{
   ] });
 }
 
-const mine = ['weather-panel', 'alarm-panel', 'door-tile', 'room-navigation-grid', 'room-device-control', 'bedroom-control', 'camera-video', 'camera-controls', 'camera-viewer',
+const mine = ['weather-panel', 'room-navigation-grid', 'room-device-control', 'bedroom-control', 'camera-video', 'camera-controls', 'camera-viewer',
   'row-collection', 'collection', 'form', 'recipe-part', 'pinned-actions', 'bootstrap-message'];
 
 /** The `type` literal of every member of `compositionNodeSchema`. */
@@ -509,14 +509,6 @@ describe('node types of the panels, rooms, cameras and records', () => {
     });
   }
 
-  it('draws the alarm panel in the state its source reports, with the four modes', () => {
-    const hit = firstOf('alarm-panel')!;
-    const { container } = mount(hit.document, hit.node);
-    const modes = container.querySelectorAll('.sh-alarm-mode');
-    expect(modes).toHaveLength(hit.node.type === 'alarm-panel' ? hit.node.props.modes.length : 0);
-    expect(container.querySelectorAll('.sh-alarm-mode[data-chosen]')).toHaveLength(1);
-    expect(container.querySelectorAll('.sh-alarm-mode[data-selected]')).toHaveLength(0);
-  });
   it.each([false, true])('draws a camera as a poster and never opens a stream (projected=%s)', (projected) => {
     const hit = nodeFor('camera-viewer')!;
     if (hit.node.type !== 'camera-viewer') throw Error('Expected camera viewer');

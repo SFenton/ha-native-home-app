@@ -31,23 +31,16 @@ import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
 import { Badge, isTrue, familyStyle, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
 
-/** The state ids an alarm tile reads as having no value yet or none at all (`EntityState.isUnavailable`). */
-const alarmGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
+/** The state ids a room card reads as having no value yet or none at all (`EntityState.isUnavailable`). */
+const isGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
 /**
  * `navigation-tile`: opens a page or sheet. With an action it draws the app's trailing chevron, centred (`UKGlassTileView`); no action is the skeleton.
- * With `props.alarm` it draws the alarm's own look, the Security System tile: the icon, colour and words of the alarm's state, the fallback for a state
- * the document does not list, and its loading or unavailable words (`UKServerUIPage` `.navigationTile`). A solid fill is the coloured face: white ink, filled glyph.
  */
 export function NavigationTileNode({ node }: { node: NodeOf<'navigation-tile'> }) {
-  const alarm = node.props.alarm;
   const subtitle = useOperand(node.props.subtitle, '', `${node.id}/subtitle`);
-  const own = rgb(useFill(node.props.presentation?.fill, 'fill', `${node.id}/fill`));
-  const alarmState = useSourceRead(alarm?.sourceId, ['state']);
-  const look = alarm ? alarm.states.find(item => alarmState.status === 'value' && item.state === alarmState.value)?.appearance ?? alarm.fallback : undefined;
-  const fill = look ? rgb(look.fill) : own;
-  const line = !alarm ? subtitle.text : alarmState.status === 'loading' ? alarm.loadingText : alarmState.status !== 'value' || alarmGone(alarmState.value) ? alarm.unavailableText : look!.text;
+  const fill = rgb(useFill(node.props.presentation?.fill, 'fill', `${node.id}/fill`));
   const badge = useBadge(node.badge, `${node.id}/badge`);
-  return <Face icon={look?.icon ?? node.icon} title={node.title} line={line} action={node.action} badge={badge}
+  return <Face icon={node.icon} title={node.title} line={subtitle.text} action={node.action} badge={badge}
     className={`${node.props.presentation?.layout === 'anchored-bottom' ? 'sh-anchored' : ''} ${fill ? 'sh-colored' : ''}`.trim()}
     style={{ ...familyStyle(node.props.family), ...(fill ? { '--fill': fill } : {}) } as CSSProperties} lit={Boolean(fill)}>
     {node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>}
@@ -400,7 +393,7 @@ export function RoomCardNode({ node }: { node: NodeOf<'room-card'> }) {
   const isOn = useSourceRead(power?.sourceId, ['isOn']);
   const phase = useSourceRead(power?.sourceId, ['phase']);
   const powerReady = phase.status === 'value' && phase.value === 'ready';
-  const unavailable = !look.entity || alarmGone(look.entity.state);
+  const unavailable = !look.entity || isGone(look.entity.state);
   const enabled = !unavailable && !node.props.disabledStates.includes(look.entity?.state ?? '');
   const frame = useRef<HTMLDivElement>(null);
   const width = useElementWidth(frame);

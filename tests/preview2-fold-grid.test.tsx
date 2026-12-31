@@ -115,20 +115,7 @@ describe('folded Duo, iPhone and iPad keep their layouts', () => {
   });
 });
 
-describe('S3: the alarm mode row and room-section grids follow the fold; the Rooms navigation grid does not', () => {
-  const securityPage: PreviewSurface = { kind: 'page', id: 'page-security-system' };
-  it('splits the four alarm modes 2 + 2 around the band in book, and keeps four flat', () => {
-    const flat = mount(base, duoFlat, securityPage, 812).container.querySelector<HTMLElement>('.sh-alarm-modes')!;
-    expect(flat.getAttribute('data-columns')).toBe('4');
-    expect(flat.hasAttribute('data-banded')).toBe(false);
-    cleanup();
-    const book = mount(base, duoBook, securityPage, 812).container.querySelector<HTMLElement>('.sh-alarm-modes')!;
-    expect(book.getAttribute('data-columns')).toBe('4');
-    expect(book.hasAttribute('data-banded')).toBe(true);
-    expect(book.querySelectorAll('.sh-alarm-mode')).toHaveLength(4);
-    expect(book.style.gridTemplateColumns.split(' ')).toHaveLength(5);
-  });
-
+describe('S3: room-section grids follow the fold; the Rooms navigation grid does not', () => {
   const withRoomSection = (arrangement: RoomSection['props']['arrangement'], count: number, leadJoinsAtRegularWidth = false) => {
     const document = structuredClone(base);
     const section = find(document.pages.find(page => page.id === 'page-home')!.components, 'room-section') as RoomSection;

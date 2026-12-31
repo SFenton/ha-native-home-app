@@ -6,8 +6,7 @@ import { emptyOverlay } from '../src/preview2/projections';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
 import { sheetAppearance } from '../src/preview2/sheet-appearance';
 import { settingsRowMinimum } from '../src/preview2/nodes/settings-minimum';
-import { convertDoorTile, type DoorTileNode } from '../src/shared/composition/door-to-state-tile';
-import { compositionChildren, compositionDocumentSchema, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
+import { compositionChildren, compositionDocumentSchema, type CompositionNode } from '../src/shared/composition/schema';
 
 afterEach(cleanup);
 
@@ -25,49 +24,6 @@ describe('the fidpanels story', () => {
   it('is a document the schema accepts, with synthetic ids only', () => {
     compositionDocumentSchema.parse(story.document);
     expect(JSON.stringify(story.document)).not.toMatch(/"(?:light|switch|sensor|climate|alarm_control_panel|weather)\.(?!demo_)/);
-  });
-});
-
-describe('item 5: the chosen alarm mode', () => {
-  it('marks the mode of a known state `data-chosen` and never `data-selected`, which is the Edit selection ring', () => {
-    const { container } = mount(modal('modal-fid-security'));
-    const chosen = container.querySelectorAll('.sh-alarm-mode[data-chosen]');
-    expect(chosen).toHaveLength(1);
-    expect(chosen[0].textContent).toBe('Home');
-    expect(container.querySelectorAll('.sh-alarm-mode[data-selected]')).toHaveLength(0);
-  });
-  it('leaves the selection ring to the selected node in Edit', () => {
-    const { container } = mount(modal('modal-fid-security'), { mode: 'edit', selection: 'node:fid-alarm' });
-    expect(container.querySelectorAll('[data-selected]')).toHaveLength(1);
-    expect(frame(container, 'fid-alarm').hasAttribute('data-selected')).toBe(true);
-    expect(container.querySelectorAll('.sh-alarm-mode[data-chosen]')).toHaveLength(1);
-  });
-});
-
-describe('item 9: a door tile lowers to a state tile', () => {
-  it('draws the lowered tile with the state style the conversion derives, one per door', () => {
-    const { container } = mount(modal('modal-fid-security'));
-    const front = frame(container, 'fid-door-front'), back = frame(container, 'fid-door-back');
-    expect(front.querySelector('.sh-state-tile')).not.toBeNull();
-    expect(front.textContent).toContain('Locked');
-    expect(back.textContent).toContain('Unlocked');
-    expect(back.querySelector('.sh-state-tile')!.className).toMatch(/sh-lit|sh-class-active|sh-fill-ink/);
-  });
-  it('uses the same conversion the Studio publishes with', () => {
-    const doors: CompositionNode[] = [];
-    const walk = (node: CompositionNode) => { if (node.type === 'door-tile') doors.push(node); compositionChildren(node).forEach(walk); };
-    story.document.modals.forEach(item => item.components.forEach(walk));
-    expect(doors).toHaveLength(2);
-    const result = convertDoorTile(doors[0] as DoorTileNode, story.document.dataSources, `${doors[0].id}.door`);
-    expect(result.node.type).toBe('state-tile');
-    expect(result.node.binding).toMatchObject({ entityId: 'lock.demo_front', styleId: 'fid-door-front.door', builtIn: 'lock' });
-  });
-  it('keeps the plain glass tile for a door with no source to lower from', () => {
-    const broken = structuredClone(story.document) as CompositionDocument;
-    broken.dataSources = broken.dataSources.filter(source => source.id !== 'fid-door-front-source');
-    const { container } = mount(modal('modal-fid-security'), { document: broken });
-    expect(frame(container, 'fid-door-front').querySelector('.sh-state-tile')).toBeNull();
-    expect(frame(container, 'fid-door-front').textContent).toContain('Front Door');
   });
 });
 
@@ -146,11 +102,11 @@ describe('item 11: the Studio’s Appearance setting', () => {
   });
   it('puts the scheme on the sheet the preview draws', () => {
     const sheet = (id: string, appearance?: 'light' | 'dark') => mount(modal(id), { appearance }).container.querySelector('.sh-sheet')!.getAttribute('data-appearance');
-    expect(sheet('modal-fid-security', 'light')).toBe('light');
+    expect(sheet('modal-fid-thermostat', 'light')).toBe('light');
     cleanup();
-    expect(sheet('modal-fid-security', 'dark')).toBe('dark');
+    expect(sheet('modal-fid-thermostat', 'dark')).toBe('dark');
     cleanup();
-    expect(sheet('modal-fid-security')).toBe('system');
+    expect(sheet('modal-fid-thermostat')).toBe('system');
     cleanup();
     expect(sheet('modal-fid-dark', 'light')).toBe('dark');
     cleanup();

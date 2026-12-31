@@ -295,6 +295,8 @@ const inkAppearance = object({
  * without opacity, or one for each appearance. Slots that exist without it keep taking `solid-rgb` and `solid-appearance` of `solid-rgb` only.
  */
 export const inkSchema = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance]);
+/** An ink, or one chosen by rule (`sh.ink-rules@1`): the first case that holds, else `otherwise`. A text, a shape, a symbol, and a stack's fill and border take it. */
+const ruledInk = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance, conditional(inkSchema)]);
 /** How a text is sized and set (`sh.text-style@1`): its weight, whether digits are monospaced, and a point size that scales with Dynamic Type. */
 const fontSchema = object({
   weight: z.enum(['ultra-light', 'thin', 'light', 'regular', 'medium', 'semibold', 'bold', 'heavy', 'black']).optional(),
@@ -310,53 +312,13 @@ const textNode = object({
     /** Weight, digits and scaled size over the style (`sh.text-style@1`). */
     font: fontSchema.optional(),
     /** The colour of the words (`sh.text-style@1`). Absent: the style's own ink. */
-    ink: inkSchema.optional(),
+    ink: ruledInk.optional(),
     /** The most lines, 0 for as many as it needs (`sh.text-style@1`). Absent: as many as it needs. */
     lines: integer(0, 12).optional(),
     align: z.enum(['start', 'center', 'end']).optional(),
     /** Wrap, cut with an ellipsis, or slide; `ticker-wrap` wraps when motion is reduced or at accessibility text sizes. */
     overflow: z.enum([...textOverflowModes, 'ticker-wrap']).optional(),
   }),
-});
-const alarmAppearance = object({ icon: symbol, fill: solidFill, text: title });
-const alarmState = z.enum(['disarmed', 'armed_home', 'armed_away', 'armed_night', 'armed_vacation',
-  'armed_custom_bypass', 'triggered', 'arming', 'pending', 'disarming']);
-const alarmPanel = object({
-  ...node, type: z.literal('alarm-panel'),
-  props: object({
-    sourceId: id,
-    modes: z.array(object({
-      state: z.enum(['disarmed', 'armed_home', 'armed_away', 'armed_night']),
-      label, hint: title, icon: symbol, fill: solidFill,
-    })).min(1).max(4),
-    states: z.array(object({ state: alarmState, appearance: alarmAppearance })).max(10),
-    fallback: alarmAppearance, subtitle: title, sincePrefix: text(80, true), separator: text(80, true),
-    loadingText: title, unavailableText: title, hiddenText: title, errorText: title, pendingText: title,
-    confirmation: object({ title, message: text(2000), confirmLabel: title, cancelLabel: z.literal('Cancel') }),
-    triggeredWash: solidFill,
-  }),
-});
-const doorTile = object({
-  ...node, type: z.literal('door-tile'),
-  props: object({
-    sourceId: id, kind: z.enum(['lock', 'garage']),
-    states: z.array(object({
-      state: z.enum(['locked', 'unlocked', 'locking', 'unlocking', 'open', 'jammed', 'closed', 'opening', 'closing']),
-      appearance: alarmAppearance, active: z.boolean(), error: z.boolean(),
-    })).max(9),
-    fallback: alarmAppearance, loadingText: title, unavailableText: title, hiddenText: title, errorText: title,
-    sendingOpenText: title, sendingCloseText: title, openLabel: label, closeLabel: label, reverseLabel: label,
-  }),
-  ...badgeField,
-});
-const alarmNavigation = object({
-  sourceId: id, projection: z.literal('alarm-navigation@1'),
-  states: z.array(object({
-    state: z.enum(['disarmed', 'armed_home', 'armed_away', 'armed_night', 'armed_vacation',
-      'armed_custom_bypass', 'triggered', 'arming', 'pending', 'disarming']),
-    appearance: alarmAppearance,
-  })).max(10),
-  fallback: alarmAppearance, loadingText: title, unavailableText: title, errorText: title, hiddenText: title,
 });
 const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).max(32) });
 /** A title that follows the viewer: the named resident reads `ownTitle`, everyone else `otherTitle`. A viewer who is not known reads the node's own title. */
@@ -393,7 +355,6 @@ const navigationTile = object({
   props: object({
     family: z.enum(['neutral', 'lights', 'groceries', 'chore-resident-1', 'chore-resident-2', 'chore-unassigned', 'chore-home']),
     selected: z.enum(['navigation-path', 'none']), titleProviderId: id.optional(), subtitle: textValue(2000, true),
-    alarm: alarmNavigation.optional(),
     roomVisibility: roomVisibility.optional(),
     presentation: object({
       layout: z.enum(['standard', 'anchored-bottom']), titleLines: integer(0, 2),
@@ -989,7 +950,7 @@ const lineSchema = object({ ink: inkSchema, width: z.number().min(0.5).max(4) })
  */
 const stackSurface = z.discriminatedUnion('type', [
   object({ type: z.literal('module'), density: z.enum(['thin', 'dense']) }),
-  object({ type: z.literal('fill'), fill: inkSchema, border: lineSchema.optional(), radius: surfaceRadius.optional() }),
+  object({ type: z.literal('fill'), fill: ruledInk, border: object({ ...lineSchema.shape, ink: ruledInk }).optional(), radius: surfaceRadius.optional() }),
 ]);
 /**
  * One group of a stack's children (`sh.stack@1`): the children it holds, by id, laid out along the stack's other axis. `grow` makes the group take the
@@ -1034,7 +995,7 @@ export type FontProps = z.infer<typeof fontSchema>;
 /** A plain shape: a capsule, a rectangle or a circle of one colour (`sh.stack@1`). It is decoration: assistive technologies skip it. */
 const shapeNode = object({
   ...node, type: z.literal('shape'),
-  props: object({ form: z.enum(['capsule', 'rect', 'circle']), width: z.number().min(1).max(1024), height: z.number().min(1).max(1024), fill: inkSchema }),
+  props: object({ form: z.enum(['capsule', 'rect', 'circle']), width: z.number().min(1).max(1024), height: z.number().min(1).max(1024), fill: ruledInk }),
 });
 /**
  * One symbol drawn on its own (`sh.symbol-part@1`): a symbol, or one chosen by a rule or an entity's text, with a size that scales with Dynamic Type, a
@@ -1045,7 +1006,9 @@ const symbolPart = object({
   props: object({
     name: symbolSlot,
     size: object({ points: z.number().min(8).max(160), relativeTo: z.enum(textSizeStyles).optional(), maxScale: z.number().min(1).max(4).optional() }),
-    rendering: z.enum(['multicolor', 'monochrome']), tint: inkSchema.optional(), trim: z.enum(['none', 'leading']).optional(),
+    rendering: z.enum(['multicolor', 'monochrome']), tint: ruledInk.optional(), trim: z.enum(['none', 'leading']).optional(),
+    /** A circle behind the symbol, centred on it and scaled with it (`sh.symbol-disc@1`). */
+    disc: object({ size: z.number().min(8).max(160), fill: ruledInk }).optional(),
     /** A number of degrees (clockwise) the symbol is turned by; anything else draws it upright. */
     rotate: operandSchema.optional(),
   }),
@@ -1225,7 +1188,7 @@ const dialNode = object({
     labels: object({ ink: inkSchema, items: z.array(object({ at: z.number().min(0).max(1), text: text(8), needsValue: z.boolean().optional() })).min(1).max(12) }).optional(),
     flag: object({ at: z.number().min(0).max(1), ink: inkSchema }).optional(),
     /** Text drawn in the middle, a line each, from the top: the same props as a `text`. */
-    center: z.array(textNode.shape.props.extend({ overflow: z.enum(textOverflowModes).optional() })).min(1).max(3).optional(),
+    center: z.array(textNode.shape.props.extend({ ink: inkSchema.optional(), overflow: z.enum(textOverflowModes).optional() })).min(1).max(3).optional(),
     /**
      * Where the block of lines in the middle stands (`sh.dial-text-place@1`): its centre is `share` of the dial's height down (absent: the ring's `centerY`), plus
      * `offset` points (absent: 0; plain points, not scaled with the text size). A dial that states neither draws as `sh.dial@1` does. At least one is stated.
@@ -1396,7 +1359,7 @@ export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' 
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
 export type CompositionNode = ComponentRefNode | VideoNode | z.infer<typeof settingsControl> | z.infer<typeof customLightControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof alarmPanel> | z.infer<typeof doorTile> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   binding?: z.infer<typeof navigationGridBinding>; props: z.infer<typeof gridProps>; children: CompositionNode[];
 } | {
@@ -1429,7 +1392,7 @@ export type CompositionNode = ComponentRefNode | VideoNode | z.infer<typeof sett
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   customLightControl, sprinklerControl, videoNode,
-  textNode, navigationTile, actionTile, stateTile, statusChip, roomOverviewTile, weatherPanel, alarmPanel, doorTile, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema, cameraTile, cameraVideo, cameraControls, cameraViewer,
+  textNode, navigationTile, actionTile, stateTile, statusChip, roomOverviewTile, weatherPanel, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema, cameraTile, cameraVideo, cameraControls, cameraViewer,
   object({ ...node, type: z.literal('tile-grid'), binding: navigationGridBinding.optional(), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
   pinnedActions.extend({ children: z.array(compositionNodeSchema).max(1).optional() }),
@@ -1631,10 +1594,6 @@ const source = z.discriminatedUnion('kind', [
     object({ id, kind: z.literal('model'), model: z.literal('profile-account@1') }),
     object({ id, kind: z.literal('model'), model: z.literal('camera-stream@1'), inputs: cameraInputs, labels: cameraLabels }),
     object({ id, kind: z.literal('model'), model: z.literal('power-toggle@1'), inputs: object({ entityId: value(160, false) }) }),
-    object({ id, kind: z.literal('model'), model: z.literal('alarm-mode@1'),
-      inputs: object({ entityId: object({ type: z.literal('literal'), value: text(160) }) }) }),
-    object({ id, kind: z.literal('model'), model: z.literal('security-door@1'),
-      inputs: object({ entityId: object({ type: z.literal('literal'), value: text(160) }), kind: z.enum(['lock', 'garage']) }) }),
     object({ id, kind: z.literal('model'), model: z.literal('sprinkler-state@1'),
       inputs: object({
         title, lowBatteryPercent: z.number().min(0).max(100),

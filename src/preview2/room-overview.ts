@@ -30,10 +30,9 @@ export function compact(entity: NativeState | undefined): string {
 }
 /** `RoomFormat.isOpen`. */
 export const isOpen = (entity: NativeState | undefined) => ['on', 'open'].includes(entity?.state ?? '');
-/** `RoomFormat.isActive`: alarm panels are active unless disarmed; others when on, open, playing, recording, home, heat or cool. */
+/** `RoomFormat.isActive`: active when on, open, playing, recording, home, heat or cool. */
 export function isActive(entity: NativeState | undefined): boolean {
   if (!entity) return false;
-  if (domainOf(entity) === 'alarm_control_panel') return entity.state !== 'disarmed';
   return ['on', 'open', 'playing', 'recording', 'home', 'heat', 'cool'].includes(entity.state);
 }
 /** `RoomFormat.withUnit`: the compact state plus its unit, "45%". */

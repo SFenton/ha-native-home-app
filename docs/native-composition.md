@@ -275,7 +275,7 @@ source and asset references use selectors. Components can move between pages,
 modals and grids; self/descendant parenting is rejected. Moving to a surface
 resets its span to the only supported value, 1.
 
-Text, tile-grid, navigation-tile, action-tile, alarm-panel and door-tile variants expose their supported
+Text, tile-grid, navigation-tile and action-tile variants expose their supported
 Properties, native spacing/dimension policies, actions, confirmations, bindings,
 symbol names and unavailable text. Sheets expose full height or canonical
 content fitting following the root/top page, local navigation and close policies.
@@ -818,36 +818,24 @@ bounded RGB channels and status copy are generated structured inspector fields,
 not expressions or raw-JSON-only controls. Source variants retain `kind: model`;
 the fixed `model` policy identifies the selected adapter.
 
-### Alarm panels and door controls
+### Security System (a template, not a node kind)
 
-`alarm-panel` adds `sh.alarm-panel@1` and binds `props.sourceId` to an
-`alarm-mode@1` source. The generated inspector exposes the ordered `modes`
-(state, label, hint, SF symbol, RGB fill), `states` and `fallback` appearances,
-subtitle, since prefix/separator, loading/unavailable/hidden/error/pending copy,
-triggered wash and confirmation copy. States/modes cannot repeat. Native policy
-maps the four supported modes to explicit services; it is not editable. Disarm
-always asks using a native alert, and Cancel always sends nothing.
+The library's **Security System** (Components, Ready-Made) places a card that shows
+an alarm panel's state over a row of four buttons. Drag it onto a page, a section
+or a modal, then choose the entity. `src/shared/composition/security-system-template.ts`
+is its data: a `componentLibrary` entry with one `entity` parameter, built from a
+`stack`, `symbol`, `text` and `tile-grid`. Neither the contract, the compiler nor
+the app knows what it controls.
 
-An alarm panel is a primitive: compose it in a normal page or standalone modal,
-or push its page from Quick Links into the current modal's local stack. The
-renderer does not select a whole feature controller by page ID.
+- **Buttons**: each is a `stack` with a tap. Add, copy, reorder or remove them in
+  the template like any node in a grid, or change one placed card alone.
+- **Actions**: each tap is a `call-service` with its own service, target, optimistic
+  state and `confirmation`. It runs only from a settled state, never the current one.
+- **Looks**: each `fill`, `border`, `ink` and `tint` is a rule over the state
+  (`sh.ink-rules@1`), so the button that matches the state lights up. The badge is a
+  symbol on a disc (`sh.symbol-disc@1`).
 
-`door-tile` binds `props.sourceId` and `props.kind` to a `security-door@1`
-source (`sh.security-door@1`). Inputs are a literal `entityId` and `kind: lock`
-(`lock.*`) or `kind: garage` (`cover.*`). The inspector exposes state copy,
-symbols, fills, active/error appearance, failure/sending copy and action labels.
-Both body and disc use the same canonical command. Locks use explicit lock/unlock;
-garages use the existing open/close/reverse controller and its feedback, lockout
-and timeout rules, not a generic cover Stop or power-toggle adapter.
-
-Immutable commands revalidate the target and live state at execution.
-Publication cannot remove or retarget a pending source or control; feedback
-timeout/live acknowledgement does not end the actual network lifetime.
-`src/shared/composition/security-example.ts` shows the synthetic local-push and
-standalone-sheet recipes. `tests/fixtures/security-nodes.json` is the same
-synthetic wire fixture used by native Core and hosted tests.
-
-These are atomic security controls, **not** a complete Security-page recipe.
+These are building blocks, **not** a complete page recipe.
 Camera, status rail, split sections and conditional guest-presence
 composition still require the owning camera/shell interfaces. No unsupported
 surface is replaced with a successful placeholder.
@@ -901,7 +889,7 @@ A tile applies a style by id:
 - **An unavailable or unknown entity** takes the style's first rule of the `unknown` class, whatever the authored `fallback` says.
   A style with none gets one made for it, as the app does: the node's own icon, the words "Unavailable", unlit, and an untappable
   copy of the style's first action. The preview (`ruleFor`, `unknownRuleFor`) draws the same.
-- **Built-in styles** (`garage-door`, `lock`, `blind`, `alarm`, `robot`, `detector`, `notice`, `switch`) are data in
+- **Built-in styles** (`garage-door`, `lock`, `blind`, `robot`, `detector`, `notice`, `switch`) are data in
   `state-styles.ts` and in `contract/corpus/state-styles/built-in.json`. The app decodes that file and tests it equal to its own
   `StateStyle.builtIn`; the Studio tests it equal to `builtInStyles`. Robot draws `house` while docked and `robotic.vacuum` in every other
   state, including unavailable, unknown and the fallback. Regenerate with `scripts/generate-state-style-corpus.ts`.
@@ -936,7 +924,7 @@ already moved the entity. The corpus generator is `scripts/generate-tile-body-co
 
 #### Fills and hidden words (`sh.state-style-fills@1`)
 
-A style may give each state its own solid fill and the words a redacted screen shows. This is what the retired `door-tile` set on every
+A style may give each state its own solid fill and the words a redacted screen shows. A fill is set state by
 state, so any `state-tile` can now be a door, a lock or anything else with authored colours. It is a **new** id beside `sh.state-style@1`
 (that id has shipped, so it cannot change meaning); it shipped with the app (native-ingest c1a42b32), so it is in `contract/corpus/capabilities.json`. A document needs it when any rule, the fallback, or `hiddenWords` uses what it adds; it still needs `sh.state-style@1`.
 
@@ -962,29 +950,6 @@ state, so any `state-tile` can now be a door, a lock or anything else with autho
   unknown rule's fill and icon, and its words are `hiddenWords` when the style has them, else the unknown rule's words.
 - The Studio's inspector edits both: a Fill row on each state of a saved style (the color field) and Hidden words on the style. The simulator
   draws the fill; it has no redacted mode, so hidden words are not drawn.
-
-**From a door tile.** `src/shared/composition/door-to-state-tile.ts` converts a `door-tile` to a `state-tile` (`convertDoorTile` for one,
-`convertDoorTiles` for a document). The style starts as a copy of the built-in `lock` or `garage-door`, so the actions, request timings and
-classes are the door's own, and the door's authored fields are written over it:
-
-| Door field | State style |
-| --- | --- |
-| `states[]` `appearance.text`, `appearance.icon`, `appearance.fill`, `active` | one rule per state: `text`, `icon`, `fill`, `active` |
-| `states[]` `error: true` | that rule's class is `error` |
-| a built-in state the door does not list | the door's `fallback` look, unlit |
-| `fallback.icon`, `fallback.fill` | the unknown rule (`unavailable`, `unknown`) and the fallback; `fallback.text` is the fallback's words |
-| `unavailableText` | the unknown rule's words |
-| `hiddenText` | `hiddenWords` |
-| `errorText` | `request.errorWords` |
-| `sendingOpenText`, `sendingCloseText` (garage) | `request.pendingWords` for `open_cover`, `close_cover` |
-| `openLabel`, `closeLabel`, `reverseLabel` | the action verbs; `reverseLabel` is the verb of `opening` and `closing` |
-| `loadingText` | `props.subtitle`: an `expr` that is the words while the `security-door@1` source's `phase` read equals `loading`, else no answer |
-
-Not mapped, and reported in `unmapped`: `sendingOpenText` and `sendingCloseText` on a lock (it never showed them); the stop command's words,
-which keep the built-in "Stopping..." (the door had no field); a state no built-in rule names (it becomes a rule with no action). The door's
-`security-door@1` source stays in `dataSources`, because the subtitle reads its `phase`. A subtitle that has an answer takes the place
-of the state's words, and a blank answer draws no line: the state's word is then only spoken. A subtitle with no answer leaves the words. Preview and the
-app do the same.
 
 **Authoring.** The 1.0 Styles section is gone with the 1.0 workspace, and the 2.0 editor for state styles has not landed. What
 exists now: the contract and the corpus above (a style library, per-state rules, per-tile overrides), validation, and the 2.0
@@ -1221,28 +1186,7 @@ the existing response/call limits, and never introduces a second allow-list.
 Service availability and a missing submit idempotency key remain authoring
 warnings.
 
-### Alarm navigation (`sh.alarm-mode@1`)
-
-Add a source (the target is literal-only and must be `alarm_control_panel.*`):
-
-```json
-{
-  "id": "panel-source",
-  "kind": "model",
-  "model": "alarm-mode@1",
-  "inputs": {
-    "entityId": { "type": "literal", "value": "alarm_control_panel.demo_panel" }
-  }
-}
-```
-
-An ordinary `navigation-tile` can add `props.alarm`. Its body `action` remains
-an ordinary push/present/select-tab/dismiss-then-push navigation action. It must
-use `family: neutral`, `selected: none`, and a literal empty `subtitle`, because
-the binding supplies the state line. This also requires the existing
-`sh.tile-presentation@1`. If `props.presentation` is included, its `fill` must be
-`{ "type": "standard" }`; the alarm appearance owns the fill, avoiding ignored
-competing RGB values. Layout, title lines and body hint remain editable there.
+### Symbols this device lacks
 
 Every wire symbol is `{ "type": "sf-symbol", "name", "rendering": "canonical", "unavailable": "fallback" }`. `unavailable` says
 what the app does when the device has no such symbol: it draws a fallback symbol (`questionmark.circle`) and never rejects the
@@ -1256,78 +1200,6 @@ The app's rejection classes, copied word for word from the native repo's `.agent
   - A launch fact (window geometry, the viewer, an open interaction) defers the candidate and retries.
 
 `unavailable` belongs to the device or runtime gap.
-
-Example `props.alarm`:
-
-```json
-{
-  "sourceId": "panel-source",
-  "projection": "alarm-navigation@1",
-  "states": [
-    {
-      "state": "disarmed",
-      "appearance": {
-        "icon": { "type": "sf-symbol", "name": "shield.slash", "rendering": "canonical", "unavailable": "fallback" },
-        "fill": { "type": "solid-rgb", "red": 67, "green": 160, "blue": 71 },
-        "text": "Disarmed"
-      }
-    },
-    {
-      "state": "armed_home",
-      "appearance": {
-        "icon": { "type": "sf-symbol", "name": "shield.lefthalf.filled", "rendering": "canonical", "unavailable": "fallback" },
-        "fill": { "type": "solid-rgb", "red": 30, "green": 136, "blue": 229 },
-        "text": "Armed Home"
-      }
-    }
-  ],
-  "fallback": {
-    "icon": { "type": "sf-symbol", "name": "shield", "rendering": "canonical", "unavailable": "fallback" },
-    "fill": { "type": "solid-rgb", "red": 84, "green": 110, "blue": 122 },
-    "text": "Security System"
-  },
-  "loadingText": "Loading",
-  "unavailableText": "Unavailable",
-  "errorText": "Didn't Respond",
-  "hiddenText": "Hidden"
-}
-```
-
-`states` accepts 0 through 10 unique entries from `disarmed`, `armed_home`,
-`armed_away`, `armed_night`, `armed_vacation`, `armed_custom_bypass`, `triggered`,
-`arming`, `pending`, `disarming`. Each appearance requires `icon`, `fill` and
-nonblank `text` (240 UTF-16 units maximum); RGB channels are integers 0 through
-255. Unmapped live states use `fallback`; missing/unknown/unavailable values
-use the authored unavailable copy. All four status strings are required,
-nonblank, and bounded to 240 UTF-16 units. Native preparation verifies every
-authored SF Symbol, including unreachable mappings.
-
-The canonical `AlarmModeActions(entityId:)` alone chooses Arm Home versus Disarm,
-its services, disc symbols, tracked feedback and mandatory Disarm confirmation.
-These safety semantics and existing provider confirmation copy cannot be
-overridden. The native adapter reserves an immutable provider spec before the
-question, revalidates it when answered, and pins it until the actual network
-task ends (not merely until an optimistic overlay clears). Cancel sends nothing.
-Live state changing Disarm to Arm Home invalidates the question explicitly.
-Publication cannot replace a source or remove/alter its alarm tile while its
-confirmation or call is pending. Rejected calls retain canonical failure
-feedback and the authored error state line; no optimistic alarm success is
-fabricated. The provider keeps Disarm ready during `arming`/`pending`; the disc
-also shows in-flight feedback for an outstanding network call.
-
-The body stays navigational and enabled even when the disc is unavailable or
-busy. Without a caller, or under the existing screenshot privacy context, no
-disc is drawn. Redaction uses the tile's ordinary `icon`, fallback fill and
-`hiddenText`, suppressing mode-specific symbols and failures. This adapts the
-production `UKQuickLinks` tile, not a feature/page/entity-name dispatcher, and
-keeps its canonical accessibility controls. The relevant existing native design
-authority is Apple HIG [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
-(separate targets, progress feedback) and [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
-(provider question, explicit confirmation and Cancel).
-
-Alarm source reads expose only `path: ["phase"]`, `as: "string"`: `loading`,
-`ready`, `inFlight`, or `unavailable`. They are not general service actions or
-power sources; binding a power tile/action to one rejects.
 
 ### Inventory summary (`sh.inventory-summary@1`)
 
@@ -1520,7 +1392,7 @@ receives state only: native service commands, presence, registration and Live
 Activities are disabled. The preview receipt identifies `live-read-only` and
 connection freshness. Successful command and transition comparisons still use
 fixture callers, not the live house. Model choices in the structured source
-inspector use their distinct `model` names, including `alarm-mode@1` and
+inspector use their distinct `model` names, such as
 `inventory-summary@1`.
 
 Use isolated temporary data through the tests:
@@ -1745,8 +1617,8 @@ order. Evaluation answers are hand-written in `scripts/neoperands-corpus.ts` fro
 | `minutes-seconds` | `4:30`, `75:00` | seconds rounded **up**, never below `0:00`; minutes are unbounded (`BedFormat.countdown`) |
 | `span` | `1 hour`, `3 days`, `3 weeks`, `2 months` | the size of the number, its sign ignored: under a day in hours, under 21 days in days, under 60 days in weeks, else months of 30 days; the amount is rounded (a tie away from zero), at least 1; plural unless 1 (`TodoItem.dueLabel`). A sign is a rule's business: "Due in {span}" and "{span} overdue" are two `format` strings under a `choose` |
 
-**Departures from the shipped alarm panel.** `short-date` draws the year when it is not the clock's year ("Oct 14, 2025"); the panel never does. The panel also hides a
-time more than 60 seconds in the future, which an author writes as `compare after` against the clock's `now`.
+**Dates.** `short-date` draws the year when it is not the clock's year ("Oct 14, 2025"). It does not hide a
+time in the future, which an author writes as `compare after` against the clock's `now`.
 
 **Data.** The Studio's live proxy carries `lastChanged` on a state (`NativeState.lastChanged`): Home Assistant's `last_changed` from the REST snapshot or `lc` from the entity
 stream, as `YYYY-MM-DDTHH:MM:SS.sssZ`. The demo house gives every entity `2026-11-15T21:30:00.000Z`. `last_updated` is deliberately not carried: it moves on every attribute change.
@@ -1770,7 +1642,7 @@ are optional: a document that uses neither needs nothing new.
   Mode and `dark` in Dark Mode. It is allowed wherever a slot takes an exact colour: a glyph and a fill slot (`status-chip`; the fill of a `room-overview-tile`,
   which takes no glyph; a `navigation-tile` presentation; a toggle row's `glyph`), a `room-card` state colour, every case and `otherwise` of a `conditional` of such a slot, the fallback of a
   `bound-color`, and a state style's `fill` (rule and fallback, which also need `sh.state-style-fills@1`). It is not allowed on a symbol, in a text value or where the
-  contract takes a bare `solid-rgb` object (the alarm, door and navigation item fills). **There is no named-family token**: the Studio stays the author of both colours, so
+  contract takes a bare `solid-rgb` object (the navigation item fills). **There is no named-family token**: the Studio stays the author of both colours, so
   the cleaning glyph is `{ light: 0x9C6DC3, dark: 0xC88CFA }` as values. The two colours may be equal. **Id: new, `sh.solid-appearance@1`**, declared by any document that
   holds a pair (the compiler finds it anywhere in the document, skipping what a `literal` holds). Widening a slot's variants changes the first issue of two existing refusals, which stay plain rejects re-pinned to the new issue: `bound-color-glyph-standard-fallback` (was `missing_required` at `.../glyph/fallback/blue`, now `unknown_variant` at `.../glyph/fallback/type`) and `state-style-fills-fill-standard` (was `missing_required` at `.../rules/1/fill/blue`, now `unknown_variant` at `.../rules/1/fill/type`). Native moves its decoder to the new issue when it takes this id.
 - **Preview.** A pair is drawn as `light-dark(rgb(...), rgb(...))`, which follows the `color-scheme` of the element it paints. The preview is dark, so it draws the
@@ -1889,9 +1761,12 @@ arc, repeat and backdrop parts are later lanes. A document that uses none of the
   up to `maxScale` times its size; `maxScale` needs `relativeTo`), `rendering` (`multicolor`, which draws the symbol's own colours, or `monochrome`, which takes a `tint` ink; a tint on a multicolor symbol is `invalid_combination`), `trim` (`leading`: the app measures the symbol's ink once for its name and
   size and removes the space at its leading edge, so it lines up with the text under it; `none` is the default) and `rotate` (an operand, a number of degrees clockwise; not a number is `binding_type`). `a11y` is required: `{ element: "hidden" }` or `{ element: "image", label }`.
   A symbol the device cannot draw uses the existing `unavailable` fallback and degrades that one node.
+  - **A disc (`sh.symbol-disc@1`).** `props.disc` is `{ size, fill }`: a circle of `size` points (8 to 160) behind the symbol, centred on it and scaled with it, filled with an ink or a rule.
+- **Colours that follow state (`sh.ink-rules@1`).** A text's `ink`, a shape's `fill`, a symbol's `tint` and `disc.fill`, and a stack's `surface.fill` and `surface.border.ink` take an ink or `{ type: "conditional", cases: [{ when, then }], otherwise }`
+  of inks, the first case that holds winning. It also declares `sh.rules@1`. A rule never gives another rule, and the lines between a stack's children keep one ink. Cases: `ink-rules-*`, written by `scripts/generate-ink-rules-corpus.ts`.
 - **`sh.choice-icons@1`: a symbol and a hint on a choice's option.** An option of a local-state `choice` field is `{ id, label, symbol?, hint? }`. On a `segmented-choice` control a segment draws its symbol, the label is what VoiceOver says and the hint is what it says after. A segment is all symbols or all words (`invalid_combination` at the option without one);
   the other control kinds refuse a field that has symbols or hints (`invalid_combination` at the control's `stateId`), and a segmented control still holds at most four options.
-- **Refusals** use the existing codes; each case in `contract/corpus` records its first issue by hand. The families are `text-style-`, `rgba-`, `stack-`, `shape-`, `symbol-part-` and `choice-icons-`, 188 publication cases and 17 stack evaluation cases, written by `scripts/wgstyle-corpus.ts`.
+- **Refusals** use the existing codes; each case in `contract/corpus` records its first issue by hand. The families are `text-style-`, `rgba-`, `stack-`, `shape-`, `symbol-part-` and `choice-icons-`, 187 publication cases and 17 stack evaluation cases, written by `scripts/wgstyle-corpus.ts`.
 - **Preview.** A styled text draws its weight, same-width digits, scaled size (its points times the simulated text size, capped), ink, line limit, alignment, an ellipsis, or a ticker (it stops under Reduce Motion). A stack is a flex row or column; groups are flex columns or rows; its measuring uses `layoutStack`
   with natural widths read from the drawn children and the simulator's large text for the accessibility size. The preview draws the nearest glyph of its own set for a symbol (multicolor in the action colour, monochrome in the ink) and does not trim; the app uses its own measured glyphs. A shape is a capsule, rectangle or circle.
 - **Editors.** Add offers **Stack**, **Symbol** and **Shape** (Layout and Content, no kit: each starts as the smallest useful part). A text's inspector gains Font, Color, Most lines, Alignment and When it does not fit; a stack's gains Direction, Spacing, Padding, Align across, Distribution, Surface, Lines between, the tap, Accessibility and
@@ -2087,7 +1962,7 @@ Four pending ids. Each is declared only by a document that uses it, so a documen
 | `sh.shell-profile@1` | an optional `profile { look?, badge? }` on the `shell-header` item | `look` is `photo` (the default: the person's picture over the initials), `initials` or `symbol` (`unknown_variant` at `/profile/look`); `badge` is a badge (below); an empty block still needs the id; absent, the app draws what it draws today, the initials disc (the preview too; only `look: symbol` draws the person symbol) |
 | `sh.avatar@1` | the `avatar` node, "Profile Icon" in the Studio | `props.person` is `{type: "viewer"}` or `{type: "person", entityId}` where the id is `person.*` (`invalid_value` at `/props/person/entityId`, `limit_exceeded` over 255 characters); `size` is `row` (36 pt) or `large` (84 pt); `look` is `photo` or `initials` (a node has no `symbol`: `unknown_variant`); `fill` is `standard` (the action blue, 0 0.40 0.80) or a `solid-rgb` that keeps white initials at 4.5 to 1 (`invalid_value` at `/props/fill`; a pair is `unknown_variant`); an optional navigation `action` makes it a button, which needs a non-blank `title` (`missing_required` at `/title`); `title` may be blank, which says there is none and hides the disc from VoiceOver |
 | `sh.badge-spoken@1` | an optional `spoken` operand on a value badge | the words VoiceOver says after the element's name; must be text (`binding_type` at `/badge/spoken`); `none` takes none (`unknown_field`); empty or unavailable says the drawn text |
-| `sh.badge-nodes@1` | a `badge` on `action-tile`, `door-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button` | the field's presence needs the id on the added kinds (even `none`); on a `button` only a badge that is not `none` does (the shipped `none` needs no id). A badge on a kind of this id, a Profile badge or a header button holds a text of at most four characters (counted as Unicode scalars, `[...text].length`; Swift `unicodeScalars.count`): a literal, or any literal a `choose` can give (`limit_exceeded` at `/badge/value`) |
+| `sh.badge-nodes@1` | a `badge` on `action-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button` | the field's presence needs the id on the added kinds (even `none`); on a `button` only a badge that is not `none` does (the shipped `none` needs no id). A badge on a kind of this id, a Profile badge or a header button holds a text of at most four characters (counted as Unicode scalars, `[...text].length`; Swift `unicodeScalars.count`): a literal, or any literal a `choose` can give (`limit_exceeded` at `/badge/value`) |
 
 **One look.** A red capsule (0xD93025; white bold text is 4.77 to 1) in the top trailing corner, drawn when its value is a number other than 0 or a text that is not empty; `none`, 0, empty and unavailable draw nothing, and while loading it keeps its last text. The
 Studio's Preview draws the capsule at the positions of the proposal (a tab, a tile and a chip: its shipped rules; a header button, the Profile disc and the Profile Icon: its centre on the 45 degree point of the circle, 18 pt tall, 24 by 18 for "9+") and never draws a photo: the

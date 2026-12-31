@@ -70,7 +70,7 @@ describe('Data', () => {
     const { unmount } = render(<Dialog dialog="data"/>);
     expect(screen.queryByRole('button', { name: 'Remove Unused' })).toBeNull();
     unmount();
-    render(<Dialog dialog="data" document={{ ...base, dataSources: [] }}/>);
+    render(<Dialog dialog="data" document={{ ...base, dataSources: [], pages: base.pages.map(page => ({ ...page, components: [] })), modals: [] }}/>);
     expect(screen.getByText('No entities in use yet.')).toBeTruthy();
   });
 

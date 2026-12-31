@@ -57,6 +57,16 @@ describe('expandRef', () => {
     expect(((out as J).props)).toBe((body as J).props);
   });
 
+  it('renames the children a stack lists in its groups and in what a collapse measures', () => {
+    const group = [{ children: ['copy'] }, { children: ['more'], grow: true }];
+    const row = node('row', 'stack', { props: { axis: 'horizontal', spacing: { type: 'token', name: 'm' }, groups: group,
+      collapse: { when: ['overflow'], fits: ['more'], groups: [{ children: ['copy', 'more'] }] } }, children: [text('copy'), text('more')] });
+    const out = expandRef(ref('here', 'row') as ComponentRefNode, entry('row', row) as ComponentEntry) as J;
+    expect(out.props.groups).toEqual([{ children: ['here~copy'] }, { children: ['here~more'], grow: true }]);
+    expect(out.props.collapse).toMatchObject({ fits: ['here~more'], groups: [{ children: ['here~copy', 'here~more'] }] });
+    expect(row.props.groups).toBe(group);
+  });
+
   it('returns the same object for the same body, reference and arguments', () => {
     const one = ref('a', 'guests') as ComponentRefNode;
     expect(expandRef(one, library)).toBe(expandRef({ ...one }, library));

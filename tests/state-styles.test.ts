@@ -21,7 +21,7 @@ describe('built-in styles as data', () => {
     expect(fixture).toEqual({ format: 1, styles: JSON.parse(JSON.stringify(builtInStyles)) });
   });
   it('lists the eight styles in the library order and validates each against the schema', () => {
-    expect(builtInStyles.map(style => style.id)).toEqual(['garage-door', 'lock', 'blind', 'alarm', 'robot', 'detector', 'notice', 'switch']);
+    expect(builtInStyles.map(style => style.id)).toEqual(['garage-door', 'lock', 'blind', 'robot', 'detector', 'notice', 'switch']);
     for (const style of builtInStyles) expect(stateStyleSchema.safeParse(style).success, style.id).toBe(true);
   });
   it('ends every style with a fallback that copies its unknown rule', () => {
@@ -38,7 +38,7 @@ describe('built-in styles as data', () => {
   });
   it('carries the three warning defaults', () => {
     const warning = (id: string, state: string) => ruleFor(builtInStyles.find(style => style.id === id)!, state).class;
-    expect([warning('alarm', 'pending'), warning('lock', 'open'), warning('robot', 'paused')]).toEqual(['warning', 'warning', 'warning']);
+    expect([warning('lock', 'open'), warning('robot', 'paused')]).toEqual(['warning', 'warning']);
   });
   it('compiles as a library with no rejection', () => {
     const value = document();
@@ -160,7 +160,7 @@ describe('the colour layer is cosmetic', () => {
 describe('the style library', () => {
   it('lists the built-ins read-only and counts the tiles a saved style is used by', () => {
     const entries = libraryEntries(document());
-    expect(entries.slice(0, 8).every(entry => entry.builtIn)).toBe(true);
+    expect(entries.slice(0, 7).every(entry => entry.builtIn)).toBe(true);
     expect(entries.at(-1)).toMatchObject({ builtIn: false, usedBy: 1 });
     expect(usedByText(1)).toBe('Used by 1 tile');
     expect(usedByText(3)).toBe('Used by 3 tiles');
@@ -178,7 +178,7 @@ describe('the style library', () => {
     expect(deleteStyle(value, 'tidy-vacuum').styles).toEqual([]);
   });
   it('duplicates a built-in into a saved style that remembers its base, then renames it', () => {
-    const { library, id } = duplicateStyle(undefined, builtInStyles[4]);
+    const { library, id } = duplicateStyle(undefined, builtInStyles.find(style => style.id === 'robot')!);
     expect(library.styles[0]).toMatchObject({ id, name: 'Robot copy', base: 'robot', domain: 'vacuum' });
     expect(renameStyle(library, id, 'Mine').styles[0].name).toBe('Mine');
     const again = duplicateStyle(library, library.styles[0]);

@@ -21,12 +21,11 @@ describe('RoomFormat', () => {
     expect(compact(e('select.demo_mode', 'not_home'))).toBe('Not Home');
     expect(titleCase('heat_cool')).toBe('Heat Cool');
   });
-  it('knows an active state, an alarm panel being active unless disarmed', () => {
+  it('knows an active state', () => {
     expect(isActive(e('light.demo_a', 'on'))).toBe(true);
     expect(isActive(e('climate.demo_a', 'heat'))).toBe(true);
     expect(isActive(e('light.demo_a', 'off'))).toBe(false);
-    expect(isActive(e('alarm_control_panel.demo_a', 'armed_away'))).toBe(true);
-    expect(isActive(e('alarm_control_panel.demo_a', 'disarmed'))).toBe(false);
+    expect(isActive(e('switch.demo_a', 'off'))).toBe(false);
     expect(isActive(undefined)).toBe(false);
   });
   it('adds a unit once, and takes a configured label before the compact state', () => {

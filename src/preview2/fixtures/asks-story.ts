@@ -20,7 +20,7 @@ export function asksStory(plain: boolean): { document: CompositionDocument; hous
   const components = [
     nav('fill-tile', 'Teal from the entity', {}, { layout: 'standard', titleLines: 1, fill }),
     nav('badge-tile', 'Three new', plain ? {} : { badge: { type: 'value', value: lit(3) } }),
-    { id: 'door-tile', title: 'Garage door', type: 'state-tile', layout: { span: 1 }, icon: icon('lock'), props: {}, binding: { entityId: 'lock.demo_garage', builtIn: 'lock' },
+    { id: 'garage-tile', title: 'Garage door', type: 'state-tile', layout: { span: 1 }, icon: icon('lock'), props: {}, binding: { entityId: 'lock.demo_garage', builtIn: 'lock' },
       ...(plain ? {} : { enabledWhen: { condition: { type: 'compare', op: 'above', left: read('temp', 'number'), right: lit(75) }, whenUnknown: 'disabled' } }) },
   ] as unknown as CompositionNode[];
   const dataSources = [...home.dataSources, { id: 'tint', kind: 'ha-entity', entityId: lit('sensor.demo_tint') }, { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_temp') }];

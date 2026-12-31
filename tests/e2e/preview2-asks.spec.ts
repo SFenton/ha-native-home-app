@@ -16,7 +16,7 @@ for (const [name, width, height] of viewports) {
       await expect(page.locator('[data-sel="node:fill-tile"]')).toBeVisible();
       const fill = await page.locator('button[data-sel="node:fill-tile"], [data-sel="node:fill-tile"] button').first().evaluate(element => (element as HTMLElement).style.getPropertyValue('--fill'));
       const badge = page.locator('[data-sel="node:badge-tile"] [data-testid="badge"]');
-      const door = page.locator('[data-sel="node:door-tile"] button, button[data-sel="node:door-tile"]').first();
+      const door = page.locator('[data-sel="node:garage-tile"] button, button[data-sel="node:garage-tile"]').first();
       if (phase === 'after') {
         expect(fill).toBe('rgb(0 110 99)');
         await expect(badge).toHaveText('3');

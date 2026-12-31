@@ -92,22 +92,6 @@ const brightness = (id: string, title: string, entityId: string, withAction: boo
   id, title, type: 'custom-light-control', layout: {},
   props: { sourceId: 'fid-custom-lights', kind: 'brightness', entityId, ...(withAction ? { action: { type: 'present', modalId: 'modal-demo', arguments: {}, ifPresented: 'reject' } } : {}) },
 });
-const alarmState = (state: string, icon: string, red: number, green: number, blue: number, text: string) =>
-  ({ state, appearance: { icon: symbol(icon), fill: { type: 'solid-rgb', red, green, blue }, text } });
-const securityTile = {
-  id: 'fid-quick-security', title: 'Security System', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('shield'),
-  props: {
-    family: 'neutral', selected: 'none', subtitle: literal(''), presentation: { layout: 'standard', titleLines: 1, fill: standard },
-    alarm: {
-      sourceId: 'fid-alarm', projection: 'alarm-navigation@1',
-      states: [alarmState('disarmed', 'shield.slash', 67, 160, 71, 'Disarmed'), alarmState('armed_home', 'house.fill', 30, 136, 229, 'Armed Home'),
-        alarmState('armed_away', 'shield.fill', 229, 57, 53, 'Armed Away'), alarmState('armed_night', 'moon.fill', 142, 36, 170, 'Armed Night')],
-      fallback: { icon: symbol('shield'), fill: { type: 'solid-rgb', red: 84, green: 110, blue: 122 }, text: 'Unknown' },
-      loadingText: 'Loading', unavailableText: 'Unavailable', errorText: 'Didn’t Respond', hiddenText: 'Hidden',
-    },
-  },
-  action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
-};
 const plainTile = {
   id: 'fid-quick-chores', title: 'Chores', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('checklist'),
   props: { family: 'neutral', selected: 'none', subtitle: literal('') }, action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
@@ -131,7 +115,6 @@ export const fidtilesStates: NativeState[] = [
   { entityId: 'sensor.demo_fid_temp_a', state: '70.24', name: 'Temp A', unit: '°F' }, { entityId: 'sensor.demo_fid_temp_gone', state: 'unavailable', name: 'Temp gone', unit: '°F' },
   { entityId: 'cover.demo_fid_vent_open', state: 'open', name: 'Vent open', currentPosition: 60 }, { entityId: 'cover.demo_fid_vent_closed', state: 'closed', name: 'Vent closed' },
   { entityId: 'binary_sensor.demo_fid_window', state: 'on', name: 'Window' }, { entityId: 'binary_sensor.demo_fid_window_off', state: 'off', name: 'Closed window' },
-  { entityId: 'alarm_control_panel.demo_fid', state: 'armed_away', name: 'Alarm' },
 ];
 
 /** The device-controls document with the story pages added, and the house they read. */
@@ -169,7 +152,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
       brightness('fid-cl-living', 'Living Room Lamp', 'light.demo_fid_dimmer', true), brightness('fid-cl-bed', 'Bedroom Reading Light', 'light.demo_fid_bed_a', true),
       brightness('fid-cl-off', 'Office Lamp', 'light.demo_fid_office', true), brightness('fid-cl-dead', 'Hall Sconce', 'light.demo_fid_dead', false),
     ], 'tile@1', 4)]),
-    basePage('page-fid-quick', 'Quick Links', [grid('fid-quick-grid', 'Quick Links', [securityTile, plainTile], 'tile@1', 2)]),
+    basePage('page-fid-quick', 'Quick Links', [grid('fid-quick-grid', 'Quick Links', [plainTile], 'tile@1', 2)]),
   ];
   document.pages = [...document.pages, ...pages] as CompositionDocument['pages'];
   // The Lights chip's sheet: the same grid in a sheet that follows the device's appearance (`presentation.appearance: system`).
@@ -209,7 +192,6 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
       sectionTitle: 'Fidelity', manualTitle: 'Manual', modeTitle: 'Mode', manualEntityId: 'input_boolean.demo_manual', modeEntityId: 'input_select.demo_mode', groupEntityId: 'light.demo_group',
       customMode: 'Custom', fallbackModes: ['Warm White', 'Custom'], palettes: [], resetKelvin: 2700, resetBrightness: 255, resetTransition: 1,
       lights: [['Living Room Lamp', 'light.demo_fid_dimmer'], ['Bedroom Reading Light', 'light.demo_fid_bed_a'], ['Office Lamp', 'light.demo_fid_office'], ['Hall Sconce', 'light.demo_fid_dead']].map(([title, entityId]) => ({ title, entityId })) } },
-    { id: 'fid-alarm', kind: 'model', model: 'alarm-mode@1', inputs: { entityId: literal('alarm_control_panel.demo_fid') } },
   ] as CompositionDocument['dataSources'];
   return { document, house: houseFrom({ states: [...deviceStates, ...fidtilesStates] }) };
 }
