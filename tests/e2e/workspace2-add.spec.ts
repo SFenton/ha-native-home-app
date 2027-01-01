@@ -176,23 +176,32 @@ test('a touch long press picks a tile up and moves it', async ({ page }) => {
   test.skip(!isPhone(page), 'The touch route is the phone');
   await openWorkspace(page);
   const before = await order(page);
-  const from = await centre(previewTile(page, 'Weather')), to = await centre(previewTile(page, 'Demo Guests 2'));
+  const from = await centre(previewTile(page, 'Weather'));
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   await touch('touchStart', from.x, from.y);
   // The hold is a timer in the page (TOUCH_DELAY); a fixed wait raced it on a slow runner, so wait for the pick-up itself.
   await expect(page.getByTestId('drag-announcement')).toContainText('Picked up Weather');
   // Picking the tile up can reflow the page (its slot closes), so aim at where Demo Guests 2 is once it has stopped moving, not where it was.
-  const target = await stable(previewTile(page, 'Demo Guests 2'));
-  // The lower, trailing corner of that tile: a drop there is after it whatever its size, so no font changes the answer.
-  const aim = { x: target.x + target.width * 0.85, y: target.y + target.height * 0.85 - 8 };
-  for (let step = 1; step <= 8; step += 1) await touch('touchMove', from.x + (aim.x - from.x) * step / 8, from.y + (aim.y + 8 - from.y) * step / 8);
+  const tile = previewTile(page, 'Demo Guests 2');
+  const picked = await stable(tile);
+  // Keep the target away from the phone's 56 px auto-scroll edge; this test drops in place, it does not test scrolling.
+  await tile.evaluate((element, box) => {
+    const scroller = element.closest<HTMLElement>('.sh-scroll')!;
+    const bottom = scroller.getBoundingClientRect().bottom;
+    scroller.scrollTop += Math.max(0, box.y + box.height / 2 - (bottom - 120));
+  }, picked);
+  const target = await stable(tile);
+  // The trailing half drops after it; the middle lets the cue settle without scrolling the canvas.
+  const aim = { x: target.x + target.width * 0.85, y: target.y + target.height * 0.5 };
+  for (let step = 1; step <= 8; step += 1) await touch('touchMove', from.x + (aim.x - from.x) * step / 8, from.y + (aim.y - from.y) * step / 8);
   await expect(page.getByTestId('drop-cue')).toBeVisible();
   // The cue follows the last move a frame later: drop only once it has stopped moving, so the drop lands where the finger is.
   let cue = '';
   await expect.poll(async () => { const was = cue; cue = JSON.stringify(await page.getByTestId('drop-cue').boundingBox()); return was === cue; }, { intervals: [150] }).toBe(true);
+  await expect(page.getByTestId('drop-container')).toContainText('Guests');
   await snap(page, 'phone-drag-in-progress');
-  await touch('touchEnd', to.x, to.y);
+  await touch('touchEnd', aim.x, aim.y);
   await expect.poll(() => order(page)).not.toEqual(before);
   expect((await order(page)).indexOf('Weather')).toBeGreaterThan((await order(page)).indexOf('Demo Guests 2'));
 });
@@ -441,7 +450,9 @@ test('a Toggle offers turn on and turn off, never When tapped, and the draft sta
   await stubHouse(page);
   await openWorkspace(page);
   if (isPhone(page)) await page.locator('.w2-bottom-add').click(); else await page.locator('.w2-add-slot').last().click();
-  await page.getByTestId('add-picker').getByRole('button', { name: 'Entities' }).click();
+  const picker = page.getByTestId('add-picker');
+  await picker.getByRole('listitem').filter({ hasText: /^Tile$/ }).click();
+  await picker.getByRole('listitem').filter({ hasText: 'Run On and Off Services' }).click();
   await page.getByRole('option', { name: /Lamp 0/ }).first().click();
   const panel = page.getByLabel('Properties');
   await expect(panel.getByRole('heading', { name: /Lamp 0/ })).toBeVisible();
@@ -552,14 +563,13 @@ test('Move To… groups the places by page, searches them and moves the tile', a
   await expect(page.locator('.w2-move')).toHaveCount(0);
 });
 
-test('the Add picker has Tiles and Entities on a wide window, and Tiles, Templates and Entities on a phone', async ({ page }) => {
+test('the Add picker has Tiles, Templates and Entities at every width', async ({ page }) => {
   await openWorkspace(page);
   if (isPhone(page)) await page.locator('.w2-bottom-add').click(); else await page.locator('.w2-add-slot').last().click();
   const picker = page.getByTestId('add-picker');
-  await expect(picker.getByRole('group', { name: 'Kind' }).getByRole('button')).toHaveText(isPhone(page) ? ['Tiles', 'Templates', 'Entities'] : ['Tiles', 'Entities']);
-  await expect(picker.getByRole('searchbox', { name: isPhone(page) ? 'Search tiles, templates and entities' : 'Search tiles and entities' })).toBeVisible();
-  if (isPhone(page)) {
-    await picker.getByRole('button', { name: 'Templates' }).click();
-    await expect(picker.getByTestId('saved-empty')).toHaveText('No templates yet. Choose Save as Template from a component’s More menu.');
-  }
+  await expect(picker.getByRole('group', { name: 'Kind' }).getByRole('button')).toHaveText(['Tiles', 'Templates', 'Entities']);
+  await expect(picker.getByRole('searchbox', { name: 'Search tiles, templates and entities' })).toBeVisible();
+  await picker.getByRole('button', { name: 'Templates' }).click();
+  await expect(picker.getByRole('list', { name: 'Ready-Made' }).getByRole('listitem')).toHaveCount(3);
+  await expect(picker.getByTestId('saved-empty')).toHaveText('No templates yet. Choose Save as Template from a component’s More menu.');
 });

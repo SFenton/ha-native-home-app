@@ -284,7 +284,7 @@ describe('importing house-config layout into the draft', () => {
     });
   });
 
-  it('overwrites stale canonical maker templates and styles for imported light sheets', () => {
+  it('keeps and reuses customized maker templates and installs incompatible styles beside them', () => {
     const authored = draft() as any;
     authored.stateStyles = {
       type: 'state-styles@1',
@@ -316,13 +316,13 @@ describe('importing house-config layout into the draft', () => {
     expect(() => compileCompositionDocument(authored)).not.toThrow();
     const result = importHouseLayout(authored, lightHouse());
     expect(() => compileCompositionDocument(result.document)).not.toThrow();
-    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power')?.name).toBe('Light Power');
-    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile')?.name).toBe('Light Tile');
-    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power-2')).toBeUndefined();
-    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile-2')).toBeUndefined();
+    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power')?.name).toBe('Maker Custom Light Style');
+    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile')?.name).toBe('Maker Custom Tile');
+    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power-2')?.name).toBe('Light Power');
+    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile-2')?.name).toBe('Light Tile');
     const sheet = result.document.modals.find(modal => modal.id === 'lights-den') as any;
     const refs = JSON.stringify(sheet);
-    expect(refs).toContain('"componentId":"tpl-light-tile"');
+    expect(refs).toContain('"componentId":"tpl-light-tile-2"');
   });
 
   it.each(['existing page', 'existing level', 'new room page', 'configured bed'])('keeps the light card unlinked when its sheet names a %s', kind => {

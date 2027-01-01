@@ -1,7 +1,8 @@
 import type { CompositionDocument, CompositionNode } from './schema';
 import { compositionSymbol } from './workspace';
-import { lightTemplateRef, type InstalledLightIds } from './light-templates';
+import { lightTile, powerTile, withTemplates, templateRef, type InstalledTemplate } from './templates';
 import type { FollowDisplay, FollowMode } from './continuous-follow';
+import { createCompositionDocument } from './workspace';
 
 type Member = { entityId: string; title: string; icon?: string };
 type Group = string | { entityId: string; title?: string; icon?: string };
@@ -10,7 +11,7 @@ export interface RoomLightsOptions {
   group?: Group;
   members: readonly Member[];
   labels?: { all?: string; members?: string };
-  ids?: InstalledLightIds;
+  installed?: ReadonlyMap<string, InstalledTemplate>;
   follow?: { mode: FollowMode; display: FollowDisplay };
 }
 
@@ -21,8 +22,15 @@ const section = (id: string, header: string, children: CompositionNode[]): Compo
 });
 
 /** Generic room-light sections: a full-width group, then an equal-height two-column member grid, or only the single member. */
-export function roomLightsSections({ idPrefix, group, members, labels, ids, follow }: RoomLightsOptions): CompositionNode[] {
-  const tiles = members.map((member, index) => lightTemplateRef(`${idPrefix}-member-${index + 1}`, member.title, member.entityId, { icon: member.icon, ids }));
+export function roomLightsSections({ idPrefix, group, members, labels, installed, follow }: RoomLightsOptions): CompositionNode[] {
+  const defaults = installed ?? withTemplates(createCompositionDocument('room-lights'), [lightTile, powerTile]).installed;
+  const ref = (id: string, title: string, entityId: string, icon: string, linked?: { mode: FollowMode; display: FollowDisplay; targets: string[] }) => {
+    const template = entityId.startsWith('light.') ? lightTile : powerTile;
+    const entry = defaults.get(template.id);
+    if (!entry) throw new Error(`The ${template.name} template has not been installed.`);
+    return templateRef(template, id, entry, { entityId, name: title, icon, follow: linked });
+  };
+  const tiles = members.map((member, index) => ref(`${idPrefix}-member-${index + 1}`, member.title, member.entityId, member.icon ?? 'lightbulb'));
   if (members.length === 1) return [section(`${idPrefix}-section`, '', tiles)];
   const grid: CompositionNode = {
     id: `${idPrefix}-grid`, title: labels?.members ?? 'Lights', type: 'tile-grid', layout: { span: 1 },
@@ -35,7 +43,7 @@ export function roomLightsSections({ idPrefix, group, members, labels, ids, foll
   const icon = (typeof group === 'string' ? undefined : group.icon) ?? 'lightbulb.2';
   const targets = members.flatMap((member, index) => member.entityId.startsWith('light.') ? [`${idPrefix}-member-${index + 1}`] : []);
   return [
-    section(`${idPrefix}-all-section`, '', [lightTemplateRef(`${idPrefix}-all`, title, entityId, { icon, ids, ...(entityId.startsWith('light.') && follow && targets.length ? { follow: { targets, ...follow } } : {}) })]),
+    section(`${idPrefix}-all-section`, '', [ref(`${idPrefix}-all`, title, entityId, icon, entityId.startsWith('light.') && follow && targets.length ? { targets, ...follow } : undefined)]),
     section(`${idPrefix}-section`, labels?.members ?? 'Lights', [grid]),
   ];
 }

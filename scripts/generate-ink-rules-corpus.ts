@@ -1,4 +1,5 @@
-import { securitySystemRef, securitySystemTemplate } from '../src/shared/composition/security-system-template';
+import { securitySystem, installTemplate, templateRef } from '../src/shared/composition/templates';
+import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { at, lit, node, writeFamily, type J } from './tilecontract-lib';
 
 /** Colors that follow a rule on a text, a shape, a symbol and a stack (`sh.ink-rules@1`), and the disc behind a symbol (`sh.symbol-disc@1`). */
@@ -23,7 +24,7 @@ const reject = (name: string, note: string, component: J, code: string, pointer:
 writeFamily('ink-rules', [
   { name: 'ink-rules-every-slot', note: 'A stack, its border, a symbol, its disc, a text and a shape each take their color from a rule.', components: [card()], needs, reject: false },
   { name: 'ink-rules-template-card', note: 'The Security System template the Library places: grouped, ruled parts inside a saved component, pointed at one entity.',
-    components: [securitySystemRef('demo-card', 'alarm_control_panel.demo_house')], needs, reject: false, tweak: (envelope: J) => { envelope.document.componentLibrary = [structuredClone(securitySystemTemplate)]; } },
+    components: [templateRef(securitySystem, 'demo-card', installTemplate(createCompositionDocument('security-corpus'), securitySystem).installed, { entityId: 'alarm_control_panel.demo_house' })], needs, reject: false, tweak: (envelope: J) => { envelope.document.componentLibrary = [structuredClone(securitySystem.entry)]; } },
   reject('missing-source', 'A color rule reads a source the document has.', card({ fill: missing }), 'invalid_reference', '/props/surface/fill/cases/0/when/sourceId'),
   reject('nested', 'A rule gives a color, never another rule.', card({ fill: ruled(ruled(blue, grey), grey) }), 'unknown_variant', '/props/surface/fill/cases/0/then/type'),
   reject('dividers', 'The line between children keeps one color.', { ...card(), props: { ...card().props, dividers: { ink: ruled(blue, grey), width: 1 } } }, 'unknown_variant', '/props/dividers/ink/type'),

@@ -1,20 +1,12 @@
-import type { Operand, Predicate } from './expression';
-import type { ComponentEntry, ComponentRefNode, CompositionNode, InkValue } from './schema';
+import type { Operand } from '../expression';
+import type { CompositionNode, InkValue } from '../schema';
+import { defineTemplate, SOURCE, literal, symbol, points, token, insets, rgb, rgba, pair, is } from './parts';
 
 /**
  * The Security System template: a card with the system's state over a row of buttons. It is data, not a node kind. Every part is an ordinary stack, grid,
  * symbol, shape or text, so an author adds, removes, recolors or rewires a button like any other; neither the contract nor the app knows what it controls.
  */
-const SOURCE = 'src-entity', EXAMPLE = 'alarm_control_panel.example';
-const literal = <T extends string>(value: T) => ({ type: 'literal' as const, value });
-const symbol = (name: string) => ({ type: 'sf-symbol' as const, name, rendering: 'canonical' as const, unavailable: 'fallback' as const });
-const points = (value: number) => ({ type: 'points' as const, value });
-const token = (name: 'xs' | 'm') => ({ type: 'token' as const, name });
-const insets = (top: number, side: number, bottom = top) => ({ top: points(top), bottom: points(bottom), leading: points(side), trailing: points(side) });
-const rgb = (red: number, green: number, blue: number) => ({ type: 'solid-rgb' as const, red, green, blue });
-const rgba = (red: number, green: number, blue: number, alpha: number) => ({ type: 'rgba' as const, red, green, blue, alpha });
-const pair = <T extends ReturnType<typeof rgb> | ReturnType<typeof rgba>>(light: T, dark: T) => ({ type: 'solid-appearance' as const, light, dark });
-const is = (...states: string[]): Predicate => ({ type: 'state', sourceId: SOURCE, path: ['state'], in: states });
+const EXAMPLE = 'alarm_control_panel.example';
 const layout = { span: 1 };
 
 const white = rgb(255, 255, 255), green = rgb(67, 160, 71), blue = rgb(30, 136, 229), red = rgb(229, 57, 53), purple = rgb(142, 36, 170), slate = rgb(84, 110, 122);
@@ -72,13 +64,15 @@ const button = (item: typeof buttons[number]): CompositionNode => {
   };
 };
 
-export const securitySystemTemplate: ComponentEntry = {
-  id: 'tpl-security-system', name: 'Security System', params: [{ name: 'entity', kind: 'entity-id', label: 'Security system' }],
+export const securitySystem = defineTemplate({
+  id: 'tpl-security-system', category: 'security', name: 'Security System', description: 'Shows the security system state and its arm and disarm controls.', glyph: 'shield',
+  accepts: ['alarm_control_panel'], quickAdd: ['alarm_control_panel'], styles: [],
+  sample: { entityId: 'alarm_control_panel.demo_house', name: 'Security System', states: ['disarmed', 'armed_home', 'armed_away', 'armed_night', 'triggered', 'unavailable'] },
+  questions: [{ param: 'entity', kind: 'entity-id', label: 'Security system', role: 'entity', fields: [
+    { source: SOURCE, field: 'entityId/value' }, ...buttons.map(item => ({ node: `security-${item.key}`, field: 'action/cases/0/then/target/entity_id/value' })),
+  ] }],
+  entry: { id: 'tpl-security-system', name: 'Security System',
   sources: [{ id: SOURCE, kind: 'ha-entity', entityId: literal(EXAMPLE) }],
-  bindings: [
-    { param: 'entity', sourceId: SOURCE, field: 'entityId/value' },
-    ...buttons.map(item => ({ param: 'entity', nodeId: `security-${item.key}`, field: 'action/cases/0/then/target/entity_id/value' })),
-  ],
   node: {
     id: 'security-system', title: 'Security System', type: 'stack', layout,
     props: { axis: 'vertical', spacing: points(14), padding: insets(16, 12, 12), surface: { type: 'module', density: 'thin' } },
@@ -100,9 +94,5 @@ export const securitySystemTemplate: ComponentEntry = {
         props: { minimum: 'tile-dynamic-type@1', minimumColumns: 4, maxColumns: 4, spacing: token('m'), equalRowHeights: true, shortRow: 'share', fold: 'container' } },
     ],
   },
-};
-
-/** A placed Security System card that follows `entity`. */
-export const securitySystemRef = (id: string, entity: string): ComponentRefNode => ({
-  id, type: 'component-ref', layout, componentId: securitySystemTemplate.id, args: { entity },
+  },
 });

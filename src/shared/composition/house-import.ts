@@ -4,7 +4,7 @@ import { CompositionValidationError } from './json';
 import { remoteControlSchema } from './remote';
 import type { CompositionDocument } from './schema';
 import { compositionSymbol } from './workspace';
-import { ensureLightTemplates } from './light-templates';
+import { lightTile, powerTile, withTemplates, type TemplateNeed } from './templates';
 import { roomLightsModal } from './room-lights';
 
 type J = Record<string, any>;
@@ -69,10 +69,9 @@ export function importHouseLayout(draft: CompositionDocument, houseConfig: Recor
 /** Adds `apply`'s edits to the document, keeping them only when the whole document still compiles. */
 function attempt(result: HouseImportResult, path: string, apply: (document: CompositionDocument) => void): boolean {
   const candidate = structuredClone(result.document);
-  apply(candidate);
-  try { compileCompositionDocument(candidate); } catch (error) {
+  try { apply(candidate); compileCompositionDocument(candidate); } catch (error) {
     const issue = error instanceof CompositionValidationError ? error.issues[0] : undefined;
-    result.dropped.push({ path, reason: issue ? `The compiler refused it (${issue.code} at ${issue.pointer}).` : 'The compiler refused it.' });
+    result.dropped.push({ path, reason: issue ? `The compiler refused it (${issue.code} at ${issue.pointer}).` : error instanceof Error && /at most/.test(error.message) ? error.message : 'The compiler refused it.' });
     return false;
   }
   result.document = candidate;
@@ -177,6 +176,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
     const notes: HouseImportNote[] = [];
     const sources: J[] = [];
     const modals: J[] = [];
+    const needs: TemplateNeed[] = [];
     const importedSheets = new Map<string, { entityId: string; title: string; icon: string }>();
     const entity = (entityId: unknown, label: string): string | undefined => {
       if (typeof entityId !== 'string') return undefined;
@@ -249,10 +249,13 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
         }
         return card.sheet;
       }
-      const lightIds = ensureLightTemplates(result.document).ids;
+      const required = [...(hasGroupControl ? [group.entityId] : []), ...memberEntityIds].map(entityId => ({ template: entityId.startsWith('light.') ? lightTile : powerTile, entityId }));
+      for (const need of required) if (!needs.some(item => typeof item === 'object' && 'template' in item && item.template === need.template && item.entityId === need.entityId)) needs.push(need);
+      let installed;
+      try { installed = withTemplates(result.document, needs).installed; } catch (error) { return unsupported(error instanceof Error ? error.message : 'The light sheet could not be linked.'); }
       modals.push(roomLightsModal({ id: card.sheet, title, icon, idPrefix: `room-${roomId}-card-${position}-light`,
         group: hasGroupControl ? { entityId: group.entityId } : undefined,
-        members: members.map(member => ({ entityId: member.entityId, title: member.title })), ids: lightIds }));
+        members: members.map(member => ({ entityId: member.entityId, title: member.title, icon: typeof member.icon === 'string' ? symbols[member.icon] ?? member.icon : undefined })), installed }));
       importedSheets.set(card.sheet, { entityId: group.entityId, title, icon });
       return card.sheet;
     };
@@ -419,7 +422,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
     });
     if (sections.length === 0) { result.dropped.push({ path, reason: 'The room has no card the publication can express; the page was not imported.' }); return; }
     const added = attempt(result, path, document => {
-      if (modals.length) Object.assign(document, ensureLightTemplates(document).document);
+      if (modals.length) Object.assign(document, withTemplates(document, needs).document);
       document.dataSources.push(...(sources as unknown as CompositionDocument['dataSources']));
       document.modals.push(...(modals as unknown as CompositionDocument['modals']));
       const page = { ...structuredClone(document.pages[0]), id: pageId, title: String(room.title ?? roomId), icon: compositionSymbol('house'), components: sections } as J;

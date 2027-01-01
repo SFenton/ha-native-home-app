@@ -50,6 +50,17 @@ Suggested implementation units, not additional services:
   `unsupported` states. Never silently replace a failed real connection with demo
   entities.
 
+### Unified Template Registry
+
+`src/shared/composition/templates/` is a pure, declarative registry of Ready-Made
+Studio templates. Each entry owns its accepted domains, Quick-Add routes, ordered
+questions, generic AST, state styles and synthetic preview states. The Add Picker,
+phone Templates page, Library Palette and Saved rows all consume this registry.
+Installation is non-overwriting and atomic, and a picked entity supplies every
+declared string parameter. The same install/reference path powers previews and
+house import. Library bodies cannot contain a `component-ref`; Quick-Add uses a
+generic Toggle or Row there, while an explicit Ready-Made add goes to the page.
+
 One process and one persistent store are enough. SQLite transactions are suitable;
 a bounded single-writer atomic JSON store is also acceptable for the first
 release if it meets the persistence guarantees below. Do not introduce a broker,

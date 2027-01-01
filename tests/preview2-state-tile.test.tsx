@@ -6,7 +6,8 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
-import { installLightTemplates, lightPowerStyles, lightSwipeEnabled, lightSwipeValue, lightTemplateRef } from '../src/shared/composition/light-templates';
+import { installTemplate, lightTile, templateRef, templatePreview, templates, lightPower, switchPower, booleanPower } from '../src/shared/composition/templates';
+import { lightSwipeEnabled, lightSwipeValue } from '../src/shared/composition/light-operands';
 import { previewTile } from '../src/shared/composition/state-style-preview';
 import { builtInStyle, type StateStyleLibrary } from '../src/shared/composition/state-styles';
 
@@ -40,6 +41,18 @@ function draw(binding: Record<string, unknown>, state: string, stateStyles?: Sta
 }
 
 describe('the state tile in the preview', () => {
+  it('renders every Ready-Made sample state through the real preview without missing glyphs', () => {
+    for (const template of templates) for (const index of template.sample.states.keys()) {
+      const preview = templatePreview(template, index);
+      const page = preview.document.pages[0];
+      const view = render(<Preview2 document={preview.document} mode="use" surface={{ kind: 'page', id: page.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+        window={previewWindows[0]} bezel={false} house={houseFrom({ states: [...preview.states] })} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+      expect(view.container.querySelector('[data-preview-root]')).not.toBeNull();
+      expect(view.container.querySelector('[data-icon]')).not.toBeNull();
+      expect(view.container.querySelector('[data-icon-missing]')).toBeNull();
+      cleanup();
+    }
+  });
   it('draws the words and class of the built-in style for the entity state', () => {
     const lock = draw({ entityId: 'lock.demo_front', builtIn: 'lock' }, 'jammed');
     expect(lock.textContent).toContain(previewTile(builtInStyle('lock')!, 'jammed').text);
@@ -104,13 +117,15 @@ describe('the state tile in the preview', () => {
 });
 
 /** The tile in Edit with a state forced on it, or in Use with the house's own state. */
-function drawForced(binding: Record<string, unknown>, house: string, options: { forced?: StatePreview; mode?: 'edit' | 'use'; onCall?: (summary: string) => void } = {}) {
+function drawForced(binding: Record<string, unknown>, house: string, options: { forced?: StatePreview; mode?: 'edit' | 'use'; onCall?: (summary: string) => void; onOverlay?: (overlay: typeof emptyOverlay) => void; glyph?: 'disc' | 'leading' } = {}) {
   const base = home.pages[0];
+  const node = tile(binding);
+  if (options.glyph && node.type === 'state-tile') node.props.glyphPlacement = options.glyph;
   const document = { ...home, navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
-    pages: [{ ...base, toolbar: { type: 'inherit' }, components: [tile(binding)] }], modals: [] } as unknown as CompositionDocument;
+    pages: [{ ...base, toolbar: { type: 'inherit' }, components: [node] }], modals: [] } as unknown as CompositionDocument;
   const states = houseFrom({ states: [{ entityId: 'lock.demo_front', name: 'Front', state: house }] });
   const element = (forced?: StatePreview) => <Preview2 document={document} mode={options.mode ?? 'edit'} surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
-    window={previewWindows[0]} bezel={false} house={states} overlay={emptyOverlay} onOverlayChange={vi.fn()} onSimulatedCall={options.onCall} statePreview={forced}/>;
+    window={previewWindows[0]} bezel={false} house={states} overlay={emptyOverlay} onOverlayChange={options.onOverlay ?? vi.fn()} onSimulatedCall={options.onCall} statePreview={forced}/>;
   const view = render(element(options.forced));
   return { ...view, again: () => view.rerender(element()), tile: () => view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"]')!, press: () => view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"] button, button[data-sel="node:tile-lock"]')! };
 }
@@ -190,7 +205,7 @@ describe('a tap on a state tile in Use', () => {
     const element = view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"]')!;
     expect(element.querySelector('.sh-class-in-progress')).toBeNull();
     act(() => { fireEvent.click(element.querySelector('button')!); });
-    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(calls).toEqual(['Front: unlock']);
     expect(element.querySelector('.sh-class-in-progress')).toBeTruthy();
     expect(element.querySelector('[data-testid="state-arc"]')).toBeTruthy();
     act(() => { vi.advanceTimersByTime(900); });
@@ -202,7 +217,7 @@ describe('a tap on a state tile in Use', () => {
     // The style's settle timeout (2 s) clears the pending declaration; the tile shows the entity's own state again.
     expect(element.querySelector('.sh-class-in-progress')).toBeNull();
     expect(element.querySelector('.sh-class-resting')).toBeTruthy();
-    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(calls).toEqual(['Front: unlock']);
   });
 
   it('keeps the resting look for a tap whose style declares no power-state intent, and notes the simulated call', () => {
@@ -210,9 +225,16 @@ describe('a tap on a state tile in Use', () => {
     const view = drawForced(lock, 'locked', { mode: 'use', onCall: summary => calls.push(summary) });
     expect(view.tile().querySelector('.sh-class-in-progress')).toBeNull();
     act(() => { fireEvent.click(view.press()); });
-    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(calls).toEqual(['Front: unlock']);
     expect(view.tile().querySelector('.sh-class-in-progress')).toBeNull();
     expect(view.tile().querySelector('.sh-class-resting')).toBeTruthy();
+  });
+
+  it.each(['disc', 'leading'] as const)('mutates the simulated entity for a %s glyph tap', glyph => {
+    const overlay = vi.fn();
+    const view = drawForced(lock, 'locked', { mode: 'use', glyph, onOverlay: overlay });
+    act(() => { fireEvent.click(view.press()); });
+    expect(overlay).toHaveBeenCalledWith(expect.objectContaining({ entities: { 'lock.demo_front': { state: 'unlocked' } } }));
   });
 
   it('asks first when the state’s tap asks, and plays only after Confirm', () => {
@@ -227,7 +249,7 @@ describe('a tap on a state tile in Use', () => {
     expect(view.container.querySelector('.sh-alert-box')?.textContent).toContain('Unlock the door?');
     expect(calls).toEqual([]);
     act(() => { fireEvent.click([...view.container.querySelectorAll('.sh-alert-box button')].find(button => button.textContent === 'Unlock')!); });
-    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(calls).toEqual(['Front: unlock']);
   });
 
   it('does nothing on a tap in Edit, and nothing on an unavailable state', () => {
@@ -243,20 +265,22 @@ describe('a tap on a state tile in Use', () => {
   it('drops off-state glyph tint while swiping a light tile up from off, keeps band:false faces unchanged, and preserves custom styles by default', () => {
     const base = home.pages[0];
     // Default install preserves existing maker-authored styles with matching IDs.
-    const preserved = installLightTemplates(home as unknown as CompositionDocument);
+    const preserved = installTemplate(home as unknown as CompositionDocument, lightTile).document;
     const preservedStyle = preserved.stateStyles?.styles.find(style => style.id === 'light-power');
     expect(preservedStyle).toEqual((home as unknown as CompositionDocument).stateStyles?.styles.find(style => style.id === 'light-power'));
 
-    const withTemplates = installLightTemplates({
+    const prepared = {
       ...home,
       navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
       pages: [{
         ...base,
         toolbar: { type: 'inherit' },
-        components: [lightTemplateRef('tile-dimmer', 'Lamp', 'light.demo_lamp')],
+        components: [],
       }],
       modals: [],
-    } as unknown as CompositionDocument, { overwrite: true });
+    } as unknown as CompositionDocument;
+    const ready = installTemplate(prepared, lightTile);
+    const withTemplates = { ...ready.document, pages: [{ ...ready.document.pages[0], components: [templateRef(lightTile, 'tile-dimmer', ready.installed, { entityId: 'light.demo_lamp', name: 'Lamp' })] }] };
 
     const renderLamp = (state: 'off' | 'on', brightness?: number, doc: CompositionDocument = withTemplates) => {
       const house = houseFrom({
@@ -372,7 +396,7 @@ describe('a power-state swipe in Use', () => {
 
   const entity = 'light.demo_slider';
   const raw = 'src-raw-slider';
-  const style = lightPowerStyles.find(item => item.id === 'light-power')!;
+  const style = lightPower;
   const base = home.pages[0];
   // The operator's tile shape (the published `tpl-light-tile`): the `light-power` style with a live-commit brightness
   // swipe whose `action` (turn_on) and `zeroAction` (turn_off) each carry an `optimistic` entry naming the tile's own

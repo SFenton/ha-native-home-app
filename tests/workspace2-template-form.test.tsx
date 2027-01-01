@@ -240,11 +240,11 @@ describe('the phone Add sheet\'s Templates segment', () => {
     expect(screen.getByText('Nothing matches.')).toBeTruthy();
   });
 
-  it('is not there on a wide screen, where the library holds the templates', () => {
+  it('also offers templates on a wide screen', () => {
     const { document } = template(false);
     picker(document, vi.fn(), false);
-    expect(screen.queryByRole('button', { name: 'Templates' })).toBeNull();
-    expect(screen.getByRole('searchbox', { name: 'Search tiles and entities' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Templates' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search tiles, templates and entities' })).toBeTruthy();
   });
 });
 

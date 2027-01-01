@@ -47,7 +47,7 @@ describe('the Add picker offers only what a container accepts, and what it adds 
 
   it('adds a tile for an entity of the right kind, with its source, and no id typed', () => {
     const where = after(doc, first('action-tile').key) as Destination;
-    expect(typeForEntity('switch.demo_plug').type).toBe('action-tile');
+    expect(typeForEntity('switch.demo_plug').type).toBe('component-ref');
     const { document, key } = insertEntity(doc, where, 'switch.demo_plug', 'Plug');
     expect(compositionErrors(document)).toEqual([]);
     expect(JSON.stringify(document)).toContain('switch.demo_plug');

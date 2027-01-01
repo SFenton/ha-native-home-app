@@ -44,7 +44,7 @@ import path, { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { fakeHomeAssistant } from '../fake-ha-publication';
 import { seed } from './workspace2-helpers';
-import { lightSwipeEnabled, lightSwipeValue } from '../../src/shared/composition/light-templates';
+import { lightSwipeEnabled, lightSwipeValue } from '../../src/shared/composition/light-operands';
 import { addStateTile, newStateTile } from '../../src/shared/composition/state-style-library';
 
 const FAKE_HA_TOKEN = 'fake-ha-token-for-slider-power-spin-e2e';

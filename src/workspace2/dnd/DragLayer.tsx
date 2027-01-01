@@ -11,6 +11,7 @@ import { tileType } from '../add/catalog';
 import { useAdd } from '../add/AddHost';
 import { insertPlace } from '../linked';
 import { libraryById } from '../../shared/composition/components';
+import { isRegisteredEntityTemplate } from '../../shared/composition/templates';
 import { movedIntoProblems, moveToSlot, placementOf, spoken, validSlots } from './moves';
 import { measureBefore, playSettle, settleGhost } from './settle';
 import { SHEET_SNAP_EVENT } from '../editors/EditorRow';
@@ -187,6 +188,11 @@ export default function DragLayer({ ws, stage, narrow, onError, children }: { ws
     if (!commit || !current.hit || !document) { setAnnouncement(spoken.cancelled); return; }
     const title = workspace.index?.get(current.key)?.node?.title ?? 'item';
     if (current.carry?.startsWith('component:')) {
+      const entry = libraryById(document).get(current.carry.slice(10));
+      if (entry && isRegisteredEntityTemplate(entry)) {
+        latest.current.add?.open(current.hit.destination, undefined, entry.id);
+        return;
+      }
       // A saved component: a linked place is added at the drop.
       try {
         const added = insertPlace(document, current.carry.slice(10), current.hit.destination);

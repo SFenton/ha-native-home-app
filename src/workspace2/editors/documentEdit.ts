@@ -725,6 +725,8 @@ function reconcile(before: CompositionDocument, edit: CompositionDocument, refer
   const finish = (document: CompositionDocument, rebased?: StoredStudioCanvasMetadata) => {
     if (document === edit) commitShapes(checked);
     if (guardChanged || rewitnessed || document.logicUseBindings !== before.logicUseBindings) return document;
+    if (scope.has('components') || (document.componentLibrary !== before.componentLibrary
+      && document.componentLibrary?.some(entry => !index.entries.has(entry.id)))) return document;
     let carried: ReferenceIndex | undefined;
     if (document === edit && document.studioCanvas === before.studioCanvas) carried = index;
     // A rebase that kept every canvas and root (IDs and anchors) moved only node associations, which nothing else indexes;

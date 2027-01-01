@@ -13,7 +13,9 @@ import { canSetAppLaunchTarget, type AppLaunchTarget } from '../../shared/compos
 import { Icon } from '../../ui';
 import EntityList from '../pickers/EntityList';
 import { recents, remember } from '../pickers/entities';
-import { humidifiersOf, NO_STYLE_FITS, tileChoices, tileKinds, tileTypes, type Made, type TileType } from './catalog';
+import { humidifiersOf, NO_STYLE_FITS, tileChoices, tileKinds, tileTypes, typeForEntity, type Made, type TileType } from './catalog';
+import { templateById } from '../../shared/composition/templates';
+import TemplatePreview from './TemplatePreview';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import type { EntityRow } from '../pickers/entities';
 import { canHold, ownerTitle, type Destination } from './insert';
@@ -41,7 +43,7 @@ export function offeredTypes(document: CompositionDocument, destination: Destina
  * The Add picker's content (spec 5.4): "Add to <container>", a search, Tiles, Templates (on a phone) and Entities. A tile type that needs an entity
  * goes to Entities with its domains set; an entity added directly becomes the tile that fits its domain, already bound.
  */
-export default function AddPicker({ document, destination, onChoose, onClose, initialType, templates }: { document: CompositionDocument; destination: Destination; onChoose: (choice: AddChoice) => void; onClose: () => void; /** The Templates segment's list for a search (the phone's Add sheet; wide, templates are in the library). Without it there is no segment. */ templates?: (query: string) => ReactNode; /** A type chosen in the library that needs an entity: the picker opens on the Entities segment for it. */ initialType?: string }) {
+export default function AddPicker({ document, destination, onChoose, onClose, initialType, templates }: { document: CompositionDocument; destination: Destination; onChoose: (choice: AddChoice) => void; onClose: () => void; templates?: (query: string) => ReactNode; initialType?: string }) {
   const [segment, setSegment] = useState<'tiles' | 'templates' | 'entities'>(initialType && !tileTypes.find(type => type.key === initialType)?.asks ? 'entities' : 'tiles');
   const [query, setQuery] = useState('');
   const [wanted, setWanted] = useState<TileType | undefined>(() => initialType && !tileTypes.find(type => type.key === initialType)?.asks ? tileTypes.find(type => type.key === initialType) : undefined);
@@ -58,8 +60,12 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
   const hasTile = types.some(type => tileKinds.includes(type.key));
   const shown = types.filter(type => !tileKinds.includes(type.key) && (!needle || type.name.toLowerCase().includes(needle)));
   const showTile = hasTile && (!needle || 'tile'.includes(needle) || tileChoices.some(choice => `${choice.name} ${choice.detail}`.toLowerCase().includes(needle)));
+  const ready = types.filter(type => type.template && (!needle || `${type.name} ${type.description ?? ''}`.toLowerCase().includes(needle)));
+  const readyRows = (items: readonly TileType[]) => <div className="w2-add-choices" role="list" aria-label="Ready-Made">{items.map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile w2-add-choice" data-type={type.key} onClick={() => choose(type)}><span className="w2-add-choice-name"><Icon name={lucide[type.glyph] ?? 'grid'} size={18}/>{type.name}</span><span className="w2-add-choice-detail">{type.description}</span></button>)}</div>;
+  const activeTemplate = wanted ? templateById(wanted.key) : undefined;
+  const entityQuestion = activeTemplate?.questions.find(question => question.role === 'entity');
   const title = ownerTitle(document, destination.owner) || 'this page';
-  const searchWords = templates ? 'Search tiles, templates and entities' : 'Search tiles and entities';
+  const searchWords = 'Search tiles, templates and entities';
   const choose = (type: TileType) => {
     if (type.asks) { setModelAsk(type); return; }
     if (type.domains) { setWanted(type); setSegment('entities'); return; }
@@ -189,21 +195,22 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
   </div>;
   return <div className="w2-add" data-testid="add-picker">
     <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
-    <label className="w2-search"><Search size={16} aria-hidden/><input type="search" placeholder={searchWords} aria-label={searchWords} value={query} autoFocus onChange={event => { setQuery(event.target.value); if (event.target.value && segment === 'tiles' && !types.some(type => type.name.toLowerCase().includes(event.target.value.toLowerCase())) && !tileChoices.some(choice => `${choice.name} ${choice.detail}`.toLowerCase().includes(event.target.value.toLowerCase()))) setSegment('entities'); }}
+    <label className="w2-search"><Search size={16} aria-hidden/><input type="search" placeholder={searchWords} aria-label={searchWords} value={query} autoFocus onChange={event => { setQuery(event.target.value); if (event.target.value && segment === 'tiles' && !types.some(type => `${type.name} ${type.description ?? ''}`.toLowerCase().includes(event.target.value.toLowerCase())) && !tileChoices.some(choice => `${choice.name} ${choice.detail}`.toLowerCase().includes(event.target.value.toLowerCase()))) setSegment('entities'); }}
       onKeyDown={event => { if (event.key === 'Enter' && segment === 'tiles' && shown[0]) choose(shown[0]); }}/></label>
     <div className="w2-segment-pill w2-add-segment" role="group" aria-label="Kind">
-      {(templates ? ['tiles', 'templates', 'entities'] as const : ['tiles', 'entities'] as const).map(item => <button key={item} type="button" aria-pressed={segment === item} onClick={() => { setSegment(item); if (item === 'tiles') setWanted(undefined); }}>{item === 'tiles' ? 'Tiles' : item === 'templates' ? 'Templates' : 'Entities'}</button>)}
+      {(['tiles', 'templates', 'entities'] as const).map(item => <button key={item} type="button" aria-pressed={segment === item} onClick={() => { setSegment(item); if (item !== 'entities') setWanted(undefined); }}>{item === 'tiles' ? 'Tiles' : item === 'templates' ? 'Templates' : 'Entities'}</button>)}
     </div>
-    {segment === 'templates' && templates ? <div className="w2-add-templates">{templates(query)}</div> : segment === 'tiles' ? <div className="w2-add-grid" role="list" aria-label="Tiles">
-      {shown.length === 0 && !showTile && <p className="w2-empty">Nothing matches.</p>}
+    {segment === 'templates' ? <div className="w2-add-templates"><h3>Ready-Made</h3>{readyRows(ready)}<h3>Saved</h3>{templates?.(query)}</div> : segment === 'tiles' ? <><div className="w2-add-grid" role="list" aria-label="Tiles">
+      {shown.length === 0 && !showTile && !ready.length && <p className="w2-empty">Nothing matches.</p>}
       {showTile && <button type="button" role="listitem" className="w2-add-tile" data-type="tile" onClick={() => setAsking(true)}><span className="w2-entity-icon"><Icon name="grid" size={18}/></span><span>Tile</span></button>}
-      {shown.map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile" data-type={type.key} onClick={() => choose(type)}>
+      {shown.filter(type => !type.template || needle).map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile" data-type={type.key} onClick={() => choose(type)}>
         <span className="w2-entity-icon"><Icon name={lucide[type.glyph] ?? 'grid'} size={18}/></span><span>{type.name}</span></button>)}
-    </div> : <EntityList hideSearch query={query} kind="add" domains={wanted?.domains?.length ? wanted.domains : undefined} height={320} autoFocus={false}
+    </div>{needle && ready.length > 0 && <>{readyRows(ready.filter(type => !shown.includes(type)))}</>}</> : <>{activeTemplate && <><h3 className="w2-add-question">{entityQuestion?.label ?? 'Entity'}</h3><TemplatePreview template={activeTemplate}/></>}{needle && ready.length > 0 && readyRows(ready)}<EntityList hideSearch query={query} kind="add" domains={wanted?.domains?.length ? wanted.domains : undefined} height={320} autoFocus={false}
       onPick={row => { const type = wanted ?? undefined;
         if (type?.key === 'state-tile' && !newStateTile(row.entityId, row.name, row.deviceClass, document.stateStyles)) { setStyling({ row, busy: false }); return; }
-        remember('tiles', type?.key ?? (makeForEntity(document, row.entityId, row.name).node).type as string);
-        onChoose({ type: type?.key ?? 'entity', made: type ? type.make({ document, entityId: row.entityId, name: row.name !== row.entityId ? row.name : undefined, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, row.name !== row.entityId ? row.name : undefined) }); }}/>}
-    {wanted && segment === 'entities' && <p className="w2-caption">Choose an entity for the {wanted.name}.</p>}
+        const holds = (type: string) => canHold(document, destination.owner, type);
+        remember('tiles', type?.key ?? typeForEntity(row.entityId, holds).key);
+        onChoose({ type: type?.key ?? 'entity', made: type ? type.make({ document, entityId: row.entityId, name: row.name !== row.entityId ? row.name : undefined, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, row.name !== row.entityId ? row.name : undefined, holds) }); }}/></>}
+    {wanted && segment === 'entities' && <p className="w2-caption">{activeTemplate ? `Choose an entity for the ${wanted.name}.` : `Choose an entity for the ${wanted.name}.`}</p>}
   </div>;
 }

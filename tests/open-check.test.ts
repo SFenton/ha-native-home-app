@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app';
 import { StudioStore } from '../server/store';
-import { installLightTemplates, lightTileTemplate } from '../src/shared/composition/light-templates';
+import { installTemplate, lightTile } from '../src/shared/composition/templates';
 import { roomLightsModal } from '../src/shared/composition/room-lights';
 import { createCompositionDocument, type CompositionDraft } from '../src/shared/composition/workspace';
 import { fakeHomeAssistant } from './fake-ha-publication';
@@ -45,9 +45,9 @@ async function studio(connected: boolean | 'down' = true) {
 }
 const live = (name: string) => ({ ...createCompositionDocument('document-published-elsewhere'), name });
 function withRetiredTileOptions(document: CompositionDraft['document']) {
-  const valid = installLightTemplates(document);
+  const valid = installTemplate(document, lightTile).document;
   valid.modals = [roomLightsModal({ id: 'demo-lights', title: 'Demo Lights', idPrefix: 'demo', members: [{ entityId: 'light.demo', title: 'Demo' }] })];
-  const tile = lightTileTemplate.node;
+  const tile = lightTile.entry.node;
   if (tile.type !== 'state-tile') throw new Error('The light template must be a state tile');
   const stale = { ...valid, componentLibrary: valid.componentLibrary?.map(entry => entry.id === 'tpl-light-tile' ? {
     ...entry, node: { ...entry.node, props: { ...tile.props, density: 'compact', swipe: { ...tile.props.swipe, rest: 'track' } } },

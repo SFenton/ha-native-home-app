@@ -116,7 +116,7 @@ describe('F13: adding a tile', () => {
     fireEvent.click(within(tiles).getByText('Tile'));
     expect(screen.getByRole('heading', { name: 'What should this tile do?' })).toBeTruthy();
     const choices = within(screen.getByRole('list', { name: 'What a tile can do' })).getAllByRole('listitem');
-    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Switch an Entity', 'Run On and Off Services', 'Open a Page', 'Show a Device’s State', 'Show a Room Face', 'Light Tile', 'Power Light Tile', 'Show a Status Overview', 'Show a Camera Preview', 'Launch an App']);
+    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Run On and Off Services', 'Open a Page', 'Show a Device’s State', 'Show a Room Face', 'Show a Status Overview', 'Show a Camera Preview', 'Launch an App']);
   });
 
   describe('adding a status chip to a rail', () => {
@@ -152,8 +152,8 @@ describe('F13: adding a tile', () => {
     cleanup();
     render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
     fireEvent.click(screen.getByText('Tile'));
-    fireEvent.click(screen.getByText('Switch an Entity'));
-    expect(screen.getByText('Choose an entity for the Action tile.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Run On and Off Services'));
+    expect(screen.getByText('Choose an entity for the Toggle.')).toBeTruthy();
     expect(chosen).toHaveBeenCalledTimes(1);
   });
 

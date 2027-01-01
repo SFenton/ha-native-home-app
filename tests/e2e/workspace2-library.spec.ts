@@ -62,6 +62,19 @@ test('a type that needs an entity opens the Add picker on its entities instead',
   await expect(page.getByText('Choose an entity for the Toggle.')).toBeVisible();
 });
 
+test('the Ready-Made group lists all registry templates and filters by description', async ({ page }) => {
+  test.skip(isPhone(page), 'Wide');
+  await openWorkspace(page);
+  await openLibrary(page, 'Components');
+  const ready = page.getByRole('list', { name: 'Ready-Made' });
+  await expect(ready.getByRole('button')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System']);
+  const search = page.getByRole('searchbox', { name: 'Find in components' });
+  await search.fill('brightness');
+  await expect(ready.getByRole('button')).toHaveText(['Light Tile']);
+  await search.fill('input boolean');
+  await expect(ready.getByRole('button')).toHaveText(['Switch / Power Tile']);
+});
+
 test('the Security System template dragged onto the page asks for its entity, then adds the card at the drop', async ({ page }) => {
   test.skip(isPhone(page), 'The mouse route is wide');
   await openWorkspace(page);

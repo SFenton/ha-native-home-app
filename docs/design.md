@@ -107,16 +107,17 @@ One pending id (`sh.count@1`; `contract/corpus/capabilities.pending.json`); a do
 ## Templates
 
 People see **Template**. The contract keeps its names (`componentLibrary`, `component-ref`, `sh.component-ref@1`) and so do the test ids. A template is linked: every
-place that uses it shows the same body, and a small round link badge on the place's root says so (the badge is also on the library row). No template ships
-built in: people save their own, and the owner's reusable ones are built for the owner as templates in the owner's own library.
+place that uses it shows the same body, and a small round link badge on the place's root says so (the badge is also on the library row). Ready-Made
+templates are generic, editable registry entries; Saved templates are the owner's reusable entries in the owner's own library.
 
 **The library.** The Templates group of the Components palette lists them as the library's tree rows: glyph, name and the place count, with a + (Add to
 Page) and a More menu (Add to Page, Rename, Show Uses, Delete). With none it says "No templates yet. Choose Save as Template from a component’s More menu."
 A click or Enter on a row opens the template's editor in the inspector, and edits made there skip the edit question; in Use the editor is read only (Name, Add to Page, Delete and the root's fields are disabled); the + adds a place after the selection and a
 drag adds it at the drop cue; in Use the + is disabled under the palette's notice. Show Uses opens a Templates › Name › Uses level (no popover), which groups the
-places by page. Find Repeated Pieces is the palette's footer. On a phone the Add sheet has a third segment, Tiles, Templates, Entities, which lists the same rows
-(each with a 44 px More that gains Edit Template); a tap adds a place at the sheet's destination, and its search says "Search tiles, templates and entities".
-Project > Templates lists them too, and a row opens the editor. Save as Template… and Unlink From Template are in an element's More menu.
+places by page. Find Repeated Pieces is the palette's footer. At every width, Add has three segments: Tiles, Templates, Entities. Templates lists Ready-Made
+above Saved (each saved row has a 44 px More that gains Edit Template); choosing a Ready-Made item asks for an entity and adds in one click, while a saved row adds at
+the destination. Search says "Search tiles, templates and entities". Project > Templates lists Ready-Made above Saved, and a saved row opens the editor.
+Save as Template… and Unlink From Template are in an element's More menu.
 
 **The link badge.** The round badge on a place's root is an Edit mark: in Use it is not drawn. In Edit it is a button named "Edit template Name" with a keyboard path and a hit
 area of 28 px on a fine pointer and 44 px on a coarse one, and it opens the template's editor; a click on the tile around it still selects the place.

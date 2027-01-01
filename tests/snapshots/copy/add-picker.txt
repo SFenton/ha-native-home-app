@@ -2,9 +2,9 @@ Add to
 Home
 Cancel
 Tiles
+Templates
 Entities
 Tile
-Security System
 Tabs
 Overlay
 Stack
@@ -31,5 +31,5 @@ Readout
 Map
 
 [names]
-Search tiles and entities
+Search tiles, templates and entities
 Kind
