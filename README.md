@@ -97,6 +97,20 @@ Browser tests start their own server on port 4815 with isolated storage and a
 test token (`STUDIO_E2E_PORT` and `STUDIO_E2E_DATA_DIR` override them); they do
 not touch the interactive development studio on port 4800.
 
+### Storybook
+
+`npm run storybook` opens a catalog on port 6006 of every way to use the Studio: each panel, flyout and dialog, the app's sheets and the flows between them,
+the system controls, and everything the Add picker offers. Every story is the real Studio over an in-memory server with sample data; nothing reads `data/`,
+Home Assistant or a device.
+
+```sh
+npm run storybook        # browse it
+npm run build:storybook  # static files in storybook-static/
+npm run test:storybook   # build it, then play every story (port 4816, or STORYBOOK_TEST_PORT)
+```
+
+`tests/storybook-coverage.test.ts` fails when the Studio gains a panel, dialog, sheet, control page or template that has no story.
+
 Container packaging can be checked without connecting to Home Assistant:
 
 ```sh

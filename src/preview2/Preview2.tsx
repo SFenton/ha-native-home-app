@@ -103,6 +103,9 @@ function scrollTo(scroller: HTMLElement, top: number) {
   else scroller.scrollTop = top;
 }
 
+/** What an action reads of the document: the sources the places of a template own too, as the nodes do (`previewSources`). */
+const actingDocument = (document: CompositionDocument) => ({ dataSources: previewSources(document), localState: document.localState });
+
 /**
  * The Studio 2.0 preview: the app's pages, header, floating tab bar and sheets drawn from the validated document, with the
  * app's own dark look under `.sh-` classes. Edit selects what is clicked; Use navigates and simulates calls, never reaching a
@@ -161,7 +164,7 @@ export default function Preview2(props: Preview2Props) {
     if (now.mode !== 'use') { onComplete?.(true); return; }
     const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
     const echo = onComplete ? now.deviceEcho : undefined;
-    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
+    const plan = planAction(action, { document: actingDocument(now.document), house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
     if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
     markPerson();
     lay(plan);
@@ -172,7 +175,7 @@ export default function Preview2(props: Preview2Props) {
       const call = plan.call;
       const apply = (value: Json | undefined) => {
         const current = latest.current;
-        const input = { document: current.document, house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control: value, controlValues, confirmed, scope };
+        const input = { document: actingDocument(current.document), house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control: value, controlValues, confirmed, scope };
         lay(planAction(action, input));
       };
       const site = call.entityIds.join(',') || `${call.domain}.${call.service}`;

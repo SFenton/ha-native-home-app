@@ -17,6 +17,7 @@ the applicable notices. This inventory does not replace those license texts.
 | TypeScript | Static checking | Apache-2.0 |
 | Vitest / Testing Library | Automated behavior tests | MIT |
 | Playwright | Browser interaction tests | Apache-2.0 |
+| Storybook | Catalog of the Studio's interface (development only) | MIT |
 
 Lucide icons are used for browser previews; they are not SF Symbols. No Apple
 device assets, proprietary fonts, native renderer code, or iOS simulator runtime

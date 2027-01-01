@@ -9,3 +9,6 @@ playwright-report
 test-results
 tests
 docs
+storybook-static
+stories
+.storybook

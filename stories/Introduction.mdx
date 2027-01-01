@@ -1,0 +1,28 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Start here" />
+
+# Native Home Studio
+
+Every way a person can use the Studio, as something you can open and press. Each story is the real Studio over sample data, so what you see is what ships.
+
+| Group | What is in it |
+| --- | --- |
+| **Studio** | The editor: the workspace at each size, every library panel and flyout, the Add picker, the inspector, the pages it pushes, the Project menu and its dialogs, creating and deleting, publishing, the Flows canvas, and the sheets a phone gets instead. |
+| **App** | The app in the simulator: every sheet, how sheets, levels, pages and tabs lead to each other, the system controls, a schedule, and a form with steps. |
+| **Templates** | Everything the Add picker offers, placed as the picker places it and selected, so its settings show beside it. |
+
+## Getting around
+
+- A story plays its steps when it opens. The **Interactions** panel lists them: step back and forward to see each screen of a flow.
+- After that the story is live. Press anything, and change the size with the viewport button in the toolbar.
+- Reload the story to start again. Nothing is kept, and nothing reaches Home Assistant or a device.
+
+## What it does not show
+
+The simulator is a browser drawing of the app. It is not evidence of how iOS draws it, of Live Activities, or of notifications.
+
+## Adding a story
+
+Add one when you add a panel, dialog, sheet, control page or template. `parameters.covers` names what the story shows, for example `library:tabs` or `catalog:tile-grid`; `tests/storybook-coverage.test.ts`
+fails while something in the Studio has no story. The steps are in `stories/support/steps.ts` and the sample documents in `stories/support/documents.ts`. Use `demo_` names only, never a real house's.

@@ -42,6 +42,11 @@ Use `npm test`, `npm run build`, and focused Playwright tests. Browser tests use
 `STUDIO_E2E_PORT` (default 4815) and isolated `test-results/studio-data`; the interactive studio owns
 port 4800 and `data/`. Never reset the user's development data to run tests.
 
+`stories/` is the Storybook of the Studio's panels, flyouts, flows, controls and
+templates. Add or update a story with any change to one of them, name what it
+shows in `parameters.covers`, and run `npm run test:storybook` (port 4816). Look
+at the story as well: a passing play proves its steps, not its picture.
+
 Use `node scripts/smoke-container.mjs` after building the image to test production
 authentication, persistence, and mounted-path browser routing. Stop temporary
 servers and containers. Leave a development server running only when requested.
