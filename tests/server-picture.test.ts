@@ -108,7 +108,7 @@ describe('GET /api/live/picture/:entityId', () => {
     const ha = await fakeHa(() => ({ body: PNG }));
     const { base, store } = await studio(ha.url);
     const draft = store.native.peekDraft();
-    store.native.peekDraft = () => ({ ...draft, document: { dataSources: [{ id: 'cam', kind: 'model', model: 'camera-stream@1',
+    store.native.peekDraft = () => ({ ...draft, document: { dataSources: [{ id: 'cam', kind: 'model', model: 'stream@1',
       inputs: { entityId: { type: 'literal', value: 'camera.demo_porch' }, snapshotEntityId: { type: 'literal', value: 'camera.demo_porch_snapshot' } } }] } }) as never;
     const response = await fetch(`${base}/api/live/picture/camera.demo_porch_snapshot`, { headers: auth });
     expect(response.status).toBe(200);

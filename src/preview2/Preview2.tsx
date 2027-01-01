@@ -103,6 +103,9 @@ export interface Preview2Props {
   statePreview?: StatePreview;
   /** Reads a vacuum map camera's PNG for the live map (`RenderContext.mapPicture`); without it the map is a schematic. */
   mapPicture?: RenderContext['mapPicture'];
+  entityPicture?: RenderContext['entityPicture'];
+  httpConnected?: boolean;
+  streamPhase?: string;
   scheduleRequest?: RenderContext['scheduleRequest'];
   actionOutcome?: ActionOutcomeMode;
 }
@@ -163,7 +166,7 @@ export default function Preview2(props: Preview2Props) {
     latest.current = { ...from, nav: next };
     setNav(next);
     const before = currentSurface(from.document, from.nav), after = currentSurface(from.document, next);
-    if (!sameSurface(before, after)) from.onSurfaceChange(after);
+    if (!sameSurface(before, after)) { if (before.kind === 'modal' && from.overlay.streams) { const streams = Object.fromEntries(Object.entries(from.overlay.streams).map(([id, state]) => [id, { ...state, muted: true }])); from.onOverlayChange({ ...from.overlay, streams }); } from.onSurfaceChange(after); }
   }, []);
   const ensureExecutor = useCallback(() => {
     const get = () => latest.current;
@@ -177,6 +180,7 @@ export default function Preview2(props: Preview2Props) {
       navigate: nav => { if (nav.type === 'back' || nav.type === 'dismiss') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); else if (nav.type === 'push' || nav.type === 'present' || nav.type === 'select-tab' || nav.type === 'dismiss-then-push') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); },
       confirm: (step, message) => new Promise(resolve => setPending({ alert: { title: step.title, message, confirmLabel: step.confirmLabel, cancelLabel: 'Cancel', destructive: step.destructive }, then: () => resolve(true), onComplete: ok => resolve(ok) })),
       choose: (step, message) => new Promise(resolve => setChoose({ step, message, resolve })),
+      player: async (sourceId, command) => { const current = get(); const previous = current.overlay.streams?.[sourceId] ?? {}; current.onOverlayChange({ ...current.overlay, streams: { ...current.overlay.streams, [sourceId]: { ...previous, ...(command === 'mute' || command === 'unmute' ? { muted: command === 'mute' } : command === 'start-pip' || command === 'stop-pip' ? { pipActive: command === 'start-pip' } : command === 'save-frame' ? { snapshotState: 'saved' } : { phase: 'connecting' }) } } }); return { state: 'succeeded' }; },
       failure: message => { setFailure(message); setTimeout(() => setFailure(undefined), 4000); },
     });
     return executor.current;
@@ -191,6 +195,7 @@ export default function Preview2(props: Preview2Props) {
     if (controlValues) environment.controlValues = controlValues;
     if (scope) { environment.item = scope.item; environment.index = scope.index; }
     const leaf = resolveAction(action, environment);
+    if (leaf?.type === 'player') { const previous = now.overlay.streams?.[leaf.sourceId] ?? {}; const command = leaf.command; const streams = { ...now.overlay.streams, [leaf.sourceId]: { ...previous, ...(command === 'mute' || command === 'unmute' ? { muted: command === 'mute' } : command === 'start-pip' || command === 'stop-pip' ? { pipActive: command === 'start-pip' } : command === 'save-frame' ? { snapshotState: 'saved' } : { phase: 'connecting' }) } }; lay({ overlay: { ...now.overlay, streams } }); onComplete?.(true); return; }
     if (leaf?.type === 'sequence' || leaf?.type === 'call-service' || leaf?.type === 'domain') {
       const runtime = ensureExecutor();
       if (leaf.type === 'sequence') {
@@ -315,7 +320,7 @@ export default function Preview2(props: Preview2Props) {
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
-    mode, env, house: resolvedHouse, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, formFlowHttp: props.formFlowHttp, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
+    mode, env, house: resolvedHouse, entityPicture: props.entityPicture, httpConnected: props.httpConnected, streamPhase: props.streamPhase, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, formFlowHttp: props.formFlowHttp, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
     assetUrl: id => { const asset = document.assets.find(item => item.id === id); return asset ? apiUrl(`/native${asset.source.path}`) : undefined; },
     isSelected: slot => {
       const action = resolveAction(slot, env); if (!action) return false;
@@ -332,7 +337,7 @@ export default function Preview2(props: Preview2Props) {
     live: live ? { store: live, dataSources } : undefined, scheduleRequest: props.scheduleRequest,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),
-  }), [mode, env, resolvedHouse, displayOverlay, executor.current ? revision : 0, declare, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.scheduleRequest, props.appearance, props.textScale, props.records, props.formFlowSamples, props.formFlowHttp, live, dataSources, document.dataSources, document.assets, nav]);
+  }), [mode, env, resolvedHouse, displayOverlay, executor.current ? revision : 0, declare, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.entityPicture, props.httpConnected, props.streamPhase, props.scheduleRequest, props.appearance, props.textScale, props.records, props.formFlowSamples, props.formFlowHttp, live, dataSources, document.dataSources, document.assets, nav]);
 
   // Selection lives in the store; a local tab that holds the selection or the reveal target must show it.
   const tabs = useMemo(() => {

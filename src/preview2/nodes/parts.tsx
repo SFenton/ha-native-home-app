@@ -124,7 +124,7 @@ export function StackNode({ node }: { node: NodeOf<'stack'> }) {
     return visible;
   });
   const body = useRef<HTMLDivElement>(null);
-  const plain = layoutStack({ props, children: children.map(child => ({ id: child.id, width: 0 })), width: Infinity, accessibilitySize: largeText });
+  const plain = layoutStack({ props, children: children.map(child => ({ id: child.id, width: 0 })), width: Infinity, accessibilitySize: largeText, allowsSplit: true });
   const [measured, setMeasured] = useState<StackLayout>();
   const collapses = props.collapse !== undefined;
   useLayoutEffect(() => {

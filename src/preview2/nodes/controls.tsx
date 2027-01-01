@@ -4,6 +4,7 @@ import {
   isClimateMenusControlNode, isClimateToggleControlNode, type CallService,
   type LegacyBoundControlNode,
 } from '../../shared/composition/schema';
+import type { PlayerAction } from '../../shared/composition/stream';
 import type { Json } from '../../shared/types';
 import { evaluateOperand, evaluatePredicate, finiteNumber, formatNumber, scalarText, textOf } from '../evaluate';
 import { optionsFromList } from '../../shared/composition/bound-control';
@@ -37,8 +38,8 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const tint = rgb(useFill(props.glyph, 'glyph', `${node.id}/glyph`));
   const failing = useIsSelected(store, `node:${node.id}`) && mode === 'edit' && Boolean(props.failureText);
   const hintId = useId();
-  const send = (call: CallService | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
-  const sendAsync = async (call: CallService | undefined, control?: Json): Promise<boolean> => {
+  const send = (call: CallService | PlayerAction | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
+  const sendAsync = async (call: CallService | PlayerAction | undefined, control?: Json): Promise<boolean> => {
     if (mode !== 'use' || !enabled || !call) return false;
     if (dispatch) return new Promise<boolean>(resolve => dispatch(call, control, scope, undefined, resolve));
     return (await run(call, control, scope)) !== false;
@@ -49,7 +50,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const effective = props.follow && props.follow.display !== 'own' && links ? links.aggregate(node.id, number) : number;
   const following = Boolean(props.follow && props.follow.mode !== 'none');
   const driving = useRef(false);
-  const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, holdMs: holdMsFor(node.action), hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
+  const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, holdMs: holdMsFor(node.action?.type === 'call-service' ? node.action : undefined), hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
     execute: (value, _use, _values, done) => { if (node.action && dispatch) dispatch(node.action, value, scope, undefined, done); else { if (node.action) send(node.action, value); done?.(true); } } });
   const drag = useRef<number | undefined>(undefined);
   const unavailable = props.value && effective === undefined && (props.kind === 'slider' || props.kind === 'stepper') ? evaluateOperand(props.value, env).status !== 'value' || !props.follow || props.follow.display === 'own' : false;
@@ -76,8 +77,9 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   // VoiceOver reads the hint while the row can be used, and the unavailable text while it cannot.
   const hint = props.hint === undefined && props.face !== 'check' ? undefined : enabled ? props.hint : props.unavailableText;
   const caption = failing ? <span className="sh-control-failure" role="status" data-testid="failure-caption">{props.failureText}</span> : null;
+  const tile = props.surface === 'tile';
   const frame = (control: React.JSX.Element) => <div className={`sh-control sh-control-${props.surface ?? 'row'}`} data-kind={props.kind} data-state={unavailable ? 'unavailable' : undefined}
-    data-metrics={props.metrics} style={tint ? { '--glyph': tint } as CSSProperties : undefined}
+    data-metrics={props.metrics} data-tile={tile ? '' : undefined} style={tint ? { '--glyph': tint } as CSSProperties : undefined}
     data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true} inert={enabled ? undefined : true}>
     {node.icon && <span className="sh-row-glyph"><Glyph symbol={node.icon} size={20}/></span>}
     {subtitle ? <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{subtitle}</span></span> : <span className="sh-row-primary">{node.title}</span>}
@@ -86,6 +88,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   switch (props.kind) {
     case 'toggle': {
       const on = props.isOn ? evaluatePredicate(props.isOn, env) === 'yes' : false;
+      if (tile) return <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="toggle" role="switch" aria-checked={on} disabled={!enabled} onClick={() => send(on ? node.offAction : node.onAction, !on)}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button>;
       // The check face (`sh.check-face@1`): the row is one checkbox, a circle in the leading slot and the title.
       if (props.face === 'check') return <div className="sh-control sh-control-row sh-control-check" data-kind="toggle" data-face="check" data-disabled={enabled ? undefined : ''} data-checked={on ? '' : undefined}
         style={{ '--check': props.checkTint === 'success' ? 'var(--ok)' : 'var(--action)' } as CSSProperties}>
@@ -99,7 +102,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
         {hint && <span id={hintId} hidden>{hint}</span>}
       </>);
     }
-    case 'button': return frame(props.holdRepeat ? <HoldButton label={node.title} config={props.holdRepeat} disabled={!enabled} fire={() => sendAsync(node.action)}/> : <button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
+    case 'button': return tile ? <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="button" disabled={!enabled} onClick={() => send(node.action)}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button> : frame(props.holdRepeat ? <HoldButton label={node.title} config={props.holdRepeat} disabled={!enabled} fire={() => sendAsync(node.action)}/> : <button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
     case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => sendAsync(node.action, value)}/> : <span/>);
     case 'time-picker': case 'date-picker': {
       const limit = (key: 'min' | 'max') => props.limits?.[key] ? scalarText(textOrValue(evaluateOperand(props.limits[key]!, env)) ?? null) : undefined;

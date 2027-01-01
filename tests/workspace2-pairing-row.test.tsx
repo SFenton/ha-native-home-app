@@ -97,8 +97,8 @@ describe('what pairs', () => {
   };
 
   it('leaves a camera as a choice among camera sources', () => {
-    const { document, entry } = entryFor({ id: 'cam-a', kind: 'model', model: 'camera-stream@1', inputs: { entityId: lit('camera.demo_front') } });
-    expect(pairingOf(document, entry, 'light')).toBeUndefined();
+    const { document, entry } = entryFor({ id: 'cam-a', kind: 'model', model: 'stream@1', inputs: { entityId: lit('camera.demo_front') } });
+    expect(pairingOf(document, entry, 'light')).toEqual({ model: 'stream@1', domains: ['camera'] });
   });
 
   it('pairs a plain switch source without retaining a power model', () => {

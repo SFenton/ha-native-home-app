@@ -29,8 +29,7 @@ import {
 } from './model-reads';
 import { pendingCompositionCapabilities } from './pending';
 import { navigationGridSourceId, navigationItemsGridCapability } from './navigation-grid';
-import { videoCameraSourceCapability } from './camera';
-import { cameraVideoSources } from './camera-tile-edit';
+import { streamIssues, type PlayerAction } from './stream';
 import { checkPipelineProvider, checkPipelineRead, checkPipelineSource, checkRepeatProvider } from './pipeline/compile';
 import { checkRepeat, REPEAT_PAGING_OPTIONS, REPEAT_PRESENTATION, usesRepeatPagingOptions, usesRepeatPresentation } from './repeat';
 import { checkChartOperandKind, checkChartSource } from './chart-source';
@@ -173,7 +172,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   ...remoteCapabilities,
   ...deviceProviderCapabilities,
   'sh.remote-speaker-targets@1',
-  'sh.camera-stream@1', 'sh.camera-tile@1', 'sh.camera-video@1', 'sh.camera-controls@1', 'sh.camera-viewer@1',
+  'sh.stream@1', 'sh.video@1', 'sh.player-action@1', 'sh.overlay-content@1', 'sh.stack-single-pane@1', 'sh.control-tile-parts@1', 'sh.component-stream-source@1', 'sh.dynamic-artwork@1', 'sh.image-refresh@1',
   'sh.activity-presentation@1', 'sh.native-extensions@1', 'sh.route-links@1',
   'sh.call-service@1', 'sh.bound-control@1', 'sh.visible-when@1', 'sh.selected-when@1', 'sh.operands@1',
   'sh.todo-collection@1',
@@ -200,7 +199,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, 'sh.overview-glyph-tint@1', COMPONENT_VALUES_CAPABILITY,
   `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`,
   'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
-  'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
+  'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', 'sh.text-ticker-wrap@1', 
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
   WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
   FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, HTTP_REQUEST_CAPABILITY, REMOTE_IMAGE_CAPABILITY,
@@ -719,8 +718,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const vacuumRefs: { control: VacuumControl; path: string }[] = [];
   const profileRefs: { id: string; path: string }[] = [];
   const settingsRefs: { id: string; kind: SettingsKind; path: string }[] = [];
-  const cameraRefs: { id: string; path: string; records: boolean }[] = [];
-  const cameraPresentations: { source: string; modal: string; path: string }[] = [];
+  const streamRefs: { id: string; path: string }[] = [];
+  const player = (value: PlayerAction, path: string) => { capabilities.add('sh.player-action@1'); streamRefs.push({ id: value.sourceId, path: `${path}/sourceId` }); };
   const reads: { read: Extract<Operand,{type:'read'}> & {from:{type:'source';sourceId:string;path:string[]}}; path: string }[] = [];
   /** Nodes that name a source as their provider; a Data Flow (`pipeline@1`) must be a rows flow. */
   const providerRefs: { id: string; node: { type: 'row-collection' | 'collection'; template?: string; refreshable?: boolean }; path: string }[] = [];
@@ -948,6 +947,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       else if (!acceptsLocalValue(field, value.value)) add('binding_type', `${path}/value`);
       return;
     }
+    if (value.type === 'player') { player(value, path); return; }
     if (value.type === 'sequence') { sequence(value, path); return; }
     if (value.type === 'call-service') { useCall(value, path, false); return; }
       function sequence(value: SequenceAction, path: string) {
@@ -995,6 +995,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             }
             condition(step.when, `${p}/when`);
             if (step.type === 'sequence') add('invalid_combination', `${p}/type`);
+            if (step.type === 'player') player(step, p);
             if (undo && !['call-service', 'http-request', 'set-local', 'refresh', 'show', 'confirm'].includes(step.type)) add('invalid_combination', `${p}/type`);
             if (step.type === 'http-request') { calls++; if (undo && calls > ACTION_LIMITS.undoCalls) add('limit_exceeded', p); }
             if (step.type === 'call-service') {
@@ -1310,6 +1311,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     if (props.groups) partition(props.groups, `${p}/props/groups`);
     if (collapse) {
+      if (collapse.when.includes('single-pane')) capabilities.add('sh.stack-single-pane@1');
       if (props.axis !== 'horizontal') add('invalid_combination', `${p}/props/collapse`);
       if (new Set(collapse.when).size !== collapse.when.length) add('invalid_value', `${p}/props/collapse/when`);
       collapse.fits?.forEach((childId, index) => { if (!ids.has(childId)) add('invalid_reference', `${p}/props/collapse/fits/${index}`); });
@@ -1456,6 +1458,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (item.children.length === 0) { add('missing_required', `${p}/children`); return; }
     const onTop = item.children.slice(1);
     const anchored = new Set<string>();
+    if (item.props.anchors.some(anchor => anchor.width === 'fill') || onTop.some(child => ['stack', 'symbol', 'shape'].includes(view(child).type))) capabilities.add('sh.overlay-content@1');
     item.props.anchors.forEach((entry, index) => {
       if (!onTop.some(child => child.id === entry.childId)) add('invalid_reference', `${p}/props/anchors/${index}/childId`);
       else if (anchored.has(entry.childId)) add('duplicate_id', `${p}/props/anchors/${index}/childId`);
@@ -1466,7 +1469,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (shown.type === 'overlay') add('invalid_combination', `${p}/children/${index}/type`);
       if (index === 0) return;
       if (!anchored.has(child.id)) add('missing_required', `${p}/props/anchors`);
-      const allowed = shown.type === 'primary-button' || shown.type === 'status-pill' || shown.type === 'text' || (shown.type === 'bound-control' && shown.props.kind === 'button');
+      const allowed = shown.type === 'primary-button' || shown.type === 'status-pill' || shown.type === 'text' || shown.type === 'stack' || shown.type === 'symbol' || shown.type === 'shape' || (shown.type === 'bound-control' && shown.props.kind === 'button');
       if (!allowed) add('invalid_combination', `${p}/children/${index}/type`);
     });
     components(item.children, `${p}/children`, depth + 1);
@@ -1633,12 +1636,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       useCall(from.action, `${p}/props/optionsFrom/action`, true);
     }
     const asRow = kind === 'toggle' && (props.surface ?? 'row') === 'row';
+    const tile = props.surface === 'tile' && (kind === 'toggle' || kind === 'button');
+    if (tile && (kind === 'button' || props.subtitle !== undefined)) capabilities.add('sh.control-tile-parts@1');
     const check = props.face === 'check';
     const parts: [string, unknown][] = [['subtitle', props.subtitle], ['hint', props.hint], ['metrics', props.metrics], ['failureText', props.failureText], ['glyph', props.glyph]];
     for (const [key, value] of parts) {
       if (value === undefined) continue;
-      require('bound-row-parts');
-      if (!asRow || (check && key !== 'hint' && key !== 'failureText')) add('invalid_combination', `${p}/props/${key}`);
+      if (tile && key === 'subtitle') capabilities.add('sh.control-tile-parts@1');
+      else { require('bound-row-parts'); if (!asRow || (check && key !== 'hint' && key !== 'failureText')) add('invalid_combination', `${p}/props/${key}`); }
     }
     if (props.subtitle) binding(props.subtitle, 'string', `${p}/props/subtitle`);
     if (props.glyph) {
@@ -1751,12 +1756,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (intent) action(intent, actionPath);
     if (copy) { require('state-words'); overviewWords.push({ sourceId, words: copy, path: wordsPath }); }
   }
-  function cameraTile(sourceId: string, sourcePath: string, intent: Extract<ActionSlot, { type: 'present' }>, path: string) {
-    require('bindings');
-    cameraRefs.push({ id: sourceId, path: sourcePath, records: false });
-    cameraPresentations.push({ source: sourceId, modal: intent.modalId, path: `${path}/modalId` });
-    action(intent, path);
-  }
   /** `single` makes `items` hold the one node whose own pointer is `path` (a library entry's `node`), not a list at `path`. */
   function components(items: CompositionNode[], path: string, depth = 1, grid = false, single = false) {
     if (depth === 1) {
@@ -1836,6 +1835,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           require('info-box'); binding(item.props.message, 'string', `${p}/props/message`); break;
         case 'remote-image':
           for (const [key, operand] of Object.entries(item.props.image.params)) useOperand(operand, `${p}/props/image/params/${key}`);
+          if (item.props.refreshSeconds !== undefined) capabilities.add('sh.image-refresh@1');
           if (item.a11y.element === 'image') binding(item.a11y.label, 'string', `${p}/a11y/label`);
           if (item.action) action(item.action, `${p}/action`);
           break;
@@ -1965,7 +1965,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             else capabilities.add(CONTINUOUS_COMMIT_CAPABILITY);
           }
           if (['color-picker', 'time-picker', 'date-picker'].includes(kind) && (item.onDragChange || item.onRelease)) add('invalid_combination', `${p}/${item.onDragChange ? 'onDragChange' : 'onRelease'}`);
-          if (props.holdRepeat && (item.action?.confirmation?.type === 'additional' || ['lock', 'alarm_control_panel', 'cover', 'valve', 'homeassistant'].includes(item.action?.domain ?? ''))) add('invalid_combination', `${p}/props/holdRepeat`);
+          if (props.holdRepeat && item.action?.type === 'call-service' && (item.action.confirmation?.type === 'additional' || ['lock', 'alarm_control_panel', 'cover', 'valve', 'homeassistant'].includes(item.action.domain))) add('invalid_combination', `${p}/props/holdRepeat`);
           if (props.ticks && props.range) {
             if (!onGrid(props.range, props.range.min + props.ticks.interval) || (props.range.max - props.range.min) / props.ticks.interval + 1 > 41) add('invalid_value', `${p}/props/ticks/interval`);
             props.ticks.labels?.forEach((label, index) => { if (!onGrid(props.range!, label.value)) add('invalid_value', `${p}/props/ticks/labels/${index}/value`); });
@@ -1995,7 +1995,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             if (props.color.activeMode) useOperand(props.color.activeMode, `${p}/props/color/activeMode`);
           }
           if (props.limits) for (const key of ['min', 'max'] as const) if (props.limits[key]) useOperand(props.limits[key]!, `${p}/props/limits/${key}`);
-          if (props.surface !== undefined && kind !== 'toggle') add('invalid_combination', `${p}/props/surface`);
+          if (props.surface !== undefined && kind !== 'toggle' && kind !== 'button') add('invalid_combination', `${p}/props/surface`);
           const allowed = boundControlProps[kind];
           const actionKeys = boundControlActions[kind];
           for (const key of kindDependentProps)
@@ -2010,13 +2010,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             continuousPolicy(props.commit, `${p}/props/commit`, range, 'slider');
             continuousAction(item.onDragChange, `${p}/onDragChange`, true, props.commit, range, 'slider');
             continuousAction(item.onRelease, `${p}/onRelease`, false, props.commit, range, 'slider');
-            if (props.commit !== undefined && props.commit !== 'release' && item.action?.confirmation?.type === 'additional') add('invalid_combination', `${p}/action/confirmation`);
+            if (props.commit !== undefined && props.commit !== 'release' && item.action?.type === 'call-service' && item.action.confirmation?.type === 'additional') add('invalid_combination', `${p}/action/confirmation`);
           }
           for (const key of ['onAction', 'offAction', 'action'] as const) {
             const call = item[key];
             if (call) {
-              useCall(call, `${p}/${key}`, kind !== 'button');
-              if (['text-submit', 'time-picker', 'date-picker'].includes(kind)) {
+              if (call.type === 'player') { if (kind !== 'toggle' && kind !== 'button') add('invalid_combination', `${p}/${key}/type`); player(call, `${p}/${key}`); }
+              else useCall(call, `${p}/${key}`, kind !== 'button');
+              if (call.type === 'call-service' && ['text-submit', 'time-picker', 'date-picker'].includes(kind)) {
                 const uses = (value: unknown): boolean => value !== null && typeof value === 'object' && (Array.isArray(value) ? value.some(uses) : (value as { type?: string }).type === 'control' || Object.values(value).some(uses));
                 if (!uses(call)) add('invalid_combination', `${p}/${key}`);
               }
@@ -2267,26 +2268,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           vacuumRefs.push({ control: item, path: `${p}/props` });
           break;
         }
-        case 'camera-tile':
-          require('camera-tile');
-          cameraTile(item.props.sourceId, `${p}/props/sourceId`, item.action, `${p}/action`); break;
-        case 'camera-video':
-        case 'camera-controls':
-        case 'camera-viewer':
         case 'video': {
-          require('bindings');
-          if (item.type === 'video') require('video-camera-source');
-          if (item.type === 'camera-viewer') require('camera-viewer');
-          if (item.type !== 'camera-controls') require('camera-video');
-          const controls = 'controls' in item.props ? item.props.controls : undefined;
-          if (controls) require('camera-controls');
-          const seen = new Set<string>();
-          controls?.forEach((control, index) => {
-            if (seen.has(control.intent)) add('invalid_combination', `${p}/props/controls/${index}/intent`);
-            seen.add(control.intent);
-          });
-          cameraRefs.push({ id: item.type === 'video' ? item.binding.sourceId : item.props.sourceId,
-            path: `${p}/${item.type === 'video' ? 'binding' : 'props'}/sourceId`, records: seen.has('record') });
+          capabilities.add('sh.video@1'); require('bindings');
+          streamRefs.push({ id: item.props.sourceId, path: `${p}/props/sourceId` });
+          if (item.a11y?.element === 'image') binding(item.a11y.label, 'string', `${p}/a11y/label`);
           break;
         }
         case 'notification-permission-banner': require('bootstrap-notifications'); break;
@@ -2397,11 +2382,16 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
               if (!asset) add('invalid_reference', `${at}/assetId`);
               else if (asset.role !== 'content-image') add('invalid_combination', `${at}/assetId`);
               referencedAssets.add(artwork.assetId);
+            } else if (artwork.type === 'entity-picture') {
+              if (artwork.sourceId && artwork.entity) add('invalid_combination', `${at}/entity`);
+              else if (!artwork.sourceId && !artwork.entity) add('missing_required', `${at}/sourceId`);
+              if (artwork.sourceId) { const source = collected.source(artwork.sourceId, `${at}/sourceId`); if (!source) add('invalid_reference', `${at}/sourceId`); else if (source.kind !== 'ha-entity') add('binding_type', `${at}/sourceId`); }
+              if (artwork.entity) { capabilities.add('sh.dynamic-artwork@1'); require('operands'); require('bindings'); useOperand(artwork.entity, `${at}/entity`); const kind = operandKind(artwork.entity); if (kind !== undefined && kind !== 'string') add('binding_type', `${at}/entity`); }
             } else {
-              const source = collected.source(artwork.sourceId, `${at}/sourceId`);
-              if (!source) add('invalid_reference', `${at}/sourceId`);
-              else if (source.kind !== 'ha-entity') add('binding_type', `${at}/sourceId`);
+              capabilities.add('sh.dynamic-artwork@1'); capabilities.add('sh.http-request@1');
+              for (const [key, operand] of Object.entries(artwork.params)) useOperand(operand, `${at}/params/${key}`);
             }
+            if (artwork.refreshSeconds !== undefined) capabilities.add('sh.image-refresh@1');
           }
           if (isStateTileFaceBinding(item.binding)) {
             const wake = isStateTileWakeFaceBinding(item.binding);
@@ -2659,7 +2649,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const tab = navigation.tabs.find(tab => tab.id === navigation.initialTabId);
     if (tab && tab.pageId !== navigation.initialPageId) add('invalid_combination', '/document/navigation/initialTabId');
   }
-  const cameraEntities = new Set<string>();
   [...document.dataSources.map((source, i) => ({ source, path: `/document/dataSources/${i}` })), ...privateSources].forEach(({ source, path: p }) => {
     require('bindings');
     register('source', source.id, `${p}/id`);
@@ -2750,16 +2739,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value)) add('invalid_value', `${path}/value`);
         else if (!value.startsWith(`${domain}.`)) add('invalid_combination', `${path}/value`);
       };
-      if (source.model === 'camera-stream@1') {
-        literalEntity(source.inputs.entityId.value, `${p}/inputs/entityId`, 'camera');
-        literalEntity(source.inputs.snapshotEntityId.value, `${p}/inputs/snapshotEntityId`, 'camera');
-        if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(source.inputs.rtcStreamId)) add('invalid_value', `${p}/inputs/rtcStreamId`);
-        if (cameraEntities.has(source.inputs.entityId.value)) add('invalid_combination', `${p}/inputs/entityId`);
-        cameraEntities.add(source.inputs.entityId.value);
-        if (source.inputs.recording.type === 'script') {
-          literalEntity(source.inputs.recording.stateEntityId.value, `${p}/inputs/recording/stateEntityId`, 'input_boolean');
-          literalEntity(source.inputs.recording.scriptEntityId.value, `${p}/inputs/recording/scriptEntityId`, 'script');
-        }
+      if (source.model === 'stream@1') {
+        if (p.includes('/componentLibrary/')) capabilities.add('sh.component-stream-source@1');
+        const owner = document.componentLibrary?.find(entry => p.startsWith(`/document/componentLibrary/${document.componentLibrary!.indexOf(entry)}/sources/`));
+        const siblings = owner?.sources?.filter(item => item.id !== source.id.split('~').at(-1)).map(item => item.id) ?? [];
+        for (const issue of streamIssues(source, p, siblings)) add(issue.code, issue.pointer);
+        if (source.inputs.poster?.type === 'http-request') { capabilities.add('sh.http-request@1'); for (const [key, operand] of Object.entries(source.inputs.poster.params)) useOperand(operand, `${p}/inputs/poster/params/${key}`); }
+        if (source.inputs.snapshotRefreshSeconds !== undefined) capabilities.add('sh.image-refresh@1');
       } else if (source.model === 'household-away-status@1') literalEntity(source.inputs.entityId.value, `${p}/inputs/entityId`, 'sensor');
       else if (source.model === 'sprinkler-state@1') {
         const inputs = source.inputs;
@@ -2885,22 +2871,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     else add(ref.code, ref.path);
   }
-  for (const ref of cameraRefs) {
+  for (const ref of streamRefs) {
     const source = collected.source(ref.id, ref.path);
     if (!source) add('invalid_reference', ref.path);
-    else if (source.kind !== 'model' || source.model !== 'camera-stream@1') add('binding_type', ref.path);
-    else if (ref.records && source.inputs.recording.type === 'disabled') add('invalid_combination', ref.path);
-  }
-  document.modals.forEach((modal, index) => {
-    if (!cameraVideoSources(expanded.modals[index].components).length) return;
-    const path = `/document/modals/${index}/presentation`;
-    if (modal.presentation.height.type !== 'full') add('invalid_combination', `${path}/height`);
-    if (modal.presentation.width !== 'page') add('invalid_combination', `${path}/width`);
-    if (modal.presentation.appearance !== 'dark') add('invalid_combination', `${path}/appearance`);
-  });
-  for (const ref of cameraPresentations) {
-    const modal = expanded.modals.find(modal => modal.id === ref.modal);
-    if (modal && !cameraVideoSources(modal.components).includes(ref.source)) add('invalid_combination', ref.path);
+    else if (source.kind !== 'model' || source.model !== 'stream@1') add('binding_type', ref.path);
   }
   for (const ref of homeRefs) {
     const source = collected.source(ref.id, ref.path);

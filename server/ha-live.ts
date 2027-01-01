@@ -503,6 +503,14 @@ export function wantedAttributes(draft: () => { revision: number; document: Comp
  */
 export function pictureWanted(entityId: string, wanted: ReadonlySet<string>, document: unknown): boolean {
   if (wanted.has(entityId)) return true;
+  const walk = (value: unknown): boolean => {
+    if (!value || typeof value !== 'object') return false;
+    if (Array.isArray(value)) return value.some(walk);
+    const item = value as Record<string, unknown>;
+    if (item.type === 'entity-picture' && item.entity !== undefined) return true;
+    return Object.values(item).some(walk);
+  };
+  if (walk(document)) return true;
   const match = /^camera\.([a-z0-9_]+)_map_data$/.exec(entityId);
   return Boolean(match && JSON.stringify(document ?? null).includes(`"${match[1]}"`));
 }

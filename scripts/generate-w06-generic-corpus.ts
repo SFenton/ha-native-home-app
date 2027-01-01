@@ -6,7 +6,6 @@ import { CompositionValidationError } from '../src/shared/composition/json';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { stylePreset, stylePresets } from '../src/shared/composition/state-style-presets';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
-import camera from '../tests/fixtures/camera-composition.json';
 
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
 const indexPath = path.join(root, 'index.json');
@@ -81,15 +80,3 @@ for (const item of cases) {
 }
 writeFileSync(indexPath, JSON.stringify(index, null, 2) + '\n');
 
-const cameraFile = path.join(root, 'accept/camera-tile-face.json');
-const cameraEnvelope = JSON.parse(readFileSync(cameraFile, 'utf8'));
-const cameraBase = JSON.parse(readFileSync(path.join(root, 'accept/fixture-composition-first-slice.json'), 'utf8'));
-const cameraDocument = structuredClone(cameraBase.document) as CompositionDocument;
-cameraDocument.dataSources.push(camera.source as CompositionDocument['dataSources'][number]);
-cameraDocument.pages[0].components.push(camera.tile as CompositionNode);
-cameraDocument.modals[0].components = [camera.viewer as CompositionNode];
-cameraDocument.modals[0].presentation = { ...cameraDocument.modals[0].presentation, width: 'page', appearance: 'dark' };
-cameraEnvelope.document = cameraDocument;
-cameraEnvelope.capabilities = compileCompositionDocument(cameraDocument).capabilities;
-cameraEnvelope.assetManifestSha256 = compositionAssetManifestHash(cameraDocument.assets);
-writeFileSync(cameraFile, JSON.stringify(cameraEnvelope, null, 2) + '\n');

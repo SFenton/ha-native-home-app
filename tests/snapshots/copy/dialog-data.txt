@@ -1,12 +1,12 @@
 From Home Assistant · read only
 In Use ·
-73
+71
 Everything ·
-73
+71
 No Area
 ·
 Demo entity 125, Demo entity 128…
-73
+71
 Listed while a tile or flow reads it. Nothing to add or clean up.
 Models
 ·
@@ -19,6 +19,6 @@ Home Assistant entities
 Find an entity, device or area
 Find an entity or area
 From Home Assistant
-No Area, 73
+No Area, 71
 App and model sources
 Models, 51

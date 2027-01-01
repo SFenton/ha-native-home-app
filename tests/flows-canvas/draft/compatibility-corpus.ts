@@ -89,7 +89,6 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/bound-color-navigation-tile.json": "f0ea335cf74e99069706912b8596d2fa8113d84b3a149e08d88056fddcbf2693",
   "contract/corpus/accept/bound-color-room-card-state-colors.json": "26db4af3176aec5917bad873f9631b9eb156d6fbe9b7ca3370f8b46f2beabd61",
   "contract/corpus/accept/bound-symbol-chip.json": "a95e1efcb1f37e0327f7994f2289e11f585f5b8adde8985c13745e1bdc7ffbf1",
-  "contract/corpus/accept/camera-tile-face.json": "41ba878d4aadeda98357e59b486752ae5b71527900186c8eb241a76492bca81a",
   "contract/corpus/accept/chart-a11y-bound-label.json": "ad4201d7d978ba96117da6e6251197c7c8bd75e430e3f229b88c56412ee3477a",
   "contract/corpus/accept/chart-a11y-series.json": "80ed4f87764eda4f87a0174e88ef2e07a019b2fedb0cfac7da5f87e3d581f2a9",
   "contract/corpus/accept/chart-area-look.json": "83a2a4ece248a5d339e795349c14333968f682fb866f5e5ebad3089bf0ed15d0",
@@ -306,7 +305,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/family-wake-tile.json": "422625cb0523c34a3e9cec71a7c2d14ceb747c6c1aeaa66a4f98fbc6e13e2de7",
   "contract/corpus/accept/fixture-composition-first-slice.json": "0a8550e08ebb2e87a80e9650a98ce8a9fa0e72e65a6fd6fddb53ba9c7a87e495",
   "contract/corpus/accept/fixture-device-providers.json": "25b0e48c8db0a332dd7e720256fa85ea3e158da80e9a92946ec64b15528d697e",
-  "contract/corpus/accept/fixture-home-domains.json": "5d91c9156821a10654d17bd03b9ba501476f29ef0f2c73d0828f746830b76530",
+  "contract/corpus/accept/fixture-home-domains.json": "d4ab61116fb5c7dea8f1d96a5e4e5336c29eb63e2d2d31a4fa07e2062fda2810",
   "contract/corpus/accept/fixture-home-primitives.json": "a43047c073c19ec783b0e0feff0bd84100b7b17853da9cd37d4809e302de6ec9",
   "contract/corpus/accept/fixture-remote-composition.json": "9eecb433fe3a86649a70421db0643660484bffdfea3456ab419f9311b6646d2b",
   "contract/corpus/accept/flow-average-numbers.json": "a845df9eed379f90742a989dc0c12291e56c79764395e8e1c9daa27287432444",
@@ -706,7 +705,6 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/todo-collection-grocery-page.json": "700f9f32f0caed4270abc440243722b4c2df9e5e459dc5a4cd5789e7f141d7fd",
   "contract/corpus/accept/todo-collection-source-without-collection.json": "6ea5f9d1d2d2baf7e9d3dae4a7137e8e4c8604c07b23157cab55f244413c426b",
   "contract/corpus/accept/todo-collection-task-page.json": "65e0141d519deff881bf9c0422ab1eb78c99aef4cdb93be3d4b0a953050e6939",
-  "contract/corpus/accept/video-camera-with-controls.json": "98011b8f857c331e9f795b66cc8dfae9f4fdebd9a16f945bd229b950d732a9be",
   "contract/corpus/accept/weather-briefing-repeat.json": "7234a2fd7813d6cf5293cb2923b40604dcf5762ed54c5bc51c290c2bbaef4ec9",
   "contract/corpus/accept/weather-current-text.json": "da4969190a287d1a02757b3d37c3034e23285df3343a8b88973bf6936dc396c2",
   "contract/corpus/accept/weather-forecast-hero.json": "314cf6ab417a06c7e87126fc9c2dcb6f05c6d5cc3b6e707ff7d52ee6bc69bffe",
@@ -951,9 +949,9 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/component-source-binding-not-an-entity-field.json": "14b731e82d18970ea7f3af0c8feca23a42c8603269ecb227411dbb4f6b592161",
   "contract/corpus/reject/component-source-binding-unknown-source.json": "b64bef6f3c4045f1716d7f874ede45081fb18dd763a499f26d5b9f7b6ee3e7f8",
   "contract/corpus/reject/component-source-duplicate-id.json": "7efb8156f01a9cce0c4ad4fc3767d6d48c472a17aab9e9c283f912667525e7d5",
-  "contract/corpus/reject/component-source-entity-not-literal.json": "6c6588604eaf355f6a0ebefe0b08d5e1c5faf1d23d904bf2b015a0fc78a24cc3",
+  "contract/corpus/reject/component-source-entity-not-literal.json": "013a6ae2093a4c265fcfd5df420905c9bb6ddac3485d3d864fc93f0a7117eed8",
   "contract/corpus/reject/component-source-id-not-an-identifier.json": "3f5404ad33e41d9241e7e9c06360f1aa737dae6205ab2f7dbbbbdad6de6d9e1a",
-  "contract/corpus/reject/component-source-not-an-entity-source.json": "c62b885c0c55268cab2b6a1bc662faefeef0a1370719b75b2b9b830dbbb88153",
+  "contract/corpus/reject/component-source-not-an-entity-source.json": "f4d4ebadd72565b9c72da3c17ddc942147e7190b4e2579c1aa5cf564e2aaf412",
   "contract/corpus/reject/component-source-unknown-field.json": "b32da1b9d0118d471f73378a1749feb69e8c4c41842708fe46686be63d64b945",
   "contract/corpus/reject/component-source-unknown-in-body.json": "777b5211c0de45aa5c8c427fd8519d0770132a40d8f37db6e30d7215fe05ccce",
   "contract/corpus/reject/component-sources-over-document-limit.json": "e0e57a98225629473c327f290b82b48524eaddab905cc472641cd3dc01b1d716",
@@ -1327,7 +1325,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/global-chrome-levels-two-levels.json": "bfe41eb67f4a1de5d83e483fc528b188a26c31ac53cbd47d2dee23c76d934188",
   "contract/corpus/reject/grammar-bound-button-control-value.json": "ca8bac0c584140cc2fdd049810a54d32bdbfa3c841fed383606fa546f0dc7630",
   "contract/corpus/reject/grammar-bound-button-in-module-list.json": "0fdb5c27e6239a5a59cfa0d3f0c7d8b014d7bae94d835cf2b82e4368abc715ae",
-  "contract/corpus/reject/grammar-bound-button-with-surface.json": "cd0d6051ae0caf72530d36923c2e81ca7007160395cffe408a8b52860de137ae",
+  "contract/corpus/reject/grammar-bound-button-with-surface.json": "e7755bfdd6ba5c61161fc8df56fb2167bc8cf67a87ff87272cde1040e9f258a2",
   "contract/corpus/reject/grammar-bound-slider-invalid-range.json": "288c9e91169086ba22206bc1c76a3a34c4f86bc0fe9d4ea400602eaa2c8d4b42",
   "contract/corpus/reject/grammar-bound-stepper-format-without-hole.json": "081ecd78597bf9489960827bdab93e642686121b585ff117b3d77f54a3175f24",
   "contract/corpus/reject/grammar-bound-stepper-step-does-not-divide.json": "919d5924a46ec523d1d92ec3a028e95d7268d161fe1dc3c9de6c71a0e491df2e",
@@ -2153,16 +2151,16 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/weather-summary-undeclared.json": "66d7922e4cfe552293e668225a7b6a0c88194ae9dbc00918fce87aca7e276590",
   "contract/corpus/reject/weather-summary-unknown-field.json": "19fdc1468c48f23c54b6f074f4b7df330271c268a43976f4c71de43000af5930",
   "src/preview2/fixtures/device-controls.json": "f00ccac47238070c09f4d13e4da526bfca42a7e417206a2b9f02f8183f4b2355",
-  "src/preview2/fixtures/home-domains.json": "76a5ba0ac49f0757ab273ce20fa4638e2bd5c90d4d91f3be0f24eb8d3f707049",
+  "src/preview2/fixtures/home-domains.json": "58918f337279ea79450733bc2bbe394eb1aa693923682b5a44e60bbbcdd44786",
   "src/preview2/fixtures/logic-gallery.json": "244a72a5ca6f5dd9538a23f13f5b2bf401199108be04fc73e098ae9cdc5b5a4b",
   "tests/fixtures/composition-first-slice.json": "73ec87e496436963e47f52ba3174b519046ff4c35e002e6ac0e1e587db86a901",
   "tests/fixtures/device-providers.json": "5d8d55f2ba7b939f05da0fb6ce44d277257a2411def3235cd2627bc0977db682",
   "tests/fixtures/home-primitives.json": "574ea249c435f86955690ea9390b84697a2711cfca4e980d27d8a572f36d0ae1",
   "tests/fixtures/remote-composition.json": "239659e17b33726287ff6e2955fc468dcf7d2bcd0742716065931b54ed857da4",
-  "tests/fixtures/templates-lamps-set.json": "cb662c0ae9bc4875eb76cf4a3d9903ef68c8ff5768b7f0f1eff8a40a26b2b33b",
-  "tests/fixtures/templates-lamps.json": "7c99a769aa1dbff9301af9ed0fd538eb39ffa55cbe378587809a06366a640ddc",
-  "tests/fixtures/templates-light-tile.json": "ae894388a23e42e4cf31f89643b87d41cd7c73db579119e20f05833f036f4281",
-  "tests/fixtures/templates-repeats.json": "eee0b1fc0bb560657dc4f1300fbdd38209378a390deba3a50a7e83975097d002"
+  "tests/fixtures/templates-lamps-set.json": "abc63e9ff54c3984df876faadf5b968f902206332aa42352b9cf73b635f86154",
+  "tests/fixtures/templates-lamps.json": "5df691c154cf77de8775f28649579875fa8a8bd564481c6552e75521f8d7fb1a",
+  "tests/fixtures/templates-light-tile.json": "454a78b9126ee2a380820c63a3b32528990baa53511cece86e8e8ca5531224cd",
+  "tests/fixtures/templates-repeats.json": "36fe68f3bf4b0bebd21c381debaf63c4ba1973b6d78976e3b34f4c52151ad9bd"
 };
 
 export const newCompatibilityFiles = [
@@ -2478,7 +2476,6 @@ export const newCompatibilityFiles = [
   'reject/climate-toggle-wrong-model.json',
   'accept/app-launch-tile.json',
   'accept/component-example-fan-sheet.json',
-  'accept/camera-tile-face.json',
   'accept/climate-presentation-away.json',
   'accept/climate-presentation-menus.json',
   'accept/climate-toggle-input-boolean.json',
@@ -2490,7 +2487,6 @@ export const newCompatibilityFiles = [
   'accept/sheet-reveal-grouped.json',
   'accept/stack-background-action-independent-children.json',
   'accept/text-ticker-wrap-in-header.json',
-  'accept/video-camera-with-controls.json',
   'accept/weather-briefing-repeat.json',
   'accept/weather-current-text.json',
   'accept/weather-forecast-hero.json',
@@ -2587,16 +2583,18 @@ export const activeCompatibilityAdditions = [
   'reject/schedule-editor-reserved-key.json', 'reject/schedule-editor-unknown-when-field.json',
   ...migratedCompatibilityCases.map(item => item.after),
   ...newCompatibilityFiles,
+  ...['accept/stream-basic.json','accept/stream-transports.json','accept/video.json','accept/player.json','accept/overlay.json','accept/overlay-component.json','accept/stack-single-pane.json','accept/bound-control-tile.json','accept/tile-artwork-http.json','accept/tile-artwork-operand.json','accept/component-stream-owned.json','reject/stream-empty.json','reject/stream-url-0.json','reject/stream-url-1.json','reject/stream-url-2.json','reject/stream-url-3.json','reject/stream-url-4.json','reject/stream-url-5.json','reject/stream-command.json','reject/stream-duplicate.json','reject/video-bad-source.json','reject/player-bad-source.json','reject/component-stream-owned-invalid.json'].map(corpus),
 ].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file)).sort();
 
 const reviewedChangeFiles = new Set([
   ...activeCompatibilityAdditions,
   ...Object.keys(updatedCompatibilityCases),
+  ...['accept/fixture-home-domains.json','reject/component-source-not-an-entity-source.json','reject/component-source-entity-not-literal.json','reject/grammar-bound-button-with-surface.json'].map(corpus),
 ]);
 
 export const compatibilityHashes = {
   "frozenCount": 26,
-  "activeCount": 2175,
+  "activeCount": 2196,
   "frozenIdentity": "4167634a3432031aed4734d8742402586da59944b46615d404846cca8093b513",
   "frozenResult": "9c6f838306cb26ac1b3e37e0907e678a68db571da5eff87f9fa8aedc630f400a"
 };

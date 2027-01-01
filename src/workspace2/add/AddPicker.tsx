@@ -4,8 +4,6 @@ import { request } from '../../api';
 import { buildStateMap, newStateTile, styleFromEntity } from '../../shared/composition/state-style-library';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import { overviewTileSources } from '../../shared/composition/overview-tile';
-import { cameraTileTargets } from '../../shared/composition/camera-tile-edit';
-import { cameraStreamSources } from '../../shared/composition/video-edit';
 import { Icon } from '../../ui';
 import EntityList from '../pickers/EntityList';
 import { recents, remember } from '../pickers/entities';
@@ -90,35 +88,21 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
     <button type="button" className="w2-add-back" onClick={() => setStyling(undefined)}>Back</button>
   </div>;
   if (modelAsk?.asks === 'robot') return <RobotAsk document={document} title={title} onClose={onClose} onBack={() => setModelAsk(undefined)} onChoose={(made, sources) => onChoose({ type: 'map', made: { ...made, sources } })}/>;
-  if (modelAsk?.asks === 'camera-preview') {
-    const targets = cameraTileTargets(document);
-    return <div className="w2-add" data-testid="add-picker">
-      <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
-      <h3 className="w2-add-question">Choose a Camera Viewer</h3>
-      {targets.length ? <div className="w2-add-choices" role="group" aria-label="Camera viewers">
-        {targets.map(target => <button key={target.key} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
-          remember('tiles', modelAsk.key);
-          onChoose({ type: modelAsk.key, made: modelAsk.make({ document, cameraTargetKey: target.key }) });
-        }}><span className="w2-add-choice-name">{target.title}</span><span className="w2-add-choice-detail">{target.entityId} · {target.action.modalId}</span></button>)}
-      </div> : <p className="w2-caption">Add a camera video or viewer to a full-height, page-width dark sheet first.</p>}
-      <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
-    </div>;
-  }
   if (modelAsk?.asks === 'video') {
-    const sources = cameraStreamSources(document);
+    const sources = document.dataSources.filter(source => source.kind === 'model' && source.model === 'stream@1');
     return <div className="w2-add" data-testid="add-picker">
       <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
       <h3 className="w2-add-question">Choose a Video Source</h3>
       {sources.length ? <div className="w2-add-choices" role="group" aria-label="Video sources">
         {sources.map(source => {
-          const entityId = source.inputs.entityId.value;
+          const entityId = source.inputs.entityId?.value ?? source.id;
           const name = entities.find(row => row.entityId === entityId)?.name ?? entityId;
           return <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
             remember('tiles', modelAsk.key);
             onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId: source.id, name }) });
           }}><span className="w2-add-choice-name">{name}</span><span className="w2-add-choice-detail">{source.id}</span></button>;
         })}
-      </div> : <p className="w2-caption">Add a camera stream in Data first.</p>}
+      </div> : <p className="w2-caption">Add a stream in Data first.</p>}
       <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
     </div>;
   }

@@ -161,7 +161,7 @@ describe('componentLocations', () => {
 
 describe('replaceAt structural sharing', () => {
   const leafPath = (document: CompositionDocument) => {
-    const leaf = componentLocations(document).find(item => compositionChildren(item.node).length === 0 && item.node.type !== 'camera-tile')!;
+    const leaf = componentLocations(document).find(item => compositionChildren(item.node).length === 0 && item.node.type !== 'video')!;
     return [...leaf.path, 'title'];
   };
 

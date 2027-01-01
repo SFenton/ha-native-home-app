@@ -57,7 +57,7 @@ const families: { family: string; type: string; id?: string; /** The field edite
   // The reported bug: Add Hint puts an empty hint on the link, which the compiler refuses until it is filled.
   { family: 'content (settings link)', type: 'settings-link', invalid: { at: ['props', 'hint'], value: '' } },
   { family: 'panels', type: 'weather-panel', id: 'hc-weather-summary' },
-  { family: 'cameras', type: 'camera-tile', id: 'hc-camera-0-tile' },
+  { family: 'cameras', type: 'video', id: 'hc-camera-0-tile-video' },
   { family: 'climate', type: 'climate-control', id: 'hc-climate-room-demo-room-1-dial' },
   { family: 'rooms', type: 'room-overview-tile', id: 'hc-climate-demo-room-1-tile' },
 ];
@@ -97,7 +97,7 @@ describe.each(families)('$family: a $type', ({ type, id, edit = ['title'], inval
     const shown = result.current.previewDocument!, surface = buildDocumentIndex(shown).get(key)!.surface!;
     const { container } = render(<Preview2 document={shown} mode="edit" surface={{ kind: surface.startsWith('modal:') ? 'modal' : 'page', id: surface.slice(surface.indexOf(':') + 1) }}
       onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false} house={demoHouse(shown)} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
-    expect(readable(container)).toContain(edited);
+    if (type === 'video') expect(container.querySelector('[data-title="Edited video"]')).not.toBeNull(); else expect(readable(container)).toContain(edited);
     // Save and Publish stay held back: the problem is still there to fix.
     expect(result.current.problemCount).toBeGreaterThan(0);
   });

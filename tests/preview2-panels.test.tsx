@@ -5,7 +5,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compositionChildren, compositionNodeSchema, isFlowFormProps, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
 import { authoredNavigationGrid } from '../src/shared/composition/navigation-grid';
-import { authoredVideo } from '../src/shared/composition/video-edit';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import type { NativeForecast, NativeWeatherBriefing } from '../src/shared/native-state';
 import PropertiesPanel from '../src/workspace2/PropertiesPanel';
@@ -31,14 +30,8 @@ function firstOf(type: string, matches: (node: CompositionNode) => boolean = () 
     if (node) return { document, node };
   }
 }
-/** `camera-video` and `camera-controls` have no fixture of their own; they share the viewer's props. */
-function nodeFor(type: string) {
-  if (type !== 'camera-video' && type !== 'camera-controls') return firstOf(type);
-  const viewer = firstOf('camera-viewer')!;
-  const shared = (viewer.node as { props: unknown }).props as { sourceId: string };
-  const props = type === 'camera-video' ? { sourceId: shared.sourceId } : (viewer.node as { props: unknown }).props;
-  return { document: viewer.document, node: { ...viewer.node, id: `demo_${type}`, type, props } as unknown as CompositionNode };
-}
+
+const nodeFor = (type: string) => firstOf(type);
 function legacyWeatherPanel(panel: 'hourly' | 'daily'): CompositionNode {
   const found = nodeFor('weather-panel')!.node;
   if (found.type !== 'weather-panel') throw new Error('Expected weather panel');
@@ -409,7 +402,7 @@ it('uses only the live snapshot for hourly phases, local labels and the spoken u
   expect(view.calls).toEqual([]);
 });
 
-const mine = ['weather-panel', 'room-navigation-grid', 'room-device-control', 'bedroom-control', 'camera-video', 'camera-controls', 'camera-viewer',
+const mine = ['weather-panel', 'room-navigation-grid', 'room-device-control', 'bedroom-control', 'video',
   'row-collection', 'collection', 'form', 'recipe-part', 'pinned-actions', 'bootstrap-message'];
 
 /** The `type` literal of every member of `compositionNodeSchema`. */
@@ -434,14 +427,7 @@ describe('node types of the panels, rooms, cameras and records', () => {
     });
   }
 
-  it.each([false, true])('draws a camera as a poster and never opens a stream (projected=%s)', (projected) => {
-    const hit = nodeFor('camera-viewer')!;
-    if (hit.node.type !== 'camera-viewer') throw Error('Expected camera viewer');
-    const { container } = mount(hit.document, projected ? authoredVideo(hit.node) : hit.node);
-    expect(container.querySelector('video, iframe, img')).toBeNull();
-    expect(container.querySelector('.sh-cam-poster')).not.toBeNull();
-    expect(container.querySelectorAll('.sh-cam-control').length).toBeGreaterThan(0);
-  });
+
   it.each([false, true])('draws every room as an equal-height tile, 150 wide and at most four across (projected=%s)', (projected) => {
     const hit = firstOf('room-navigation-grid')!;
     const open = structuredClone(hit.document);

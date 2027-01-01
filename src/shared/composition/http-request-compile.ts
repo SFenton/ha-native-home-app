@@ -30,6 +30,7 @@ export function httpDocumentIssues(document: CompositionDocument): { issues: Com
   document.componentLibrary?.forEach((entry, index) => {
     walk(entry.node, `/document/componentLibrary/${index}/node`);
     walk(entry.flows, `/document/componentLibrary/${index}/flows`);
+    walk(entry.sources, `/document/componentLibrary/${index}/sources`);
   });
   return { issues, capabilities: [...capabilities] };
 }

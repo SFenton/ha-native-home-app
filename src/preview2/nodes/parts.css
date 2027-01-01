@@ -51,3 +51,9 @@
 .sh-preview2 {
   .sh-segments button.sh-segment-icon { display: grid; place-items: center; min-width: 44px; min-height: 32px; padding: 0 8px; }
 }
+
+.sh-video { min-width: 0; min-height: 0; box-sizing: border-box; }
+.sh-overlay-child[data-width=fill] { min-width: 0; }
+.sh-overlay-child[data-width=fill] > .sh-node { width: 100%; }
+.sh-player-tile { flex-direction: column; justify-content: center; min-height: 82px; width: 100%; color: var(--ink); border: 0; backdrop-filter: blur(16px); }
+.sh-player-tile small { opacity: .65; }

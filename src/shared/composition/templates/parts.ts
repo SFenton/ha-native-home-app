@@ -40,7 +40,7 @@ export function assertGenericTemplateEntry(entry: ComponentEntry): void {
     if ('children' in node) node.children?.forEach(walk);
   };
   walk(entry.node);
-  if (entry.sources?.some(source => source.kind !== 'ha-entity')) throw new Error('Template sources must be ha-entity.');
+  if (entry.sources?.some(source => source.kind !== 'ha-entity' && source.model !== 'stream@1')) throw new Error('Template sources must be ha-entity.');
 }
 
 /** The first bound field is the argument's default, as for any other saved component. */

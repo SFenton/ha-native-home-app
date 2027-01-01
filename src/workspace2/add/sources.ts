@@ -72,14 +72,6 @@ function pointAt(document: CompositionDocument, path: EditorPath, sourceId: stri
   if (node.binding) next = replaceAt(next, [...path, 'binding', 'sourceId'], sourceId);
   if (node.props && 'sourceId' in node.props) next = replaceAt(next, [...path, 'props', 'sourceId'], sourceId);
   if (node.action?.type === 'domain') next = replaceAt(next, [...path, 'action', 'sourceId'], sourceId);
-  // A camera tile opens a sheet that must play the same camera, so the sheet follows in the same step.
-  const old = node.props?.sourceId, sheet = node.type === 'camera-tile' ? node.action?.modalId : undefined;
-  const modalAt = document.modals.findIndex(modal => modal.id === sheet);
-  if (typeof old === 'string' && old !== sourceId && modalAt >= 0) {
-    const follow = (value: unknown): unknown => Array.isArray(value) ? value.map(follow) : value && typeof value === 'object'
-      ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, key === 'sourceId' && child === old ? sourceId : follow(child)])) : value;
-    next = replaceAt(next, ['modals', modalAt, 'components'], follow(document.modals[modalAt].components));
-  }
   return next;
 }
 
@@ -100,13 +92,7 @@ export function bindEntity(document: CompositionDocument, path: EditorPath, enti
 /** Points the node at an existing source (a "Models" choice). */
 export const bindSource = (document: CompositionDocument, path: EditorPath, sourceId: string): CompositionDocument => pointAt(document, path, sourceId);
 
-/** Whether the camera tile at `path` is the only node that opens its sheet, so the sheet may follow a new camera. */
-function ownsSheet(document: CompositionDocument, path: EditorPath): boolean {
-  const modalId = (valueAt(document, path) as NodeRefs | undefined)?.action?.modalId;
-  const count = (value: unknown): number => Array.isArray(value) ? value.reduce<number>((sum, child) => sum + count(child), 0) : value && typeof value === 'object'
-    ? Object.entries(value).reduce<number>((sum, [key, child]) => sum + (key === 'modalId' && child === modalId ? 1 : count(child)), 0) : 0;
-  return modalId !== undefined && count(document.pages) + count(document.modals) + count(document.navigation) === 1;
-}
+
 
 /**
  * What a node's data field offers: whether a Home Assistant entity can be picked (the node reads one entity, or nothing yet),
@@ -128,10 +114,8 @@ export function sourceChoices(document: CompositionDocument, path: EditorPath): 
     models: document.dataSources.filter(source => source.kind === 'model' && source.model === 'bedroom-provider@1'
       && source.inputs.kind === (wakeFace ? 'wake-light' : 'bed-side')),
   };
-  // A camera is more than one entity (its stream, snapshot and recording belong together), so it is swapped for another camera source, never re-pointed.
-  const camera = current?.kind === 'model' && current.model === 'camera-stream@1';
-  const acceptsEntity = !current || (sourceEntity(current) !== undefined && !camera);
-  const models = document.dataSources.filter(source => source.kind === 'model' && (camera ? source.model === 'camera-stream@1' && (source.id === current?.id || ownsSheet(document, path)) : sourceEntity(source) === undefined)
+  const acceptsEntity = !current || sourceEntity(current) !== undefined;
+  const models = document.dataSources.filter(source => source.kind === 'model' && (sourceEntity(source) === undefined || source.model === 'stream@1')
     && (!current || (current.kind === 'model' && current.model === source.model)));
   return { acceptsEntity, models };
 }
@@ -148,7 +132,7 @@ export function boundEntity(document: CompositionDocument, path: EditorPath): st
 export const modelDomains = (source: Source): readonly string[] | undefined => {
   if (source.kind !== 'model') return undefined;
   switch (source.model) {
-    case 'camera-stream@1': return ['camera'];
+    case 'stream@1': return ['camera'];
     case 'household-away-status@1': return ['sensor'];
     default: return undefined;
   }
@@ -186,7 +170,7 @@ export function pairingOf(document: CompositionDocument, component: ComponentEnt
   if (component.params?.find(item => item.name === param)?.kind !== 'source-id') return undefined;
   const source = document.dataSources.find(item => item.id === defaultOf(component, param));
   if (!source || sourceEntity(source) === undefined) return undefined;
-  if (source.kind === 'model' && source.model === 'camera-stream@1') return undefined;
+  if (source.kind === 'model' && source.model === 'stream@1') return { model: source.model, domains: ['camera'] };
   return { model: source.kind === 'model' ? source.model : undefined, domains: modelDomains(source) };
 }
 

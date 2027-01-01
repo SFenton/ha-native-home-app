@@ -18,7 +18,7 @@ import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
 import { AppLaunchFace } from './remote';
-import { CameraTileFace } from './camera-tile';
+import { useEntityPicture, useHttpImage } from './live-image';
 import { evaluateOperand } from '../evaluate';
 import { overviewLine } from '../state-words';
 import { bandShare, SwipeFrame, swipeTrackMetrics, type SwipeSpec } from './swipe';
@@ -32,10 +32,13 @@ import { Badge, isTrue, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, us
 const isGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
 function TileArtwork({ artwork, fallback, unavailable }: { artwork: NodeOf<'state-tile'>['props']['artwork']; fallback: SfSymbol; unavailable: boolean }) {
   const { assetUrl, env } = useRender();
-  const source = artwork?.type === 'entity-picture' ? env.read(artwork.sourceId, ['entityId']) : undefined;
-  const entity = useEntity(source?.status === 'value' && typeof source.value === 'string' ? source.value : undefined);
-  const value = entity?.attributes?.entity_picture;
-  const url = artwork?.type === 'asset' ? assetUrl?.(artwork.assetId) : typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : undefined;
+  const source = artwork?.type === 'entity-picture' && artwork.sourceId ? env.read(artwork.sourceId, ['entityId']) : undefined;
+  const operand = artwork?.type === 'entity-picture' && artwork.entity ? evaluateOperand(artwork.entity, env) : undefined;
+  const entityId = operand?.status === 'value' && typeof operand.value === 'string' ? operand.value : source?.status === 'value' && typeof source.value === 'string' ? source.value : undefined;
+  const entity = useEntityPicture(entityId, artwork?.refreshSeconds);
+  const raw = useEntity(entityId)?.attributes?.entity_picture;
+  const http = useHttpImage(artwork?.type === 'http-request' ? artwork : undefined, artwork?.refreshSeconds);
+  const url = artwork?.type === 'asset' ? assetUrl?.(artwork.assetId) : artwork?.type === 'http-request' ? http : entity ?? (typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//') ? raw : undefined);
   const [loaded, setLoaded] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const placement = artwork?.placement ?? 'icon';

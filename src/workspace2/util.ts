@@ -1,5 +1,5 @@
 import type { CompositionNode, StackProps } from '../shared/composition/schema';
-import { followChildren } from '../shared/composition/components';
+import { followChildren, followOverlay } from '../shared/composition/components';
 import { createId as uid } from '../shared/ids';
 import { copySubtree } from './editors/provenance';
 
@@ -26,6 +26,7 @@ export function cloneNode(node: CompositionNode): CompositionNode {
       const children = item.children as (Record<string, unknown> & { id: string })[], before = children.map(({ id }) => ({ id }));
       children.forEach(fresh);
       if (item.type === 'stack') Object.assign(item.props as StackProps, followChildren(item.props as StackProps, before, children));
+      if (item.type === 'overlay') Object.assign(item.props as { anchors: { childId: string }[] }, followOverlay(item.props as { anchors: { childId: string }[] }, before, children));
     }
     if (Array.isArray(item.tabs)) (item.tabs as { children?: Record<string, unknown>[] }[]).forEach(tab => tab.children?.forEach(fresh));
   };
@@ -36,7 +37,7 @@ export function cloneNode(node: CompositionNode): CompositionNode {
 /** The app's name for a node type (the glossary in the spec), else the type in words. */
 export const typeNames: Record<string, string> = {
   'navigation-tile': 'Navigation tile', 'status-chip': 'Status chip', 'status-rail': 'Status rail', section: 'Section',
-  'tile-grid': 'Tile grid', row: 'Row', 'primary-button': 'Button', text: 'Text', 'camera-tile': 'Camera tile', 'climate-control': 'Climate',
+  'tile-grid': 'Tile grid', row: 'Row', 'primary-button': 'Button', text: 'Text', 'climate-control': 'Climate',
   'weather-panel': 'Weather', stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'room-card': 'Room card', 'settings-link': 'Settings link', 'account-header': 'Account header', 'local-tabs': 'Tabs', overlay: 'Overlay',
   dial: 'Dial', 'arc-track': 'Arc', 'dial-control': 'Dial Control', 'inline-alert': 'Inline Alert', 'schedule-editor': 'Schedule editor',
 };

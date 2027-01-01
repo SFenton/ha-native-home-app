@@ -91,12 +91,12 @@ describe('every compiler error names its target, its field and what to change, a
   });
 
   it('names the data source and the entity kind when a camera reads a light', () => {
-    const at = home.dataSources.findIndex(source => source.kind === 'model' && source.model === 'camera-stream@1');
+    const at = home.dataSources.findIndex(source => source.kind === 'model' && source.model === 'stream@1');
     const document = replaceAt(home, ['dataSources', at, 'inputs', 'entityId', 'value'], 'light.demo_lamp_15');
     const problems = runChecks(document).problems;
     expect(problems).toHaveLength(1);
-    expect(problems[0].sentence).toContain('Data source Camera');
-    expect(problems[0].sentence).toContain('Entity “light.demo_lamp_15” is not camera');
+    expect(problems[0].sentence).toContain('Data source Stream');
+    expect(problems[0].sentence).toContain('Entity “light.demo_lamp_15” is not allowed');
     expect(problems[0].go).toEqual({ dialog: 'data' });
     expect(problems[0].sentence).not.toMatch(/work together/);
   });

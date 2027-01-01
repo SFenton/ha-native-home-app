@@ -73,7 +73,7 @@ export function canHold(document: CompositionDocument, owner: SelectionKey, chil
       case 'local-tabs': return false;
       // The first child is the base: anything that draws. The four on top are a closed list (`sh.overlay@1`).
       case 'overlay': return (container.held ?? 0) === 0 ? childType !== 'form' && childType !== 'pinned-actions' && childType !== 'overlay'
-        : (container.held ?? 0) < 5 && ['bound-control', 'primary-button', 'status-pill', 'text'].includes(childType);
+        : (container.held ?? 0) < 5 && ['bound-control', 'primary-button', 'status-pill', 'text', 'stack', 'symbol', 'shape'].includes(childType);
       default: return false;
     }
   }
@@ -96,6 +96,7 @@ export function insertMade(document: CompositionDocument, destination: Destinati
   let result = replaceAt(document, destination.list, next);
   if ((document.stateStyles?.styles.length ?? 0) + (made.stateStyles?.length ?? 0) > 32) throw new Error('The document can hold at most 32 state styles.');
   if ((document.componentLibrary?.length ?? 0) + (made.components?.length ?? 0) > COMPONENT_LIMITS.entries) throw new Error('The document can hold at most 100 component library entries.');
+  if (made.modals?.length) result = { ...result, modals: [...result.modals, ...made.modals] };
   if (made.sources.length) result = { ...result, dataSources: [...result.dataSources, ...made.sources] };
   if (made.localState?.length) result = { ...result, localState: [...(result.localState ?? []), ...made.localState] };
   if (made.stateStyles?.length) result = { ...result, stateStyles: { type: 'state-styles@1', styles: [...(result.stateStyles?.styles ?? []), ...made.stateStyles] } };

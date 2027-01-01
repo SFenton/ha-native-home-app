@@ -20,7 +20,7 @@ export const httpRequestAction = httpRequestRef.extend({
 export const formFlowHttp = object({ type: z.literal('http-request'), requestId: httpRequestId, body: formFlowOperandBase.optional(), upload: z.literal(true).optional() });
 export const remoteImageProps = object({
   image: httpRequestRef, aspect: z.enum(['1:1', '4:3', '3:2', '16:9', 'card']), fit: z.enum(['cover', 'contain']),
-  corner: z.enum(['none', 'card']), placeholderSymbol: text(80),
+  corner: z.enum(['none', 'card']), placeholderSymbol: text(80), refreshSeconds: z.number().int().min(2).max(3600).optional(),
 });
 export const remoteImageA11y = z.discriminatedUnion('element', [
   object({ element: z.literal('hidden') }), object({ element: z.literal('image'), label: textValue(240, false) }),

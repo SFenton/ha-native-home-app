@@ -12,6 +12,7 @@ Demo Guests 2: ID “hc-home-guest-1” is used twice. Give one of them a differ
 Guests: ID “hc-home-guest-grid” is used twice. Give one of them a different name.
 Guests Staying Over: ID “hc-home-guests” is used twice. Give one of them a different name.
 Conditional content: ID “hc-home-guests-visible” is used twice. Give one of them a different name.
+Video: ID “hc-camera-0-tile-video” is used twice. Give one of them a different name.
 Demo Camera: ID “hc-camera-0-tile” is used twice. Give one of them a different name.
 Cameras: ID “hc-home-camera-grid” is used twice. Give one of them a different name.
 Cameras: ID “hc-home-cameras” is used twice. Give one of them a different name.

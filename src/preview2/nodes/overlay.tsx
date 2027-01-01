@@ -18,7 +18,8 @@ export function OverlayNode({ node }: { node: NodeOf<'overlay'> }) {
     <div className="sh-overlay-base"><Children nodes={[base]}/></div>
     {onTop.map(child => {
       const place = anchorOf(child.id);
-      return <div key={child.id} className="sh-overlay-child" data-anchor={place?.anchor ?? 'center'} style={{ '--inset': `${points(place?.inset, 12)}px` } as CSSProperties}><Children nodes={[child]}/></div>;
+      const interactive = (item: typeof child): boolean => ('action' in item && Boolean(item.action)) || item.type === 'bound-control' || item.type === 'local-control' || ('children' in item && Boolean(item.children?.some(interactive)));
+      return <div key={child.id} className="sh-overlay-child" data-anchor={place?.anchor ?? 'center'} data-width={place?.width} style={{ '--inset': `${points(place?.inset, 12)}px`, pointerEvents: interactive(child) ? undefined : 'none', ...(place?.width === 'fill' ? { left: 'var(--inset)', right: 'var(--inset)', width: 'auto' } : {}) } as CSSProperties}><Children nodes={[child]}/></div>;
     })}
     {mode === 'edit' && onTop.length < 4 && <Children nodes={[]} owner={owner}/>}
   </div>;

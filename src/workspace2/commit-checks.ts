@@ -39,7 +39,7 @@ export function followLanes(follow: FollowPolicy | undefined, entries: readonly 
       const action = 'action' in node ? node.action : undefined;
       const onDragChange = 'onDragChange' in node ? node.onDragChange : undefined;
       const calls = [...collectActionCalls(action), ...collectActionCalls(onDragChange)];
-      return { id: node.id, policy: node.props.commit, action, calls };
+      return { id: node.id, policy: node.props.commit, action: action?.type === 'call-service' ? action : undefined, calls };
     }
     return { id: node.id };
   }).filter((lane): lane is FollowLane => lane !== undefined);

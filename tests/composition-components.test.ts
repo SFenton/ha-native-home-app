@@ -555,7 +555,7 @@ describe('template-owned sources (D2)', () => {
     expect(library(lamp({ sources: [haSource('state', 'light.demo_a'), haSource('state', 'light.demo_b')] }))).toEqual({ code: 'duplicate_id', pointer: '/document/componentLibrary/0/sources/0/id' });
     expect(library(lamp({ sources: [haSource('state', 'Lamp')] }))).toEqual({ code: 'invalid_value', pointer: '/document/componentLibrary/0/sources/0/entityId/value' });
     expect(library(lamp({ sources: [{ ...haSource('state', 'light.demo_a'), extra: 1 }] }))).toEqual({ code: 'unknown_field', pointer: '/document/componentLibrary/0/sources/0/extra' });
-    expect(library(lamp({ sources: [{ id: 'state', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_a') } }] }))?.code).toBe('missing_required');
+    expect(library(lamp({ sources: [{ id: 'state', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_a') } }] }))?.code).toBe('unknown_variant');
     expect(library(lamp({ sources: Array.from({ length: 9 }, (_, index) => haSource(`state-${index}`, 'light.demo_a')) }))).toEqual({ code: 'limit_exceeded', pointer: '/document/componentLibrary/0/sources' });
     expect(library(lamp({}, readText('cmp-state', 'gone')))).toEqual({ code: 'invalid_reference', pointer: '/document/componentLibrary/0/node/props/value/from/sourceId' });
   });

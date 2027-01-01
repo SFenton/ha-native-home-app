@@ -13,6 +13,10 @@ Security System
 Shows the security system state and its arm and disarm controls.
 Binary Sensor Tile
 A sensor with a detector, notice, or connectivity look.
+Camera Tile
+A generic video tile with a companion viewer sheet.
+Camera Viewer
+A responsive generic video viewer with player controls.
 Saved
 Lamp Row
 2
