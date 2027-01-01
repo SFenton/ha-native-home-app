@@ -54,7 +54,7 @@ const cases: { name: string; capabilities: string[]; note: string; node: unknown
   { name: 'away-no-status', capabilities: alertCaps, note: 'An Away Notice needs a Climate source with the homeAway inputs.',
     node: bind(alert, plain.id), code: 'binding_type', at: 'binding/sourceId' },
   { name: 'away-mixed-copy', capabilities: alertCaps, note: 'Labels do not belong on an Away Notice.',
-    node: { ...alert, props: { ...alert.props, labels: { tankFault: 'Tank', waterFault: 'Water' } } }, code: 'unknown_field', at: 'props/labels' },
+    node: { ...alert, props: { ...alert.props, labels: { idle: 'Idle', active: 'Active' } } }, code: 'unknown_field', at: 'props/labels' },
   { name: 'away-raw-action', capabilities: alertCaps, note: 'The Away Notice is passive.',
     node: { ...alert, action: { type: 'back' } }, code: 'unknown_field', at: 'action' },
 ];
