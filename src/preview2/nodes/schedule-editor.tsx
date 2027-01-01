@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { CalendarDays, ChevronRight, ChevronsUpDown, Minus, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
 import type { ScheduleEditorNode as ScheduleNode } from '../../shared/composition/schema';
 import type { ScheduleEditorField, ScheduleEditorProps, ScheduleWeekday } from '../../shared/composition/schedule-editor';
 import { scheduleTimePattern, scheduleWeekdays } from '../../shared/composition/schedule-editor';
 import { detectScheduleConflicts, extractScheduleRules, formatScheduleDays, formatScheduleSummary, formatScheduleTime, isFieldVisible, newScheduleRule, parseHassSchedule, parseScheduleRuleDays, scheduleUpdatePayload, type GenericScheduleRule, type HassSchedule } from '../../shared/composition/schedule-rules';
 import { useRender } from '../render-context';
 import { useEntity, useSimulate } from './device-shared';
-import { PullDownMenu } from './PullDownMenu';
+import { DropdownRow } from './PullDownMenu';
 import { Glyph } from './shared';
 import './schedule-editor.css';
 
@@ -85,11 +85,10 @@ function Field({ field, rule, change }: { field: ScheduleEditorField; rule: Gene
     <button key={index} type="button" aria-pressed={value === option.value} onClick={() => change(field.key, option.value)}>{option.icon && <Glyph symbol={option.icon}/>}<span>{option.label}</span></button>)}</div></div>;
   if (field.kind === 'choice') {
     const current = field.options.find(item => item.value === value);
-    return <div className="se-row se-row-pill"><span>{field.label}</span>
-      <PullDownMenu title={field.label} className="sh-dv-pulldown" disabled={field.options.length === 0} selected={current !== undefined ? String(current.value) : undefined}
-        options={field.options.map(option => ({ value: String(option.value), label: option.label }))}
-        onSelect={next => { const option = field.options.find(item => String(item.value) === next); if (option) change(field.key, option.value); }}>
-        <span className="sh-dv-menu-value">{current?.label ?? field.label}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu></div>;
+    return <DropdownRow title={field.label} value={current?.label ?? field.label}
+      selected={current !== undefined ? String(current.value) : undefined}
+      options={field.options.map(option => ({ value: String(option.value), label: option.label }))}
+      onSelect={next => { const option = field.options.find(item => String(item.value) === next); if (option) change(field.key, option.value); }}/>;
   }
   return <label className="se-row"><span>{field.kind === 'boolean' && field.icon && <Glyph symbol={field.icon}/>} {field.label}</span>
     {field.kind === 'number' ? <span className="se-stepper"><button type="button" aria-label={`Decrease ${field.label}`} onClick={() => change(field.key, Math.max(field.min, Number(value) - field.step))}><Minus size={15}/></button><output>{value}{field.unit ? ` ${field.unit}` : ''}</output><button type="button" aria-label={`Increase ${field.label}`} onClick={() => change(field.key, Math.min(field.max, Number(value) + field.step))}><Plus size={15}/></button></span>

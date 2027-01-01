@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { ChevronRight, ChevronsUpDown, Power } from 'lucide-react';
+import { ChevronRight, Power } from 'lucide-react';
 import { Switch, UseButton, brightnessPercent, lightColor, unavailableText, useDevice, useEntity, usePreviewValue, useSimulate } from './device-shared';
-import { PullDownMenu } from './PullDownMenu';
+import { DropdownRow } from './PullDownMenu';
 import { Badge, Glyph, type BadgeFace, type NodeOf } from './shared';
 import type { NativeState } from '../../shared/native-state';
 import type { CompositionActionSlot } from '../../shared/composition/schema';
@@ -67,11 +67,10 @@ export function CustomLightControlNode({ node }: { node: NodeOf<'custom-light-co
     case 'mode': {
       const modes = device.get<string[]>('modes') ?? [], swatch = device.get<string[]>('swatch');
       const current = picked ?? device.text('mode') ?? device.text('customMode');
-      return <div className="sh-row sh-dv-row"><span className="sh-row-glyph"><Glyph symbol={{ name: 'paintpalette' }} size={20}/></span>
-        <span className="sh-row-primary">{node.title}</span>
-        <span className="sh-dv-swatch" style={{ background: swatch?.length ? `linear-gradient(90deg, ${swatch.join(', ')})` : 'linear-gradient(90deg, #f33, #fc3, #3c6, #39f, #c3f)' }} aria-hidden="true"/>
-        <PullDownMenu title={node.title} className="sh-dv-pulldown" disabled={modes.length === 0} selected={current} options={modes.map(mode => ({ value: mode, label: mode }))} onSelect={setPicked}>
-          <span className="sh-row-value sh-dv-accent-text" data-state={current ? undefined : 'unavailable'}>{current ?? unavailableText}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu></div>;
+      return <DropdownRow title={node.title} glyph={<Glyph symbol={{ name: 'paintpalette' }} size={20}/>}
+        beforeValue={<span className="sh-dv-swatch" style={{ background: swatch?.length ? `linear-gradient(90deg, ${swatch.join(', ')})` : 'linear-gradient(90deg, #f33, #fc3, #3c6, #39f, #c3f)' }} aria-hidden="true"/>}
+        value={current ?? unavailableText} valueUnavailable={!current}
+        options={modes.map(mode => ({ value: mode, label: mode }))} selected={current} onSelect={setPicked}/>;
     }
     case 'brightness': return <BrightnessTile title={node.title} entity={light} open={props.action} words={props.words}/>;
     case 'color': return <div className="sh-row sh-dv-row"><span className="sh-row-glyph"><Glyph symbol={{ name: 'paintpalette' }} size={20}/></span><span className="sh-row-primary">{node.title}</span>

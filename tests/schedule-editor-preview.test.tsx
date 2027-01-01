@@ -53,7 +53,7 @@ describe('schedule editor preview', () => {
     expect(screen.queryByRole('button', { name: 'Speed' })).toBeNull();
     const modeTrigger = screen.getByRole('button', { name: 'Mode' });
     expect(modeTrigger.classList.contains('sh-dv-pulldown')).toBe(true);
-    expect(modeTrigger.closest('.se-row')?.classList.contains('se-row-pill')).toBe(true);
+    expect(modeTrigger.closest('.sh-dropdown')).toBeTruthy();
     expect(modeTrigger.getAttribute('aria-haspopup')).toBe('menu');
     pick('Mode', 'Manual');
     expect(screen.getByRole('button', { name: 'High' })).toBeTruthy();

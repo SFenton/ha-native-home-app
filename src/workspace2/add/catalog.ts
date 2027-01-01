@@ -204,6 +204,37 @@ const entries: readonly Entry[] = [
   } },
   { type: 'settings-link', name: 'Settings link', glyph: 'settings', make: ({ document }) => ({ sources: [], node: { ...base('link', 'New link'), type: 'settings-link', icon: symbol('gearshape'),
     props: { subtitle: '', showsChevron: true }, action: { type: 'push', pageId: firstOtherPage(document), arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } } }) },
+  // Default Dropdown control (`bound-control` `kind: 'choice'`, `face: 'dropdown'`): full-row native iOS pill with pop-up menu.
+  // When built for a `select` or `input_select` entity, reads options from the entity automatically via `optionsFrom`.
+  { type: 'bound-control', key: 'dropdown', name: 'Dropdown', glyph: 'chevrons-up-down', make({ document, entityId, name }) {
+    if (entityId) {
+      const domain = entityId.split('.')[0];
+      const { source, created } = sourceFor(document, id => ({ id, kind: 'ha-entity', entityId: literal(entityId) }), item => holdsEntity(item, undefined, entityId), shortId(entityId));
+      const option = (id: string, label: string) => ({
+        id, label,
+        selectedWhen: { type: 'state' as const, sourceId: source.id, path: ['state'], in: [id] },
+        action: { type: 'call-service' as const, domain, service: 'select_option', target: { entity_id: literal(entityId) }, data: { type: 'object' as const, fields: { option: literal(id) } } },
+      });
+      return {
+        sources: created,
+        node: {
+          ...base('dropdown', name ?? entityId), type: 'bound-control',
+          props: {
+            kind: 'choice', face: 'dropdown', unavailableText: 'Unavailable',
+            options: [option('one', 'One'), option('two', 'Two')],
+            optionsFrom: {
+              from: { type: 'source', sourceId: source.id, path: ['attributes', 'options'] },
+              current: { type: 'read', from: { type: 'source', sourceId: source.id, path: ['state'] }, as: 'string', missing: 'unavailable' },
+              labels: 'as-is',
+              action: { type: 'call-service', domain, service: 'select_option', target: { entity_id: literal(entityId) }, data: { type: 'object', fields: { option: { type: 'control' } } } },
+            },
+          },
+        } as CompositionNode,
+      };
+    }
+    const option = (id: string, label: string) => ({ id, label, selectedWhen: { type: 'compare' as const, left: literal(''), op: 'eq' as const, right: literal(id) }, action: { type: 'call-service' as const, domain: 'select', service: 'select_option' } });
+    return { sources: [], node: { ...base('dropdown', name ?? 'New Dropdown'), type: 'bound-control', props: { kind: 'choice', face: 'dropdown', unavailableText: 'Unavailable', options: [option('one', 'One'), option('two', 'Two')] } } as CompositionNode };
+  } },
   // A button that calls a service: the starting call has no entity chosen, which Checks names (spec D13, "Command").
   { type: 'bound-control', key: 'command', name: 'Command', glyph: 'rectangle-horizontal', make: () => ({ sources: [], node: { ...base('command', 'New Command'), type: 'bound-control', icon: symbol('bolt'),
     props: { kind: 'button', unavailableText: 'Unavailable' }, action: { type: 'call-service', domain: 'light', service: 'turn_on' } } }) },
@@ -268,7 +299,7 @@ export const paletteGroups: Record<PaletteKind, readonly { id: string; title: st
     { id: 'content', title: 'Content', keys: ['row', 'text', 'readout', 'video', 'map', 'symbol', 'shape', 'chart', 'linear-gauge', 'dial', 'dial-control', 'arc-track'] },
     { id: 'ready-made', title: 'Ready-Made', keys: [securitySystemTemplate.id] },
   ],
-  controls: [{ id: 'controls', title: 'Controls', keys: ['bound-control', 'command', 'choice', 'primary-button', 'settings-link'] }],
+  controls: [{ id: 'controls', title: 'Controls', keys: ['bound-control', 'dropdown', 'command', 'choice', 'primary-button', 'settings-link'] }],
 };
 /** What each palette offers, in order. */
 export const paletteTypes: Record<PaletteKind, readonly string[]> = { components: paletteGroups.components.flatMap(group => group.keys), controls: paletteGroups.controls.flatMap(group => group.keys) };
@@ -279,6 +310,7 @@ export const tileType = (key: string): TileType | undefined => tileTypes.find(it
 /** What an entity's domain adds when it is chosen in the Entities segment: the fitting bound tile. */
 export function typeForEntity(entityId: string): TileType {
   const domain = entityId.split('.')[0];
+  if (domain === 'select' || domain === 'input_select') return tileType('dropdown')!;
   // A state tile is chosen on purpose ("Show a Device’s State"), never the default for a domain.
   return tileTypes.find(item => item.type !== 'state-tile' && item.domains?.includes(domain)) ?? tileTypes.find(item => item.type === 'row')!;
 }

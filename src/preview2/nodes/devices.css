@@ -26,7 +26,8 @@
   .sh-dv-card[data-state=unavailable] { opacity: .65; }
   .sh-dv-card .sh-segments { display: flex; flex-wrap: wrap; } .sh-dv-card .sh-segments button { flex: 1 1 auto; }
   .sh-dv-list { display: flex; flex-direction: column; border-radius: 22px; background: var(--module); overflow: hidden; }
-  .sh-dv-list .sh-row { border-radius: 0; background: none; } .sh-dv-list .sh-row + .sh-row { border-top: .5px solid var(--sep); }
+  .sh-dv-list .sh-row, .sh-dv-list .sh-dropdown { border-radius: 0; background: none; }
+  .sh-dv-list > :is(.sh-row, .sh-dropdown) + :is(.sh-row, .sh-dropdown) { border-top: .5px solid var(--sep); }
   .sh-dv-options { display: flex; flex-direction: column; } .sh-dv-option { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; text-align: left; width: 100%; } .sh-dv-option + .sh-dv-option { border-top: .5px solid var(--sep); }
   .sh-dv-hub { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; border-radius: 32px; background: var(--glass-bg); border: .5px solid var(--glass-border); box-shadow: inset 0 1px 0 var(--glass-rim), var(--glass-shadow); backdrop-filter: blur(18px) saturate(1.5); }
   .sh-dv-menus { display: inline-flex; gap: 8px; } .sh-dv-menu { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 16px; background: rgba(118, 118, 128, .24); font-size: 15px; color: var(--action); } .sh-dv-menu-value { white-space: nowrap; } button.sh-dv-menu { min-height: 44px; justify-content: center; text-align: left; } button.sh-dv-menu:disabled { opacity: .5; }
@@ -131,15 +132,24 @@
 @keyframes sh-state-wiggle { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .sh-state-tile .sh-tile-glyph { animation: none; } }
 
-/* Pull-down menu (`PullDownMenu`): the system's menu card over a clear scrim, drawn into the screen's layer. */
+/* Canonical Dropdown (`DropdownRow` / `UKDropdownRow`) and Pull-down menu (`PullDownMenu`). */
 .sh-preview2 {
+  .sh-dropdown { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 4px 16px; border-radius: 26px; background: var(--module); color: var(--ink); text-align: left; }
+  .sh-dropdown[data-state=unavailable] { opacity: .65; }
+  .sh-dropdown[data-disabled] { opacity: .6; }
+  .sh-dropdown > .sh-row-copy { min-width: min-content; }
+  .sh-dropdown .sh-row-glyph { color: var(--glyph, var(--action)); }
+  .sh-dropdown-value { white-space: nowrap; }
+  .sh-dropdown-value[data-state=unavailable] { color: var(--ink-3); }
+  .sh-dropdown:has(.sh-control-failure) { flex-wrap: wrap; }
   .sh-menu-scrim { position: absolute; inset: 0; z-index: 80; }
   .sh-menu { position: absolute; z-index: 81; min-width: 180px; max-width: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 6px 0; border-radius: 14px; background: rgba(44, 44, 46, .94); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 10px 34px rgba(0, 0, 0, .45), inset 0 0 0 .5px rgba(255, 255, 255, .16); color: #fff; animation: sh-menu-in 140ms ease-out both; transform-origin: top right; }
+  .sh-menu[data-appearance=light] { background: rgba(255, 255, 255, .94); box-shadow: 0 10px 34px rgba(0, 0, 0, .18), inset 0 0 0 .5px rgba(60, 60, 67, .18); color: #000; --sep: rgba(60, 60, 67, .22); --press: rgba(0, 0, 0, .07); }
   .sh-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 16px 0 10px; font: 400 17px/1.2 var(--sh-font); text-align: left; }
   .sh-menu-item + .sh-menu-item { border-top: .5px solid var(--sep); }
   .sh-menu-item:hover, .sh-menu-item:focus-visible { background: var(--press); outline: none; }
   .sh-menu-check { display: inline-flex; width: 20px; justify-content: center; flex: none; }
-  .sh-dv-pulldown { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; justify-content: flex-end; color: var(--action); font-size: 17px; text-align: right; }
+  .sh-dv-pulldown { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; justify-content: flex-end; color: var(--action); font-size: 17px; text-align: right; flex: none; }
   .sh-dv-pulldown[aria-expanded=true] { opacity: .7; }
   .sh-dv-pulldown:disabled { color: var(--ink-3); }
 }
