@@ -6,6 +6,7 @@ import { scheduleTimePattern, scheduleWeekdays } from '../../shared/composition/
 import { detectScheduleConflicts, extractScheduleRules, formatScheduleDays, formatScheduleSummary, formatScheduleTime, isFieldVisible, newScheduleRule, parseHassSchedule, parseScheduleRuleDays, scheduleUpdatePayload, type GenericScheduleRule, type HassSchedule } from '../../shared/composition/schedule-rules';
 import { useRender } from '../render-context';
 import { useEntity, useSimulate } from './device-shared';
+import { DropdownRow } from './PullDownMenu';
 import { Glyph } from './shared';
 import './schedule-editor.css';
 
@@ -82,11 +83,17 @@ function Field({ field, rule, change }: { field: ScheduleEditorField; rule: Gene
   if (field.kind === 'number' && field.style === 'dial') return <Dial field={field} value={Number(value)} change={next => change(field.key, next)}/>;
   if (field.kind === 'choice' && field.style === 'grid') return <div className="se-choice"><span>{field.label}</span><div className="se-choices">{field.options.map((option, index) =>
     <button key={index} type="button" aria-pressed={value === option.value} onClick={() => change(field.key, option.value)}>{option.icon && <Glyph symbol={option.icon}/>}<span>{option.label}</span></button>)}</div></div>;
+  if (field.kind === 'choice') {
+    const current = field.options.find(item => item.value === value);
+    return <DropdownRow title={field.label} value={current?.label ?? field.label}
+      selected={current !== undefined ? String(current.value) : undefined}
+      options={field.options.map(option => ({ value: String(option.value), label: option.label }))}
+      onSelect={next => { const option = field.options.find(item => String(item.value) === next); if (option) change(field.key, option.value); }}/>;
+  }
   return <label className="se-row"><span>{field.kind === 'boolean' && field.icon && <Glyph symbol={field.icon}/>} {field.label}</span>
-    {field.kind === 'choice' ? <select aria-label={field.label} value={String(value)} onChange={event => { const option = field.options.find(item => String(item.value) === event.target.value); if (option) change(field.key, option.value); }}>{field.options.map((option, index) => <option key={index} value={String(option.value)}>{option.label}</option>)}</select>
-      : field.kind === 'number' ? <span className="se-stepper"><button type="button" aria-label={`Decrease ${field.label}`} onClick={() => change(field.key, Math.max(field.min, Number(value) - field.step))}><Minus size={15}/></button><output>{value}{field.unit ? ` ${field.unit}` : ''}</output><button type="button" aria-label={`Increase ${field.label}`} onClick={() => change(field.key, Math.min(field.max, Number(value) + field.step))}><Plus size={15}/></button></span>
-        : field.kind === 'boolean' ? <button type="button" role="switch" aria-label={field.label} aria-checked={Boolean(value)} className="se-switch" onClick={() => change(field.key, !value)}><span/></button>
-          : <input aria-label={field.label} value={String(value)} placeholder={field.placeholder} maxLength={field.maxLength ?? 200} onChange={event => change(field.key, event.target.value)}/>}
+    {field.kind === 'number' ? <span className="se-stepper"><button type="button" aria-label={`Decrease ${field.label}`} onClick={() => change(field.key, Math.max(field.min, Number(value) - field.step))}><Minus size={15}/></button><output>{value}{field.unit ? ` ${field.unit}` : ''}</output><button type="button" aria-label={`Increase ${field.label}`} onClick={() => change(field.key, Math.min(field.max, Number(value) + field.step))}><Plus size={15}/></button></span>
+      : field.kind === 'boolean' ? <button type="button" role="switch" aria-label={field.label} aria-checked={Boolean(value)} className="se-switch" onClick={() => change(field.key, !value)}><span/></button>
+        : <input aria-label={field.label} value={String(value)} placeholder={field.placeholder} maxLength={field.maxLength ?? 200} onChange={event => change(field.key, event.target.value)}/>}
   </label>;
 }
 const problems = (rule: GenericScheduleRule, all: GenericScheduleRule[], props: ScheduleEditorProps): string[] => {
@@ -173,18 +180,26 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
   for (const entry of fieldGroups) {
     if (entry.dial && groups.at(-1)?.[0].dial) groups.at(-1)!.push(entry); else groups.push([entry]);
   }
-  if (editing) return <div className="se-editor" data-testid="schedule-editor.editor">
+  if (editing) {
+    const trimmed = editing.label.trim();
+    const fits = Boolean(trimmed) && trimmed.length <= 28;
+    const deleteTitle = fits ? `Delete ${trimmed}?` : `${props.labels.deleteConfirm}?`;
+    const deleteMessage = !fits && trimmed ? trimmed : '';
+    return <div className="se-editor" data-testid="schedule-editor.editor">
     <header><button type="button" onClick={() => setEditing(undefined)}>Cancel</button><strong>{rules.some(rule => rule.id === editing.id) ? props.labels.editTitle : props.labels.newTitle}</strong><button type="button" data-testid="schedule-editor.save" disabled={Boolean(errors.length) || readonly} onClick={save}>Save</button></header>
     <label className="se-row"><span>{props.labels.nameLabel}</span><input aria-label={props.labels.nameLabel} value={editing.label} onChange={event => setEditing({ ...editing, label: event.target.value })}/></label>
     <div className="se-days" aria-label="Days">{scheduleWeekdays.map((day, index) => <button key={day} type="button" aria-label={day} aria-pressed={editing.days.includes(day)} onClick={() => toggle(day)}>{weekdays[index]}</button>)}</div>
-    <label className="se-row"><span>Start</span><input type="time" aria-label="Start" value={editing.start} onChange={event => setEditing({ ...editing, start: event.target.value })}/></label>
-    <label className="se-row"><span>End</span><input type="time" aria-label="End" value={editing.end} onChange={event => setEditing({ ...editing, end: event.target.value })}/></label>
+    <div className="se-times" data-testid="schedule-editor.times">
+      <label className="se-row"><span>Start</span><input type="time" aria-label="Start" value={editing.start} onChange={event => setEditing({ ...editing, start: event.target.value })}/></label>
+      <label className="se-row"><span>End</span><input type="time" aria-label="End" value={editing.end} onChange={event => setEditing({ ...editing, end: event.target.value })}/></label>
+    </div>
     <div className="se-fields">{groups.map((group, index) => group[0].dial ? <div className="se-dials" key={index}>{group.map(({ field }) => <Field key={field.key} field={field} rule={editing} change={change}/>)}</div> : <Field key={group[0].field.key} field={group[0].field} rule={editing} change={change}/>)}</div>
     {errors.map(text => <p className="se-error" role="alert" key={text}>{text}</p>)}
     {error && <p className="se-error" role="alert">{error}</p>}
-    {rules.some(rule => rule.id === editing.id) && !readonly && <div className="sh-pill-row"><button type="button" className="sh-primary-button sh-destructive" data-testid="schedule-editor.delete" onClick={() => { if (ask) ask({ title: props.labels.deleteConfirm, message: '', confirmLabel: 'Delete', cancelLabel: 'Cancel', destructive: true }, () => { void remove(); }); else setConfirm(true); }}><Trash2 size={18} aria-hidden="true"/><span>{props.labels.deleteConfirm}</span></button></div>}
-    {confirm && <div className="se-confirm" role="alertdialog" aria-label={props.labels.deleteConfirm}><p>{props.labels.deleteConfirm}?</p><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" onClick={() => { void remove(); }}>Delete</button></div>}
+    {rules.some(rule => rule.id === editing.id) && !readonly && <div className="sh-pill-row"><button type="button" className="sh-primary-button sh-destructive" data-testid="schedule-editor.delete" onClick={() => { if (ask) ask({ title: deleteTitle, message: deleteMessage, confirmLabel: props.labels.deleteConfirm, cancelLabel: 'Cancel', destructive: true }, () => { void remove(); }); else setConfirm(true); }}><Trash2 size={18} aria-hidden="true"/><span>{props.labels.deleteConfirm}</span></button></div>}
+    {confirm && <div className="se-confirm" role="alertdialog" aria-label={deleteTitle}><p>{deleteTitle}</p>{deleteMessage && <p>{deleteMessage}</p>}<button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" onClick={() => { void remove(); }}>{props.labels.deleteConfirm}</button></div>}
   </div>;
+  }
   return <div className="se-list" data-testid="schedule-editor.list" data-version={version}>
     {loading ? <p className="se-message" role="status">{props.labels.loading}</p> : error ? <p className="se-error" role="alert">{error}</p> : !rules.length ? <p className="se-message">{props.labels.empty}</p> : rules.map(rule => <button type="button" key={rule.id} className={`se-activity${active === rule.id ? ' se-active' : ''}`} data-testid="schedule-editor.rule" aria-label={rule.label} onClick={() => open(rule)}>
       <span className="se-activity-icon">{props.itemIcon ? <Glyph symbol={props.itemIcon}/> : <CalendarDays size={22}/>}</span>

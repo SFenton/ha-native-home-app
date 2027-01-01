@@ -1,5 +1,5 @@
 import { useId, type CSSProperties } from 'react';
-import { Check, ChevronsUpDown, Minus, Plus } from 'lucide-react';
+import { Check, Minus, Plus } from 'lucide-react';
 import {
   isClimateMenusControlNode, isClimateToggleControlNode, type CallService,
   type LegacyBoundControlNode,
@@ -9,7 +9,7 @@ import { evaluateOperand, evaluatePredicate, finiteNumber, formatNumber, scalarT
 import { optionsFromList } from '../../shared/composition/bound-control';
 import { useIsSelected } from '../selection-store';
 import { useRender } from '../render-context';
-import { PullDownMenu } from './PullDownMenu';
+import { DropdownRow } from './PullDownMenu';
 import { Glyph, GlyphByName, rgb, useEnabled, useFill, useOperand, type NodeOf } from './shared';
 import { ClimateMenusRow, ClimateToggleRow } from './climate';
 import { hasContinuousCall, useContinuousCommit } from '../continuous';
@@ -121,6 +121,33 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
       const list = from ? env.read(from.from.sourceId, from.from.path) : undefined;
       const read = from && list?.status === 'value' ? optionsFromList(list.value, from.labels) : undefined;
       const current = from && read ? evaluateOperand(from.current, env) : undefined;
+      const count = from && read ? read.length : (props.options ?? []).length;
+      const asDropdown = props.face === 'dropdown' || (props.face !== 'segmented' && count > 4);
+      if (asDropdown) {
+        const items = from && read
+          ? read.map(option => ({ value: option.value, label: option.label }))
+          : (props.options ?? []).map(option => ({ value: option.id, label: option.label }));
+        const selected = from && read
+          ? (current?.status === 'value' ? scalarText(current.value) : undefined)
+          : (props.options ?? []).find(option => evaluatePredicate(option.selectedWhen, env) === 'yes')?.id;
+        const selectedItem = items.find(option => option.value === selected);
+        const valueUnavailable = from && read ? current?.status !== 'value' : selectedItem === undefined && (props.options ?? []).some(option => evaluatePredicate(option.selectedWhen, env) === 'unknown');
+        return <DropdownRow title={node.title} subtitle={subtitle || undefined}
+          glyph={node.icon ? <Glyph symbol={node.icon} size={20}/> : undefined}
+          value={selectedItem?.label ?? (valueUnavailable ? props.unavailableText : '–')}
+          valueUnavailable={valueUnavailable || !selectedItem}
+          options={items} selected={selectedItem?.value}
+          onSelect={next => {
+            if (from && read) send(from.action, next);
+            else {
+              const chosen = (props.options ?? []).find(option => option.id === next);
+              if (chosen) send(chosen.action, chosen.id);
+            }
+          }}
+          disabled={!enabled} unavailable={unavailable} hint={hint} caption={caption}
+          dataKind="choice" dataOptions={read ? 'read' : 'authored'}
+          style={tint ? { '--glyph': tint } as CSSProperties : undefined}/>;
+      }
       return frame(<span className="sh-segments" role="radiogroup" aria-label={node.title} data-options={read ? 'read' : 'authored'}>
         {from && read ? read.map(option => <button key={option.value} type="button" role="radio" aria-checked={current?.status === 'value' && scalarText(current.value) === option.value}
           onClick={() => send(from.action, option.value)}>{option.label}</button>)
@@ -158,9 +185,10 @@ export function LocalControlNode({ node }: { node: NodeOf<'local-control'> }) {
       <button type="button" aria-label={`Increase ${node.title}`} disabled={now + def.step > def.maximum} onClick={() => write({ type: 'number', value: now + def.step })}><Plus size={16}/></button>
     </span>;
   } else if (def.type === 'choice' && node.props.kind !== 'segmented-choice') {
-    const current = def.options.find(option => option.id === text);
-    control = <PullDownMenu title={node.title} className="sh-select sh-dv-pulldown" selected={current?.id} options={def.options.map(option => ({ value: option.id, label: option.label }))}
-      onSelect={next => write({ type: 'string', value: next })}><span>{current?.label ?? text}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu>;
+    const selected = def.options.find(option => option.id === text);
+    return <DropdownRow title={node.title} value={selected?.label ?? text} selected={selected?.id}
+      options={def.options.map(option => ({ value: option.id, label: option.label }))}
+      onSelect={next => write({ type: 'string', value: next })} dataKind={node.props.kind}/>;
   } else if (def.type === 'choice') {
     control = <span className="sh-segments" role="radiogroup" aria-label={node.title}>
       {def.options.map(option => option.symbol

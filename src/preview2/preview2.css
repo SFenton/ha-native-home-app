@@ -120,7 +120,7 @@
   .sh-section-footer { color: var(--ink-3); font-size: 13px; }
   .sh-section-body { display: flex; flex-direction: column; gap: var(--gap, 12px); }
   .sh-section-module-list .sh-section-body { gap: 0; border-radius: 26px; background: var(--module); overflow: hidden; }
-  .sh-section-module-list .sh-node + .sh-node > .sh-row { border-top: .5px solid var(--sep); }
+  .sh-section-module-list .sh-node + .sh-node > :is(.sh-row, .sh-dropdown) { border-top: .5px solid var(--sep); }
   .sh-rail { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 9px 16px; margin: -7px -16px; }
   .sh-rail .sh-node { flex: none; }
   .sh-paged-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -213,7 +213,7 @@
   .sh-text-footnote { font-size: 13px; color: var(--ink-2); } .sh-text-section-title { font: 700 22px/1.2 -apple-system, system-ui, sans-serif; }
   .sh-text[data-state=loading], [data-state=loading] { opacity: .5; }
   .sh-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; background: var(--module); border-radius: 22px; text-align: left; }
-  .sh-section-module-list .sh-row { border-radius: 0; background: none; }
+  .sh-section-module-list :is(.sh-row, .sh-dropdown) { border-radius: 0; background: none; }
   .sh-row-glyph { color: var(--action); display: inline-flex; } .sh-row-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sh-row-primary { flex: 1; font-size: 17px; } .sh-row-copy .sh-row-primary { flex: none; } .sh-row-secondary { font-size: 13px; color: var(--ink-3); } .sh-row-value { color: var(--ink-2); }
   .sh-row > svg:last-child { color: var(--ink-3); }
@@ -247,7 +247,7 @@
   .sh-slider-track::-moz-range-track { height: 5px; border-radius: 999px; background: rgba(120, 120, 128, .32); }
   .sh-slider-track::-moz-range-progress { height: 5px; border-radius: 999px; background: var(--action); }
   .sh-slider-track::-moz-range-thumb { width: 34px; height: 22px; border: 0; border-radius: 11px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
-  .sh-select, .sh-field { padding: 6px 10px; border-radius: 8px; background: rgba(118, 118, 128, .24); min-width: 120px; }
+  .sh-field { padding: 6px 10px; border-radius: 8px; background: rgba(118, 118, 128, .24); min-width: 120px; }
   .sh-mini-button { padding: 6px 14px; border-radius: 16px; background: var(--fill-action); font-weight: 600; font-size: 15px; }
 
   /* Tab bar */
@@ -301,7 +301,7 @@
   .sh-sheet .sh-circle { background: rgba(118, 118, 128, .24); border: 0; box-shadow: none; backdrop-filter: none; color: var(--ink); }
   .sh-flow-cancel { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--action); font: 500 17px/1.2 var(--sh-font); }
   .sh-sheet .sh-scroll { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; padding-top: 4px; mask-image: none; -webkit-mask-image: none; }
-  .sh-sheet .sh-text, .sh-sheet .sh-tile, .sh-sheet .sh-chip, .sh-sheet .sh-row, .sh-sheet .sh-control { color: var(--ink); }
+  .sh-sheet .sh-text, .sh-sheet .sh-tile, .sh-sheet .sh-chip, .sh-sheet .sh-row, .sh-sheet .sh-control, .sh-sheet .sh-dropdown { color: var(--ink); }
   .sh-sheet .sh-section-header { color: var(--ink); }
 
   /* The app's Reduce Motion cross-fades a push, a pop and a sheet in 0.2 s. The Studio's own reduced-motion rule switches every

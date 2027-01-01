@@ -213,7 +213,7 @@ describe('the docked panel and the categories', () => {
     expect(within(grid).getAllByRole('button').map(button => button.textContent)).toContain('Section');
     expect(screen.getByText('Drag onto the page, or click to add after the selection.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Controls' }));
-    expect(within(screen.getByRole('list', { name: 'Controls' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Toggle', 'Command', 'Choice', 'Button', 'Settings link']);
+    expect(within(screen.getByRole('list', { name: 'Controls' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Toggle', 'Dropdown', 'Command', 'Choice', 'Button', 'Settings link']);
   });
 });
 

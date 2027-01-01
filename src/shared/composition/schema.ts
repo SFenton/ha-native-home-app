@@ -494,9 +494,9 @@ const boundControlPropsSchema = object({
     action: callServiceSchema,
   }).optional(),
   unavailableText: title,
-  // The row's own parts (`sh.bound-row-parts@1`) and its check face (`sh.check-face@1`), each optional and needed only when present.
+  // The row's own parts (`sh.bound-row-parts@1`), its toggle check face (`sh.check-face@1`), and choice presentation (`dropdown` | `segmented`).
   subtitle: textValue(2000, true).optional(), hint: text(240).optional(), metrics: z.enum(['form', 'module']).optional(), failureText: title.optional(),
-  glyph: solidSlot.optional(), face: z.enum(['switch', 'check']).optional(), checkTint: z.enum(['action', 'success']).optional(),
+  glyph: solidSlot.optional(), face: z.enum(['switch', 'check', 'dropdown', 'segmented']).optional(), checkTint: z.enum(['action', 'success']).optional(),
 });
 const boundControl = object({
   ...node, type: z.literal('bound-control'), icon: symbol.optional(),

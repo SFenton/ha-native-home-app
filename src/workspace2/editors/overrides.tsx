@@ -90,9 +90,18 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
       // Changing the kind drops the fields the new kind does not use, so a Toggle never keeps a button's "When tapped".
       'props.kind': ({ path: at, value, label }: { path: EditorPath; value: Json; label: string }) => <SelectField label={label} value={String(value)}
         options={boundControlKinds.map(kind => ({ value: kind, label: valueWords(kind) }))} onChange={kind => onChange(withBoundControlKind(document, path, kind as BoundControlKind))}/>,
-      // A check face has no icon, subtitle, glyph tint or row size: choosing it drops them.
-      'props.face': ({ value, label }: { path: EditorPath; value: Json; label: string }) => <ChoiceRow label={label} value={String(value)} options={[{ value: 'switch', label: 'Switch' }, { value: 'check', label: 'Check Mark' }]}
-        onChange={face => onChange(withBoundControlFace(document, path, face as 'switch' | 'check'))}/>,
+      // A toggle chooses between switch and check mark; a choice chooses between dropdown pill and segmented buttons.
+      'props.face': ({ value, label }: { path: EditorPath; value: Json; label: string }) => {
+        const props = valueAt(document, [...path, 'props']) as { kind?: string; options?: unknown[] } | undefined;
+        if (props?.kind === 'choice') {
+          const fallback = (props.options?.length ?? 0) <= 4 ? 'segmented' : 'dropdown';
+          return <ChoiceRow label="Style" value={typeof value === 'string' ? value : fallback}
+            options={[{ value: 'dropdown', label: 'Dropdown' }, { value: 'segmented', label: 'Segmented' }]}
+            onChange={face => onChange(withBoundControlFace(document, path, face as 'dropdown' | 'segmented'))}/>;
+        }
+        return <ChoiceRow label={label} value={String(value)} options={[{ value: 'switch', label: 'Switch' }, { value: 'check', label: 'Check Mark' }]}
+          onChange={face => onChange(withBoundControlFace(document, path, face as 'switch' | 'check'))}/>;
+      },
     } : {}),
     ...(node?.type === 'local-tabs' ? { 'props.automatic': () => <OpensOn path={path} itemName={itemName}/>, 'props.fallbackTabId': () => <FallbackTab path={path}/> } : {}),
     ...(isList(node?.type) ? {
