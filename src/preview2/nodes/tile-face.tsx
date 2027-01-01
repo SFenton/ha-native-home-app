@@ -6,7 +6,7 @@ import { Badge, Glyph, Pressable, type BadgeFace, type SfSymbol } from './shared
 import { grabberFrostedSprite, grabberInBand, grabberInkPolarity, grabberPlacement, grabberScissorSplit, grabberSharpSprite, swipeTrackStyle, useGrabberLayout, type SwipeTrackInsets } from './swipe';
 
 /** The tile face: glyph, title and a line of state, in the tinted-glass finish. `lit` is the active state. */
-export function Face({ icon, title, line, action, press, lit, style, className = '', children, ornaments, badge, enabled = true, unavailable = false, split = false, bandClip = false, bandInk, chevron, grabber }: {
+export function Face({ icon, title, line, action, press, lit, style, className = '', children, ornaments, badge, enabled = true, unavailable = false, split = false, bandClip = false, bandInk, chevron, grabber, selected, artwork }: {
   icon?: SfSymbol; title: string; line?: string; action?: CompositionActionSlot; /** A tap that is not a document action (a state tile's own). */ press?: () => void; lit?: boolean; style?: CSSProperties; className?: string; children?: ReactNode;
   ornaments?: ReactNode;
   grabber?: { track: SwipeTrackInsets; level: number; dragging: boolean; restInk?: string; restSolidInk?: string; bandInk?: string; bandSolidInk?: string; band: boolean; showsArc?: boolean };
@@ -14,6 +14,8 @@ export function Face({ icon, title, line, action, press, lit, style, className =
   /** False while the tile's `enabledWhen` does not hold (`sh.enabled-when@1`). */ enabled?: boolean;
   /** The tile's entity cannot answer: its icon keeps the muted grey at 50% and its line the secondary ink (`sh.tile-ink-default@1`). */ unavailable?: boolean;
   split?: boolean; bandClip?: boolean; bandInk?: boolean; chevron?: ReactNode;
+  selected?: boolean;
+  artwork?: { placement: 'icon' | 'fill'; image?: ReactNode };
 }) {
   const { mode, surface = 'page' } = useRender();
   const [tile, setTile] = useState<HTMLElement | null>(null);
@@ -58,7 +60,7 @@ export function Face({ icon, title, line, action, press, lit, style, className =
   const frostedSprite = grabber && pill && polarity ? grabberFrostedSprite(pill.width, pill.height, polarity, grabber.dragging) : undefined;
   useFaceReport(faceState(unavailable, Boolean(lit)));
   const foreground = <>
-    {icon && <span className="sh-tile-glyph"><Glyph symbol={icon} size={24}/></span>}
+    {icon && <span className="sh-tile-glyph">{artwork?.placement === 'icon' ? artwork.image : <Glyph symbol={icon} size={24}/>}</span>}
     <span className="sh-tile-title"><span className="sh-tile-text-ink">{title}</span></span>
     {line ? <span className="sh-tile-line"><span className="sh-tile-text-ink">{line}</span></span> : null}
     {chevron}
@@ -73,6 +75,7 @@ export function Face({ icon, title, line, action, press, lit, style, className =
     <span className="sh-swipe-grabber-frosted-clip" data-visible={scissor.frosted.visible} style={{ clipPath: scissor.frosted.clip }}><span className="sh-swipe-grabber-pill" data-grabber-layer="frosted"/></span>
   </span> : null;
   const body = <>
+    {artwork?.placement === 'fill' && artwork.image}
     {ornaments}
     {host}
     {bandInk ? <><div className="sh-tile-body">{foreground}</div>{bandClip && <div className="sh-tile-band-ink" aria-hidden="true" inert>{foreground}</div>}</> : foreground}
@@ -82,7 +85,7 @@ export function Face({ icon, title, line, action, press, lit, style, className =
   // A tile that does nothing is flat: no sheen or outline (`TileBehavior.inert`).
   const flat = !action && !press && !grabber && !className.includes('sh-state-tile');
   const tileStyle = grabber ? { ...style, ...swipeTrackStyle(grabber.track) } : style;
-  const extra = { 'data-partial': split ? 'true' : undefined, 'data-band-clip': bandClip ? 'true' : undefined, 'data-swipe-track': grabber ? 'bounded' : undefined };
+  const extra = { 'data-partial': split ? 'true' : undefined, 'data-band-clip': bandClip ? 'true' : undefined, 'data-swipe-track': grabber ? 'bounded' : undefined, 'data-selected': selected ? 'true' : undefined, 'aria-current': selected ? 'page' as const : undefined };
   if (press) return <button ref={setTile as Ref<HTMLButtonElement>} type="button" className={`sh-tile ${lit ? 'sh-lit' : ''} ${unavailable ? 'sh-unavailable' : ''} sh-pressable ${className}`.trim()} style={tileStyle} disabled={!enabled} data-disabled={enabled ? undefined : ''} {...extra}
     onClick={() => { if (mode === 'use' && enabled) press(); }}>{body}</button>;
   return <Pressable elementRef={setTile} action={action} enabled={enabled} className={`sh-tile ${lit ? 'sh-lit' : ''} ${unavailable ? 'sh-unavailable' : ''} ${action ? 'sh-pressable' : ''} ${flat ? 'sh-flat' : ''} ${className}`.trim()} style={tileStyle} {...extra}>{body}</Pressable>;

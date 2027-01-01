@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
 import { CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
+import { stylePreset } from '../src/shared/composition/state-style-presets';
 
 /**
  * The format fields the condition and value editors need (`enabledWhen`, tile looks, bound colors and symbols, text fallbacks, badges, an action chosen
@@ -25,8 +26,8 @@ const call = (extra: J = {}): J => ({ type: 'call-service', domain: 'light', ser
 const node = (type: string, rest: J, id = 'n'): J => ({ id, title: id, type, layout: { span: 1 }, ...rest });
 const row = (rest: J = {}): J => node('row', { props: { primary: lit('Lamp'), secondary: lit(''), value: lit(''), accessory: 'none', loadingText: 'Loading', unavailableText: 'Unavailable' }, ...rest });
 const button = (rest: J = {}): J => node('primary-button', { props: {}, action: push(), ...rest });
-const stateTile = (rest: J = {}): J => node('state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', builtIn: 'lock' }, props: {}, ...rest });
-const navTile = (presentation?: J, rest: J = {}): J => node('navigation-tile', { icon: symbol('house'), props: { family: 'neutral', selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest });
+const stateTile = (rest: J = {}): J => node('state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', styleId: 'lock' }, props: {}, ...rest });
+const navTile = (presentation?: J, rest: J = {}): J => node('navigation-tile', { icon: symbol('house'), props: { selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest });
 const chip = (appearance: J, rest: J = {}): J => node('status-chip', { props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback: { icon: symbol('lightbulb'), fill: STANDARD }, announcement: 'none' }, ...rest });
 const text = (value: J): J => node('text', { props: { value, style: 'body', unavailableText: 'None' } });
 const rule = (cases: [J, J][], otherwise: J): J => ({ type: 'conditional', cases: cases.map(([when, then]) => ({ when, then })), otherwise });
@@ -39,6 +40,7 @@ function compile(components: J[], tweak?: (document: J) => void) {
   const document = structuredClone(base.document);
   document.pages[2].components = components;
   document.dataSources.push(...sources);
+  document.stateStyles.styles.push(stylePreset('lock'));
   tweak?.(document);
   try { return { capabilities: compileCompositionDocument(document).capabilities, issues: [] as CompositionIssue[] }; }
   catch (error) { if (!(error instanceof CompositionValidationError)) throw error; return { capabilities: [] as string[], issues: error.issues }; }
@@ -86,10 +88,10 @@ describe('bound-color, bound-symbol and the text fallback (sh.rules@1)', () => {
     needs([node('room-card', { icon: symbol('house'), binding: { sourceId: 'temp', projection: 'room-state@1' }, props: {
       kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], stateColors: [{ state: 'on', fill: bound(rgb(1, 2, 3)) }] } })]);
   });
-  it('takes a conditional fill on a navigation tile and keeps its family rule: only a neutral tile may be filled', () => {
+  it('takes a conditional fill on a navigation tile and refuses the retired family field', () => {
     expect(needs([navTile({ layout: 'standard', titleLines: 1, fill: rule([[hot, rgb(1, 2, 3)]], STANDARD) })])).toEqual(expect.arrayContaining(['sh.rules@1', 'sh.conditions@1']));
     const lights = navTile({ layout: 'standard', titleLines: 1, fill: bound(rgb(1, 2, 3)) }); lights.props.family = 'lights';
-    expect(first(compile([lights]))).toBe('invalid_combination ~/props/family');
+    expect(first(compile([lights]))).toBe('unknown_field ~/props/family');
   });
   it('refuses a missing fallback, a glyph fallback that is not exact, a number value, an unknown source and a bound color inside a conditional', () => {
     expect(first(compile([chip({ icon: symbol('house'), fill: { type: 'bound-color', value: read('temp', ['state']) } })]))).toBe('missing_required ~/props/states/0/appearance/fill/fallback');
@@ -171,11 +173,10 @@ describe('an action chosen by rule (sh.action-rules@1)', () => {
 describe('confirmation.when (sh.confirm-when@1)', () => {
   const ask = (when?: J, type = 'additional'): J => type === 'policy' ? { type: 'policy', ...(when ? { when } : {}) }
     : { type: 'additional', style: 'alert', title: 'Turn on?', confirmLabel: 'Turn On', cancelLabel: 'Cancel', destructive: false, ...(when ? { when } : {}) };
-  it('takes a condition on an additional confirmation of a service call and of a power action', () => {
+  it('takes a condition on an additional confirmation of a service call and refuses it on the bedside power action', () => {
     expect(needs([button({ action: call({ confirmation: ask(hot) }) })])).toEqual(expect.arrayContaining(['sh.confirm-when@1', 'sh.conditions@1']));
     const domain: J = { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: ask(hot) };
-    expect(needs([node('action-tile', { icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: {
-      family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' }, action: domain })])).toContain('sh.confirm-when@1');
+    expect(first(compile([stateTile({ props: { discs: [{ id: 'power', icon: symbol('power'), label: 'Power', action: domain }] } })]))).toBe('invalid_combination ~/props/discs/0/action/confirmation/type');
     expect(needs([button({ action: call({ confirmation: ask() }) })])).not.toContain('sh.confirm-when@1');
   });
   it('refuses a condition on the app\'s own policy, one that reads nothing and one over the 32 node limit', () => {

@@ -11,6 +11,8 @@ Switch / Power Tile
 Turns a switch, input boolean or light on and off.
 Security System
 Shows the security system state and its arm and disarm controls.
+Binary Sensor Tile
+A sensor with a detector, notice, or connectivity look.
 Saved
 Lamp Row
 2

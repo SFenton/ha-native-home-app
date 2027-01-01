@@ -36,6 +36,27 @@ const shot = async (page: Page, item: string, scheme: string, family: Family) =>
 const tile = (page: Page, id: string): Locator => page.locator(`[data-sel="node:${id}"]`);
 const frame = (page: Page, id: string): Locator => tile(page, id).getByTestId('swipe-frame');
 const log = (page: Page) => page.getByTestId('log').locator('li');
+test('swipe parity: a minimal light carries its trailing power disc, and authored discs stay dark beside it', async ({ page }) => {
+  await open(page, families[0], 'dark', 'page:page-tc-swipe-parity');
+  const blinds = tile(page, 'tc-parity-blinds'), light = tile(page, 'tc-parity-light'), fan = tile(page, 'tc-parity-fan');
+  const blindsFace = blinds.locator('.sh-state-tile'), lightFace = light.locator('.sh-state-tile');
+  await expect(blindsFace).toHaveCSS('min-height', '72px');
+  await expect(light.locator('.sh-tile-disc')).toHaveAttribute('aria-label', 'Turn Off');
+  await expect(light.locator('.sh-tile-disc [data-icon]')).toHaveAttribute('data-icon', 'power');
+  await expect(lightFace.locator('.sh-tile-glyph')).toHaveCount(0);
+  await expect(blinds.locator('.sh-tile-disc')).toHaveAttribute('aria-label', 'Open');
+  await expect(blinds.locator('.sh-tile-disc')).not.toHaveAttribute('data-on');
+  await expect(blinds.locator('.sh-tile-disc')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.16)');
+  const [blindsBox, lightBox, fanBox, powerBox, lightTileBox] = await Promise.all([
+    blindsFace.boundingBox(), lightFace.boundingBox(), fan.locator('.sh-state-tile').boundingBox(), light.locator('.sh-tile-disc').boundingBox(), light.boundingBox(),
+  ]);
+  expect(blindsBox!.height).toBeGreaterThan(fanBox!.height + 20);
+  expect(lightBox!.height).toBeCloseTo(blindsBox!.height, 0);
+  expect(lightBox!.y).toBeCloseTo(blindsBox!.y, 0);
+  expect(fanBox!.y).toBeGreaterThan(lightBox!.y + lightBox!.height);
+  expect(powerBox!.x).toBeGreaterThan(lightTileBox!.x + lightTileBox!.width / 2);
+  expect(powerBox!.x + powerBox!.width).toBeCloseTo(lightTileBox!.x + lightTileBox!.width - 12, 0);
+});
 test('live swipe paces a delayed device without a snap-back', async ({ page }) => {
   await open(page, families[0], 'dark', 'page:page-echo', { panel: true, fixture: 'continuous-commit-swipe-live', delay: 300 });
   const node = page.locator('[data-sel="node:blinds-tile"]');
@@ -108,7 +129,7 @@ for (const family of families) {
     await expect(cover).toHaveAttribute('aria-valuetext', '80%');
     await expect(tile(page, 'tc-cover').getByTestId('swipe-band')).toHaveCSS('--share', '0.8');
     // A release at the value the tile shows plans nothing.
-    const box = await dragTo(page, 'tc-cover', 0.8, 0.9);
+    const box = await dragTo(page, 'tc-cover', 0.6, 0.9);
     await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
     await expect(tile(page, 'tc-cover').locator('.sh-tile-line').first()).toHaveText('80%');
     await expect(cover).toHaveAttribute('data-swiping', 'true');

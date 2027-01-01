@@ -1,14 +1,10 @@
-import { CAMERA_PREVIEW_PROJECTION } from './camera';
 import { expandDocument } from './components';
 import { compositionChildren, type CompositionDocument, type CompositionNode } from './schema';
 import { cameraStreamSources } from './video-edit';
 
 type CameraTile = Extract<CompositionNode, { type: 'camera-tile' }>;
-type StateTile = Extract<CompositionNode, { type: 'state-tile' }>;
 
-export function authoredCameraTile({ type: _, props: { sourceId, openHint }, ...node }: CameraTile): StateTile {
-  return { ...node, type: 'state-tile', binding: { sourceId, projection: CAMERA_PREVIEW_PROJECTION }, props: { openHint } };
-}
+export const authoredCameraTile = (node: CameraTile): CameraTile => node;
 
 export function cameraVideoSources(nodes: CompositionNode[]): string[] {
   return nodes.flatMap(node => node.type === 'video' ? [node.binding.sourceId]

@@ -1,0 +1,83 @@
+Away Mode
+Inline Alert · Demo Room 1
+Title
+Title
+None
+Severity
+Info
+Warning
+Error
+Icon
+None
+Message
+Action label
+None
+Width
+Automatic
+Half
+Full
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Behavior
+When tapped
+Nothing
+Only show when
+Always
+Advanced
+
+[names]
+More
+Close
+Add Title
+Add Icon
+Message value: Fixed
+Add Action label
+Only show when: Always.
+
+[advanced]
+Away Mode
+Inline Alert · Demo Room 1
+Title
+Title
+None
+Severity
+Info
+Warning
+Error
+Icon
+None
+Message
+Action label
+None
+Width
+Automatic
+Half
+Full
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Behavior
+When tapped
+Nothing
+Only show when
+Always
+Advanced
+ID
+
+[names]
+More
+Close
+Add Title
+Add Icon
+Message value: Fixed
+Add Action label
+Only show when: Always.
+hc-climate-room-demo-room-1-notice
+Copy ID

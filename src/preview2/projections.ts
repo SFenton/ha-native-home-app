@@ -18,8 +18,8 @@ import { revertMs } from '../shared/composition/action-schema';
 import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
 
 /**
- * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity`, `power-toggle@1`,
- * `home-status@1`, and `home-light@1`; every other model is `unavailable`, which a node
+ * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity` and `home-status@1`;
+ * every other model is `unavailable`, which a node
  * draws as its own `unavailableText`. The text rules follow `RoomFormat` and `ServerUIHomeStatus` in the app; the room and
  * detail sentences are simplified (a state, not the full sentence).
  */
@@ -209,26 +209,7 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
     return result('ha-entity', phaseOf(house, found), found ? { state: found.state, entityId: found.entityId } : {});
   }
   switch (source.model) {
-    case 'power-toggle@1': {
-      const found = entity(entityOf(source.inputs.entityId)), phase = phaseOf(house, found);
-      return result(source.model, phase, {
-        stateText: phase === 'loading' ? 'Loading' : stateText(found), isOn: found?.state === 'on', phase, isError: false,
-      });
-    }
     case 'home-status@1': return homeStatus(source, house, overlay);
-    case 'home-light@1': {
-      const found = entity(literal(source.inputs.entityId)), phase = phaseOf(house, found);
-      const members = (source.inputs.memberEntityIds ?? []).map(member => entity(member.value));
-      const on = found?.state === 'on' || members.some(member => member?.state === 'on');
-      const brightness = found?.brightness;
-      return result(source.model, phase, {
-        phase, isOn: on, state: found?.state ?? 'unavailable', ...(found ? { entityId: found.entityId } : {}), stateText: phase === 'loading' ? 'Loading' : stateText(found),
-        roomPowerReady: phase === 'ready' && (!members.length || members.some(member => member && !isDead(member.state))),
-        roomPowerOn: roomIsActive(found) || members.some(roomIsActive),
-        brightnessPercent: typeof brightness === 'number' ? Math.round(brightness / 255 * 100) : null,
-        memberCount: members.length, membersOn: members.filter(member => member?.state === 'on').length,
-      });
-    }
     default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? projectPanelSource(source, house, overlay) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});
   }
 }

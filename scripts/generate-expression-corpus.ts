@@ -28,6 +28,7 @@ import { dialCtlCases, dialCtlEvaluations, dialCtlFamilies, dialCtlNeeds } from 
 import { countCases, countEvaluations, countFamilies, countNeeds } from './count-corpus';
 import { foldSidesEvaluations } from './fold-sides-evaluations';
 import { mergeCorpusEntries, placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { ensureFixtureStyles } from './tilecontract-lib';
 
 type J = Record<string, any>;
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -139,7 +140,7 @@ reject('rules-choose-empty', 'A rule has at least one case.', ['rules'], exprTex
 reject('rules-choose-mixed-kinds', 'The branches of a rule give one kind: text and a number are refused.', ['rules', 'conditions'], exprText(choose([[hot, lit('Hot')]], lit(3))));
 reject('rules-expr-structure', 'An authored string is text, a number or a boolean, never a list or an object.', ['rules'], exprText({ type: 'list', items: [lit(1)] }));
 accept('pending-rules-conditional-navigation-fill', 'A navigation tile fill that follows a condition: a case is an exact fill, never clamped.', ['rules', 'conditions'],
-  [{ ...node('tile', 'navigation-tile', { props: { family: 'neutral', selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)) } } }), icon: symbol('house'), action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }]);
+  [{ ...node('tile', 'navigation-tile', { props: { selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)) } } }), icon: symbol('house'), action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }]);
 reject('rules-conditional-no-otherwise', 'A conditional look has an otherwise.', ['rules', 'conditions'],
   [chip({ icon: symbol('lightbulb.fill'), fill: { type: 'conditional', cases: [{ when: hot, then: rgb(1, 2, 3) }] } })]);
 reject('rules-conditional-bad-case-look', 'A conditional fill case holds a literal fill: a read is refused.', ['rules', 'conditions'],
@@ -175,6 +176,7 @@ for (const item of cases) {
   // A case of the asks families carries an app state topic only when it uses one, so the first capability the shipped list refuses is the one the case is about.
   draft.document.dataSources.push(...(askCases.includes(item) || grammar2Cases.includes(item) || wgStyleCases.includes(item as (typeof wgStyleCases)[number]) || (wgFlowCases as unknown[]).includes(item) || wgChartCases.includes(item as (typeof wgChartCases)[number]) || (pbCases as unknown[]).includes(item) ? sources.filter(entry => entry.model !== 'app-state@1' || item.needs.includes('app-state')) : sources));
   item.tweak?.(draft);
+    ensureFixtureStyles(draft.document);
   const bytes = () => new TextEncoder().encode(JSON.stringify(draft));
   let studioIssue: J | undefined;
   const tileInkDefault = item.name.includes('dialctl') || item.name.endsWith('duration-format-off-fallback') || item.name.includes('room-device');

@@ -66,7 +66,7 @@ import { groupPredicate } from '../../../src/workspace2/expr/condition';
 import { writeRule } from '../../../src/workspace2/expr/useRule';
 import { flowStepMoveEdit, moveFlowStep, moveStep, newFlow, updateFlow } from '../../../src/workspace2/data/flow';
 import { duplicateStyle } from '../../../src/shared/composition/state-style-library';
-import { builtInStyles } from '../../../src/shared/composition/state-styles';
+import { stylePresets } from '../../../src/shared/composition/state-styles';
 import type { Json } from '../../../src/shared/types';
 
 afterEach(cleanup);
@@ -1039,7 +1039,7 @@ describe('fail-closed meaning matrix for remaining transformation areas', () => 
       const plan = removeSettingPlan(before, 'tile-label', 'source'); proposed = plan.document;
       expect(plan.tiles).toBe(2);
     } else if (operation === 'reorder flow steps') proposed = moveFlowStep(before, flowId, 0, 1);
-    else if (operation === 'duplicate style') proposed = { ...before, stateStyles: duplicateStyle(before.stateStyles, builtInStyles[0]).library };
+    else if (operation === 'duplicate style') proposed = { ...before, stateStyles: duplicateStyle(before.stateStyles, stylePresets[0]).library };
     else if (operation === 'typed conversion') {
       const type = fieldVariants(nodeDefinition()).find(type => variantName(type) === 'text')!;
       const change = changeFieldType(before, root, type, 'component'); proposed = change.document;
@@ -1244,7 +1244,7 @@ it.each([3, 18, 66, 256])('gates dependency-scoped per-edit overhead independent
     for (let index = -5; index < 15; index++) {
       const from = edit === 'first edit of an unindexed revision' ? { ...before, name: `Unindexed ${index}` } : before;
       const proposed = edit === 'first edit of an unindexed revision' ? { ...from, name: `Edited ${index}` }
-        : replaceAt(from, ['pages', 0, 'components'], [{ ...tile(`spacer-${index}`, 'source-a'), props: { family: 'neutral', selected: 'navigation-path', titleProviderId: 'source-a' } }, ...from.pages[0].components]);
+        : replaceAt(from, ['pages', 0, 'components'], [{ ...tile(`spacer-${index}`, 'source-a'), props: { selected: 'navigation-path', titleProviderId: 'source-a' } }, ...from.pages[0].components]);
       const start = performance.now(), result = documentEdit(from, proposed), elapsed = performance.now() - start;
       expect(result).toBe(proposed);
       expect(result.logicUseBindings).toBe(from.logicUseBindings);

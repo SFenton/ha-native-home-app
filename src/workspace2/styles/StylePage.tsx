@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
-import { addStyleRule, duplicateStyle, moveStyleRule, renameStyle } from '../../shared/composition/state-style-library';
-import { builtInStyle } from '../../shared/composition/state-styles';
+import { addStyleRule, moveStyleRule, renameStyle } from '../../shared/composition/state-style-library';
 import { usePush } from '../kit';
 import { TextInput } from '../editors/controls';
 import { ClassDot } from './StateMenu';
@@ -12,8 +11,7 @@ import { useStyle } from './useStyle';
 import { classWord, stateName, tapWords } from './words';
 
 /**
- * One style: its picture, its name, the states in the order the app tries them, and the request that follows a tap. A built-in style
- * shows the same page with every field disabled and "Duplicate to Edit".
+ * One document style: its picture, its name, the states in the order the app tries them, and the request that follows a tap.
  */
 export function StylePage({ id }: { id: string }) {
   const { document, onChange, style, readOnly, edit, uses, tiles } = useStyle(id);
@@ -21,26 +19,18 @@ export function StylePage({ id }: { id: string }) {
   const [added, setAdded] = useState('');
   if (!style) return <p className="w2-empty">This style is no longer in the project.</p>;
   const library = document.stateStyles;
-  const copied = readOnly ? undefined : builtInStyle(style.base)?.name;
   const names = added.trim();
   const taken = style.rules.some(rule => rule.states.includes(names));
   const openRule = (index: number) => push?.push({ title: index < 0 ? 'Anything Else' : style.rules[index].states.map(stateName).join(', '), body: <RulePage id={id} index={index}/> });
-  const duplicate = () => {
-    const copy = duplicateStyle(library, style);
-    onChange({ ...document, stateStyles: copy.library });
-    push?.pop(); push?.push({ title: `${style.name} copy`, body: <StylePage id={copy.id}/> });
-  };
   const first = tiles[0];
   const firstBinding = first && !('projection' in first.binding) ? first.binding : undefined;
   return <div className="w2-style-page">
     <StylePreview style={style} title={first?.title ?? style.name} overrides={firstBinding?.overrides} icon={first?.icon?.name}/>
-    {readOnly && <div className="w2-style-locked"><p className="w2-caption">Built-in styles can’t be changed.</p><button type="button" onClick={duplicate}>Duplicate to Edit</button></div>}
     <div className="w2-row"><div className="field"><span>Name</span><TextInput label="Name" value={style.name} maxLength={80} disabled={readOnly}
       onCommit={name => name.trim() && library && onChange({ ...document, stateStyles: renameStyle(library, id, name.trim()) }, `style-name:${id}`)}/></div></div>
     <div className="w2-row"><div className="field"><span>Hidden words</span><TextInput label="Hidden words" value={style.hiddenWords ?? ''} placeholder="Same as the state" maxLength={80} disabled={readOnly}
       onCommit={hiddenWords => edit({ ...style, hiddenWords: hiddenWords.trim() || undefined }, `style-hidden:${id}`)}/></div>
       <p className="w2-caption">Shown instead of the state’s words while the screen is hidden, as in a screenshot.</p></div>
-    {copied && <div className="w2-row"><div className="field"><span>Copied from</span><span className="w2-readonly">{copied}</span></div></div>}
     {!readOnly && uses > 0 && <p className="w2-caption" data-testid="changes-apply">Changes apply to {uses} {uses === 1 ? 'tile' : 'tiles'}.</p>}
     <section aria-label="States"><h3 className="w2-group-title">States</h3>
       <p className="w2-caption">The first match wins.</p>

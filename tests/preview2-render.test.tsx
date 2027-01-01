@@ -61,7 +61,7 @@ function Shell({ document, mode = 'edit', start, house, onCall }: { document: Co
 }
 
 const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-row', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
-  'navigation-tile', 'action-tile', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'camera-tile', 'bound-control', 'local-control'] as const;
+  'navigation-tile', 'state-tile', 'inline-alert', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'camera-tile', 'bound-control', 'local-control'] as const;
 
 /** The device controls, drawn from `fixtures/device-controls.json` (see `preview2-devices.test.tsx`). */
 const deviceTypes = ['settings-control', 'vacuum-control', 'custom-light-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
@@ -122,6 +122,62 @@ describe('Preview2 node registry', () => {
     const hit = find('status-chip')!;
     const { container } = mount(pageOf(hit.document, [hit.node]));
     expect(nodeEl(container, hit.node.id).textContent).not.toBe('');
+  });
+
+  it('renders an actionable generic alert and hides it without a message', () => {
+    const alert = { id: 'w06-alert', title: 'Alert', type: 'inline-alert', layout: {}, props: {
+      severity: 'error', title: { type: 'literal', value: 'Attention' }, message: { type: 'literal', value: 'A generic message' }, actionLabel: 'Run',
+    }, action: { type: 'call-service', domain: 'light', service: 'turn_on' } } satisfies CompositionNode;
+    const onSimulatedCall = vi.fn();
+    const document = pageOf(home, [alert]);
+    const view = mount(document, { mode: 'use', onSimulatedCall });
+    expect(view.getByRole('alert').textContent).toContain('Attention');
+    expect(view.getByRole('alert').getAttribute('data-severity')).toBe('error');
+    fireEvent.click(view.getByRole('button', { name: 'Run' }));
+    expect(onSimulatedCall).toHaveBeenCalledWith('Light: turn on');
+    cleanup();
+    const hidden = { ...alert, props: { ...alert.props, message: { type: 'literal' as const, value: '' } } };
+    expect(mount(pageOf(home, [hidden])).queryByRole('alert')).toBeNull();
+  });
+
+  it('uses the same filled severity symbols on both surfaces and preserves an authored icon', () => {
+    const severities = ['info', 'warning', 'error'] as const;
+    const nodes = severities.map(severity => ({ id: severity, title: severity, type: 'inline-alert', layout: {}, props: {
+      severity, message: { type: 'literal', value: severity },
+    } } satisfies CompositionNode));
+    const document = pageOf(home, nodes, { modals: [{ ...home.modals[0], id: 'alert-sheet', components: nodes }] });
+    for (const surface of ['page', 'sheet'] as const) {
+      const view = mount(document, { surface: surface === 'page' ? { kind: 'page', id: document.pages[0].id } : { kind: 'modal', id: 'alert-sheet' } });
+      for (const severity of severities) {
+        const alert = view.container.querySelector(`[data-severity="${severity}"]`)!;
+        expect(alert.getAttribute('data-surface')).toBe(surface === 'page' ? 'wallpaper' : 'sheet');
+        const glyph = alert.querySelector('.sh-inline-alert-symbol svg')!;
+        expect(glyph.querySelector('[fill="currentColor"]')).not.toBeNull();
+        expect(glyph.querySelector('[stroke="var(--sh-alert-cutout, #fff)"]')).not.toBeNull();
+      }
+      cleanup();
+    }
+    const custom = { ...nodes[0], icon: { type: 'sf-symbol', name: 'circle', rendering: 'canonical', unavailable: 'fallback' } } satisfies CompositionNode;
+    const view = mount(pageOf(home, [custom]));
+    expect(view.container.querySelector('.sh-inline-alert-glyph [data-icon="circle"]')).not.toBeNull();
+  });
+
+  it('shows a state-tile entity picture after load and restores its icon on failure', () => {
+    const node = { id: 'w06-art', title: 'Front', type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
+      binding: { entityId: 'lock.demo_front', styleId: 'lock' }, props: { artwork: { type: 'entity-picture', sourceId: 'w06-camera', placement: 'icon' } } } satisfies CompositionNode;
+    const document = pageOf(home, [node], { dataSources: [...home.dataSources, { id: 'w06-camera', kind: 'ha-entity', entityId: { type: 'literal', value: 'camera.demo' } }] });
+    const house = { states: new Map([['lock.demo_front', { entityId: 'lock.demo_front', name: 'Front', state: 'locked' }],
+      ['camera.demo', { entityId: 'camera.demo', name: 'Camera', state: 'idle', attributes: { entity_picture: '/camera.png' } }]]) };
+    const view = mount(document, { house });
+    const root = nodeEl(view.container, node.id);
+    expect(root.querySelector('.sh-tile-artwork-preload')?.getAttribute('src')).toBe('/camera.png');
+    expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
+    fireEvent.load(root.querySelector('.sh-tile-artwork-preload')!);
+    const badge = root.querySelector('.sh-tile-artwork-badge');
+    expect(badge?.querySelector('img')?.getAttribute('src')).toBe('/camera.png');
+    fireEvent.error(badge!.querySelector('img')!);
+    expect(root.querySelector('.sh-tile-artwork-badge')).toBeNull();
+    expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
   });
 });
 

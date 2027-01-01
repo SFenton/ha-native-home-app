@@ -1,6 +1,6 @@
 import { Check, ChevronRight, ChevronsUpDown, Circle, CircleCheck } from 'lucide-react';
 import type { ClimateProps } from '../../shared/composition/climate';
-import type { InlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode } from '../../shared/composition/schema';
+import type { ClimateMenusControlNode, ClimateToggleControlNode } from '../../shared/composition/schema';
 import { isEffectivelyAway } from '../device-state';
 import { useRender } from '../render-context';
 import { simulatedCall, Switch, UseButton, useDevice, usePreviewValue, useSimulate, type Device } from './device-shared';
@@ -80,27 +80,6 @@ export function ClimateMenusRow({ title, sourceId, icon, props }: {
   </div>;
 }
 
-/** Shared legacy/projected Away status face; its binding cannot dispatch services. */
-export function ClimateAwayNotice({ sourceId, icon, props }: {
-  sourceId: string; icon: string; props: InlineAlertNode['props'];
-}) {
-  const device = useDevice(sourceId), n = props.notice;
-  const mode = device.text('homeMode'), pending = device.phase === 'loading';
-  let text: string;
-  if (pending) text = props.loadingText;
-  else if (mode === undefined) return null;
-  else {
-    const entityAway = device.flag('homeAway'), away = n.useEffectiveMode ? isEffectivelyAway(mode, entityAway) : entityAway;
-    if (mode === 'Away' || away) text = device.flag('homeVacation') ? n.vacationText : n.awayText;
-    else if (mode === 'Unknown' || mode === 'Unavailable') {
-      text = (mode === 'Unknown' ? n.unknownText : n.unavailableModeText) + n.separator + (device.text('homeReason') ?? n.reasonFallback);
-    } else return null;
-  }
-  return <div className={`sh-info${n.isWarning ? ' sh-tone-warning' : ''}`} role="note" data-state={pending ? 'loading' : undefined}>
-    <Glyph symbol={{ name: icon }} size={18}/>{text}
-  </div>;
-}
-
 /** `climate-control`: the thermostat dial, switches, mode pickers, status lines, notices and room tiles. */
 export function ClimateControlNode({ node }: { node: NodeOf<'climate-control'> }) {
   const { props } = node;
@@ -139,7 +118,6 @@ export function ClimateControlNode({ node }: { node: NodeOf<'climate-control'> }
           <span className="sh-row-copy"><span className="sh-row-primary">{item.label}</span>{item.detail && <span className="sh-row-secondary">{item.detail}</span>}</span>{current === item.value && <Check size={18} className="sh-dv-check" aria-label="Selected"/>}</UseButton>)}</div></div>;
     }
     case 'hub': return <ClimateMenusRow title={node.title} sourceId={props.sourceId} icon={props.icon} props={{ ...props, kind: 'choice', menus: props.hub }}/>;
-    case 'notice': return <ClimateAwayNotice sourceId={props.sourceId} icon={props.icon} props={props}/>;
     case 'status': {
       const text = props.status ? statusText(props.status, device, props) : unavailable ?? '';
       switch (props.presentation) {

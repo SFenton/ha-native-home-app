@@ -23,7 +23,7 @@ afterEach(cleanup);
 type J = Record<string, any>;
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const tile = (id: string): J => ({
-  id, title: 'Door Tile', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('info.circle'), props: { family: 'neutral', selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } },
+  id, title: 'Door Tile', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('info.circle'), props: { selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 

@@ -192,7 +192,7 @@ export interface ActionEditorProps {
   optional: boolean;
   /** The data source a power action toggles, when the node has one. */
   boundSourceId?: string;
-  /** This is a state-tile disc, the one generic place a bedroom provider Power intent is authored. */
+  /** This is a state-tile disc, the one generic place a provider Power intent is authored. */
   bedSidePowerDisc?: boolean;
 }
 

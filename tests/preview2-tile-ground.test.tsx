@@ -10,6 +10,7 @@ import { BrightnessTile } from '../src/preview2/nodes/custom-lights';
 import { grabberFrostedSprite, grabberInBand, grabberInkPolarity, grabberPlacement, grabberScissorSplit, grabberSharpSprite, measureGrabberInk, swipeTrackMetrics } from '../src/preview2/nodes/swipe';
 import { RenderCtx } from '../src/preview2/render-context';
 import type { CompositionDocument } from '../src/shared/composition/schema';
+import { stylePreset } from '../src/shared/composition/state-style-presets';
 
 afterEach(cleanup);
 const draw = (edit?: (document: CompositionDocument) => void) => {
@@ -37,7 +38,9 @@ describe('Preview2 tile ground', () => {
     expect(face.style.getPropertyValue('--sh-track-bottom')).toBe('3px');
     expect(face.style.getPropertyValue('--sh-track-leading')).toBe('3px');
     expect(face.style.getPropertyValue('--sh-track-trailing')).toBe('64px');
-    expect(tile('tc-ground-blinds').querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--sh-track-trailing')).toBe('3px');
+    const blinds = tile('tc-ground-blinds');
+    expect(blinds.querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--sh-track-trailing')).toBe('64px');
+    expect(blinds.querySelector('.sh-tile-disc')).not.toBeNull();
     expect(tile('tc-ground-progress').querySelector<HTMLElement>('.sh-tile')!.hasAttribute('data-swipe-track')).toBe(false);
   });
   it('places and clamps the rest/drag pill, mirroring RTL without changing the track', () => {
@@ -353,6 +356,7 @@ describe('Preview2 tile ground', () => {
   });
   it('keeps an enabled inactive in-progress tile on neutral ink (matching Native, never forcing blue)', () => {
     const { document: doc, house: initialHouse } = tilecontractStory();
+    doc.stateStyles!.styles.push(stylePreset('lock')!);
     const grid = doc.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     grid.children.push({
       id: 'tc-in-progress-neutral',
@@ -361,7 +365,7 @@ describe('Preview2 tile ground', () => {
       layout: { span: 1 },
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: {},
-      binding: { entityId: 'lock.demo_in_progress', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_in_progress', styleId: 'lock' },
     });
     const states = new Map(initialHouse.states);
     states.set('lock.demo_in_progress', { entityId: 'lock.demo_in_progress', name: 'Front lock', state: 'locking', attributes: {} });
@@ -378,6 +382,7 @@ describe('Preview2 tile ground', () => {
   });
   it('routes the spinner arc ink to the band primary ink when the arc sits inside a lit band', () => {
     const { document: doc, house: initialHouse } = tilecontractStory();
+    doc.stateStyles!.styles.push(stylePreset('lock')!);
     const grid = doc.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     const lit = grid.children.find(item => item.id === 'tc-ground-full')!;
     grid.children.push({
@@ -388,7 +393,7 @@ describe('Preview2 tile ground', () => {
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: {},
       filledWhen: lit.filledWhen,
-      binding: { entityId: 'lock.demo_in_progress_band', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_in_progress_band', styleId: 'lock' },
     });
     const states = new Map(initialHouse.states);
     states.set('lock.demo_in_progress_band', { entityId: 'lock.demo_in_progress_band', name: 'Front lock', state: 'locking', attributes: {} });
@@ -402,6 +407,7 @@ describe('Preview2 tile ground', () => {
   });
   it('suppresses the face spinner when authored action discs are present (matching Native !usesItems)', () => {
     const { document: doc, house: initialHouse } = tilecontractStory();
+    doc.stateStyles!.styles.push(stylePreset('lock')!);
     const grid = doc.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     grid.children.push({
       id: 'tc-in-progress-discs',
@@ -410,7 +416,7 @@ describe('Preview2 tile ground', () => {
       layout: { span: 1 },
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: { discs: [{ id: 'd1', icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' }, label: 'Toggle', action: { type: 'service', domain: 'lock', service: 'lock', entityId: 'lock.demo_in_progress_discs' } }] },
-      binding: { entityId: 'lock.demo_in_progress_discs', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_in_progress_discs', styleId: 'lock' },
     });
     const states = new Map(initialHouse.states);
     states.set('lock.demo_in_progress_discs', { entityId: 'lock.demo_in_progress_discs', name: 'Front lock', state: 'locking', attributes: {} });
@@ -520,6 +526,7 @@ describe('Preview2 tile ground', () => {
 
     // In edit mode, a forced state preview renders the forced state even when the backing entity is unavailable.
     const forcedStory = tilecontractStory();
+    forcedStory.document.stateStyles!.styles.push(stylePreset('lock')!);
     const forcedGrid = forcedStory.document.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     forcedGrid.children.push({
       id: 'tc-forced-preview',
@@ -528,7 +535,7 @@ describe('Preview2 tile ground', () => {
       layout: { span: 1 },
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: {},
-      binding: { entityId: 'lock.demo_forced_unavailable', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_forced_unavailable', styleId: 'lock' },
     });
     const forcedStates = new Map(forcedStory.house.states);
     forcedStates.set('lock.demo_forced_unavailable', { entityId: 'lock.demo_forced_unavailable', name: 'Forced lock', state: 'unavailable', attributes: {} });

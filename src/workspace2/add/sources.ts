@@ -3,9 +3,9 @@ import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import { holdsEntity } from './catalog';
 import type { ComponentEntry } from '../../shared/composition/schema';
 import { defaultOf } from '../params';
-import { acceptsClimateMenus, acceptsClimateNotice, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
+import { acceptsClimateMenus, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
 import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
-import { overviewTileSources } from '../../shared/composition/overview-tile-edit';
+import { overviewTileSources } from '../../shared/composition/overview-tile';
 import { overviewWordKeys, wordProblems } from '../../shared/composition/state-words';
 import type { CompositionNode } from '../../shared/composition/schema';
 
@@ -21,14 +21,14 @@ export function sourceEntity(source: Source | undefined): string | undefined {
 }
 
 /** A source that reads `entityId` (`model` limits it to that model), or a new one. Reuses before it creates. */
-export function ensureSource(document: CompositionDocument, entityId: string, model?: 'power-toggle@1'): { document: CompositionDocument; sourceId: string } {
+export function ensureSource(document: CompositionDocument, entityId: string, model?: string): { document: CompositionDocument; sourceId: string } {
   const found = document.dataSources.find(source => holdsEntity(source, model, entityId));
   if (found) return { document, sourceId: found.id };
   const taken = new Set(document.dataSources.map(item => item.id));
   const base = model ? `power-${entityId.replace(/[^A-Za-z0-9_-]/g, '-')}` : entityId;
   let id = base, count = 1;
   while (taken.has(id)) id = `${base}-${++count}`;
-  const source: Source = model ? { id, kind: 'model', model, inputs: { entityId: literal(entityId) } } : { id, kind: 'ha-entity', entityId: literal(entityId) };
+  const source: Source = { id, kind: 'ha-entity', entityId: literal(entityId) };
   return { document: { ...document, dataSources: [...document.dataSources, source] }, sourceId: id };
 }
 
@@ -49,9 +49,9 @@ const entityModel = (source: Source | undefined) => source?.kind === 'model' && 
  * with the entity swapped (any input that named the old entity follows, the member list of a group is dropped), reused when the
  * document already holds an identical one; otherwise the plain entity source.
  */
-function sourceForNode(document: CompositionDocument, current: Source | undefined, entityId: string, power: boolean): { document: CompositionDocument; sourceId: string } {
+function sourceForNode(document: CompositionDocument, current: Source | undefined, entityId: string): { document: CompositionDocument; sourceId: string } {
   const model = entityModel(current) as (Source & { kind: 'model'; inputs: Record<string, unknown> }) | undefined;
-  if (!model || model.model === 'power-toggle@1' || power) return ensureSource(document, entityId, power || model?.model === 'power-toggle@1' ? 'power-toggle@1' : undefined);
+  if (!model) return ensureSource(document, entityId);
   const old = sourceEntity(model);
   const swap = (value: unknown): unknown => value && typeof value === 'object' && !Array.isArray(value) && (value as { type?: string }).type === 'literal' && (value as { value?: unknown }).value === old ? literal(entityId) : value;
   const inputs = Object.fromEntries(Object.entries(model.inputs).filter(([key]) => key !== 'memberEntityIds').map(([key, value]) => [key, swap(value)]));
@@ -92,9 +92,8 @@ export function bindEntity(document: CompositionDocument, path: EditorPath, enti
   if (!node) throw new Error('The selected item no longer exists');
   if (node.type === 'state-tile' && (node.binding as { entityId?: string } | undefined)?.entityId)
     return replaceAt(document, [...path, 'binding', 'entityId'], entityId);
-  const power = node.type === 'action-tile' || node.action?.type === 'domain';
   const currentId = nodeSourceId(document, path);
-  const { document: withSource, sourceId } = sourceForNode(document, document.dataSources.find(source => source.id === currentId), entityId, power);
+  const { document: withSource, sourceId } = sourceForNode(document, document.dataSources.find(source => source.id === currentId), entityId);
   return pointAt(withSource, path, sourceId);
 }
 
@@ -115,19 +114,13 @@ function ownsSheet(document: CompositionDocument, path: EditorPath): boolean {
  */
 export function sourceChoices(document: CompositionDocument, path: EditorPath): { acceptsEntity: boolean; models: Source[] } {
   const node = valueAt(document, path) as NodeRefs | undefined;
+  if (node?.type === 'state-tile' && (node.binding as { entityId?: string } | undefined)?.entityId) return { acceptsEntity: true, models: [] };
   const current = document.dataSources.find(source => source.id === nodeSourceId(document, path));
   const projection = node?.type === 'state-tile' ? node.binding?.projection : undefined;
   const bedFace = projection === 'tile-face@1';
   const wakeFace = projection === 'wake-tile-face@1';
-  if (projection === 'room-state@1') return { acceptsEntity: true, models: [] };
   if (node?.type === 'status-chip') return { acceptsEntity: false, models: overviewTileSources(document) };
-  if (projection === 'status-overview@1') {
-    const props = (node as Extract<CompositionNode, { type: 'state-tile' }>).props;
-    return { acceptsEntity: false, models: overviewTileSources(document, props.overviewFace?.powerSourceId)
-      .filter(source => !props.words || !wordProblems(props.words, overviewWordKeys(source.inputs.projection)).length) };
-  }
-  if (node?.type === 'inline-alert')
-    return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateNotice) };
+  if (node?.type === 'room-overview-tile') return { acceptsEntity: false, models: overviewTileSources(document) };
   if (node?.type === 'bound-control' && node.binding?.projection === CLIMATE_MENUS_PROJECTION)
     return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateMenus) };
   if (bedFace || wakeFace) return {
@@ -155,8 +148,6 @@ export function boundEntity(document: CompositionDocument, path: EditorPath): st
 export const modelDomains = (source: Source): readonly string[] | undefined => {
   if (source.kind !== 'model') return undefined;
   switch (source.model) {
-    case 'power-toggle@1': return ['switch', 'input_boolean'];
-    case 'home-light@1': return ['light', 'switch', 'input_boolean'];
     case 'camera-stream@1': return ['camera'];
     case 'household-away-status@1': return ['sensor'];
     default: return undefined;
@@ -213,5 +204,5 @@ export function pairSource(document: CompositionDocument, component: ComponentEn
   const model = current?.kind === 'model' ? current.model : undefined;
   const known = document.dataSources.find(item => (item.kind === 'model' ? item.model : undefined) === model && sourceEntity(item) === entityId);
   if (known) return { document, sourceId: known.id };
-  return sourceForNode(document, current, entityId, model === 'power-toggle@1');
+  return sourceForNode(document, current, entityId);
 }

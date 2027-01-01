@@ -46,6 +46,9 @@ export interface RenderContext {
   deviceDelay?: number;
   /** Applies a navigation action in either mode. Edit uses it for the one step it keeps live, Back out of a level; `run` stays a no-op there. */
   navigate?(action: NavAction): void;
+  isSelected?(action: CompositionActionSlot): boolean;
+  assetUrl?(assetId: string): string | undefined;
+  pageId?: string;
   store: SelectionStore;
   /** The document's state style library, which `state-tile` nodes apply by id. */
   stateStyles?: StateStyleLibrary;

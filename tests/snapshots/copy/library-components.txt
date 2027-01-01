@@ -30,10 +30,11 @@ Dial
 Dial Control
 Arc
 Ready-Made
-3
+4
 Light Tile
 Switch / Power Tile
 Security System
+Binary Sensor Tile
 Drag onto the page, or click to add after the selection.
 
 [names]

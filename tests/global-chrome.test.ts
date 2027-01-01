@@ -27,7 +27,7 @@ const level = (document: J, id: string, components?: J[]): J => {
 };
 const tile = (id: string, action: J): J => ({
   id, type: 'navigation-tile', title: id, icon: { type: 'sf-symbol', name: 'info.circle', rendering: 'canonical', unavailable: 'fallback' }, layout: { span: 1 },
-  props: { family: 'neutral', selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
+  props: { selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
 });
 /** The sheet holds a tile that pushes `demo_level_a`; the level holds a tile that pushes `page-echo`. */
 function withLevels(): J {

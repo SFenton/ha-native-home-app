@@ -17,7 +17,7 @@ export const privateSourceFixture = {
 export function tile(id: string, sourceId: string) {
   return {
     id, type: 'navigation-tile', title: id, icon: compositionSymbol(), layout: { span: 1 },
-    props: { family: 'neutral', selected: 'navigation-path', titleProviderId: sourceId, subtitle: { type: 'expr', value: use() } },
+    props: { selected: 'navigation-path', titleProviderId: sourceId, subtitle: { type: 'expr', value: use() } },
     action: { type: 'push', pageId: 'page-home', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
   };
 }

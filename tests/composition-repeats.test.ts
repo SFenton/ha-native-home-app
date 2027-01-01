@@ -15,9 +15,9 @@ const fixture = (): CompositionDocument => JSON.parse(readFileSync('tests/fixtur
 
 const tile = (id: string, title: string, entity: string): J => ({ id, title, type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'house', rendering: 'canonical', unavailable: 'fallback' }, props: {}, binding: { entityId: entity, builtIn: 'switch' } });
 const actionTile = (id: string, title: string, source: string): J => ({
-  id, title, type: 'action-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' },
-  binding: { sourceId: source, projection: 'power-tile@1' }, props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'] },
-  action: { type: 'domain', sourceId: source, intent: 'power.toggle' },
+  id, title, type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' },
+  binding: { entityId: `switch.demo_${source.replace(/[^a-zA-Z0-9_]/g, '_')}`, styleId: 'switch-plain' }, props: { discs: [{ id: 'power', icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' } }] },
+  action: { type: 'call-service', domain: 'switch', service: 'turn_on', target: { entity_id: { type: 'literal', value: `switch.demo_${source.replace(/[^a-zA-Z0-9_]/g, '_')}` } } },
 });
 const grid = (id: string, title: string, children: J[], columns = 4): J => ({ id, title, type: 'tile-grid', layout: { span: 1 }, props: { maxColumns: columns, spacing: { type: 'token', name: 'm' } }, children });
 
@@ -97,8 +97,8 @@ describe('what differs', () => {
     const doc = withPage([0, 1, 2].map(n => grid(`g${n}`, 'Same', [actionTile(`a${n}1`, 'Lamp', `src-${n}-1`), actionTile(`a${n}2`, 'Lamp', `src-${n}-2`)])));
     const analysis = analyseRepeat(doc, findRepeats(doc).classes[0]);
     const both = analysis.groups.filter(group => group.fields.length === 2);
-    expect(both.map(group => group.fields.map(field => field.field))).toEqual([['binding/sourceId', 'action/sourceId'], ['binding/sourceId', 'action/sourceId']]);
-    expect(analysis.groups.every(group => group.kind === 'source-id')).toBe(true);
+    expect(both.map(group => group.fields.map(field => field.field))).toEqual([['binding/entityId', 'action/target/entity_id/value'], ['binding/entityId', 'action/target/entity_id/value']]);
+    expect(analysis.groups.every(group => group.kind === 'entity-id')).toBe(true);
   });
 
   it('numbers rows that share a label', () => {
@@ -280,7 +280,7 @@ describe('Single Tiles', () => {
     expect(REPEAT_MIN_TILE_PLACES).toBe(2);
     expect(result.classes).toEqual([]);
     expect(result.tiles).toHaveLength(1);
-    expect(result.tiles[0]).toMatchObject({ type: 'action-tile', size: 1 });
+    expect(result.tiles[0]).toMatchObject({ type: 'state-tile', size: 1 });
     expect(result.tiles[0].places.map(place => place.nodeId)).toEqual(['one', 'two']);
     expect(result.tilePlaceCount).toBe(2);
   });

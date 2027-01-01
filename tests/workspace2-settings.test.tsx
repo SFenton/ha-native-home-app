@@ -61,7 +61,7 @@ describe('Page settings', () => {
     render(<Harness kind="page" id="page-home" seen={() => {}}/>);
     expect(screen.getByRole('button', { name: /Opens from outside the app/ }).textContent).toContain('0');
     const opened = screen.getByRole('region', { name: 'Opened from' });
-    expect(within(opened).getByText('Home')).toBeTruthy();
+    expect(within(opened).getAllByText('Home').length).toBeGreaterThan(0);
   });
 });
 

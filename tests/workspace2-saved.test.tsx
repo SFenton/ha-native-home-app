@@ -127,7 +127,7 @@ describe('the Templates group', () => {
     const view = render(<PhoneHarness initial={initial} mode="use" applied={applied} closed={closed}/>);
     const ready = within(screen.getByRole('list', { name: 'Ready-Made' }));
     const buttons = ready.getAllByRole('button');
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(4);
     for (const button of buttons) {
       expect((button as HTMLButtonElement).disabled).toBe(true);
       fireEvent.click(button);
@@ -342,7 +342,7 @@ describe('what a row does', () => {
     try {
       render(<SavedTemplateHarness initial={initial} applied={applied} onError={onError}/>);
       chooseRoute(route);
-      expect(() => chooseEntity('light.demo_selected', route === 'Ready-Made' ? 'Light' : '')).not.toThrow();
+      expect(() => chooseEntity('light.demo_selected', route === 'Ready-Made' ? 'Light Tile' : '')).not.toThrow();
       expect(onError).toHaveBeenCalledTimes(1);
       expect(onError).toHaveBeenCalledWith(message);
       expect(applied).not.toHaveBeenCalled();

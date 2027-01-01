@@ -10,6 +10,7 @@ const style = (id: string, domain: string): StateStyleDefinition => ({
     { states: ['unavailable', 'unknown'], class: 'unknown', active: false, ...(domain === 'light' ? { icon: 'lightbulb.slash' } : {}), text: 'Unavailable' },
   ],
   fallback: { class: 'unknown', active: false, ...(domain === 'light' ? { icon: 'lightbulb.slash' } : {}), text: 'Unavailable' },
+  request: { lockoutSeconds: 0, ackTimeoutSeconds: 10, settleTimeoutSeconds: 10, errorHoldSeconds: 4, onTimeout: 'revert', pendingStates: { turn_on: 'on', turn_off: 'off' }, errorWords: "Didn't Respond" },
 });
 export const lightPower = style('light-power', 'light');
 export const switchPower = style('switch-power', 'switch');
@@ -18,6 +19,14 @@ export const booleanPower = style('boolean-power', 'input_boolean');
 export function isStyleCompatible(existing: StateStyleDefinition, required: StateStyleDefinition): boolean {
   if (existing.domain !== required.domain) return false;
   if (required.actionId && !existing.actionId) return false;
+  if (!required.rules.some(rule => rule.action?.service) && !required.fallback.action?.service) {
+    const states = new Set([...required.rules.flatMap(rule => rule.states), ...existing.rules.flatMap(rule => rule.states)]);
+    return [...states].every(state => {
+      const expected = required.rules.find(rule => rule.states.includes(state)) ?? required.fallback;
+      const actual = existing.rules.find(rule => rule.states.includes(state)) ?? existing.fallback;
+      return expected.class === actual.class && expected.active === actual.active;
+    });
+  }
   const rules = [...required.rules, { ...required.fallback, states: [] }];
   return rules.every(rule => !rule.action?.service || rule.states.every(state => {
     const found = existing.rules.find(item => item.states.includes(state)) ?? (rule.states.length ? undefined : existing.fallback);

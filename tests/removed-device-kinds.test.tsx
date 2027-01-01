@@ -58,10 +58,11 @@ describe('removed device-specific kinds are refused', () => {
     expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/kind` });
   });
   it('the contact line switch of an overview tile', () => {
-    const document = corpus('overview-tile-face');
-    const find = (value: any): J | undefined => value && typeof value === 'object' ? value.overviewFace ?? Object.values(value).map(find).find(Boolean) : undefined;
-    find(document.pages)!.hidesContactSubtitle = false;
-    expect(issues(document).some(issue => issue.code === 'unknown_field' && issue.pointer.endsWith('/overviewFace/hidesContactSubtitle'))).toBe(true);
+    const document = corpus('tile-ink-default-room-overview-tile');
+    const find = (value: any): J | undefined => value && typeof value === 'object' ? value.type === 'room-overview-tile' ? value : Object.values(value).map(find).find(Boolean) : undefined;
+    const node = find(document.pages)!;
+    node.props.hidesContactSubtitle = false;
+    expect(issues(document).some(issue => issue.code === 'unknown_field' && issue.pointer.endsWith('/props/hidesContactSubtitle'))).toBe(true);
   });
   it('the climate projection and its color', () => {
     const climate = withSource(homeStatus({ projection: 'climate' }));
@@ -82,11 +83,11 @@ describe('removed device-specific kinds are refused', () => {
   });
   it('the climate kind and tone of a room face on a state tile', () => {
     const document = corpus('room-tile-face');
-    const face = document.pages[0].components[0].props.roomFace, at = '/document/pages/0/components/0/props/roomFace';
-    face.climateActionTone = true;
+    const node = document.pages[0].components[0], at = '/document/pages/0/components/0/props';
+    node.props.climateActionTone = true;
     expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `${at}/climateActionTone` });
-    delete face.climateActionTone;
-    face.kind = 'climate';
+    delete node.props.climateActionTone;
+    node.props.kind = 'climate';
     expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/kind` });
   });
   it('the air purifier model and its capability', () => {
@@ -163,7 +164,7 @@ describe('the security system kinds are refused', () => {
   it('the alarm look of a navigation tile', () => {
     const document = corpus('fixture-home-domains');
     document.pages[0].components = [{ id: 'old', title: 'Old', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('shield'),
-      props: { family: 'neutral', selected: 'none', subtitle: { type: 'literal', value: '' }, alarm: { sourceId: 'x', states: [], fallback: look } },
+      props: { selected: 'none', subtitle: { type: 'literal', value: '' }, alarm: { sourceId: 'x', states: [], fallback: look } },
       action: { type: 'push', pageId: document.pages[1].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }];
     expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: '/document/pages/0/components/0/props/alarm' });
   });

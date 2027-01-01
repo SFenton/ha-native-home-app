@@ -1,7 +1,8 @@
 import type { ComponentEntry, ComponentParamKind, ComponentRefNode, CompositionDocument, CompositionNode } from '../schema';
 import type { StateStyleDefinition } from '../state-styles';
 
-export type TemplateCategory = 'lighting' | 'power' | 'security';
+export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning';
+export interface TemplateEntity { entityId: string; deviceClass?: string }
 export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile'] as const;
 export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
 export interface TemplateQuestion {
@@ -9,7 +10,8 @@ export interface TemplateQuestion {
   readonly kind: ComponentParamKind;
   readonly label: string;
   readonly role: 'entity' | 'title' | 'icon' | 'style' | 'option';
-  readonly initial?: (entityId: string) => string;
+  readonly initial?: (entity: TemplateEntity) => string;
+  readonly options?: readonly { readonly value: string; readonly label: string }[];
   readonly fields: readonly { readonly node?: string; readonly source?: string; readonly field: string }[];
 }
 export interface TemplateSample { readonly entityId: string; readonly name: string; readonly states: readonly string[] }

@@ -44,12 +44,12 @@ const row = (id: string, rest: J = {}): J => node(id, 'row', {
   props: { primary: lit('Lamp'), secondary: lit(''), value: lit(''), accessory: 'none', loadingText: 'Loading', unavailableText: 'Unavailable' }, ...rest,
 });
 const button = (id: string, rest: J = {}): J => node(id, 'primary-button', { props: {}, action: push(), ...rest });
-const stateTile = (id: string, rest: J = {}): J => node(id, 'state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', builtIn: 'lock' }, props: {}, ...rest });
+const stateTile = (id: string, rest: J = {}): J => node(id, 'state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', styleId: 'lock' }, props: {}, ...rest });
 const chip = (appearance: J, rest: J = {}): J => node('chip', 'status-chip', {
   props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback: { icon: symbol('lightbulb'), fill: STANDARD }, announcement: 'none' }, ...rest,
 });
 const navTile = (id: string, presentation: J | undefined, rest: J = {}): J => node(id, 'navigation-tile', {
-  icon: symbol('house'), props: { family: 'neutral', selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest,
+  icon: symbol('house'), props: { selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest,
 });
 const enabledWhen = (condition: J, whenUnknown = 'disabled'): J => ({ condition, whenUnknown });
 const rowCollection = (providerId: string, props: J = {}, id = 'rows'): J => node(id, 'row-collection', {
@@ -195,9 +195,7 @@ reject('action-rules-nested', 'One level only: a case holds a plain action, neve
 reject('action-rules-no-otherwise', 'A rule always says what to do when no case holds.', ['action-rules'], [button('b', { action: { type: 'conditional', cases: [{ when: hot, then: push() }] } })]);
 reject('action-rules-no-cases', 'A rule has at least one case.', ['action-rules'], [button('b', { action: rule([], push()) })]);
 reject('action-rules-over-16-cases', 'A rule has at most 16 cases.', ['action-rules'], [button('b', { action: rule(Array.from({ length: 17 }, () => [hot, push()] as [J, J]), push()) })]);
-reject('action-rules-on-action-tile', 'A power tile takes its own power action only.', ['action-rules'], [
-  node('a', 'action-tile', { icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: {
-    family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' }, action: rule([[hot, push()]], { type: 'none' }) })]);
+reject('action-rules-on-action-tile', 'The retired action-tile type is refused.', [], [node('a', 'action-tile', { props: {} })]);
 reject('action-rules-domain-on-row', 'A power action stays off a row, also inside a rule.', ['action-rules'],
   [row('r', { action: rule([[hot, { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }]], { type: 'none' }) })]);
 reject('action-rules-bad-page', 'A case names a page the document has.', ['action-rules'], [button('b', { action: rule([[hot, push('page-missing')]], { type: 'none' }) })]);
@@ -205,10 +203,7 @@ reject('action-rules-bad-page', 'A case names a page the document has.', ['actio
 // MARK: confirmation.when
 const ask = (when?: J): J => ({ type: 'additional', style: 'alert', title: 'Turn on?', confirmLabel: 'Turn On', cancelLabel: 'Cancel', destructive: false, ...(when ? { when } : {}) });
 accept('pending-confirm-when-call', 'A service call that asks first only while a condition holds.', ['confirm-when'], [button('b', { action: call({ confirmation: ask(hot) }) })]);
-accept('pending-confirm-when-domain', 'A power tile that asks first only while a condition holds.', ['confirm-when'], [
-  node('a', 'action-tile', { icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: {
-    family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
-  action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: ask(hot) } })]);
+accept('pending-confirm-when-domain', 'A service call that asks first only while a condition holds.', ['confirm-when'], [button('a', { action: call({ confirmation: ask(hot) }) })]);
 reject('confirm-when-on-policy', 'The app\'s own policy takes no condition.', ['confirm-when'], [button('b', { action: call({ confirmation: { type: 'policy', when: hot } }) })]);
 reject('confirm-when-unknown-reference', 'The condition reads a source the document has.', ['confirm-when'],
   [button('b', { action: call({ confirmation: ask(cmp('above', read('missing', ['state'], 'number'), lit(1))) }) })]);

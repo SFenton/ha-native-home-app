@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { addStateTile, duplicateStyle, newStateTile } from '../../src/shared/composition/state-style-library';
-import { builtInStyle } from '../../src/shared/composition/state-styles';
+import { stylePreset } from '../../src/shared/composition/state-styles';
 import { isPhone, openWorkspace, previewRoot, seed, selectTile, snap } from './workspace2-helpers';
 
 /**
@@ -132,9 +132,9 @@ test('Colors: a fill can differ in dark mode, with a Light and a Dark color of t
 });
 
 test('Colors: a state style fill can be a pair, and the tile draws the one for the preview\'s appearance', async ({ page, request }) => {
-  const home = fixture.document as unknown as { pages: { id: string }[] };
-  const copy = duplicateStyle(undefined, builtInStyle('garage-door')!, 'Garage look');
-  const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id, builtIn: 'garage-door' as const } };
+  const home = fixture.document as unknown as { pages: { id: string }[]; stateStyles?: import('../../src/shared/composition/state-styles').StateStyleLibrary };
+  const copy = duplicateStyle(home.stateStyles, stylePreset('garage-door')!, 'Garage look');
+  const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id } };
   await seed(request, { ...(addStateTile(home as never, home.pages[0].id, garage as never) as object), stateStyles: copy.library });
   await page.route('**/api/native-home', route => route.fulfill({ json: { mode: 'live', houseConfig: { schema: 2, hash: 'a'.repeat(64), config: {} },
     states: [{ entityId: 'cover.demo_garage', name: 'Demo Garage', state: 'closed', deviceClass: 'garage' }] } }));

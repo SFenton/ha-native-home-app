@@ -83,13 +83,13 @@ const hot: J = cmp('above', read('temp', ['state'], 'number'), lit(75));
 const conditionalOf = (cases: [J, J][], otherwise: J): J => ({ type: 'conditional', cases: cases.map(([whenCase, then]) => ({ when: whenCase, then })), otherwise });
 const chipOf = (appearance: J): J[] => [node('chip', 'status-chip', {
   props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback: { icon: symbolOf('lightbulb'), fill: STANDARD }, announcement: 'none' } })];
-const tileOf = (fill: J): J[] => [node('nav', 'navigation-tile', { icon: symbolOf('house'), props: { family: 'neutral', selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill } },
+const tileOf = (fill: J): J[] => [node('nav', 'navigation-tile', { icon: symbolOf('house'), props: { selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill } },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } })];
 const roomOf = (stateColors: J[]): J[] => [node('rc', 'room-card', { icon: symbolOf('house'), binding: { sourceId: 'guest-fan', projection: 'room-state@1' }, props: {
   kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], stateColors } })];
 /** A state style whose first rule paints the given fill; the rest is a plain vacuum style. */
 const styleWith = (fill: J): J => ({ type: 'state-styles@1', styles: [{
-  id: 'tidy-vacuum', name: 'Tidy vacuum', base: 'robot', domain: 'vacuum',
+  id: 'tidy-vacuum', name: 'Tidy vacuum', domain: 'vacuum',
   rules: [
     { states: ['docked', 'idle'], class: 'resting', active: false, fill },
     { states: ['cleaning'], class: 'resting', active: true },
@@ -97,7 +97,7 @@ const styleWith = (fill: J): J => ({ type: 'state-styles@1', styles: [{
   ],
   fallback: { class: 'unknown', active: false },
 }] });
-const styled = (fill: J) => (envelope: J) => { envelope.document.stateStyles = styleWith(fill); };
+const styled = (fill: J) => (envelope: J) => { envelope.document.stateStyles = { ...styleWith(fill), styles: [...styleWith(fill).styles, ...envelope.document.stateStyles.styles] }; };
 const STYLE_NEEDS = ['sh.state-style@1', 'sh.state-style-fills@1'];
 const withStyle = (name: string, accepted: boolean, note: string, fill: J) => {
   const add = accepted ? accept : reject;
@@ -137,7 +137,7 @@ const tileOfStyle = (rest: J = {}): J => node('tile', 'state-tile', { icon: symb
 const pauseDisc: J = { id: 'pause', icon: symbolOf('pause.fill'), label: 'Pause', action: { type: 'call-service', domain: 'vacuum', service: 'pause', feedback: 'policy', target: { entity_id: lit('vacuum.demo_robot') } } };
 /** A state style whose first rule paints `fill` with `ink`, and whose fallback paints `fallbackInk` without a fill when it is not undefined. */
 const inkStyle = (fill: J | undefined, ink: unknown, fallback: J = {}): J => ({ type: 'state-styles@1', styles: [{
-  id: 'tidy-vacuum', name: 'Tidy vacuum', base: 'robot', domain: 'vacuum',
+  id: 'tidy-vacuum', name: 'Tidy vacuum', domain: 'vacuum',
   rules: [
     { states: ['docked', 'idle'], class: 'resting', active: false, ...(fill ? { fill } : {}), ...(ink === undefined ? {} : { fillInk: ink }) },
     { states: ['cleaning'], class: 'resting', active: true },
@@ -146,7 +146,7 @@ const inkStyle = (fill: J | undefined, ink: unknown, fallback: J = {}): J => ({ 
   fallback: { class: 'unknown', active: false, ...fallback },
 }] });
 const inked = (fill: J | undefined, ink: unknown, fallback: J = {}) => (envelope: J) => {
-  envelope.document.stateStyles = inkStyle(fill, ink, fallback);
+  envelope.document.stateStyles = { ...inkStyle(fill, ink, fallback), styles: [...inkStyle(fill, ink, fallback).styles, ...envelope.document.stateStyles.styles] };
   envelope.capabilities = [...new Set([...envelope.capabilities, ...STYLE_NEEDS])].sort();
 };
 accept('pending-tile-ink-glyph-tint', 'A state tile whose icon is an exact colour on a plain face: one colour for both appearances. Without it the icon stays grey.', ['tile-ink'],

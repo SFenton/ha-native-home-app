@@ -20,7 +20,7 @@ const call = (): J => ({ type: 'call-service', domain: 'vacuum', service: 'locat
 const button = (id: string, rest: J = {}): J => node(id, 'primary-button', { props: {}, icon: symbol('location'), action: push(), ...rest });
 const command = (id: string): J => node(id, 'bound-control', { icon: symbol('bolt'), props: { kind: 'button', unavailableText: 'Unavailable' }, action: call() });
 const pill = (id: string): J => node(id, 'status-pill', { icon: symbol('bolt.fill'), props: { value: lit('87%'), detail: lit(''), tone: 'ok', unavailableText: 'Unavailable' } });
-const stateTile = (id: string, props: J = {}, rest: J = {}): J => node(id, 'state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', builtIn: 'lock' }, props, ...rest });
+const stateTile = (id: string, props: J = {}, rest: J = {}): J => node(id, 'state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', styleId: 'lock' }, props, ...rest });
 const disc = (id: string, rest: J = {}): J => ({ id, icon: symbol('lock'), label: 'Lock', action: call(), ...rest });
 const toggle = (id: string): J => node(id, 'bound-control', { icon: symbol('power'), props: { kind: 'button', unavailableText: 'Unavailable' }, action: call() });
 void toggle;
@@ -198,7 +198,7 @@ accept('pending-tile-parts-destination', 'A tap on the tile opens a page.', [...
 accept('pending-tile-parts-subtitle-rule', 'A subtitle made by a rule.', [...partNeeds, 'sh.rules@1', 'sh.conditions@1', 'sh.operands@1', 'sh.bindings@1'],
   ...onPage([stateTile('door', { subtitle: { type: 'expr', value: { type: 'choose', cases: [{ when: hot, then: lit('Warm') }], otherwise: lit('Fine') } } })]));
 accept('tile-parts-disc-bedside-power', 'A state-tile Power disc calls the typed route of a bed-side provider.', [
-  ...partNeeds, 'sh.power-toggle@1', 'sh.bindings@1', 'sh.bedroom-sources@1', 'sh.bedside-power-disc@1',
+  ...partNeeds, 'sh.bindings@1', 'sh.bedroom-sources@1', 'sh.bedside-power-disc@1',
 ], [stateTile('bed', { discs: [disc('power', { icon: symbol('power'), label: 'Turn Off', action: bedPower() })] })], withBedSource());
 accept('pending-tile-parts-bedside-face', 'A state tile takes its face from exactly one bed-side provider projection.', faceNeeds,
   [faceTile()], addBedSource());
@@ -216,8 +216,8 @@ reject('tile-parts-bedside-face-malformed-reference', 'A tile face source id kee
 reject('tile-parts-bedside-face-malformed-source', 'A bedroom provider still needs the required provider id.', faceNeeds,
   { code: 'missing_required', pointer: '/document/dataSources/2/inputs/providerId' }, [faceTile()], addBedSource({ kind: 'bed-side' }));
 reject('tile-parts-bedside-face-mixed-style', 'A provider projection cannot carry entity or style fields.', faceNeeds,
-  { code: 'unknown_field', pointer: `${BINDING}/builtIn` },
-  [faceTile(faceBinding({ entityId: 'climate.demo_bed', styleId: 'bed', builtIn: 'switch' }))]);
+  { code: 'unknown_field', pointer: `${BINDING}/entityId` },
+  [faceTile(faceBinding({ entityId: 'climate.demo_bed', styleId: 'bed' }))]);
 reject('tile-parts-bedside-face-unknown-projection', 'A state-tile provider projection names the pinned face version.', faceNeeds,
   { code: 'unknown_variant', pointer: `${BINDING}/projection` }, [faceTile(faceBinding({ projection: 'tile-face@2' }))], addBedSource());
 reject('tile-parts-wake-face-missing-source', 'A Wake face names an existing source.', wakeNeeds,
@@ -229,7 +229,7 @@ reject('tile-parts-wake-face-draft-source', 'A Wake face cannot take a draft pro
 reject('tile-parts-wake-face-entity-source', 'A Wake face names a bedroom provider, not an entity source.', wakeNeeds,
   { code: 'binding_type', pointer: `${BINDING}/sourceId` }, [wakeTile(wakeBinding({ sourceId: 'temp' }))], sourcesFor);
 reject('tile-parts-wake-face-mixed-style', 'A Wake projection cannot carry entity or style fields.', wakeNeeds,
-  { code: 'unknown_field', pointer: `${BINDING}/builtIn` }, [wakeTile(wakeBinding({ entityId: 'switch.demo_wake', styleId: 'wake', builtIn: 'switch' }))], withWakeSource());
+  { code: 'unknown_field', pointer: `${BINDING}/entityId` }, [wakeTile(wakeBinding({ entityId: 'switch.demo_wake', styleId: 'wake' }))], withWakeSource());
 reject('tile-parts-wake-face-unknown-projection', 'A Wake projection names its pinned face version.', wakeNeeds,
   { code: 'unknown_variant', pointer: `${BINDING}/projection` }, [wakeTile(wakeBinding({ projection: 'wake-tile-face@2' }))], withWakeSource());
 reject('tile-parts-wake-face-missing-feedback', 'A Wake face carries its separate provider feedback copy.', wakeNeeds,
@@ -257,14 +257,14 @@ reject('tile-parts-wake-face-read-override', 'A Wake face has no state-tile read
   { code: 'unknown_field', pointer: `${T}/activeWhen` }, [wakeTile(wakeBinding(), { providerFeedback: wakeFeedback }, { activeWhen: shownWhen })], withWakeSource());
 reject('tile-parts-three-discs', 'A tile has at most two buttons.', partNeeds, { code: 'limit_exceeded', pointer: `${P}/discs` },
   ...onPage([stateTile('door', { discs: [disc('a'), disc('b'), disc('c')] })]));
-reject('tile-parts-disc-domain-action', 'A generic power source cannot own a state-tile domain disc.', [...partNeeds, 'sh.power-toggle@1', 'sh.bindings@1'], { code: 'invalid_combination', pointer: `${P}/discs/0/action/sourceId` },
+reject('tile-parts-disc-domain-action', 'A generic power source cannot own a state-tile domain disc.', [...partNeeds, 'sh.bindings@1'], { code: 'invalid_combination', pointer: `${P}/discs/0/action/sourceId` },
   ...onPage([stateTile('door', { discs: [disc('a', { action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } } })] })]));
 reject('tile-parts-disc-bedside-wake-source', 'A bedroom disc source must be a bed side, not a wake light.', [
-  ...partNeeds, 'sh.power-toggle@1', 'sh.bindings@1', 'sh.bedroom-sources@1', 'sh.bedside-power-disc@1',
+  ...partNeeds, 'sh.bindings@1', 'sh.bedroom-sources@1', 'sh.bedside-power-disc@1',
 ], { code: 'invalid_combination', pointer: `${P}/discs/0/action/sourceId` },
   [stateTile('bed', { discs: [disc('power', { action: bedPower() })] })], withBedSource('wake-light'));
 reject('tile-parts-disc-bedside-authored-confirmation', 'The bed provider owns confirmation; the disc cannot add authored wording.', [
-  ...partNeeds, 'sh.power-toggle@1', 'sh.bindings@1', 'sh.bedroom-sources@1', 'sh.bedside-power-disc@1',
+  ...partNeeds, 'sh.bindings@1', 'sh.bedroom-sources@1', 'sh.bedside-power-disc@1',
 ], { code: 'invalid_combination', pointer: `${P}/discs/0/action/confirmation/type` },
   [stateTile('bed', { discs: [disc('power', { action: bedPower({
     type: 'additional', style: 'dialog', title: 'Stop?', confirmLabel: 'Stop', cancelLabel: 'Cancel', destructive: true,

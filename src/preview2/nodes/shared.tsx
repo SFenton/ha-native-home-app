@@ -9,9 +9,9 @@ import {
 } from '../../shared/composition/evaluator';
 import type { ColorRole } from '../../shared/composition/color';
 import { solidColor } from '../../shared/composition/fill-css';
-import { Crosshair, MoonStar, Navigation, Play, Square, ArrowUpRight, BatteryFull, Check, ChevronUp, CircleCheck, CircleDot, CloudSun, DoorClosed, DoorOpen, Droplet, Footprints, Keyboard, Layers, LockOpen, Menu, Minus, Monitor, PanelTop, Pause, PersonStanding, Power, ShieldAlert, SkipBack, SkipForward, Thermometer, Timer, TriangleAlert, Tv, Volume2, VolumeX, Warehouse, type LucideIcon } from 'lucide-react';
+import { Circle, Crosshair, MoonStar, Navigation, Play, Radio, Square, ArrowUpRight, BatteryFull, Check, ChevronUp, CircleCheck, CircleDot, CloudSun, DoorClosed, DoorOpen, Droplet, Footprints, Keyboard, Layers, LockOpen, Menu, Minus, Monitor, PanelTop, Pause, PersonStanding, Power, ShieldAlert, SkipBack, SkipForward, Thermometer, Timer, TriangleAlert, Tv, Volume2, VolumeX, Warehouse, type LucideIcon } from 'lucide-react';
 import { hasIcon, Icon } from '../../ui';
-import { AqiMedium } from './drawn-symbols';
+import { AlertError, AlertInfo, AlertWarning, AqiMedium } from './drawn-symbols';
 import { symbolAliases } from './symbolAliases';
 import { useRender } from '../render-context';
 
@@ -27,8 +27,9 @@ const sfAliases: Record<string, LucideIcon> = {
   'shield.lefthalf.filled': ShieldAlert, 'exclamationmark.shield': ShieldAlert, 'exclamationmark.shield.fill': ShieldAlert, 'lock.trianglebadge.exclamationmark': ShieldAlert, 'figure.walk.motion': Footprints,
   'figure.stand': PersonStanding, 'window.vertical.open': PanelTop, 'window.vertical.closed': PanelTop, 'lock.open': LockOpen, 'door.garage.closed': Warehouse,
   'door.garage.open': DoorOpen, 'checkmark.circle': CircleCheck, 'exclamationmark.triangle.fill': TriangleAlert, 'speaker.slash.fill': VolumeX, 'speaker.slash': VolumeX,
+  'info.circle.fill': AlertInfo, 'exclamationmark.circle.fill': AlertError,
   'speaker.wave.2.fill': Volume2, 'record.circle': CircleDot, 'square.stack': Layers, 'battery.100percent': BatteryFull, 'arrow.up.right': ArrowUpRight, drop: Droplet,
-  checkmark: Check, 'cloud.sun': CloudSun, 'chevron.up': ChevronUp, keyboard: Keyboard, 'pause.fill': Pause, minus: Minus, 'play.tv': Tv, 'backward.fill': SkipBack, 'forward.fill': SkipForward,
+  checkmark: Check, circle: Circle, 'sensor.fill': Radio, 'cloud.sun': CloudSun, 'chevron.up': ChevronUp, keyboard: Keyboard, 'pause.fill': Pause, minus: Minus, 'play.tv': Tv, 'backward.fill': SkipBack, 'forward.fill': SkipForward,
   // The map buttons: Locate's `scope` was the preview's crosshair, and the vacuum commands' own symbols.
   scope: Crosshair, 'play.fill': Play, 'stop.fill': Square,
   // The filled spellings the style-parts corpus (`sh.symbol-part@1`) and story use for weather.
@@ -40,6 +41,11 @@ export const hasGlyph = (name: string): boolean => Boolean(sfAliases[name] ?? sy
 export function GlyphByName({ name, size = 22 }: { name: string; size?: number }) {
   const Alias = sfAliases[name] ?? symbolAliases[name];
   return Alias ? <Alias size={size} strokeWidth={1.8} data-icon={name} aria-hidden="true"/> : <Icon name={name} size={size}/>;
+}
+
+export function AlertGlyph({ name, size = 18 }: { name: string; size?: number }) {
+  const Icon = name === 'info.circle.fill' ? AlertInfo : name === 'exclamationmark.triangle.fill' ? AlertWarning : name === 'exclamationmark.circle.fill' ? AlertError : undefined;
+  return Icon ? <span className="sh-inline-alert-symbol" data-icon={name}><Icon size={size} strokeWidth={1.8} aria-hidden="true"/></span> : <GlyphByName name={name} size={size}/>;
 }
 /** A glyph from a document symbol. */
 export function Glyph({ symbol, size = 22 }: { symbol?: SfSymbol; size?: number }) {
@@ -159,14 +165,3 @@ export function Pressable({ action, control, className, style, children, label, 
   return <button ref={elementRef as Ref<HTMLButtonElement>} {...rest} type="button" className={className} style={style} aria-label={label} aria-describedby={describedBy} disabled={!enabled} data-disabled={enabled ? undefined : ''}
     onClick={() => { if (mode === 'use' && enabled) run(action, control, undefined, undefined, sender); }}>{children}</button>;
 }
-
-/** Colour families of the tile finish (`kit.css` `--fam-*`). */
-const families: Record<string, string> = {
-  neutral: 'neutral', lights: 'lights', groceries: 'groceries',
-  'chore-resident-1': 'chore-resident1', 'chore-resident-2': 'chore-resident2', 'chore-unassigned': 'chore-unassigned', 'chore-home': 'chore-home',
-};
-/** CSS variables for a family: the glyph colour and, where the family has one, the fill. */
-export const familyStyle = (family: string): CSSProperties => {
-  const name = families[family] ?? 'neutral';
-  return { '--glyph': `var(--fam-${name}-glyph)`, '--fill': name === 'neutral' ? undefined : `var(--fam-${name}-fill)` } as CSSProperties;
-};

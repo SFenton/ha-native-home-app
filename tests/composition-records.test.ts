@@ -202,7 +202,7 @@ describe('record composition contracts', () => {
     const document = fixture();
     document.pages[2].components = [{
       id: 'list-link', title: 'Tasks', type: 'navigation-tile', icon: document.pages[0].icon, layout: { span: 1 },
-      props: { family: 'chore-resident-1', titleProviderId: 'demo-items', selected: 'navigation-path', subtitle: { type: 'literal', value: '' } },
+      props: { titleProviderId: 'demo-items', selected: 'navigation-path', subtitle: { type: 'literal', value: '' } },
       action: { type: 'push', pageId: document.pages[0].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
     }];
     expect(compileCompositionDocument(document).capabilities).toContain('sh.collection-navigation@1');

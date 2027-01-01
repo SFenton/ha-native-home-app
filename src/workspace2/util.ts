@@ -35,7 +35,7 @@ export function cloneNode(node: CompositionNode): CompositionNode {
 
 /** The app's name for a node type (the glossary in the spec), else the type in words. */
 export const typeNames: Record<string, string> = {
-  'action-tile': 'Action tile', 'navigation-tile': 'Navigation tile', 'status-chip': 'Status chip', 'status-rail': 'Status rail', section: 'Section',
+  'navigation-tile': 'Navigation tile', 'status-chip': 'Status chip', 'status-rail': 'Status rail', section: 'Section',
   'tile-grid': 'Tile grid', row: 'Row', 'primary-button': 'Button', text: 'Text', 'camera-tile': 'Camera tile', 'climate-control': 'Climate',
   'weather-panel': 'Weather', stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'room-card': 'Room card', 'settings-link': 'Settings link', 'account-header': 'Account header', 'local-tabs': 'Tabs', overlay: 'Overlay',
   dial: 'Dial', 'arc-track': 'Arc', 'dial-control': 'Dial Control', 'inline-alert': 'Inline Alert', 'schedule-editor': 'Schedule editor',

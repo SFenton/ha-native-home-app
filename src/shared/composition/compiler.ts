@@ -1,7 +1,7 @@
 import { z } from 'zod/v4';
 import { BOUND_INPUT_CAPABILITY, boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
 import { settingsDomain, settingsDestination, settingsItem, settingsFixedItems, type SettingsKind } from './settings';
-import { CLIMATE_AWAY_CAPABILITY, CLIMATE_MENUS_CAPABILITY, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_CAPABILITY, CLIMATE_TOGGLE_PROJECTION, climateCapabilities, climateCapability, validateClimateControl, validateClimateInputs, type ClimateProps } from './climate';
+import { CLIMATE_MENUS_CAPABILITY, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_CAPABILITY, CLIMATE_TOGGLE_PROJECTION, climateCapabilities, climateCapability, validateClimateControl, validateClimateInputs, type ClimateProps } from './climate';
 import { bodyCount, bodyHeight, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, isSourceKey, ownedSources, readField,
   type DocumentSource } from './components';
 import { baseTextStyles, compositionChildren, compositionDocumentSchema, type CompositionAction, type CompositionDocument, type CompositionGroups,
@@ -16,7 +16,7 @@ import { assertCompositionBounds, canonicalOfBounded, CompositionValidationError
 import { acceptsLocalValue, initialLocalValue } from './shell';
 import { deviceControlModel, isRoomDeviceSource, validateDeviceControl, validateDeviceSource, type RoomDeviceControl } from './room-devices';
 import { bedScopeProblems, bedroomCapabilities, bedroomProviders, bedroomWeekdays } from './bedroom';
-import { appLaunchCapability, APP_LAUNCH_PROJECTION, remoteCapabilities, remoteControlIssues } from './remote';
+import { remoteCapabilities, remoteControlIssues } from './remote';
 import { deviceProviderCapabilities, isDeviceProvider, deviceProviderIssues, remoteUsesSpeakerTargets } from './device-providers';
 import { callServiceSchema, checkCallService, checkOperand, checkPredicate, operandKind, operandSchema, predicateSchema, type BudgetAccountingObserver, type CallService, type EnabledWhen, type ExpressionFacts, type ItemScope, type Operand, type Predicate, type WhenUnknown } from './expression';
 import { checkStateStyleLibrary, checkStateTileBinding, isStateTileFaceBinding, isStateTileWakeFaceBinding, usesFillInk, usesGlyphTint, usesStateFills } from './state-styles';
@@ -29,7 +29,7 @@ import {
 } from './model-reads';
 import { pendingCompositionCapabilities } from './pending';
 import { navigationGridSourceId, navigationItemsGridCapability } from './navigation-grid';
-import { CAMERA_PREVIEW_PROJECTION, cameraTileFaceCapability, videoCameraSourceCapability } from './camera';
+import { videoCameraSourceCapability } from './camera';
 import { cameraVideoSources } from './camera-tile-edit';
 import { checkPipelineProvider, checkPipelineRead, checkPipelineSource, checkRepeatProvider } from './pipeline/compile';
 import { checkRepeat, REPEAT_PAGING_OPTIONS, REPEAT_PRESENTATION, usesRepeatPagingOptions, usesRepeatPresentation } from './repeat';
@@ -42,7 +42,6 @@ import { CONTINUOUS_COMMIT_CAPABILITY, type CommitPolicy, type ContinuousActionS
 import { ACTION_LIMITS, ACTION_SEQUENCE_CAPABILITY, ACTION_UNDO_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, localOperand, localScalar, visitActionSteps, type ActionStep, type SequenceAction } from './action-schema';
 import { CONTINUOUS_FOLLOW_CAPABILITY, type FollowPolicy } from './continuous-follow';
 import { overviewWordKeys, wordKeysFor, wordProblems, type StateWords } from './state-words';
-import { isOverviewPowerPair } from './overview-tile-edit';
 import { groupProblems } from './grid-groups';
 import { lateSpans, type FoldSide } from './fold-sides';
 import { PIPELINE_LIMITS, pipelineSourceSchema, type PipelineSource } from './pipeline/schema';
@@ -130,7 +129,7 @@ export function checkCompositionPipelineBundle(sources: readonly PipelineSource[
 
 export const firstSliceCapabilities = [
   'sh.actions.navigation@1', 'sh.assets.publisher@1', 'sh.backdrop@1', 'sh.bindings@1', 'sh.chrome@1',
-  'sh.composition@1', 'sh.grid@1', 'sh.page@1', 'sh.power-toggle@1', 'sh.sheet@1', 'sh.shell@1',
+  'sh.composition@1', 'sh.grid@1', 'sh.page@1', 'sh.sheet@1', 'sh.shell@1', 'sh.state-style@1',
   'sh.symbols@1', 'sh.text@1', 'sh.tiles@1',
 ] as const;
 /**
@@ -169,7 +168,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.schedule-date-fields@1', SCHEDULE_EDITOR_CAPABILITY,
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.home-status@1', 'sh.status-chip@1', 'sh.status-rail@1', 'sh.room-overview-tile@1',
-  'sh.home-light@1', 'sh.room-light-power@1', 'sh.power-labels@1', 'sh.home-weather@1', 'sh.weather-panel@1',
+  'sh.home-weather@1', 'sh.weather-panel@1',
   'sh.bathroom-fan@1', 'sh.grill@1',
   ...remoteCapabilities,
   ...deviceProviderCapabilities,
@@ -177,7 +176,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.camera-stream@1', 'sh.camera-tile@1', 'sh.camera-video@1', 'sh.camera-controls@1', 'sh.camera-viewer@1',
   'sh.activity-presentation@1', 'sh.native-extensions@1', 'sh.route-links@1',
   'sh.call-service@1', 'sh.bound-control@1', 'sh.visible-when@1', 'sh.selected-when@1', 'sh.operands@1',
-  'sh.todo-collection@1', 'sh.state-style@1',
+  'sh.todo-collection@1',
   // Shipped by the app (native-ingest L0 to L3, NT1 and L1b); they stay listed here so the Studio compiles them.
   'sh.action-rules@1', 'sh.app-state@1', 'sh.badges@1', 'sh.component-ref@1', 'sh.conditions@1', 'sh.confirm-when@1', 'sh.enabled-when@1',
   'sh.home-status-counts@1', 'sh.overlay@1', 'sh.rules@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tab-fallback@1', 'sh.tile-look@1', 'sh.tile-parts@1',
@@ -193,13 +192,13 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.flow-average@1', 'sh.fold-sides@1', 'sh.state-style-glyph-tint@1', 'sh.text-keep@1',
   INK_DEFAULT_CAPABILITY,
   // Required by the parity layout and supported by native-home ios/v2611.29.01.
-  appLaunchCapability, 'sh.bed-scope-context@1', 'sh.bedside-power-disc@1', 'sh.bedside-tile-face@1',
-  CLIMATE_MENUS_CAPABILITY, CLIMATE_TOGGLE_CAPABILITY, cameraTileFaceCapability,
+  'sh.bed-scope-context@1', 'sh.bedside-power-disc@1', 'sh.bedside-tile-face@1',
+  CLIMATE_MENUS_CAPABILITY, CLIMATE_TOGGLE_CAPABILITY,
   DIAL_BED_SIDE_TARGET_CAPABILITY, DIAL_CAPTION_CONTEXT_CAPABILITY, 'sh.dial-control@1',
   DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY, navigationItemsGridCapability,
-  CLIMATE_AWAY_CAPABILITY, 'sh.overview-tile-face@1',
+  'sh.tile-artwork@1', 'sh.inline-alert@1',
   TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, 'sh.overview-glyph-tint@1', COMPONENT_VALUES_CAPABILITY,
-  `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`, 'sh.room-tile-face@1',
+  `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`,
   'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
   'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
@@ -705,10 +704,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   let inBody = false;
   /** The references that give arguments to bound fields, checked once the whole document is walked (see `checkArgUses`). */
   const argUses: { ref: ComponentRefNode; entry: ComponentEntry; path: string }[] = [];
-  const powerRefs: { id: string; path: string; code: CompositionIssue['code']; bedSideDisc: boolean }[] = [];
+  const powerRefs: { id: string; path: string; code: CompositionIssue['code']; discPower: boolean }[] = [];
   const homeRefs: { id: string; model: string; path: string }[] = [];
   const overviewWords: { sourceId: string; words: StateWords; path: string }[] = [];
-  const homePowerRefs: { status: string; power: string; path: string }[] = [];
+  const referencedAssets = new Set<string>();
   const climateRefs: { props: ClimateProps; path: string; sourceAt?: string; menusAt?: string }[] = [];
   const roomRefs: { id: string; path: string; navigation: boolean }[] = [];
   const visibilityRefs: { id: string; path: string }[] = [];
@@ -931,19 +930,15 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     });
     roomVisibility(props.visibility, `${path}/visibility`);
     if (props.action) action(props.action, `${path}/action`);
-    if (props.power) {
-      if (chip) add('invalid_combination', `${path}/power`);
-      action(props.power, `${path}/power`);
-    }
   }
-  function action(value: ActionSlot, path: string, bedSideDisc = false) {
+  function action(value: ActionSlot, path: string, discPower = false, forbidDomain = false) {
     if (value.type === 'conditional') {
       require('action-rules');
       value.cases.forEach((entry, index) => {
         usePredicate(entry.when, `${path}/cases/${index}/when`);
-        action(entry.then, `${path}/cases/${index}/then`, bedSideDisc);
+        action(entry.then, `${path}/cases/${index}/then`, discPower, forbidDomain);
       });
-      if (value.otherwise.type !== 'none') action(value.otherwise as CompositionAction, `${path}/otherwise`, bedSideDisc);
+      if (value.otherwise.type !== 'none') action(value.otherwise as CompositionAction, `${path}/otherwise`, discPower, forbidDomain);
       return;
     }
     if (value.type === 'set-local') {
@@ -1059,10 +1054,12 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       return;
     }
     if (value.type === 'domain') {
-      require('power-toggle'); require('bindings');
+      if (forbidDomain) { add('invalid_combination', `${path}/type`); return; }
+      require('bindings');
       if ('icon' in value && value.icon !== undefined) require('room-power-icon');
-      powerRefs.push({ id: value.sourceId, path: `${path}/sourceId`, code: 'invalid_combination', bedSideDisc });
-      if (bedSideDisc) {
+      powerRefs.push({ id: value.sourceId, path: `${path}/sourceId`, code: 'invalid_combination', discPower });
+      if (!discPower) add('invalid_combination', `${path}/type`);
+      if (discPower) {
         require('bedside-power-disc');
         if (value.confirmation.type !== 'policy') add('invalid_combination', `${path}/confirmation/type`);
       }
@@ -1334,7 +1331,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       else if (a11y.element !== 'group') add('invalid_combination', `${p}/a11y/element`);
       const taps = (nodes: CompositionNode[], path: string) => nodes.forEach((child, index) => {
         const shown = view(child);
-        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'action-tile', 'state-tile', 'status-chip', 'row', 'settings-link', 'schedule-editor'].includes(shown.type)
+        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'state-tile', 'status-chip', 'row', 'settings-link', 'schedule-editor'].includes(shown.type)
+          || (shown.type === 'inline-alert' && shown.action !== undefined)
           || (shown.type === 'stack' && shown.action !== undefined)) add('invalid_combination', `${path}/${index}/type`);
         else taps(compositionChildren(shown), `${path}/${index}/children`);
       });
@@ -1750,12 +1748,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   function overviewTile(sourceId: string, sourcePath: string, props: Omit<Extract<CompositionNode, { type: 'room-overview-tile' }>['props'], 'sourceId'>,
     path: string, intent: ActionSlot | undefined, actionPath: string, copy: StateWords | undefined, wordsPath: string) {
     statusFace(sourceId, sourcePath, props, path, true);
-    if (props.powerSourceId) {
-      require('home-light'); require('room-light-power');
-      homeRefs.push({ id: props.powerSourceId, model: 'home-light@1', path: `${path}/powerSourceId` });
-      homePowerRefs.push({ status: sourceId, power: props.powerSourceId, path: `${path}/powerSourceId` });
-      if (!intent) add('invalid_combination', `${path}/powerSourceId`);
-    }
     if (intent) action(intent, actionPath);
     if (copy) { require('state-words'); overviewWords.push({ sourceId, words: copy, path: wordsPath }); }
   }
@@ -1848,10 +1840,15 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.action) action(item.action, `${p}/action`);
           break;
         case 'inline-alert':
-          require('bindings'); require('climate-source'); require('symbols');
-          capabilities.add(CLIMATE_AWAY_CAPABILITY);
-          climateRefs.push({ props: { ...item.props, kind: 'notice', sourceId: item.binding.sourceId, icon: item.icon.name },
-            path: `${p}/props`, sourceAt: `${p}/binding/sourceId` });
+          require('inline-alert'); require('symbols');
+          if (typeof item.props.severity === 'object') ruleSlot(item.props.severity, `${p}/props/severity`);
+          if (item.props.title) binding(item.props.title, 'string', `${p}/props/title`);
+          binding(item.props.message, 'string', `${p}/props/message`);
+          if (item.action && !item.props.actionLabel) add('missing_required', `${p}/props/actionLabel`);
+          if (!item.action && item.props.actionLabel) add('invalid_combination', `${p}/props/actionLabel`);
+          if (item.action) {
+            action(item.action, `${p}/action`, false, true);
+          }
           break;
         case 'status-pill':
           require('status-pill');
@@ -1889,7 +1886,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.action) {
             // A domain action stays off a row, whether it stands alone or in a rule.
             for (const plain of plainActions(item.action, `${p}/action`)) if (plain.action.type === 'domain') add('invalid_combination', `${plain.path}/type`);
-            action(item.action, `${p}/action`);
+            action(item.action, `${p}/action`, false, true);
           }
           if (item.enabledWhen && !item.action) add('invalid_combination', `${p}/enabledWhen`);
           enabled(item.enabledWhen, p);
@@ -2046,7 +2043,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         case 'primary-button':
           require('primary-button');
           for (const plain of plainActions(item.action, `${p}/action`)) if (plain.action.type === 'domain') add('invalid_combination', `${plain.path}/type`);
-          action(item.action, `${p}/action`);
+          action(item.action, `${p}/action`, false, true);
           enabled(item.enabledWhen, p); break;
         case 'row-collection': {
           require('row-collection');
@@ -2056,7 +2053,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (parts.rowAction !== undefined || parts.refreshable !== undefined || parts.emptyMessage !== undefined) require('list-parts');
           if (parts.rowAction) {
             for (const plain of plainActions(parts.rowAction, `${p}/props/rowAction`)) if (plain.action.type === 'domain') add('invalid_combination', `${plain.path}/type`);
-            action(parts.rowAction, `${p}/props/rowAction`);
+            action(parts.rowAction, `${p}/props/rowAction`, false, true);
           }
           if (parts.emptyMessage) binding(parts.emptyMessage, 'string', `${p}/props/emptyMessage`);
           break;
@@ -2382,35 +2379,29 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           components(item.children, `${p}/children`, depth + 1, true); break;
         case 'navigation-tile':
           require('tiles');
-          if (item.props.titleProviderId || !['neutral', 'lights'].includes(item.props.family)) require('collection-navigation');
+          if (item.props.titleProviderId) require('collection-navigation');
           roomVisibility(item.props.roomVisibility, `${p}/props/roomVisibility`);
           if (item.props.presentation || item.props.selected === 'none') require('tile-presentation');
-          if (item.props.presentation && item.props.presentation.fill.type !== 'standard' && item.props.family !== 'neutral')
-            add('invalid_combination', `${p}/props/family`);
           if (item.props.presentation) ruleSlot(item.props.presentation.fill, `${p}/props/presentation/fill`);
           binding(item.props.subtitle, 'string', `${p}/props/subtitle`); action(item.action, `${p}/action`);
           badge(item.badge, `${p}/badge`); break;
         case 'state-tile':
           require('tiles');
           for (const key of ['offFill', 'disabledFill'] as const) if (item[key] !== undefined) { require('tile-ground'); ruleSlot(item[key], `${p}/${key}`); }
-          if (item.binding.projection === CAMERA_PREVIEW_PROJECTION && item.binding.sourceId && item.action?.type === 'present') {
-            require('camera-tile-face');
-            cameraTile(item.binding.sourceId, `${p}/binding/sourceId`, item.action, `${p}/action`);
-            break;
-          }
-          if (item.binding.projection === 'room-state@1' && item.binding.sourceId && item.props.roomFace) {
-            require('room-tile-face');
-            roomFace(item.binding.sourceId, `${p}/binding/sourceId`, item.props.roomFace, `${p}/props/roomFace`, false);
-            badge(item.badge, `${p}/badge`);
-            break;
-          }
-          if (item.binding.projection === 'status-overview@1' && item.binding.sourceId && item.props.overviewFace) {
-            require('overview-tile-face');
-            const face = item.props.overviewFace;
-            overviewTile(item.binding.sourceId, `${p}/binding/sourceId`, face, `${p}/props/overviewFace`,
-              face.action, `${p}/props/overviewFace/action`, item.props.words, `${p}/props/words`);
-            badge(item.badge, `${p}/badge`);
-            break;
+          if (item.props.artwork) {
+            require('tile-artwork');
+            const artwork = item.props.artwork, at = `${p}/props/artwork`;
+            if (artwork.type === 'asset') {
+              require('assets.publisher');
+              const asset = document.assets.find(asset => asset.id === artwork.assetId);
+              if (!asset) add('invalid_reference', `${at}/assetId`);
+              else if (asset.role !== 'content-image') add('invalid_combination', `${at}/assetId`);
+              referencedAssets.add(artwork.assetId);
+            } else {
+              const source = collected.source(artwork.sourceId, `${at}/sourceId`);
+              if (!source) add('invalid_reference', `${at}/sourceId`);
+              else if (source.kind !== 'ha-entity') add('binding_type', `${at}/sourceId`);
+            }
           }
           if (isStateTileFaceBinding(item.binding)) {
             const wake = isStateTileWakeFaceBinding(item.binding);
@@ -2429,19 +2420,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             if (rule) { require('tile-look'); usePredicate(rule, `${p}/${face}`); }
           }
           break;
-        case 'action-tile':
-          require('tiles'); require('bindings');
-          if (item.binding.projection === APP_LAUNCH_PROJECTION) {
-            require('app-launch-tile'); require('media-remote');
-            remoteRefs.push({ id: item.binding.sourceId, path: `${p}/binding/sourceId` });
-            break;
-          }
-          require('power-toggle');
-          if (item.props.powerLabels) require('power-labels');
-          powerRefs.push({ id: item.binding.sourceId, path: `${p}/binding/sourceId`, code: 'binding_type', bedSideDisc: false });
-          if (!item.action) { add('missing_required', `${p}/action`); break; }
-          if (item.binding.sourceId !== item.action.sourceId) add('invalid_combination', `${p}/action/sourceId`);
-          action(item.action, `${p}/action`); break;
       }
     });
   }
@@ -2695,7 +2673,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       return;
     }
     collected.define(source, p);
-    if (source.kind === 'model' && ['home-status@1', 'home-weather@1', 'home-light@1'].includes(source.model)) {
+    if (source.kind === 'model' && ['home-status@1', 'home-weather@1'].includes(source.model)) {
       require(source.model.slice(0, -2));
       const entity = (value: string, path: string, domains: string[] = []) => {
         if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value)) add('invalid_value', `${path}/value`);
@@ -2711,11 +2689,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         entity(source.inputs.weatherEntityId.value, `${p}/inputs/weatherEntityId`, ['weather']);
         if (source.inputs.sunEntityId) entity(source.inputs.sunEntityId.value, `${p}/inputs/sunEntityId`, ['sun']);
         if (source.inputs.airQualityEntityId) entity(source.inputs.airQualityEntityId.value, `${p}/inputs/airQualityEntityId`, ['sensor']);
-      } else if (source.model === 'home-light@1') {
-        entity(source.inputs.entityId.value, `${p}/inputs/entityId`, ['light', 'switch', 'input_boolean']);
-        const members = source.inputs.memberEntityIds ?? [];
-        members.forEach((value, index) => entity(value.value, `${p}/inputs/memberEntityIds/${index}`, ['light', 'switch', 'input_boolean']));
-        if (new Set(members.map(value => value.value)).size !== members.length) add('invalid_combination', `${p}/inputs/memberEntityIds`);
       }
       return;
     }
@@ -2770,7 +2743,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       require('profile-account');
       return;
     }
-    if (source.kind === 'model' && source.model !== 'power-toggle@1') {
+    if (source.kind === 'model') {
       if (source.model === 'inventory-list@1') { require('inventory-list'); return; }
       require(source.model.split('@')[0]);
       const literalEntity = (value: string, path: string, domain: string) => {
@@ -2838,15 +2811,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       }
       return;
     }
-    if (source.kind !== 'ha-entity' && source.model !== 'power-toggle@1') {
+    if (source.kind !== 'ha-entity') {
       add('invalid_combination', p); return;
     }
-    const power = source.kind === 'model';
-    const value = source.kind === 'model' ? source.inputs.entityId : source.entityId;
-    const path = `${p}/${power ? 'inputs/entityId' : 'entityId'}`;
-    if (power) require('power-toggle');
-    if (value.type === 'present-arg') { require('route-arguments'); if (power) add('invalid_combination',path); }
-    else binding(value, 'entity-id', path, power);
+    const value = source.entityId;
+    const path = `${p}/entityId`;
+    if (value.type === 'present-arg') { require('route-arguments'); }
+    else binding(value, 'entity-id', path, false);
     if (value.type === 'read') dependencies.push({ from: source.id, to: value.from.sourceId, path: `${path}/from/sourceId` });
   });
   for (const ref of refs) {
@@ -2909,10 +2880,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   for (const ref of powerRefs) {
     const source = collected.source(ref.id, ref.path);
     if (!source) add('invalid_reference', ref.path);
-    else if (ref.bedSideDisc) {
+    else if (ref.discPower) {
       if (source.kind !== 'model' || source.model !== 'bedroom-provider@1' || source.inputs.kind !== 'bed-side') add(ref.code, ref.path);
     }
-    else if (source.kind !== 'model' || source.model !== 'power-toggle@1') add(ref.code, ref.path);
+    else add(ref.code, ref.path);
   }
   for (const ref of cameraRefs) {
     const source = collected.source(ref.id, ref.path);
@@ -2981,11 +2952,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const source = collected.source(ref.id, ref.path);
     if (!source) add('invalid_reference', ref.path);
     else if (source.kind !== 'ha-entity' && !(source.kind === 'model' && source.model === 'home-status@1')) add('binding_type', ref.path);
-  }
-  for (const ref of homePowerRefs) {
-    const status = sources.get(ref.status), power = sources.get(ref.power);
-    if (status?.kind !== 'model' || status.model !== 'home-status@1' || power?.kind !== 'model' || power.model !== 'home-light@1') continue;
-    if (!isOverviewPowerPair(status, power)) add('invalid_combination', ref.path);
   }
   for (const ref of roomRefs) {
     const source = collected.source(ref.id, ref.path);
@@ -3087,6 +3053,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   }
   issues.push(...compositionDependencyIssues(dependencies));
   const background = document.theme.background;
+  if (background.type === 'downloaded') referencedAssets.add(background.assetId);
   if (background.type === 'downloaded') {
     require('assets.publisher');
     const asset = document.assets.find(asset => asset.id === background.assetId);
@@ -3103,7 +3070,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const extension = asset.mimeType === 'image/png' ? 'png' : 'jpg';
     if (asset.source.path !== `/api/assets/${asset.sha256}.${extension}`) add('invalid_value', `/document/assets/${i}/source/path`);
     if (asset.pixelWidth * asset.pixelHeight > 16000000) add('limit_exceeded', `/document/assets/${i}/pixelWidth`);
-    if (background.type !== 'downloaded' || asset.id !== background.assetId) add('invalid_reference', `/document/assets/${i}`);
+    if (!referencedAssets.has(asset.id)) add('invalid_reference', `/document/assets/${i}`);
   });
   if (document.assets.map(asset => asset.id).join('\0') !== document.assets.map(asset => asset.id).sort().join('\0')) add('invalid_value', '/document/assets');
   checkArgUses();
@@ -3149,8 +3116,6 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       if (node.type === 'row-collection' && node.props.rowAction) own.push(...plainActions(node.props.rowAction, '').map(entry => entry.action));
       if (node.type === 'settings-control' && node.props.destination) own.push(node.props.destination);
       if ((node.type === 'room-card' || node.type === 'room-chip') && node.props.action) own.push(node.props.action);
-      if (node.type === 'state-tile' && node.props.roomFace?.action) own.push(node.props.roomFace.action);
-      if (node.type === 'state-tile' && node.props.overviewFace?.action) own.push(...plainActions(node.props.overviewFace.action, '').map(entry => entry.action));
       if ((node.type === 'bedroom-control' || node.type === 'custom-light-control' || node.type === 'sprinkler-control')
         && 'action' in node.props && node.props.action) own.push(node.props.action);
       const navigationSource = navigationGridSourceId(node);

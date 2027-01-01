@@ -10,7 +10,7 @@ import { filterMoveTargets, groupMoveTargets, moveTargets } from '../src/workspa
 const fixture = JSON.parse(readFileSync(new URL('../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: CompositionDocument };
 const doc = fixture.document;
 const index = buildDocumentIndex(doc);
-const tile = [...index.entries.values()].find(entry => entry.node?.type === 'action-tile')!;
+const tile = [...index.entries.values()].find(entry => entry.node?.type === 'navigation-tile')!;
 
 describe('moves', () => {
   it('lists slots in document order, never inside the node or where it already is', () => {

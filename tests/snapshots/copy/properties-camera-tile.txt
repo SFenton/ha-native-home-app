@@ -1,9 +1,8 @@
 Demo Camera
 Camera tile · Home › Cameras
-Convert to State Tile
+Camera and Viewer
+Demo Camera · hc-camera-0
 Title
-Entity
-camera.demo_entity_119
 Open hint
 Width
 Automatic
@@ -16,8 +15,6 @@ Leading Side
 Trailing Side
 Only a page’s top-level sections take a side.
 Behavior
-When tapped
-Opens Demo Camera
 Only show when
 Always
 Advanced
@@ -25,16 +22,14 @@ Advanced
 [names]
 More
 Close
-State Tile
 Only show when: Always.
 
 [advanced]
 Demo Camera
 Camera tile · Home › Cameras
-Convert to State Tile
+Camera and Viewer
+Demo Camera · hc-camera-0
 Title
-Entity
-camera.demo_entity_119
 Open hint
 Width
 Automatic
@@ -47,8 +42,6 @@ Leading Side
 Trailing Side
 Only a page’s top-level sections take a side.
 Behavior
-When tapped
-Opens Demo Camera
 Only show when
 Always
 Advanced
@@ -57,7 +50,6 @@ ID
 [names]
 More
 Close
-State Tile
 Only show when: Always.
 hc-camera-0-tile
 Copy ID

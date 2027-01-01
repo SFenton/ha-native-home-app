@@ -32,10 +32,11 @@ Dial
 Dial Control
 Arc
 Ready-Made
-3
+4
 Light Tile
 Switch / Power Tile
 Security System
+Binary Sensor Tile
 
 [names]
 Close

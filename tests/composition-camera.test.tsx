@@ -40,7 +40,7 @@ it('compiles exact camera capability closure without altering the frozen first s
   expect(legacyManifest(compileCompositionDocument(baseline.document).capabilities)).toEqual(legacyManifest(baseline.capabilities));
 });
 
-it('converts a camera tile without changing its identity, viewer or face', () => {
+it('keeps a standalone camera tile and retargets its viewer without changing its identity or face', () => {
   const document = fixture();
   const entry = buildDocumentIndex(document).get('node:demo-camera-tile')!;
   const apply = vi.fn<(next: CompositionDocument) => void>();
@@ -48,11 +48,10 @@ it('converts a camera tile without changing its identity, viewer or face', () =>
     ws={Project.workspace(draft, { kind: 'node', key: entry.key, path: entry.path }, {}, apply)}
     onClose={() => {}} onOpenProject={() => {}} onError={message => { throw Error(message); }}/>;
   const view = render(panel(document));
-  fireEvent.click(screen.getByRole('button', { name: 'Convert to State Tile' }));
-  const next = compileCompositionDocument(apply.mock.calls[0][0]);
-  expect(next.document).toEqual(projected.document);
-  expect(legacyManifest(next.capabilities)).toEqual(projected.capabilities);
-  const second = structuredClone(next.document);
+  expect(screen.queryByRole('button', { name: 'Convert to State Tile' })).toBeNull();
+  expect(legacyManifest(compileCompositionDocument(document).capabilities)).toEqual(legacyManifest(projected.capabilities));
+  expect(compileCompositionDocument(document).document).toEqual(projected.document);
+  const second = structuredClone(document);
   const source = second.dataSources.find(item => item.kind === 'model' && item.model === 'camera-stream@1')!;
   if (source.kind !== 'model' || source.model !== 'camera-stream@1' || second.modals[0].components[0].type !== 'camera-viewer') throw Error('Expected camera');
   second.dataSources.push({ ...source, id: 'side-camera', inputs: { ...source.inputs, rtcStreamId: 'demo_side', entityId: { type: 'literal', value: 'camera.demo_side' } } });
@@ -60,13 +59,13 @@ it('converts a camera tile without changing its identity, viewer or face', () =>
     components: [{ ...second.modals[0].components[0], id: 'side-video', props: { ...second.modals[0].components[0].props, sourceId: 'side-camera' } }] });
   view.rerender(panel(second));
   fireEvent.change(screen.getByLabelText('Camera and Viewer'), { target: { value: JSON.stringify(['side-camera', 'side-viewer']) } });
-  const retargeted = compileCompositionDocument(apply.mock.calls[1][0]).document;
+  const retargeted = compileCompositionDocument(apply.mock.calls[0][0]).document;
   expect(retargeted.modals).toEqual(second.modals);
-  expect(valueAt(retargeted, entry.path)).toMatchObject({ id: 'demo-camera-tile', binding: { sourceId: 'side-camera' },
-    action: { modalId: 'side-viewer' }, props: { openHint: camera.tile.props.openHint } });
+  expect(valueAt(retargeted, entry.path)).toMatchObject({ id: 'demo-camera-tile', props: { sourceId: 'side-camera', openHint: camera.tile.props.openHint },
+    action: { modalId: 'side-viewer' } });
 });
 
-it('only offers compatible camera viewers when adding a State Tile', () => {
+it('only offers compatible camera viewers when adding a standalone Camera Tile', () => {
   const document = fixture();
   document.modals.push({ ...document.modals[0], id: 'wrong-viewer', presentation: { ...document.modals[0].presentation, appearance: 'system' } });
   const choose = vi.fn<(choice: AddChoice) => void>();
@@ -79,7 +78,7 @@ it('only offers compatible camera viewers when adding a State Tile', () => {
   fireEvent.click(viewers[0]);
   document.modals.pop();
   const added = insertMade(document, destination, choose.mock.calls[0][0].made);
-  expect(compileCompositionDocument(added.document).capabilities).toContain('sh.camera-tile-face@1');
+  expect(compileCompositionDocument(added.document).capabilities).toContain('sh.camera-tile@1');
   expect(cameraTileTargets(added.document).map(target => target.action.modalId)).toEqual([camera.tile.action.modalId]);
 });
 

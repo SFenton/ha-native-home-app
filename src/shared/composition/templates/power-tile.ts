@@ -8,8 +8,8 @@ export const powerTile = defineTemplate({
   questions: [
     { param: 'entity', kind: 'entity-id', label: 'Entity', role: 'entity', fields: [{ source: SOURCE, field: 'entityId/value' }, { node: 'power-tile', field: 'binding/entityId' }] },
     { param: 'title', kind: 'text', label: 'Name', role: 'title', initial: () => 'Power', fields: [{ node: 'power-tile', field: 'title' }] },
-    { param: 'icon', kind: 'symbol', label: 'Icon', role: 'icon', initial: entityId => entityId.startsWith('light.') ? 'lightbulb' : 'power', fields: [{ node: 'power-tile', field: 'icon/name' }] },
-    { param: 'styleId', kind: 'value', label: 'Style', role: 'style', initial: entityId => entityId.startsWith('light.') ? 'light-power' : entityId.startsWith('input_boolean.') ? 'boolean-power' : 'switch-power', fields: [{ node: 'power-tile', field: 'binding/styleId' }] },
+    { param: 'icon', kind: 'symbol', label: 'Icon', role: 'icon', initial: ({ entityId }) => entityId.startsWith('light.') ? 'lightbulb' : 'power', fields: [{ node: 'power-tile', field: 'icon/name' }] },
+    { param: 'styleId', kind: 'value', label: 'Style', role: 'style', initial: ({ entityId }) => entityId.startsWith('light.') ? 'light-power' : entityId.startsWith('input_boolean.') ? 'boolean-power' : 'switch-power', fields: [{ node: 'power-tile', field: 'binding/styleId' }] },
   ],
   entry: { id: 'tpl-power-tile', name: 'Switch / Power Tile', sources: [{ id: SOURCE, kind: 'ha-entity', entityId: literal('switch.example') }],
     node: { id: 'power-tile', title: 'Power', type: 'state-tile', layout: { span: 1 }, icon: symbol('power'), binding: { entityId: 'switch.example', styleId: 'switch-power' },

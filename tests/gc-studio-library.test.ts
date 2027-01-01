@@ -15,7 +15,7 @@ type J = Record<string, any>;
 const push = (pageId: string): J => ({ type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' });
 const tile = (id: string, action: J): J => ({
   id, type: 'navigation-tile', title: id, icon: { type: 'sf-symbol', name: 'info.circle', rendering: 'canonical', unavailable: 'fallback' }, layout: { span: 1 },
-  props: { family: 'neutral', selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
+  props: { selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
 });
 const as = (document: J) => document as CompositionDocument;
 const compiles = (document: J) => { try { compileCompositionDocument(document); return true; } catch (error) { if (error instanceof CompositionValidationError) return false; throw error; } };

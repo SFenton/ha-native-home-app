@@ -6,7 +6,6 @@ import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { componentLocations, compositionEditorSchema, fieldVariants, moveCompositionNode, resolveField, valueAt, type EditorPath, type SchemaField, nodeDefinition } from '../src/composition-editor';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
-import { authoredRoomTile } from '../src/shared/composition/room-tile-edit';
 import { authoredRoomSection } from '../src/shared/composition/room-section-edit';
 import { authoredNavigationGrid, navigationItemsGridCapability } from '../src/shared/composition/navigation-grid';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
@@ -26,7 +25,6 @@ function fixture(): CompositionDocument {
   document.dataSources = [
     { id: 'source-state', kind: 'ha-entity', entityId: { type: 'literal', value: 'switch.demo_room' } },
     { id: 'source-visible', kind: 'ha-entity', entityId: { type: 'literal', value: 'input_boolean.demo_visible' } },
-    { id: 'source-power', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'switch.demo_room' } } },
     { id: 'source-rooms', kind: 'model', model: 'room-navigation@1', ranking: 'visits-descending-configured-ties@1',
       visitScriptEntityId: { type: 'literal', value: 'script.demo_visit' }, items: [
         { id: 'room-a', title: 'Demo A', icon, fill: { type: 'solid-rgb', red: 20, green: 60, blue: 100 },
@@ -40,9 +38,7 @@ function fixture(): CompositionDocument {
     binding: { sourceId: 'source-state', projection: 'room-state@1' },
     props: { kind: 'power', showState: true, subtitleSourceIds: [], activeStates: ['on'], disabledStates: ['locked'],
       stateLabels: [{ state: 'on', label: 'Running' }], visibility: { sourceId: 'source-visible', states: ['on'] },
-      action: { type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
-      power: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy',
-        confirmation: { type: 'policy' }, icon: { type: 'sf-symbol', name: 'bolt.fill', rendering: 'canonical', unavailable: 'fallback' } } },
+      action: { type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } },
   };
   document.pages[0].components = [
     { id: 'demo-section', title: 'Devices', type: 'room-section', layout: { span: 1 },
@@ -70,24 +66,15 @@ it('compiles exact room capability closure, targets, labels, separate body/disc 
   const { document, capabilities } = compileCompositionDocument(fixture());
   expect(legacyManifest(capabilities)).toEqual([
     'sh.actions.navigation@1', 'sh.backdrop@1', 'sh.bindings@1', 'sh.chrome@1', 'sh.composition@1',
-    'sh.grid@1', 'sh.page@1', 'sh.power-toggle@1', 'sh.room-card@1', 'sh.room-chip@1',
-    'sh.room-navigation@1', 'sh.room-power-icon@1', 'sh.room-section@1', 'sh.room-visibility@1',
+    'sh.grid@1', 'sh.page@1', 'sh.room-card@1', 'sh.room-chip@1',
+    'sh.room-navigation@1', 'sh.room-section@1', 'sh.room-visibility@1',
     'sh.shell@1', 'sh.symbols@1', 'sh.tiles@1',
   ]);
-  expect(document.dataSources[3]).toMatchObject({ model: 'room-navigation@1', ranking: 'visits-descending-configured-ties@1',
+  expect(document.dataSources[2]).toMatchObject({ model: 'room-navigation@1', ranking: 'visits-descending-configured-ties@1',
     items: [{ visitKey: 'demo-a', action: { type: 'dismiss-then-push' } }] });
   const section = document.pages[0].components[0];
   if (section.type !== 'room-section') throw Error('Expected room section');
-  expect(section.children[0]).toMatchObject({ props: { power: { icon: { name: 'bolt.fill' } } } });
   expect(componentLocations(document).map(item => item.node.id)).toEqual(['demo-section', 'demo-card', 'demo-chip', 'demo-navigation']);
-});
-
-it('keeps an iconless room Power action inside the original capability closure', () => {
-  const document = fixture();
-  const section = document.pages[0].components[0];
-  if (section.type !== 'room-section' || section.children[0].type !== 'room-card') throw Error('Expected room card');
-  delete section.children[0].props.power?.icon;
-  expect(compileCompositionDocument(document).capabilities).not.toContain('sh.room-power-icon@1');
 });
 
 it('converts the room navigation grid and lets a generic grid choose its collection without editing route data', () => {
@@ -128,50 +115,6 @@ it('refuses a power source or manually added tiles in a navigation-backed grid',
   expect(() => compileCompositionDocument(document)).toThrow(CompositionValidationError);
 });
 
-it('converts a room card from the inspector without retargeting its body or Power action', () => {
-  const document = fixture();
-  const section = document.pages[0].components[0];
-  if (section.type !== 'room-section' || section.children[0].type !== 'room-card') throw new Error('fixture');
-  const card = section.children[0];
-  const onError = vi.fn();
-  let current = document;
-  render(<Project.Live document={document} seen={next => { current = next; }}>{ws => {
-    const entry = ws.index?.entries.get(`node:${card.id}`);
-    if (!entry) throw new Error('Expected room tile in the index');
-    return <PropertiesPanel ws={{ ...ws, target: { kind: 'node', key: entry.key, path: entry.path } }}
-      onClose={vi.fn()} onOpenProject={vi.fn()} onError={onError}/>;
-  }}</Project.Live>);
-  fireEvent.click(screen.getByRole('button', { name: 'Convert to State Tile' }));
-  const projected = current.pages[0].components[0];
-  if (projected.type !== 'room-section') throw new Error('fixture changed unexpectedly');
-  expect(projected.children[0]).toEqual(authoredRoomTile(card));
-  expect(projected.children[1]).toEqual(section.children[1]);
-  expect(current.dataSources).toEqual(document.dataSources);
-  expect(screen.getByRole('button', { name: /Face from/ })).toBeTruthy();
-  expect(screen.getByLabelText('Room appearance')).toBeTruthy();
-  expect(screen.getByText('Words by state')).toBeTruthy();
-  expect(screen.getByText('Subtitle from')).toBeTruthy();
-  expect(screen.getByText('Opens')).toBeTruthy();
-  expect(screen.getByText('Power')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Convert to State Tile' })).toBeNull();
-  expect(onError).not.toHaveBeenCalled();
-  expect(compileCompositionDocument(current).capabilities).toEqual(
-    [...compileCompositionDocument(document).capabilities.filter(id => id !== 'sh.room-card@1'), 'sh.room-tile-face@1'].sort(),
-  );
-  const tile = projected.children[0];
-  if (tile.type !== 'state-tile') throw new Error('conversion did not commit');
-  const path = ['pages', 0, 'components', 0, 'children', 0];
-  expect(sourceChoices(current, path)).toEqual({ acceptsEntity: true, models: [] });
-  const rebound = bindEntity(current, path, 'sensor.demo_replacement');
-  expect(valueAt(rebound, path)).toMatchObject({ binding: { projection: 'room-state@1' },
-    props: { roomFace: { power: card.props.power, action: card.props.action } } });
-  expect(rebound.dataSources).toEqual([...current.dataSources, expect.objectContaining({
-    kind: 'ha-entity', entityId: { type: 'literal', value: 'sensor.demo_replacement' },
-  })]);
-  tile.binding.sourceId = 'source-power';
-  expect(() => compileCompositionDocument(current)).toThrow(CompositionValidationError);
-});
-
 it('converts a two-column room section into editable layout without changing its tile actions', () => {
   const document = fixture();
   const legacy = document.pages[0].components[0];
@@ -202,7 +145,7 @@ it('converts a two-column room section into editable layout without changing its
       { entityId: 'input_boolean.demo_visible', name: 'Visibility', state: 'on' }] })}/>);
   const region = screen.getByRole('region', { name: 'Devices' });
   expect(within(region).getByRole('heading', { name: 'Devices' })).toBeTruthy();
-  expect(within(region).getByRole('button', { name: 'Turn Off Demo device' })).toBeTruthy();
+  expect(within(region).getByRole('button', { name: 'Demo device Running' })).toBeTruthy();
 });
 
 it('does not substitute ordinary layout for a lead row or a provider-gated section', () => {
@@ -213,28 +156,6 @@ it('does not substitute ordinary layout for a lead row or a provider-gated secti
   expect(authoredRoomSection(legacy, 'tiles')?.children[0]).toMatchObject({ props: { maxColumns: 4 } });
   legacy.props.visibility = { sourceId: 'source-visible', states: ['on'] };
   expect(authoredRoomSection(legacy, 'tiles')).toBeUndefined();
-});
-
-it('previews authored room words and separate body and Power targets, and honors room visibility', () => {
-  const document = fixture();
-  const section = document.pages[0].components[0];
-  if (section.type !== 'room-section' || section.children[0].type !== 'room-card') throw new Error('fixture');
-  const card = section.children[0];
-  section.children[0] = authoredRoomTile(card);
-  const props = { document, mode: 'use' as const, surface: { kind: 'page' as const, id: document.pages[0].id },
-    onSurfaceChange: vi.fn(), onSelect: vi.fn(), window: previewWindows[0], bezel: false, overlay: emptyOverlay, onOverlayChange: vi.fn() };
-  const house = (visible: string, state = 'on') => houseFrom({ states: [
-    { entityId: 'switch.demo_room', state, name: 'Demo switch' },
-    { entityId: 'input_boolean.demo_visible', state: visible, name: 'Room visibility' },
-  ] });
-  const { rerender } = render(<Preview2 {...props} house={house('on')}/>);
-  expect(screen.getByRole('button', { name: 'Demo device Running' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Turn Off Demo device' })).toBeTruthy();
-  rerender(<Preview2 {...props} house={house('on', 'unavailable')}/>);
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Turn On Demo device' }).disabled).toBe(true);
-  rerender(<Preview2 {...props} house={house('off')}/>);
-  expect(screen.queryByRole('button', { name: 'Demo device Running' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Turn Off Demo device' })).toBeNull();
 });
 
 it('permits canonical room chips in rails without accepting arbitrary cards', () => {
@@ -253,17 +174,17 @@ it('permits canonical room chips in rails without accepting arbitrary cards', ()
 
 it.each([
   ['wrong visit target', (document: CompositionDocument) => {
-    const source = document.dataSources[3];
+    const source = document.dataSources[2];
     if (source.kind === 'model' && source.model === 'room-navigation@1') source.visitScriptEntityId!.value = 'switch.demo_wrong';
-  }, '/document/dataSources/3/visitScriptEntityId/value'],
+  }, '/document/dataSources/2/visitScriptEntityId/value'],
   ['missing counter', (document: CompositionDocument) => {
-    const source = document.dataSources[3];
+    const source = document.dataSources[2];
     if (source.kind === 'model' && source.model === 'room-navigation@1') delete source.items[0].counterEntityId;
-  }, '/document/dataSources/3/items/0/counterEntityId'],
+  }, '/document/dataSources/2/items/0/counterEntityId'],
   ['missing visit key', (document: CompositionDocument) => {
-    const source = document.dataSources[3];
+    const source = document.dataSources[2];
     if (source.kind === 'model' && source.model === 'room-navigation@1') delete source.items[0].visitKey;
-  }, '/document/dataSources/3/items/0/visitKey'],
+  }, '/document/dataSources/2/items/0/visitKey'],
   ['wrong state provider', (document: CompositionDocument) => {
     const section = document.pages[0].components[0];
     if (section.type === 'room-section' && section.children[0].type === 'room-card') section.children[0].binding.sourceId = 'source-rooms';
@@ -285,7 +206,7 @@ it.each([
 it('authors navigation ranking, visit intent, counter and live visibility with generated controls', () => {
   const document = fixture(), schema = resolveField(compositionEditorSchema.properties!.dataSources);
   if (!schema.items || Array.isArray(schema.items)) throw Error('Expected source items');
-  const current = form(document, schema.items, ['dataSources', 3]);
+  const current = form(document, schema.items, ['dataSources', 2]);
   fireEvent.change(screen.getByLabelText('Ranking'), { target: { value: 'configured' } });
   fireEvent.change(within(screen.getByRole('group', { name: 'Visit Script Entity Id' })).getByLabelText('Value'),
     { target: { value: 'script.demo_other_visit' } });
@@ -294,7 +215,7 @@ it('authors navigation ranking, visit intent, counter and live visibility with g
     { target: { value: 'counter.demo_b' } });
   fireEvent.change(screen.getByLabelText('Source Id'), { target: { value: 'source-state' } });
   const result = compileCompositionDocument(current());
-  expect(result.document.dataSources[3]).toMatchObject({ ranking: 'configured',
+  expect(result.document.dataSources[2]).toMatchObject({ ranking: 'configured',
     visitScriptEntityId: { value: 'script.demo_other_visit' }, items: [{ visitKey: 'demo-b',
       counterEntityId: { value: 'counter.demo_b' }, visibility: { sourceId: 'source-state' } }] });
 });

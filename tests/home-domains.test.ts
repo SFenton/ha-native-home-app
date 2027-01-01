@@ -22,11 +22,13 @@ describe('Home domain production recipes', () => {
     expect(locations.filter(({ node }) => node.type === 'climate-control' && node.props.kind === 'options')).toHaveLength(2);
   });
 
-  it('rejects non-readable visibility sources and a second entity on an item status', () => {
+  it('accepts entity visibility and rejects a missing source and a second entity on an item status', () => {
     const other = compile().document;
     const index = other.dataSources.findIndex(source => source.id === 'hc-guests-status');
-    other.dataSources[index] = { id: 'hc-guests-status', kind: 'model', model: 'power-toggle@1',
-      inputs: { entityId: { type: 'literal', value: 'switch.demo_guest' } } };
+    other.dataSources[index] = { id: 'hc-guests-status', kind: 'ha-entity',
+      entityId: { type: 'literal', value: 'switch.demo_guest' } };
+    expect(() => compileCompositionDocument(other)).not.toThrow();
+    other.dataSources.splice(index, 1);
     expect(() => compileCompositionDocument(other)).toThrow();
     const itemDocument = compile().document;
     const item = itemDocument.dataSources.find(source => source.kind === 'model' && source.model === 'home-status@1' && source.inputs.format === 'item');
@@ -57,8 +59,8 @@ describe('Home domain production recipes', () => {
     expect(props.find(variant => variant.properties?.kind?.const === 'room-tile')?.properties?.paletteIndex).toBeDefined();
     expect(props.find(variant => variant.properties?.kind?.const === 'status')?.properties?.presentation).toBeDefined();
     expect(node?.properties?.action).toBeDefined();
-    const power = fieldVariants(nodeSchema!).find(variant => variant.properties?.type?.const === 'action-tile');
-    expect(resolveField(power!.properties!.props)?.properties?.powerLabels).toBeDefined();
+    const power = fieldVariants(nodeSchema!).find(variant => variant.properties?.type?.const === 'state-tile');
+    expect(resolveField(power!.properties!.props)?.properties?.artwork).toBeDefined();
     const control = componentLocations(compile().document).find(({ node }) => node.type === 'climate-control' && node.props.kind === 'explicit-switch')?.node;
     if (control?.type !== 'climate-control') throw new Error('Missing predictive recipe');
     expect(climatePropsSchema.safeParse({ ...control.props, connection: {} }).success).toBe(false);
@@ -72,14 +74,9 @@ describe('Home domain production recipes', () => {
 
   it('pins room power to its status membership and rejects navigation on non-navigation climate atoms', () => {
     const document = compile().document;
-    const tile = componentLocations(document).find(({ node }) => node.type === 'room-overview-tile' && node.props.powerSourceId)?.node;
-    if (tile?.type !== 'room-overview-tile') throw new Error('Missing room power disc');
-    const source = document.dataSources.find(source => source.id === tile.props.powerSourceId);
-    if (source?.kind !== 'model' || source.model !== 'home-light@1') throw new Error('Missing group light source');
-    source.inputs.memberEntityIds = [{ type: 'literal', value: 'light.demo_wrong_room' }];
-    expect(() => compileCompositionDocument(document)).toThrowError(expect.objectContaining({
-      issues: expect.arrayContaining([expect.objectContaining({ code: 'invalid_combination' })]),
-    }));
+    const tile = componentLocations(document).find(({ node }) => node.type === 'room-overview-tile')?.node;
+    if (tile?.type !== 'room-overview-tile') throw new Error('Missing room overview');
+    expect(tile.props).not.toHaveProperty('powerSourceId');
     const other = compile().document;
     const room = componentLocations(other).find(({ node }) => node.type === 'climate-control' && node.props.kind === 'room-tile')?.node;
     if (room?.type !== 'climate-control' || !room.action) throw new Error('Missing room navigation');

@@ -16,6 +16,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { COMPONENT_ENTRY_LIMITS } from '../src/shared/composition/schema';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { ensureFixtureStyles } from './tilecontract-lib';
 
 type J = Record<string, any>;
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -32,12 +33,10 @@ const node = (id: string, type: string, rest: J): J => ({ id, title: id, type, l
 const text = (id: string, extra: J = {}): J => node(id, 'text', { props: { value: lit('Guests are staying over'), style: 'body', unavailableText: 'None' }, ...extra });
 const push = (pageId = 'page-lattice'): J => ({ type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' });
 const doorTile = (id: string, extra: J = {}): J => node(id, 'navigation-tile', {
-  icon: symbol('info.circle'), props: { family: 'neutral', selected: 'navigation-path', subtitle: lit('Open the shelf') }, action: push(), ...extra,
+  icon: symbol('info.circle'), props: { selected: 'navigation-path', subtitle: lit('Open the shelf') }, action: push(), ...extra,
 });
-const powerTile = (id: string, sourceId = 'source-power', extra: J = {}): J => node(id, 'action-tile', {
-  icon: symbol('power'), binding: { sourceId, projection: 'power-tile@1' },
-  props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
-  action: { type: 'domain', sourceId, intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, ...extra,
+const powerTile = (id: string, sourceId = 'source-power', extra: J = {}): J => node(id, 'row', {
+  props: { primary: { type: 'read', from: { type: 'source', sourceId, path: ['state'] }, as: 'string', missing: 'unavailable' }, secondary: { type: 'read', from: { type: 'source', sourceId, path: ['state'] }, as: 'string', missing: 'unavailable' }, value: lit(''), accessory: 'none', loadingText: 'Loading', unavailableText: 'Unavailable' }, ...extra,
 });
 const section = (id: string, children: J[], extra: J = {}): J => node(id, 'section', {
   props: { header: 'Guests', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: { type: 'token', name: 'm' } }, children, ...extra,
@@ -57,11 +56,11 @@ const panel: J = { id: 'panel', type: 'choice', initial: 'a', options: [{ id: 'a
 const entry = (id: string, name: string, body: J, rest: J = {}): J => ({ id, name, node: body, ...rest });
 const ref = (id: string, componentId: string, rest: J = {}): J => ({ id, type: 'component-ref', componentId, layout: { span: 1 }, ...rest });
 const stateStyle: J = {
-  id: 'tidy-vacuum', name: 'Tidy vacuum', base: 'robot', domain: 'vacuum',
+  id: 'tidy-vacuum', name: 'Tidy vacuum', domain: 'vacuum',
   rules: [{ states: ['docked', 'idle'], class: 'resting', active: false }, { states: ['unavailable', 'unknown'], class: 'unknown', active: false }],
   fallback: { class: 'unknown', active: false },
 };
-const stateTile = (id: string): J => node(id, 'state-tile', { icon: symbol('fan'), props: {}, binding: { entityId: 'vacuum.demo_robot', styleId: 'tidy-vacuum', builtIn: 'robot' } });
+const stateTile = (id: string): J => node(id, 'state-tile', { icon: symbol('fan'), props: {}, binding: { entityId: 'vacuum.demo_robot', styleId: 'tidy-vacuum' } });
 const readText = (id: string, sourceId: string, extra: J = {}): J => node(id, 'text', {
   props: { value: { type: 'read', from: { type: 'source', sourceId, path: ['state'] }, as: 'string', missing: 'unavailable' }, style: 'body', unavailableText: 'None' }, ...extra,
 });
@@ -131,10 +130,10 @@ accept('args-page-and-text', 'One parameter that fills a tile\'s destination pag
   components: [ref('door-a', 'door-row', { args: { target: 'page-lattice' } }), ref('door-b', 'door-row', { args: { target: 'page-orbit' } })],
 });
 accept('args-source-bound-twice', 'One source parameter bound to two fields of one tile (its binding and its action), set per use.', {
-  sources: [{ id: 'source-power-2', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_fan') } }],
+  sources: [{ id: 'source-power-2', kind: 'ha-entity', entityId: lit('switch.demo_fan') }],
   library: [entry('power-row', 'Power Row', powerTile('cmp-power'), {
     params: [{ name: 'lamp', kind: 'source-id' }],
-    bindings: [{ param: 'lamp', nodeId: 'cmp-power', field: 'binding/sourceId' }, { param: 'lamp', nodeId: 'cmp-power', field: 'action/sourceId' }],
+    bindings: [{ param: 'lamp', nodeId: 'cmp-power', field: 'props/primary/from/sourceId' }, { param: 'lamp', nodeId: 'cmp-power', field: 'props/secondary/from/sourceId' }],
   })],
   components: [ref('lamp-a', 'power-row', { args: { lamp: 'source-power' } }), ref('lamp-b', 'power-row', { args: { lamp: 'source-power-2' } })],
 });
@@ -255,12 +254,12 @@ reject('args-on-component-without-params', 'A use gives arguments to an entry wi
 reject('args-page-missing', 'A page argument names a page the document lacks.', {
   library: [open(pageParam)], components: [ref('door-a', 'door-row', { args: { target: 'page-missing' } })],
 });
-reject('args-source-wrong-model', 'A source argument names a source of the wrong model: it is checked as the field it fills, at the argument.', {
+reject('args-source-wrong-model', 'A source argument is checked as the field it fills: a missing source is refused at the argument.', {
   library: [entry('power-row', 'Power Row', powerTile('cmp-power'), {
     params: [{ name: 'lamp', kind: 'source-id' }],
-    bindings: [{ param: 'lamp', nodeId: 'cmp-power', field: 'binding/sourceId' }, { param: 'lamp', nodeId: 'cmp-power', field: 'action/sourceId' }],
+    bindings: [{ param: 'lamp', nodeId: 'cmp-power', field: 'props/primary/from/sourceId' }, { param: 'lamp', nodeId: 'cmp-power', field: 'props/secondary/from/sourceId' }],
   })],
-  components: [ref('lamp-a', 'power-row', { args: { lamp: 'source-entity' } })],
+  components: [ref('lamp-a', 'power-row', { args: { lamp: 'source-missing' } })],
 });
 reject('args-not-an-identifier', 'A page argument is an identifier.', { library: [open(pageParam)], components: [ref('door-a', 'door-row', { args: { target: 'not an id' } })] });
 reject('binding-node-missing', 'A binding names a node of the body.', {
@@ -437,7 +436,7 @@ reject('source-unknown-field', 'A private source takes the fields of an entity s
   library: [lampRow({ sources: [{ ...haSource('state', 'light.demo_lamp'), name: 'Lamp' }] })],
 });
 reject('source-not-an-entity-source', 'A private source is an entity source: a model source stays in the document.', {
-  library: [lampRow({ sources: [{ id: 'state', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_lamp') } }] })],
+  library: [lampRow({ sources: [{ id: 'state', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo')] }, labels: { idle: 'Idle', active: 'Active', countSuffix: '', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } }] })],
 });
 reject('source-entity-not-literal', 'A private source\'s entity is a literal: it reads nothing.', {
   library: [lampRow({ sources: [{ id: 'state', kind: 'ha-entity', entityId: { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'entity-id', missing: 'unavailable' } }] })],
@@ -635,7 +634,7 @@ accept('example-light-button', 'Light button (research 5.1): one entity argument
 
 /** A vent tile: the state tile's blind face, a "state position%" subtitle and a rule that lights it while open, all reading one private source. */
 const ventTile = (): J => entry('vent-tile', 'Vent Tile', node('tile', 'state-tile', {
-  title: 'Vent', icon: symbol('fan'), binding: { entityId: 'cover.example_vent', builtIn: 'blind' },
+  title: 'Vent', icon: symbol('fan'), binding: { entityId: 'cover.example_vent', styleId: 'blind' },
   props: { subtitle: { type: 'expr', value: { type: 'format', pattern: '{state} {position}%', args: {
     state: { type: 'read', from: { type: 'source', sourceId: 'vent', path: ['state'] }, as: 'string', missing: 'unavailable' },
     position: { type: 'read', from: { type: 'source', sourceId: 'vent', path: ['attributes', 'current_position'] }, as: 'number', missing: 'unavailable' } } } } },
@@ -676,7 +675,7 @@ const bedBody = (): J => node('tabs', 'local-tabs', {
       ...['bedtime', 'asleep', 'dawn'].map(stage => bedControl(`stage-${stage}`, stage, { control: 'bed-stage', parameter: stage, scope: scopeLabels })),
     ] },
     { id: 'alarms', label: 'Alarms', icon: symbol('alarm'), children: days.map(day => node(`d-${day}`, 'navigation-tile', {
-      title: dayName[day], icon: symbol('alarm'), props: { family: 'neutral', selected: 'navigation-path', subtitle: lit('Alarms') }, action: push(`bed-left-${day}`),
+      title: dayName[day], icon: symbol('alarm'), props: { selected: 'navigation-path', subtitle: lit('Alarms') }, action: push(`bed-left-${day}`),
     })) },
     { id: 'status', label: 'Status', icon: symbol('heart'), children: [
       ...['current-temperature', 'pump-status', 'loop-temperature', 'pump-rpm', 'heart-rate', 'breathing', 'hrv'].map(parameter =>
@@ -725,8 +724,9 @@ function envelope(item: Case): J {
   if (item.modal) document.modals[0].components = [...document.modals[0].components, ...item.modal];
   if (item.localState) document.localState = item.localState;
   if (item.sources) document.dataSources.push(...item.sources);
-  if (item.stateStyles) document.stateStyles = item.stateStyles;
+  if (item.stateStyles) document.stateStyles = { ...item.stateStyles, styles: [...item.stateStyles.styles, ...base.document.stateStyles.styles.filter((style: J) => !item.stateStyles.styles.some((entry: J) => entry.id === style.id))] };
   if (item.library) document.componentLibrary = item.library;
+  ensureFixtureStyles(value.document);
   return value;
 }
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };

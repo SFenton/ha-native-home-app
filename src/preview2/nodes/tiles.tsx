@@ -10,10 +10,7 @@ import { tileFit } from './vacuum';
 import { shownEntity, viewerResident } from '../projections';
 import { useRender } from '../render-context';
 import { isStateTileFaceBinding, isStateTileWakeFaceBinding, resolveTileStyle, ruleFor, type StateTileStyleBinding } from '../../shared/composition/state-styles';
-import { isOverviewPowerPair } from '../../shared/composition/overview-tile-edit';
 import { bubbleText } from '../tile-swipe';
-import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
-import { CAMERA_PREVIEW_PROJECTION } from '../../shared/composition/camera';
 import { previewTile } from '../../shared/composition/state-style-preview';
 import { families, familyLook, roomBackground, roomFace, type FamilyName } from '../room-face';
 import { cardState, withUnit } from '../room-overview';
@@ -29,37 +26,44 @@ import { hasContinuousCall, useContinuousCommit } from '../continuous';
 import { holdMsFor, isHolding } from '../../shared/composition/continuous-commit';
 import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
-import { Badge, isTrue, familyStyle, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
+import { Badge, isTrue, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
 
 /** The state ids a room card reads as having no value yet or none at all (`EntityState.isUnavailable`). */
 const isGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
+function TileArtwork({ artwork, fallback, unavailable }: { artwork: NodeOf<'state-tile'>['props']['artwork']; fallback: SfSymbol; unavailable: boolean }) {
+  const { assetUrl, env } = useRender();
+  const source = artwork?.type === 'entity-picture' ? env.read(artwork.sourceId, ['entityId']) : undefined;
+  const entity = useEntity(source?.status === 'value' && typeof source.value === 'string' ? source.value : undefined);
+  const value = entity?.attributes?.entity_picture;
+  const url = artwork?.type === 'asset' ? assetUrl?.(artwork.assetId) : typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : undefined;
+  const [loaded, setLoaded] = useState<string>();
+  const [failed, setFailed] = useState<string>();
+  const placement = artwork?.placement ?? 'icon';
+  const fit = artwork?.fit ?? (placement === 'fill' || artwork?.type === 'entity-picture' ? 'cover' : 'contain');
+  if (!artwork || unavailable || !url || failed === url) return { placement, image: placement === 'icon' ? <Glyph symbol={fallback} size={24}/> : undefined };
+  if (placement === 'fill' && loaded !== url) return { placement, image: <img alt="" src={url} className="sh-tile-artwork-preload" onLoad={() => setLoaded(url)} onError={() => setFailed(url)}/> };
+  const image = <img alt="" src={url} className="sh-tile-artwork-image" style={{ objectFit: fit }} onLoad={() => setLoaded(url)} onError={() => setFailed(url)}/>;
+  return { placement, image: placement === 'fill' ? <span className="sh-tile-artwork-fill" style={artwork.background ? { background: solidColor(artwork.background) } : undefined}>{image}<span className="sh-tile-artwork-scrim"/></span>
+    : loaded === url ? <span className="sh-tile-artwork-badge" data-fit={fit} style={artwork.background ? { background: solidColor(artwork.background) } : undefined}>{image}</span>
+      : <><Glyph symbol={fallback} size={24}/><img alt="" src={url} className="sh-tile-artwork-preload" onLoad={() => setLoaded(url)} onError={() => setFailed(url)}/></> };
+}
 /**
  * `navigation-tile`: opens a page or sheet. With an action it draws the app's trailing chevron, centred (`UKGlassTileView`); no action is the skeleton.
  */
 export function NavigationTileNode({ node }: { node: NodeOf<'navigation-tile'> }) {
+  const { isSelected, sources } = useRender();
+  const provider = sources?.find(source => source.id === node.props.titleProviderId);
+  const provided = useSourceRead(node.props.titleProviderId, ['title']);
+  const title = provider && provided.status === 'value' && typeof provided.value === 'string' && provided.value ? provided.value : node.title;
   const subtitle = useOperand(node.props.subtitle, '', `${node.id}/subtitle`);
   const fill = rgb(useFill(node.props.presentation?.fill, 'fill', `${node.id}/fill`));
   const badge = useBadge(node.badge, `${node.id}/badge`);
-  return <Face icon={node.icon} title={node.title} line={subtitle.text} action={node.action} badge={badge}
+  const selected = node.props.selected === 'navigation-path' && isSelected?.(node.action);
+  return <Face icon={node.icon} title={title} line={subtitle.text} action={node.action} badge={badge} selected={selected} lit={selected || Boolean(fill)}
     className={`${node.props.presentation?.layout === 'anchored-bottom' ? 'sh-anchored' : ''} ${fill ? 'sh-colored' : ''}`.trim()}
-    style={{ ...familyStyle(node.props.family), ...(fill ? { '--fill': fill } : {}) } as CSSProperties} lit={Boolean(fill)}>
+    style={{ ...(fill ? { '--fill': fill } : {}) } as CSSProperties}>
     {node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>}
   </Face>;
-}
-/** `action-tile`: displays the canonical face for its typed action binding. */
-export function ActionTileNode({ node }: { node: NodeOf<'action-tile'> }) {
-  if (node.binding.projection === APP_LAUNCH_PROJECTION && node.props.appFace && node.feedback) {
-    return <AppLaunchFace title={node.title} sourceId={node.binding.sourceId} icon={node.icon} face={node.props.appFace} loadingText={node.feedback.loadingText}/>;
-  }
-  return <PowerActionTile node={node}/>;
-}
-
-function PowerActionTile({ node }: { node: NodeOf<'action-tile'> }) {
-  const state = useSourceText(node.binding.sourceId, 'Unavailable');
-  const on = isTrue(useSourceRead(node.binding.sourceId, ['isOn']));
-  const labels = node.props.powerLabels;
-  const badge = useBadge(node.badge, `${node.id}/badge`);
-  return <Face icon={node.icon} title={node.title} line={state.state === 'ready' && labels ? on ? labels.on : labels.off : state.text} action={node.action} badge={badge} lit={on} unavailable={state.state !== 'ready'} style={familyStyle(node.props.family ?? 'neutral')}/>;
 }
 /**
  * `state-tile` (`sh.state-style@1`): a tile whose icon, words, indicator and colour come from a state style, resolved the way the
@@ -75,21 +79,7 @@ export function StateTileNode({ node: authored }: { node: NodeOf<'state-tile'> }
   const viewer = personal && viewerResident(house);
   const node = personal && viewer ? { ...authored, title: viewer === personal.residentId ? personal.ownTitle : personal.otherTitle } : authored;
   const { sourceId, projection } = node.binding;
-  if (projection === CAMERA_PREVIEW_PROJECTION) {
-    if (!sourceId || !node.props.openHint || node.action?.type !== 'present' || node.action.ifPresented !== 'reject') {
-      return <p role="status">{node.title}: invalid camera target.</p>;
-    }
-    return <CameraTileFace id={node.id} title={node.title} sourceId={sourceId} openHint={node.props.openHint} action={node.action}/>;
-  }
-  if (projection === 'status-overview@1' && sourceId && node.props.overviewFace) {
-    const { action, ...face } = node.props.overviewFace;
-    return <RoomOverviewTileNode node={{ ...node, type: 'room-overview-tile', action, props: { ...face, sourceId, words: node.props.words } }}/>;
-  }
   const icon = node.icon;
-  if (projection === 'room-state@1' && sourceId && node.props.roomFace) {
-    if (!icon) return <p role="status">{node.title}: missing icon.</p>;
-    return <RoomCardNode node={{ ...node, icon, type: 'room-card', binding: { sourceId, projection }, props: node.props.roomFace }}/>;
-  }
   if (isStateTileFaceBinding(node.binding)) {
     if (!icon) return <p role="status">{node.title}: missing icon.</p>;
     return <NativeStateTileNode node={{ ...node, icon }}/>;
@@ -148,6 +138,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const unavailable = !look || look.stateClass === 'unknown';
   const usable = enabled && !unavailable;
   const error = look?.stateClass === 'error';
+  const artwork = TileArtwork({ artwork: node.props.artwork, fallback: node.icon ?? { name: '' }, unavailable: unavailable || error });
   const warning = usable && !error && look?.stateClass === 'warning';
   const offFill = useFill(node.offFill, 'fill', `${node.id}/offFill`), disabledFill = useFill(node.disabledFill, 'fill', `${node.id}/disabledFill`);
   const ground = error || warning ? undefined : !usable ? disabledFill ?? offFill : offFill;
@@ -216,6 +207,9 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     commit: ownRelease, begin: ownBegin, move: ownMove, cancel: ownCancel, step: ownStep,
   } : undefined;
   const continuousActive = continuous.state.phase !== 'idle' || isHolding(continuous.state, Date.now());
+  const held = followMode && links?.hasActiveHold(node.id) || isHolding(continuous.state, Date.now());
+  const heldAtZero = swipe && shown === swipe.range.min && (held || (continuous.state.zeroFired && continuous.state.phase !== 'idle'));
+  const actionLabel = request.inFlight && heldAtZero && style ? ruleFor(style, state ?? 'unavailable').action?.verb ?? ruleAction?.verb : ruleAction?.verb;
   const overriding = followPreview !== undefined || continuousActive || (shown !== undefined && effectiveLive !== undefined && Math.abs(shown - effectiveLive) > (swipe?.range.step ?? 1) / 2) || aggregated;
   const liveLook = (shown?: number, dragging = false) => {
     const liveFill = Boolean(shown !== undefined && swipe && swipe.band !== false && node.filledWhen && (dragging || overriding || shown <= swipe.range.min));
@@ -233,10 +227,11 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const bodyDisc = discs.find(disc => disc.id === node.props.bodyDiscId);
   const bodyRuns = Boolean(bodyDisc && usable && ruleHolds(bodyDisc, env) && isEnabled(bodyDisc.enabledWhen, env) && !request.inFlight && !holds(bodyDisc));
   const leading = node.props.glyphPlacement === 'leading' && ruleAction && ruleAction.tappable !== false;
+  const styleDisc = Boolean(ruleAction && (leading || (spec && !discs.length && ruleAction.tappable !== false)));
   const natural = node.cellFit === 'natural';
-  const count = discs.length + (leading ? 1 : 0);
+  const count = discs.length + (styleDisc ? 1 : 0);
   // A tile that runs its button carries no glyph of its own while the button trails the text (`TileActionPlacement.carriesGlyph`).
-  const carried = Boolean(bodyDisc && node.props.glyphPlacement !== 'leading');
+  const carried = Boolean(!node.action && !leading && (bodyDisc || (styleDisc && !discs.length)));
   // A tile without buttons asks for its title and every word its style can say (`UKServerUIStateTileViews`, `stateCandidates`); one with buttons is measured by `nodeMinimumWidth`.
   useMinimumReport(count ? 0 : plainStateTileMinimum(node.title, [...(style?.rules ?? []).flatMap(rule => rule.text ?? []), authoredLine ?? '', 'Unavailable'], Boolean(node.action), textScale));
   const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon || carried, Boolean(node.action))) : 'natural';
@@ -266,7 +261,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     const bandLine = authoredFill ? (look?.fillInk === 'soft' ? 'rgba(255, 255, 255, .92)' : '#fff') : warmLit ? 'color-mix(in srgb, #1C1C1E 85%, transparent)' : undefined;
     const bandGroundInk = authoredFill ? onGroundInk(look!.fill, surface)?.primary : bandInk;
     const bandSolidInk = authoredFill ? onGroundInk(look!.fill, 'sheet')?.primary : bandInk;
-    const showsArc = Boolean(look?.showsArc && discs.length === 0 && !leading);
+    const showsArc = Boolean(look?.showsArc && discs.length === 0 && !styleDisc);
     const arcTrackW = showsGrabber ? Math.max(0, (width || 180) - track.leading - track.trailing) : (width || 180);
     const arcLogicalX = 27 - (showsGrabber ? track.leading : 0);
     const arcInBand = Boolean(showsArc && band && !error && (share === null || (share >= 1 && (!showsGrabber || arcLogicalX <= arcTrackW)) || (share > 0 && arcLogicalX >= 0 && arcLogicalX < arcTrackW * share)));
@@ -278,7 +273,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     const line = shown !== undefined && swipe && swipe.band !== false && (dragging || overriding) && enabled && !unavailable && !error ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : authoredLine ?? look?.text ?? 'Unavailable';
     const tappable = node.props.bodyDiscId !== undefined ? bodyRuns : Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
     const flat = !node.action && !tappable && !discs.length && !leading && !showsGrabber;
-    return <Face icon={!node.icon || (carried && fit !== 'below') ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
+    return <Face icon={!node.icon || (carried && fit !== 'below') ? undefined : node.props.artwork && (unavailable || error) ? node.icon : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} artwork={node.props.artwork ? artwork : undefined} title={node.title} line={line} lit={active || authoredFill}
     style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!tappable ? undefined : bodyDisc ? () => run(bodyDisc.action, undefined, undefined, undefined, `${node.id}#${bodyDisc.id}`) : play}
     badge={badge} enabled={enabled} unavailable={unavailable} split={partial} bandClip={bandClip} bandInk={true} chevron={node.action ? <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/> : undefined}
     grabber={showsGrabber ? { track, level: share ?? 0, dragging, restInk: groundInk?.primary, restSolidInk: onGroundInk(ground, 'sheet')?.primary, bandInk: bandGroundInk, bandSolidInk, band, showsArc } : undefined}
@@ -295,18 +290,17 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const share = spec ? bandShare(spec, shown) : progress;
   const partial = usable && !error && share !== null && share > 0 && share < 1;
   const actionFace = showsGrabber ? 'rest' : partial && hasFill ? 'lit' : usable && !error && !warning && share !== 0 && look?.fill ? 'filled' : usable && !error && !warning && filled ? 'lit' : 'rest';
-  const actionOn = usable && share !== 0 && Boolean(look?.active);
+  const actionOn = usable && share !== 0 && Boolean(style?.togglesDisc && look?.active);
   const face = faceFor(shown, dragging);
-  if (!discs.length && !leading && !node.action && !node.props.progress && !spec) return face;
+  if (!discs.length && !styleDisc && !node.action && !node.props.progress && !spec) return face;
   // The tile has parts: its buttons trail the text, then drop below it when the room is under the floor (`UKGlassTileView.fit(forWidth:)`).
   return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={actionFace} data-cell-fit={natural ? 'natural' : undefined}
     style={{ ...groundStyle, '--reserve': `${fit === 'below' ? 14 : reserve}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
     {face}
-    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} on={actionOn} inflight={request.inFlight || holds(disc)} held={holds(disc)}/>)}</span>}
-    {leading && ruleAction && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={ruleAction.verb} disabled={!usable} data-disabled={usable ? undefined : ''} data-inflight={request.inFlight ? '' : undefined} onClick={action && usable ? () => { mode === 'use' && play(); } : undefined}><Glyph symbol={{ name: ruleAction.icon }} size={18}/>{request.inFlight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</button></span>}
+    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} inflight={request.inFlight || holds(disc)} held={holds(disc)}/>)}</span>}
+    {styleDisc && ruleAction && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={actionLabel} disabled={!usable} data-disabled={usable ? undefined : ''} data-inflight={request.inFlight ? '' : undefined} onClick={action && usable ? () => { mode === 'use' && play(); } : undefined}><Glyph symbol={{ name: ruleAction.icon }} size={18}/>{request.inFlight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</button></span>}
   </div>;
   };
-  const held = followMode && links?.hasActiveHold(node.id) || isHolding(continuous.state, Date.now());
   // The finger maps across the drawn track when the face draws one (the grabber's inset track); a tile with no grabber draws its band
   // across the full width, so its map is the full width too. The two gates are the same `showsGrabber`.
   return spec ? <SwipeFrame spec={spec} track={showsGrabber ? track : undefined} externalFrame={followPreview !== undefined ? { value: followPreview, source: 'follow' } : held && shown !== undefined ? { value: shown, source: 'hold' } : undefined}>{(shown, dragging) => compose(shown, dragging)}</SwipeFrame> : compose();
@@ -365,26 +359,15 @@ export function RoomCardNode({ node }: { node: NodeOf<'room-card'> }) {
   const look = useRoomLook(node.props, node.binding.sourceId, node.icon.name);
   const sources = useSourceEntities(node.props.subtitleSourceIds);
   const badge = useBadge(node.badge, `${node.id}/badge`);
-  const { action, power } = node.props;
-  const isOn = useSourceRead(power?.sourceId, ['isOn']);
-  const phase = useSourceRead(power?.sourceId, ['phase']);
-  const powerReady = phase.status === 'value' && phase.value === 'ready';
+  const { action } = node.props;
   const unavailable = !look.entity || isGone(look.entity.state);
   const enabled = !unavailable && !node.props.disabledStates.includes(look.entity?.state ?? '');
   const frame = useRef<HTMLDivElement>(null);
   const width = useElementWidth(frame);
   const face = <Face icon={node.icon} title={node.title} line={roomCardLine(node.props, look.entity, sources)}
-    action={action ?? power} enabled={action ? enabled : powerReady} unavailable={unavailable || Boolean(action && !enabled)}
+    action={action} enabled={enabled} unavailable={unavailable || Boolean(action && !enabled)}
     badge={badge} lit={look.lit} style={look.style} className={look.className}/>;
-  if (!power || !action) return face;
-  const fit = tileFit(width, discTileWidths(node.title, 1));
-  return <div ref={frame} className="sh-tile-parts" data-fit={fit} style={{ '--reserve': `${fit === 'below' ? 14 : 44 + 28 + 22}px` } as CSSProperties}>
-    {face}
-    <span className="sh-tile-discs"><Pressable action={power} enabled={powerReady} label={`${isTrue(isOn) ? 'Turn Off' : 'Turn On'} ${node.title}`} className="sh-tile-disc">
-      <Glyph symbol={node.icon} size={18}/>
-    </Pressable></span>
-    <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>
-  </div>;
+  return face;
 }
 /** `room-chip`: the compact form of a room card. */
 export function RoomChipNode({ node }: { node: NodeOf<'room-chip'> }) {
@@ -429,11 +412,7 @@ export function StatusChipNode({ node }: { node: NodeOf<'status-chip'> }) {
  */
 export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-tile'> }) {
   const { run, sources, textScale } = useRender();
-  const power = sources?.find(source => source.id === node.props.powerSourceId);
   const status = sources?.find(source => source.id === node.props.sourceId);
-  const sourceReady = isTrue(useSourceRead(node.props.powerSourceId, ['roomPowerReady']));
-  const powerReady = sourceReady && isOverviewPowerPair(status, power);
-  const powerOn = isTrue(useSourceRead(node.props.powerSourceId, ['roomPowerOn']));
   const frame = useRef<HTMLDivElement>(null);
   const width = useElementWidth(frame);
   const { appearance, text, override } = useAppearance(node.id, node.props);
@@ -456,30 +435,16 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const lit = !unavailable && (isTrue(active) || Boolean(fill));
   const look = familyLook(name, lit && !fill);
   const paint = fill ?? look.fill;
-  const withPower = Boolean(node.action && node.props.powerSourceId);
   // An Automatic width (`layout.span` unset) is sized by the words the tile shows, and they stay on one line (`UKGlassTileView.isContentAware`).
   const automatic = node.layout.span === undefined;
-  const widths = overviewTileWidths(node.title, words, { chevron: Boolean(node.action), power: withPower, textScale });
+  const widths = overviewTileWidths(node.title, words, { chevron: Boolean(node.action), power: false, textScale });
   useMinimumReport(widths.minimum);
   const chevron = node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>;
   const face = <Face icon={appearance.icon} title={node.title} line={words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
     className={`${fill ? 'sh-colored' : look.className} ${automatic ? 'sh-one-line' : ''}`.trim()}
     style={{ ...(!unavailable ? { '--glyph': glyph ?? look.glyph } : {}), ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
     {missingNote && <span className="sh-visually-hidden" data-testid="overview-missing-spoken">{`, ${missingNote}`}</span>}
-    {!withPower && chevron}
-  </Face>;
-  if (!withPower) return face;
-  const fit = tileFit(width, widths);
-  return <div ref={frame} className="sh-tile-parts" data-fit={fit} style={{ '--reserve': `${fit === 'below' ? 14 : 44 + 28 + 22}px` } as CSSProperties}>
-    {face}
-    <span className="sh-tile-discs"><UseButton className="sh-tile-disc" label={`${powerOn ? 'Turn Off' : 'Turn On'} ${node.title} lights`} disabled={!powerReady} onPress={() => {
-      if (!powerReady || power?.kind !== 'model' || power.model !== 'home-light@1') return;
-      const target = power.inputs.entityId.value;
-      const members = power.inputs.memberEntityIds?.map(member => member.value) ?? [];
-      // Only the Preview overlay fans the aggregate change out to its members.
-      run({ type: 'call-service', domain: target.split('.')[0], service: powerOn ? 'turn_off' : 'turn_on',
-        target: { entity_id: { type: 'literal', value: [...new Set([target, ...members])] } } });
-    }}><Power size={18}/></UseButton></span>
     {chevron}
-  </div>;
+  </Face>;
+  return face;
 }

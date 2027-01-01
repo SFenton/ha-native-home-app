@@ -1,4 +1,6 @@
 import { z } from 'zod/v4';
+import { suggestStylePreset } from './state-style-presets';
+export { stylePresets, stylePreset, suggestStylePreset, type StylePresetId } from './state-style-presets';
 import { identifierSchema } from '../validation';
 import { contrast, glyphContrast } from './color';
 import type { CompositionIssue } from './json';
@@ -8,9 +10,8 @@ import type { CompositionIssue } from './json';
  *
  * A style is a named state map (ordered rules, a fallback and request settings) the app resolves into the four layers of the
  * state-styled tile: icon, text, indicator and colour. The app owns the class defaults (`.agents/design/state-styled-tile.md`);
- * this file owns the data: the Zod schemas, the eight built-in styles as data (the app's `StateStyle+BuiltIn.swift` and
- * `contract/corpus/state-styles/built-in.json` must agree with them), the default class per domain state, and the indicator
- * rules the Studio offers. Nothing here executes: a style is values only.
+ * this file owns the data: the Zod schemas, the default class per domain state, and the indicator rules the Studio offers.
+ * Authoring presets live separately and are copied into the document; nothing here executes: a style is values only.
  */
 const object = z.strictObject;
 const text = (maximum: number) => z.string().max(maximum).refine(value => Boolean(value.trim()));
@@ -30,12 +31,9 @@ export const stateColours = ['unlit', 'lit'] as const;
 export const colourClasses: readonly StateClass[] = ['resting', 'in-progress'];
 /** Whether a state of `stateClass` may carry a colour token. */
 export const colourAllowed = (stateClass: StateClass): boolean => colourClasses.includes(stateClass);
-/** The built-in style ids, in the library's order. */
-export const builtInStyleIds = ['garage-door', 'lock', 'blind', 'robot', 'detector', 'notice', 'switch'] as const;
 export type StateClass = typeof stateClasses[number];
 export type StateIndicator = typeof stateIndicators[number];
 export type StateColour = typeof stateColours[number];
-export type BuiltInStyleId = typeof builtInStyleIds[number];
 
 /** A service name on the style's domain. */
 const serviceName = z.string().regex(/^[a-z][a-z0-9_]*$/).max(64);
@@ -101,7 +99,7 @@ const requestSchema = object({
   script: entityIdSchema.optional(), errorTimer: entityIdSchema.optional(),
 });
 export const stateStyleSchema = object({
-  id: identifierSchema, name: text(80), base: z.enum(builtInStyleIds).optional(),
+  id: identifierSchema, name: text(80),
   domain: z.string().regex(/^[a-z][a-z0-9_]*$/).max(64), actionId: identifierSchema.optional(),
   togglesDisc: z.boolean().optional(), drawsErrorDisc: z.boolean().optional(),
   /** The words a redacted screen (a screenshot, a screen recording) shows in place of the state's words (`sh.state-style-fills@1`). */
@@ -116,9 +114,9 @@ export const stateOverrideSchema = object({
   indicator: z.enum(stateIndicators).optional(), colour: z.enum(stateColours).optional(),
 });
 const stateTileBindingShape = object({
-  entityId: entityIdSchema.optional(), styleId: identifierSchema.optional(), builtIn: z.enum(builtInStyleIds).optional(),
+  entityId: entityIdSchema.optional(), styleId: identifierSchema.optional(),
   overrides: z.array(stateOverrideSchema).max(32).optional(),
-  sourceId: identifierSchema.optional(), projection: z.enum(['tile-face@1', 'wake-tile-face@1', 'room-state@1', 'status-overview@1', 'camera-preview@1']).optional(),
+  sourceId: identifierSchema.optional(), projection: z.enum(['tile-face@1', 'wake-tile-face@1']).optional(),
 }).superRefine((binding, context) => {
   const projected = binding.sourceId !== undefined || binding.projection !== undefined;
   const issue = (key: string, code: 'missing_required' | 'unknown_field') => context.addIssue({
@@ -127,10 +125,11 @@ const stateTileBindingShape = object({
   if (projected) {
     if (binding.sourceId === undefined) issue('sourceId', 'missing_required');
     if (binding.projection === undefined) issue('projection', 'missing_required');
-    for (const key of ['entityId', 'styleId', 'builtIn', 'overrides'] as const) if (binding[key] !== undefined) issue(key, 'unknown_field');
+    for (const key of ['entityId', 'styleId', 'overrides'] as const) if (binding[key] !== undefined) issue(key, 'unknown_field');
     return;
   }
   if (binding.entityId === undefined) issue('entityId', 'missing_required');
+  if (binding.styleId === undefined) issue('styleId', 'missing_required');
 });
 /**
  * What a tile binds: either an entity style, or exactly one provider face projection. The refinements keep mixed fields
@@ -144,7 +143,7 @@ export type StateTileBinding = z.infer<typeof stateTileBindingShape>;
 export type StateTileStyleBinding = StateTileBinding & { entityId: string; sourceId?: undefined; projection?: undefined };
 /** A provider-owned face projected onto the otherwise authored tile. */
 export type StateTileFaceBinding = StateTileBinding & { sourceId: string; projection: NonNullable<StateTileBinding['projection']>; entityId?: undefined };
-/** The existing bed-side face projection. */
+/** The existing bedside face projection. */
 export type StateTileBedFaceBinding = StateTileFaceBinding & { projection: 'tile-face@1' };
 /** The Wake provider face projection. */
 export type StateTileWakeFaceBinding = StateTileFaceBinding & { projection: 'wake-tile-face@1' };
@@ -161,112 +160,7 @@ export type StateOverride = z.infer<typeof stateOverrideSchema>;
 export const overrideLayers = ['icon', 'text', 'indicator', 'colour'] as const;
 export type OverrideLayer = typeof overrideLayers[number];
 
-// MARK: Built-in styles as data
-
-const pending = (...pairs: [string, string][]) => pairs.map(([service, words]) => ({ service, text: words }));
-const unknownStates = ['unavailable', 'unknown'];
-const act = (verb: string, icon: string, service: string | undefined, rest: Partial<StateStyleAction> = {}): StateStyleAction =>
-  ({ verb, icon, ...(service ? { service } : {}), ...rest });
-const stopOr = (alt: StateStyleAction['otherwise']): Partial<StateStyleAction> => ({ requiresFeature: 8, ...(alt ? { otherwise: alt } : {}) });
-/** A map ends with a fallback: a copy of its own unknown rule that names no state, as the app's `StateStyle` appends one. */
-const withFallback = (rules: StateRule[]): { rules: StateRule[]; fallback: StateFallback } => {
-  const unknown = rules.find(rule => rule.class === 'unknown')!;
-  const { states: _states, ...fallback } = unknown;
-  return { rules, fallback };
-};
-
-const garageDoor: StateStyleDefinition = {
-  id: 'garage-door', name: 'Garage door', domain: 'cover', actionId: 'door', togglesDisc: true,
-  ...withFallback([
-    { states: ['closed'], class: 'resting', active: false, action: act('Open', 'door.garage.closed', 'open_cover') },
-    { states: ['open'], class: 'resting', active: true, action: act('Close', 'door.garage.open', 'close_cover') },
-    { states: ['opening'], class: 'in-progress', active: true, action: act('Stop', 'stop.fill', 'stop_cover', stopOr({ verb: 'Reverse', icon: 'arrow.uturn.down', service: 'close_cover' })) },
-    { states: ['closing'], class: 'in-progress', active: true, action: act('Stop', 'stop.fill', 'stop_cover', stopOr({ verb: 'Reverse', icon: 'arrow.uturn.up', service: 'open_cover' })) },
-    { states: unknownStates, class: 'unknown', active: false, icon: 'door.garage.closed', action: act('Open', 'door.garage.closed', undefined, { tappable: false }) },
-  ]),
-  request: {
-    lockoutSeconds: 2, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 8, onTimeout: 'error',
-    pendingWords: pending(['close_cover', 'Sending Close…'], ['open_cover', 'Sending Open…'], ['stop_cover', 'Stopping…']), errorWords: 'Error',
-  },
-};
-const lock: StateStyleDefinition = {
-  id: 'lock', name: 'Lock', domain: 'lock', actionId: 'lock', togglesDisc: true, drawsErrorDisc: true,
-  ...withFallback([
-    { states: ['locked'], class: 'resting', active: false, action: act('Unlock', 'lock.fill', 'unlock') },
-    { states: ['unlocked'], class: 'resting', active: true, action: act('Lock', 'lock.open', 'lock') },
-    { states: ['open'], class: 'warning', active: true, action: act('Lock', 'lock.open', 'lock') },
-    { states: ['locking'], class: 'in-progress', active: false, action: act('Unlock', 'lock.fill', 'unlock', { tappable: false }) },
-    { states: ['unlocking', 'opening'], class: 'in-progress', active: true, action: act('Lock', 'lock.open', 'lock', { tappable: false }) },
-    { states: ['jammed'], class: 'error', active: true, action: act('Lock', 'lock.trianglebadge.exclamationmark', 'lock') },
-    { states: unknownStates, class: 'unknown', active: false, icon: 'lock.fill', action: act('Unlock', 'lock.fill', 'unlock', { tappable: false }) },
-  ]),
-  request: { lockoutSeconds: 0, ackTimeoutSeconds: 10, settleTimeoutSeconds: 2, errorHoldSeconds: 4, onTimeout: 'revert', errorWords: "Didn't Respond" },
-};
-const blind: StateStyleDefinition = {
-  id: 'blind', name: 'Blind', domain: 'cover', actionId: 'blind', togglesDisc: true,
-  ...withFallback([
-    { states: ['closed'], class: 'resting', active: false, icon: 'blinds.horizontal.closed', action: act('Open', 'blinds.horizontal.closed', 'open_cover') },
-    { states: ['open'], class: 'resting', active: true, icon: 'blinds.horizontal.open', action: act('Close', 'blinds.horizontal.open', 'close_cover') },
-    { states: ['opening', 'closing'], class: 'in-progress', active: true, icon: 'blinds.horizontal.open', action: act('Stop', 'stop.fill', 'stop_cover', stopOr(undefined)) },
-    { states: unknownStates, class: 'unknown', active: false, icon: 'blinds.horizontal.closed' },
-  ]),
-  request: { lockoutSeconds: 2, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 4, onTimeout: 'error', errorWords: "Didn't Respond" },
-};
-const robot: StateStyleDefinition = {
-  id: 'robot', name: 'Robot', domain: 'vacuum', actionId: 'robot',
-  ...withFallback([
-    { states: ['docked'], class: 'resting', active: false, icon: 'house' },
-    { states: ['idle'], class: 'resting', active: false, icon: 'robotic.vacuum' },
-    { states: ['cleaning', 'mowing'], class: 'resting', active: true, icon: 'robotic.vacuum', indicator: 'breathe' },
-    { states: ['paused'], class: 'warning', active: false, icon: 'robotic.vacuum' },
-    { states: ['returning'], class: 'in-progress', active: false, icon: 'robotic.vacuum' },
-    { states: ['error'], class: 'error', active: false, icon: 'robotic.vacuum' },
-    { states: unknownStates, class: 'unknown', active: false, icon: 'robotic.vacuum' },
-  ]),
-};
-const detector: StateStyleDefinition = {
-  id: 'detector', name: 'Detector', domain: 'binary_sensor', actionId: 'detector',
-  ...withFallback([
-    { states: ['off'], class: 'resting', active: false }, { states: ['on'], class: 'error', active: false },
-    { states: unknownStates, class: 'unknown', active: false },
-  ]),
-};
-const notice: StateStyleDefinition = {
-  id: 'notice', name: 'Notice', domain: 'binary_sensor', actionId: 'notice',
-  ...withFallback([
-    { states: ['off'], class: 'resting', active: false }, { states: ['on'], class: 'warning', active: false },
-    { states: unknownStates, class: 'unknown', active: false },
-  ]),
-};
-const switchStyle: StateStyleDefinition = {
-  id: 'switch', name: 'Switch', domain: 'switch', actionId: 'switch',
-  ...withFallback([
-    { states: ['off'], class: 'resting', active: false }, { states: ['on'], class: 'resting', active: true },
-    { states: unknownStates, class: 'unknown', active: false },
-  ]),
-};
-
-/** The seven built-in styles, in the library's order. Read-only: the Studio duplicates one to edit it. */
-export const builtInStyles: readonly StateStyleDefinition[] = [garageDoor, lock, blind, robot, detector, notice, switchStyle];
-const builtInById = new Map<string, StateStyleDefinition>(builtInStyles.map(style => [style.id, style]));
-/** The built-in style with `id`, if any. */
-export const builtInStyle = (id: string | undefined): StateStyleDefinition | undefined => (id === undefined ? undefined : builtInById.get(id));
-/** The service domain each built-in style acts on. */
-export const builtInDomain = (id: BuiltInStyleId): string => builtInById.get(id)!.domain;
-
-/** The Studio's suggestion of a built-in style for an entity, by domain and device class (`state-styles.md`). */
-export function suggestBuiltInStyle(entityId: string, deviceClass?: string): BuiltInStyleId | undefined {
-  const domain = entityId.split('.')[0];
-  if (domain === 'cover') return deviceClass && ['garage', 'gate', 'door'].includes(deviceClass) ? 'garage-door' : 'blind';
-  if (domain === 'lock') return 'lock';
-  if (domain === 'vacuum' || domain === 'lawn_mower') return 'robot';
-  if (domain === 'switch' || domain === 'input_boolean') return 'switch';
-  if (domain === 'binary_sensor') {
-    if (deviceClass && ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'problem', 'tamper', 'safety'].includes(deviceClass)) return 'detector';
-    if (deviceClass && ['battery', 'heat', 'cold', 'update', 'connectivity'].includes(deviceClass)) return 'notice';
-  }
-  return undefined;
-}
+// MARK: Authoring presets as data
 
 // MARK: Default classes
 
@@ -278,7 +172,7 @@ const warn = (active = true): StateDefault => ({ class: 'warning', active, class
 const fail = (active = true): StateDefault => ({ class: 'error', active, classified: true });
 const unknownDefault: StateDefault = { class: 'unknown', active: false, classified: true };
 /**
- * The class and `active` Home Assistant's own states get by default, by domain. Alarm `pending`, lock `open` and vacuum `paused` are
+ * The class and `active` Home Assistant's own states get by default, by domain. Alarm `pending`, lock `open` and robot `paused` are
  * warnings. A state no table knows is resting and unlit with `classified: false`, so the editor lists it as unclassified.
  */
 const domainDefaults: Record<string, Record<string, StateDefault>> = {
@@ -305,14 +199,14 @@ const domainDefaults: Record<string, Record<string, StateDefault>> = {
 /** The default look of `state` on `domain`: `unavailable` and `unknown` are the unknown class everywhere. */
 export function defaultStateLook(domain: string, state: string, deviceClass?: string): StateDefault {
   if (state === 'unavailable' || state === 'unknown') return unknownDefault;
-  const suggested = domain === 'binary_sensor' ? suggestBuiltInStyle(`${domain}.x`, deviceClass) : undefined;
-  if (suggested === 'detector' && state === 'on') return fail(false);
+  const suggested = domain === 'binary_sensor' ? suggestStylePreset({ entityId: `${domain}.x`, deviceClass }) : undefined;
+  if (suggested === 'binary-detector' && state === 'on') return fail(false);
   // Connectivity is reversed: it is the lost connection that warns (`state-styles.md`, Notice).
-  if (suggested === 'notice' && deviceClass === 'connectivity') {
+  if (suggested === 'binary-connectivity') {
     if (state === 'off') return warn(false);
-    if (state === 'on') return rest();
+    if (state === 'on') return rest(true);
   }
-  if (suggested === 'notice' && state === 'on') return warn(false);
+  if (suggested === 'binary-notice' && state === 'on') return warn(false);
   return domainDefaults[domain]?.[state] ?? { class: 'resting', active: false, classified: false };
 }
 
@@ -456,39 +350,36 @@ export function checkStateStyleLibrary(library: StateStyleLibrary, base: string)
   return issues;
 }
 
-/** The style a tile's binding resolves to: the library's by id, else the tile's own built-in style, else none. */
+/** The style a tile's binding resolves to: the library's by id. */
 export function resolveTileStyle(binding: StateTileBinding, library: StateStyleLibrary | undefined): StateStyleDefinition | undefined {
   if (isStateTileFaceBinding(binding)) return undefined;
-  return library?.styles.find(style => style.id === binding.styleId) ?? builtInStyle(binding.builtIn);
+  return library?.styles.find(style => style.id === binding.styleId);
 }
 
 /** Whether this binding asks a native provider to own the tile face. */
 export function isStateTileFaceBinding(binding: StateTileBinding): binding is StateTileFaceBinding {
   return binding.sourceId !== undefined && binding.projection !== undefined;
 }
-/** Whether this is the Wake-only provider face, kept separate from the bed-side face. */
+/** Whether this is the Wake-only provider face, kept separate from the bedside face. */
 export function isStateTileWakeFaceBinding(binding: StateTileBinding): binding is StateTileWakeFaceBinding {
   return binding.projection === 'wake-tile-face@1';
 }
 
 /**
- * The semantic checks of a `state-tile` binding. An unknown style id is not an error (the app falls back to the tile's built-in
- * style); the Studio blocks deleting a style in use. The entity is in the domain the style it ends up with acts on.
+ * The semantic checks of a `state-tile` binding. The entity is in the domain its authored style acts on.
  */
 export function checkStateTileBinding(binding: StateTileBinding, library: StateStyleLibrary | undefined, base: string): CompositionIssue[] {
   const issues: CompositionIssue[] = [];
   const add = (code: CompositionIssue['code'], pointer: string) => { issues.push({ code, pointer }); };
   if (isStateTileFaceBinding(binding)) return issues;
-  if (binding.entityId === undefined) {
-    add('missing_required', `${base}/entityId`);
-    return issues;
-  }
-  if (binding.styleId === undefined && binding.builtIn === undefined) add('invalid_combination', base);
+  if (binding.entityId === undefined) add('missing_required', `${base}/entityId`);
+  if (binding.styleId === undefined) add('missing_required', `${base}/styleId`);
+  if (binding.entityId === undefined || binding.styleId === undefined) return issues;
   const authored = binding.styleId === undefined ? undefined : library?.styles.find(style => style.id === binding.styleId);
   const entityDomain = domainOf(binding.entityId);
+  if (!authored) add('invalid_reference', `${base}/styleId`);
   if (authored && authored.domain !== entityDomain) add('invalid_combination', `${base}/entityId`);
-  if (binding.builtIn !== undefined && builtInDomain(binding.builtIn) !== entityDomain) add('invalid_combination', `${base}/builtIn`);
-  const effective = authored ?? builtInStyle(binding.builtIn);
+  const effective = authored;
   const seen = new Set<string>();
   binding.overrides?.forEach((override, index) => {
     const op = `${base}/overrides/${index}`;

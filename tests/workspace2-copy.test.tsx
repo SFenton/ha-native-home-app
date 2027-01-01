@@ -245,7 +245,7 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
 
   it('the States group and the State Styles pages', async () => {
     const { addStateTile, newStateTile } = await import('../src/shared/composition/state-style-library');
-    const { builtInStyle } = await import('../src/shared/composition/state-styles');
+    const { stylePreset } = await import('../src/shared/composition/state-styles');
     const { RowsProvider } = await import('../src/workspace2/rows');
     const { StylesPanel } = await import('../src/workspace2/styles/StylesPanel');
     const { StylePage } = await import('../src/workspace2/styles/StylePage');
@@ -253,7 +253,7 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
     const { RequestPage } = await import('../src/workspace2/styles/RequestPage');
     const { NewFromEntity } = await import('../src/workspace2/styles/NewFromEntity');
     const tile = { ...newStateTile('lock.demo_front', 'Front lock', undefined, undefined)!, id: 'demo-front-lock' };
-    const saved = { ...builtInStyle('lock')!, id: 'house-lock', name: 'House lock', base: 'lock' as const };
+    const saved = { ...stylePreset('lock')!, id: 'house-lock', name: 'House lock', base: 'lock' as const };
     const document = { ...addStateTile(home, home.pages[0].id, { ...tile, binding: { ...tile.binding, styleId: 'house-lock', overrides: [{ state: 'locked', text: 'Secured' }] } }), stateStyles: { type: 'state-styles@1' as const, styles: [saved] } } as CompositionDocument;
     const entry = buildDocumentIndex(document).entries.get('node:demo-front-lock')!;
     const ws = Project.workspace(document, { kind: 'node', key: entry.key, path: entry.path });
