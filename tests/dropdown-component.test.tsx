@@ -20,10 +20,10 @@ const base = (homeDomains as unknown as { document: CompositionDocument }).docum
 describe('default Dropdown component (catalog, compiler, inspector)', () => {
   it('registers Dropdown in the Controls palette and auto-wires select/input_select entities', () => {
     expect(tileType('dropdown')?.name).toBe('Dropdown');
-    expect(typeForEntity('select.thermostat_mode').key).toBe('dropdown');
-    expect(typeForEntity('input_select.house_mode').key).toBe('dropdown');
+    expect(typeForEntity('select.demo_mode').key).toBe('dropdown');
+    expect(typeForEntity('input_select.demo_preset').key).toBe('dropdown');
 
-    const inserted = insertType(base, endOf(base, 'page:page-home') as Destination, 'dropdown', { entityId: 'select.house_mode', name: 'House Mode' });
+    const inserted = insertType(base, endOf(base, 'page:page-home') as Destination, 'dropdown', { entityId: 'select.demo_mode', name: 'Demo Mode' });
     expect(compositionErrors(inserted.document)).toEqual([]);
     const path = buildDocumentIndex(inserted.document).get(inserted.key)!.path as (string | number)[];
     const node = valueAt(inserted.document, path) as { props: Record<string, unknown> };
