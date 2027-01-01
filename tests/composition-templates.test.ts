@@ -60,7 +60,7 @@ describe('the unified template registry', () => {
   });
 
   it('keeps Security entry and reference byte-identical', () => {
-    const before = process.env.TANDEM_EVIDENCE_DIR ? readFileSync(`${process.env.TANDEM_EVIDENCE_DIR}/security-system-before.json`, 'utf8') : JSON.stringify(JSON.parse(readFileSync(new URL('../contract/corpus/accept/ink-rules-template-card.json', import.meta.url), 'utf8')).document.componentLibrary[0]);
+    const before = JSON.stringify(JSON.parse(readFileSync(new URL('../contract/corpus/accept/ink-rules-template-card.json', import.meta.url), 'utf8')).document.componentLibrary[0]);
     expect(JSON.stringify(securitySystem.entry)).toBe(before);
     const ref = place(empty(), securitySystem, 'alarm_control_panel.demo').node;
     expect(JSON.stringify(ref)).toBe(JSON.stringify({ id: 'place-alarm_control_panel.demo', type: 'component-ref', layout: { span: 1 }, componentId: securitySystem.id, args: { entity: 'alarm_control_panel.demo' } }));
