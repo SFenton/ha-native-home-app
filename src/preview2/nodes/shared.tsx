@@ -11,7 +11,7 @@ import type { ColorRole } from '../../shared/composition/color';
 import { solidColor } from '../../shared/composition/fill-css';
 import { Circle, Crosshair, MoonStar, Navigation, Play, Radio, Square, ArrowUpRight, BatteryFull, Check, ChevronUp, CircleCheck, CircleDot, CloudSun, DoorClosed, DoorOpen, Droplet, Footprints, Keyboard, Layers, LockOpen, Menu, Minus, Monitor, PanelTop, Pause, PersonStanding, Power, ShieldAlert, SkipBack, SkipForward, Thermometer, Timer, TriangleAlert, Tv, Volume2, VolumeX, Warehouse, type LucideIcon } from 'lucide-react';
 import { hasIcon, Icon } from '../../ui';
-import { AqiMedium } from './drawn-symbols';
+import { AlertError, AlertInfo, AlertWarning, AqiMedium } from './drawn-symbols';
 import { symbolAliases } from './symbolAliases';
 import { useRender } from '../render-context';
 
@@ -27,6 +27,7 @@ const sfAliases: Record<string, LucideIcon> = {
   'shield.lefthalf.filled': ShieldAlert, 'exclamationmark.shield': ShieldAlert, 'exclamationmark.shield.fill': ShieldAlert, 'lock.trianglebadge.exclamationmark': ShieldAlert, 'figure.walk.motion': Footprints,
   'figure.stand': PersonStanding, 'window.vertical.open': PanelTop, 'window.vertical.closed': PanelTop, 'lock.open': LockOpen, 'door.garage.closed': Warehouse,
   'door.garage.open': DoorOpen, 'checkmark.circle': CircleCheck, 'exclamationmark.triangle.fill': TriangleAlert, 'speaker.slash.fill': VolumeX, 'speaker.slash': VolumeX,
+  'info.circle.fill': AlertInfo, 'exclamationmark.circle.fill': AlertError,
   'speaker.wave.2.fill': Volume2, 'record.circle': CircleDot, 'square.stack': Layers, 'battery.100percent': BatteryFull, 'arrow.up.right': ArrowUpRight, drop: Droplet,
   checkmark: Check, circle: Circle, 'sensor.fill': Radio, 'cloud.sun': CloudSun, 'chevron.up': ChevronUp, keyboard: Keyboard, 'pause.fill': Pause, minus: Minus, 'play.tv': Tv, 'backward.fill': SkipBack, 'forward.fill': SkipForward,
   // The map buttons: Locate's `scope` was the preview's crosshair, and the vacuum commands' own symbols.
@@ -40,6 +41,11 @@ export const hasGlyph = (name: string): boolean => Boolean(sfAliases[name] ?? sy
 export function GlyphByName({ name, size = 22 }: { name: string; size?: number }) {
   const Alias = sfAliases[name] ?? symbolAliases[name];
   return Alias ? <Alias size={size} strokeWidth={1.8} data-icon={name} aria-hidden="true"/> : <Icon name={name} size={size}/>;
+}
+
+export function AlertGlyph({ name, size = 18 }: { name: string; size?: number }) {
+  const Icon = name === 'info.circle.fill' ? AlertInfo : name === 'exclamationmark.triangle.fill' ? AlertWarning : name === 'exclamationmark.circle.fill' ? AlertError : undefined;
+  return Icon ? <span className="sh-inline-alert-symbol" data-icon={name}><Icon size={size} strokeWidth={1.8} aria-hidden="true"/></span> : <GlyphByName name={name} size={size}/>;
 }
 /** A glyph from a document symbol. */
 export function Glyph({ symbol, size = 22 }: { symbol?: SfSymbol; size?: number }) {

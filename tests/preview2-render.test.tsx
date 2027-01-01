@@ -140,6 +140,28 @@ describe('Preview2 node registry', () => {
     expect(mount(pageOf(home, [hidden])).queryByRole('alert')).toBeNull();
   });
 
+  it('uses the same filled severity symbols on both surfaces and preserves an authored icon', () => {
+    const severities = ['info', 'warning', 'error'] as const;
+    const nodes = severities.map(severity => ({ id: severity, title: severity, type: 'inline-alert', layout: {}, props: {
+      severity, message: { type: 'literal', value: severity },
+    } } satisfies CompositionNode));
+    const document = pageOf(home, nodes, { modals: [{ ...home.modals[0], id: 'alert-sheet', components: nodes }] });
+    for (const surface of ['page', 'sheet'] as const) {
+      const view = mount(document, { surface: surface === 'page' ? { kind: 'page', id: document.pages[0].id } : { kind: 'modal', id: 'alert-sheet' } });
+      for (const severity of severities) {
+        const alert = view.container.querySelector(`[data-severity="${severity}"]`)!;
+        expect(alert.getAttribute('data-surface')).toBe(surface === 'page' ? 'wallpaper' : 'sheet');
+        const glyph = alert.querySelector('.sh-inline-alert-symbol svg')!;
+        expect(glyph.querySelector('[fill="currentColor"]')).not.toBeNull();
+        expect(glyph.querySelector('[stroke="var(--sh-alert-cutout, #fff)"]')).not.toBeNull();
+      }
+      cleanup();
+    }
+    const custom = { ...nodes[0], icon: { type: 'sf-symbol', name: 'circle', rendering: 'canonical', unavailable: 'fallback' } } satisfies CompositionNode;
+    const view = mount(pageOf(home, [custom]));
+    expect(view.container.querySelector('.sh-inline-alert-glyph [data-icon="circle"]')).not.toBeNull();
+  });
+
   it('shows a state-tile entity picture after load and restores its icon on failure', () => {
     const node = { id: 'w06-art', title: 'Front', type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       binding: { entityId: 'lock.demo_front', styleId: 'lock' }, props: { artwork: { type: 'entity-picture', sourceId: 'w06-camera', placement: 'icon' } } } satisfies CompositionNode;

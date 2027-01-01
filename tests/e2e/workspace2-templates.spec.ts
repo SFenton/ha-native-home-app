@@ -98,6 +98,8 @@ test('Ready-Made previews and adds Light, Switch / Power and Security in one cli
     await picker.getByRole('button', { name: 'Templates' }).click();
     if (index === 0) await snap(page, `${prefix}-picker-templates`);
     await picker.getByRole('list', { name: 'Ready-Made' }).getByRole('listitem').filter({ hasText: name }).click();
+    await expect(picker.getByRole('button', { name: 'Templates' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(picker.getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(picker.locator('[data-preview-embed]')).toHaveCount(1);
     await expect(page.locator('[data-preview-root]')).toHaveCount(1);
     await snap(page, `${prefix}-template-${index + 1}-preview`);

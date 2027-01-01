@@ -18,3 +18,21 @@ export const AirPurifier = createLucideIcon('AirPurifier', [
   ['path', { d: 'M11 7c3 1.5 5.5-1.5 10 0M11 10.5c3 1.5 5.5-1.5 10 0', key: 'air' }],
   dot(6.8, 6.8, 1.1),
 ]);
+
+/** The alert severities' filled SF symbols: the cutout follows the alert ground, not the icon ink. */
+const cutout = 'var(--sh-alert-cutout, #fff)';
+export const AlertInfo = createLucideIcon('AlertInfo', [
+  ['circle', { cx: '12', cy: '12', r: '10', fill: 'currentColor', stroke: 'none', key: 'disc' }],
+  ['path', { d: 'M12 11v6', stroke: cutout, strokeWidth: '2', strokeLinecap: 'round', key: 'stem' }],
+  ['circle', { cx: '12', cy: '7.5', r: '1.2', fill: cutout, stroke: 'none', key: 'dot' }],
+]);
+export const AlertWarning = createLucideIcon('AlertWarning', [
+  ['path', { d: 'M10.3 3.9a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-3.1z', fill: 'currentColor', stroke: 'none', key: 'triangle' }],
+  ['path', { d: 'M12 9v5', stroke: cutout, strokeWidth: '2', strokeLinecap: 'round', key: 'stem' }],
+  ['circle', { cx: '12', cy: '17.5', r: '1.1', fill: cutout, stroke: 'none', key: 'dot' }],
+]);
+export const AlertError = createLucideIcon('AlertError', [
+  ['circle', { cx: '12', cy: '12', r: '10', fill: 'currentColor', stroke: 'none', key: 'disc' }],
+  ['path', { d: 'M12 6.5v7', stroke: cutout, strokeWidth: '2', strokeLinecap: 'round', key: 'stem' }],
+  ['circle', { cx: '12', cy: '17', r: '1.2', fill: cutout, stroke: 'none', key: 'dot' }],
+]);

@@ -68,7 +68,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
   };
   const choose = (type: TileType) => {
     if (type.asks) { setModelAsk(type); return; }
-    if (type.domains) { setWanted(type); setSegment('entities'); return; }
+    if (type.domains) { setWanted(type); setSegment(type.template ? 'templates' : 'entities'); return; }
     submit(type.key, () => type.make({ document }));
   };
   const makeStyle = async (row: EntityRow) => {
@@ -155,19 +155,21 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
     <label className="w2-search"><Search size={16} aria-hidden/><input type="search" placeholder={searchWords} aria-label={searchWords} value={query} autoFocus onChange={event => { setQuery(event.target.value); if (event.target.value && segment === 'tiles' && !types.some(type => `${type.name} ${type.description ?? ''}`.toLowerCase().includes(event.target.value.toLowerCase())) && !tileChoices.some(choice => `${choice.name} ${choice.detail}`.toLowerCase().includes(event.target.value.toLowerCase()))) setSegment('entities'); }}
       onKeyDown={event => { if (event.key === 'Enter' && segment === 'tiles' && shown[0]) choose(shown[0]); }}/></label>
     <div className="w2-segment-pill w2-add-segment" role="group" aria-label="Kind">
-      {(['tiles', 'templates', 'entities'] as const).map(item => <button key={item} type="button" aria-pressed={segment === item} onClick={() => { setSegment(item); if (item !== 'entities') setWanted(undefined); }}>{item === 'tiles' ? 'Tiles' : item === 'templates' ? 'Templates' : 'Entities'}</button>)}
+      {(['tiles', 'templates', 'entities'] as const).map(item => <button key={item} type="button" aria-pressed={segment === item} onClick={() => { setSegment(item); if (item === 'tiles') setWanted(undefined); }}>{item === 'tiles' ? 'Tiles' : item === 'templates' ? 'Templates' : 'Entities'}</button>)}
     </div>
-    {segment === 'templates' ? <div className="w2-add-templates"><h3>Ready-Made</h3>{readyRows(ready)}<h3>Saved</h3>{templates?.(query)}</div> : segment === 'tiles' ? <><div className="w2-add-grid" role="list" aria-label="Tiles">
+    {segment === 'templates' && !activeTemplate && <div className="w2-add-templates"><h3>Ready-Made</h3>{readyRows(ready)}<h3>Saved</h3>{templates?.(query)}</div>}
+    {segment === 'tiles' && <><div className="w2-add-grid" role="list" aria-label="Tiles">
       {shown.length === 0 && !showTile && !ready.length && <p className="w2-empty">Nothing matches.</p>}
       {showTile && <button type="button" role="listitem" className="w2-add-tile" data-type="tile" onClick={() => setAsking(true)}><span className="w2-entity-icon"><Icon name="grid" size={18}/></span><span>Tile</span></button>}
       {shown.filter(type => !type.template || needle).map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile" data-type={type.key} onClick={() => choose(type)}>
         <span className="w2-entity-icon"><Icon name={lucide[type.glyph] ?? 'grid'} size={18}/></span><span>{type.name}</span></button>)}
-    </div>{needle && ready.length > 0 && <>{readyRows(ready.filter(type => !shown.includes(type)))}</>}</> : <>{activeTemplate && <><h3 className="w2-add-question">{entityQuestion?.label ?? 'Entity'}</h3><TemplatePreview template={activeTemplate}/></>}{needle && ready.length > 0 && readyRows(ready)}<EntityList hideSearch query={query} kind="add" domains={wanted?.domains?.length ? wanted.domains : undefined} height={320} autoFocus={false}
+    </div>{needle && ready.length > 0 && <>{readyRows(ready.filter(type => !shown.includes(type)))}</>}</>}
+    {(segment === 'entities' || (segment === 'templates' && activeTemplate)) && <>{activeTemplate && <><h3 className="w2-add-question">{segment === 'templates' ? wanted?.name : entityQuestion?.label ?? 'Entity'}</h3><TemplatePreview template={activeTemplate}/></>}{needle && ready.length > 0 && readyRows(ready)}<EntityList hideSearch query={query} kind="add" domains={wanted?.domains?.length ? wanted.domains : undefined} height={activeTemplate ? 240 : 320} autoFocus={false}
       onPick={row => { const type = wanted ?? undefined;
         if (type?.key === 'state-tile' && !newStateTile(row.entityId, row.name, row.deviceClass, document.stateStyles)) { setStyling({ row, busy: false }); return; }
         const holds = (type: string) => canHold(document, destination.owner, type);
       const name = row.name !== row.entityId ? row.name : undefined;
       submit(type?.key ?? 'entity', () => type ? type.make({ document, entityId: row.entityId, name, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, name, holds, row.deviceClass), type?.key ?? typeForEntity(row.entityId, holds, row.deviceClass).key); }}/></>}
-    {wanted && segment === 'entities' && <p className="w2-caption">{activeTemplate ? `Choose an entity for the ${wanted.name}.` : `Choose an entity for the ${wanted.name}.`}</p>}
+    {wanted && segment !== 'tiles' && <p className="w2-caption">Choose an entity for the {wanted.name}.</p>}
   </div>;
 }

@@ -186,15 +186,21 @@
   .sh-tile-artwork-fill { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: 0; pointer-events: none; }
   .sh-tile-artwork-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.68), rgba(0,0,0,.12)); }
   .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-body { position: relative; z-index: 2; }
-  .sh-inline-alert { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 0; color: var(--ink); }
+  .sh-inline-alert { --sh-alert-cutout: #1c1c1e; --sh-alert-error: var(--danger); display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 0; color: var(--ink); }
   .sh-inline-alert[data-surface=wallpaper] { padding: 14px 16px; border-radius: 14px; background: var(--tile-bg); color: #fff; }
-  .sh-inline-alert[data-severity=warning][data-surface=sheet] { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 18%, transparent); }
-  .sh-inline-alert[data-severity=warning][data-surface=wallpaper], .sh-inline-alert[data-severity=error][data-surface=wallpaper] { background: var(--tile-bg-dense); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 20%, transparent); }
-  .sh-inline-alert[data-severity=error][data-surface=wallpaper] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 20%, transparent); }
+  .sh-inline-alert[data-severity=warning][data-surface=sheet] { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .sh-inline-alert[data-severity=warning][data-surface=wallpaper], .sh-inline-alert[data-severity=error][data-surface=wallpaper] { background: var(--tile-bg-dense); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 15%, transparent); }
+  .sh-inline-alert[data-severity=error][data-surface=wallpaper] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 15%, transparent); }
+  .sh-inline-alert[data-surface=sheet] { --sh-alert-cutout: var(--sheet-ground); --sh-alert-error: var(--danger); }
+  .sh-inline-alert[data-severity=warning][data-surface=sheet] { --sh-alert-cutout: color-mix(in srgb, var(--warn) 14%, var(--sheet-ground)); }
   .sh-inline-alert-glyph { display: inline-flex; flex: none; color: var(--action); }
+  .sh-inline-alert-symbol { display: inline-flex; }
   .sh-inline-alert[data-severity=warning] .sh-inline-alert-glyph { color: var(--warn); }
-  .sh-inline-alert[data-severity=error] .sh-inline-alert-glyph { color: var(--danger); }
-  .sh-inline-alert[data-severity=error][data-surface=sheet] .sh-inline-alert-copy { color: var(--danger); }
+  .sh-inline-alert[data-severity=error] .sh-inline-alert-glyph { color: var(--sh-alert-error); }
+  .sh-inline-alert[data-severity=error][data-surface=sheet] .sh-inline-alert-copy { color: var(--sh-alert-error); }
+  .sh-inline-alert[data-severity=error][data-surface=sheet] .sh-inline-alert-action { color: var(--action); }
+  .sh-sheet:not([data-appearance=dark]) .sh-inline-alert[data-severity=error][data-surface=sheet] { --sh-alert-error: #b31c1c; }
+  @media (prefers-color-scheme: dark) { .sh-sheet:not([data-appearance=light]) .sh-inline-alert[data-severity=error][data-surface=sheet] { --sh-alert-error: var(--danger); } }
   .sh-inline-alert-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 400 15px/1.3 var(--sh-font); }
   .sh-inline-alert-copy strong { font-weight: 600; }
   .sh-inline-alert-action { align-self: flex-start; min-height: 44px; color: var(--action); text-align: left; }
