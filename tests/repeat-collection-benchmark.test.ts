@@ -137,7 +137,7 @@ it('G12: a 200-item paged boundary hides Load More and shows the truncation text
   cleanup();
   const count = 200, data = rows(count), ctx = context();
   const collection = { ...fixedNode, props: { ...fixedNode.props, limit: undefined, sections: undefined, checkable: undefined, swipeActions: undefined, loadMore: { trigger: 'near-end' as const }, truncatedText: 'Limit reached' } };
-  const view = render(createElement(RenderCtx.Provider, { value: ctx }, createElement('div', { className: 'sh-column' }, createElement('div', { className: 'sh-node', 'data-type': 'repeat' }, createElement(RepeatCollection, { node: collection as never, answer: { state: 'ready', records: data, next: 'ready' } })))));
+  const view = render(createElement(RenderCtx.Provider, { value: { ...ctx, surfaceChildren: [collection as never] } }, createElement('div', { className: 'sh-column' }, createElement('div', { className: 'sh-node', 'data-type': 'repeat' }, createElement(RepeatCollection, { node: collection as never, answer: { state: 'ready', records: data, next: 'ready' } })))));
   expect(view.container.querySelectorAll('.sh-repeat-row')).toHaveLength(count);
   expect(view.queryByRole('button', { name: 'Load More' })).toBeNull();
   expect(view.getByText('Limit reached')).toBeTruthy();

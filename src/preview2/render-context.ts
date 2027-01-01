@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { CompositionActionSlot, CompositionDocument } from '../shared/composition/schema';
+import type { CompositionActionSlot, CompositionDocument, CompositionNode } from '../shared/composition/schema';
 import type { LocalField, LocalValue } from '../shared/composition/shell';
 import type { Json } from '../shared/types';
 import type { Environment } from './evaluate';
@@ -70,6 +70,8 @@ export interface RenderContext {
   appearance?: 'light' | 'dark';
   /** The surface tile grounds are composited on; a sheet paints custom colors opaque. */
   surface?: 'page' | 'sheet';
+  /** The authored surface's top-level nodes, in order; repeat host classification is a property of this tree, not the rendered DOM. */
+  surfaceChildren?: readonly CompositionNode[];
   presentationId?: number;
   frameIndex?: number;
   loadedPages?: number;

@@ -23,13 +23,18 @@ export function w08Story(): { document: CompositionDocument; house: ReturnType<t
   document.pages.push(pageOf('w08-mixed', 'Mixed', [node('w08-mixed-head', 'text', { props: { value: lit('Collection heading'), style: 'headline', unavailableText: 'Unavailable' } }), list('w08-mixed-list', {}), node('w08-mixed-tail', 'text', { props: { value: lit('Collection footer'), style: 'body', unavailableText: 'Unavailable' } })]) as CompositionDocument['pages'][number]);
   document.modals = []; delete document.levels; delete document.componentLibrary;
   const sheet = structuredClone((home.document as any).modals[0]);
-  if (sheet) { sheet.id = 'w08-sheet'; sheet.title = 'Light sheet'; sheet.presentation = { ...sheet.presentation, appearance: 'system' }; sheet.components = [list('w08-sheet-list', { list: { style: 'inset-grouped' } })]; document.modals = [sheet]; }
+  if (sheet) {
+    const homeList = document.pages[0].components[0];
+    sheet.id = 'w08-sheet'; sheet.title = 'Collection'; sheet.presentation = { ...sheet.presentation, appearance: 'system' };
+    if (homeList.type === 'repeat') sheet.components = [{ ...structuredClone(homeList), id: 'w08-sheet-list', children: homeList.children.map(child => ({ ...child, id: `w08-sheet-list-${child.id}` })) }];
+    document.modals = [sheet];
+  }
   const shape = { kind: 'object', fields: { id: { shape: { kind: 'string' } }, title: { shape: { kind: 'string' } }, group: { shape: { kind: 'string' } }, checked: { shape: { kind: 'boolean' }, optional: true } } } as const;
   document.dataSources = [{ id: 'w08-flow', kind: 'model', model: 'pipeline@1', inputs: { title: 'Collection', parameters: [], request: { type: 'service-response', domain: 'demo', service: 'records', timeoutSeconds: 10, responseShape: { kind: 'object', fields: { records: { shape: { kind: 'array', of: shape } } } }, paging: { cursorField: 'cursor', nextCursor: ['next'], identity: ['id'], maximumItems: 500 } }, steps: [{ id: 'w08-get', op: 'get', path: ['records'] }], output: { kind: 'records', max: 500 }, schema: { kind: 'array', of: shape }, refresh: { on: ['manual'], staleAfterSeconds: 300 } } }];
   return { document, house: houseFrom({ states: [] }) };
 }
 export function w08Records(_id: string, _inputs: PipelineInputs): RecordsAnswer {
-  const [page, setPage] = useState(1), [loading, setLoading] = useState(false);
-  const rows = Array.from({ length: page === 1 ? 30 : 75 }, (_, index) => ({ id: `row-${index}`, title: `Item ${index + 1}`, group: ['Alpha', 'Beta', 'Gamma'][index % 3] }));
-  return { state: 'ready', records: rows, page, sourceCount: rows.length, next: page === 1 ? loading ? 'loading' : 'ready' : undefined, loadMore: () => { if (loading) return; setLoading(true); setTimeout(() => { setPage(2); setLoading(false); }, 300); }, refresh: async () => { setLoading(true); await new Promise(resolve => setTimeout(resolve, 300)); setPage(1); setLoading(false); }, refreshing: loading };
+  const [page, setPage] = useState(1), [loading, setLoading] = useState(false), [refreshing, setRefreshing] = useState(false);
+  const rows = Array.from({ length: page === 1 ? 30 : 75 }, (_, index) => ({ id: `row-${String(index).padStart(3, '0')}`, title: `Item ${index + 1}`, group: ['Alpha', 'Beta', 'Gamma'][index % 3] }));
+  return { state: 'ready', records: rows, page, sourceCount: rows.length, next: page === 1 ? loading ? 'loading' : 'ready' : undefined, loadMore: () => { if (loading || refreshing) return; setLoading(true); setTimeout(() => { setPage(2); setLoading(false); }, 300); }, refresh: async () => { setRefreshing(true); await new Promise(resolve => setTimeout(resolve, 300)); setPage(1); setRefreshing(false); }, refreshing };
 }

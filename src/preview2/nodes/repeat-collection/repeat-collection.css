@@ -20,3 +20,36 @@
 .sh-repeat-collection[data-style="cards"] .sh-repeat-row{background:var(--sheet-cell,var(--module,#222))}
 .sh-repeat-collection[data-style="cards"] .sh-repeat-row .sh-row{background:transparent}
 .sh-repeat-collection .sh-repeat-search{background:var(--sheet-cell,var(--module,#222))}
+.sh-repeat-collection[data-style="inset-grouped"]{--repeat-card:var(--sheet-cell,#1c1c1e);--repeat-divider:color-mix(in srgb,var(--sep,rgba(255,255,255,.14)) 35%,transparent)}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list{gap:8px}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-section-card{background:var(--repeat-card);border-radius:16px;overflow:hidden}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-section-card .sh-repeat-row{background:transparent;border-radius:0}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-section-card .sh-repeat-row + .sh-repeat-row{border-top:.5px solid var(--repeat-divider)}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > .sh-repeat-row{background:var(--repeat-card);border-radius:0}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > .sh-repeat-row[data-group-start]{border-radius:16px 16px 0 0}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > .sh-repeat-row[data-group-end]{border-radius:0 0 16px 16px}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > .sh-repeat-row[data-group-start][data-group-end]{border-radius:16px}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > [data-index] > .sh-repeat-row{background:var(--repeat-card);border-radius:0}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > [data-index] > .sh-repeat-row[data-group-start]{border-radius:16px 16px 0 0}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > [data-index] > .sh-repeat-row[data-group-end]{border-radius:0 0 16px 16px}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > [data-index] > .sh-repeat-row[data-group-start][data-group-end]{border-radius:16px}
+.sh-repeat-collection[data-style="inset-grouped"] .sh-repeat-list > [data-index] > .sh-repeat-row:not([data-group-start]){border-top:.5px solid var(--repeat-divider)}
+.sh-repeat-collection .sh-repeat-section{justify-content:flex-start;gap:4px;padding:8px 0;color:var(--ink-2);font-size:15px}
+.sh-repeat-collection .sh-repeat-controls{padding:8px 0;gap:8px}
+.sh-repeat-collection .sh-repeat-search{flex:1 1 100%;min-width:0;min-height:36px}
+.sh-repeat-collection .sh-repeat-controls:has([data-reset]) .sh-repeat-search{flex-basis:calc(100% - 64px)}
+.sh-repeat-collection .sh-repeat-search button{opacity:0;pointer-events:none}
+.sh-repeat-collection .sh-repeat-search:focus-within button{opacity:1;pointer-events:auto}
+.sh-repeat-collection .sh-repeat-controls [data-reset]{color:var(--action);min-width:48px}
+.sh-repeat-collection .sh-repeat-controls:has(.sh-repeat-search) [data-reset]{order:1}
+.sh-repeat-collection .sh-repeat-controls:has(.sh-repeat-search)>:not(.sh-repeat-search):not([data-reset]){order:2}
+.sh-repeat-collection .sh-repeat-controls:has(.sh-repeat-search)>label{display:flex;align-items:center;gap:4px;min-width:0}
+.sh-repeat-collection .sh-list-state{padding:24px 16px;align-items:center;text-align:center}
+.sh-repeat-collection[data-no-match] .sh-repeat-controls{display:grid;grid-template-columns:1fr;row-gap:4px;padding-top:0}
+.sh-repeat-collection[data-no-match] .sh-repeat-search{grid-column:1;grid-row:1}
+.sh-repeat-collection[data-no-match] .sh-repeat-controls [data-reset]{grid-column:1;grid-row:2;justify-self:center}
+.sh-repeat-collection[data-no-match] .sh-repeat-controls>:not(.sh-repeat-search):not([data-reset]){display:none}
+.sh-repeat-collection[data-no-match] .sh-list-state{padding:8px 16px 24px;align-items:flex-start;text-align:left}
+.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-strip-track>div{min-height:120px}
+.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row-inner,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-cell,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-cell>.sh-node{height:100%}
+.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row .sh-row{height:100%;min-height:120px;align-items:flex-start;padding:12px 16px;border-radius:16px;background:var(--sheet-cell,#1c1c1e)}

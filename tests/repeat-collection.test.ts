@@ -1,10 +1,18 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { createElement, useState } from 'react';
+import { cleanup, render } from '@testing-library/react';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { evaluateRepeatCollection } from '../src/shared/composition/repeat-collection-evaluate';
-import { repeatChildRole } from '../src/shared/composition/repeat-collection';
+import { repeatChildRole, repeatHost } from '../src/shared/composition/repeat-collection';
 import { w08Story } from '../src/preview2/fixtures/w08-story';
 import { collectionColumns } from '../src/preview2/nodes/repeat-collection/grid';
-import type { RepeatProps } from '../src/shared/composition/schema';
+import { RepeatCollection } from '../src/preview2/nodes/repeat-collection';
+import { RepeatControlsBar } from '../src/preview2/nodes/repeat-collection/controls';
+import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
+import { createSelectionStore } from '../src/preview2/selection-store';
+import type { CompositionNode, RepeatNode, RepeatProps } from '../src/shared/composition/schema';
+import type { LocalField } from '../src/shared/composition/shell';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { runRepeatEvaluation } from '../scripts/repeat-collection-evaluation-runner';
@@ -13,6 +21,15 @@ import { searchField, searchWhere } from '../src/workspace2/repeat-collection/Co
 const literal = (value: string) => ({ type: 'literal' as const, value });
 const item = (name: string) => ({ type: 'item' as const, path: [name] });
 const base = { providerId: 'records', axis: 'vertical', spacing: { type: 'token', name: 's' }, loadingText: 'Loading', emptyText: 'Empty', unavailableText: 'Unavailable', errorText: 'Error', staleText: 'Stale' } as const;
+const fixtureList = () => w08Story().document.pages[0].components[0] as RepeatNode;
+const carousel = () => w08Story().document.pages[2].components[0] as RepeatNode;
+const scrollingCollection = (): CompositionNode => ({ id: 'other', title: 'Other', type: 'collection', layout: { span: 1 }, props: { providerId: 'records', template: 'rows', loadingText: 'Loading', emptyText: 'Empty' } });
+const boundary = (node: RepeatNode, siblings: CompositionNode[], count: number) => {
+  const context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map(), surfaceChildren: siblings };
+  const data = Array.from({ length: count }, (_, index) => ({ id: `row-${index}`, title: `Item ${index + 1}`, group: 'Alpha' }));
+  const result = render(createElement(RenderCtx.Provider, { value: context }, createElement(RepeatCollection, { node, answer: { state: 'ready', records: data, next: 'ready' } })));
+  return result;
+};
 describe('repeat collection', () => {
   it('names the header independently of a placeholder', () => {
     expect(repeatChildRole({ sections: { header: true } }, 1)).toBe('header');
@@ -65,11 +82,79 @@ describe('repeat collection', () => {
     expect(where).toMatchObject({ type: 'all', of: [existing, { type: 'any' }] });
   });
   it('maps grouped row surrounds to the sheet cell rather than the dark page ground', () => {
-    const css = readFileSync(new URL('../src/preview2/nodes/repeat-collection/repeat-collection.css', import.meta.url), 'utf8');
-    const sheet = readFileSync(new URL('../src/preview2/preview2.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.sh-repeat-collection\[data-style="inset-grouped"\] \.sh-repeat-row\{background:var\(--sheet-cell,var\(--module,#222\)\);padding:0\}/);
+    const css = readFileSync(path.resolve(import.meta.dirname, '../src/preview2/nodes/repeat-collection/repeat-collection.css'), 'utf8');
+    const sheet = readFileSync(path.resolve(import.meta.dirname, '../src/preview2/preview2.css'), 'utf8');
+    expect(css).toMatch(/\.sh-repeat-collection\[data-style="inset-grouped"\]\{--repeat-card:var\(--sheet-cell,#1c1c1e\)/);
     expect(css).toMatch(/\.sh-repeat-collection\[data-style="inset-grouped"\] \.sh-repeat-row \.sh-row\{background:transparent;border-radius:0\}/);
     expect(sheet).toMatch(/\.sh-sheet\[data-appearance=light\]\s*\{[^}]*--sheet-cell: #fff/);
     expect(sheet).toMatch(/\.sh-sheet\[data-appearance=dark\]\s*\{[^}]*--sheet-cell: #2C2C2E/);
+  });
+  it('uses page host for a list plus a carousel repeat and does not truncate at 100', () => {
+    cleanup();
+    const node = fixtureList(), siblings = [node, carousel()];
+    node.props = { ...node.props, sections: undefined, search: undefined, filters: undefined, sort: undefined, where: undefined, limit: undefined, truncatedText: 'Limit reached' };
+    expect(repeatHost({ children: siblings }, node)).toBe('page');
+    const view = boundary(node, siblings, 100);
+    expect(view.container.querySelectorAll('.sh-repeat-row')).toHaveLength(100);
+    expect(view.queryByRole('button', { name: 'Load More' })).not.toBeNull();
+    expect(view.queryByText('Limit reached')).toBeNull();
+    view.unmount();
+  });
+  it('uses inline host for a list plus a scrolling collection and truncates at 100', () => {
+    cleanup();
+    const node = fixtureList(), siblings = [node, scrollingCollection()];
+    node.props = { ...node.props, sections: undefined, search: undefined, filters: undefined, sort: undefined, where: undefined, limit: undefined, truncatedText: 'Limit reached' };
+    expect(repeatHost({ children: siblings }, node)).toBe('inline');
+    const view = boundary(node, siblings, 100);
+    expect(view.container.querySelectorAll('.sh-repeat-row')).toHaveLength(100);
+    expect(view.queryByRole('button', { name: 'Load More' })).toBeNull();
+    expect(view.getByText('Limit reached')).toBeTruthy();
+    view.unmount();
+  });
+  it('uses inline host for a list with foldSide and truncates at 100', () => {
+    cleanup();
+    const node = fixtureList(), siblings = [node];
+    node.layout = { ...node.layout, foldSide: 'leading' };
+    node.props = { ...node.props, sections: undefined, search: undefined, filters: undefined, sort: undefined, where: undefined, limit: undefined, truncatedText: 'Limit reached' };
+    expect(repeatHost({ children: siblings }, node)).toBe('inline');
+    const view = boundary(node, siblings, 100);
+    expect(view.container.querySelectorAll('.sh-repeat-row')).toHaveLength(100);
+    expect(view.queryByRole('button', { name: 'Load More' })).toBeNull();
+    expect(view.getByText('Limit reached')).toBeTruthy();
+    view.unmount();
+  });
+  it('matches the home and light-sheet repeat configurations, including controls and sections', () => {
+    const story = w08Story().document, home = story.pages[0].components[0] as RepeatNode, sheet = story.modals[0], list = sheet.components[0] as RepeatNode;
+    expect(sheet.title).toBe('Collection'); expect(sheet.presentation.appearance).toBe('system');
+    expect(list.props).toEqual(home.props);
+    expect(list.props.sections).toMatchObject({ by: item('group'), showCount: true });
+    expect(list.props.search).toBeDefined(); expect(list.props.filters).toBeDefined(); expect(list.props.sort).toBeDefined(); expect(list.props.where).toBeDefined(); expect(list.props.noMatchText).toBe('No matches');
+  });
+  it('renders grouped rows inside one continuous card and counts beside section titles', () => {
+    cleanup();
+    const node = fixtureList(), siblings = [node], context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map(), surfaceChildren: siblings };
+    const data = [{ id: '1', title: 'One', group: 'Alpha' }, { id: '2', title: 'Two', group: 'Alpha' }, { id: '3', title: 'Three', group: 'Beta' }];
+    node.props = { ...node.props, where: undefined, order: undefined, sort: undefined };
+    const view = render(createElement(RenderCtx.Provider, { value: context }, createElement(RepeatCollection, { node, answer: { state: 'ready', records: data } })));
+    expect(view.getByText('Alpha (2)')).toBeTruthy();
+    expect(view.getByText('Beta (1)')).toBeTruthy();
+    expect([...view.container.querySelectorAll('.sh-repeat-section-card')].map(card => card.querySelectorAll('.sh-repeat-row').length)).toEqual([2, 1]);
+    view.unmount();
+  });
+  it('resets search, filters and sort atomically without losing earlier writes', () => {
+    cleanup();
+    const fields = { search: { id: 'search', type: 'string', initial: '', maxLength: 64 }, filter: { id: 'filter', type: 'boolean', initial: false }, sort: { id: 'sort', type: 'choice', initial: 'first', options: [{ id: 'first', label: 'Original' }, { id: 'second', label: 'Title' }] } } satisfies Record<string, LocalField>;
+    const values = { search: 'zzzz', filter: true, sort: 'second' };
+    function Host() {
+      const [state, setState] = useState<Record<string, string | boolean>>(values);
+      const context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: id => fields[id as keyof typeof fields], local: id => { const value = state[id]; return typeof value === 'boolean' ? { type: 'boolean', value } : typeof value === 'string' ? { type: 'string', value } : undefined; }, run: action => { if (action.type === 'set-local' && (action.value.type === 'string' || action.value.type === 'boolean')) { const value = action.value.value; setState(previous => ({ ...previous, [action.stateId]: value })); } }, store: createSelectionStore(), previous: new Map() };
+      const props = { ...base, layout: 'list', search: { stateId: 'search', placeholder: 'Search' }, filters: [{ stateId: 'filter', label: 'Filter' }], sort: { stateId: 'sort', label: 'Sort' } } as RepeatProps;
+      return createElement(RenderCtx.Provider, { value: context }, createElement(RepeatControlsBar, { props }), createElement('output', null, JSON.stringify(state)));
+    }
+    const view = render(createElement(Host));
+    view.getByRole('button', { name: 'Reset' }).click();
+    expect(view.container.querySelector('output')?.textContent).toBe(JSON.stringify({ search: '', filter: false, sort: 'first' }));
+    expect(view.queryByRole('button', { name: 'Reset' })).toBeNull();
+    view.unmount();
   });
 });
