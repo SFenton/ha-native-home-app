@@ -5,6 +5,7 @@ import { cameraTile } from '../src/shared/composition/templates/camera-tile';
 import { cameraViewer } from '../src/shared/composition/templates/camera-viewer';
 import { cloneNode } from '../src/workspace2/util';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
+import { evaluatePredicate } from '../src/shared/composition/evaluator';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
 
 describe('generic streams and video', () => {
@@ -26,6 +27,15 @@ describe('generic streams and video', () => {
     if (copy.type !== 'stack' || copy.children[0].type !== 'overlay') throw Error('expected overlay');
     const overlay = copy.children[0];
     expect(overlay.props.anchors[0].childId).toBe(overlay.children[1].id);
+  });
+  it('shows Retry for snapshot and unavailable but not live or connecting', () => {
+    const root = cameraViewer.entry.node;
+    if (root.type !== 'stack' || root.children[0].type !== 'overlay') throw Error('expected viewer overlay');
+    const retry = root.children[0].children.find(child => child.id === 'retry') as { visibleWhen?: import('../src/shared/composition/expression').Predicate } | undefined;
+    if (!retry?.visibleWhen) throw Error('expected retry visibility');
+    for (const [phase, expected] of [['snapshot', 'yes'], ['unavailable', 'yes'], ['live', 'no'], ['connecting', 'no']] as const) {
+      expect(evaluatePredicate(retry.visibleWhen, { read: () => ({ status: 'value', value: phase }) })).toBe(expected);
+    }
   });
   it('splits equal growing groups and applies single-pane precedence', () => {
     const props = { axis: 'horizontal' as const, spacing: { type: 'token' as const, name: 'm' as const }, groups: [{ children: ['a'], grow: true }, { children: ['b'], grow: true }], collapse: { to: 'vertical' as const, when: ['overflow', 'single-pane', 'accessibility-size'] as ('overflow' | 'single-pane' | 'accessibility-size')[] } };

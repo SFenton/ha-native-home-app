@@ -21,7 +21,7 @@ export const cameraViewer = defineTemplate({
     node('overlay', 'overlay', { anchors: [{ childId: 'status', anchor: 'top-leading', inset: token('m') }, { childId: 'retry', anchor: 'bottom-trailing', inset: token('m') }] }, { children: [
       node('video', 'video', { sourceId: source, aspect: 'source', fit: 'contain' }),
       node('status', 'status-pill', { value: read('phase'), detail: literal(''), tone: 'neutral', unavailableText: 'Unavailable' }, { icon: symbol('video') }),
-      node('retry', 'primary-button', {}, { title: 'Retry', icon: symbol('arrow.clockwise'), action: player('retry'), visibleWhen: { type: 'compare', left: read('phase'), op: 'eq', right: literal('snapshot') } }),
+      node('retry', 'primary-button', {}, { title: 'Retry', icon: symbol('arrow.clockwise'), action: player('retry'), visibleWhen: { type: 'in', value: read('phase'), in: [literal('snapshot'), literal('unavailable')] } }),
     ] }),
     node('controls', 'tile-grid', { minimum: 'tile@1', maxColumns: 2, spacing: token('m'), equalRowHeights: true, shortRow: 'share', fold: 'page' }, { children: [
       control('snapshot', 'Snapshot', 'camera', 'save-frame', read('snapshotState')),

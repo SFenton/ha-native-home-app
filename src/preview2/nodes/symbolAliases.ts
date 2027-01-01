@@ -4,7 +4,7 @@ import {
   DoorClosed, Droplets, Dumbbell, Fan, Footprints, Gamepad2, Guitar, Hammer, Heater, History, Image, Inbox, Key, Layers, LightbulbOff,
   ListChecks, ListFilter, LogOut, MapPin, Microwave, Monitor, Music, Pause, PawPrint, Plug, PlugZap, Projector, Refrigerator, RotateCw, ScanBarcode, Server, ShieldCheck, ShoppingBasket,
   ShoppingCart, ShowerHead, SkipBack, SkipForward, Snowflake, Speaker, SprayCan, Square, SquarePlay, Star, Sun, Thermometer, ThermometerSnowflake, ThermometerSun, ToggleLeft, TriangleAlert, Tv, Undo2, Utensils, Wind,
-  Volume1, Volume2, WashingMachine, Grid2X2, Lightbulb, Palette, Paperclip, RotateCcw, type LucideIcon,
+  Volume1, Volume2, WashingMachine, Grid2X2, Lightbulb, Palette, Paperclip, RotateCcw, PictureInPicture, PictureInPicture2, type LucideIcon,
 } from 'lucide-react';
 import { AirPurifier } from './drawn-symbols';
 
@@ -29,6 +29,7 @@ export const symbolAliases: Record<string, LucideIcon> = {
   'list.bullet.clipboard': ClipboardList, location: MapPin, 'lock.shield': ShieldCheck, 'mdi:speaker': Speaker, 'pause.circle': CirclePause, pc: Computer,
   'play.rectangle': SquarePlay, 'rectangle.portrait.and.arrow.right': LogOut, 'robotic.vacuum': CircleGauge, 'server.rack': Server, 'speaker.minus.fill': Volume1,
   'speaker.plus.fill': Volume2, 'square.split.2x2': Grid2X2, stairs: Layers, stop: Square, stove: Microwave, suitcase: Briefcase, 'takeoutbag.and.cup.and.straw': Utensils,
+  pip: PictureInPicture2, 'pip.enter': PictureInPicture, 'pip.exit': PictureInPicture2,
   'tray.circle.fill': Inbox, 'tv.and.mediabox': Tv, videoprojector: Projector, 'windshield.front.and.heat.waves': Heater, 'xmark.circle': CircleX,
   // The device controls (settings, vacuum, lights, climate, sprinkler, remote).
   'arrow.counterclockwise': RotateCcw, 'clock.arrow.circlepath': History, 'lightbulb.led': Lightbulb, paintpalette: Palette, paperclip: Paperclip, 'stop.fill': Square,

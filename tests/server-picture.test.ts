@@ -3,13 +3,14 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app';
-import { pictureType } from '../server/ha';
+import { HomeAssistantClient, pictureType } from '../server/ha';
+import { EntityCache, pictureWanted } from '../server/ha-live';
 import { StudioStore } from '../server/store';
 
 const cleanup: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });
+afterEach(async () => { vi.restoreAllMocks(); for (const close of cleanup.splice(0).reverse()) await close(); });
 const haToken = 'synthetic-ha-token-that-must-never-leave-the-server';
 const token = 'synthetic-picture-studio-token';
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -19,7 +20,7 @@ async function fakeHa(answer: (url: string) => { status?: number; body?: Buffer;
   const seen: { url: string; authorization?: string }[] = [];
   // The server also opens a websocket for the house configuration; only the picture routes are recorded.
   const server = http.createServer((req, res) => {
-    if (/^\/api\/(image|camera)_proxy\//.test(req.url ?? '')) seen.push({ url: req.url ?? '', authorization: req.headers.authorization });
+    if (/^\/api\/(image|camera|media_player)_proxy\//.test(req.url ?? '')) seen.push({ url: req.url ?? '', authorization: req.headers.authorization });
     const reply = answer(req.url ?? '');
     setTimeout(() => { res.writeHead(reply.status ?? 200, reply.headers ?? {}); res.end(reply.body ?? PNG); }, reply.delay ?? 0);
   });
@@ -75,6 +76,25 @@ describe('GET /api/live/picture/:entityId', () => {
     const { base } = await studio(ha.url);
     expect((await fetch(`${base}/api/live/picture/camera.example_unnamed`, { headers: auth })).status).toBe(404);
     expect(ha.seen).toHaveLength(0);
+  });
+  it('allows a dynamic artwork entity only when it exists in live HA state', async () => {
+    const ha = await fakeHa(() => ({}));
+    const { base, store } = await studio(ha.url);
+    const draft = store.native.peekDraft();
+    const artwork = { type: 'entity-picture', entity: { type: 'literal', value: 'image.demo_dynamic' } };
+    store.native.peekDraft = () => ({ ...draft, document: { ...(draft.document as object), artwork } }) as never;
+    vi.spyOn(HomeAssistantClient.prototype, 'liveReferences').mockImplementation(function (this: HomeAssistantClient) {
+      this.live!.cache.apply({ a: { 'image.demo_dynamic': { s: 'on', a: {} } } }, true);
+      return Promise.resolve(new Set<string>());
+    });
+    expect((await fetch(`${base}/api/live/picture/image.demo_unknown`, { headers: auth })).status).toBe(404);
+    expect((await fetch(`${base}/api/live/picture/image.demo_dynamic`, { headers: auth })).status).toBe(200);
+    expect(ha.seen.map(item => item.url)).toEqual(['/api/image_proxy/image.demo_dynamic']);
+    const cache = new EntityCache();
+    expect(pictureWanted('image.demo_dynamic', new Set(), { artwork }, cache)).toBe(false);
+    cache.apply({ a: { 'image.demo_dynamic': { s: 'on' } } });
+    expect(pictureWanted('image.demo_dynamic', new Set(), { artwork }, cache)).toBe(true);
+    expect(pictureWanted('image.demo_dynamic', new Set(), {}, cache)).toBe(false);
   });
   it('serves a named picture with the server token only, no-store, typed by its bytes', async () => {
     const ha = await fakeHa(() => ({ headers: { 'Content-Type': 'text/html', 'Set-Cookie': 'x=1', 'X-Upstream': 'secret' } }));

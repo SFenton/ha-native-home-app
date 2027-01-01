@@ -16,7 +16,33 @@ export function pictureType(bytes: Uint8Array): string {
 }
 export const canonicalParams = (params: Record<string, unknown>): string => JSON.stringify(Object.keys(params).sort().map(key => [key, params[key]]));
 const cache = new Map<string, string>(), inFlight = new Map<string, Promise<string | undefined>>();
-const remember = (key: string, value: string) => { if (cache.size >= 64) cache.delete(cache.keys().next().value!); cache.set(key, value); };
+const waiting: (() => void)[] = [];
+let active = 0;
+const drain = () => { while (active < 4 && waiting.length) waiting.shift()!(); };
+function requestImage(key: string, requestId: string, params: Record<string, unknown>): Promise<string | undefined> {
+  const current = inFlight.get(key);
+  if (current) return current;
+  const job = new Promise<string | undefined>(resolve => {
+    const start = () => {
+      active++;
+      const request = broker<{ image?: { mimeType: string; base64: string } }>(`requests/${requestId}/test`, 'POST', { params })
+        .then(result => result.image ? `data:${result.image.mimeType};base64,${result.image.base64}` : undefined)
+        .catch(() => undefined);
+      void request.then(value => {
+        if (value) remember(key, value);
+        inFlight.delete(key);
+        active--;
+        drain();
+        resolve(value);
+      });
+    };
+    if (active < 4) start();
+    else waiting.push(start);
+  });
+  inFlight.set(key, job);
+  return job;
+}
+const remember = (key: string, value: string) => { if (!cache.has(key) && cache.size >= 64) cache.delete(cache.keys().next().value!); cache.set(key, value); };
 export function useEntityPicture(entityId: string | undefined, refreshSeconds?: number): string | undefined {
   const { entityPicture, mapPicture, mode } = useRender();
   const [url, setUrl] = useState<string>();
@@ -54,6 +80,7 @@ export function useHttpImage(reference: HttpRequestRef | undefined, refreshSecon
   const key = reference && ready ? `${reference.requestId}:${canonicalParams(params)}` : undefined;
   const [url, setUrl] = useState<string>();
   useEffect(() => {
+    let cancelled = false;
     if (!reference || !key) { setUrl(undefined); return; }
     const saved = getHttpCapture(`http-request-image:${key}`) ?? (Object.keys(params).length === 0 ? getHttpCapture(`http-request-image:${reference.requestId}`) : undefined);
     if (saved) { remember(key, saved); setUrl(saved); }
@@ -61,19 +88,11 @@ export function useHttpImage(reference: HttpRequestRef | undefined, refreshSecon
     else setUrl(undefined);
     const load = () => {
       if (!httpConnected) return;
-      let job = inFlight.get(key);
-      if (!job && inFlight.size < 4) {
-        job = broker<{ image?: { mimeType: string; base64: string } }>(`requests/${reference.requestId}/test`, 'POST', { params })
-          .then(result => result.image ? `data:${result.image.mimeType};base64,${result.image.base64}` : undefined)
-          .catch(() => undefined);
-        inFlight.set(key, job);
-        void job.finally(() => inFlight.delete(key));
-      }
-      void job?.then(value => { if (value) { remember(key, value); setUrl(value); } });
+      void requestImage(key, reference.requestId, params).then(value => { if (!cancelled && value) setUrl(value); });
     };
     if (httpConnected) load();
     const timer = mode === 'use' && refreshSeconds && httpConnected ? setInterval(load, refreshSeconds * 1000) : undefined;
-    return () => { if (timer) clearInterval(timer); };
+    return () => { cancelled = true; if (timer) clearInterval(timer); };
   }, [key, httpConnected, mode, refreshSeconds, captureVersion]);
   return url;
 }
