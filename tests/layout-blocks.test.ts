@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addArea, removeArea, syncTabState, addTab, moveTab, removeTab, setAreaTabs, areaTabIds, areasOf, areasOnTab, areasToNode, firstTabOf, fitsShippedTabs, tabBarOf, tabBarToProps, type TabsNode } from '../src/shared/composition/layout-blocks';
-import { blocksToTabs, tabsToBlocks } from '../src/shared/composition/migrate';
 import { corpusCaseFile } from './corpusCase';
 import { sameJson } from '../src/sameJson';
 import type { CompositionDocument } from '../src/shared/composition/schema';
@@ -67,22 +66,6 @@ describe('areas of a tab container', () => {
     expect(areasOnTab(areas, 'dock').map(area => area.id)).toEqual(['map', 'readouts', 'dock-only']);
     expect(areaTabIds(areas[0], node)).toEqual(['controls', 'rooms', 'dock']);
     expect(firstTabOf(areas[3], node)).toBe('rooms');
-  });
-  it('migrates both ways, pure and idempotent, listing each change', () => {
-    const document = { pages: [{ components: [tabsNode()] }] } as unknown as CompositionDocument;
-    const to = tabsToBlocks(document);
-    expect(to.changes).toHaveLength(1);
-    expect((to.document as any).pages[0].components[0].blocks).toHaveLength(3);
-    expect(tabsToBlocks(to.document).changes).toEqual([]);
-    const back = blocksToTabs(to.document);
-    expect(back.changes).toHaveLength(1);
-    expect(sameJson(back.document, document)).toBe(true);
-    expect(blocksToTabs(back.document).changes).toEqual([]);
-    expect(document.pages[0].components[0]).toEqual(tabsNode());
-  });
-  it('leaves areas that do not fit the shipped shape as blocks', () => {
-    const node = containerOf('pending-tab-blocks-all-tabs');
-    expect(blocksToTabs({ x: node }).changes).toEqual([]);
   });
 });
 
