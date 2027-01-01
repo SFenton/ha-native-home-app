@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay } from '../src/preview2/projections';
@@ -12,7 +12,11 @@ const mount = (over: Partial<React.ComponentProps<typeof Preview2>> = {}) => {
   return render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: document.pages[0].id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
     window={previewWindows[0]} bezel={false} overlay={emptyOverlay} onOverlayChange={vi.fn()} {...over}/>);
 };
-const change = (name: string, value: string) => fireEvent.change(screen.getByRole(name === 'Mode' ? 'combobox' : 'textbox', { name }), { target: { value } });
+const change = (name: string, value: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+const pick = (name: string, optionLabel: string) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: optionLabel }));
+};
 
 describe('schedule editor preview', () => {
   it('uses centered shared pill buttons for adding and deleting activities', () => {
@@ -42,11 +46,15 @@ describe('schedule editor preview', () => {
     mount();
     expect(screen.getByTestId('schedule-editor.rule').textContent).toContain('Weekdays · 9:00 AM–5:00 PM');
     fireEvent.click(screen.getByTestId('schedule-editor.add'));
+    expect(screen.getByTestId('schedule-editor.times').children).toHaveLength(2);
     change('Name', 'Evening');
     fireEvent.change(screen.getByLabelText('Start'), { target: { value: '19:00' } });
     fireEvent.change(screen.getByLabelText('End'), { target: { value: '20:00' } });
-    expect(screen.queryByRole('combobox', { name: 'Speed' })).toBeNull();
-    change('Mode', 'manual');
+    expect(screen.queryByRole('button', { name: 'Speed' })).toBeNull();
+    const modeTrigger = screen.getByRole('button', { name: 'Mode' });
+    expect(modeTrigger.classList.contains('sh-dv-pulldown')).toBe(true);
+    expect(modeTrigger.getAttribute('aria-haspopup')).toBe('menu');
+    pick('Mode', 'Manual');
     expect(screen.getByRole('button', { name: 'High' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Enabled' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'High' }));
@@ -58,7 +66,10 @@ describe('schedule editor preview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Evening' }));
     expect(screen.getByRole('slider', { name: 'Temperature' }).getAttribute('aria-valuenow')).toBe('21');
     fireEvent.click(screen.getByTestId('schedule-editor.delete'));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('Delete Evening?');
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Activity' }));
     expect(screen.queryByRole('button', { name: 'Evening' })).toBeNull();
   });
   it('prevents conflicting rules and shows inline validation', () => {
