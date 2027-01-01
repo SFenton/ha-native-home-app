@@ -35,6 +35,18 @@ const hostOf = (call: FlowHost['call']) => ({
 afterEach(() => vi.useRealTimers());
 
 describe('form-flow engine', () => {
+  it('guards every repeating mutation while disabled and while a blocking operation runs', async () => {
+    const value = flow();
+    value.draft.push({ key: 'rows', kind: 'records', maxItems: 3, fields: [{ key: 'name', kind: 'text' }] }, { key: 'enabled', kind: 'boolean', initial: literal(false) });
+    value.steps[0].groups[0].fields.push({ key: 'rows', label: 'Rows', control: 'repeating-group', enabledWhen: { type: 'compare', op: 'eq', left: draft('enabled', 'boolean'), right: literal(true) }, repeat: { itemTitle: 'Row {n}', addLabel: 'Add', removeLabel: 'Remove', fields: [{ key: 'name', label: 'Name', control: 'text' }] } });
+    const wait = deferred<Json>(), session = createFlowSession(value, environment, hostOf(() => wait.promise));
+    session.addRow('rows'); expect(session.snapshot().draft.rows).toBeUndefined();
+    session.set('enabled', true); session.addRow('rows');
+    const id = (session.snapshot().draft.rows as { id: string }[])[0].id;
+    session.set('enabled', false); session.setRow('rows', id, 'name', 'blocked'); session.removeRow('rows', id); session.moveRow('rows', id, 1); session.clearRow('rows', id, 'name');
+    expect(session.snapshot().draft.rows).toEqual([{ id, values: {} }]);
+    session.set('enabled', true); const running = session.press('primary'); session.addRow('rows'); expect(session.snapshot().draft.rows).toHaveLength(1); wait.resolve({}); await running;
+  });
   it('queues work at four concurrent calls and starts the fifth when a slot opens', async () => {
     const waits = Array.from({ length: 5 }, () => deferred<Json>());
     const started: string[] = [];

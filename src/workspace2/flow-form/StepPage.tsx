@@ -8,6 +8,8 @@ import { usePush } from '../kit';
 import ActionList from './ActionList';
 import GroupPage from './GroupPage';
 import { FormFlowScopeProvider } from './scope';
+import ConditionField from '../expr/ConditionField';
+import ValueField from '../expr/ValueField';
 
 export default function StepPage({ draft, flow, nodeId, path }: {
   draft: Draft; flow: FormFlow; nodeId: string; path: EditorPath;
@@ -38,9 +40,11 @@ export default function StepPage({ draft, flow, nodeId, path }: {
         }}><Plus size={14} aria-hidden/>Add Group</button>
       </section>
       <h3 className="w2-group-title">Primary Action</h3>
+      <ValueField label="Primary label" path={[...path, 'primary', 'label']} kind="text" itemName={step.id}/>
+      <ConditionField label="Primary enabled" path={[...path, 'primary', 'enabledWhen']} place="enable" itemName={step.id}/>
       <ActionList draft={draft} path={[...path, 'primary', 'do']} actions={step.primary.do} stepAction operations={ops} steps={ids} draftKeys={keys}/>
       {step.secondary
-        ? <><h3 className="w2-group-title">Secondary Action</h3><ActionList draft={draft} path={[...path, 'secondary', 'do']}
+        ? <><h3 className="w2-group-title">Secondary Action</h3><ValueField label="Secondary label" path={[...path, 'secondary', 'label']} kind="text" itemName={step.id}/><ConditionField label="Secondary enabled" path={[...path, 'secondary', 'enabledWhen']} place="enable" itemName={step.id}/><ActionList draft={draft} path={[...path, 'secondary', 'do']}
             actions={step.secondary.do} stepAction operations={ops} steps={ids} draftKeys={keys}/></>
         : <button type="button" className="w2-link" onClick={() => set({
           ...step, secondary: { label: { type: 'literal', value: 'Back' }, do: [{ type: 'back' }] },

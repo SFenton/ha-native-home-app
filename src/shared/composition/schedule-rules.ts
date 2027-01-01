@@ -4,7 +4,7 @@ export type { ScheduleWeekday } from './schedule-editor';
 export interface HassScheduleBlock { from: string; to: string; data: Record<string, unknown> }
 export interface HassSchedule { id: string; name?: string; icon?: string; days: Partial<Record<ScheduleWeekday, HassScheduleBlock[]>>; [key: string]: unknown }
 export type HassScheduleUpdatePayload = { type: 'schedule/update'; schedule_id: string; name?: string; icon?: string } & Record<ScheduleWeekday, HassScheduleBlock[]>;
-export interface GenericScheduleRule { id: string; label: string; days: ScheduleWeekday[]; start: string; end: string; values: Record<string, string | number | boolean> }
+export interface GenericScheduleRule { id: string; label: string; days: ScheduleWeekday[]; start: string; end: string; time?: string; enabled?: boolean; values: Record<string, unknown>; extras?: Record<string, unknown> }
 export interface ScheduleConflict { ruleId: string; otherRuleId: string; day: ScheduleWeekday }
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const timeValue = (value: unknown): value is string => typeof value === 'string' && scheduleTimePattern.test(value);
@@ -60,7 +60,7 @@ const fieldValue = (field: ScheduleEditorField, value: unknown): string | number
 export const scheduleDefaultValues = (props: ScheduleEditorProps): GenericScheduleRule['values'] =>
   Object.fromEntries(props.fields.map(field => [field.key, field.defaultValue]));
 export function newScheduleRule(props: ScheduleEditorProps, id: string): GenericScheduleRule {
-  return { id, label: props.defaults.label, days: [...props.defaults.days], start: props.defaults.start, end: props.defaults.end, values: scheduleDefaultValues(props) };
+  return { id, label: props.defaults.label, days: [...props.defaults.days], start: props.defaults.start ?? props.defaults.time ?? '', end: props.defaults.end ?? '', ...(props.timeMode === 'point' ? { time: props.defaults.time ?? '' } : {}), values: scheduleDefaultValues(props) };
 }
 export function extractScheduleRules(schedule: HassSchedule, props: ScheduleEditorProps): GenericScheduleRule[] {
   const found = new Map<string, GenericScheduleRule>();
@@ -95,10 +95,20 @@ export function buildScheduleDays(rules: GenericScheduleRule[], props: ScheduleE
   for (const day of scheduleWeekdays) days[day]!.sort((a, b) => minute(a.from) - minute(b.from) || a.from.localeCompare(b.from));
   return days;
 }
-export function detectScheduleConflicts(rules: GenericScheduleRule[], _props: ScheduleEditorProps): ScheduleConflict[] {
+export function detectScheduleConflicts(rules: GenericScheduleRule[], props: ScheduleEditorProps): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
+  if (props.overlap === 'allow') return conflicts;
+  if ((props.timeMode ?? 'range') === 'range' && props.storage !== 'json') rules = rules.filter(rule => rule.start !== rule.end);
+  if (props.timeMode === 'point' || props.timeMode === 'none') {
+    for (const day of scheduleWeekdays) {
+      const entries = rules.filter(rule => rule.enabled !== false && rule.days.includes(day));
+      for (let a = 0; a < entries.length; a++) for (let b = a + 1; b < entries.length; b++)
+        if (props.timeMode === 'none' || (entries[a].time ?? entries[a].start) === (entries[b].time ?? entries[b].start)) conflicts.push({ ruleId: entries[a].id, otherRuleId: entries[b].id, day });
+    }
+    return conflicts;
+  }
   for (const day of scheduleWeekdays) {
-    const ranges = rules.flatMap(rule => {
+    const ranges = rules.filter(rule => rule.enabled !== false).flatMap(rule => {
       const range = (start: number, end: number) => [{ ruleId: rule.id, start, end }];
       const previous = scheduleWeekdays[(scheduleWeekdays.indexOf(day) + 6) % 7];
       const start = minute(rule.start), end = minute(rule.end);
@@ -113,6 +123,39 @@ export function detectScheduleConflicts(rules: GenericScheduleRule[], _props: Sc
   }
   return conflicts;
 }
+export interface JsonScheduleDocument { version: 1; entries: { id: string; label?: string; days: ScheduleWeekday[]; start?: string; end?: string; time?: string; enabled?: boolean; values?: Record<string, unknown>; [key: string]: unknown }[]; [key: string]: unknown }
+export function parseJsonSchedule(value: unknown, mode?: ScheduleEditorProps['timeMode']): { document: JsonScheduleDocument; readOnly: boolean } {
+      if (value === null || value === undefined) return { document: { version: 1, entries: [] }, readOnly: false };
+      if (typeof value === 'string' && value.length <= 65_536) { try { value = JSON.parse(value); } catch { return { document: { version: 1, entries: [] }, readOnly: true }; } }
+      if (!record(value) || value.version !== 1 || !Array.isArray(value.entries)) return { document: { version: 1, entries: [] }, readOnly: true };
+      const ids = new Set<string>();
+      const entries = value.entries.filter((entry): entry is JsonScheduleDocument['entries'][number] => {
+        if (!record(entry) || typeof entry.id !== 'string' || !entry.id.trim() || ids.has(entry.id)) return false;
+        ids.add(entry.id);
+        if (!Array.isArray(entry.days) || !entry.days.length || !entry.days.every(day => typeof day === 'string' && scheduleWeekdays.includes(day as ScheduleWeekday))) return false;
+        if (entry.label !== undefined && typeof entry.label !== 'string' || entry.enabled !== undefined && typeof entry.enabled !== 'boolean') return false;
+        if (entry.values !== undefined && !record(entry.values)) return false;
+        if (['time', 'start', 'end'].some(key => entry[key] !== undefined && !timeValue(entry[key]))) return false;
+        const entryMode = mode ?? (entry.time !== undefined ? 'point' : entry.start !== undefined || entry.end !== undefined ? 'range' : undefined);
+        if (entryMode === 'point') return timeValue(entry.time) && entry.start === undefined && entry.end === undefined;
+        if (entryMode === 'range') return timeValue(entry.start) && timeValue(entry.end) && entry.time === undefined;
+        if (entryMode === 'none') return entry.time === undefined && entry.start === undefined && entry.end === undefined;
+        return false;
+      });
+      return { document: { ...value, version: 1, entries }, readOnly: entries.length !== value.entries.length };
+    }
+export function jsonScheduleRules(document: JsonScheduleDocument): GenericScheduleRule[] {
+      return document.entries.map(entry => ({ id: entry.id, label: entry.label ?? '', days: scheduleWeekdays.filter(day => entry.days.includes(day)), start: entry.start ?? entry.time ?? '', end: entry.end ?? '', time: entry.time, enabled: entry.enabled, values: { ...entry.values }, extras: Object.fromEntries(Object.entries(entry).filter(([key]) => !['id', 'label', 'days', 'start', 'end', 'time', 'enabled', 'values'].includes(key))) }));
+    }
+export function buildJsonSchedule(rules: GenericScheduleRule[], props: ScheduleEditorProps, previous: JsonScheduleDocument = { version: 1, entries: [] }): JsonScheduleDocument {
+      const entries: JsonScheduleDocument['entries'] = rules.map(rule => ({ ...rule.extras, id: rule.id, ...(props.entryNames === false ? {} : { label: rule.label }), days: scheduleWeekdays.filter(day => rule.days.includes(day)), ...(props.timeMode === 'point' ? { time: rule.time ?? rule.start } : props.timeMode === 'none' ? {} : { start: rule.start, end: rule.end }), ...(props.entryEnabled ? { enabled: rule.enabled ?? props.entryEnabled.defaultValue } : {}), values: { ...previous.entries.find(entry => entry.id === rule.id)?.values, ...rule.values } }));
+      return { ...previous, version: 1, entries: entries.sort((a, b) => scheduleWeekdays.indexOf(a.days[0]) - scheduleWeekdays.indexOf(b.days[0]) || String(a.time ?? a.start ?? '').localeCompare(String(b.time ?? b.start ?? '')) || a.id.localeCompare(b.id)) };
+    }
+export function copyScheduleDays(rules: GenericScheduleRule[], source: GenericScheduleRule[], targets: ScheduleWeekday[], policy: 'keep' | 'replace', id: () => string): GenericScheduleRule[] {
+      const selected = new Set(source.map(rule => rule.id));
+      const next = policy === 'replace' ? rules.map(rule => selected.has(rule.id) ? rule : ({ ...rule, days: rule.days.filter(day => !targets.includes(day)) })).filter(rule => rule.days.length) : [...rules];
+      return [...next, ...source.map(rule => ({ ...rule, id: id(), days: [...targets], values: structuredClone(rule.values), extras: structuredClone(rule.extras) }))];
+    }
 export function scheduleUpdatePayload(schedule: HassSchedule, rules: GenericScheduleRule[], props: ScheduleEditorProps): HassScheduleUpdatePayload {
   return { type: 'schedule/update', schedule_id: schedule.id, ...(schedule.name ? { name: schedule.name } : {}), ...(schedule.icon ? { icon: schedule.icon } : {}), ...buildScheduleDays(rules, props) };
 }

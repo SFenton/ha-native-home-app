@@ -1204,6 +1204,11 @@ The app's rejection classes, copied word for word from the native repo's `.agent
 
 ### Inventory summary (`sh.inventory-summary@1`)
 
+### Form-Flow v2, Schedule Editor v2, and Bound Controls v2
+
+`sh.form-flow-fields@1` adds `initialValues`, time, string lists, weekdays, records, dynamic choice sources and whole-draft operation data. `sh.form-attachments@1` adds memory-only file uploads during Submit; raw bytes never enter drafts, snapshots or publication. `sh.schedule-editor-modes@1` adds JSON storage, point or untimed entries, weekday grouping and copying to days. `sh.bound-input@1` adds color, submitted text, time/date and hold-repeat controls. Bound ranges accept finite decimal steps, at most 10,000 steps; `NumberGrid` emits decimal-safe values.
+
+
 ```json
 {
   "id": "stock-source",
@@ -1213,8 +1218,8 @@ The app's rejection classes, copied word for word from the native repo's `.agent
     "totalEntityId": { "type": "literal", "value": "sensor.demo_total" },
     "expiringEntityId": { "type": "literal", "value": "sensor.demo_expiry" },
     "spaceEntityIds": [
-      { "type": "literal", "value": "sensor.demo_pantry" },
-      { "type": "literal", "value": "sensor.demo_fridge" }
+      { "type": "literal", "value": "sensor.demo_group" },
+      { "type": "literal", "value": "sensor.demo_group_b" }
     ]
   },
   "labels": {

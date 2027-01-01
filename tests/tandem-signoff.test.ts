@@ -215,7 +215,9 @@ describe('tandem-signoff gate', () => {
     const foreign = makeTempDir();
     expect(resolveRole(foreign).role).toBe('foreign-repo');
     rmSync(markerPath);
-    expect(resolveRole(dir).role).toBe('orchestrator');
+    delete process.env.TANDEM_RUN;
+    try { expect(resolveRole(dir).role).toBe('orchestrator'); }
+    finally { if (oldRun !== undefined) process.env.TANDEM_RUN = oldRun; }
   });
 
   it('refuses managed checks without override and supports both SHA flags and key forms', () => {

@@ -81,15 +81,24 @@ export default function OperationPage({ draft, flow, nodeId, path }: {
       <ConditionField label="Run When" path={[...path, 'when']} place="show" itemName={operation.id}/>
       <ConditionField label="Fail When" path={[...path, 'failWhen']} place="show" itemName={operation.id}/>
       <ValueField label="Failure Text" path={[...path, 'failureText']} kind="text" itemName={operation.id}/>
+      <Switch label="Reuse same input" checked={operation.reuse === 'same-input'} onChange={on => set({ ...operation, reuse: on ? 'same-input' : undefined })}/>
+      <TextInput label="Idempotency key" value={operation.idempotencyKey ?? ''} onCommit={idempotencyKey => set({ ...operation, idempotencyKey: idempotencyKey || undefined })}/>
+      <SelectMenu label="Then operation" value={operation.then?.[0] ?? ''} options={[{ value: '', label: 'None' }, ...(flow.operations ?? []).filter(item => item.id !== operation.id).map(item => ({ value: item.id, label: item.id }))]} onChange={value => set({ ...operation, then: value ? [value] : undefined })}/>
+      <SelectMenu label="Assign draft" value={operation.assign?.[0]?.key ?? ''} options={[{ value: '', label: 'None' }, ...flow.draft.map(item => ({ value: item.key, label: item.key }))]} onChange={key => set({ ...operation, assign: key ? [{ key, policy: 'always', value: { type: 'literal', value: '' } }] : undefined })}/>
+      {operation.assign?.[0] && <ValueField label="Assigned value" path={[...path, 'assign', 0, 'value']} kind="text" itemName={operation.id}/>}
       <section className="w2-data-section" aria-label="Data"><h3 className="w2-group-title">Data</h3>
         {operation.data.map((entry, index) => 'key' in entry ? <div key={`${entry.key}-${index}`} className="w2-flow-data-entry">
           <div className="w2-picker-row"><span className="w2-row-label">Key</span>
             <TextInput label={`Data key ${index + 1}`} value={entry.key} maxLength={64} onCommit={key =>
               set({ ...operation, data: operation.data.map((item, at) => at === index && 'key' in item ? { ...item, key } : item) })}/></div>
-          <ValueField label={`Value ${entry.key}`} path={[...path, 'data', index, 'value']} kind="text" itemName={operation.id}/>
+          {'value' in entry && entry.value !== undefined ? <ValueField label={`Value ${entry.key}`} path={[...path, 'data', index, 'value']} kind="text" itemName={operation.id}/> : null}
+          {'draft' in entry && entry.draft !== undefined && <SelectMenu label={`Draft ${entry.key}`} value={entry.draft} options={flow.draft.map(item => ({ value: item.key, label: item.key }))} onChange={draft => set({ ...operation, data: operation.data.map((item, at) => at === index && 'key' in item ? { ...item, draft } : item) })}/>}
+          {'uploads' in entry && entry.uploads !== undefined && <SelectMenu label={`Uploads ${entry.key}`} value={entry.uploads} options={flow.steps.flatMap(step => step.groups.flatMap(group => group.fields.filter(field => field.control === 'attachments' && field.id).map(field => ({ value: field.id!, label: field.label }))))} onChange={uploads => set({ ...operation, data: operation.data.map((item, at) => at === index && 'key' in item ? { ...item, uploads } : item) })}/>}
         </div> : <p key={index} className="w2-caption">Pick from {entry.from.operation}</p>)}
         <button type="button" className="w2-expr-add" onClick={() => set({ ...operation, data: [...operation.data,
           { key: 'value', value: { type: 'literal', value: '' } }] })}><Plus size={14} aria-hidden/>Add Data Entry</button>
+        <button type="button" onClick={() => set({ ...operation, data: [...operation.data, { key: 'draft', draft: flow.draft[0].key }] })}>Add Draft Entry</button>
+        <button type="button" onClick={() => { const field = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields)).find(field => field.control === 'attachments' && field.id); if (field?.id) set({ ...operation, data: [...operation.data, { key: 'uploads', uploads: field.id }] }); }}>Add Uploads Entry</button>
       </section>
       <SampleEditor nodeId={nodeId} operationId={operation.id}/>
     </div>

@@ -524,6 +524,8 @@ export const newCompatibilityFiles = [
 ].map(corpus);
 
 export const activeCompatibilityAdditions = [
+  'accept/form-flow-v2-fields.json', 'accept/form-flow-v2-attachments.json', 'accept/schedule-editor-v2-json.json',
+  'accept/bound-v2-button.json', 'accept/bound-v2-color-picker.json', 'accept/bound-v2-date-picker.json', 'accept/bound-v2-inputs.json', 'accept/bound-v2-slider.json', 'accept/bound-v2-text-submit.json', 'accept/bound-v2-time-picker.json', 'reject/form-flow-v2-data-exclusive.json',
   'accept/http-request-valid.json', 'accept/http-remote-image-valid.json', 'accept/http-form-valid.json',
   'accept/http-action-sequence-valid.json', 'reject/http-action-sequence-result.json',
   'reject/http-request-missing-params.json', 'reject/http-request-invalid-id.json', 'reject/http-request-url.json', 'reject/http-request-refresh.json',
@@ -559,7 +561,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1666,
-  activeCount: 2154,
+  activeCount: 2165,
   frozenIdentity: '3b394934594cb1c1b485ac413195ef54dbcf4dc280496eae75cf8f6f9df0181a',
   frozenResult: '6959c58b90d200b8227903c1e2191c40c751161d560d0ba695d3cb4828988de6',
 };

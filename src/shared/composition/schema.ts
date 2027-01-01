@@ -32,6 +32,7 @@ import { scheduleEditorPropsSchema } from './schedule-editor';
 import { sequenceActionSchema } from './action-schema';
 import { httpRequestAction, remoteImageA11y, remoteImageProps } from './http-request';
 import { presentActionSchema, presentParametersSchema } from './present-action';
+import { structuredReadSchema } from './structured-read';
 
 export { badgeSchema };
 
@@ -480,9 +481,18 @@ const localControl = object({
 const button = object({ ...node, type: z.literal('primary-button'), props: empty, icon: symbol.optional(), action: ruledAction, enabledWhen: enabledWhenSchema.optional() });
 const boundControlOption = object({ id, label, selectedWhen: predicateSchema, action: callServiceSchema });
 const boundControlPropsSchema = object({
-  kind: z.enum(['toggle', 'stepper', 'slider', 'choice', 'button']), surface: z.enum(['row', 'tile']).optional(),
+  kind: z.enum(['toggle', 'stepper', 'slider', 'choice', 'button', 'color-picker', 'text-submit', 'time-picker', 'date-picker']), surface: z.enum(['row', 'tile']).optional(),
   isOn: predicateSchema.optional(), value: operandSchema.optional(),
-  range: object({ min: integer(-1_000_000, 1_000_000), max: integer(-1_000_000, 1_000_000), step: integer(1, 1_000_000) }).optional(),
+  range: object({ min: z.number().finite().min(-1_000_000).max(1_000_000), max: z.number().finite().min(-1_000_000).max(1_000_000), step: z.number().finite().min(1e-6).max(1_000_000) }).optional(),
+  ticks: object({ interval: z.number().finite().positive(), labels: z.array(object({ value: z.number().finite(), label: text(40) })).min(1).max(11).optional() }).optional(),
+  holdRepeat: object({ initialDelayMs: integer(200, 2000), repeatIntervalMs: integer(100, 2000) }).optional(),
+  input: object({ placeholder: text(80).optional(), submitLabel: text(40), maxLength: integer(1, 1000), trim: z.boolean().optional(), clearOnSubmit: z.boolean().optional(), autocorrect: z.boolean().optional() }).optional(),
+  limits: object({ min: operandSchema.optional(), max: operandSchema.optional() }).optional(),
+  color: object({ channels: z.array(z.discriminatedUnion('mode', [
+    object({ mode: z.literal('rgb'), value: structuredReadSchema, action: callServiceSchema }),
+    object({ mode: z.literal('hs'), value: structuredReadSchema, action: callServiceSchema }),
+    object({ mode: z.literal('kelvin'), value: operandSchema, range: object({ min: integer(1000, 20000), max: integer(1000, 20000), step: integer(1, 2000) }), action: callServiceSchema }),
+  ])).min(1).max(2), activeMode: operandSchema.optional(), presets: z.array(object({ id, label: text(40), mode: z.enum(['rgb', 'hs', 'kelvin']), value: z.json() })).min(1).max(12).optional() }).optional(),
   format: text(240).optional(),
   commit: commitPolicySchema.optional(),
   follow: followPolicySchema.optional(),

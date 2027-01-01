@@ -7,20 +7,22 @@ import type { GenericOptimisticStore, OptimisticOwner, OptimisticTarget } from '
 import { acceptsLocalValue, type LocalField } from './shell';
 import type { HttpRequestRef } from './http-request';
 
+export interface UploadPayload { id: string; identity: string; data: Uint8Array; contentType: string; filename: string }
+
 export type AttemptState = 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
 export type FailureKind = 'not-sent' | 'timeout' | 'transport' | 'rejected' | 'response';
 export class ActionError extends Error { constructor(readonly kind: FailureKind) { super(kind); } }
 export type DuplicatePolicy = 'ignore' | 'latest' | 'reuse' | 'replace';
 export interface NormalizedCall {
   id: string; domain: string; service: string; target?: Json; data: Json; response: boolean; timeoutMs?: number;
-  http?: { requestId: string; body?: Json; upload?: true };
+  http?: { requestId: string; body?: Json; upload?: UploadPayload };
   retrySafe?: boolean; retry?: { attempts: number; delayMs: number }; idempotencyKey?: string; optimistic?: CallService['optimistic'];
   failureText?: string; ok?: boolean; accept?(result: Json): boolean; policy?: DuplicatePolicy; fingerprint?: string;
   failureMessage?(result?: Json): string;
 }
 export interface ActionHost {
   call(call: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
-  http?(call: { id: string; requestId: string; params: Json; body?: Json; upload?: true; timeoutMs: number; response: boolean }): Promise<Json>;
+  http?(call: { id: string; requestId: string; params: Json; body?: Json; upload?: UploadPayload; timeoutMs: number; response: boolean }): Promise<Json>;
   now?(): number; later?(ms: number, callback: () => void): () => void; sleep?(ms: number): Promise<void>;
   uuid?(): string; revision?(): number; environment?(): Environment; liveEnvironment?(): Environment;
   refresh?(target: { sourceId?: string; providerId?: string }): Promise<void>;
@@ -48,10 +50,10 @@ const later = (ms: number, fn: () => void) => { const timer = setTimeout(fn, ms)
 const same = (a: unknown, b: unknown) => canonical(a as Json) === canonical(b as Json);
 const baseEnvironment: Environment = { read: () => ({ status: 'unavailable' }) };
 
-export function lowerFormOperation(op: FormFlowOperation, target: Json | undefined, data: Json): NormalizedCall {
+export function lowerFormOperation(op: FormFlowOperation, target: Json | undefined, data: Json, upload?: UploadPayload): NormalizedCall {
   const [domain, service] = op.service?.split('.') ?? ['http', op.http!.requestId];
   return { id: op.id, domain, service, target, data, response: op.kind === 'response',
-    ...(op.http ? { http: { requestId: op.http.requestId, ...(op.http.upload ? { upload: true } : {}) } } : {}),
+    ...(op.http ? { http: { requestId: op.http.requestId, ...(upload ? { upload } : {}) } } : {}),
     timeoutMs: op.timeoutSeconds * 1000, idempotencyKey: op.idempotencyKey, policy: op.reuse === 'same-input' ? 'reuse' : 'replace' };
 }
 export class ActionEngine {
@@ -138,7 +140,7 @@ export class ActionEngine {
       if (this.generations.get(key) !== owner.generation) return settle('failed');
       const run = async () => {
         if (this.generations.get(key) !== owner.generation) return null;
-        const request = call.http && this.host.http ? this.host.http({ id: call.id, requestId: call.http.requestId, params: data, ...(call.http.body !== undefined ? { body: call.http.body } : {}), ...(call.http.upload ? { upload: true } : {}), timeoutMs: call.timeoutMs ?? 0, response: call.response })
+        const request = call.http && this.host.http ? this.host.http({ id: call.id, requestId: call.http.requestId, params: data, ...(call.http.body !== undefined ? { body: call.http.body } : {}), ...(call.http.upload ? { upload: call.http.upload } : {}), timeoutMs: call.timeoutMs ?? 0, response: call.response })
           : this.host.call({ id: call.id, service: call.http ? call.http.requestId : `${call.domain}.${call.service}`, target: call.target, data, timeoutMs: call.timeoutMs ?? 0, response: call.response });
         if (call.timeoutMs === undefined) return request;
         let cancel: (() => void) | undefined;

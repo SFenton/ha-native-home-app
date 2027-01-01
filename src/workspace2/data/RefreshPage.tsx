@@ -13,7 +13,7 @@ const triggerWords: Record<typeof refreshTriggers[number], { title: string; note
   'entity-change': { title: 'On a Change', note: 'When an entity changes' },
   interval: { title:'Interval', note:'While visible, for read-only services' },
 };
-/** How out of date the data may be before the app says so: up to 5 minutes of lag is fine for EverShelf for now (owner, studio-ux2). */
+/** How out of date the data may be before the app says so: up to 5 minutes of lag is fine for the catalog for now (owner, studio-ux2). */
 export const staleChoices = [{ value: '60', label: '1 minute' }, { value: '300', label: '5 minutes' }, { value: '900', label: '15 minutes' }, { value: '3600', label: '1 hour' }, { value: '86400', label: '1 day' }] as const;
 
 /** One summary line for the refresh row: "When opened, when pulled". */

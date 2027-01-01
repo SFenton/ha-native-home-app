@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompositionDocument } from '../shared/composition/schema';
 import { demoHouse } from './demo-house';
 import { asksStory } from './fixtures/asks-story';
@@ -39,6 +39,7 @@ export default function Harness() {
   const [selection, setSelection] = useState<SelectionKey | undefined>((query.get('select') ?? undefined) as SelectionKey | undefined);
   const [overlay, setOverlay] = useState<Overlay>(emptyOverlay);
   const [log, setLog] = useState<string[]>([]);
+  const uploads = useRef(new Map<string, number>());
   const first = query.get('surface')?.split(':');
   const [surface, setSurface] = useState<PreviewSurface | undefined>(first ? { kind: first[0] as 'page' | 'modal', id: first.slice(1).join(':') } : undefined);
   const devices = query.get('fixture') === 'devices';
@@ -80,15 +81,33 @@ export default function Harness() {
     const file = `../../contract/corpus/accept/${name}.json`;
     const load = devices ? import('./fixtures/device-controls.json').then(module => module.default)
       : name && corpus[file] ? corpus[file]() : import('./fixtures/home-domains.json').then(module => module.default);
-    void Promise.resolve(load).then(module => setDocument((module as { document: CompositionDocument }).document));
+    void Promise.resolve(load).then(module => {
+      const next = structuredClone((module as { document: CompositionDocument }).document);
+      if (query.get('color') === 'all') for (const node of next.pages[2]?.components ?? []) if (node.type === 'bound-control' && node.props.kind === 'color-picker' && node.props.color) {
+        const rgb = node.props.color.channels[0];
+        node.props.color.channels = [{ ...rgb, mode: 'hs', value: { type: 'source', sourceId: 'source-entity', path: ['attributes', 'hs_color'] } }, { mode: 'kelvin', value: { type: 'literal', value: 4000 }, range: { min: 2000, max: 6500, step: 100 }, action: rgb.action }];
+        node.props.color.presets = node.props.color.presets?.map(preset => ({ ...preset, mode: 'hs', value: [35, 75] }));
+      }
+      setDocument(next);
+    });
   }, [query, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04]);
-  const house = useMemo(() => document ? w04 ? w04.house : follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04]);
+  const house = useMemo(() => {
+    const base = document ? w04 ? w04.house : follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined;
+    if (!base || !document || query.get('schedule') !== 'grouped') return base;
+    const node = document.pages[2]?.components.find(node => node.type === 'schedule-editor');
+    if (node?.type !== 'schedule-editor' || !node.props.json) return base;
+    const source = document.dataSources.find(source => source.id === node.props.json!.value.sourceId);
+    if (source?.kind !== 'ha-entity' || source.entityId.type !== 'literal' || typeof source.entityId.value !== 'string') return base;
+    const id = source.entityId.value, states = new Map(base.states);
+    states.set(id, { entityId: id, name: 'Schedule', state: 'on', attributes: { schedule: { version: 1, entries: [{ id: 'morning', label: 'Morning', days: ['monday', 'tuesday'], time: '07:00' }, { id: 'later', label: 'Later', days: ['monday'], time: '09:00' }] } } });
+    return { ...base, states };
+  }, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04, query]);
   if (!document || !house) return <p>Loading the fixture…</p>;
   const shown = surface ?? { kind: 'page' as const, id: document.navigation.initialPageId };
   const bezel = query.get('bezel') !== '0';
   return <div style={{ display: 'grid', gridTemplateColumns: query.get('panel') === '0' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 280px', height: '100vh', background: '#e9eaee', font: '13px system-ui' }}>
-    <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host"><WorkspaceDataProvider document={document} house={house} flowRequest={w04Request} flowServices={w04 ? w04Services : undefined}><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
-      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined}
+    <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host" data-capture={query.get('capture') === '1' ? '' : undefined}><WorkspaceDataProvider document={document} house={house} flowRequest={w04Request} flowServices={w04 ? w04Services : undefined}><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
+      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined}
       deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={w04 ? w04Records : wgflow || wgchartflow ? wgflowRecords : undefined}/></WorkspaceDataProvider></div>
     {query.get('panel') !== '0' && <aside style={{ padding: 12, overflow: 'auto' }}>
       <button onClick={() => setMode(mode === 'edit' ? 'use' : 'edit')}>Mode: {mode}</button>

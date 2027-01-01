@@ -25,6 +25,8 @@ import { FormFlowFallbackRow, FormFlowRow } from '../flow-form/FormFlowRow';
 import { FollowControlsRows } from './FollowControlsRows';
 import { HttpRequestPicker } from '../connections/HttpRequestPicker';
 import { HttpOperands } from '../connections/HttpValues';
+import ScheduleEditorFields from './ScheduleEditorFields';
+import BoundInputFields from './BoundInputFields';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
 const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'] };
@@ -90,8 +92,8 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
     'icon.name': ({ path: at, value, label }) => <IconField label={label} symbol={String(value)} path={at.join('/')} onPick={symbol => onChange(replaceAt(document, at, symbol))}/>,
     ...(node?.type === 'bound-control' ? {
       // Changing the kind drops the fields the new kind does not use, so a Toggle never keeps a button's "When tapped".
-      'props.kind': ({ path: at, value, label }: { path: EditorPath; value: Json; label: string }) => <SelectField label={label} value={String(value)}
-        options={boundControlKinds.map(kind => ({ value: kind, label: valueWords(kind) }))} onChange={kind => onChange(withBoundControlKind(document, path, kind as BoundControlKind))}/>,
+      'props.kind': ({ path: at, value, label }: { path: EditorPath; value: Json; label: string }) => <><SelectField label={label} value={String(value)}
+        options={boundControlKinds.map(kind => ({ value: kind, label: valueWords(kind) }))} onChange={kind => onChange(withBoundControlKind(document, path, kind as BoundControlKind))}/><BoundInputFields path={[...path, 'props']}/></>,
       // A toggle chooses between switch and check mark; a choice chooses between dropdown pill and segmented buttons.
       'props.face': ({ value, label }: { path: EditorPath; value: Json; label: string }) => {
         const props = valueAt(document, [...path, 'props']) as { kind?: string; options?: unknown[] } | undefined;
@@ -105,6 +107,7 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
           onChange={face => onChange(withBoundControlFace(document, path, face as 'switch' | 'check'))}/>;
       },
     } : {}),
+    ...(node?.type === 'schedule-editor' ? { 'props.storage': () => <ScheduleEditorFields path={[...path, 'props']}/> } : {}),
     ...(node?.type === 'local-tabs' ? { 'props.automatic': () => <OpensOn path={path} itemName={itemName}/>, 'props.fallbackTabId': () => <FallbackTab path={path}/> } : {}),
     ...(isList(node?.type) ? {
       // The List (studio-ux2, L-data): one inspector for `row-collection` and the app's own `collection`.

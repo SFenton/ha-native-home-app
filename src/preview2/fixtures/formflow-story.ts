@@ -6,7 +6,7 @@ import { houseFrom, type House } from '../projections';
 const found = {
   found: true,
   product: {
-    id: 42, name: 'Garden Tomatoes', brand: 'Pantry Co', category: 'canned', image_url: '',
+    id: 42, name: 'Garden Tomatoes', brand: 'Example Co', category: 'canned', image_url: '',
     default_quantity: 1, unit: 'can', notes: '', package_unit: 'can', nutriments: {}, barcode: '1234567890123',
     prepared_food: false, title: 'Garden Tomatoes',
   },
@@ -21,7 +21,7 @@ export const formflowStorySamples: Record<string, { name: string; json: Json }[]
     { name: 'Barcode used', json: { success: false, message: 'This barcode is already used.' } },
   ],
   suggest: [
-    { name: 'Found', json: { success: true, location: 'dispensa', source: 'history_barcode' } },
+    { name: 'Found', json: { success: true, location: 'group_a', source: 'history_barcode' } },
     { name: 'Unknown', json: { success: true, location: 'unknown' } },
   ],
   readExpiry: [
