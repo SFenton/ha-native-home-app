@@ -4,6 +4,7 @@ Cancel
 Tiles
 Entities
 Tile
+Schedule editor
 Security System
 Tabs
 Overlay

@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { CalendarDays, ChevronRight, Minus, Plus } from 'lucide-react';
+import type { ScheduleEditorNode as ScheduleNode } from '../../shared/composition/schema';
+import type { ScheduleEditorField, ScheduleEditorProps, ScheduleWeekday } from '../../shared/composition/schedule-editor';
+import { scheduleTimePattern, scheduleWeekdays } from '../../shared/composition/schedule-editor';
+import { detectScheduleConflicts, extractScheduleRules, formatScheduleDays, formatScheduleSummary, formatScheduleTime, isFieldVisible, newScheduleRule, parseHassSchedule, parseScheduleRuleDays, scheduleUpdatePayload, type GenericScheduleRule, type HassSchedule } from '../../shared/composition/schedule-rules';
+import { useRender } from '../render-context';
+import { useEntity, useSimulate } from './device-shared';
+import { Glyph } from './shared';
+import './schedule-editor.css';
+
+const memory = new WeakMap<object, Map<string, GenericScheduleRule[]>>();
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+const scheduleFrom = (value: unknown, id: string): HassSchedule | undefined => {
+  if (Array.isArray(value)) {
+    const found = value.find(item => record(item) && item.id === id);
+    return found ? parseHassSchedule(found).schedule : undefined;
+  }
+  if (record(value)) {
+    if (value.id !== undefined && value.id !== id) return undefined;
+    if (typeof value.id === 'string' || record(value.days) || Object.keys(value).some(key => scheduleWeekdays.includes(key as ScheduleWeekday))) return parseHassSchedule({ ...value, id }).schedule;
+    return parseHassSchedule({ id, days: value }).schedule;
+  }
+  return undefined;
+};
+function fixture(entity: ReturnType<typeof useEntity>, props: ScheduleEditorProps): HassSchedule | undefined {
+  const attrs = entity?.attributes;
+  if (!attrs) return undefined;
+  const raw = attrs.activities ?? attrs.schedule_blocks ?? attrs.schedule ?? attrs.days;
+  if (Array.isArray(raw) && raw.some(item => record(item) && ('id' in item || 'rule_id' in item) && ('days' in item || 'rule_days' in item))) {
+    const list = raw.filter(item => record(item) && typeof (item.rule_id ?? item.id) === 'string' && (Array.isArray(item.rule_days ?? item.days) || typeof (item.rule_days ?? item.days) === 'string'));
+    if (list.length) return { id: props.scheduleId, days: Object.fromEntries(scheduleWeekdays.map(day => [day, list.filter(item => record(item) && parseScheduleRuleDays(item.rule_days ?? item.days).includes(day)).flatMap(item => {
+      if (!record(item)) return [];
+      return [{ from: String(item.start ?? item.start_time ?? ''), to: String(item.end ?? item.end_time ?? ''), data: { ...item, rule_id: item.rule_id ?? item.id, rule_days: item.rule_days ?? item.days, start_time: item.start_time ?? item.start, end_time: item.end_time ?? item.end } }];
+    })])) };
+  }
+  if (Array.isArray(raw)) return scheduleFrom(raw, props.scheduleId);
+  return scheduleFrom(raw, props.scheduleId);
+}
+const idOf = () => `rule-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+const sort = (rules: GenericScheduleRule[]) => [...rules].sort((a, b) => a.start.localeCompare(b.start) || a.label.localeCompare(b.label));
+const fixtureUnsupported = (entity: ReturnType<typeof useEntity>, id: string): boolean => {
+  const raw = entity?.attributes?.activities ?? entity?.attributes?.schedule_blocks ?? entity?.attributes?.schedule ?? entity?.attributes?.days;
+  if (Array.isArray(raw)) return raw.some(item => record(item) && item.id === id && (record(item.days) || Object.keys(item).some(key => scheduleWeekdays.includes(key as ScheduleWeekday))) && parseHassSchedule(item).hasUnsupportedBlocks);
+  if (!record(raw)) return false;
+  if (record(raw.days) || typeof raw.id === 'string') return parseHassSchedule(raw.id === undefined ? { ...raw, id } : raw).hasUnsupportedBlocks;
+  if (Object.keys(raw).some(key => scheduleWeekdays.includes(key as ScheduleWeekday))) return parseHassSchedule({ ...raw, id: raw.id ?? id }).hasUnsupportedBlocks;
+  return false;
+};
+function Dial({ field, value, change }: { field: Extract<ScheduleEditorField, { kind: 'number' }>; value: number; change: (value: number) => void }) {
+  const ref = useRef<SVGSVGElement>(null), dragging = useRef(false);
+  const fraction = Math.max(0, Math.min(1, (value - field.min) / (field.max - field.min)));
+  const angle = 140 + fraction * 260, radians = angle * Math.PI / 180;
+  const point = (at: number, radius = 37) => { const rad = at * Math.PI / 180; return [50 + radius * Math.cos(rad), 50 + radius * Math.sin(rad)]; };
+  const arc = (start: number, end: number, radius = 37) => { const a = point(start, radius), b = point(end, radius); return `M${a[0]},${a[1]} A${radius},${radius} 0 ${end - start > 180 ? 1 : 0} 1 ${b[0]},${b[1]}`; };
+  const select = (event: PointerEvent<SVGSVGElement>) => {
+    const rect = ref.current?.getBoundingClientRect(); if (!rect) return;
+    const x = event.clientX - rect.left - rect.width / 2, y = event.clientY - rect.top - rect.height / 2;
+    if (!x && !y) return;
+    let degrees = Math.atan2(y, x) * 180 / Math.PI; if (degrees < 0) degrees += 360;
+    let relative = (degrees - 140 + 360) % 360; if (relative > 260) relative = relative > 310 ? 0 : 260;
+    const raw = field.min + relative / 260 * (field.max - field.min);
+    change(Math.max(field.min, Math.min(field.max, Number((field.min + Math.round((raw - field.min) / field.step) * field.step).toFixed(8)))));
+  };
+  const marker = point(angle);
+  return <div className="se-dial" style={{ '--se-dial': field.color ?? '#0a84ff' } as CSSProperties}>
+    <svg ref={ref} viewBox="0 0 100 100" role="slider" aria-label={field.label} aria-valuemin={field.min} aria-valuemax={field.max} aria-valuenow={value} tabIndex={0}
+      onPointerDown={event => { dragging.current = true; event.currentTarget.setPointerCapture?.(event.pointerId); select(event); }} onPointerMove={event => { if (dragging.current) select(event); }} onPointerUp={() => { dragging.current = false; }}
+      onKeyDown={event => { if (['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Home', 'End'].includes(event.key)) { event.preventDefault(); change(event.key === 'Home' ? field.min : event.key === 'End' ? field.max : Math.max(field.min, Math.min(field.max, value + (['ArrowUp', 'ArrowRight'].includes(event.key) ? field.step : -field.step)))); } }}>
+      <path d={arc(140, 400)} className="se-dial-track"/>
+      {field.trails?.map((trail, index) => <path key={index} d={arc(140 + (trail.from - field.min) / (field.max - field.min) * 260, 140 + (trail.to - field.min) / (field.max - field.min) * 260)} stroke={trail.color} className="se-dial-trail"/>)}
+      <path d={arc(140, Math.max(140.01, angle))} className="se-dial-value"/>
+      <circle cx={marker[0]} cy={marker[1]} r="4" className="se-dial-knob"/>
+    </svg>
+    <span className="se-dial-reading"><strong>{value}</strong>{field.unit && <small>{field.unit}</small>}</span>
+    <span className="se-dial-label">{field.label}</span>
+  </div>;
+}
+function Field({ field, rule, change }: { field: ScheduleEditorField; rule: GenericScheduleRule; change: (key: string, value: string | number | boolean) => void }) {
+  const value = rule.values[field.key] ?? field.defaultValue;
+  if (field.kind === 'number' && field.style === 'dial') return <Dial field={field} value={Number(value)} change={next => change(field.key, next)}/>;
+  if (field.kind === 'choice' && field.style === 'grid') return <div className="se-choice"><span>{field.label}</span><div className="se-choices">{field.options.map((option, index) =>
+    <button key={index} type="button" aria-pressed={value === option.value} onClick={() => change(field.key, option.value)}>{option.icon && <Glyph symbol={option.icon}/>}<span>{option.label}</span></button>)}</div></div>;
+  return <label className="se-row"><span>{field.kind === 'boolean' && field.icon && <Glyph symbol={field.icon}/>} {field.label}</span>
+    {field.kind === 'choice' ? <select aria-label={field.label} value={String(value)} onChange={event => { const option = field.options.find(item => String(item.value) === event.target.value); if (option) change(field.key, option.value); }}>{field.options.map((option, index) => <option key={index} value={String(option.value)}>{option.label}</option>)}</select>
+      : field.kind === 'number' ? <span className="se-stepper"><button type="button" aria-label={`Decrease ${field.label}`} onClick={() => change(field.key, Math.max(field.min, Number(value) - field.step))}><Minus size={15}/></button><output>{value}{field.unit ? ` ${field.unit}` : ''}</output><button type="button" aria-label={`Increase ${field.label}`} onClick={() => change(field.key, Math.min(field.max, Number(value) + field.step))}><Plus size={15}/></button></span>
+        : field.kind === 'boolean' ? <button type="button" role="switch" aria-label={field.label} aria-checked={Boolean(value)} className="se-switch" onClick={() => change(field.key, !value)}><span/></button>
+          : <input aria-label={field.label} value={String(value)} placeholder={field.placeholder} maxLength={field.maxLength ?? 200} onChange={event => change(field.key, event.target.value)}/>}
+  </label>;
+}
+const problems = (rule: GenericScheduleRule, all: GenericScheduleRule[], props: ScheduleEditorProps): string[] => {
+  const errors: string[] = [];
+  if (!rule.label.trim()) errors.push('Enter a name.');
+  if (!rule.days.length) errors.push('Choose at least one day.');
+  if (!scheduleTimePattern.test(rule.start) || !scheduleTimePattern.test(rule.end)) errors.push('Enter valid start and end times.');
+  if (rule.start === rule.end) errors.push('Start and end times must differ.');
+  if (detectScheduleConflicts([...all.filter(item => item.id !== rule.id), rule], props).some(item => item.ruleId === rule.id || item.otherRuleId === rule.id)) errors.push('This activity overlaps another scheduled activity.');
+  return errors;
+};
+
+export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
+  const { mode, store, ask, scheduleRequest } = useRender();
+  const simulate = useSimulate();
+  const entity = useEntity(node.props.scheduleEntityId);
+  const enabled = useEntity(node.props.enabledEntityId);
+  const vacation = useEntity(node.props.vacationEntityId);
+  const [editing, setEditing] = useState<GenericScheduleRule | undefined>();
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(Boolean(scheduleRequest));
+  const [unsupported, setUnsupported] = useState(false);
+  const [liveSchedule, setLiveSchedule] = useState<HassSchedule | undefined>();
+  const [version, setVersion] = useState(0);
+  const props = node.props, key = props.scheduleId;
+  let stores = memory.get(store);
+  if (!stores) { stores = new Map(); memory.set(store, stores); }
+  const held = stores;
+  const fixtureSchedule = fixture(entity, props);
+  const signature = fixtureSchedule ? JSON.stringify(fixtureSchedule) : '';
+  const signatureKey = `${key}:fixture`;
+  if (fixtureSchedule && held.get(signatureKey) as unknown !== signature) {
+    held.set(signatureKey, signature as unknown as GenericScheduleRule[]);
+    held.set(key, extractScheduleRules(fixtureSchedule, props));
+  }
+  if (!held.has(key)) held.set(key, [newScheduleRule(props, 'sample')]);
+  const rules = held.get(key)!;
+  const commit = (next: GenericScheduleRule[]) => {
+    if (rules.length === 0 && next.length > 0 && vacation?.state !== 'on' && enabled?.state !== 'on') simulate(props.enabledEntityId, 'turn_on');
+    if (rules.length > 0 && next.length === 0 && enabled?.state !== 'off') simulate(props.enabledEntityId, 'turn_off');
+    held.set(key, sort(next)); setVersion(value => value + 1);
+  };
+  useEffect(() => {
+    if (!scheduleRequest) return;
+    let active = true;
+    setLoading(true);
+    Promise.resolve().then(() => scheduleRequest({ type: 'schedule/list' })).then(result => {
+      const response = record(result) && 'result' in result ? result.result : result;
+      const schedule = scheduleFrom(response, key);
+      const raw = Array.isArray(response) ? response.find(item => record(item) && item.id === key) : response;
+      if (active && schedule) { setLiveSchedule(schedule); setUnsupported(parseHassSchedule(raw).hasUnsupportedBlocks); held.set(key, extractScheduleRules(schedule, props)); setVersion(value => value + 1); }
+    }).catch(() => { if (active) setError('Could not load the schedule.'); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [scheduleRequest, key]);
+  const attrs = entity?.attributes;
+  const readonly = unsupported || fixtureUnsupported(entity, key) || attrs?.read_only === true || attrs?.readonly === true || attrs?.editable === false
+    || Boolean(fixtureSchedule && fixtureSchedule.days && Object.values(fixtureSchedule.days).some(blocks => blocks.some(block => !block.data.rule_id || !record(block.data))));
+  const active = entity?.state === 'on' && typeof attrs?.rule_id === 'string' ? attrs.rule_id : undefined;
+  const save = async () => {
+    if (!editing || problems(editing, rules, props).length || readonly) return;
+    const next = sort([...rules.filter(rule => rule.id !== editing.id), editing]);
+    const payload = scheduleUpdatePayload(liveSchedule ?? fixtureSchedule ?? { id: key, days: {} }, next, props);
+    if (scheduleRequest) {
+      try { await scheduleRequest(payload); } catch { setError('Could not save the schedule.'); return; }
+    }
+    commit(next); setEditing(undefined); setError(undefined);
+  };
+  const remove = async () => {
+    if (!editing || readonly) return;
+    const next = rules.filter(rule => rule.id !== editing.id);
+    if (scheduleRequest) {
+      try { await scheduleRequest(scheduleUpdatePayload(liveSchedule ?? fixtureSchedule ?? { id: key, days: {} }, next, props)); } catch { setError('Could not delete the activity.'); return; }
+    }
+    commit(next); setEditing(undefined); setConfirm(false); setError(undefined);
+  };
+  const open = (rule: GenericScheduleRule) => { if (mode === 'use') { setEditing({ ...rule, days: [...rule.days], values: { ...rule.values } }); setConfirm(false); } };
+  const visible = props.fields.filter(field => editing && isFieldVisible(field, editing.values));
+  const errors = editing ? problems(editing, rules, props) : [];
+  const change = (field: string, value: string | number | boolean) => setEditing(old => old ? { ...old, values: { ...old.values, [field]: value } } : old);
+  const toggle = (day: ScheduleWeekday) => setEditing(old => old ? { ...old, days: old.days.includes(day) ? old.days.filter(value => value !== day) : scheduleWeekdays.filter(value => value === day || old.days.includes(value)) } : old);
+  const fieldGroups: { field: ScheduleEditorField; dial: boolean }[] = visible.map(field => ({ field, dial: field.kind === 'number' && field.style === 'dial' }));
+  const groups: { field: ScheduleEditorField; dial: boolean }[][] = [];
+  for (const entry of fieldGroups) {
+    if (entry.dial && groups.at(-1)?.[0].dial) groups.at(-1)!.push(entry); else groups.push([entry]);
+  }
+  if (editing) return <div className="se-editor" data-testid="schedule-editor.editor">
+    <header><button type="button" onClick={() => setEditing(undefined)}>Cancel</button><strong>{rules.some(rule => rule.id === editing.id) ? props.labels.editTitle : props.labels.newTitle}</strong><button type="button" data-testid="schedule-editor.save" disabled={Boolean(errors.length) || readonly} onClick={save}>Save</button></header>
+    <label className="se-row"><span>{props.labels.nameLabel}</span><input aria-label={props.labels.nameLabel} value={editing.label} onChange={event => setEditing({ ...editing, label: event.target.value })}/></label>
+    <div className="se-days" aria-label="Days">{scheduleWeekdays.map((day, index) => <button key={day} type="button" aria-label={day} aria-pressed={editing.days.includes(day)} onClick={() => toggle(day)}>{weekdays[index]}</button>)}</div>
+    <label className="se-row"><span>Start</span><input type="time" aria-label="Start" value={editing.start} onChange={event => setEditing({ ...editing, start: event.target.value })}/></label>
+    <label className="se-row"><span>End</span><input type="time" aria-label="End" value={editing.end} onChange={event => setEditing({ ...editing, end: event.target.value })}/></label>
+    <div className="se-fields">{groups.map((group, index) => group[0].dial ? <div className="se-dials" key={index}>{group.map(({ field }) => <Field key={field.key} field={field} rule={editing} change={change}/>)}</div> : <Field key={group[0].field.key} field={group[0].field} rule={editing} change={change}/>)}</div>
+    {errors.map(text => <p className="se-error" role="alert" key={text}>{text}</p>)}
+    {error && <p className="se-error" role="alert">{error}</p>}
+    {rules.some(rule => rule.id === editing.id) && !readonly && <button type="button" className="se-delete" data-testid="schedule-editor.delete" onClick={() => { if (ask) ask({ title: props.labels.deleteConfirm, message: '', confirmLabel: 'Delete', cancelLabel: 'Cancel', destructive: true }, () => { void remove(); }); else setConfirm(true); }}>{props.labels.deleteConfirm}</button>}
+    {confirm && <div className="se-confirm" role="alertdialog" aria-label={props.labels.deleteConfirm}><p>{props.labels.deleteConfirm}?</p><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" onClick={() => { void remove(); }}>Delete</button></div>}
+  </div>;
+  return <div className="se-list" data-testid="schedule-editor.list" data-version={version}>
+    {loading ? <p className="se-message" role="status">{props.labels.loading}</p> : error ? <p className="se-error" role="alert">{error}</p> : !rules.length ? <p className="se-message">{props.labels.empty}</p> : rules.map(rule => <button type="button" key={rule.id} className={`se-activity${active === rule.id ? ' se-active' : ''}`} data-testid="schedule-editor.rule" aria-label={rule.label} onClick={() => open(rule)}>
+      <span className="se-activity-icon">{props.itemIcon ? <Glyph symbol={props.itemIcon}/> : <CalendarDays size={22}/>}</span>
+      <span className="se-activity-copy"><strong>{rule.label}</strong><span>{formatScheduleDays(rule.days)} · {formatScheduleTime(rule.start)}–{formatScheduleTime(rule.end)}</span>
+      {formatScheduleSummary(rule, props) && <small>{formatScheduleSummary(rule, props)}{active === rule.id ? ` • ${props.labels.activeSuffix}` : ''}</small>}
+      {!formatScheduleSummary(rule, props) && active === rule.id && <small>{props.labels.activeSuffix}</small>}</span><ChevronRight size={18}/></button>)}
+    {readonly && <p className="se-message">{props.labels.readOnly}</p>}
+    {!readonly && <button type="button" data-testid="schedule-editor.add" className="se-add" disabled={loading} onClick={() => open(newScheduleRule(props, idOf()))}>{props.labels.add}</button>}
+    {enabled?.state && vacation?.state && <span className="se-hidden" aria-hidden="true">{enabled.state}:{vacation.state}</span>}
+  </div>;
+}

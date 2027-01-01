@@ -72,6 +72,10 @@ export const NO_STYLE_FITS = 'No style fits this entity yet.';
 /** The tile types the Add picker offers, in the app's vocabulary. */
 type Entry = Omit<TileType, 'key'> & { key?: string };
 const entries: readonly Entry[] = [
+  { type: 'schedule-editor', name: 'Schedule editor', glyph: 'calendar', make: () => ({ sources: [], node: { ...base('schedule', 'Schedule'), type: 'schedule-editor',
+    props: { scheduleId: 'schedule', scheduleEntityId: 'schedule.example',
+      labels: { add: 'Add Scheduled Activity', empty: 'No scheduled activities', loading: 'Loading schedule', readOnly: 'This schedule is read-only', activeSuffix: 'Active now', newTitle: 'New Activity', editTitle: 'Edit Activity', deleteConfirm: 'Delete Activity', nameLabel: 'Name' },
+      defaults: { label: 'Activity', days: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], start: '09:00', end: '17:00' }, fields: [], summary: [] } } }) },
   { type: 'action-tile', name: 'Action tile', glyph: 'power', domains: ['switch', 'input_boolean'], make({ document, entityId = 'switch.example', name }) {
     const { source, created } = sourceFor(document, id => ({ id, kind: 'model', model: 'power-toggle@1', inputs: { entityId: literal(entityId) } }),
       item => holdsEntity(item, 'power-toggle@1', entityId), `power-${shortId(entityId)}`);

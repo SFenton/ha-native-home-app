@@ -59,6 +59,7 @@ import { checkFormFlow, FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, formFlowCa
 import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 import { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
+import { checkScheduleEditor, SCHEDULE_EDITOR_CAPABILITY } from './schedule-editor';
 export { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
 
 const referenceCache = new WeakMap<object, CompositionDependencies>();
@@ -154,7 +155,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.shell-header@1',
   'sh.collection-navigation@1',
   'sh.info-box@1', 'sh.status-pill@1', 'sh.paged-row@1',
-  'sh.schedule-date-fields@1',
+  'sh.schedule-date-fields@1', SCHEDULE_EDITOR_CAPABILITY,
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.home-status@1', 'sh.status-chip@1', 'sh.status-rail@1', 'sh.room-overview-tile@1',
   'sh.home-light@1', 'sh.room-light-power@1', 'sh.power-labels@1', 'sh.home-weather@1', 'sh.weather-panel@1',
@@ -1189,7 +1190,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       else if (a11y.element !== 'group') add('invalid_combination', `${p}/a11y/element`);
       const taps = (nodes: CompositionNode[], path: string) => nodes.forEach((child, index) => {
         const shown = view(child);
-        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'action-tile', 'state-tile', 'status-chip', 'row', 'settings-link'].includes(shown.type)
+        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'action-tile', 'state-tile', 'status-chip', 'row', 'settings-link', 'schedule-editor'].includes(shown.type)
           || (shown.type === 'stack' && shown.action !== undefined)) add('invalid_combination', `${path}/${index}/type`);
         else taps(compositionChildren(shown), `${path}/${index}/children`);
       });
@@ -1645,6 +1646,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       // A badge on a kind that could not carry one (`sh.badge-nodes@1`): the capability is needed whenever the field is present.
       if (badgeNodeKinds.includes(item.type) && 'badge' in item && item.badge) badge(item.badge, `${p}/badge`, true);
       switch (item.type) {
+        case 'schedule-editor':
+          capabilities.add(SCHEDULE_EDITOR_CAPABILITY);
+          issues.push(...checkScheduleEditor(item.props, p).issues);
+          for (const key of ['scheduleEntityId', 'enabledEntityId', 'vacationEntityId'] as const) {
+            if (item.props[key]) collected.entity(item.props[key], `${p}/props/${key}`);
+          }
+          break;
         case 'avatar': {
           require('avatar');
           if (item.props.person.type === 'person' && !/^person\.[a-z0-9_]+$/.test(item.props.person.entityId)) add('invalid_value', `${p}/props/person/entityId`);
@@ -1696,7 +1704,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
               'sign-out', 'ha-value', 'ha-web', 'performance-recording',
             ].includes(child.props.kind);
             if (settingsRow) require('module-settings-rows');
-            if (!settingsRow && child.type !== 'row' && child.type !== 'local-control' && child.type !== 'settings-link'
+            if (!settingsRow && child.type !== 'row' && child.type !== 'local-control' && child.type !== 'settings-link' && child.type !== 'schedule-editor'
                 && !(child.type === 'climate-control' && ['toggle', 'explicit-switch', 'status', 'link'].includes(child.props.kind))
                 && !(child.type === 'bound-control' && !isClimateMenusControlNode(child) && (isClimateToggleControlNode(child)
                   || (child.props.kind !== 'button' && (child.props.surface ?? 'row') === 'row'))))

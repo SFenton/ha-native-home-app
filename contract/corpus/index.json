@@ -3,6 +3,52 @@
   "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code. houseScripts lists the script service names the house document declares for its remotes.",
   "cases": [
     {
+      "file": "accept/schedule-editor-basic.json",
+      "outcome": "accept",
+      "note": "A generic schedule editor with no custom fields."
+    },
+    {
+      "file": "accept/schedule-editor-fields.json",
+      "outcome": "accept",
+      "note": "Generic schedule choices, dials, a stepper, boolean and text with conditional summaries."
+    },
+    {
+      "file": "reject/schedule-editor-duplicate-key.json",
+      "outcome": "reject",
+      "note": "Duplicate schedule field keys are refused.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/0/components/0/props/fields/1/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-reserved-key.json",
+      "outcome": "reject",
+      "note": "A reserved HA schedule data key is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-unknown-when-field.json",
+      "outcome": "reject",
+      "note": "A condition must name a declared field.",
+      "issue": {
+        "code": "unknown_reference",
+        "pointer": "/document/pages/0/components/0/props/fields/0/visibleWhen/field"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-invalid-choice-default.json",
+      "outcome": "reject",
+      "note": "A choice default must name an option.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
+      }
+    },
+    {
       "file": "reject/pending-conditions-room-device-reads.json",
       "outcome": "reject",
       "note": "A room-device condition reads phase directly and stateText through a typed operand.",

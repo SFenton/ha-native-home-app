@@ -115,6 +115,30 @@ export default function CompositionFields(props: Props) {
   const schema = resolveField(props.schema), key = fieldKey(path);
   const set = (next: Json) => onChange(replaceAt(document, path, next));
   const object = value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, Json> : undefined;
+  const scheduleOwner = path.includes('props') ? valueAt(document, path.slice(0, path.indexOf('props'))) : undefined;
+  if ((path.includes('fields') || path.includes('summary')) && scheduleOwner && typeof scheduleOwner === 'object' && !Array.isArray(scheduleOwner) && (scheduleOwner as Record<string, Json>).type === 'schedule-editor') {
+    const fields = (scheduleOwner as { props?: { fields?: { key: string; label: string }[] } }).props?.fields ?? [];
+    if (key === 'field' && (path.includes('visibleWhen') || path.includes('when'))) {
+      const ownerField = path.includes('fields') ? valueAt(document, path.slice(0, path.indexOf('fields') + 2)) as { key?: string } | undefined : undefined;
+      return leaf(<SelectField label={label} value={String(value ?? '')} options={[{ value: '', label: 'Choose a field' }, ...fields.filter(field => field.key !== ownerField?.key).map(field => ({ value: field.key, label: field.label }))]} onChange={set}/>);
+    }
+    if (['defaultValue', 'valueWhenHidden', 'value', 'equals', 'notEquals'].includes(key) && typeof value !== 'object') {
+      const owner = path.slice(0, -1);
+      const parent = valueAt(document, owner) as Record<string, Json> | undefined;
+      const field = parent?.kind ?? (parent?.options ? 'choice' : undefined);
+      const options = field === 'choice' ? (parent?.options as { value: string | number; label: string }[] | undefined) : undefined;
+      if (options && key === 'defaultValue') return leaf(<SelectField label={label} value={String(value)} options={options.map(option => ({ value: String(option.value), label: option.label }))} onChange={next => set(options.find(option => String(option.value) === next)?.value ?? next)}/>);
+      if (field === 'boolean' && (key === 'defaultValue' || key === 'valueWhenHidden')) return leaf(<label className="checkbox-field"><input type="checkbox" checked={Boolean(value)} onChange={event => set(event.target.checked)}/>{label}</label>);
+      if (field === 'number' && (key === 'defaultValue' || key === 'valueWhenHidden')) return leaf(<NumberField label={label} value={Number(value)} min={Number(parent?.min ?? -Number.MAX_SAFE_INTEGER)} max={Number(parent?.max ?? Number.MAX_SAFE_INTEGER)} step={Number(parent?.step ?? 1)} onChange={set}/>);
+      if (key === 'defaultValue' || key === 'valueWhenHidden' || key === 'equals' || key === 'notEquals' || key === 'value') {
+        return leaf(<TextField label={label} value={String(value ?? '')} onChange={next => {
+          if (typeof value === 'number') set(next.trim() && Number.isFinite(Number(next)) ? Number(next) : next);
+          else if (typeof value === 'boolean') set(next === 'true');
+          else set(next);
+        }}/>);
+      }
+    }
+  }
   if (options?.rows && object?.type === 'system-ink' && object.role === 'secondary') {
     return leaf(<div className="w2-color-system-role" data-field-path={path.join('/')}>
       <div className="w2-row"><span className="w2-row-label">{label}</span><span className="w2-summary">System Secondary</span></div>

@@ -1,6 +1,12 @@
 {
   "head": "196cac8",
   "snapshots": {
+    "accept/schedule-editor-basic.json": "003b73ed2cb2475ccb871b43c8addc4b51da5718799a4c7a7bae44bd3bca9b6f",
+    "accept/schedule-editor-fields.json": "885f5cb01e9f5c60593dcd1857202885d4900e0ec2cfaf992db415977ce17824",
+    "reject/schedule-editor-duplicate-key.json": "30f2b676f07b098d56ae3a66099fa0a608ea29ba639ba3135ad9b38f3b7d569c",
+    "reject/schedule-editor-reserved-key.json": "fd1f24e72601d9d6ce3086354ac3e14ebe8ac06772aeb96a0370c0bfdaf242a1",
+    "reject/schedule-editor-unknown-when-field.json": "ea4645fc95b35896754c6b39abe79487e28b590959b464d4bd8091ef526d3a78",
+    "reject/schedule-editor-invalid-choice-default.json": "c49fb335bd5b3ee7ab05c877ab5d8eb9b923537d18bb92495abcba59c0979329",
     "reject/pending-conditions-room-device-reads.json": "ed2f33ae87884e61058230bf9895a84ddb257580a38f1cdbd15ed82c51eb88c7",
     "reject/conditions-room-device-wrong-kind.json": "c35f29666337d1a128dfe5b757bb99606e894986303bded3f0e3b925abeec2d1",
     "accept/fixture-composition-first-slice.json": "36a5f674dfdee311cba780b69718f767ed511522897978b3b7fcb1dee80c6151",

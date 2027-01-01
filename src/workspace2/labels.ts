@@ -36,6 +36,21 @@ const unknownPolicy = { show: 'Show', hide: 'Hide', keep: 'Keep last' };
 
 /** Entries by `<owner type>.<path>` or `*.<path>` / `*.<last key>`. */
 const authored: Record<string, FieldLabel> = {
+  'schedule-editor.props.scheduleId': entry('Schedule ID', { order: 2 }),
+  'schedule-editor.props.scheduleEntityId': entry('Schedule entity', { order: 3 }),
+  'schedule-editor.props.enabledEntityId': entry('Enabled entity', { order: 4 }),
+  'schedule-editor.props.vacationEntityId': entry('Vacation entity', { order: 5 }),
+  'schedule-editor.props.labels.add': entry('Add button'),
+  'schedule-editor.props.labels.readOnly': entry('Read-only message'),
+  'schedule-editor.props.labels.activeSuffix': entry('Active suffix'),
+  'schedule-editor.props.labels.newTitle': entry('New activity title'),
+  'schedule-editor.props.labels.editTitle': entry('Edit activity title'),
+  'schedule-editor.props.labels.deleteConfirm': entry('Delete confirmation'),
+  'schedule-editor.props.labels.nameLabel': entry('Name field label'),
+  'schedule-editor.props.defaults.days': entry('Default days'),
+  'schedule-editor.props.defaults.start': entry('Default start'),
+  'schedule-editor.props.defaults.end': entry('Default end'),
+  'schedule-editor.props.summary': entry('Summary rules', { add: 'Add Summary Rule' }),
   '*.title': entry('Title', { order: 1 }), '*.label': entry('Label', { order: 1 }), '*.menuLabel': entry('Menu label', { order: 2 }),
   '*.subtitle': entry('Subtitle', { order: 2 }), '*.detail': entry('Subtitle', { order: 2 }),
   '*.icon': entry('Icon', { order: 3 }),

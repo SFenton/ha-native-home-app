@@ -524,9 +524,12 @@ export const newCompatibilityFiles = [
 ].map(corpus);
 
 export const activeCompatibilityAdditions = [
+  'accept/schedule-editor-basic.json', 'accept/schedule-editor-fields.json',
+  'reject/schedule-editor-duplicate-key.json', 'reject/schedule-editor-invalid-choice-default.json',
+  'reject/schedule-editor-reserved-key.json', 'reject/schedule-editor-unknown-when-field.json',
   ...migratedCompatibilityCases.map(item => item.after),
   ...newCompatibilityFiles,
-].sort();
+].map(file => file.startsWith('contract/') ? file : corpus(file)).sort();
 
 const reviewedChangeFiles = new Set([
   ...activeCompatibilityAdditions,
@@ -535,7 +538,7 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   frozenCount: 1677,
-  activeCount: 2129,
+  activeCount: 2135,
   frozenIdentity: '2d3a7b74410bb9efd9a8353d036f89f32b38a2682cc6233817ab13e33c460306',
   frozenResult: 'fc2544a0d525aa0d45a647d5ea16666e5e2e77d74c2774464381e9a1da8e6a3d',
 };

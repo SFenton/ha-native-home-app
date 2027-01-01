@@ -63,7 +63,7 @@ export function canHold(document: CompositionDocument, owner: SelectionKey, chil
   if (container.kind === 'node') {
     switch (container.type) {
       case 'status-rail': return childType === 'status-chip' || childType === 'room-chip';
-      case 'section': return container.props?.style !== 'module-list' || ['row', 'local-control', 'settings-link', 'settings-control', 'bound-control', 'climate-control'].includes(childType);
+      case 'section': return container.props?.style !== 'module-list' || ['row', 'local-control', 'settings-link', 'settings-control', 'bound-control', 'climate-control', 'schedule-editor'].includes(childType);
       case 'tile-grid': case 'room-section': return !container.navigationItems && !['account-header', 'form', 'pinned-actions', 'settings-link'].includes(childType);
       case 'paged-row': case 'stack': return childType !== 'form' && childType !== 'pinned-actions';
       // A repeat holds its cell and, with a placeholder, a second child; a repeat does not hold a repeat or a saved component.
