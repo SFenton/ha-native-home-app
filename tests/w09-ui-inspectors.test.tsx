@@ -10,6 +10,7 @@ import BoundInputFields from '../src/workspace2/editors/BoundInputFields';
 import { RowsProvider } from '../src/workspace2/rowsContext';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { editRowControls } from '../src/workspace2/flow-form/FieldPage';
+import { useHoldRepeat } from '../src/preview2/controls/useHoldRepeat';
 
 afterEach(cleanup);
 const color = (modes: ('rgb' | 'hs' | 'kelvin')[] = ['rgb', 'hs', 'kelvin']) => ({
@@ -18,6 +19,20 @@ const color = (modes: ('rgb' | 'hs' | 'kelvin')[] = ['rgb', 'hs', 'kelvin']) => 
 }) as NonNullable<LegacyBoundControlNode['props']['color']>;
 
 describe('W09 controls and inspectors', () => {
+  it('does not dispatch a tap after visibility cancellation', async () => {
+    const fire = vi.fn();
+    function Held() { const hold = useHoldRepeat({ initialDelayMs: 400, repeatIntervalMs: 200 }, fire, false); return <><button onClick={hold.start}>Start</button><button onClick={hold.release}>Release</button></>; }
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    render(<Held/>); fireEvent.click(screen.getByText('Start')); fireEvent(document, new Event('visibilitychange')); fireEvent.click(screen.getByText('Release'));
+    await act(async () => { await Promise.resolve(); });
+    expect(fire).not.toHaveBeenCalled(); hidden.mockRestore();
+  });
+  it('hides JSON-only time and overlap controls in HA schedule mode', () => {
+    const document = { props: { storage: 'ha-schedule', labels: {}, defaults: { label: 'Entry', days: ['monday'] } } } as unknown as CompositionDocument;
+    render(<RowsProvider value={{ document, onChange: vi.fn(), onError: vi.fn() }}><ScheduleEditorFields path={['props']}/></RowsProvider>);
+    expect(screen.queryByRole('combobox', { name: 'Time mode' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Overlap' })).toBeNull();
+  });
   it('keeps failed text, guards IME and settles bounded clocks', async () => {
     const send = vi.fn().mockResolvedValue(false);
     const view = render(<TextSubmit config={{ submitLabel: 'Send', maxLength: 100 }} disabled={false} send={send}/>);

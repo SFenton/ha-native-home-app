@@ -27,5 +27,7 @@
 .sh-flow-form .se-days button{min-width:30px;text-align:center}
 .sh-flow-form .sh-row input,.sh-flow-form .sh-row select,.sh-flow-form .sh-row textarea{min-width:0;max-width:100%}
 .sh-flow-form .sh-row-primary{margin-right:8px}
+.sh-scroll:has(.sh-flow-form){z-index:21}
+.sh-flow-footer{position:sticky;bottom:90px;z-index:22;background:#111723;padding:8px 0}
 }
 [data-capture] .sh-preview2 .sh-flow-toolbar{display:none!important}
