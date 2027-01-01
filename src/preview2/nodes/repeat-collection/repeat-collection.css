@@ -61,5 +61,11 @@
 .sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-strip-track>div{min-height:var(--repeat-carousel-height,120px)}
 .sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row-inner,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-cell,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-cell>.sh-node{height:100%}
 .sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row .sh-row{height:100%;min-height:var(--repeat-carousel-height,120px);align-items:center;padding:12px 16px;border-radius:16px;background:var(--sheet-cell,#1c1c1e)}
-.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-indicator{margin-top:12px}
+.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-indicator{margin-top:12px;gap:6px}
+.sh-repeat-collection .sh-repeat-indicator button{position:relative;flex:0 0 7px;width:7px;min-width:7px;padding:0;transition:width .25s}
+.sh-repeat-collection .sh-repeat-indicator button::after{content:"";position:absolute;inset:0 -3px}
+.sh-repeat-collection .sh-repeat-indicator [aria-current]{flex-basis:18px;width:18px}
+.sh-repeat-collection .sh-repeat-indicator:not([data-pill]) [aria-current]{flex-basis:7px;width:7px}
+.sh-repeat-collection .sh-repeat-indicator i{flex-shrink:0;pointer-events:none}
 @media (pointer:coarse),(max-width:1199px){.sh-repeat-collection .sh-repeat-controls [data-refresh]{display:none}}
+@media(prefers-reduced-motion:reduce){.sh-repeat-collection .sh-repeat-indicator button{transition:none}}

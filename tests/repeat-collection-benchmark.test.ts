@@ -123,6 +123,27 @@ it('G12: a nonvirtualized carousel keeps the current page aligned to its mounted
   expect([...track.querySelectorAll<HTMLElement>(':scope > [data-current]')].map(item => item.textContent)).toEqual(['2', '3']);
   view.unmount();
 });
+it('G12: a 15-page carousel keeps individually selectable pill indicators', () => {
+  cleanup(); geometry();
+  const carousel = { minItemWidth: 160, maxItemWidth: 240, snap: 'page' as const, rows: 1, indicator: 'pill-dots' as const };
+  const view = render(createElement(CollectionStrip, { props: { ...props, layout: 'horizontal-carousel', carousel }, children: Array.from({ length: 30 }, (_, at) => createElement('div', { key: at }, String(at))) }));
+  const track = view.container.querySelector<HTMLElement>('.sh-repeat-strip-track')!;
+  const scroll = vi.fn();
+  track.scrollTo = scroll;
+  const indicators = view.container.querySelector('.sh-repeat-indicator')!;
+  expect(indicators.hasAttribute('data-pill')).toBe(true);
+  expect(indicators.querySelectorAll('button')).toHaveLength(15);
+  expect(indicators.querySelectorAll('button i')).toHaveLength(15);
+  expect(view.getByRole('button', { name: 'Page 1' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(view.getByRole('button', { name: 'Page 8' }));
+  expect(scroll).toHaveBeenLastCalledWith({ left: 7 * track.clientWidth, behavior: 'auto' });
+  expect(indicators.querySelectorAll('[aria-current]')).toHaveLength(1);
+  expect(view.getByRole('button', { name: 'Page 8' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(view.getByRole('button', { name: 'Page 15' }));
+  expect(scroll).toHaveBeenLastCalledWith({ left: 14 * track.clientWidth, behavior: 'auto' });
+  expect(view.getByRole('button', { name: 'Page 15' }).getAttribute('aria-current')).toBe('page');
+  view.unmount();
+});
 it('G12: a scaled iPad carousel fits five 160-point cards in a 1024-point viewport', () => {
   geometry();
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')!;
