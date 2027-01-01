@@ -24,7 +24,11 @@ describe('W06 generic tiles and alerts', () => {
     expect(stylePresets).toHaveLength(10);
     expect(suggestStylePreset({ entityId: 'binary_sensor.example', deviceClass: 'connectivity' })).toBe('binary-connectivity');
     expect(suggestStylePreset({ entityId: 'binary_sensor.example', deviceClass: 'plug' })).toBeUndefined();
+    expect(suggestStylePreset({ entityId: 'cover.example', deviceClass: 'garage' })).toBe('garage-door');
+    expect(suggestStylePreset({ entityId: 'vacuum.example' })).toBe('robot-vacuum');
     expect(suggestStylePreset({ entityId: 'lawn_mower.example' })).toBe('robot-mower');
+    expect(stylePreset('garage-door')).toMatchObject({ name: 'Garage door', domain: 'cover' });
+    expect(stylePreset('robot-vacuum')).toMatchObject({ name: 'Robot vacuum', domain: 'vacuum', rules: expect.arrayContaining([{ states: ['paused'], class: 'warning', active: false, icon: 'robotic.vacuum' }]) });
     expect(stylePreset('lock')?.request?.pendingStates).toEqual({ lock: 'locking', unlock: 'unlocking' });
     expect(stylePreset('garage-door')?.request?.pendingStates).toEqual({ open_cover: 'opening', close_cover: 'closing' });
     expect(issues(tile())).toEqual([]);
@@ -55,8 +59,8 @@ describe('W06 generic tiles and alerts', () => {
     expect(binarySensorLook('smoke')).toBe('detector');
     expect(binarySensorLook('connectivity')).toBe('connectivity');
     const first = installTemplate(base(), binarySensorTile, { entityId: 'binary_sensor.demo', deviceClass: 'smoke' });
-    const second = installTemplate(first.document, binarySensorTile, { entityId: 'binary_sensor.other', deviceClass: 'battery' });
-    const ref = templateRef(binarySensorTile, 'sensor', second.installed, { entityId: 'binary_sensor.other', deviceClass: 'battery' });
+    const second = installTemplate(first.document, binarySensorTile, { entityId: 'binary_sensor.demo_other', deviceClass: 'battery' });
+    const ref = templateRef(binarySensorTile, 'sensor', second.installed, { entityId: 'binary_sensor.demo_other', deviceClass: 'battery' });
     expect(ref.values).toMatchObject({ look: 'notice', style: 'binary-notice' });
     expect(second.document.stateStyles?.styles.map(style => style.id)).toEqual(expect.arrayContaining(['binary-detector', 'binary-notice']));
     expect(compile(ref, second.document).capabilities).toContain('sh.state-style@1');

@@ -12,7 +12,7 @@ const withFallback = (rules: StateRule[]): { rules: StateRule[]; fallback: State
   return { rules, fallback };
 };
 
-const garageDoor: StateStyleDefinition = {
+const doorStyle: StateStyleDefinition = {
   id: 'garage-door', name: 'Garage door', domain: 'cover', actionId: 'door', togglesDisc: true,
   ...withFallback([
     { states: ['closed'], class: 'resting', active: false, action: act('Open', 'door.garage.closed', 'open_cover') },
@@ -49,16 +49,17 @@ const blind: StateStyleDefinition = {
   ]),
   request: { lockoutSeconds: 2, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 4, onTimeout: 'error', errorWords: "Didn't Respond" },
 };
+const robotIcon = 'robotic.vacuum';
 const robot: StateStyleDefinition = {
   id: 'robot', name: 'Robot', domain: 'vacuum', actionId: 'robot',
   ...withFallback([
     { states: ['docked'], class: 'resting', active: false, icon: 'house' },
-    { states: ['idle'], class: 'resting', active: false, icon: 'robotic.vacuum' },
-    { states: ['cleaning', 'mowing'], class: 'resting', active: true, icon: 'robotic.vacuum', indicator: 'breathe' },
-    { states: ['paused'], class: 'warning', active: false, icon: 'robotic.vacuum' },
-    { states: ['returning'], class: 'in-progress', active: false, icon: 'robotic.vacuum' },
-    { states: ['error'], class: 'error', active: false, icon: 'robotic.vacuum' },
-    { states: unknownStates, class: 'unknown', active: false, icon: 'robotic.vacuum' },
+    { states: ['idle'], class: 'resting', active: false, icon: robotIcon },
+    { states: ['cleaning', 'mowing'], class: 'resting', active: true, icon: robotIcon, indicator: 'breathe' },
+    { states: ['paused'], class: 'warning', active: false, icon: robotIcon },
+    { states: ['returning'], class: 'in-progress', active: false, icon: robotIcon },
+    { states: ['error'], class: 'error', active: false, icon: robotIcon },
+    { states: unknownStates, class: 'unknown', active: false, icon: robotIcon },
   ]),
 };
 const detector: StateStyleDefinition = {
@@ -84,21 +85,21 @@ const switchStyle: StateStyleDefinition = {
 };
 
 const renamed = (style: StateStyleDefinition, id: string, name: string, domain = style.domain): StateStyleDefinition => ({ ...style, id, name, domain });
-const robotVacuum = { ...renamed(robot, 'robot-vacuum', 'Robot vacuum'), rules: robot.rules.map(rule => ({ ...rule, states: rule.states.filter(state => state !== 'mowing') })) };
+const robotCleaner = { ...renamed(robot, 'robot-vacuum', 'Robot vacuum'), rules: robot.rules.map(rule => ({ ...rule, states: rule.states.filter(state => state !== 'mowing') })) };
 const robotMower = { ...renamed(robot, 'robot-mower', 'Robot mower', 'lawn_mower'), rules: robot.rules.map(rule => ({ ...rule, states: rule.states.filter(state => state !== 'cleaning') })) };
 const binaryDetector = { ...renamed(detector, 'binary-detector', 'Binary detector'), rules: detector.rules.map(rule => rule.states.includes('off') ? { ...rule, text: 'Clear' } : rule.states.includes('on') ? { ...rule, text: 'Detected' } : rule) };
 const binaryNotice = { ...renamed(notice, 'binary-notice', 'Binary notice'), rules: notice.rules.map(rule => rule.states.includes('off') ? { ...rule, text: 'OK' } : rule.states.includes('on') ? { ...rule, text: 'Needs Attention' } : rule) };
 const binaryConnectivity = { ...renamed(notice, 'binary-connectivity', 'Binary connectivity'), rules: notice.rules.map(rule => rule.states.includes('off') ? { ...rule, class: 'warning' as const, active: false, text: 'Disconnected' } : rule.states.includes('on') ? { ...rule, class: 'resting' as const, active: true, text: 'Connected' } : rule) };
-export const stylePresets: readonly StateStyleDefinition[] = [garageDoor, lock, blind, robotVacuum, robotMower, renamed(switchStyle, 'switch-plain', 'Switch'), renamed(switchStyle, 'boolean-plain', 'Boolean', 'input_boolean'), binaryDetector, binaryNotice, binaryConnectivity];
+export const stylePresets: readonly StateStyleDefinition[] = [doorStyle, lock, blind, robotCleaner, robotMower, renamed(switchStyle, 'switch-plain', 'Switch'), renamed(switchStyle, 'boolean-plain', 'Boolean', 'input_boolean'), binaryDetector, binaryNotice, binaryConnectivity];
 export type StylePresetId = typeof stylePresets[number]['id'];
 export const stylePreset = (id: string | undefined): StateStyleDefinition | undefined => stylePresets.find(style => style.id === id);
 
 /** The Studio's single-domain suggestion for an entity, by domain and device class. */
 export function suggestStylePreset({ entityId, deviceClass }: { entityId: string; deviceClass?: string }): StylePresetId | undefined {
   const domain = entityId.split('.')[0];
-  if (domain === 'cover') return deviceClass && ['garage', 'gate', 'door'].includes(deviceClass) ? 'garage-door' : 'blind';
+  if (domain === 'cover') return deviceClass && ['garage', 'gate', 'door'].includes(deviceClass) ? doorStyle.id : 'blind';
   if (domain === 'lock') return 'lock';
-  if (domain === 'vacuum') return 'robot-vacuum';
+  if (domain === robot.domain) return robotCleaner.id;
   if (domain === 'lawn_mower') return 'robot-mower';
   if (domain === 'switch') return 'switch-plain';
   if (domain === 'input_boolean') return 'boolean-plain';

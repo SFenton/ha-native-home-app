@@ -185,13 +185,13 @@ const entries: readonly Entry[] = [
     const value = source ? { type: 'read' as const, from: { type: 'source' as const, sourceId: source.id, path: ['state'] }, as: 'string' as const, missing: 'unavailable' as const } : literal('Value');
     return { sources: created, node: { ...base('readout', name ?? 'New Readout'), type: 'status-pill', icon: symbol('gauge'), props: { value, detail: literal(''), tone: 'neutral', unavailableText: 'Unavailable' } } as CompositionNode };
   } },
-  // A robot's map: it asks "Map of" first, and takes its robot from the document's own vacuum sources.
+  // A robot's map: it asks "Map of" first, and takes its robot from the document's own model sources.
   { type: 'vacuum-control', key: 'map', name: 'Map', glyph: 'map', asks: 'robot', make: () => { throw new Error('Choose a robot first.'); } },
 ];
 /** The catalog: every entry with its key (the node type unless it says otherwise). */
 export const tileTypes: readonly TileType[] = entries.map(entry => ({ ...entry, key: entry.key ?? entry.type }));
 
-/** The map of a robot: the primitive's starting values, over the document's vacuum source. */
+/** The map of a robot: the primitive's starting values, over the document's model source. */
 export function makeMap(sourceId: string, title: string): Made {
   const node = { ...base('map', `${title} map`), type: 'vacuum-control', props: { sourceId, primitive: { kind: 'map', overlay: 'rooms', height: 300, runtimeHeight: 400, label: `${title} map`, loadingText: 'Loading', unavailableText: 'Unavailable', locate: true } } } as CompositionNode;
   return { node, sources: [] };

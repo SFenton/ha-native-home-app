@@ -162,7 +162,7 @@ export interface StateMapDraft { rules: StateRule[]; fallback: StateFallback; un
 
 /**
  * Fills a state map from Home Assistant's own states and names. Each state gets its default class and `active` (alarm `pending`,
- * lock `open` and vacuum `paused` are warnings). States seen only in history are listed after them as unclassified. The map always
+ * lock `open` and robot `paused` are warnings). States seen only in history are listed after them as unclassified. The map always
  * ends with a fallback: `unknown`, or resting for an open-ended state (a sensor value, a select, a zone).
  */
 export function buildStateMap(entityId: string, states: HaState[], history: string[] = [], deviceClass?: string, openEnded = false): StateMapDraft {

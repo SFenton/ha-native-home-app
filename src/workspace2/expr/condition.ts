@@ -110,7 +110,7 @@ export function entityOfSource(ctx: NameContext, sourceId: string): string | und
   return source?.kind === 'ha-entity' && source.entityId?.type === 'literal' && typeof source.entityId.value === 'string' ? source.entityId.value : undefined;
 }
 
-/** The short name of what an operand gives: "Garage Door", "Garage Door · temperature", "Time", or its fixed text. */
+/** The short name of what an operand gives: "Entry Door", "Entry Door · temperature", "Time", or its fixed text. */
 export function operandName(operand: Operand | FormFlowOperand, ctx: NameContext): string {
   const special = logicOperandName(operand, ctx.logic);
   if (special !== undefined) return special;

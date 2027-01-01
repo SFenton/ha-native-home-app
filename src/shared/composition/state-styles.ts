@@ -172,7 +172,7 @@ const warn = (active = true): StateDefault => ({ class: 'warning', active, class
 const fail = (active = true): StateDefault => ({ class: 'error', active, classified: true });
 const unknownDefault: StateDefault = { class: 'unknown', active: false, classified: true };
 /**
- * The class and `active` Home Assistant's own states get by default, by domain. Alarm `pending`, lock `open` and vacuum `paused` are
+ * The class and `active` Home Assistant's own states get by default, by domain. Alarm `pending`, lock `open` and robot `paused` are
  * warnings. A state no table knows is resting and unlit with `classified: false`, so the editor lists it as unclassified.
  */
 const domainDefaults: Record<string, Record<string, StateDefault>> = {
