@@ -1,6 +1,7 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { CompositionActionSlot, CompositionDocument } from '../shared/composition/schema';
 import type { Json } from '../shared/types';
+import { httpCaptureVersion, subscribeHttpCapture } from '../shared/http-preview';
 import { planAction, type ActionPlan } from './actions';
 import { AlertOverlay } from './AlertOverlay';
 import type { AlertSpec } from './alert';
@@ -218,7 +219,8 @@ export default function Preview2(props: Preview2Props) {
   const dataSources = useMemo(() => previewSources(document), [document.dataSources, document.pages, document.modals, document.componentLibrary]); // eslint-disable-line react-hooks/exhaustive-deps
   // The clock `clock` and `date` operands read; it ticks once a second only while the document reads `now-second` (`sh.countdown@1`).
   const clock = usePreviewClock(useReadsSecondClock(document));
-  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, overlay, undefined, clock), [dataSources, resolvedHouse, overlay, clock]);
+  const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
+  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, overlay, undefined, clock), [dataSources, resolvedHouse, overlay, clock, captureVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const localState = document.localState;
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);

@@ -54,10 +54,12 @@ authentication, headers, paths, methods, body templates and limits; none enter
 published JSON, exports or samples. Header values are write-only and secrets
 are never read back. Origin, auth or private-network changes clear secrets
 and un-resent custom headers. Non-GET requests default to administrator access
-and disabled writes; test writes require explicit confirmation. The response
-shape and samples are local preview data, never published. The `http_proxy`
-endpoint uses bearer authentication, never signed URLs; client uploads always
-use POST, independently of upstream POST/PUT.
+and disabled writes; test writes require explicit confirmation. Local captured
+samples and images stay in browser session storage and are never published;
+clicking "Use as response shape" explicitly writes the inferred schema into the
+flow's `responseShape` contract field. The `http_proxy` endpoint uses bearer
+authentication, never signed URLs; client uploads always use POST, independently
+of upstream POST/PUT.
 
 Threat model: administrators are trusted, but published layouts are readable
 by signed-in users, so request IDs and parameters are not secrets. The broker
