@@ -36,6 +36,14 @@ const unknownPolicy = { show: 'Show', hide: 'Hide', keep: 'Keep last' };
 
 /** Entries by `<owner type>.<path>` or `*.<path>` / `*.<last key>`. */
 const authored: Record<string, FieldLabel> = {
+  'remote-image.props.image': entry('HTTP Request', { group: 'what', order: 2 }),
+  'remote-image.props.image.requestId': entry('Request ID', { hidden: true }),
+  'remote-image.props.image.params': entry('Parameters', { hidden: true }),
+  'remote-image.props.aspect': entry('Aspect', { group: 'look', order: 2 }),
+  'remote-image.props.fit': entry('Fit', { group: 'look', order: 3 }),
+  'remote-image.props.corner': entry('Corners', { group: 'look', order: 4 }),
+  'remote-image.props.placeholderSymbol': entry('Placeholder symbol', { group: 'look', order: 5 }),
+  'remote-image.a11y': entry('Accessibility', { group: 'behaviour', order: 2 }),
   'schedule-editor.props.scheduleId': entry('Schedule ID', { order: 2 }),
   'schedule-editor.props.scheduleEntityId': entry('Schedule entity', { order: 3 }),
   'schedule-editor.props.enabledEntityId': entry('Enabled entity', { order: 4 }),

@@ -12,6 +12,7 @@ Wallpaper
 State Styles
 Flows
 Data
+Connections & Requests
 Local State
 Links
 App Launch

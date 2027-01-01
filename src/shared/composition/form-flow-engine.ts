@@ -13,6 +13,7 @@ export class FlowCallError extends Error {
 
 export interface FlowHost {
   call(op: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
+  http?(op: { id: string; requestId: string; params: Json; body?: Json; upload?: true; timeoutMs: number; response: boolean }): Promise<Json>;
   now(): Date;
   timeZone: string;
   uuid(): string;
@@ -108,7 +109,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   const results: Record<string, Json> = {};
   const uuidNumbers = new Map<string, number>();
   const closedSnapshot = new Map<string, { state: FlowOperationState; failure?: string }>();
-  const engine = new ActionEngine({ call: async op => {
+  const engine = new ActionEngine({ http: host.http, call: async op => {
     try { return await host.call(op); } catch (cause) { throw cause instanceof FlowCallError ? new ActionError(cause.reason) : cause; }
   }, uuid: host.uuid, notify: () => changed() });
   const pendingCalls: FlowCallSnapshot[] = [];
@@ -261,7 +262,8 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     }
     const reusesInput = sameInput || operation.reuse === 'same-input';
     const normalized = lowerFormOperation(operation, evaluated.target, evaluated.data);
-    const attempt = engine.call({ ...normalized, fingerprint: evaluated.fingerprint, policy: reusesInput ? 'reuse' : 'replace',
+    const body = operation.http?.body ? evaluate(operation.http.body, input) : undefined;
+    const attempt = engine.call({ ...normalized, ...(normalized.http && body !== undefined ? { http: { ...normalized.http, body } } : {}), fingerprint: evaluated.fingerprint, policy: reusesInput ? 'reuse' : 'replace',
       accept: response => !operation.failWhen || !condition(operation.failWhen, { id, response }),
       failureMessage: response => text(operation.failureText, response === undefined ? undefined : { id, response }),
     }, { queue: true, started: call => {
@@ -269,7 +271,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         const value = call.data[operation.idempotencyKey];
         if (typeof value === 'string' && !uuidNumbers.has(value)) uuidNumbers.set(value, uuidNumbers.size + 1);
       }
-      pendingCalls.push({ id, service: operation.service, ...(call.target === undefined ? {} : { target: call.target }), data: call.data });
+      pendingCalls.push({ id, service: operation.service ?? operation.http!.requestId, ...(call.target === undefined ? {} : { target: call.target }), data: call.data });
       changed();
     }, succeeded: response => {
       const current = { id, response };

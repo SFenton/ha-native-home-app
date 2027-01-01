@@ -21,6 +21,7 @@ import { AvatarNode } from './avatar';
 import { ActionTileNode, StateTileNode, NavigationTileNode, RoomCardNode, RoomChipNode, RoomOverviewTileNode, StatusChipNode } from './tiles';
 import { BedroomControlNode, BootstrapMessageNode, CameraControlsNode, CameraVideoNode, CameraViewerNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RoomNavigationGridNode, RowCollectionNode, WeatherPanelNode } from './panels';
 import { ScheduleEditorNode } from './schedule-editor';
+import { RemoteImageNode } from './remote-image';
 
 type Draw<T extends CompositionNode['type']> = (props: { node: Extract<CompositionNode, { type: T }> }) => React.JSX.Element | null;
 type Registry = { [T in CompositionNode['type']]?: Draw<T> };
@@ -29,6 +30,7 @@ type Registry = { [T in CompositionNode['type']]?: Draw<T> };
  * The node types the preview draws. A type with no entry (an unknown or future one) falls through to the placeholder.
  */
 export const registry: Registry = {
+  'remote-image': RemoteImageNode,
   'tile-grid': TileGridNode, section: SectionNode, 'status-rail': StatusRailNode, 'room-section': RoomSectionNode, 'paged-row': PagedRowNode, 'local-tabs': LocalTabsNode, overlay: OverlayNode,
   text: TextNode, 'info-box': InfoBoxNode, 'status-pill': StatusPillNode, row: RowNode, 'settings-link': SettingsLinkNode, 'primary-button': PrimaryButtonNode, 'account-header': AccountHeaderNode,
   'inline-alert': ({ node }) => <ClimateAwayNotice sourceId={node.binding.sourceId} icon={node.icon.name} props={node.props}/>,

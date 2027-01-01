@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Json } from '../../shared/types';
 import {
-  evaluatePipeline, heldResponse, requestShape, type FlowContext, type PipelineInputs, type RunResult, type Shape,
+  evaluatePipeline, heldResponse, inferShapeFromSamples, requestShape, type FlowContext, type PipelineInputs, type RunResult, type Shape,
 } from '../../shared/composition/pipeline';
 import { heldEntity, type NativeState } from '../../shared/native-state';
 
@@ -81,6 +81,18 @@ export function useSample(flowId: string): { sample?: Sample; hide: boolean } {
 /** Reads without subscribing (the pure parts, tests). */
 export const sampleOf = (flowId: string): Sample | undefined => read().samples[flowId];
 
+/** A captured HTTP response teaches structure, never literal sample values that would enter a publication. */
+export function capturedShape(json: Json): Shape {
+  const strip = (shape: Shape): Shape => {
+    if (shape.kind === 'string') { const { enum: _values, ...rest } = shape; return rest; }
+    if (shape.kind === 'array') return { ...shape, of: strip(shape.of) };
+    if (shape.kind === 'union') return { ...shape, of: shape.of.map(strip) };
+    if (shape.kind === 'object') return { ...shape, fields: Object.fromEntries(Object.entries(shape.fields).map(([key, field]) => [key, { ...field, shape: strip(field.shape) }])) };
+    return shape;
+  };
+  return strip(inferShapeFromSamples([json]));
+}
+
 // MARK: Demo data
 
 /** A made-up answer of a shape, so a flow draws something before Home Assistant has answered. Never your data. */
@@ -124,16 +136,21 @@ export function flowData(inputs: PipelineInputs, held: { states?: ReadonlyMap<st
   const { request } = inputs;
   let response: Json | undefined, source: DataSource = 'none';
   if (request.type === 'entities' && !held.states?.size) { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
-  else {
+  else if (request.type !== 'http-request') {
     response = heldResponse(request, id => heldEntity(held.states?.get(id)));
     if (response !== undefined) source = 'live';
   }
   if (response === undefined && held.live !== undefined && !held.hide && (request.type === 'service-response' || request.type === 'ha-subscription')) { source = 'live'; response = held.live; }
   if (response === undefined && held.sample && !held.hide) { source = 'sample'; response = held.sample.json; }
+  if (response === undefined && request.type === 'http-request' && !held.hide) {
+    const sample = heldResponse(request, () => undefined);
+    if (sample !== undefined) { source = 'sample'; response = sample; }
+  }
+  if (response === undefined && request.type === 'http-request' && held.live !== undefined && !held.hide) { source = 'live'; response = held.live; }
   if (response === undefined) {
     const today = held.context.clock.now.slice(0, 10);
     if (request.type === 'ha-subscription') { source = 'demo'; response = demoLive(request, today); }
-    else if (request.type === 'service-response' || request.type === 'entity-attribute') { source = 'demo'; response = demoFromShape(request.responseShape, today); }
+    else if (request.type === 'service-response' || request.type === 'http-request' || request.type === 'entity-attribute') { source = 'demo'; response = demoFromShape(request.responseShape, today); }
   }
   if (response === undefined) return { source: 'none' };
   const result = evaluatePipeline(inputs, response, held.context);

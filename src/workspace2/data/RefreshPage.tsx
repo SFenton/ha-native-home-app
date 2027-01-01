@@ -21,7 +21,7 @@ function RefreshBody({ draft, flowId }: { draft: Draft; flowId: string }) {
   const document = useDraftDocument(draft);
   const source = flowById(document, flowId);
   if (!source || !source.inputs.refresh) return null;
-  const inputs = source.inputs, refresh = inputs.refresh!, service = inputs.request.type === 'service-response';
+  const inputs = source.inputs, refresh = inputs.refresh!, service = inputs.request.type === 'service-response' || inputs.request.type === 'http-request';
   const set = (next: PipelineInputs['refresh']) => draft.set(updateFlow(draft.get(), flowId, held => ({ ...held, refresh: next })));
   const toggle = (trigger: typeof refreshTriggers[number]) => {
     const on = refresh.on.includes(trigger) ? refresh.on.filter(item => item !== trigger) : refreshTriggers.filter(item => item === trigger || refresh.on.includes(item));

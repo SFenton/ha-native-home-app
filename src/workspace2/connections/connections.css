@@ -1,0 +1,9 @@
+.w2-http { min-width: 0; }
+.w2-http-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.w2-http-editor, .w2-http-secret { display: grid; gap: 8px; }
+.w2-http label { display: grid; gap: 4px; }
+.w2-http input, .w2-http select, .w2-http textarea, .w2-http button { min-height: 44px; min-width: 44px; max-width: 100%; }
+.w2-http textarea { min-height: 64px; font-family: monospace; }
+.w2-http pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.w2-http img { max-width: 100%; }
+@media (max-width: 700px) { .w2-http-columns { grid-template-columns: 1fr; } }

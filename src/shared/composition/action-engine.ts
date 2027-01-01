@@ -5,6 +5,7 @@ import type { CallService } from './expression';
 import { ACTION_LIMITS, localOperand, localScalar, revertMs, type ActionStep, type SequenceAction, type UndoSpec } from './action-schema';
 import type { GenericOptimisticStore, OptimisticOwner, OptimisticTarget } from './optimistic-store';
 import { acceptsLocalValue, type LocalField } from './shell';
+import type { HttpRequestRef } from './http-request';
 
 export type AttemptState = 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
 export type FailureKind = 'not-sent' | 'timeout' | 'transport' | 'rejected' | 'response';
@@ -12,12 +13,14 @@ export class ActionError extends Error { constructor(readonly kind: FailureKind)
 export type DuplicatePolicy = 'ignore' | 'latest' | 'reuse' | 'replace';
 export interface NormalizedCall {
   id: string; domain: string; service: string; target?: Json; data: Json; response: boolean; timeoutMs?: number;
+  http?: { requestId: string; body?: Json; upload?: true };
   retrySafe?: boolean; retry?: { attempts: number; delayMs: number }; idempotencyKey?: string; optimistic?: CallService['optimistic'];
   failureText?: string; ok?: boolean; accept?(result: Json): boolean; policy?: DuplicatePolicy; fingerprint?: string;
   failureMessage?(result?: Json): string;
 }
 export interface ActionHost {
   call(call: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
+  http?(call: { id: string; requestId: string; params: Json; body?: Json; upload?: true; timeoutMs: number; response: boolean }): Promise<Json>;
   now?(): number; later?(ms: number, callback: () => void): () => void; sleep?(ms: number): Promise<void>;
   uuid?(): string; revision?(): number; environment?(): Environment; liveEnvironment?(): Environment;
   refresh?(target: { sourceId?: string; providerId?: string }): Promise<void>;
@@ -46,7 +49,9 @@ const same = (a: unknown, b: unknown) => canonical(a as Json) === canonical(b as
 const baseEnvironment: Environment = { read: () => ({ status: 'unavailable' }) };
 
 export function lowerFormOperation(op: FormFlowOperation, target: Json | undefined, data: Json): NormalizedCall {
-  return { id: op.id, domain: op.service.split('.')[0], service: op.service.split('.')[1], target, data, response: op.kind === 'response',
+  const [domain, service] = op.service?.split('.') ?? ['http', op.http!.requestId];
+  return { id: op.id, domain, service, target, data, response: op.kind === 'response',
+    ...(op.http ? { http: { requestId: op.http.requestId, ...(op.http.upload ? { upload: true } : {}) } } : {}),
     timeoutMs: op.timeoutSeconds * 1000, idempotencyKey: op.idempotencyKey, policy: op.reuse === 'same-input' ? 'reuse' : 'replace' };
 }
 export class ActionEngine {
@@ -57,6 +62,7 @@ export class ActionEngine {
   private failureMessages = new Map<string, string>();
   private idempotency = new Map<string, { fingerprint: string; value: string }>();
   private timers = new Map<string, () => void>();
+  private abandoned = new Map<string, { generation: number; reject: () => void }>();
   private active = 0;
   private queue: (() => void)[] = [];
   private listeners = new Set<() => void>();
@@ -68,8 +74,8 @@ export class ActionEngine {
   isSending(key: string) { return this.inFlight.has(key); }
   isPending(site: string) { return this.store?.isPending(site) ?? false; }
   isFailed(site: string) { return this.store?.isFailed(site) ?? false; }
-  clear() { for (const cancel of this.timers.values()) cancel(); this.timers.clear(); this.generations.clear(); this.inFlight.clear(); this.states.clear(); this.lastSuccess.clear(); this.failureMessages.clear(); this.idempotency.clear(); this.queue = []; this.changed(); }
-  cancel(key: string) { this.generations.set(key, (this.generations.get(key) ?? 0) + 1); this.timers.get(key)?.(); this.timers.delete(key); this.inFlight.delete(key); this.states.set(key, 'idle'); this.failureMessages.delete(key); this.changed(); }
+  clear() { for (const cancel of this.timers.values()) cancel(); for (const pending of this.abandoned.values()) pending.reject(); this.abandoned.clear(); this.timers.clear(); this.generations.clear(); this.inFlight.clear(); this.states.clear(); this.lastSuccess.clear(); this.failureMessages.clear(); this.idempotency.clear(); this.queue = []; this.changed(); }
+  cancel(key: string) { this.generations.set(key, (this.generations.get(key) ?? 0) + 1); this.abandoned.get(key)?.reject(); this.abandoned.delete(key); this.timers.get(key)?.(); this.timers.delete(key); this.inFlight.delete(key); this.states.set(key, 'idle'); this.failureMessages.delete(key); this.changed(); }
   skip(key: string) { this.cancel(key); this.states.set(key, 'skipped'); this.changed(); }
   rejectUnresolved(key: string, message: string) { this.states.set(key, 'failed'); this.failureMessages.set(key, message); this.changed(); }
   private schedule(key: string, generation: number, run: () => Promise<Json>): Promise<Json> {
@@ -132,7 +138,8 @@ export class ActionEngine {
       if (this.generations.get(key) !== owner.generation) return settle('failed');
       const run = async () => {
         if (this.generations.get(key) !== owner.generation) return null;
-        const request = this.host.call({ id: call.id, service: `${call.domain}.${call.service}`, target: call.target, data, timeoutMs: call.timeoutMs ?? 0, response: call.response });
+        const request = call.http && this.host.http ? this.host.http({ id: call.id, requestId: call.http.requestId, params: data, ...(call.http.body !== undefined ? { body: call.http.body } : {}), ...(call.http.upload ? { upload: true } : {}), timeoutMs: call.timeoutMs ?? 0, response: call.response })
+          : this.host.call({ id: call.id, service: call.http ? call.http.requestId : `${call.domain}.${call.service}`, target: call.target, data, timeoutMs: call.timeoutMs ?? 0, response: call.response });
         if (call.timeoutMs === undefined) return request;
         let cancel: (() => void) | undefined;
         try { return await Promise.race([request, new Promise<never>((_, reject) => { cancel = (this.host.later ?? later)(call.timeoutMs!, () => reject(new ActionError('timeout'))); })]); }
@@ -140,8 +147,10 @@ export class ActionEngine {
       };
       let result: Json;
       try {
-        if (attempt === 0) options.started?.({ id: call.id, service: `${call.domain}.${call.service}`, target: call.target, data, timeoutMs: call.timeoutMs ?? 0, response: call.response });
-        result = await (options.queue ? this.schedule(key, owner.generation, run) : run());
+        if (attempt === 0) options.started?.({ id: call.id, service: call.http ? call.http.requestId : `${call.domain}.${call.service}`, target: call.target, data, timeoutMs: call.timeoutMs ?? 0, response: call.response });
+        const cancellation = new Promise<never>((_, reject) => { this.abandoned.set(key, { generation: owner.generation, reject: () => reject(new ActionError('transport')) }); });
+        try { result = await Promise.race([options.queue ? this.schedule(key, owner.generation, run) : run(), cancellation]); }
+        finally { if (this.abandoned.get(key)?.generation === owner.generation) this.abandoned.delete(key); }
       }
       catch (cause) {
         const kind = cause instanceof ActionError ? cause.kind : 'transport';
@@ -179,6 +188,17 @@ export class ActionEngine {
       if (entry.op === 'patch') { const fields: Record<string, Json> = {}; for (const [name, operand] of Object.entries(entry.fields)) { const val = evaluated(operand); if (val !== undefined) fields[name] = val; } this.store?.commit({ ...common, op: 'patch', value: fields }, undefined); }
     }
   }
+  async http(action: HttpRequestRef & { body?: import('./expression').FormFlowOperand; refresh?: string[] }, options: { controlKey?: string; visualSite?: string; response?: boolean; id?: string } = {}): Promise<ActionOutcome> {
+    const environment = this.host.environment?.() ?? baseEnvironment;
+    const evaluate = (operand: import('./expression').FormFlowOperand) => { const value = evaluateOperand(operand, environment); return value.status === 'value' ? value.value : undefined; };
+    const params: Record<string, Json> = {};
+    for (const [key, operand] of Object.entries(action.params)) { const value = evaluate(operand); if (value !== undefined) params[key] = value; }
+    const body = action.body ? evaluate(action.body) : undefined;
+    const id = options.id ?? action.requestId;
+    const outcome = await this.call({ id, domain: 'http', service: action.requestId, http: { requestId: action.requestId, ...(body !== undefined ? { body } : {}) }, data: params, response: options.response ?? false, timeoutMs: 30_000 }, { controlKey: options.controlKey, visualSite: options.visualSite });
+    if (outcome.state === 'succeeded') for (const sourceId of action.refresh ?? []) await this.host.refresh?.({ sourceId });
+    return outcome;
+  }
   async sequence(sequence: SequenceAction, options: { controlKey?: string; visualSite?: string; toast?(offer: ActionToastOffer): void; results?: Record<string, Json>; states?: Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'> } = {}): Promise<ActionOutcome> {
     const key = options.controlKey ?? 'sequence', visualSite = options.visualSite ?? key;
     if (this.isSending(key)) return { state: 'ignored' };
@@ -203,7 +223,23 @@ export class ActionEngine {
         const id = step.id ?? `${depth}:${index}`;
         if (!predicate(step.when)) { states[id] = 'skipped'; continue; }
         if (step.type === 'sequence') return fail(step);
-        if (step.type === 'call-service') {
+        if (step.type === 'http-request') {
+          states[id] = 'running';
+          if (step.confirmation?.type === 'additional' && asksFirst(step.confirmation.when, environment())) {
+            const confirmation = step.confirmation;
+            const answer = await prompt({ ...confirmation, type: 'confirm', id, message: confirmation.message ? { type: 'literal', value: confirmation.message } : undefined }, confirmation.message);
+            if (answer === false) { states[id] = 'skipped'; return { state: 'cancelled' }; }
+            if (answer === 'superseded') return { state: 'superseded' };
+          }
+          const params: Record<string, Json> = {};
+          for (const [name, operand] of Object.entries(step.params)) { const val = evaluate(operand); if (val !== undefined) params[name] = val; }
+          const body = step.body ? evaluate(step.body) : undefined;
+          const outcome = await this.call({ id, domain: 'http', service: step.requestId, http: { requestId: step.requestId, ...(body !== undefined ? { body } : {}) }, data: params, response: step.id !== undefined, timeoutMs: 30_000 }, { controlKey: `${key}/${id}`, visualSite, policy: 'replace' });
+          if (outcome.state !== 'succeeded') return fail(step);
+          if (outcome.result !== undefined) results[id] = outcome.result;
+          for (const sourceId of step.refresh ?? []) await this.host.refresh?.({ sourceId });
+          states[id] = 'succeeded';
+        } else if (step.type === 'call-service') {
           states[id] = 'running';
           if (step.confirmation?.type === 'additional' && asksFirst(step.confirmation.when, environment())) {
             const confirmation = step.confirmation;
@@ -291,6 +327,7 @@ export class ActionEngine {
       const spec = sequence.undo, message = text(spec.message);
       const resolvable = (steps: readonly ActionStep[]): boolean => steps.every(step => {
         if (step.type === 'call-service') return (!step.data || evaluate(step.data) !== undefined) && Object.values(step.target ?? {}).every(operand => !operand || evaluate(operand) !== undefined) && (!step.onSuccess || resolvable(step.onSuccess)) && (!step.onError || resolvable(step.onError.steps));
+        if (step.type === 'http-request') return Object.values(step.params).every(operand => evaluate(operand) !== undefined) && (!step.body || evaluate(step.body) !== undefined);
         if (step.type === 'set-local') return localScalar(step.value) || evaluate(step.value) !== undefined;
         return true;
       });

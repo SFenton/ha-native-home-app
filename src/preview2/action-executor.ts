@@ -3,6 +3,7 @@ import { ActionEngine, ActionError, type ActionHost } from '../shared/compositio
 import { GenericOptimisticStore } from '../shared/composition/optimistic-store';
 import type { LocalValue } from '../shared/composition/shell';
 import type { ResolvedCall } from './projections';
+import { localSample } from '../shared/http-preview';
 
 export const SEND_USE_CALLS_TO_HOME_ASSISTANT = false as boolean;
 export type ActionOutcomeMode = 'auto' | 'reject' | 'timeout' | 'silent';
@@ -17,6 +18,13 @@ export function createPreviewActionEngine(options: { mode?: ActionOutcomeMode | 
   const engine = new ActionEngine({
     environment: options.environment, liveEnvironment: options.liveEnvironment, target: options.target, navigate: options.navigate, confirm: options.confirm, choose: options.choose, failure: options.failure,
     local: options['local'], setLocal: options.setLocal, field: options.field, notify: options.onChange,
+    async http(call) {
+      const mode = typeof options.mode === 'function' ? options.mode() : options.mode ?? 'auto';
+      if (mode === 'reject') throw new ActionError('rejected');
+      if (mode === 'timeout' || mode === 'silent') return new Promise(() => {});
+      if (options.delayMs) await new Promise(resolve => setTimeout(resolve, options.delayMs));
+      return localSample(call.requestId) ?? {};
+    },
     async call(call) {
       const mode = typeof options.mode === 'function' ? options.mode() : options.mode ?? 'auto';
       if (mode === 'reject') throw new ActionError('rejected');

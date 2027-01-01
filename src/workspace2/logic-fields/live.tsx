@@ -7,6 +7,7 @@ import { flowData, useSample } from '../data/samples';
 import { studioClock } from '../data/useFlowData';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import { useLogicFields } from './LogicFields';
+import { useHttpCapture } from '../connections/api';
 
 /** Retire legacy readers before the canvas acquires grouped request ownership. */
 export function RetireWorkspaceFlows({ ids }: { ids: readonly string[] }) {
@@ -17,10 +18,11 @@ function RetireFlow({ id }: { id: string }) { useLiveRun(id, undefined); return 
 export function useWorkspaceFlowData(flowId: string, inputs: PipelineInputs) {
   const { house } = useWorkspaceData(), suspended = useLogicFields()?.suspended;
   const { sample, hide } = useSample(flowId), run = useLiveRun(flowId, suspended ? undefined : inputs);
+  const capture = useHttpCapture(inputs.request.type === 'http-request' ? inputs.request.requestId : undefined);
   const minute = Math.floor(Date.now() / 60_000);
   const data = useMemo(() => flowData(inputs, {
     states: house?.states, sample, hide, live: run.answer?.response, context: { clock: studioClock(), viewer: house?.viewer },
-  }), [inputs, house?.states, house?.viewer, sample, hide, run.answer, minute]);
+  }), [inputs, house?.states, house?.viewer, sample, hide, run.answer, minute, capture.sample]);
   return { ...data, sample, hide, run };
 }
 export function useWorkspaceRecords(sourceId: string, inputs: PipelineInputs): RecordsAnswer {

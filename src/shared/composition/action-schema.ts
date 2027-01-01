@@ -5,6 +5,7 @@ import { localValueSchema } from './shell';
 import type { LocalValue } from './shell';
 import { navigationAction } from './slots';
 import type { Json } from '../types';
+import { httpRequestAction } from './http-request';
 
 const object = z.strictObject;
 const text = (max: number) => z.string().min(1).max(max);
@@ -38,6 +39,8 @@ export type CallStep = {
   assign?: { stateId: string; value: FormFlowOperand; when?: FormFlowPredicate }[]; onSuccess?: ActionStep[]; onError?: { steps: ActionStep[]; then: 'halt' | 'continue' };
 };
 export type ChooseStep = { type: 'choose-sheet'; id?: string; when?: FormFlowPredicate; title: string; message?: FormFlowOperand; cancelLabel: 'Cancel'; options: { id: string; label: string; symbol?: string; destructive?: true; steps?: ActionStep[] }[] };
+const httpStepSchema = httpRequestAction.extend(stepBase);
+export type HttpStep = Omit<z.infer<typeof httpStepSchema>, 'params' | 'body'> & { params: Record<string, FormFlowOperand>; body?: FormFlowOperand };
 const callStepSchema: z.ZodType<CallStep> = z.strictObject({
   type: z.literal('call-service'), domain: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), service: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
   target: z.strictObject({ entity_id: formFlowOperandBase.optional(), device_id: formFlowOperandBase.optional(), area_id: formFlowOperandBase.optional(), floor_id: formFlowOperandBase.optional(), label_id: formFlowOperandBase.optional() }).optional(),
@@ -60,11 +63,11 @@ const chooseStep: z.ZodType<ChooseStep> = object({ ...stepBase, type: z.literal(
   id, label: text(240), symbol: text(160).optional(), destructive: z.literal(true).optional(), steps: z.lazy(() => z.array(actionStepSchema).min(1).max(16)).optional(),
 })).min(2).max(12) });
 const actionStepSchema: z.ZodType<ActionStep> = z.lazy(() => z.union([
-  callStepSchema, localStep, object({ ...stepBase, type: z.literal('navigate'), action: z.union([navigationAction, object({ type: z.literal('back') }), object({ type: z.literal('dismiss'), scope: z.literal('current-modal') })]) }),
+  callStepSchema, httpStepSchema, localStep, object({ ...stepBase, type: z.literal('navigate'), action: z.union([navigationAction, object({ type: z.literal('back') }), object({ type: z.literal('dismiss'), scope: z.literal('current-modal') })]) }),
   refreshStep, object({ ...stepBase, type: z.literal('capture'), id, value: object({ type: z.literal('object'), fields: z.record(text(160), formFlowOperandBase) }) }), showStep, confirmStep, chooseStep,
   object({ ...stepBase, type: z.literal('sequence'), steps: z.array(z.json()) }),
 ]));
-export type ActionStep = CallStep | z.infer<typeof localStep> | { type: 'navigate'; id?: string; when?: FormFlowPredicate; action: z.infer<typeof navigationAction> | { type: 'back' } | { type: 'dismiss'; scope: 'current-modal' } }
+export type ActionStep = CallStep | HttpStep | z.infer<typeof localStep> | { type: 'navigate'; id?: string; when?: FormFlowPredicate; action: z.infer<typeof navigationAction> | { type: 'back' } | { type: 'dismiss'; scope: 'current-modal' } }
   | z.infer<typeof refreshStep> | { type: 'capture'; id: string; when?: FormFlowPredicate; value: Extract<FormFlowOperand, { type: 'object' }> } | z.infer<typeof showStep> | z.infer<typeof confirmStep> | ChooseStep | { type: 'sequence'; id?: string; when?: FormFlowPredicate; steps: Json[] };
 export const undoSchema = z.union([
   object({ message: formFlowOperandBase, label: text(24).optional(), durationMs: bounded(3000, 30000).optional(), action: object({ steps: z.array(actionStepSchema).min(1).max(8) }) }),

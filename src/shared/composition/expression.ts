@@ -227,7 +227,7 @@ export const formFlowPredicateBase: z.ZodType<FormFlowPredicate> = z.lazy(() => 
 export const operandBase = formFlowOperandBase as z.ZodType<Operand>;
 export const predicateBase = formFlowPredicateBase as z.ZodType<Predicate>;
 const objectOperand = object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) });
-const confirmationSchema = z.discriminatedUnion('type', [
+export const confirmationSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('policy') }),
   object({
     type: z.literal('additional'), style: z.enum(['alert', 'dialog']), title: text(240),
@@ -1048,9 +1048,9 @@ function observedPredicate(checker: Checker, value: FormFlowPredicate, pointer: 
   return observedFacts(checker);
 }
 /** Checks one `call-service` action. */
-export function checkCallService(value: CallService, pointer: string, allowControl: boolean, scope?: ItemScope, controlStoppers?: readonly string[] | 'any', observer?: BudgetAccountingObserver): ExpressionFacts {
-  if (observer) return observedCall(new Checker(allowControl, false, scope, controlStoppers), value, pointer, observer);
-  const checker = new PlainChecker(allowControl, false, scope, controlStoppers);
+export function checkCallService(value: CallService, pointer: string, allowControl: boolean, scope?: ItemScope, controlStoppers?: readonly string[] | 'any', observer?: BudgetAccountingObserver, flow: boolean | 'form' | 'action' = false): ExpressionFacts {
+  if (observer) return observedCall(new Checker(allowControl, flow, scope, controlStoppers), value, pointer, observer);
+  const checker = new PlainChecker(allowControl, flow, scope, controlStoppers);
   checker.call(value, pointer); return checker;
 }
 function observedCall(checker: Checker, value: CallService, pointer: string, observer: BudgetAccountingObserver) {

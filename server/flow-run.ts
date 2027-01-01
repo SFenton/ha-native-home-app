@@ -5,6 +5,9 @@ import { entityRows, evaluatePipeline, pipelineInputsSchema, resolveServiceCall,
 import { HubRequestError, type LiveEntityHub } from './ha-live';
 import { HttpError } from './store';
 import { REFUSED_DOMAINS } from '../src/shared/composition/form-flow-services';
+import { command, type Transport } from './ha-publication';
+import { brokerRequest, brokerResult, mapBrokerError } from './http-connections';
+import { resolveHttpParams } from '../src/shared/composition/pipeline/evaluate';
 export { REFUSED_DOMAINS } from '../src/shared/composition/form-flow-services';
 
 /**
@@ -73,7 +76,7 @@ export function readsOnly(domain: string, service: string, services: unknown): '
 export class FlowRunner {
   private inFlight = 0;
   private services?: { at: number; value: Promise<unknown> };
-  constructor(private readonly hub: LiveEntityHub | undefined, private readonly credentials: readonly string[] = [], private readonly now: () => Date = () => new Date()) {}
+  constructor(private readonly hub: LiveEntityHub | undefined, private readonly credentials: readonly string[] = [], private readonly now: () => Date = () => new Date(), private readonly transport?: Transport) {}
 
   /** Runs a flow. Throws an `HttpError` whose message is the flow's own words. */
   async run(body: unknown): Promise<FlowRunAnswer> {
@@ -121,6 +124,19 @@ export class FlowRunner {
   private async fetch(inputs: PipelineInputs, context: FlowContext): Promise<Json> {
     const request = inputs.request;
     if (request.type === 'none') return null;
+    if (request.type === 'http-request') {
+      if (!this.transport) throw FAILURES.offline();
+      const list = await command(this.transport, 'requests/list', {}, AbortSignal.timeout(request.timeoutSeconds * 1000), 'fenton_home/requests/list', mapBrokerError);
+      const entries = z.strictObject({ revision: z.number(), requests: z.array(brokerRequest.extend({ published: z.boolean() })) }).safeParse(list);
+      const definition = entries.success ? entries.data.requests.find(item => item.id === request.requestId) : undefined;
+      if (!definition || definition.method !== 'GET' || definition.responseType === 'binary') throw fail(422, 'can-change-things', 'Only GET requests that do not return binary data may run in a Data Flow.');
+      const params = resolveHttpParams(inputs, context);
+      if (!params) throw fail(422, 'over-budget', 'This flow does more work than one run allows.');
+      const answer = await command(this.transport, 'request/test', { requestId: request.requestId, params }, AbortSignal.timeout(request.timeoutSeconds * 1000), 'fenton_home/request/test', mapBrokerError);
+      const parsed = brokerResult.safeParse(answer);
+      if (!parsed.success || parsed.data.image || (parsed.data.contentType && !/^(application\/(?:[\w.-]+\+)?json|text\/plain)(?:;|$)/i.test(parsed.data.contentType)) || parsed.data.body === undefined) throw fail(422, 'unsupported-content', 'This request must return JSON or text and cannot be binary.');
+      return parsed.data.body;
+    }
     if (request.type === 'entities') {
       const hub = await this.ready();
       return entityRows(request, id => this.held(hub, id));
@@ -195,8 +211,8 @@ export class FlowRunner {
 }
 
 /** Adds `POST /native/api/ha/flow-run`. The route sits behind the Studio's sign-in: nothing here checks it again. */
-export function registerFlowRun(app: Express, hub: LiveEntityHub | undefined, credentials: readonly string[]): FlowRunner {
-  const runner = new FlowRunner(hub, credentials);
+export function registerFlowRun(app: Express, hub: LiveEntityHub | undefined, credentials: readonly string[], transport?: Transport): FlowRunner {
+  const runner = new FlowRunner(hub, credentials, undefined, transport);
   app.post('/native/api/ha/flow-run', async (req, res) => { res.json(await runner.run(req.body)); });
   app.post('/api/form-flow/sample', async (req, res) => { res.json(await runner.sample(req.body)); });
   return runner;

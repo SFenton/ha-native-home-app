@@ -3,6 +3,7 @@ import { identifierSchema } from '../../validation';
 import { shapeSchema, type Shape } from './shape';
 import { compareOperations, mathArity, mathOperations, operandBase, parameterName, predicateBase, type Operand, type Predicate } from '../expression';
 import { attachSchemaAccounting, beginSchemaAccounting } from '../studio-logic/accounting';
+import { httpRequestPipeline } from '../http-request';
 
 /**
  * The `sh.pipeline@1` contract: a Data Flow as a document data source (`kind: 'model'`, `model: 'pipeline@1'`).
@@ -114,6 +115,7 @@ const target = object({
  * TODO(studio): a `service-response` of the to-do domain's `get_items` is accepted; the Studio will later suggest the live `todo-items` source for it.
  */
 export const requestSchema = z.discriminatedUnion('type', [
+  httpRequestPipeline,
   object({
     type: z.literal('service-response'),
     domain: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), service: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),

@@ -9,6 +9,7 @@ import { openLiveSession, pictureWanted, wantedAttributes, wantedEntities } from
 import { listEntityAreas } from './ha-entities';
 import { draftTodoIds } from './native-home';
 import { registerFlowRun } from './flow-run';
+import { registerHttpConnections } from './http-connections';
 import { HttpError, StudioStore } from './store';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { validateCompositionPublication } from './composition';
@@ -259,7 +260,8 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     res.json({ exists: await ha.entities.exists(z.strictObject({ id: z.string().max(160) }).parse(req.query).id) });
   });
   // Runs a draft Data Flow against live Home Assistant: read only (see flow-run.ts).
-  registerFlowRun(app, ha.live, [config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? '']);
+  registerFlowRun(app, ha.live, [config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? ''], ha.brokerTransport);
+  registerHttpConnections(app, ha.brokerTransport);
   app.get('/native/api/published', (req, res) => {
     const published = store.native.getPublished();
     const etag = `"native-${published.publisherId}-${published.revision}"`;

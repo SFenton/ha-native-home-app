@@ -41,6 +41,45 @@ describe('action engine', () => {
     expect(outcome.state).toBe('failed');
     expect(call).toHaveBeenCalledTimes(1);
   });
+  it('sends standalone opaque HTTP actions and evaluates sequence HTTP params from preceding results', async () => {
+    const call = vi.fn(async () => ({}));
+    const http = vi.fn(async (_request: { requestId: string; params: Json; body?: Json; response: boolean }) => ({ value: 'answer' }));
+    const refresh = vi.fn(async () => {});
+    const engine = new ActionEngine({ call, http, refresh });
+    const request = { type: 'http-request' as const, requestId: 'demo-items', params: { id: { type: 'literal' as const, value: 42 } }, body: { type: 'literal' as const, value: { sent: true } }, refresh: ['rows'] };
+    expect((await engine.http(request)).state).toBe('succeeded');
+    expect(http).toHaveBeenLastCalledWith(expect.objectContaining({ requestId: 'demo-items', params: { id: 42 }, body: { sent: true }, response: false }));
+    expect(refresh).toHaveBeenCalledWith({ sourceId: 'rows' });
+    expect(call).not.toHaveBeenCalled();
+    const outcome = await engine.sequence({ type: 'sequence', steps: [
+      { ...request, id: 'first' },
+      { type: 'http-request', id: 'second', requestId: 'demo-next', params: { value: { type: 'read', from: { type: 'result', operation: 'first', path: ['value'] }, as: 'string', missing: 'unavailable' } } },
+    ] });
+    expect(outcome.state).toBe('succeeded');
+    expect(http).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'second', requestId: 'demo-next', params: { value: 'answer' }, response: true }));
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+  it('skips or fails HTTP sequence steps without running subsequent steps', async () => {
+    const http = vi.fn(async () => { throw new ActionError('rejected'); });
+    const call = vi.fn(async () => ({}));
+    const engine = new ActionEngine({ call, http });
+    const request = { type: 'http-request' as const, requestId: 'demo-items', params: {} };
+    expect((await engine.sequence({ type: 'sequence', steps: [{ ...request, when: { type: 'compare', op: 'eq', left: { type: 'literal', value: 1 }, right: { type: 'literal', value: 2 } } }, { type: 'call-service', domain: 'script', service: 'demo' }] })).state).toBe('succeeded');
+    expect(http).not.toHaveBeenCalled();
+    expect(call).toHaveBeenCalledOnce();
+    expect((await engine.sequence({ type: 'sequence', steps: [request, { type: 'call-service', domain: 'script', service: 'demo' }] })).state).toBe('failed');
+    expect(http).toHaveBeenCalledOnce();
+    expect(call).toHaveBeenCalledOnce();
+  });
+  it('settles an explicitly cancelled queued HTTP operation without a late completion', async () => {
+    const http = vi.fn(() => new Promise<Json>(() => {}));
+    const engine = new ActionEngine({ call: async () => ({}), http });
+    const task = engine.call({ id: 'request', domain: 'http', service: 'demo-items', http: { requestId: 'demo-items' }, data: {}, response: true, timeoutMs: 30_000 }, { queue: true });
+    await Promise.resolve();
+    engine.cancel('request');
+    expect((await task).state).toBe('superseded');
+    expect(engine.state('request')).toBe('idle');
+  });
   it('layers targets and rejects only the failing owner', () => {
     const timers: (() => void)[] = [];
     const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {} });

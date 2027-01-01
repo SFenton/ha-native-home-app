@@ -30,6 +30,7 @@ import { logicUseBindingsSchema } from './studio-logic/schemas';
 import { formFlowSchema, type FormFlow } from './form-flow';
 import { scheduleEditorPropsSchema } from './schedule-editor';
 import { sequenceActionSchema } from './action-schema';
+import { httpRequestAction, remoteImageA11y, remoteImageProps } from './http-request';
 
 export { badgeSchema };
 
@@ -87,7 +88,7 @@ const homeNavigationAction = z.discriminatedUnion('type', [
   object({ type: z.literal('dismiss-then-push'), destination: push }),
 ]);
 export const compositionActionSchema = z.union([
-  navigationAction, domainAction, callServiceSchema, sequenceActionSchema,
+  navigationAction, domainAction, callServiceSchema, sequenceActionSchema, httpRequestAction,
   object({ type: z.literal('back') }),
   object({ type: z.literal('dismiss'), scope: z.literal('current-modal') }),
   object({ type: z.literal('set-local'), stateId: id, value: localValueSchema }),
@@ -138,6 +139,8 @@ const toolbar = z.discriminatedUnion('type', [
 /** A node's `layout`: its width, and (on a page's top-level components only, `sh.fold-sides@1`) the side of the hinge it sits on while the Duo is partly folded. */
 const nodeLayout = object({ span: integer(1, 4).optional(), foldSide: foldSideSchema.optional() });
 const node = { id, title, layout: nodeLayout, ...visibilityFields };
+const remoteImage = object({ ...node, type: z.literal('remote-image'), props: remoteImageProps, a11y: remoteImageA11y, action: ruledAction.optional() });
+export type RemoteImageNode = z.infer<typeof remoteImage>;
 const scheduleEditor = object({ ...node, type: z.literal('schedule-editor'), props: scheduleEditorPropsSchema });
 export type ScheduleEditorNode = z.infer<typeof scheduleEditor>;
 const infoBox = object({ ...node, type: z.literal('info-box'),
@@ -1178,7 +1181,7 @@ export type ArcTrackNode = z.infer<typeof arcTrackNode>;
 export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' | 'titles' | 'icons-and-titles' };
 /** One area of a tab container (`sh.tab-blocks@1`): children drawn once for `tabs` (every tab, or the listed ones), in order with the other areas. */
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
-export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | z.infer<typeof settingsControl> | z.infer<typeof customLightControl> | z.infer<typeof sprinklerControl>
+export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | RemoteImageNode | z.infer<typeof settingsControl> | z.infer<typeof customLightControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
  | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
@@ -1238,7 +1241,7 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   bootstrapMessage, notificationBanner,
   componentRef,
   object({ ...node, type: z.literal('stack'), props: stackProps, action: ruledAction.optional(), a11y: stackA11y.optional(), children: z.array(compositionNodeSchema).max(100) }),
-  shapeNode, symbolPart,
+  shapeNode, symbolPart, remoteImage,
   object({ ...node, type: z.literal('repeat'), props: repeatProps, children: z.array(compositionNodeSchema).min(1).max(2) }),
   chartNode, gaugeNode,
   dialNode, arcTrackNode, avatarNode, dialControlNode,

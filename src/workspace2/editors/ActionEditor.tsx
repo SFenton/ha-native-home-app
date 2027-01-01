@@ -31,6 +31,8 @@ import { linkResult } from '../navigation/chromeRules';
 import { goesToChoices, goesToTitle, goesToValue, parseGoesTo, showTarget } from './goesTo';
 import { useFinishEditor, useSurfaceActions } from './surfaceActions';
 import { ActionSteps } from './ActionSteps';
+import { HttpRequestPicker } from '../connections/HttpRequestPicker';
+import { HttpBody, HttpOperands, HttpValues } from '../connections/HttpValues';
 
 // MARK: Value rows
 
@@ -252,6 +254,11 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSi
     {releaseDrag && <p className="w2-caption">Choose While Dragging or When Paused to call a service while dragging.</p>}
     {kind === 'call-service' && action && <CallBody draft={draft} path={path} itemName={itemName}/>}
     {kind === 'sequence' && action && <ActionSteps draft={draft} path={path}/>}
+    {kind === 'http-request' && action && <><HttpRequestPicker value={String(action.requestId ?? '')} onChange={requestId => withDraftValue({ requestId })}/>
+      <HttpOperands label="Parameters (operand JSON)" value={action.params ?? {}} onChange={params => withDraftValue({ params })}/>
+      <HttpBody value={action.body} onChange={body => withDraftValue({ body })}/>
+      <HttpValues array label="Refresh flows (IDs)" value={action.refresh ?? []} onChange={refresh => withDraftValue({ refresh })}/>
+      <AskFirstRow draft={draft} path={path} itemName={itemName}/></>}
     {(kind === 'push' || kind === 'present') && action && <>
       <ChoiceField label="Goes to" choices={goesToChoices(doc, path, goesToValue(doc, action)).map(choice => ({ id: choice.id, label: choice.label, group: choice.group }))} value={goesToValue(doc, action)} onPick={pickGoesTo}
         creates={[...(onCreatePage ? [{ label: 'New Page…', run: (done: (id: string) => void) => adopt(onCreatePage, 'pages')(id => done(`page:${id}`)) }] : []), ...(onCreateSheet ? [{ label: 'New Sheet…', run: (done: (id: string) => void) => adopt(onCreateSheet, 'modals')(id => done(`modal:${id}`)) }] : [])]}/>

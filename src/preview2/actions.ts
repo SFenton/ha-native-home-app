@@ -17,6 +17,8 @@ export interface ActionPlan {
   held?: OptimisticState[];
   /** The line for the Checks pill, such as `Kitchen light: turn on`. */
   simulated?: string;
+  kind?: 'simulate-http';
+  simulateHttp?: string;
   /** The resolved call behind `simulated`, handed to `deliverCall` (which only ever simulates it). */
   call?: ResolvedCall;
   /** The alert to show first, when the action asks first. Nothing else is planned until it is confirmed. */
@@ -67,11 +69,12 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput, dela
   if (isNavAction(action)) return { nav: action };
   // An action that asks first plans only the alert; a `policy` confirmation is the app's own decision and shows none. A `when` that does not hold
   // holds the question back; one that cannot be answered asks (`sh.confirm-when@1`).
-  if (!input.confirmed && (action.type === 'call-service' || action.type === 'domain')) {
+  if (!input.confirmed && (action.type === 'call-service' || action.type === 'domain' || action.type === 'http-request')) {
     const alert = alertOf(action.confirmation);
     if (alert && asksFirst(action.confirmation?.type === 'additional' ? action.confirmation.when : undefined, env)) return { confirm: alert };
   }
   switch (action.type) {
+    case 'http-request': return { kind: 'simulate-http', simulated: `HTTP request: ${action.requestId}`, simulateHttp: action.requestId };
     case 'call-service': {
       const resolved = resolveCall(action, env);
       if (!resolved) return {};

@@ -1,4 +1,5 @@
 import type { Json } from '../../types';
+import { localSample } from '../../http-preview';
 import { ANY, BOOLEAN, NUMBER, STRING, arrayOf, merge, objectOf, orNull, text, type Shape } from './shape';
 import type { PipelineRequest } from './schema';
 
@@ -47,11 +48,12 @@ export function requestShape(request: PipelineRequest): Shape {
 export interface HeldEntity { state: string; attributes: { [key: string]: Json } }
 /**
  * The answer of a request that needs no server, from what is held: `null` for `none`, the rows of `entities`, or an entity's attribute. `undefined` for a
- * service or a live list, and for an attribute that is not held.
+ * service or a live list, and for an attribute that is not held. Studio HTTP requests read their saved local preview sample.
  */
 export function heldResponse(request: PipelineRequest, held: (entityId: string) => HeldEntity | undefined): Json | undefined {
   if (request.type === 'none') return null;
   if (request.type === 'entities') return entityRows(request, held);
+  if (request.type === 'http-request') return localSample(request.requestId);
   if (request.type !== 'entity-attribute') return undefined;
   return request.path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, held(request.entityId.value)?.attributes);
 }

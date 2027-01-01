@@ -35,7 +35,7 @@ const publish = (entry: Entry, state: Entry['state']) => { entry.state = state; 
 export function resetLiveRuns(): void { for (const entry of entries.values()) clearTimeout(entry.timer); entries.clear(); }
 
 /** Whether the flow needs the server: a service or a live list. */
-export const needsServer = (inputs: PipelineInputs): boolean => inputs.request.type === 'service-response' || inputs.request.type === 'ha-subscription';
+export const needsServer = (inputs: PipelineInputs): boolean => inputs.request.type === 'service-response' || inputs.request.type === 'http-request' || inputs.request.type === 'ha-subscription';
 
 /** The entities whose change should run the flow again: a live list's own, a service's target and its refresh list. */
 export function watchedEntities(inputs: PipelineInputs): string[] {

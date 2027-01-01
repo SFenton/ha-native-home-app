@@ -94,7 +94,8 @@ export function mapCommandError(command: string, code: unknown, message: unknown
 }
 
 /** One authenticated websocket request, then the socket closes. */
-export async function command(transport: Transport, name: string, payload: Record<string, unknown>, signal: AbortSignal, fullType?: string): Promise<unknown> {
+export async function command(transport: Transport, name: string, payload: Record<string, unknown>, signal: AbortSignal, fullType?: string,
+  mapError: (command: string, code: unknown, message: unknown) => HttpError = mapCommandError): Promise<unknown> {
   if (!transport.websocketUrl || !transport.token) throw new HttpError(503, 'Home Assistant is not configured');
   const token = transport.token, type = fullType ?? `fenton_home/ui_publication/${name}`;
   const socket = (() => {
@@ -133,7 +134,7 @@ export async function command(transport: Transport, name: string, payload: Recor
         if (message.success === true) finish(undefined, message.result);
         else {
           const error = isRecord(message.error) ? message.error : {};
-          finish(mapCommandError(name, error.code, error.message));
+          finish(mapError(name, error.code, error.message));
         }
       }
     });

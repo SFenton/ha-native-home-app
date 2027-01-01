@@ -1,6 +1,7 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { CompositionActionSlot, CompositionDocument } from '../shared/composition/schema';
 import type { Json } from '../shared/types';
+import { httpCaptureVersion, subscribeHttpCapture } from '../shared/http-preview';
 import { planAction, type ActionPlan } from './actions';
 import { AlertOverlay } from './AlertOverlay';
 import type { AlertSpec } from './alert';
@@ -138,7 +139,7 @@ export default function Preview2(props: Preview2Props) {
   const [failure, setFailure] = useState<string>();
   const [choose, setChoose] = useState<{ step: Extract<ActionStep, { type: 'choose-sheet' }>; message?: string; resolve(value?: string): void }>();
   const executor = useRef<ReturnType<typeof createPreviewActionEngine> | undefined>(undefined);
-  const execution = useRef<{ control?: Json; scope?: ItemScope; sender?: string }>({});
+  const execution = useRef<{ control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; sender?: string }>({});
   const declarations = useRef(new Map<string, number>());
   const [revision, setRevision] = useState(0);
   useEffect(() => { setRevision(value => value + 1); }, [document]);
@@ -164,7 +165,7 @@ export default function Preview2(props: Preview2Props) {
     const get = () => latest.current;
     if (!executor.current) executor.current = createPreviewActionEngine({
       mode: () => get().actionOutcome ?? 'auto', onChange: () => setRevision(value => value + 1),
-      environment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { ...get().overlay, optimistic: executor.current?.store }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
+      environment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { ...get().overlay, optimistic: executor.current?.store }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } if (current.controlValues) env.controlValues = current.controlValues; return env; },
       liveEnvironment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { entities: {}, local: {} }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
       target: id => { const source = get().document.dataSources.find(item => item.id === id); return source?.kind === 'ha-entity' && source.entityId.type === 'literal' ? source.entityId.value : id.includes('.') ? id : undefined; },
       field: id => get().document.localState?.find(field => field.id === id),
@@ -181,8 +182,9 @@ export default function Preview2(props: Preview2Props) {
   const execute = useCallback((action: CompositionActionSlot, control: Json | undefined, confirmed: boolean, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string, onComplete?: (ok: boolean) => void) => {
     const now = latest.current;
     if (now.mode !== 'use') { onComplete?.(true); return; }
-    execution.current = { control, scope, sender };
+    execution.current = { control, controlValues, scope, sender };
     const environment = createEnvironment(now.document, now.live?.house ?? now.house ?? loadingHouse, now.overlay, control);
+    if (controlValues) environment.controlValues = controlValues;
     if (scope) { environment.item = scope.item; environment.index = scope.index; }
     const leaf = resolveAction(action, environment);
     if (leaf?.type === 'sequence' || leaf?.type === 'call-service' || leaf?.type === 'domain') {
@@ -197,6 +199,9 @@ export default function Preview2(props: Preview2Props) {
     const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
     if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
     markPerson();
+    if (leaf?.type === 'http-request' && plan.kind === 'simulate-http') {
+      void ensureExecutor().engine.http(leaf, { controlKey: sender ?? leaf.requestId, visualSite: sender ?? leaf.requestId });
+    }
     if (plan.call) {
       const call = plan.call;
       const overlay = now.overlay, house = now.live?.house ?? now.house ?? loadingHouse;
@@ -287,7 +292,8 @@ export default function Preview2(props: Preview2Props) {
       if (value !== undefined) store.live(layer.target, value);
     }
   }, [house, revision]);
-  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock), [dataSources, resolvedHouse, displayOverlay, clock]);
+  const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
+  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock), [dataSources, resolvedHouse, displayOverlay, clock, captureVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const localState = document.localState;
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);

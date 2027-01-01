@@ -11,6 +11,9 @@ import { defaultInputs, flowLimits, requestKind, requestKinds, requestWords, typ
 import { AddressedField } from '../logic-fields/AddressedField';
 import { useRows } from '../rowsContext';
 import { useLogicFields } from '../logic-fields/LogicFields';
+import { HttpRequestPicker } from '../connections/HttpRequestPicker';
+import { HttpOperands } from '../connections/HttpValues';
+import { useHttpCapture } from '../connections/api';
 
 const forecastWords: Record<typeof forecastTypes[number], string> = { daily: 'Daily', hourly: 'Hourly', twice_daily: 'Twice Daily' };
 const feedWords = { 'todo-items': 'To-do Items', 'weather-forecast': 'Weather Forecast' } as const;
@@ -20,7 +23,7 @@ const entityOf = (request: PipelineInputs['request']): string | undefined => req
 /** What a request teaches the flow when a sample arrives: the shape of the answer, so the steps are typed against what Home Assistant sends. */
 export const withSampleShape = (inputs: PipelineInputs, json: Json): PipelineInputs => {
   const request = inputs.request;
-  return request.type === 'service-response' || request.type === 'entity-attribute' ? { ...inputs, request: { ...request, responseShape: inferShapeFromSamples([json]) } } : inputs;
+  return request.type === 'service-response' || request.type === 'http-request' || request.type === 'entity-attribute' ? { ...inputs, request: { ...request, responseShape: inferShapeFromSamples([json]) } } : inputs;
 };
 
 /**
@@ -32,6 +35,7 @@ export default function RequestSection({ inputs, edit, flowId }: { inputs: Pipel
   const rows = useRows(), canvas = useLogicFields();
   const at = rows.document.dataSources.findIndex(source => source.id === flowId);
   const request = inputs.request, kind = requestKind(request), entity = entityOf(request);
+  const capture = useHttpCapture(request.type === 'http-request' ? request.requestId : undefined);
   const setKind = (next: RequestKind) => {
     const domain = next === 'service' || next === 'live-list' ? 'todo' : next === 'group' ? 'light' : 'sensor';
     edit(held => defaultInputs(next, held.title, { entityId: entities.find(row => row.domain === domain)?.entityId }));
@@ -51,6 +55,10 @@ export default function RequestSection({ inputs, edit, flowId }: { inputs: Pipel
       <EntityField label="Entity" entityId={entity} onPick={row => edit(held => held.request.type === 'service-response' ? { ...held, request: { ...held.request, target: { entity_id: { type: 'literal', value: row.entityId } } } } : held)}/>
       {request.domain === 'todo' && request.service === 'get_items' && <p className="w2-data-offer">To-do Items can also arrive live. <button type="button" className="w2-link" onClick={() => edit(held => ({ ...defaultInputs('live-list', held.title, { entityId: entity }) }))}>Use the Live List</button></p>}
     </>}
+    {request.type === 'http-request' && <><HttpRequestPicker value={request.requestId} onChange={requestId => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, requestId } } : held)}/>
+      <HttpOperands label="Parameters (operand JSON)" value={request.params} onChange={params => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, params } } : held)}/>
+      {capture.shape && <button type="button" onClick={() => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, responseShape: capture.shape! } } : held)}>Apply captured shape</button>}
+      <div className="w2-picker-row"><span className="w2-row-label">Timeout (seconds)</span><TextInput label="Timeout seconds" number value={String(request.timeoutSeconds)} onCommit={value => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, timeoutSeconds: Math.max(1, Math.min(30, Number(value) || 1)) } } : held)}/></div></>}
     {request.type === 'entity-attribute' && <>
       <EntityField label="Entity" entityId={entity} onPick={row => edit(held => held.request.type === 'entity-attribute' ? { ...held, request: { ...held.request, entityId: { type: 'literal', value: row.entityId } } } : held)}/>
       <div className="w2-picker-row"><span className="w2-row-label">Attribute</span>
