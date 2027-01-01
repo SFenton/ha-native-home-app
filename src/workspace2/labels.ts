@@ -114,7 +114,7 @@ const authored: Record<string, FieldLabel> = {
   'bound-control.props.hint': entry('Hint', { order: 6, caption: 'VoiceOver reads this after the title. While the row is off limits it reads the unavailable text instead.' }),
   'bound-control.props.metrics': entry('Row size', { group: 'look', order: 4, options: { form: 'Form', module: 'Module' }, caption: 'Module: 52 points tall, 60 with a subtitle. Form: 44 points.' }),
   'bound-control.props.failureText': behaviour('If it fails', 5, { caption: 'Shown under the row when the call does not go through.' }),
-  'bound-control.props.face': entry('Toggle looks like', { group: 'look', order: 3, options: { switch: 'Switch', check: 'Check Mark' } }),
+  'bound-control.props.face': entry('Toggle looks like', { group: 'look', order: 3, options: { switch: 'Switch', check: 'Check Mark', dropdown: 'Dropdown', segmented: 'Segmented' } }),
   'bound-control.props.checkTint': entry('Check color', { group: 'look', order: 5, options: { action: 'Action', success: 'Success' } }),
   'form.props.presentation': behaviour('Presentation', 1, { caption: 'Author native form focus and section copy.' }),
   'form.props.flow.draft': entry('Draft Keys', { hidden: true }), 'form.props.flow.steps': entry('Steps', { hidden: true }),

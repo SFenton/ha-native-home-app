@@ -1,8 +1,8 @@
-import { BatteryFull, ChevronRight, ChevronsUpDown, CircleCheck, Home, Play, Plug, Circle } from 'lucide-react';
+import { BatteryFull, ChevronRight, CircleCheck, Home, Play, Plug, Circle } from 'lucide-react';
 import { useMemo, useRef, type CSSProperties } from 'react';
 import { useRender } from '../render-context';
 import type { VacuumControl } from '../../shared/composition/vacuum';
-import { PullDownMenu } from './PullDownMenu';
+import { DropdownRow } from './PullDownMenu';
 import { Switch, UseButton, unavailableText, useDevice, useEntity, usePreviewValue, useSharedPreview, useSimulate, stateText, type Device } from './device-shared';
 import { Glyph, Pressable, type NodeOf } from './shared';
 import { discTileWidths, type TileWidths } from './tile-minimum';
@@ -40,10 +40,10 @@ function VacuumSettingRow({ sourceId, device, role, title, hint }: { sourceId: s
   // The value shows even when the select does not list it, first, as the app does.
   const shown = value && !options.includes(value) ? [value, ...options] : options;
   const disabled = off || options.length === 0;
-  return <div className="sh-row sh-dv-row" data-state={off ? 'unavailable' : undefined} title={hint}><span className="sh-row-primary">{title}</span>
-    <PullDownMenu title={title} className="sh-dv-pulldown" disabled={disabled} selected={value} options={shown.map(option => ({ value: option, label: settingLabel(role, option) }))}
-      onSelect={next => { setPicked(next); note?.(`${title}: ${settingLabel(role, next)}`); }}>
-      <span className="sh-row-value" data-state={value ? undefined : 'unavailable'}>{value ? settingLabel(role, value) : unavailableText}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu></div>;
+  return <DropdownRow title={title} value={value ? settingLabel(role, value) : unavailableText} valueUnavailable={!value}
+    options={shown.map(option => ({ value: option, label: settingLabel(role, option) }))} selected={value}
+    disabled={disabled} unavailable={off} hint={hint}
+    onSelect={next => { setPicked(next); note?.(`${title}: ${settingLabel(role, next)}`); }}/>;
 }
 
 /** The state line a vacuum shows: `Docked • 87%`. */

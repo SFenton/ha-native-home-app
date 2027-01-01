@@ -1645,9 +1645,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (!item.icon) add('invalid_combination', `${p}/props/glyph`);
     }
     if (props.face !== undefined) {
-      require('check-face');
-      if (!asRow) add('invalid_combination', `${p}/props/face`);
-      if (check && item.icon) add('invalid_combination', `${p}/icon`);
+      if (props.face === 'dropdown' || props.face === 'segmented') {
+        if (kind !== 'choice') add('invalid_combination', `${p}/props/face`);
+      } else {
+        require('check-face');
+        if (!asRow) add('invalid_combination', `${p}/props/face`);
+        if (check && item.icon) add('invalid_combination', `${p}/icon`);
+      }
     }
     if (props.checkTint !== undefined) {
       require('check-face');
