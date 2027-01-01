@@ -1,6 +1,9 @@
 import type { Json } from '../../types';
 import { valueAt } from './operands';
 import type { PipelineInputs } from './schema';
+import { numberText } from './text';
+
+export const rowKey = (identity: unknown): string | undefined => typeof identity === 'string' ? `s:${identity.normalize('NFC')}` : typeof identity === 'number' && Number.isFinite(identity) ? `n:${numberText(identity)}` : typeof identity === 'boolean' ? `b:${identity}` : undefined;
 
 export type PageCursor = string | number;
 export interface PageState { records: Json[]; cursor?: PageCursor; seen: PageCursor[]; pages: number; next?: 'ready' | 'loading' | 'error'; truncated?: boolean; emptyPages?: number; auto?: boolean; error?: string }
@@ -19,14 +22,16 @@ export function mergePage(state: PageState, inputs: PipelineInputs, response: Js
   const all = [...state.records];
   const key = (item: Json): string | undefined => {
     const identity = inputs.output.kind === 'rows' ? item && typeof item === 'object' && !Array.isArray(item) ? item.id : undefined : paging.identity ? valueAt(item, paging.identity) : undefined;
-    return typeof identity === 'string' || typeof identity === 'number' && Number.isFinite(identity) || typeof identity === 'boolean' ? `${typeof identity}:${identity}` : undefined;
+    return rowKey(identity);
   };
   if (inputs.output.kind === 'records' && !paging.identity) throw new Error('Records paging needs an identity.');
+  const positions = new Map<string, number>();
+  all.forEach((item, at) => { const id = key(item); if (id !== undefined && !positions.has(id)) positions.set(id, at); });
   for (const record of records) {
     const id = key(record);
     if (id === undefined) throw new Error('A page record has no identity.');
-    const at = all.findIndex(item => key(item) === id);
-    if (at >= 0) all[at] = record; else all.push(record);
+    const at = positions.get(id);
+    if (at !== undefined) all[at] = record; else { positions.set(id, all.length); all.push(record); }
   }
   const maximum = paging.maximumItems ?? 200, pages = state.pages + 1, maxPages = paging.maxPages ?? 10;
   const emptyPages = records.length ? 0 : (state.emptyPages ?? 0) + 1;

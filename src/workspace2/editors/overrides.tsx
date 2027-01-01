@@ -117,6 +117,9 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
     } : {}),
     // The Repeat (`sh.repeat@1`): the records flow it draws, and the five words of its states.
     ...(node?.type === 'repeat' ? {
+      'props.layout': () => null,
+      'props.sections': () => null, 'props.search': () => null, 'props.filters': () => null, 'props.sort': () => null, 'props.swipeActions': () => null, 'props.checkable': () => null,
+      'props.noMatchText': () => null, 'props.resetLabel': () => null,
       'props.providerId': ({ label }: { label: string }) => <RecordsFromRow path={path} label={label}/>,
       'props.placeholder.presentation': optionalChoice('Visible loading caption', { value: 'decorative', label: 'Decorative placeholders (spoken loading text)' }),
       'props.messageStyle': optionalChoice('Centered body', { value: 'leading-footnote', label: 'Leading footnote' }),

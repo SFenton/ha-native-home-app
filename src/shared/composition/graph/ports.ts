@@ -31,7 +31,7 @@ export function expressionPort(value: Json, condition: boolean, scope: TypeScope
 export function expressionScope(value: Json, scopeId: string, scopes: readonly GraphScope[]): string | undefined {
   const depends = (candidate: GraphJSON, names: readonly string[]): boolean => record(candidate) && (names.includes(String(candidate.type))
     || expressionChildren(candidate, 'operand').some(child => depends(child.value, names)));
-  if (depends(value, ['item', 'index', 'hole'])) return scopeId;
+  if (depends(value, ['item', 'index', 'section', 'hole'])) return scopeId;
   if (!depends(value, ['param'])) return undefined;
   let scope = scopes.find(scope => scope.id === scopeId);
   const seen = new Set<string>();

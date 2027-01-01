@@ -81,6 +81,7 @@ export interface Environment {
   item?: Json;
   /** The 0-based position of that item (`index` operands, `sh.repeat@1`). */
   index?: number;
+  section?: { key: string | number | boolean | null; count: number; index: number };
   /** The evaluated parameters of a flow (`param` operands). */
   params?: { get(name: string): Json | undefined };
   /**
@@ -303,6 +304,7 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
     }
     case 'item': return env.item === undefined ? unavailable : value(valueAt(env.item, operand.path));
     case 'index': return env.index === undefined ? unavailable : value(env.index);
+    case 'section': return env.section ? value(env.section[operand.field]) : unavailable;
     case 'param': {
       const found = env.params?.get(operand.name);
       return found === undefined ? unavailable : value(found);

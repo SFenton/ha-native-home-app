@@ -115,7 +115,7 @@ export function ShowStateRow({ path }: { path: EditorPath }) {
   useEffect(() => { if (set && node && !api?.preview) set({ nodeId: node.id, state: 'rows' }); }, [set, node?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!node || !set) return null;
   return <div className="w2-picker-row"><span className="w2-row-label">Show state</span>
-    <SelectMenu label="Show state" value={mine} options={listStates} onChange={next => set({ nodeId: node.id, state: next })}/></div>;
+    <SelectMenu label="Show state" value={mine} options={node.type === 'repeat' ? [...listStates, { value: 'empty-search', label: 'Empty search' }] : listStates} onChange={next => set({ nodeId: node.id, state: next })}/></div>;
 }
 
 /** The note under the States of the app's own `collection`: its other texts are fixed. */

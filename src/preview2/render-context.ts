@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { CompositionActionSlot, CompositionDocument } from '../shared/composition/schema';
+import type { CompositionActionSlot, CompositionDocument, CompositionNode } from '../shared/composition/schema';
 import type { LocalField, LocalValue } from '../shared/composition/shell';
 import type { Json } from '../shared/types';
 import type { Environment } from './evaluate';
@@ -110,6 +110,8 @@ export interface RenderContext {
 }
 
 export const RenderCtx = createContext<RenderContext | undefined>(undefined);
+/** The authored surface tree; only a repeat collection needs it to classify its host. */
+export const SurfaceChildrenContext = createContext<readonly CompositionNode[]>([]);
 /** The context of the nearest Preview2. */
 export function useRender(): RenderContext {
   const value = useContext(RenderCtx);

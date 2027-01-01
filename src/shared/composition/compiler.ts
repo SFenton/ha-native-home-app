@@ -33,6 +33,7 @@ import { videoCameraSourceCapability } from './camera';
 import { cameraVideoSources } from './camera-tile-edit';
 import { checkPipelineProvider, checkPipelineRead, checkPipelineSource, checkRepeatProvider } from './pipeline/compile';
 import { checkRepeat, REPEAT_PAGING_OPTIONS, REPEAT_PRESENTATION, usesRepeatPagingOptions, usesRepeatPresentation } from './repeat';
+import { repeatChildRole, repeatHost } from './repeat-collection';
 import { checkChartOperandKind, checkChartSource } from './chart-source';
 import { tileInkDefault } from './tile-ink-gate';
 import { expandBounded, expandLogic, logicSampleArguments, remapLogicIssues, type LogicEntry } from './logic-library';
@@ -146,6 +147,7 @@ export const TILE_BODY_CAPABILITY = 'sh.tile-body@1';
 /** A compiled manifest as it was before {@link INK_DEFAULT_CAPABILITY}: the same list without that id. */
 export const legacyManifest = (capabilities: readonly string[]): string[] => capabilities.filter(name => name !== INK_DEFAULT_CAPABILITY);
 export const supportedCompositionCapabilities: readonly string[] = [
+  'sh.repeat-collection@1',
   ACTION_SEQUENCE_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, ACTION_UNDO_CAPABILITY,
   ...firstSliceCapabilities, 'sh.grid-dynamic-type@1', 'sh.sheet-fit@1', 'sh.tile-presentation@1',
   'sh.inventory-summary@1', ...climateCapabilities, 'sh.todo-counts@1',
@@ -725,6 +727,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   /** Nodes that name a source as their provider; a Data Flow (`pipeline@1`) must be a rows flow. */
   const providerRefs: { id: string; node: { type: 'row-collection' | 'collection'; template?: string; refreshable?: boolean }; path: string }[] = [];
   const flowProviderRefs: { id: string; path: string }[] = [];
+  const repeatConsumers = new Map<string, boolean[]>();
+  let surfaceComponents: CompositionNode[] = [];
   let pipelines = 0;
   const expressionRefs: ExpressionFacts['references'] = [];
   const optimisticRefs: ExpressionFacts['optimisticReferences'] = [];
@@ -1349,6 +1353,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
    */
   function repeat(item: RepeatNode, p: string, depth: number) {
     require('repeat');
+    const props = item.props, base = `${p}/props`;
+    const host = repeatHost({ children: surfaceComponents }, item);
+    if (props.layout) require('repeat-collection');
+    if (props.layout && props.limit && props.limit > (host === 'page' || host === 'strip' && props.key ? 500 : 100)) add('limit_exceeded', `${base}/limit`);
+    if (props.limit && props.limit > (props.loadMore ? 200 : 100) && !props.layout) require('repeat-collection');
+    if (props.layout && host === 'strip' && !props.key && (props.limit ?? 100) > 100) add('limit_exceeded', `${base}/limit`);
+    const consumers = repeatConsumers.get(props.providerId) ?? []; consumers.push(Boolean(props.layout)); repeatConsumers.set(props.providerId, consumers);
     if (item.props.paging && usesRepeatPagingOptions(item.props.paging)) require(REPEAT_PAGING_OPTIONS);
     if (usesRepeatPresentation(item.props)) require(REPEAT_PRESENTATION);
     if (repeatScope) add('invalid_combination', `${p}/type`);
@@ -1369,9 +1380,70 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       shape = provided.item;
     }
     const outer = repeatScope;
+    const operand = (value: Operand | undefined, path: string, structure = false) => {
+      if (!value) return;
+      useOperand(value, path);
+      const kind = operandKind(value);
+      if (kind === 'structure') add('binding_type', path);
+      if (structure && kind !== undefined && kind !== 'string') add('binding_type', path);
+    };
+    if (props.key && shape) {
+      const key = shapeAt(shape, props.key);
+      if (!key && shape.kind !== 'any') add('invalid_reference', `${base}/key`);
+      if (key && key.kind !== 'any' && !['string', 'number', 'boolean'].includes(key.kind) && !(key.kind === 'union' && key.of.every(member => ['string', 'number', 'boolean', 'null'].includes(member.kind)))) add('binding_type', `${base}/key`);
+      if (source?.kind === 'model' && source.model === 'pipeline@1' && source.inputs.request.type === 'service-response' && source.inputs.request.paging?.identity && JSON.stringify(source.inputs.request.paging.identity) !== JSON.stringify(props.key)) add('invalid_combination', `${base}/key`);
+    }
+    if (props.layout) {
+      repeatScope = { shape: shape ?? { kind: 'any' } };
+      if (props.where) usePredicate(props.where, `${base}/where`);
+      props.order?.forEach((entry, index) => operand(entry.value, `${base}/order/${index}/value`));
+      if (props.sections) {
+        operand(props.sections.by, `${base}/sections/by`);
+        if (props.sections.label) { const was = repeatScope; repeatScope = { shape: shape ?? { kind: 'any' }, section: true }; operand(props.sections.label, `${base}/sections/label`, true); repeatScope = was; }
+      }
+      const seen = new Set<string>();
+      const state = (stateId: string, path: string, kinds: string[]) => {
+        if (seen.has(stateId)) add('invalid_combination', path); seen.add(stateId);
+        const field = localFields.get(stateId);
+        if (!field) add('invalid_reference', path); else if (!kinds.includes(field.type)) add('binding_type', path);
+        return field;
+      };
+      if (props.search) state(props.search.stateId, `${base}/search/stateId`, ['string']);
+      props.filters?.forEach((filter, index) => state(filter.stateId, `${base}/filters/${index}/stateId`, ['choice', 'boolean']));
+      if (props.sort) {
+        const field = state(props.sort.stateId, `${base}/sort/stateId`, ['choice']);
+        const options = new Set<string>();
+        props.sort.orders?.forEach((order, index) => {
+          if (options.has(order.option)) add('invalid_value', `${base}/sort/orders/${index}/option`); options.add(order.option);
+          if (field?.type === 'choice' && !field.options.some(option => option.id === order.option)) add('invalid_reference', `${base}/sort/orders/${index}/option`);
+          order.keys.forEach((key, at) => operand(key.value, `${base}/sort/orders/${index}/keys/${at}/value`));
+        });
+        if (props.sort.reverse) state(props.sort.reverse.stateId, `${base}/sort/reverse/stateId`, ['boolean']);
+      }
+      if (props.checkable) {
+        const check = props.checkable;
+        usePredicate(check.checked, `${base}/checkable/checked`);
+        operand(check.label, `${base}/checkable/label`, true);
+        if (check.enabledWhen) usePredicate(check.enabledWhen, `${base}/checkable/enabledWhen`);
+        action(check.action, `${base}/checkable/action`);
+        if (check.uncheck) action(check.uncheck, `${base}/checkable/uncheck`);
+      }
+      for (const side of ['leading', 'trailing'] as const) props.swipeActions?.[side]?.actions.forEach((entry, index) => {
+        const at = `${base}/swipeActions/${side}/actions/${index}`;
+        if (entry.when) usePredicate(entry.when, `${at}/when`);
+        action(entry.action, `${at}/action`);
+      });
+      if (props.pullToRefresh && !(source?.kind === 'model' && source.model === 'pipeline@1' && source.inputs.refresh?.on.includes('manual'))) add('invalid_combination', `${base}/pullToRefresh`);
+      for (const entry of optimisticRefs.filter(entry => entry.target === 'pipeline-item' && entry.sourceId === props.providerId && entry.pointer.startsWith(base))) {
+        if (props.key?.length !== 1 || entry.field !== props.key[0]) add('invalid_combination', `${entry.pointer.replace(/\/sourceId$/, '/key/field')}`);
+        const key = props.key && shape ? shapeAt(shape, props.key) : undefined;
+        if (key?.kind === 'boolean') add('binding_type', `${entry.pointer.replace(/\/sourceId$/, '/key/field')}`);
+      }
+    }
     item.children.forEach((child, index) => {
       // With no usable flow the paths cannot be checked, but `item` and `index` still stand: any shape fits.
-      repeatScope = { shape: shape ?? { kind: 'any' }, ...(index === 1 ? { placeholder: true } : {}) };
+      const role = repeatChildRole(props, index);
+      repeatScope = { shape: shape ?? { kind: 'any' }, ...(role === 'placeholder' ? { placeholder: true } : role === 'header' ? { section: true } : {}) };
       if (child.type === 'component-ref') { add('invalid_combination', `${p}/children/${index}/type`); return; }
       components([child], `${p}/children/${index}`, depth + 1, false, true);
     });
@@ -1759,6 +1831,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   }
   /** `single` makes `items` hold the one node whose own pointer is `path` (a library entry's `node`), not a list at `path`. */
   function components(items: CompositionNode[], path: string, depth = 1, grid = false, single = false) {
+    if (depth === 1 && onPage && !inBody) surfaceComponents = items;
     if (depth === 1) {
       const roots = items.map(view);
       if (roots.filter(item => item.type === 'local-tabs' && item.props.scopeProviderId).length > 1) add('invalid_combination', path);
@@ -2665,6 +2738,16 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     register('source', source.id, `${p}/id`);
     if (source.kind === 'model' && source.model === 'pipeline@1') {
       const found = checkCompositionPipelineSource(source, p, ++pipelines, accountingObserver);
+      const consumers = repeatConsumers.get(source.id);
+      if (consumers?.length && consumers.every(Boolean) && source.inputs.output.kind === 'records') {
+        const maximum = source.inputs.request.type === 'service-response' ? source.inputs.request.paging?.maximumItems : undefined;
+        if (source.inputs.output.max > (source.inputs.request.type === 'service-response' && source.inputs.request.paging ? 200 : 100) && source.inputs.output.max <= 500) {
+          const at = `${p}/inputs/output/max`;
+          found.issues = found.issues.filter(issue => issue.pointer !== at);
+          require('repeat-collection');
+        }
+        if (maximum !== undefined && maximum > 200 && maximum <= 500) { found.issues = found.issues.filter(issue => issue.pointer !== `${p}/inputs/request/paging/maximumItems`); require('repeat-collection'); }
+      }
       collected.define(source, p, undefined, found.entities);
       issues.push(...found.issues);
       for (const name of found.capabilities) capabilities.add(name);

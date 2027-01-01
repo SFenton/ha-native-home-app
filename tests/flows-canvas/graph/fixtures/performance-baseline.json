@@ -1050,7 +1050,7 @@
     "reject/repeat-placeholder-without-a-child.json": "d5b98832a0bb4f928a73e636f2468269c047a95e0cf6943cae514c1d9bbf9ccc",
     "reject/repeat-second-child-without-a-placeholder.json": "a792f9f8ada18e2b9fc407229af0ac374f324e7cdeabebc83654390d3a1aa5d2",
     "reject/repeat-no-child.json": "1e29a7acb75472c5725cf91610f09b014903ccf95ef1d4b9a30eea6f819f4cba",
-    "reject/repeat-three-children.json": "0a5144c0c57192223ff4a3c763fd222f4715f52c1ffe0d003b0ac5ae725cd341",
+    "reject/repeat-three-children.json": "498f817da624ef0c186f0e6ce552079f6903da1be556d13b0cfc029f44c292a5",
     "reject/repeat-limit-over-hundred.json": "81b4e5df23f1eb1d3a6b622e35cee99a07bcccef3f431e3b0098a89cc1741203",
     "reject/repeat-limit-zero.json": "9bd972f63633fb543c09f158695de722165b4a4e1578a5e20ddf8f2ac76d738f",
     "reject/repeat-limit-fraction.json": "4894570dbb8c93a72148a3477ebe9e9cee67d89dec7b4203ae74e6005c6a3e4f",

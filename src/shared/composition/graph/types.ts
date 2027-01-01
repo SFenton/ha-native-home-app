@@ -78,7 +78,7 @@ export interface GraphEdge {
   readonly to: { readonly nodeId: string; readonly portId: string };
   readonly binding: string;
 }
-export type GraphScopeKind = 'document' | 'template' | 'flow' | 'flow-parameter' | 'flow-request' | 'flow-step' | 'flow-output' | 'repeat' | 'placeholder' | 'for-each';
+export type GraphScopeKind = 'document' | 'template' | 'flow' | 'flow-parameter' | 'flow-request' | 'flow-step' | 'flow-output' | 'repeat' | 'placeholder' | 'section' | 'for-each';
 export interface GraphScope {
   readonly id: string;
   readonly kind: GraphScopeKind;

@@ -34,6 +34,17 @@ shared corpus.
 
 Registry selectors use Home Assistant area, device, entity and label membership;
 they do not silently fall back to a domain scan when a registry is unavailable.
+Collection mode (`sh.repeat-collection@1`) is activated by `repeat.props.layout`.
+It offers list, grid and horizontal carousel layouts; `key` is a scalar record
+path, grouped with NFC text identity. A sole direct vertical list or grid hosts
+the page scroller (up to 500 rows); embedded lists and grids are capped at 100.
+Sections, search, filters, sorting and row actions are authored in Studio.
+The section operand is legal only in a section label or header; `count` and
+`index` are numbers and `key` is a scalar or null. The evaluator keeps first
+positions and latest duplicate values, filters unknown conditions out, and
+sorts missing values last in either direction. Refresh retains visible rows
+until replacement succeeds; a cursor append never clears a live-change layer.
+
 Paged repeats keep a non-cell footer and stable record identities; foreground
 intervals are restricted to Home Assistant services proven to return data only.
 

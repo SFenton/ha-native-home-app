@@ -78,7 +78,7 @@ export const sequenceActionSchema = object({ type: z.literal('sequence'), steps:
 export type SequenceAction = z.infer<typeof sequenceActionSchema>;
 
 export function localOperand(value: unknown): value is FormFlowOperand {
-  return typeof value === 'object' && value !== null && 'type' in value && ['literal', 'read', 'format', 'math', 'condition', 'choose', 'control', 'viewer', 'object', 'list', 'map', 'count', 'list-includes', 'list-count', 'raw-state', 'last-changed', 'clock', 'date', 'index', 'item', 'param', 'step'].includes(String(value.type));
+  return typeof value === 'object' && value !== null && 'type' in value && ['literal', 'read', 'format', 'math', 'condition', 'choose', 'control', 'viewer', 'object', 'list', 'map', 'count', 'list-includes', 'list-count', 'raw-state', 'last-changed', 'clock', 'date', 'index', 'item', 'param', 'step', 'section'].includes(String(value.type));
 }
 export function localScalar(value: unknown): value is LocalValue {
   return typeof value === 'object' && value !== null && 'type' in value && ['string', 'number', 'boolean'].includes(String(value.type));
