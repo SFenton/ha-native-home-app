@@ -6,7 +6,7 @@ import { ComponentLibraryContext } from './component-library';
 import { planFoldSides } from './fold-sides-plan';
 import { Children } from './nodes/Children';
 import { points, useSourceText } from './nodes/shared';
-import { useRender } from './render-context';
+import { RenderCtx, useRender } from './render-context';
 import { TabDockContext } from './tab-dock';
 import { ContinuousFollowProvider } from './continuous-follow';
 
@@ -136,11 +136,13 @@ export interface PageViewProps {
  */
 export const PageView = memo(function PageView({ document, page, root, depth, chrome, close, column, onBack, scrollToTop, motion = '', current, detail, sides }: PageViewProps) {
   const groups: CompositionGroups = headerGroups(document, chrome ?? page, depth);
-  const { verticalBar } = useRender();
+  const parent = useRender();
+  const { verticalBar } = parent;
   const title = useSourceText(page.titleSourceId, page.title);
-  return <div className={`sh-page ${motion}`.trim()} data-sel={`page:${page.id}`} data-page={page.id} data-current={current ? '' : undefined}
+  const context = useMemo(() => ({ ...parent, pageId: page.id }), [parent, page.id]);
+  return <RenderCtx.Provider value={context}><div className={`sh-page ${motion}`.trim()} data-sel={`page:${page.id}`} data-page={page.id} data-current={current ? '' : undefined}
     aria-hidden={current ? undefined : true} inert={!current || undefined}>
     <PageBody surface={page} largeTitle={!verticalBar} scrollToTop={root ? scrollToTop : 0} sides={sides}/>
     <HeaderBar groups={groups} root={root} onBack={onBack} detail={detail} close={close} column={column} title={title.state === 'ready' && title.text ? title.text : page.title}/>
-  </div>;
+  </div></RenderCtx.Provider>;
 });

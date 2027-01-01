@@ -141,7 +141,7 @@ describe('TC4c: the light and dark colour pair', () => {
   });
   it('is a navigation tile fill and a room card state colour', () => {
     const tile = [{ id: 'nav', title: 'nav', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('house'),
-      props: { family: 'neutral', selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill: purple } },
+      props: { selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill: purple } },
       action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }];
     expect(compileComponents(tile, document => { document.dataSources.push({ id: 'guest-fan', kind: 'ha-entity', entityId: lit('fan.demo_fan') }); }).capabilities).toContain('sh.solid-appearance@1');
   });

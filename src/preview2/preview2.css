@@ -10,9 +10,6 @@
   --tile-bg: rgba(28, 28, 30, .66); --tile-bg-dense: rgba(20, 20, 22, .78); --module: rgba(28, 28, 30, .66); --sep: rgba(255, 255, 255, .14); --press: rgba(255, 255, 255, .1);
   --glass-bg: rgba(255, 255, 255, .13); --glass-border: rgba(255, 255, 255, .28); --glass-rim: rgba(255, 255, 255, .18); --glass-shadow: 0 6px 18px rgba(0, 0, 0, .22);
   --fam-neutral-glyph: #8E8E93; --fam-lights-glyph: #FF9630; --fam-lights-fill: #7A4A00;
-  --fam-groceries-glyph: #E0916F; --fam-groceries-fill: #802200; --fam-chore-resident1-glyph: #8FA0FF; --fam-chore-resident1-fill: #0022CC;
-  --fam-chore-resident2-glyph: #FF8CF7; --fam-chore-resident2-fill: #B410AE; --fam-chore-unassigned-glyph: #FF8FBF; --fam-chore-unassigned-fill: #C2127A;
-  --fam-chore-home-glyph: #B98CFF; --fam-chore-home-fill: #6600CC;
   --sh-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   --sel: var(--studio-selection, #03a9f4); --ease-sheet: cubic-bezier(.32, .72, 0, 1); --ease-standard: cubic-bezier(.4, 0, .2, 1);
 
@@ -181,6 +178,26 @@
   .sh-state-tile.sh-ground-error .sh-tile-body .sh-tile-title { color: var(--neutral-ink, var(--ink)); }
   .sh-state-tile.sh-ground-error .sh-tile-body .sh-tile-line { color: var(--danger); }
   .sh-tile-glyph { color: var(--glyph, var(--fam-neutral-glyph)); display: inline-flex; }
+  .sh-tile-artwork-badge { display: inline-flex; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
+  .sh-tile-artwork-badge[data-fit=contain] { padding: 4px; }
+  .sh-tile-artwork-image { width: 100%; height: 100%; display: block; }
+  .sh-tile-artwork-preload { display: none; }
+  .sh-tile-artwork-fill { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: 0; pointer-events: none; }
+  .sh-tile-artwork-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.68), rgba(0,0,0,.12)); }
+  .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-body { position: relative; z-index: 2; }
+  .sh-inline-alert { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 0; color: var(--ink); }
+  .sh-inline-alert[data-surface=wallpaper] { padding: 14px 16px; border-radius: 14px; background: var(--tile-bg); color: #fff; }
+  .sh-inline-alert[data-severity=warning][data-surface=sheet] { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 18%, transparent); }
+  .sh-inline-alert[data-severity=warning][data-surface=wallpaper], .sh-inline-alert[data-severity=error][data-surface=wallpaper] { background: var(--tile-bg-dense); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 20%, transparent); }
+  .sh-inline-alert[data-severity=error][data-surface=wallpaper] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 20%, transparent); }
+  .sh-inline-alert-glyph { display: inline-flex; flex: none; color: var(--action); }
+  .sh-inline-alert[data-severity=warning] .sh-inline-alert-glyph { color: var(--warn); }
+  .sh-inline-alert[data-severity=error] .sh-inline-alert-glyph { color: var(--danger); }
+  .sh-inline-alert[data-severity=error][data-surface=sheet] .sh-inline-alert-copy { color: var(--danger); }
+  .sh-inline-alert-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 400 15px/1.3 var(--sh-font); }
+  .sh-inline-alert-copy strong { font-weight: 600; }
+  .sh-inline-alert-action { align-self: flex-start; min-height: 44px; color: var(--action); text-align: left; }
+  .sh-inline-alert[data-ax-stack] { flex-direction: column; }
   /* The default tile ink (`sh.tile-ink-default@1`, `build/design/sim-fidelity-contract.md`, section 1): on a dark face (idle, tinted, warning) an icon with no colour of its own
      and the state line draw the primary ink (white on a page and in a dark sheet, black in a light sheet). A lit or filled face, an error, an unavailable tile and an authored
      tint keep theirs; the title, the chevron and the accessory ink are not touched. `data-ink="muted"` on the preview root draws the ink of an app that predates the id, and is what the gate `tile-ink-gate.ts` sets while it is off. */

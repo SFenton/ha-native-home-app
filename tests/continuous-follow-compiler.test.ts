@@ -12,7 +12,7 @@ const base = JSON.parse(readFileSync(new URL('./fixtures/composition-first-slice
 const symbol = { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' } as const;
 const call = { type: 'call-service', domain: 'switch', service: 'turn_on', data: { type: 'object', fields: { value: { type: 'control' } } } } as const;
 const policy = (targets = ['child'], mode = 'scale', display = 'mean') => ({ targets, mode, display });
-const tile = (id: string, follow?: unknown): any => ({ id, title: id, type: 'state-tile', layout: { span: 1 }, icon: symbol, binding: { entityId: `switch.demo_${id}`, builtIn: 'switch' }, props: { swipe: { axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', value: { type: 'literal', value: 50 }, action: call, label: 'value', ...(follow === undefined ? {} : { follow }) } } });
+const tile = (id: string, follow?: unknown): any => ({ id, title: id, type: 'state-tile', layout: { span: 1 }, icon: symbol, binding: { entityId: `switch.demo_${id}`, styleId: 'switch-plain' }, props: { swipe: { axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', value: { type: 'literal', value: 50 }, action: call, label: 'value', ...(follow === undefined ? {} : { follow }) } } });
 const document = (components: CompositionNode[], library?: CompositionDocument['componentLibrary']): CompositionDocument => { const doc = structuredClone(base); doc.pages[2].components = components; if (library) doc.componentLibrary = library; return doc; };
 const issues = (doc: CompositionDocument) => { try { compileCompositionDocument(doc); return []; } catch (error) { if (error instanceof CompositionValidationError) return error.issues; throw error; } };
 const root = '/document/pages/2/components';

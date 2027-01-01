@@ -1,22 +1,18 @@
-Saved
+Document Styles
 House lock
 Used by 1 tile
 New Style From an Entity…
-Built-In
+Start from a preset
 Garage door
-Used by 2 tiles
 Lock
-Used by 1 tile
 Blind
-Used by 0 tiles
-Robot
-Used by 0 tiles
-Detector
-Used by 0 tiles
-Notice
-Used by 0 tiles
+Robot vacuum
+Robot mower
 Switch
-Used by 0 tiles
+Boolean
+Binary detector
+Binary notice
+Binary connectivity
 
 [names]
 More for House lock

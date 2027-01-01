@@ -2,6 +2,7 @@ import type { CompositionDocument } from '../../shared/composition/schema';
 import type { NativeState } from '../../shared/native-state';
 import { houseFrom, type House } from '../projections';
 import deviceControls from './device-controls.json';
+import { lightSwipeValue } from '../../shared/composition/light-operands';
 
 const range = { min: 0, max: 100, step: 1 };
 const commit = { mode: 'live', intervalMs: 500, minDelta: 5 };
@@ -9,12 +10,12 @@ const ids = ['a', 'b', 'c', 'd'];
 const entity = (id: string) => `light.demo_follow_${id}`;
 const literal = (value: string | number) => ({ type: 'literal', value });
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
-const read = (id: string) => ({ type: 'read', from: { type: 'source', sourceId: `follow-${id}`, path: ['brightnessPercent'] }, as: 'number', missing: 'unavailable' });
+const read = (id: string) => lightSwipeValue(`follow-${id}`);
 const action = (id: string) => ({
   type: 'call-service', domain: 'light', service: 'turn_on', target: { entity_id: literal(entity(id)) },
   data: { type: 'object', fields: { brightness_pct: { type: 'control' } } },
 });
-const source = (id: string) => ({ id: `follow-${id}`, kind: 'model', model: 'home-light@1', inputs: { entityId: literal(entity(id)) } });
+const source = (id: string) => ({ id: `follow-${id}`, kind: 'ha-entity', entityId: literal(entity(id)) });
 const tile = (id: string, title: string, follow?: unknown) => ({
   id: `follow-${id}`, title, type: 'state-tile', layout: { span: 1 }, icon: symbol('lightbulb'),
   binding: { entityId: entity(id), styleId: 'follow-light' },

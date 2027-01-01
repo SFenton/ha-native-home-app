@@ -71,7 +71,7 @@ const SLOWDOWN = Number(process.env.EDIT_BOUNDARY_SLOWDOWN) || 1;
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 /** The lower quartile: what the gates assert, because contention only adds time to a sample (see the header). */
 const lowerQuartile = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 4)];
-const spacer = (id: string) => ({ ...tile(id, 'source-a'), props: { family: 'neutral', selected: 'navigation-path', titleProviderId: 'source-a' } }) as unknown as CompositionNode;
+const spacer = (id: string) => ({ ...tile(id, 'source-a'), props: { selected: 'navigation-path', titleProviderId: 'source-a' } }) as unknown as CompositionNode;
 /** Run `measure` 5 times to warm up, then 15 times; the median of the last 15. */
 function sample(measure: (index: number) => number): number {
   const samples: number[] = [];

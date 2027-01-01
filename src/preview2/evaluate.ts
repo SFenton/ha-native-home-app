@@ -39,8 +39,8 @@ const roomVisibilityTypes = new Set(['room-card', 'room-chip', 'room-section']);
  */
 export function roomVisibilityHolds(node: { type: string; props?: unknown }, env: Environment, previous?: boolean): boolean {
   type RoomVisibility = { visibility?: { sourceId: string; states: string[] } };
-  const props = node.props as (RoomVisibility & { roomFace?: RoomVisibility }) | undefined;
-  const rule = node.type === 'state-tile' ? props?.roomFace?.visibility : roomVisibilityTypes.has(node.type) ? props?.visibility : undefined;
+  const props = node.props as RoomVisibility | undefined;
+  const rule = roomVisibilityTypes.has(node.type) ? props?.visibility : undefined;
   if (!rule) return true;
   const state = env.read(rule.sourceId, ['state']);
   if (state.status === 'loading') return previous ?? true;

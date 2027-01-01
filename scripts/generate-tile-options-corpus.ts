@@ -1,7 +1,7 @@
 import { at, demoSources, lit, node, symbolOf, writeFamily, type J, type TileCase } from './tilecontract-lib';
 import { TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY } from '../src/shared/composition/compiler';
 
-const tile = (props: J = {}, binding: J = { entityId: 'cover.demo_blinds', builtIn: 'blind' }): J => node('tile', 'state-tile', { icon: symbolOf('lightbulb'), binding, props });
+const tile = (props: J = {}, binding: J = { entityId: 'cover.demo_blinds', styleId: 'blind' }): J => node('tile', 'state-tile', { icon: symbolOf('lightbulb'), binding, props });
 const swipe = (extra: J = {}): J => ({ axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, commit: 'release', value: lit(0), action: { type: 'call-service', domain: 'cover', service: 'set_cover_position', target: { entity_id: lit('cover.demo_blinds') }, data: { type: 'object', fields: { position: { type: 'control' } } } }, label: 'position', ...extra });
 const cases = (family: string, id: string, accepted: J[], rejected: [string, J[], string, string][]): void => {
   const items: TileCase[] = [{ name: `${family}-accept`, note: `Accepts ${id}.`, needs: [id], components: accepted, reject: false }];

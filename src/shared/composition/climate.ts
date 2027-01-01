@@ -14,16 +14,9 @@ export const CLIMATE_TOGGLE_PROJECTION = 'climate-toggle@1';
 export const CLIMATE_TOGGLE_CAPABILITY = 'sh.bound-climate-toggle@1';
 export const CLIMATE_MENUS_PROJECTION = 'climate-menus@1';
 export const CLIMATE_MENUS_CAPABILITY = 'sh.bound-climate-menus@1';
-export const CLIMATE_AWAY_PROJECTION = 'climate-away@1';
-export const CLIMATE_AWAY_CAPABILITY = 'sh.inline-alert-climate-away@1';
 export const climateToggleDomains: readonly string[] = ['switch', 'input_boolean'];
 export const climateMenusSchema = z.strictObject({
   modeLabel: text(80), fanLabel: text(80), modes: choices, fans: z.array(choice).max(64),
-});
-export const climateNoticeSchema = z.strictObject({
-  useEffectiveMode: z.boolean(), isWarning: z.boolean(),
-  awayText: text(2000), vacationText: text(2000), unknownText: text(240),
-  unavailableModeText: text(240), reasonFallback: text(2000), separator: text(80, true),
 });
 const status = z.strictObject({
   projection: z.enum(['state', 'action', 'temperature', 'occupancy', 'vent', 'recommendation', 'reason',
@@ -44,7 +37,6 @@ export const climatePropsSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...common, kind: z.literal('preset'), choices }),
   z.strictObject({ ...common, kind: z.literal('options'), choices }),
   z.strictObject({ ...common, kind: z.literal('hub'), hub: climateMenusSchema }),
-  z.strictObject({ ...common, kind: z.literal('notice'), notice: climateNoticeSchema }),
   z.strictObject({ ...common, kind: z.literal('status'), status, presentation: z.enum(['row', 'metric', 'headline', 'paragraphs']).optional() }),
   z.strictObject({ ...common, kind: z.literal('link'), status }),
   z.strictObject({ ...common, kind: z.literal('room-tile'), paletteIndex: z.number().int().min(0).max(255).optional() }),
@@ -58,9 +50,6 @@ export const climateSourceSchema = z.strictObject({
     trackingGate: z.strictObject({
       selectedEntityId: entity, criticalEntityId: entity.optional(), criticalOption: text(240).optional(),
       trackedEntityId: entity.optional(),
-    }).optional(),
-    homeAway: z.strictObject({
-      modeEntityId: entity, reasonEntityId: entity, fallbackEntityId: entity, vacationEntityId: entity,
     }).optional(),
     tracking: z.strictObject({
       policyEntityId: entity, criticalOption: text(240),
@@ -77,11 +66,9 @@ export const acceptsClimateToggle = (inputs: ClimateInputs): boolean =>
   !inputs.effectiveAway && climateToggleDomains.includes(inputs.entityId.split('.')[0]);
 export const acceptsClimateMenus = (inputs: ClimateInputs): boolean =>
   !inputs.effectiveAway && inputs.entityId.startsWith('climate.');
-export const acceptsClimateNotice = (inputs: ClimateInputs): boolean =>
-  inputs.homeAway !== undefined && inputs.entityId.startsWith('climate.');
 export const climateCapabilities = [
   'sh.climate-source@1', 'sh.climate-dial@1', 'sh.climate-toggle@1', 'sh.climate-mode@1',
-  'sh.climate-fan@1', 'sh.climate-preset@1', 'sh.climate-options@1', 'sh.climate-status@1', 'sh.climate-hub@1', 'sh.climate-notice@1',
+  'sh.climate-fan@1', 'sh.climate-preset@1', 'sh.climate-options@1', 'sh.climate-status@1', 'sh.climate-hub@1',
   'sh.climate-check@1', 'sh.climate-link@1', 'sh.climate-room-tile@1',
 ] as const;
 export function climateCapability(kind: ClimateProps['kind']) {
@@ -114,12 +101,6 @@ export function validateClimateInputs(source: ClimateInputs, path: string, add: 
     if (gate.trackedEntityId) entity(gate.trackedEntityId, 'trackingGate/trackedEntityId', ['switch', 'input_boolean']);
     if ((gate.criticalEntityId === undefined) !== (gate.criticalOption === undefined)) add('invalid_combination', `${path}/trackingGate`);
   }
-  if (source.homeAway) {
-    entity(source.homeAway.modeEntityId, 'homeAway/modeEntityId', ['sensor']);
-    entity(source.homeAway.reasonEntityId, 'homeAway/reasonEntityId', ['sensor']);
-    entity(source.homeAway.fallbackEntityId, 'homeAway/fallbackEntityId', ['binary_sensor', 'input_boolean']);
-    entity(source.homeAway.vacationEntityId, 'homeAway/vacationEntityId', ['switch', 'input_boolean']);
-  }
   if (source.tracking) {
     entity(source.entityId, 'entityId', ['switch', 'input_boolean']);
     entity(source.tracking.policyEntityId, 'tracking/policyEntityId', ['select']);
@@ -140,11 +121,10 @@ export function validateClimateControl(props: ClimateProps, source: ClimateInput
   const valid = props.kind === 'status' || props.kind === 'link' || (props.kind === 'toggle' || props.kind === 'check' ? climateToggleDomains.includes(domain)
     : props.kind === 'explicit-switch' ? domain === 'switch' : props.kind === 'options' ? domain === 'select' : domain === 'climate');
   if (!valid) add('binding_type', sourceAt);
-  if (props.kind === 'notice' && !source.homeAway) add('binding_type', sourceAt);
   if (props.kind === 'room-tile' && (!source.sensorEntityId || !source.occupancyEntityId)) add('binding_type', sourceAt);
   if ('status' in props && props.status && ['trackingSelected', 'trackingCritical', 'trackingOccupiedOnly'].includes(props.status.projection)
       && !source.tracking) add('binding_type', sourceAt);
-  if (source.effectiveAway && !['dial', 'status', 'notice'].includes(props.kind)) add('invalid_combination', sourceAt);
+  if (source.effectiveAway && !['dial', 'status'].includes(props.kind)) add('invalid_combination', sourceAt);
   if (props.kind === 'dial' && (props.dial.maximum <= props.dial.minimum || props.dial.step > props.dial.maximum - props.dial.minimum))
     add('invalid_combination', `${path}/dial`);
   if ('choices' in props && new Set(props.choices.map(choice => choice.value)).size !== props.choices.length)

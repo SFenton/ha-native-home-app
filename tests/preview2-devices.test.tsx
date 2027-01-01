@@ -51,7 +51,7 @@ describe('the device-controls fixture', () => {
     expect(kinds('settings-control').size).toBe(settingsKinds.length);
     expect(kinds('vacuum-control').size).toBe(14);
     expect(kinds('custom-light-control').size).toBe(8);
-    expect(kinds('climate-control').size).toBe(13);
+    expect(kinds('climate-control').size).toBe(12);
     expect(kinds('sprinkler-control').size).toBe(18);
     expect(kinds('remote-control').size).toBe(10);
   });

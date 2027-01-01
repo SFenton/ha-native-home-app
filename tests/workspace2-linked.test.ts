@@ -17,7 +17,7 @@ const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonic
 const node = (id: string, type: string, rest: J): J => ({ id, title: id, type, layout: { span: 1 }, ...rest });
 const text = (id: string, value = 'Hello', extra: J = {}): J => node(id, 'text', { props: { value: lit(value), style: 'body', unavailableText: 'None' }, ...extra });
 const tile = (id: string): J => node(id, 'navigation-tile', {
-  icon: symbol('info.circle'), props: { family: 'neutral', selected: 'navigation-path', subtitle: lit('Open') },
+  icon: symbol('info.circle'), props: { selected: 'navigation-path', subtitle: lit('Open') },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 const section = (id: string, children: J[]): J => node(id, 'section', {

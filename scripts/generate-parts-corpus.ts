@@ -61,7 +61,7 @@ const choice = (props: J = {}, rest: J = {}): J => node('speed-choice', 'bound-c
 
 // Discs
 const robotTile = (props: J = {}, rest: J = {}): J => node('main-floor', 'state-tile', {
-  title: 'Main Floor', icon: symbol('fan'), binding: { entityId: 'vacuum.demo_robot', builtIn: 'robot' }, props, ...rest,
+  title: 'Main Floor', icon: symbol('fan'), binding: { entityId: 'vacuum.demo_robot', styleId: 'robot-vacuum' }, props, ...rest,
 });
 const startPause = (rest: J = {}): J => ({
   id: 'start-pause', icon: symbol('play.fill'), label: 'Start',

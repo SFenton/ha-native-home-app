@@ -30,7 +30,7 @@ const base = (): J => JSON.parse(readFileSync('tests/fixtures/composition-first-
 const push = (pageId: string): J => ({ type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' });
 const tile = (id: string, action: J): J => ({
   id, type: 'navigation-tile', title: id, icon: { type: 'sf-symbol', name: 'info.circle', rendering: 'canonical', unavailable: 'fallback' }, layout: { span: 1 },
-  props: { family: 'neutral', selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
+  props: { selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
 });
 /** The sheet's second tile pushes the level `demo_level_a`; the level's tile pushes the page `page-echo`. */
 function withLevels(): J {
@@ -213,7 +213,7 @@ async function lab(target?: readonly string[]) {
   const request = (endpoint: string, method = 'GET', body?: unknown) =>
     fetch(`${base}${endpoint}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) });
   /** The store's own starting layout with the fixture's pages, sheets and levels (the fixture's wallpaper has no stored image here). */
-  const pick = (document: J): J => Object.fromEntries(['pages', 'modals', 'navigation', 'dataSources', 'levels', 'componentLibrary'].filter(key => document[key] !== undefined).map(key => [key, document[key]]));
+  const pick = (document: J): J => Object.fromEntries(['pages', 'modals', 'navigation', 'dataSources', 'levels', 'componentLibrary', 'stateStyles'].filter(key => document[key] !== undefined).map(key => [key, document[key]]));
   /** Saves `document` as the draft under the store's own document id. */
   const save = async (document: J): Promise<CompositionDraft> => {
     const first: CompositionDraft = await (await request('/native/api/draft')).json();

@@ -2,14 +2,15 @@ import type { ComponentEntry } from '../schema';
 import { lightTile } from './light-tile';
 import { powerTile } from './power-tile';
 import { securitySystem } from './security-system';
+import { binarySensorTile } from './binary-sensor-tile';
 import { assertGenericTemplateEntry, numberedSuffix } from './parts';
 import type { MakerTemplate } from './types';
 import { bodyNodes, findNode, readField } from '../components';
 
-export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem];
+export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile];
 for (const template of templates) assertGenericTemplateEntry(template.entry);
 export const templateById = (id: string): MakerTemplate | undefined => templates.find(template => template.id === id);
-export const quickAddTemplate = (domain: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain));
+export const quickAddTemplate = (domain: string, deviceClass?: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain) && (template.id !== binarySensorTile.id || ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'problem', 'tamper', 'safety', 'connectivity', 'battery', 'heat', 'cold', 'update'].includes(deviceClass ?? '')));
 
 const entityParams = (entry: ComponentEntry) => entry.params?.filter(param => param.kind === 'entity-id') ?? [];
 const bound = (entry: ComponentEntry, param: string, nodeId: string, field: string) => entry.bindings?.some(binding => binding.param === param && binding.nodeId === nodeId && binding.field === field);
@@ -36,7 +37,7 @@ export function matchesTemplateEntry(entry: ComponentEntry, template: MakerTempl
     const style = template.questions.find(question => question.role === 'style');
     if (!style) return false;
     return Boolean(node.binding.styleId && entry.params?.some(param => param.name === style.param && param.kind === 'value' && bound(entry, param.name, node.id, 'binding/styleId'))
-      && node.filledWhen?.type === 'state' && node.filledWhen.path.length === 1 && node.filledWhen.path[0] === 'state' && node.filledWhen.in.includes('on'));
+      && (!expected.filledWhen || node.filledWhen?.type === 'state' && node.filledWhen.path.length === 1 && node.filledWhen.path[0] === 'state' && node.filledWhen.in.includes('on')));
   }
   if (expected.type === 'stack') {
     const bindings = template.entry.bindings?.filter(binding => binding.nodeId && binding.field.startsWith('action/')) ?? [];

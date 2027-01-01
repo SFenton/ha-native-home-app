@@ -9,7 +9,7 @@ import { GaugeNode } from './gauge';
 import { ArcTrackNode, DialNode } from './dial';
 import { DialControlNode } from './dial-control';
 import { LocalTabsNode, PagedRowNode, RoomSectionNode, SectionNode, StatusRailNode, TileGridNode } from './layout';
-import { ClimateAwayNotice, ClimateControlNode } from './climate';
+import { ClimateControlNode } from './climate';
 import { CustomLightControlNode } from './custom-lights';
 import { RemoteControlNode } from './remote';
 import { SettingsControlNode } from './settings';
@@ -18,7 +18,8 @@ import { VacuumControlNode } from './vacuum';
 import { CameraTileNode } from './camera-tile';
 import { VideoNode } from './panels/camera';
 import { AvatarNode } from './avatar';
-import { ActionTileNode, StateTileNode, NavigationTileNode, RoomCardNode, RoomChipNode, RoomOverviewTileNode, StatusChipNode } from './tiles';
+import { StateTileNode, NavigationTileNode, RoomCardNode, RoomChipNode, RoomOverviewTileNode, StatusChipNode } from './tiles';
+import { InlineAlertNode } from './inline-alert';
 import { BedroomControlNode, BootstrapMessageNode, CameraControlsNode, CameraVideoNode, CameraViewerNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RoomNavigationGridNode, RowCollectionNode, WeatherPanelNode } from './panels';
 import { ScheduleEditorNode } from './schedule-editor';
 
@@ -31,8 +32,8 @@ type Registry = { [T in CompositionNode['type']]?: Draw<T> };
 export const registry: Registry = {
   'tile-grid': TileGridNode, section: SectionNode, 'status-rail': StatusRailNode, 'room-section': RoomSectionNode, 'paged-row': PagedRowNode, 'local-tabs': LocalTabsNode, overlay: OverlayNode,
   text: TextNode, 'info-box': InfoBoxNode, 'status-pill': StatusPillNode, row: RowNode, 'settings-link': SettingsLinkNode, 'primary-button': PrimaryButtonNode, 'account-header': AccountHeaderNode,
-  'inline-alert': ({ node }) => <ClimateAwayNotice sourceId={node.binding.sourceId} icon={node.icon.name} props={node.props}/>,
-  'navigation-tile': NavigationTileNode, 'action-tile': ActionTileNode, 'status-chip': StatusChipNode, 'room-overview-tile': RoomOverviewTileNode,
+  'inline-alert': InlineAlertNode,
+  'navigation-tile': NavigationTileNode, 'status-chip': StatusChipNode, 'room-overview-tile': RoomOverviewTileNode,
   'room-card': RoomCardNode, 'room-chip': RoomChipNode, 'camera-tile': CameraTileNode, 'state-tile': StateTileNode,
   'bound-control': BoundControlNode, 'local-control': LocalControlNode,
   'schedule-editor': ScheduleEditorNode,

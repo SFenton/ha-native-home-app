@@ -11,7 +11,8 @@ import { evaluateOperand } from './evaluate';
 import { resolveAction } from '../shared/composition/evaluator';
 import { attributeOf } from './projections';
 import { buildDocumentIndex, type SelectionKey } from './model';
-import { currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, type NavAction, type NavState, type NavSurface } from './navigation';
+import { currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, tabStack, type NavAction, type NavState, type NavSurface } from './navigation';
+import { apiUrl } from '../api';
 import { createPreviewActionEngine, deliverCall, type ActionOutcomeMode } from './action-executor';
 import { ActionToast } from './ActionToast';
 import { ChooseSheetOverlay } from './ChooseSheetOverlay';
@@ -276,23 +277,42 @@ export default function Preview2(props: Preview2Props) {
   const clock = usePreviewClock(useReadsSecondClock(document));
   const displayOverlay = useMemo(() => ({ ...overlay, optimistic: executor.current?.store }), [overlay, executor.current ? revision : 0]);
   useEffect(() => { if (toast?.site && executor.current?.store.isFailed(toast.site)) setToast(undefined); }, [toast, revision]);
-  useEffect(() => {
+  const clearLive = useCallback((ids?: readonly string[]) => {
     const store = executor.current?.store;
     if (!store || !house?.states) return;
-    for (const [id, entity] of house.states) for (const layer of store.entityLayers(id)) {
-      if (layer.target.type !== 'entity') continue;
-      const path = layer.target.path;
-      let value: Json | undefined = path.length === 1 && path[0] === 'state' ? entity.state : path[0] === 'attributes' && path[1] ? attributeOf(entity, path[1]) : undefined;
-      for (const segment of path.slice(2)) value = value && typeof value === 'object' && !Array.isArray(value) ? value[segment] : undefined;
-      if (value !== undefined) store.live(layer.target, value);
+    for (const id of ids ?? house.states.keys()) {
+      const entity = house.states.get(id);
+      if (!entity) continue;
+      for (const layer of store.entityLayers(id)) {
+        if (layer.target.type !== 'entity') continue;
+        const path = layer.target.path;
+        let value: Json | undefined = path.length === 1 && path[0] === 'state' ? entity.state : path[0] === 'attributes' && path[1] ? attributeOf(entity, path[1]) : undefined;
+        for (const segment of path.slice(2)) value = value && typeof value === 'object' && !Array.isArray(value) ? value[segment] : undefined;
+        if (value !== undefined) store.live(layer.target, value);
+      }
     }
-  }, [house, revision]);
+  }, [house]);
+  useEffect(() => { clearLive(); }, [clearLive, revision]);
+  useEffect(() => live?.subscribe(clearLive), [live, clearLive]);
   const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock), [dataSources, resolvedHouse, displayOverlay, clock]);
   const localState = document.localState;
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
     mode, env, house: resolvedHouse, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
+    assetUrl: id => { const asset = document.assets.find(item => item.id === id); return asset ? apiUrl(`/native${asset.source.path}`) : undefined; },
+    isSelected: slot => {
+      const action = resolveAction(slot, env); if (!action) return false;
+      if (action.type === 'select-tab') return nav.tabId === action.tabId;
+      if (action.type === 'present') return nav.sheets.at(-1)?.modalId === action.modalId;
+      if (action.type === 'push') {
+        const sheet = nav.sheets.at(-1);
+        const stack = sheet ? [sheet.modalId, ...sheet.pages] : tabStack(document, nav);
+        const at = stack.indexOf(action.pageId);
+        return at >= 0 && at > stack.indexOf(currentSurface(document, nav).id);
+      }
+      return false;
+    },
     live: live ? { store: live, dataSources } : undefined, scheduleRequest: props.scheduleRequest,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),

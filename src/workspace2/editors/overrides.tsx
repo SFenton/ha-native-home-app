@@ -19,13 +19,12 @@ import { FallbackTab, OpensOn } from '../expr/OpensOn';
 import { EmptyMessageRow, isList, RefreshableRow, RowsFromRow, StateText } from '../data/ListStates';
 import { RecordsFromRow } from '../data/RecordsFrom';
 import { FormPresentationRow } from '../FormPresentationRow';
-import { isOverviewPowerPair } from '../../shared/composition/overview-tile-edit';
 import type { CompositionNode, RepeatNode, RepeatPaging } from '../../shared/composition/schema';
 import { FormFlowFallbackRow, FormFlowRow } from '../flow-form/FormFlowRow';
 import { FollowControlsRows } from './FollowControlsRows';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
-const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'] };
+const domainsFor: Record<string, readonly string[]> = { 'camera-tile': ['camera'], 'weather-panel': ['weather'] };
 
 /**
  * The deep editors for the rows every node and page shares (spec section 8): the icon picker, the entity picker for a node's
@@ -36,7 +35,6 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
   const { document, onChange } = useRows();
   const node = valueAt(document, path) as { type?: string; title?: string; binding?: { sourceId?: string } } | undefined;
   const names = useEntityNames();
-  const overview = node?.type === 'state-tile' ? (node as Extract<CompositionNode, { type: 'state-tile' }>).props.overviewFace : undefined;
   const paging = node?.type === 'repeat' ? (node as RepeatNode).props.paging : undefined;
   const stack = node?.type === 'stack' ? node as Extract<CompositionNode, { type: 'stack' }> : undefined;
   const setPaging = (value: RepeatPaging) => onChange(replaceAt(document, [...path, 'props', 'paging'], value));
@@ -62,8 +60,7 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
     const parent = valueAt(document, at.slice(0, -1)) as Json, parentSchema = selectedVariant(schemaAt(document, at.slice(0, -1)), parent);
     const bedSidePowerDisc = node?.type === 'state-tile' && at.at(-3) === 'discs' && at.at(-1) === 'action';
     return <ActionRow label={label} path={at} schema={schemaAt(document, at)} optional={!parentSchema.required?.includes(String(at.at(-1)))
-      && node?.type !== 'action-tile'
-      && !(at.at(-2) === 'overviewFace' && overview?.powerSourceId)}
+      }
       boundSourceId={node?.binding?.sourceId} bedSidePowerDisc={bedSidePowerDisc} itemName={itemName}/>;
   };
   // The data a node reads: the entity picker (friendly name first, the id second) with a "Models" group for the sources that are not one entity.
@@ -149,24 +146,5 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
     'binding.sourceId': entity, 'props.sourceId': entity,
     'binding.entityId': ({ label, path: at, value }) => <EntityField label={label} path={at.join('/')} entityId={typeof value === 'string' ? value : undefined}
       domains={domainsFor[String(node?.type)]} restrict={acceptedDomains(document, path, domainsFor)} onPick={row => onChange(bindEntity(document, path, row.entityId))}/>,
-    ...(overview ? {
-      'props.overviewFace.powerSourceId': ({ label, path: at }: { label: string; path: EditorPath }) => {
-        const status = document.dataSources.find(source => source.id === node?.binding?.sourceId);
-        const powers = document.dataSources.filter(source => isOverviewPowerPair(status, source));
-        const options = [{ value: '', label: 'None' }, ...powers.map(source => {
-          const entityId = sourceEntity(source);
-          const name = entityId && names.get(entityId);
-          return { value: source.id, label: name ? `${name} · ${source.id}` : source.id };
-        })];
-        const value = overview.powerSourceId ?? '';
-        if (value && !powers.some(source => source.id === value)) options.push({ value, label: value });
-        const disabled = !value && (!overview.action || !powers.length);
-        return <><SelectField label={label} value={value} options={options} disabled={disabled} onChange={id => {
-          const { powerSourceId: _previous, ...face } = overview;
-          onChange(replaceAt(document, at.slice(0, -1), id ? { ...face, powerSourceId: id } : face));
-        }}/>
-          {disabled && <p className="w2-caption">{overview.action ? 'No Light model matches this status source.' : 'Set where the tile opens before adding Power.'}</p>}</>;
-      },
-    } : {}),
   };
 }

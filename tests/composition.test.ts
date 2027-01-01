@@ -222,9 +222,10 @@ describe('configured live adapters', () => {
   });
   it('keeps power actions and entity-id dependency graphs closed to the new models', () => {
     const { publication } = liveFixture(), grid = publication.document.pages[0].components[0];
-    if (grid.type !== 'tile-grid' || grid.children[0].type !== 'action-tile' || !grid.children[0].action) throw Error('Fixture shape changed');
-    grid.children[0].binding.sourceId = grid.children[0].action.sourceId = 'source-stock';
-    issue(() => compileCompositionDocument(publication.document), 'binding_type');
+    if (grid.type !== 'tile-grid' || grid.children[1].type !== 'navigation-tile' || !grid.children[1].action) throw Error('Fixture shape changed');
+    if (grid.children[1].action.type !== 'push') throw Error('Expected push');
+    grid.children[1].action.pageId = 'source-stock';
+    issue(() => compileCompositionDocument(publication.document), 'invalid_reference');
     const source = publication.document.dataSources[0];
     if (source.kind !== 'ha-entity') throw Error('Expected HA source');
     source.entityId = { type: 'read', from: { type: 'source', sourceId: 'source-stock', path: ['stateText'] }, as: 'entity-id', missing: 'unavailable' };
@@ -296,9 +297,9 @@ describe('schema 2 composition compiler', () => {
     publication.capabilities = compileCompositionDocument(publication.document).capabilities;
     expect(validateCompositionPublication(publication).document).toEqual(publication.document);
     expect(legacyManifest(publication.capabilities)).toEqual([...firstSliceCapabilities, 'sh.tile-presentation@1'].sort());
-    tile.props.family = 'lights';
-    issue(() => validateCompositionPublication(publication), 'invalid_combination', '/document/pages/0/components/0/children/1/props/family');
-    tile.props.family = 'neutral';
+    Object.assign(tile.props, { family: 'lights' });
+    issue(() => validateCompositionPublication(publication), 'unknown_field', '/document/pages/0/components/0/children/1/props/family');
+    delete (tile.props as Record<string, unknown>).family;
     if (tile.props.presentation.fill.type !== 'solid-rgb') throw Error('Expected authored solid fill');
     tile.props.presentation.fill.red = 256;
     issue(() => validateCompositionPublication(publication), 'limit_exceeded');
@@ -336,9 +337,10 @@ describe('schema 2 composition compiler', () => {
     issue(() => validateCompositionPublication(publication), 'invalid_reference');
     publication.document.navigation.tabs[0].pageId = page.id;
     const grid = page.components[0];
-    if (grid.type !== 'tile-grid' || grid.children[0].type !== 'action-tile' || !grid.children[0].action) throw Error('Fixture shape changed');
-    grid.children[0].action.sourceId = 'source-entity';
-    issue(() => validateCompositionPublication(publication), 'invalid_combination');
+    if (grid.type !== 'tile-grid' || grid.children[1].type !== 'navigation-tile' || !grid.children[1].action) throw Error('Fixture shape changed');
+    if (grid.children[1].action.type !== 'push') throw Error('Expected push');
+    grid.children[1].action.pageId = 'source-entity';
+    issue(() => validateCompositionPublication(publication), 'invalid_reference');
   });
   it('checks read types and rejects source cycles without executing them', () => {
     const publication = fixture(), text = publication.document.pages[2].components[0];

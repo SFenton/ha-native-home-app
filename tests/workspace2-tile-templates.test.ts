@@ -25,7 +25,7 @@ function fixture(): CompositionDocument {
     props: { minimum: 'tile@1', maxColumns: 4, spacing: { type: 'token', name: 'm' }, equalRowHeights: false, shortRow: 'share', fold: 'page' },
     children: names.map((name, at) => ({ id: `tile-${at}`, title: `${name} Lights`, layout: { span: 1 }, type: 'room-card', icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { sourceId: `light-${at}`, projection: 'room-state@1' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] } })),
   }];
-  document.stateStyles = { type: 'state-styles@1', styles: [{ id: 'light-power', name: 'Light Power', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }], fallback: { class: 'resting', active: false } }] };
+  document.stateStyles = { type: 'state-styles@1', styles: [...document.stateStyles.styles, { id: 'light-power', name: 'Light Power', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }], fallback: { class: 'resting', active: false } }] };
   return document as CompositionDocument;
 }
 const labels = { title: 'Name', 'binding/sourceId': 'Light' };

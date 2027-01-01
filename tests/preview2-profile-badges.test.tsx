@@ -85,8 +85,7 @@ describe('the Profile Icon node in the preview', () => {
 describe('a badge on each kind that carries one since sh.badge-nodes@1', () => {
   const badge = value(count);
   const kinds: [string, J][] = [
-    ['action-tile', node('k', 'action-tile', { icon, binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' }, badge,
-      action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } } })],
+    ['navigation-tile', node('k', 'navigation-tile', { icon, props: { selected: 'none', subtitle: lit('Power') }, badge, action: push(home.pages[1].id) })],
     ['room-card', node('k', 'room-card', { icon, binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: { kind: 'power', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] }, badge })],
     ['room-chip', node('k', 'room-chip', { icon, binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] }, badge })],
     ['settings-link', node('k', 'settings-link', { icon, props: { subtitle: '', showsChevron: true }, action: push(home.pages[1].id), badge })],
@@ -104,7 +103,7 @@ describe('a badge on each kind that carries one since sh.badge-nodes@1', () => {
 
 describe('the spoken words in the preview', () => {
   it('are the label of a tile badge, and the drawn text when there are none', () => {
-    const tile = (badge: J) => node('n', 'navigation-tile', { icon, props: { family: 'neutral', selected: 'none', subtitle: lit('x') }, action: push(home.pages[1].id), badge });
+    const tile = (badge: J) => node('n', 'navigation-tile', { icon, props: { selected: 'none', subtitle: lit('x') }, action: push(home.pages[1].id), badge });
     expect(badgeOf(draw([tile(value(shownCount, spokenWords))], { sensor: '12' }))?.getAttribute('aria-label')).toBe('12 overdue');
     cleanup();
     expect(badgeOf(draw([tile(value(count))]))?.getAttribute('aria-label')).toBe('3 new');

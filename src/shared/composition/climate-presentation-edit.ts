@@ -1,5 +1,5 @@
-import { CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, type ClimateInputs, type ClimateSource } from './climate';
-import type { InlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode, CompositionDocument, CompositionNode, LegacyBoundControlNode } from './schema';
+import { CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, type ClimateInputs, type ClimateSource } from './climate';
+import type { ClimateMenusControlNode, ClimateToggleControlNode, CompositionDocument, CompositionNode, LegacyBoundControlNode } from './schema';
 
 type LegacyClimateNode = Extract<CompositionNode, { type: 'climate-control' }>;
 type Identity = Pick<ClimateToggleControlNode, 'id' | 'title' | 'layout' | 'visibleWhen' | 'whenUnknown'>;
@@ -24,7 +24,6 @@ export function climateToggleFrom(node: LegacyBoundControlNode, sourceId: string
       loadingText: 'Loading', errorText: props.failureText ?? "Didn't Respond" },
   };
 }
-
 /** Convert the legacy wire without changing identity, scope, provider or authored copy. */
 export function authoredClimateToggle(node: LegacyClimateNode): ClimateToggleControlNode {
   const { props } = node;
@@ -48,23 +47,5 @@ export function climateMenusFrom(node: LegacyBoundControlNode, sourceId: string)
       modeLabel: 'Mode', fanLabel: 'Fan', fans: [],
       modes: [['off', 'Off'], ['heat', 'Heat'], ['cool', 'Cool'], ['heat_cool', 'Heat/Cool'], ['auto', 'Auto'], ['dry', 'Dry'], ['fan_only', 'Fan Only']]
         .map(([value, label]) => ({ value, label, icon: 'thermometer.medium', detail: '' })),
-    } } };
-}
-
-export function authoredClimateNotice(node: LegacyClimateNode): InlineAlertNode {
-  if (node.props.kind !== 'notice' || node.action) throw new Error('Only a Climate notice can be converted to an Inline Alert.');
-  const { sourceId, icon, notice, hint, loadingText, unavailableText, errorText } = node.props;
-  return { ...identity(node), type: 'inline-alert', icon: symbol(icon),
-    binding: { projection: CLIMATE_AWAY_PROJECTION, sourceId },
-    props: { hint, loadingText, unavailableText, errorText, notice } };
-}
-
-export function newClimateNotice(base: Identity, sourceId: string): InlineAlertNode {
-  return { ...identity(base), type: 'inline-alert', icon: symbol('thermometer.medium'),
-    binding: { projection: CLIMATE_AWAY_PROJECTION, sourceId },
-    props: { ...defaultCopy, notice: {
-      useEffectiveMode: true, isWarning: false, awayText: 'Away Mode Active.', vacationText: 'Vacation Mode Active.',
-      unknownText: 'Unknown Mode', unavailableModeText: 'Unavailable Mode',
-      reasonFallback: 'Home Assistant did not provide a reason.', separator: ': ',
     } } };
 }

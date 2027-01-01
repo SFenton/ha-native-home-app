@@ -88,13 +88,13 @@ export { HeaderPanel } from './navigation/HeaderPanel';
 /** Wallpaper (spec 5.2): a read-only thumbnail of the current image, "No Image", and the blur and scrim rows. No hash, byte count or "immutable" wording. */
 export function WallpaperPanel() {
   const { document, onChange } = useRows();
-  const current = document.assets[0];
+  const current = document.theme.background.type === 'downloaded' ? document.assets.find(asset => asset.id === (document.theme.background.type === 'downloaded' ? document.theme.background.assetId : undefined)) : undefined;
   return <div className="w2-wallpaper">
     <div className="w2-wallpaper-now">{current
       ? <img src={apiUrl(`/native${current.source.path}`)} alt="Current wallpaper" width={72} height={72} className="w2-thumb"/>
       : <div className="w2-thumb w2-thumb-none" role="img" aria-label="No image"><ImageOff size={24} aria-hidden/></div>}</div>
     <div className="w2-wallpaper-actions">
-      <button type="button" disabled={!current} onClick={() => onChange({ ...document, assets: [], theme: { ...document.theme, background: { type: 'solid', token: 'shell-base@1' } } })}>No Image</button>
+      <button type="button" disabled={!current} onClick={() => onChange({ ...document, assets: document.assets.filter(asset => asset.id !== current?.id), theme: { ...document.theme, background: { type: 'solid', token: 'shell-base@1' } } })}>No Image</button>
     </div>
     {document.theme.background.type === 'downloaded' && <Disclosure label="Advanced" path="theme/background">
       <ObjectRows path={['theme', 'background']} owner="background" skip={at => at.at(-1) === 'assetId'}/>

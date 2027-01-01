@@ -9,7 +9,7 @@ import { CompositionValidationError, type CompositionIssue } from '../src/shared
 import type { ComponentEntry, ComponentRefNode, CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 
 type J = Record<string, any>;
-const lit = (value: unknown) => ({ type: 'literal', value });
+const lit = <T>(value: T) => ({ type: 'literal' as const, value });
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const node = (id: string, type: string, rest: J): J => ({ id, title: id, type, layout: { span: 1 }, ...rest });
 const text = (id: string, extra: J = {}): J => node(id, 'text', { props: { value: lit('Hello'), style: 'body', unavailableText: 'None' }, ...extra });
@@ -17,7 +17,7 @@ const section = (id: string, children: J[]): J => node(id, 'section', {
   props: { header: 'S', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: { type: 'token', name: 'm' } }, children,
 });
 const tile = (id: string): J => node(id, 'navigation-tile', {
-  icon: symbol('info.circle'), props: { family: 'neutral', selected: 'navigation-path', subtitle: lit('Open') },
+  icon: symbol('info.circle'), props: { selected: 'navigation-path', subtitle: lit('Open') },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 const ref = (id: string, componentId: string, rest: J = {}): J => ({ id, type: 'component-ref', componentId, layout: { span: 1 }, ...rest });
@@ -288,14 +288,17 @@ describe('parameters', () => {
   });
 
   it('reports a source of the wrong model at the argument, with the field\'s own code', () => {
-    const power = entry('power', node('cmp-power', 'action-tile', {
-      icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' },
-      props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
-      action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } },
-    }), { params: [{ name: 'lamp', kind: 'source-id' }], bindings: [
-      { param: 'lamp', nodeId: 'cmp-power', field: 'binding/sourceId' }, { param: 'lamp', nodeId: 'cmp-power', field: 'action/sourceId' }] });
-    expect(issuesOf(fixture([ref('a', 'power', { args: { lamp: 'source-power' } })], [power]))).toEqual([]);
-    expect(first(fixture([ref('a', 'power', { args: { lamp: 'source-entity' } })], [power]))).toEqual({ code: 'binding_type', pointer: `${ROOT}/0/args/lamp` });
+    const status = entry('status', node('cmp-status', 'status-chip', {
+      props: { sourceId: 'lights', states: [], fallback: { icon: symbol('lightbulb'), fill: { type: 'standard' } }, announcement: 'none' },
+    }), { params: [{ name: 'lamp', kind: 'source-id' }], bindings: [{ param: 'lamp', nodeId: 'cmp-status', field: 'props/sourceId' }] });
+    const document = (sourceId: string) => {
+      const next = fixture([ref('a', 'status', { args: { lamp: sourceId } })], [status]);
+      next.dataSources.push({ id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
+        labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } });
+      return next;
+    };
+    expect(issuesOf(document('lights'))).toEqual([]);
+    expect(first(document('source-entity'))).toEqual({ code: 'binding_type', pointer: `${ROOT}/0/args/lamp` });
   });
 
   it('checks each binding: a parameter, a node, a field that exists and a kind that fits', () => {

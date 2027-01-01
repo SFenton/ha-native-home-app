@@ -3,6 +3,7 @@ import type { NativeState } from '../../shared/native-state';
 import { houseFrom, type House } from '../projections';
 import { fidtilesStory } from './fidtiles-story';
 import { lightDimmable, lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-operands';
+import { stylePresets } from '../../shared/composition/state-style-presets';
 
 /**
  * The story of the tile contract lane (`sh.tile-swipe@1`, `sh.state-words@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`; task `sim-fidelity`):
@@ -23,7 +24,7 @@ const grid = (id: string, title: string, children: unknown[], props: Record<stri
   props: { minimum: 'tile@1', maxColumns: 4, spacing: space('m'), equalRowHeights: false, shortRow: 'share', fold: 'page', ...props },
 });
 const entitySource = (id: string, entityId: string) => ({ id, kind: 'ha-entity', entityId: literal(entityId) });
-const lightSource = (id: string, entityId: string) => ({ id, kind: 'model', model: 'home-light@1', inputs: { entityId: literal(entityId) } });
+const lightSource = (id: string, entityId: string) => ({ id, kind: 'ha-entity', entityId: literal(entityId) });
 const service = (domain: string, name: string, entityId: string, field: string, value: unknown = control) => ({
   type: 'call-service', domain, service: name, target: { entity_id: literal(entityId) }, data: { type: 'object', fields: { [field]: value } },
 });
@@ -74,7 +75,7 @@ const swipePage = () => page('page-tc-swipe', 'Swipe', [
     lightTile('tc-light-dead', 'Gone Lights', 'tc-src-dead', { swipe: swipeOf(percent, {}) }),
     stateTile('tc-cover', 'Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', swipeOf(percent, {
       value: read('tc-e-blinds', ['attributes', 'current_position']), action: service('cover', 'set_cover_position', 'cover.demo_tc_blinds', 'position'), label: 'position', format: '{value}%', detent: 10,
-    }), { builtIn: 'blind', styleId: undefined }),
+    }), { styleId: 'blind' }),
     stateTile('tc-fan', 'Fan', 'fan.demo_tc_fan', 'fan', swipeOf({ min: 0, max: 100, step: 10 }, {
       value: read('tc-e-fan', ['attributes', 'percentage']), action: service('fan', 'set_percentage', 'fan.demo_tc_fan', 'percentage'), label: 'speed', format: '{value}%', detent: 20,
     })),
@@ -85,13 +86,13 @@ const swipePage = () => page('page-tc-swipe', 'Swipe', [
       value: { type: 'math', op: 'round', args: [{ type: 'math', op: 'multiply', args: [read('tc-e-speaker', ['attributes', 'volume_level']), literal(100)] }] },
       action: service('media_player', 'volume_set', 'media_player.demo_tc_speaker', 'volume_level', { type: 'math', op: 'divide', args: [control, literal(100)] }), label: 'volume', format: '{value}%', detent: 10,
     })),
-    stateTile('tc-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { builtIn: 'garage-door', styleId: undefined }),
+    stateTile('tc-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: 'garage-door' }),
   ]),
   { id: 'tc-row', title: 'Sideways', type: 'paged-row', layout: { span: 1 }, props: { perPage: 2, pageLabel: 'Page', showsIndicator: true }, children: [
     stateTile('tc-row-cover', 'Row Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', swipeOf(percent, {
       value: read('tc-e-blinds', ['attributes', 'current_position']), action: service('cover', 'set_cover_position', 'cover.demo_tc_blinds', 'position'), label: 'position', format: '{value}%',
-    }), { builtIn: 'blind', styleId: undefined }),
-    stateTile('tc-row-plain', 'Row Plain', 'cover.demo_tc_garage', 'door.garage.closed', null, { builtIn: 'garage-door', styleId: undefined }),
+    }), { styleId: 'blind' }),
+    stateTile('tc-row-plain', 'Row Plain', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: 'garage-door' }),
   ] },
 ]);
 
@@ -121,8 +122,8 @@ const groupsPage = () => page('page-tc-groups', 'Lights', [
 /** The ink page: tiles with no family of their own, idle, lit and unavailable (`sh.tile-ink-default@1`). */
 const inkPage = () => page('page-tc-ink', 'Tile Ink', [
   grid('tc-ink-grid', 'Ink', [
-    stateTile('tc-ink-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { builtIn: 'garage-door', styleId: undefined }),
-    stateTile('tc-ink-blinds', 'Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', null, { builtIn: 'blind', styleId: undefined }),
+    stateTile('tc-ink-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: 'garage-door' }),
+    stateTile('tc-ink-blinds', 'Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', null, { styleId: 'blind' }),
     lightTile('tc-ink-dark', 'Dark Lights', 'tc-src-dark'), lightTile('tc-ink-lit', 'Study Lights', 'tc-src-lamp'), lightTile('tc-ink-dead', 'Dead Lights', 'tc-src-dead'),
     lightTile('tc-ink-switch', 'Switch Lights', 'tc-src-switch'),
   ]),
@@ -142,7 +143,7 @@ const groundPage = () => page('page-tc-ground', 'Tile Ground', [
     { ...lightTile('tc-ground-disabled', 'Disabled', 'tc-src-twenty'), enabledWhen: never, disabledFill: solid(122, 63, 176) },
     stateTile('tc-ground-blinds', 'Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', swipeOf(percent, {
       value: read('tc-e-blinds', ['attributes', 'current_position']), action: service('cover', 'set_cover_position', 'cover.demo_tc_blinds', 'position'), label: 'position', rest: 'grabber',
-    }), { builtIn: 'blind', styleId: undefined }),
+    }), { styleId: 'blind' }),
     stateTile('tc-ground-fan', 'Fan', 'fan.demo_tc_fan', 'fan', swipeOf(percent, {
       value: read('tc-e-fan', ['attributes', 'percentage']), action: service('fan', 'set_percentage', 'fan.demo_tc_fan', 'percentage'), label: 'speed', rest: 'grabber',
     })),
@@ -187,7 +188,7 @@ export function tilecontractStory(): { document: CompositionDocument; house: Hou
     ...[...Object.keys(stages), 'own'].map(name => entitySource(`tc-e-stage-${name}`, stageOf(name))),
     entitySource('tc-e-blinds', 'cover.demo_tc_blinds'), entitySource('tc-e-fan', 'fan.demo_tc_fan'), entitySource('tc-e-thermostat', 'climate.demo_tc_thermostat'), entitySource('tc-e-speaker', 'media_player.demo_tc_speaker'),
   ] as CompositionDocument['dataSources'];
-  document.stateStyles = { type: 'state-styles@1', styles: [...['light', 'fan', 'climate', 'media_player'].map(demoStyle), {
+  document.stateStyles = { type: 'state-styles@1', styles: [...['light', 'fan', 'climate', 'media_player'].map(demoStyle), ...stylePresets.filter(style => ['garage-door', 'blind'].includes(style.id)), {
     id: 'tc-ground-colored', name: 'Colored', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true, fill: solid(122, 63, 176) }], fallback: { class: 'resting', active: false },
   }, {
     id: 'tc-stage', name: 'Stage', domain: 'input_text', rules: [

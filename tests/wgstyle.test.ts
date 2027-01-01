@@ -63,7 +63,7 @@ describe('the four WG-S1 ids', () => {
     expect(issue([stack('top', [deep])])).toMatchObject({ code: 'limit_exceeded' });
   });
   it('refuse an rgba where a slot existed before, with the first issue it always gave', () => {
-    const tile = (tint: J) => node('tile', 'state-tile', { icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: 'lock.demo_door', builtIn: 'lock' }, props: {}, glyphTint: tint });
+    const tile = (tint: J) => node('tile', 'state-tile', { icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: 'lock.demo_door', styleId: 'lock' }, props: {}, glyphTint: tint });
     expect(issue([tile({ type: 'rgba', red: 1, green: 2, blue: 3, alpha: 0.5 })])).toMatchObject({ code: 'unknown_variant', pointer: '/document/pages/2/components/0/glyphTint/type' });
   });
 });

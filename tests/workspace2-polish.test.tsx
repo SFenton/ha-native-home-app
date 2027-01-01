@@ -116,7 +116,7 @@ describe('F13: adding a tile', () => {
     fireEvent.click(within(tiles).getByText('Tile'));
     expect(screen.getByRole('heading', { name: 'What should this tile do?' })).toBeTruthy();
     const choices = within(screen.getByRole('list', { name: 'What a tile can do' })).getAllByRole('listitem');
-    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Run On and Off Services', 'Open a Page', 'Show a Device’s State', 'Show a Room Face', 'Show a Status Overview', 'Show a Camera Preview', 'Launch an App']);
+    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Run On and Off Services', 'Open a Page', 'Show a Device’s State', 'Show a Status Overview', 'Show a Camera Preview']);
   });
 
   describe('adding a status chip to a rail', () => {

@@ -74,7 +74,7 @@ describe('the unified template registry', () => {
       const ref = doc.pages[0].components[0];
       if (ref.type !== 'component-ref') throw new Error('missing reference');
       expect(ref.args?.entity).toBe(entityId);
-      if (template !== securitySystem) expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : 'Power', icon: domain === 'light' ? 'lightbulb' : 'power' });
+      if (template !== securitySystem) expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });
       if (template === powerTile) expect(ref.values?.styleId).toBe(domain === 'light' ? 'light-power' : domain === 'input_boolean' ? 'boolean-power' : 'switch-power');
       for (const index of template.sample.states.keys()) expect(errors(templatePreview(template, index).document)).toEqual([]);
     }
@@ -228,7 +228,7 @@ describe('the unified template registry', () => {
 
   it('allocates a collision-free Light fallback body and remaps its entity and presentation bindings', () => {
     const canonical = { ...lightTile.entry, params: lightTile.entry.params?.filter(param => param.kind !== 'entity-id'), bindings: lightTile.entry.bindings?.filter(binding => binding.param !== 'entity') };
-    const before = { ...empty(), componentLibrary: [canonical] };
+    const before = { ...empty(), stateStyles: { type: 'state-styles@1' as const, styles: [lightPower] }, componentLibrary: [canonical] };
     expect(() => compileCompositionDocument(before)).not.toThrow();
     expect(errors(before)).toEqual([]);
     const installed = installTemplate(before, lightTile);
