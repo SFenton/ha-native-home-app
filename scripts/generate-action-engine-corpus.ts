@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { decodeCompositionPublication } from '../server/composition';
 import { CompositionValidationError } from '../src/shared/composition/json';
@@ -9,7 +10,9 @@ const root = path.resolve(import.meta.dirname, '../contract/corpus');
 const read = (name: string) => JSON.parse(readFileSync(path.join(root, name), 'utf8'));
 const write = (name: string, value: unknown) => writeFileSync(path.join(root, name), `${JSON.stringify(value, null, 2)}\n`);
 const literal = (value: string | number | boolean) => ({ type: 'literal', value });
+type Call = NonNullable<ActionEvaluationCase['subject']['calls']>[number];
 const call = { type: 'call-service', domain: 'script', service: 'demo_action' };
+const fixtureEntity = 'light.demo_lamp';
 const confirm = { type: 'confirm', style: 'alert', title: 'Continue?', confirmLabel: 'Continue', cancelLabel: 'Cancel', destructive: false };
 const local = { type: 'set-local', stateId: 'demo', value: { type: 'boolean', value: true } };
 const capability = (name: string) => `sh.${name}@1`;
@@ -109,7 +112,7 @@ write('index.json', index);
 const capabilities = read('capabilities.json') as string[];
 for (const name of ['action-sequence', 'optimistic-targets', 'action-undo']) if (!capabilities.includes(capability(name))) capabilities.push(capability(name));
 write('capabilities.json', capabilities.sort());
-const cases = ['order', 'skip', 'halt', 'on-error-continue', 'on-error-halt', 'fail-when', 'ok-when', 'choose-branch', 'confirm-cancel', 'double-tap-ignored', 'multi-disc-distinct-controls', 'latest-wins', 'legacy-slow-reply', 'retry-not-sent', 'no-retry-after-timeout', 'retry-safe-same-uuid', 'revision-superseded', 'response-envelope', 'form-reopen-ensure', 'optimistic-legacy-seconds', 'optimistic-fails-on-timeout', 'optimistic-silent-revert', 'optimistic-reject-immediate', 'optimistic-stale-failure', 'optimistic-two-sites-one-entity', 'optimistic-attribute', 'optimistic-clear-on-confirmation', 'optimistic-clear-on-live-change', 'optimistic-equal-value-no-layer', 'optimistic-pipeline-patch', 'optimistic-pipeline-insert', 'optimistic-pipeline-remove', 'optimistic-local-commit', 'optimistic-local-rollback', 'undo-action', 'undo-rollback', 'undo-rollback-changed-since', 'undo-expires', 'undo-paused', 'undo-replaced', 'undo-unresolvable-hidden'];
+const cases = ['order', 'skip', 'halt', 'on-error-continue', 'on-error-halt', 'fail-when', 'ok-when', 'choose-branch', 'confirm-cancel', 'double-tap-ignored', 'multi-disc-distinct-controls', 'latest-wins', 'legacy-slow-reply', 'retry-not-sent', 'no-retry-after-timeout', 'retry-safe-same-uuid', 'revision-superseded', 'response-envelope', 'form-reopen-ensure', 'optimistic-legacy-seconds', 'optimistic-fails-on-timeout', 'optimistic-silent-revert', 'optimistic-reject-immediate', 'optimistic-stale-failure', 'optimistic-two-sites-one-entity', 'optimistic-attribute', 'optimistic-clear-on-confirmation', 'optimistic-clear-on-live-change', 'optimistic-equal-value-no-layer', 'optimistic-pipeline-patch', 'optimistic-pipeline-insert', 'optimistic-pipeline-remove', 'optimistic-local-commit', 'optimistic-local-rollback', 'undo-action', 'undo-rollback', 'undo-rollback-changed-since', 'undo-expires', 'undo-paused', 'undo-replaced', 'undo-unresolvable-hidden', 'undo-confirm-reject', 'undo-confirm-accept', 'optimistic-attribute-retained', 'optimistic-pipeline-retained', 'optimistic-pipeline-nonmatching', 'optimistic-local-fail-when', 'optimistic-local-ok-when', 'undo-originating-result'];
 for (const name of cases) {
   const step = (id: string, extra = {}) => ({ ...call, id, ...extra });
   let steps: any[] = [step('first')];
@@ -123,7 +126,7 @@ for (const name of cases) {
   if (name === 'choose-branch') { steps = [{ type: 'choose-sheet', id: 'choice', title: 'Choose', cancelLabel: 'Cancel', options: [{ id: 'first', label: 'First', steps: [step('selected')] }, { id: 'second', label: 'Second' }] }]; events.splice(0, 2, { choose: 'first' }, { start: true }, { settle: 'selected' }); }
   if (name === 'confirm-cancel') { steps = [confirm, step('second')]; events.splice(0, 2, { confirm: false }, { start: true }); }
   if (name === 'revision-superseded') { steps = [confirm, step('second')]; events.splice(0, 2, { start: true }, { revision: 1, confirm: true }); }
-  if (name === 'response-envelope') { steps = [step('response', { returnResponse: true })]; events.splice(1, 1, { settle: 'response' }); }
+  if (name === 'response-envelope') { steps = [step('response', { returnResponse: true })]; events.splice(0, 2, { call: 'response' }, { settle: 'response', unwrap: true, response: { context: {}, response: { service_response: { id: 42 } } } }, { call: 'response' }, { settle: 'response', unwrap: true, response: { context: {} } }, { call: 'response' }, { settle: 'response', unwrap: true, response: { context: {}, response: null } }); }
   if (name === 'retry-not-sent') { steps = [step('first', { retry: { attempts: 1, delayMs: 0 } })]; events.splice(1, 1, { settle: 'first', error: 'not-sent' }, { settle: 'first' }); }
   if (name === 'no-retry-after-timeout') { steps = [step('first', { retry: { attempts: 1, delayMs: 0 }, timeoutSeconds: 1 })]; events.splice(1, 1, { tick: 1000 }); }
   if (name === 'retry-safe-same-uuid') { steps = [step('first', { retrySafe: true, idempotencyKey: 'key', timeoutSeconds: 1 })]; events.splice(1, 1, { settle: 'first', error: 'transport' }, { settle: 'first' }); }
@@ -134,8 +137,8 @@ for (const name of cases) {
     if (name === 'optimistic-fails-on-timeout') entry = entity('on', { failsOnTimeout: true });
     if (name === 'optimistic-silent-revert') entry = entity('on', { failsOnTimeout: false });
     if (name === 'optimistic-attribute') entry = { ...entity('warm'), target: { type: 'ha-entity', sourceId: 'source', path: ['attributes', 'color'] } };
-    if (name === 'optimistic-clear-on-confirmation') entry = entity('on', { clearOn: 'confirmation' });
-    if (name === 'optimistic-clear-on-live-change') entry = entity('on', { clearOn: 'liveChange' });
+    if (name === 'optimistic-clear-on-confirmation') entry = { ...entity('on', { clearOn: 'confirmation' }), target: { type: 'ha-entity', sourceId: fixtureEntity, path: ['state'] } };
+    if (name === 'optimistic-clear-on-live-change') entry = { ...entity('on', { clearOn: 'liveChange' }), target: { type: 'ha-entity', sourceId: fixtureEntity, path: ['state'] } };
     if (name === 'optimistic-equal-value-no-layer') entry = entity('off');
     if (name === 'optimistic-local-commit' || name === 'optimistic-local-rollback') entry = { target: { type: 'local-state', stateId: 'demo' }, value: literal(true) };
     if (name.startsWith('optimistic-pipeline-')) {
@@ -147,7 +150,7 @@ for (const name of cases) {
     if (name === 'optimistic-legacy-seconds' || name === 'optimistic-silent-revert') events.splice(1, 1, { tick: 1000 });
     if (name === 'optimistic-fails-on-timeout') events.splice(1, 1, { tick: 1000 });
     if (name === 'optimistic-reject-immediate') events.splice(1, 1, { settle: 'first', error: 'rejected' });
-    if (name === 'optimistic-clear-on-confirmation' || name === 'optimistic-clear-on-live-change') events.splice(1, 1, { live: { id: 'light.demo', path: ['state'], value: name.endsWith('live-change') ? 'unknown' : 'on' } });
+    if (name === 'optimistic-clear-on-confirmation' || name === 'optimistic-clear-on-live-change') events.splice(1, 1, { live: { id: fixtureEntity, path: ['state'], value: name.endsWith('live-change') ? 'unknown' : 'on' } });
     if (name === 'optimistic-local-rollback') { undo = { message: literal('Changed.'), rollback: true }; events.push({ undo: true }); }
   }
   if (name.startsWith('undo-')) {
@@ -158,8 +161,69 @@ for (const name of cases) {
     if (name === 'undo-unresolvable-hidden') undo.message = { type: 'read', from: { type: 'source', sourceId: 'missing', path: ['state'] }, as: 'string', missing: 'unavailable' };
   }
   let calls: Call[] | undefined;
-  if (['double-tap-ignored', 'multi-disc-distinct-controls', 'latest-wins', 'legacy-slow-reply'].includes(name)) { calls = [{ id: 'first', domain: 'script', service: 'demo_action', data: {}, response: false }]; events.length = 0; }
-  const entry: ActionEvaluationCase = { format: 1, name: `action-engine-${name}`, subject: { kind: name.split('-')[0], steps, ...(undo ? { undo } : {}), ...(calls ? { calls } : {}) }, events, expected: { state: 'succeeded' } };
-  entry.expected = await runActionEvaluation(entry);
+  if (['double-tap-ignored', 'multi-disc-distinct-controls', 'latest-wins', 'legacy-slow-reply'].includes(name)) {
+    calls = [{ id: 'first', domain: 'script', service: 'demo_action', data: {}, response: false }];
+    events.splice(0, events.length, { call: 'first' });
+    if (name === 'double-tap-ignored') events.push({ call: 'first' });
+    if (name === 'multi-disc-distinct-controls') events.push({ call: { id: 'first', controlKey: 'tile/stop', visualSite: 'tile' } }, { settle: 'first' }, { settle: 'first' });
+    if (name === 'latest-wins') events.push({ call: { id: 'first', policy: 'latest' } }, { settle: 'first' }, { settle: 'first' });
+    if (name === 'legacy-slow-reply') events.push({ tick: 10_000, expect: { state: 'running', sent: ['first'], sending: true } }, { tick: 5_001, expect: { state: 'running', sent: ['first'], sending: false } }, { settle: 'first', expect: { state: 'succeeded', sending: false } });
+    if (name === 'multi-disc-distinct-controls') events[0] = { call: { id: 'first', controlKey: 'tile/open', visualSite: 'tile' } };
+    if (name === 'latest-wins') events[0] = { call: { id: 'first', policy: 'latest' } };
+  }
+  if (name === 'response-envelope') calls = [{ id: 'response', domain: 'script', service: 'demo_action', data: {}, response: true }];
+  const entry: ActionEvaluationCase = { format: 1, name: `action-engine-${name}`, subject: { kind: name.split('-')[0], steps, ...(undo ? { undo } : {}), ...(calls ? { calls } : {}), ...(name.includes('local-') || name.includes('undo-rollback') ? { observeLocal: true } : {}) }, events, expected: { state: 'succeeded' } };
+  if (name === 'optimistic-clear-on-confirmation' || name === 'optimistic-clear-on-live-change') entry.subject.initial = { live: [{ id: fixtureEntity, path: ['state'], value: 'off' }] };
+  if (name === 'response-envelope') { entry.subject.observeResults = true; entry.expected = { state: 'succeeded', sent: ['response', 'response', 'response'], results: [{ id: 42 }, null, null] }; }
+  if (name === 'legacy-slow-reply') { entry.subject.observeSending = true; entry.expected = { state: 'succeeded', sent: ['first'], sending: false }; }
+  if (name === 'form-reopen-ensure') {
+    const operation = (id: string) => ({ id, kind: 'response' as const, service: `fixture.${id}`, data: [], timeoutSeconds: 5, mode: 'blocking' as const, failureText: literal('Failed') });
+    entry.subject.form = { draft: [{ key: 'title', kind: 'text' }], operations: [operation('ensure'), operation('save')], steps: [{ id: 'details', groups: [{ id: 'main', fields: [{ key: 'title', label: 'Title', control: 'text' }] }], primary: { label: literal('Save'), do: [{ type: 'submit' }] } }], submit: { operation: 'save', ensure: ['ensure'], done: { mode: 'confirm', title: literal('Done') } } };
+    entry.events = [{ openForm: true }, { press: 'primary', expect: { sent: ['ensure'], state: 'running' } }, { settle: 'ensure', expect: { sent: ['ensure', 'save'] } }, { settle: 'save', expect: { state: 'succeeded' } }, { closeForm: true }, { openForm: true }, { press: 'primary', expect: { sent: ['ensure', 'save', 'ensure'], state: 'running' } }, { settle: 'ensure', expect: { sent: ['ensure', 'save', 'ensure', 'save'] } }, { settle: 'save', expect: { state: 'succeeded' } }];
+    entry.expected = { state: 'succeeded', sent: ['ensure', 'save', 'ensure', 'save'], form: 'details' };
+  }
+  const sensitive = { type: 'additional', style: 'alert', title: 'Unlock?', confirmLabel: 'Unlock', cancelLabel: 'Cancel', destructive: true };
+  if (name === 'undo-confirm-reject' || name === 'undo-confirm-accept') {
+    entry.subject.steps = [step('first')];
+    entry.subject.undo = { message: literal('Changed.'), action: { steps: [{ type: 'call-service', id: 'unlock', domain: 'lock', service: 'unlock', confirmation: sensitive as any }] } };
+    entry.subject.observePrompts = true;
+    entry.events = [{ start: true }, { settle: 'first', expect: { toast: true } }, { undo: true, expect: { prompts: ['unlock'], sent: ['first'] } }, { confirm: name === 'undo-confirm-accept', expect: { sent: name === 'undo-confirm-accept' ? ['first', 'unlock'] : ['first'] } }];
+    if (name === 'undo-confirm-accept') entry.events.push({ settle: 'unlock' });
+    entry.expected = { state: 'succeeded', sent: name === 'undo-confirm-accept' ? ['first', 'unlock'] : ['first'], toast: true, prompts: ['unlock'] };
+  }
+  if (name === 'optimistic-attribute-retained') {
+    const target = { type: 'ha-entity', sourceId: fixtureEntity, path: ['attributes', 'brightness'] };
+    entry.subject.initial = { live: [{ id: fixtureEntity, path: target.path, value: 10 }] };
+    entry.subject.read = { id: fixtureEntity, path: target.path };
+    entry.subject.observePending = true;
+    entry.subject.steps = [step('first', { optimistic: [{ target, value: literal(100), revertMs: 1000, clearOn: 'confirmation' }] })] as any;
+    entry.events = [{ start: true, expect: { entity: 100, pending: true } }, { settle: 'first', expect: { entity: 100, pending: true } }, { live: { id: fixtureEntity, path: target.path, value: 50 }, expect: { entity: 100, pending: true } }, { live: { id: fixtureEntity, path: target.path, value: 100 }, expect: { entity: null, pending: false } }];
+    entry.expected = { state: 'succeeded', sent: ['first'], pending: false, entity: null };
+  }
+  if (name === 'optimistic-pipeline-retained' || name === 'optimistic-pipeline-nonmatching') {
+    const patch = { target: { type: 'pipeline-item', sourceId: 'pipeline', key: { field: 'id', value: literal('one') } }, revertMs: 1000, clearOn: name.endsWith('nonmatching') ? 'confirmation' : 'liveChange', op: 'patch', fields: { text: literal('new') } };
+    entry.subject.steps = [step('first', { optimistic: [patch] })] as any;
+    entry.subject.observeProjected = true;
+    entry.subject.observePending = true;
+    entry.events = [{ start: true }, { settle: 'first', expect: { pending: true, projected: [{ id: 'one', text: 'new' }] } }];
+    if (name.endsWith('nonmatching')) entry.events.push({ publish: { source: 'pipeline', rows: [{ id: 'one', text: 'old' }] }, expect: { pending: true, projected: [{ id: 'one', text: 'new' }] } }, { publish: { source: 'pipeline', rows: [{ id: 'one', text: 'new' }] }, expect: { pending: false } });
+    else entry.events.push({ publish: { source: 'pipeline', rows: [{ id: 'one', text: 'old' }] }, expect: { pending: false } });
+    entry.expected = { state: 'succeeded', sent: ['first'], pending: false, projected: [{ id: 'one', text: name.endsWith('nonmatching') ? 'new' : 'old' }] };
+  }
+  if (name === 'optimistic-local-fail-when' || name === 'optimistic-local-ok-when') {
+    entry.subject.steps = [step('first', { returnResponse: true, [name.endsWith('fail-when') ? 'failWhen' : 'okWhen']: { type: 'compare', op: 'eq', left: literal(1), right: literal(name.endsWith('fail-when') ? 1 : 2) }, optimistic: [{ target: { type: 'local-state', stateId: 'demo' }, value: literal(true) }] })] as any;
+    entry.subject.observeLocal = true;
+    entry.events = [{ start: true }, { settle: 'first', response: { value: 1 } }];
+    entry.expected = { state: 'failed', sent: ['first'], local: false, failed: true, failure: "Couldn't complete the action." };
+  }
+  if (name === 'undo-originating-result') {
+    entry.subject.steps = [step('first', { returnResponse: true })] as any;
+    entry.subject.undo = { message: literal('Changed.'), action: { steps: [step('undo', { data: { type: 'object', fields: { value: { type: 'read', from: { type: 'result', operation: 'first', path: ['id'] }, as: 'number', missing: 'unavailable' } } } })] } } as any;
+    entry.subject.observeRequests = true;
+    entry.events = [{ start: true }, { settle: 'first', response: { id: 42 }, expect: { toast: true } }, { undo: true, expect: { sent: ['first', 'undo'] } }, { settle: 'undo' }];
+    entry.expected = { state: 'succeeded', sent: ['first', 'undo'], toast: true, requests: [{ id: 'first', data: {} }, { id: 'undo', data: { value: 42 } }] };
+  }
+  if (!['response-envelope', 'legacy-slow-reply', 'form-reopen-ensure', 'undo-confirm-reject', 'undo-confirm-accept', 'optimistic-attribute-retained', 'optimistic-pipeline-retained', 'optimistic-pipeline-nonmatching', 'optimistic-local-fail-when', 'optimistic-local-ok-when', 'undo-originating-result'].includes(name)) entry.expected = await runActionEvaluation(entry);
+  else if (!isDeepStrictEqual(await runActionEvaluation(entry), entry.expected)) throw new Error(`${name}: evaluation mismatch: ${JSON.stringify(await runActionEvaluation(entry))}`);
   write(`evaluation/action-engine-${name}.json`, entry);
 }

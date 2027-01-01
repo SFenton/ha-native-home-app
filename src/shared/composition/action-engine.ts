@@ -1,5 +1,5 @@
 import type { Json } from '../types';
-import { evaluateOperand, evaluatePredicate, type Environment } from './evaluator';
+import { asksFirst, evaluateOperand, evaluatePredicate, type Environment } from './evaluator';
 import type { FormFlowOperation } from './form-flow';
 import type { CallService } from './expression';
 import { ACTION_LIMITS, localOperand, localScalar, revertMs, type ActionStep, type SequenceAction, type UndoSpec } from './action-schema';
@@ -14,6 +14,7 @@ export interface NormalizedCall {
   id: string; domain: string; service: string; target?: Json; data: Json; response: boolean; timeoutMs?: number;
   retrySafe?: boolean; retry?: { attempts: number; delayMs: number }; idempotencyKey?: string; optimistic?: CallService['optimistic'];
   failureText?: string; ok?: boolean; accept?(result: Json): boolean; policy?: DuplicatePolicy; fingerprint?: string;
+  failureMessage?(result?: Json): string;
 }
 export interface ActionHost {
   call(call: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
@@ -30,6 +31,11 @@ export interface ActionHost {
 export interface ActionOutcome { state: AttemptState | 'ignored' | 'superseded'; result?: Json; message?: string }
 export interface ActionToastOffer { message: string; label: string; durationMs: number; site?: string; run(): Promise<void> }
 interface Attempt { generation: number; fingerprint: string; task: Promise<ActionOutcome> }
+interface CallOptions {
+  controlKey?: string; visualSite?: string; policy?: DuplicatePolicy; queue?: boolean;
+  started?(call: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): void;
+  succeeded?(result: Json): void; failed?(result?: Json): void;
+}
 const record = (value: Json | undefined): value is Record<string, Json> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const canonical = (value: Json): string => JSON.stringify(value, (_key, part) => part && typeof part === 'object' && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a.localeCompare(b))) : part);
 const bytes = (value: Json) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
@@ -64,49 +70,55 @@ export class ActionEngine {
   isFailed(site: string) { return this.store?.isFailed(site) ?? false; }
   clear() { for (const cancel of this.timers.values()) cancel(); this.timers.clear(); this.generations.clear(); this.inFlight.clear(); this.states.clear(); this.lastSuccess.clear(); this.failureMessages.clear(); this.idempotency.clear(); this.queue = []; this.changed(); }
   cancel(key: string) { this.generations.set(key, (this.generations.get(key) ?? 0) + 1); this.timers.get(key)?.(); this.timers.delete(key); this.inFlight.delete(key); this.states.set(key, 'idle'); this.failureMessages.delete(key); this.changed(); }
-  private schedule<T>(run: () => Promise<T>): Promise<T> {
+  skip(key: string) { this.cancel(key); this.states.set(key, 'skipped'); this.changed(); }
+  rejectUnresolved(key: string, message: string) { this.states.set(key, 'failed'); this.failureMessages.set(key, message); this.changed(); }
+  private schedule(key: string, generation: number, run: () => Promise<Json>): Promise<Json> {
+    if (this.generations.get(key) !== generation) return Promise.resolve(null);
     if (this.active < 4) { this.active++; return run().finally(() => { this.active--; this.queue.shift()?.(); }); }
-    return new Promise((resolve, reject) => this.queue.push(() => { void this.schedule(run).then(resolve, reject); }));
+    return new Promise((resolve, reject) => this.queue.push(() => { void this.schedule(key, generation, run).then(resolve, reject); }));
   }
-  private input(call: NormalizedCall, fingerprint: string): Json {
+  private input(call: NormalizedCall, fingerprint: string, key: string): Json {
     if (!call.idempotencyKey || !record(call.data)) return call.data;
-    const old = this.idempotency.get(call.id);
+    const old = this.idempotency.get(key);
     const value = old?.fingerprint === fingerprint ? old.value : this.host.uuid?.() ?? uuid();
-    this.idempotency.set(call.id, { fingerprint, value });
+    this.idempotency.set(key, { fingerprint, value });
     return { ...call.data, [call.idempotencyKey]: value };
   }
-  call(call: NormalizedCall, options: { controlKey?: string; visualSite?: string; policy?: DuplicatePolicy; queue?: boolean } = {}): Promise<ActionOutcome> {
+  call(call: NormalizedCall, options: CallOptions = {}): Promise<ActionOutcome> {
     const key = options.controlKey ?? call.id, visualSite = options.visualSite ?? key, policy = options.policy ?? call.policy ?? 'ignore';
     const fingerprint = call.fingerprint ?? canonical({ target: call.target ?? null, data: call.data });
     const current = this.inFlight.get(key);
     if (policy === 'ignore' && current) return Promise.resolve({ state: 'ignored' });
-    if (policy === 'reuse' && current?.fingerprint === fingerprint && current.generation === this.generations.get(key)) return current.task;
-    if (policy === 'reuse' && this.lastSuccess.get(key) === fingerprint) { this.states.set(key, 'succeeded'); this.changed(); return Promise.resolve({ state: 'succeeded' }); }
+    if (policy === 'reuse' && current?.fingerprint === fingerprint && current.generation === this.generations.get(key) && this.states.get(key) === 'running') return current.task;
+    if (policy === 'reuse' && this.lastSuccess.get(key) === fingerprint) { this.states.set(key, 'succeeded'); this.failureMessages.delete(key); this.changed(); return Promise.resolve({ state: 'succeeded' }); }
     const generation = (this.generations.get(key) ?? 0) + 1;
     this.generations.set(key, generation);
     this.states.set(key, 'running'); this.failureMessages.delete(key);
     const owner: OptimisticOwner = { visualSite, controlKey: key, generation };
     if (current) { this.store?.supersede(owner); this.store?.reject(ownerFor(current, key, visualSite)); }
-    const attempt: Attempt = { generation, fingerprint, task: Promise.resolve({ state: 'running' }) };
+    let resolve!: (outcome: ActionOutcome) => void, reject!: (cause: unknown) => void;
+    const task = new Promise<ActionOutcome>((yes, no) => { resolve = yes; reject = no; });
+    const attempt: Attempt = { generation, fingerprint, task };
     this.inFlight.set(key, attempt);
     this.changed();
-    const task = this.perform(call, key, owner, fingerprint, options.queue);
-    attempt.task = task;
+    void this.perform(call, key, owner, fingerprint, options).then(resolve, reject);
     return task;
   }
-  private async perform(call: NormalizedCall, key: string, owner: OptimisticOwner, fingerprint: string, queued = false): Promise<ActionOutcome> {
+  private async perform(call: NormalizedCall, key: string, owner: OptimisticOwner, fingerprint: string, options: CallOptions): Promise<ActionOutcome> {
     const settle = (state: 'succeeded' | 'failed', result?: Json, message?: string): ActionOutcome => {
       if (this.inFlight.get(key)?.generation === owner.generation) { this.inFlight.delete(key); this.timers.get(key)?.(); this.timers.delete(key); }
       if (this.generations.get(key) !== owner.generation) { this.store?.reject(owner); return { state: 'superseded' }; }
       this.timers.get(key)?.(); this.timers.delete(key);
       if (state === 'succeeded') {
-        this.lastSuccess.set(key, fingerprint); this.idempotency.delete(call.id); this.store?.accepted(owner);
-      } else { this.store?.reject(owner); this.failureMessages.set(key, message ?? call.failureText ?? ''); }
+        this.lastSuccess.set(key, fingerprint); this.idempotency.delete(key);
+        this.store?.accepted(owner);
+        this.states.set(key, state); options.succeeded?.(result ?? null);
+      } else { this.store?.reject(owner); const failure = call.failureMessage?.(result) ?? message ?? call.failureText ?? ''; this.failureMessages.set(key, failure); this.states.set(key, state); options.failed?.(result); }
       this.states.set(key, state); this.changed();
       return { state, result, message };
     };
     if (bytes(call.data) > ACTION_LIMITS.requestBytes) return settle('failed', undefined, 'Request is too large.');
-    const data = this.input(call, fingerprint);
+    const data = this.input(call, fingerprint, key);
     if (bytes(data) > ACTION_LIMITS.requestBytes) return settle('failed', undefined, 'Request is too large.');
     const env = this.host.environment?.() ?? baseEnvironment;
     for (const entry of call.optimistic ?? []) this.commit(entry, owner, env);
@@ -119,6 +131,7 @@ export class ActionEngine {
     for (let attempt = 0; attempt <= attempts; attempt++) {
       if (this.generations.get(key) !== owner.generation) return settle('failed');
       const run = async () => {
+        if (this.generations.get(key) !== owner.generation) return null;
         const request = this.host.call({ id: call.id, service: `${call.domain}.${call.service}`, target: call.target, data, timeoutMs: call.timeoutMs ?? 0, response: call.response });
         if (call.timeoutMs === undefined) return request;
         let cancel: (() => void) | undefined;
@@ -126,7 +139,10 @@ export class ActionEngine {
         finally { cancel?.(); }
       };
       let result: Json;
-      try { result = await (queued ? this.schedule(run) : run()); }
+      try {
+        if (attempt === 0) options.started?.({ id: call.id, service: `${call.domain}.${call.service}`, target: call.target, data, timeoutMs: call.timeoutMs ?? 0, response: call.response });
+        result = await (options.queue ? this.schedule(key, owner.generation, run) : run());
+      }
       catch (cause) {
         const kind = cause instanceof ActionError ? cause.kind : 'transport';
         if (retry && (kind === 'not-sent' || (kind === 'transport' || kind === 'timeout') && call.retrySafe) && attempt < attempts) { await (this.host.sleep ?? sleep)(retry.delayMs * (attempt + 1)); continue; }
@@ -153,7 +169,7 @@ export class ActionEngine {
       this.store?.commit({ target: { type: 'entity', id: entity, path: entry.target.path }, owner, value, revertMs: revertMs(entry), clearOn: 'clearOn' in entry ? entry.clearOn ?? 'liveChange' : 'liveChange', failsOnTimeout: 'failsOnTimeout' in entry ? entry.failsOnTimeout : undefined }, live?.status === 'value' ? live.value : undefined);
     } else if (entry.target.type === 'local-state' && 'value' in entry) {
       const val = localScalar(entry.value) ? entry.value.value : evaluated(entry.value as Parameters<typeof evaluateOperand>[0]);
-      if (val !== undefined) this.store?.commit({ target: { type: 'local', id: entry.target.stateId }, owner, value: val }, this.host.local?.(entry.target.stateId));
+      if (val !== undefined) this.store?.commit({ target: { type: 'local', id: entry.target.stateId }, owner, value: val }, this.host['local']?.(entry.target.stateId));
     } else if (entry.target.type === 'pipeline-item' && 'op' in entry) {
       const key = evaluated(entry.target.key.value); if (typeof key !== 'string' && typeof key !== 'number') return;
       const target: OptimisticTarget = { type: 'pipeline', sourceId: entry.target.sourceId, field: entry.target.key.field, key };
@@ -163,16 +179,24 @@ export class ActionEngine {
       if (entry.op === 'patch') { const fields: Record<string, Json> = {}; for (const [name, operand] of Object.entries(entry.fields)) { const val = evaluated(operand); if (val !== undefined) fields[name] = val; } this.store?.commit({ ...common, op: 'patch', value: fields }, undefined); }
     }
   }
-  async sequence(sequence: SequenceAction, options: { controlKey?: string; visualSite?: string; toast?(offer: ActionToastOffer): void } = {}): Promise<ActionOutcome> {
+  async sequence(sequence: SequenceAction, options: { controlKey?: string; visualSite?: string; toast?(offer: ActionToastOffer): void; results?: Record<string, Json>; states?: Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'> } = {}): Promise<ActionOutcome> {
     const key = options.controlKey ?? 'sequence', visualSite = options.visualSite ?? key;
     if (this.isSending(key)) return { state: 'ignored' };
     const generation = (this.generations.get(key) ?? 0) + 1; this.generations.set(key, generation); this.states.set(key, 'running');
-    const revision = this.host.revision?.(), results: Record<string, Json> = {}, states: Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'> = {};
+    const revision = this.host.revision?.(), results: Record<string, Json> = { ...options.results }, states: Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'> = { ...options.states };
     const environment = (live = false): Environment => ({ ...(live ? this.host.liveEnvironment?.() : this.host.environment?.()) ?? baseEnvironment, action: { results, states } });
     const evaluate = (operand: Parameters<typeof evaluateOperand>[0], live = false) => { const result = evaluateOperand(operand, environment(live)); return result.status === 'value' ? result.value : undefined; };
     const predicate = (condition: Parameters<typeof evaluatePredicate>[0] | undefined) => condition === undefined || evaluatePredicate(condition, environment()) === 'yes';
     const text = (operand: Parameters<typeof evaluateOperand>[0] | undefined, fallback = '') => { const val = operand ? evaluate(operand) : undefined; return typeof val === 'string' ? val : fallback; };
     const stepOwner = (step: ActionStep, index: number): OptimisticOwner => ({ visualSite, controlKey: `${key}/${step.id ?? index}`, generation });
+    const shown: OptimisticOwner[] = [];
+    const prompt = async (step: Extract<ActionStep, { type: 'confirm' }>, message?: string) => {
+      const viewer = environment().viewer?.userId;
+      if (viewer !== undefined && step.exemptUserIds?.includes(viewer)) return true;
+      const answer = await this.host.confirm?.(step, message);
+      if (answer === false || answer === undefined) return false;
+      return this.host.revision?.() === revision ? true : 'superseded';
+    };
     let status: ActionOutcome = { state: 'succeeded' };
     const run = async (steps: readonly ActionStep[], depth = 0): Promise<ActionOutcome> => {
       for (const [index, step] of steps.entries()) {
@@ -181,19 +205,26 @@ export class ActionEngine {
         if (step.type === 'sequence') return fail(step);
         if (step.type === 'call-service') {
           states[id] = 'running';
+          if (step.confirmation?.type === 'additional' && asksFirst(step.confirmation.when, environment())) {
+            const confirmation = step.confirmation;
+            const answer = await prompt({ ...confirmation, type: 'confirm', id, message: confirmation.message ? { type: 'literal', value: confirmation.message } : undefined }, confirmation.message);
+            if (answer === false) { states[id] = 'skipped'; return { state: 'cancelled' }; }
+            if (answer === 'superseded') return { state: 'superseded' };
+          }
           const data: Json | undefined = step.data ? evaluate(step.data) : {};
           const target: Record<string, Json> = {};
           for (const [name, operand] of Object.entries(step.target ?? {})) { const val = operand && evaluate(operand); if (val !== undefined) target[name] = val; else if (operand) return fail(step); }
           if (!record(data)) return fail(step);
-          const call: NormalizedCall = { id, domain: step.domain, service: step.service, data, ...(Object.keys(target).length ? { target } : {}), response: step.returnResponse === true, timeoutMs: (step.timeoutSeconds ?? (step.returnResponse ? 15 : 10)) * 1000, optimistic: step.optimistic, retry: step.retry, retrySafe: step.retrySafe, idempotencyKey: step.idempotencyKey, failureText: text(step.failureText) };
+          const call: NormalizedCall = { id, domain: step.domain, service: step.service, data, ...(Object.keys(target).length ? { target } : {}), response: step.returnResponse === true, timeoutMs: (step.timeoutSeconds ?? (step.returnResponse ? 15 : 10)) * 1000, optimistic: step.optimistic, retry: step.retry, retrySafe: step.retrySafe, idempotencyKey: step.idempotencyKey, failureText: text(step.failureText), accept: response => {
+            if (step.returnResponse && (step.failWhen || step.okWhen)) {
+              results[id] = response;
+              const condition = (entry: Parameters<typeof evaluatePredicate>[0]) => evaluatePredicate(entry, environment());
+              if (step.failWhen && condition(step.failWhen) === 'yes' || step.okWhen && condition(step.okWhen) !== 'yes') return false;
+            }
+            return true;
+          } };
           const outcome = await this.call(call, { controlKey: `${key}/${id}`, visualSite, policy: 'replace' });
           if (outcome.result !== undefined) results[id] = outcome.result;
-          if (outcome.state === 'succeeded' && step.returnResponse) {
-            states[id] = 'succeeded';
-            if (step.failWhen && predicate(step.failWhen) || step.okWhen && !predicate(step.okWhen)) {
-              outcome.state = 'failed'; this.store?.reject({ visualSite, controlKey: `${key}/${id}`, generation: this.generations.get(`${key}/${id}`) ?? 0 });
-            }
-          }
           if (outcome.state === 'failed' && step.onError) {
             states[id] = 'failed';
             const error = await run(step.onError.steps, depth + 1);
@@ -211,12 +242,13 @@ export class ActionEngine {
           const field = this.host.field?.(step.stateId);
           const local = { type: typeof value, value } as import('./shell').LocalValue;
           if (field && !acceptsLocalValue(field, local)) return fail(step);
-          const before = this.host.local?.(step.stateId);
+          const before = this.host['local']?.(step.stateId);
           this.host.setLocal?.(step.stateId, value);
           if (sequence.undo && 'rollback' in sequence.undo && (typeof before === 'string' || typeof before === 'number' || typeof before === 'boolean')) this.store?.snapshot(stepOwner(step, index), step.stateId, { type: typeof before, value: before } as import('./shell').LocalValue, local);
           states[id] = 'succeeded';
         } else if (step.type === 'show') {
           for (const entry of step.optimistic) if ('target' in entry && entry.target.type !== 'ha-entity') this.commit(entry, stepOwner(step, index), environment());
+          shown.push(stepOwner(step, index));
           states[id] = 'succeeded';
         } else if (step.type === 'capture') {
           const fields: Record<string, Json> = {};
@@ -229,8 +261,9 @@ export class ActionEngine {
         } else if (step.type === 'navigate') { this.host.navigate?.(step.action); states[id] = 'succeeded'; }
         else if (step.type === 'confirm' || step.type === 'choose-sheet') {
           const message = text(step.message);
-          const answer = step.type === 'confirm' ? await this.host.confirm?.(step, message) : await this.host.choose?.(step, message);
+          const answer = step.type === 'confirm' ? await prompt(step, message) : await this.host.choose?.(step, message);
           if (answer === undefined || answer === false) return { state: 'cancelled' };
+          if (answer === 'superseded') return { state: 'superseded' };
           if (this.host.revision?.() !== revision) return { state: 'superseded' };
           if (step.type === 'choose-sheet' && typeof answer === 'string') {
             results[id] = { value: answer }; states[id] = 'succeeded';
@@ -250,6 +283,7 @@ export class ActionEngine {
     if (!inFlight) this.inFlight.set(key, marker);
     try { status = await run(sequence.steps); }
     finally { if (this.inFlight.get(key) === marker) this.inFlight.delete(key); this.states.set(key, status.state === 'superseded' || status.state === 'ignored' ? 'idle' : status.state); this.changed(); }
+    if (status.state === 'succeeded') for (const owner of shown) this.store?.accepted(owner);
     if (status.state === 'failed') this.host.failure?.(status.message ?? "Couldn't complete the action.");
     if (status.state === 'succeeded' && sequence.undo) {
       const spec = sequence.undo, message = text(spec.message);
@@ -261,7 +295,7 @@ export class ActionEngine {
       if (message && message.length <= 80 && (!('action' in spec) || resolvable(spec.action.steps))) options.toast?.({ message, label: spec.label ?? 'Undo', durationMs: spec.durationMs ?? ACTION_LIMITS.undoMs.fallback, site: visualSite, run: async () => {
         if ('rollback' in spec) this.store?.rollback({ visualSite, controlKey: key, generation });
         else {
-          const undo = await this.sequence({ type: 'sequence', steps: spec.action.steps }, { controlKey: `${key}#undo`, visualSite });
+          const undo = await this.sequence({ type: 'sequence', steps: spec.action.steps }, { controlKey: `${key}#undo`, visualSite, results, states });
           if (undo.state === 'failed') this.host.failure?.("Couldn't undo.");
         }
       } });

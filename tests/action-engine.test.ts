@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ActionEngine, ActionError } from '../src/shared/composition/action-engine';
+import { ActionEngine, ActionError, type ActionToastOffer } from '../src/shared/composition/action-engine';
 import { GenericOptimisticStore } from '../src/shared/composition/optimistic-store';
 import { extractServicePayload } from '../src/shared/composition/service-payload';
+import type { Json } from '../src/shared/types';
 
 describe('action engine', () => {
   it('unwraps only at the host boundary and preserves null envelopes', () => {
@@ -50,5 +51,60 @@ describe('action engine', () => {
     store.reject({ visualSite: 'tile', controlKey: 'open', generation: 1 });
     expect(store.read(target)).toBeUndefined();
     expect(timers).toHaveLength(0);
+  });
+  it('prompts for sensitive Undo before sending and does not send when rejected', async () => {
+    const sent = vi.fn(async () => ({})), confirm = vi.fn(async () => false);
+    let toast: ActionToastOffer | undefined;
+    const engine = new ActionEngine({ call: sent, confirm });
+    const result = await engine.sequence({ type: 'sequence', steps: [{ type: 'set-local', stateId: 'demo', value: { type: 'boolean', value: true } }], undo: { message: { type: 'literal', value: 'Changed.' }, action: { steps: [{ type: 'call-service', id: 'unlock', domain: 'lock', service: 'unlock', confirmation: { type: 'additional', style: 'alert', title: 'Unlock?', confirmLabel: 'Unlock', cancelLabel: 'Cancel', destructive: true } }] } } }, { toast: offer => { toast = offer; } });
+    expect(result.state).toBe('succeeded');
+    expect(toast).toBeDefined();
+    await toast!.run();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(sent).not.toHaveBeenCalled();
+  });
+  it('holds call layers until confirmation and honors when and viewer exemptions', async () => {
+    let answer!: (value: boolean) => void;
+    const sent = vi.fn(async () => ({})), confirm = vi.fn(() => new Promise<boolean>(resolve => { answer = resolve; }));
+    const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {} });
+    const environment = () => ({ read: () => ({ status: 'unavailable' as const }), viewer: { userId: 'viewer' } });
+    const engine = new ActionEngine({ call: sent, confirm, environment, target: () => 'light.demo' }, store);
+    const confirmation = { type: 'additional' as const, style: 'alert' as const, title: 'Continue?', confirmLabel: 'Continue', cancelLabel: 'Cancel' as const, destructive: false };
+    const call = { type: 'call-service' as const, id: 'first', domain: 'script', service: 'demo', confirmation, optimistic: [{ target: { type: 'ha-entity' as const, sourceId: 'source', path: ['state'] as ['state'] }, value: { type: 'literal' as const, value: 'on' }, revertMs: 1000 }] };
+    const task = engine.sequence({ type: 'sequence', steps: [call] });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(store.entity('light.demo', ['state'])).toBeUndefined();
+    expect(sent).not.toHaveBeenCalled();
+    answer(true);
+    expect((await task).state).toBe('succeeded');
+    expect(sent).toHaveBeenCalledOnce();
+    expect(store.entity('light.demo', ['state'])).toBe('on');
+    const exempt = { ...call, confirmation: { ...confirmation, exemptUserIds: ['viewer'] } };
+    await engine.sequence({ type: 'sequence', steps: [exempt] });
+    const conditional = { ...call, confirmation: { ...confirmation, when: { type: 'compare' as const, op: 'eq' as const, left: { type: 'literal' as const, value: 1 }, right: { type: 'literal' as const, value: 2 } } } };
+    await engine.sequence({ type: 'sequence', steps: [conditional] });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(sent).toHaveBeenCalledTimes(3);
+  });
+  it('evaluates failWhen and okWhen before accepting local layers', async () => {
+    for (const predicate of ['failWhen', 'okWhen'] as const) {
+      let base: Json = false;
+      const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {}, local: () => ({ type: 'boolean', value: base as boolean }), setLocal: (_id, value) => { base = value.value; } });
+      const engine = new ActionEngine({ call: async () => ({ value: 1 }), local: () => base, setLocal: (_id, value) => { base = value; } }, store);
+      const result = await engine.sequence({ type: 'sequence', steps: [{ type: 'call-service', id: 'first', domain: 'script', service: 'demo', returnResponse: true, [predicate]: { type: 'compare', op: 'eq', left: { type: 'literal', value: 1 }, right: { type: 'literal', value: predicate === 'failWhen' ? 1 : 2 } }, optimistic: [{ target: { type: 'local-state', stateId: 'demo' }, value: { type: 'literal', value: true } }] }] });
+      expect(result.state).toBe('failed');
+      expect(base).toBe(false);
+      expect(store.read({ type: 'local', id: 'demo' })).toBeUndefined();
+    }
+  });
+  it('retains originating results and states while executing Undo', async () => {
+    const sent = vi.fn(async (_input: { id: string; data: Json }) => ({ id: 42 }));
+    let toast: ActionToastOffer | undefined;
+    const engine = new ActionEngine({ call: sent });
+    const outcome = await engine.sequence({ type: 'sequence', steps: [{ type: 'call-service', id: 'first', domain: 'script', service: 'demo', returnResponse: true }], undo: { message: { type: 'literal', value: 'Changed.' }, action: { steps: [{ type: 'call-service', id: 'undo', domain: 'script', service: 'demo', when: { type: 'operation', id: 'first', is: ['succeeded'] }, data: { type: 'object', fields: { value: { type: 'read', from: { type: 'result', operation: 'first', path: ['id'] }, as: 'number', missing: 'unavailable' } } } }] } } }, { toast: offer => { toast = offer; } });
+    expect(outcome.state).toBe('succeeded');
+    expect(toast).toBeDefined();
+    await toast!.run();
+    expect(sent.mock.calls[1][0]).toMatchObject({ id: 'undo', data: { value: 42 } });
   });
 });

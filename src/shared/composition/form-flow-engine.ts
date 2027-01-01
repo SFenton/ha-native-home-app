@@ -77,8 +77,6 @@ const canonical = (value: Json): string => {
       : item;
   return JSON.stringify(sort(value));
 };
-const byteLength = (value: Json) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
-
 function addCalendarMonths(date: string, months: number): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!match) return '';
@@ -107,18 +105,12 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   const operations = new Map((flow.operations ?? []).map(operation => [operation.id, operation]));
   const draft: Record<string, Json> = {};
   const touched = new Set<string>();
-  const states: Record<string, FlowOperationState> = {};
   const results: Record<string, Json> = {};
-  const generations: Record<string, number> = {};
-  const lastSuccess: Record<string, string> = {};
-  const failureMessages: Record<string, string> = {};
-  const inFlight: Record<string, { fingerprint: string; promise: Promise<void>; generation: number }> = {};
-  const abandoned = new Map<string, { generation: number; reject: () => void }>();
-  const idempotency = new Map<string, { fingerprint: string; value: string }>();
   const uuidNumbers = new Map<string, number>();
+  const closedSnapshot = new Map<string, { state: FlowOperationState; failure?: string }>();
   const engine = new ActionEngine({ call: async op => {
     try { return await host.call(op); } catch (cause) { throw cause instanceof FlowCallError ? new ActionError(cause.reason) : cause; }
-  }, uuid: host.uuid });
+  }, uuid: host.uuid, notify: () => changed() });
   const pendingCalls: FlowCallSnapshot[] = [];
   const history: number[] = [];
   const visitedSteps = new Set<number>([0]);
@@ -129,12 +121,14 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   let closed = false;
   let lastDetectedAt = -Number.POSITIVE_INFINITY;
 
+  const state = (id: string): FlowOperationState => {
+    if (closed) return closedSnapshot.get(id)?.state ?? 'idle';
+    const found = engine.state(id);
+    return found === 'cancelled' ? 'idle' : found;
+  };
+  const failureMessage = (id: string) => closed ? closedSnapshot.get(id)?.failure : engine.failure(id);
   const operationState = (): Record<string, FlowOperationState> =>
-    Object.fromEntries((flow.operations ?? []).map(operation => [operation.id, states[operation.id] ?? 'idle']));
-  (flow.operations ?? []).forEach(operation => {
-    states[operation.id] = 'idle';
-    generations[operation.id] = 0;
-  });
+    Object.fromEntries((flow.operations ?? []).map(operation => [operation.id, state(operation.id)]));
   const changed = () => { listeners.forEach(listener => listener()); };
 
   const environment = (input?: Json, current?: { id: string; response: Json }, draftValues = draft): Environment => {
@@ -200,43 +194,13 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     status = null; error = null; changed();
   };
 
-  const active: { id: string; generation: number; run(): Promise<void>; resolve(): void }[] = [];
-  const queue: { id: string; generation: number; run(): Promise<void>; resolve(): void }[] = [];
-  const pump = () => {
-    while (active.length < 4 && queue.length) {
-      const job = queue.shift()!;
-      if (job.generation !== generations[job.id] || states[job.id] !== 'running') { job.resolve(); continue; }
-      active.push(job);
-      void job.run().finally(() => {
-        const at = active.indexOf(job);
-        if (at >= 0) active.splice(at, 1);
-        job.resolve();
-        pump();
-      });
-    }
-  };
-  const enqueue = (job: Omit<typeof queue[number], 'resolve'>) => new Promise<void>(resolve => {
-    queue.push({ ...job, resolve });
-    pump();
-  });
-  const abandon = (id: string) => {
-    const running = abandoned.get(id);
-    if (running) {
-      abandoned.delete(id);
-      running.reject();
-    }
-  };
   const close = () => {
     if (closed) return;
-    engine.clear();
     for (const operation of flow.operations ?? []) {
-      if (states[operation.id] !== 'running') continue;
-      abandon(operation.id);
-      generations[operation.id] += 1;
-      states[operation.id] = 'idle';
-      delete inFlight[operation.id];
-      delete failureMessages[operation.id];
+      const current = state(operation.id);
+      if (current !== 'running') closedSnapshot.set(operation.id, { state: current, failure: engine.failure(operation.id) });
     }
+    engine.clear();
     closed = true;
     changed();
   };
@@ -259,7 +223,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         const found = evaluate(entry.value, input);
         if (found !== undefined) data[entry.key] = found;
       } else {
-        const baseValue = states[entry.from.operation] === 'succeeded'
+        const baseValue = state(entry.from.operation) === 'succeeded'
           ? valueAtPath(results[entry.from.operation], entry.from.path) : undefined;
         if (!isRecord(baseValue)) continue;
         for (const key of entry.pick) if (own(baseValue, key) && present(baseValue[key])) data[key] = baseValue[key];
@@ -269,25 +233,13 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     const ordered: Json = target === undefined ? { data: responseData } : { target, data: responseData };
     return { ...(target === undefined ? {} : { target }), data: responseData, fingerprint: canonical(ordered) };
   };
-  const withIdempotency = (operation: FormFlowOperation, input: { target?: Json; data: Json; fingerprint: string }) => {
-    if (!operation.idempotencyKey) return input;
-    const previous = idempotency.get(operation.id);
-    const value = previous?.fingerprint === input.fingerprint ? previous.value : host.uuid();
-    idempotency.set(operation.id, { fingerprint: input.fingerprint, value });
-    const data = isRecord(input.data) ? { ...input.data, [operation.idempotencyKey]: value } : input.data;
-    return { ...input, data };
-  };
-  const failed = (operation: FormFlowOperation, generation: number, response?: Json, cause?: unknown) => {
-    if (generation !== generations[operation.id]) return;
-    if (inFlight[operation.id]?.generation === generation) delete inFlight[operation.id];
-    states[operation.id] = 'failed';
-    const message = text(operation.failureText, response === undefined ? undefined : { id: operation.id, response });
-    failureMessages[operation.id] = message;
+  const failed = (operation: FormFlowOperation, response?: Json) => {
+    const message = failureMessage(operation.id) ?? '';
     if (message) {
       error = message;
       status = { text: message, severity: 'error' };
     }
-    if (cause) console.warn(`Form flow operation ${operation.id} failed:`, cause instanceof Error ? cause.message : cause);
+    if (response === undefined) console.warn(`Form flow operation ${operation.id} failed:`, 'transport');
     changed();
   };
 
@@ -295,75 +247,45 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     const operation = operations.get(id);
     if (!operation) return Promise.resolve();
     if (operation.when && !condition(operation.when)) {
-      engine.cancel(id);
-      abandon(id);
-      generations[id] = (generations[id] ?? 0) + 1;
-      states[id] = 'skipped';
-      delete inFlight[id];
-      delete failureMessages[id];
+      engine.skip(id);
       changed();
       return Promise.resolve();
     }
     if (clearStatus) { status = null; error = null; }
-    delete failureMessages[id];
     const evaluated = operationInput(operation, input);
     if (evaluated instanceof Error) {
-      const generation = ++generations[id];
-      states[id] = 'running';
-      failed(operation, generation);
+      engine.cancel(id);
+      engine.rejectUnresolved(id, text(operation.failureText));
+      failed(operation);
       return Promise.resolve();
     }
     const reusesInput = sameInput || operation.reuse === 'same-input';
-    const existing = inFlight[id];
-    if (reusesInput && existing?.fingerprint === evaluated.fingerprint) return existing.promise;
-    if (reusesInput && lastSuccess[id] === evaluated.fingerprint) {
-      states[id] = 'succeeded';
+    const normalized = lowerFormOperation(operation, evaluated.target, evaluated.data);
+    const attempt = engine.call({ ...normalized, fingerprint: evaluated.fingerprint, policy: reusesInput ? 'reuse' : 'replace',
+      accept: response => !operation.failWhen || !condition(operation.failWhen, { id, response }),
+      failureMessage: response => text(operation.failureText, response === undefined ? undefined : { id, response }),
+    }, { queue: true, started: call => {
+      if (operation.idempotencyKey && isRecord(call.data) && typeof call.data[operation.idempotencyKey] === 'string') {
+        const value = call.data[operation.idempotencyKey];
+        if (typeof value === 'string' && !uuidNumbers.has(value)) uuidNumbers.set(value, uuidNumbers.size + 1);
+      }
+      pendingCalls.push({ id, service: operation.service, ...(call.target === undefined ? {} : { target: call.target }), data: call.data });
       changed();
-      return Promise.resolve();
-    }
-    abandon(id);
-    const generation = ++generations[id];
-    states[id] = 'running';
-    const callInput = withIdempotency(operation, evaluated);
-    const engineInput = callInput;
-    changed();
-    const work = (async () => {
-        if (generation !== generations[id]) return;
-        const data = callInput.data;
-        pendingCalls.push({ id, service: operation.service, ...(callInput.target === undefined ? {} : { target: callInput.target }), data });
-        changed();
-        let response: Json;
-        const normalized = lowerFormOperation(operation, engineInput.target, engineInput.data);
-        const outcome = await engine.call({ ...normalized, idempotencyKey: undefined, fingerprint: evaluated.fingerprint, policy: reusesInput ? 'reuse' : 'replace', accept: response => !operation.failWhen || !condition(operation.failWhen, { id, response }) }, { queue: true });
-        if (outcome.state !== 'succeeded') { if (outcome.state === 'failed') failed(operation, generation, outcome.result, outcome.result === undefined ? new Error('transport') : undefined); return; }
-        response = outcome.result ?? null;
-        if (generation !== generations[id]) return;
-        if (inFlight[id]?.generation === generation) delete inFlight[id];
-        const bytes = byteLength(response);
-        if (bytes > 256 * 1024) { failed(operation, generation, undefined, new Error('response-too-big')); return; }
-        const current = { id, response };
-        if (operation.failWhen && condition(operation.failWhen, current)) { failed(operation, generation, response); return; }
-        results[id] = response;
-        states[id] = 'succeeded';
-        lastSuccess[id] = evaluated.fingerprint;
-        idempotency.delete(id);
-        for (const assignment of operation.assign ?? []) {
-          if (generation !== generations[id]) return;
-          if (assignment.when && !condition(assignment.when, current)) continue;
-          if (assignment.policy === 'untouched' && touched.has(assignment.key)) continue;
-          const value = evaluate(assignment.value, input, current);
-          if (value !== undefined) assignDraft(assignment.key, value, false);
-        }
-        const matched = (operation.status ?? []).find(entry => !entry.when || condition(entry.when, current));
-        if (matched) status = { text: text(matched.text, current), severity: matched.severity };
-        changed();
-        for (const next of operation.then ?? []) void startOperation(next, input, false, false);
-      })();
-    const promise = work.then(() => {
-      if (inFlight[id]?.promise === promise && inFlight[id]?.generation === generation) delete inFlight[id];
-    });
-    inFlight[id] = { fingerprint: evaluated.fingerprint, promise, generation };
-    return promise;
+    }, succeeded: response => {
+      const current = { id, response };
+      results[id] = response;
+      for (const assignment of operation.assign ?? []) {
+        if (assignment.when && !condition(assignment.when, current)) continue;
+        if (assignment.policy === 'untouched' && touched.has(assignment.key)) continue;
+        const value = evaluate(assignment.value, input, current);
+        if (value !== undefined) assignDraft(assignment.key, value, false);
+      }
+      const matched = (operation.status ?? []).find(entry => !entry.when || condition(entry.when, current));
+      if (matched) status = { text: text(matched.text, current), severity: matched.severity };
+      changed();
+      for (const next of operation.then ?? []) void startOperation(next, input, false, false);
+    }, failed: response => failed(operation, response) });
+    return attempt.then(() => {});
   };
 
   const enterStep = async (index: number) => {
@@ -386,11 +308,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
           break;
         }
         case 'cancel': {
-          abandon(action.operation);
-          generations[action.operation] = (generations[action.operation] ?? 0) + 1;
-          states[action.operation] = 'idle';
-          delete inFlight[action.operation];
-          delete failureMessages[action.operation];
+          engine.cancel(action.operation);
           changed();
           break;
         }
@@ -410,7 +328,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     }
   };
 
-  const blockingBusy = () => (flow.operations ?? []).some(operation => operation.mode === 'blocking' && states[operation.id] === 'running');
+  const blockingBusy = () => (flow.operations ?? []).some(operation => operation.mode === 'blocking' && state(operation.id) === 'running');
   const requiredPresent = (value: Json | undefined) => present(value)
     && (typeof value !== 'string' || value.trim().length > 0);
   const missingRequired = () => {
@@ -426,7 +344,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     return undefined;
   };
   const blockedOperation = () => (flow.operations ?? []).find(operation => operation.blocksSubmit
-    && states[operation.id] === 'failed');
+    && state(operation.id) === 'failed');
   const requiresSatisfied = () => {
     if (!flow.submit.requires) return true;
     const values = Object.fromEntries(Object.entries(draft).filter((entry): entry is [string, Json] =>
@@ -436,7 +354,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   const submitReady = () => !blockingBusy() && !blockedOperation();
   const blockingFailureMessage = () => {
     const blocked = blockedOperation();
-    return blocked ? failureMessages[blocked.id] ?? text(blocked.failureText) : null;
+    return blocked ? failureMessage(blocked.id) ?? text(blocked.failureText) : null;
   };
   const hasUnrecoverableSubmitBlock = () => {
     const blocked = blockedOperation();
@@ -460,14 +378,14 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     for (const id of flow.submit.ensure ?? []) await startOperation(id, undefined, true);
     const blocked = blockedOperation();
     if (blocked) {
-      error = failureMessages[blocked.id] ?? text(blocked.failureText);
+      error = failureMessage(blocked.id) ?? text(blocked.failureText);
       status = error ? { text: error, severity: 'error' } : null;
       changed();
       return;
     }
     const submittedFrom = stepIndex;
     await startOperation(flow.submit.operation);
-    if (states[flow.submit.operation] !== 'succeeded') { stepIndex = submittedFrom; changed(); return; }
+    if (state(flow.submit.operation) !== 'succeeded') { stepIndex = submittedFrom; changed(); return; }
     await Promise.all((flow.submit.refresh ?? []).map(async target => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -585,7 +503,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         close();
         return { action: 'close' };
       }
-      const running = (flow.operations ?? []).find(operation => states[operation.id] === 'running'
+      const running = (flow.operations ?? []).find(operation => state(operation.id) === 'running'
         && operation.mode === 'blocking');
       if (running) {
         const policy = running.exitWhileBusy ?? flow.exit?.whileBusy;
@@ -608,7 +526,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     if (!isRecord(data)) return data;
     const output: Record<string, Json> = {};
     for (const [key, value] of Object.entries(data)) {
-      if (typeof value === 'string' && [...idempotency.values()].some(entry => entry.value === value)) {
+      if (typeof value === 'string' && uuidNumbers.has(value)) {
         const number = uuidNumbers.get(value) ?? uuidNumbers.size + 1;
         uuidNumbers.set(value, number);
         output[key] = `<uuid:${number}>`;

@@ -5,10 +5,17 @@ export type OptimisticTarget = { type: 'entity'; id: string; path: string[] } | 
 export interface OptimisticOwner { visualSite: string; controlKey: string; generation: number }
 export interface OptimisticLayer { target: OptimisticTarget; owner: OptimisticOwner; value: Json; op?: 'patch' | 'insert' | 'remove'; at?: 'start' | 'end'; clearOn?: 'confirmation' | 'liveChange'; failsOnTimeout?: boolean; revertMs?: number; holdMs?: number }
 export interface StoreHost { now(): number; later(ms: number, fn: () => void): () => void; changed?(): void; local?(id: string): LocalValue | undefined; setLocal?(id: string, value: LocalValue): void }
-const equal = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const equal = (a: unknown, b: unknown): boolean => {
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, index) => equal(item, b[index]));
+  if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
+    const left = Object.entries(a), right = Object.entries(b);
+    return left.length === right.length && left.every(([key, value]) => Object.hasOwn(b, key) && equal(value, (b as Record<string, unknown>)[key]));
+  }
+  return a === b;
+};
 const key = (target: OptimisticTarget): string => JSON.stringify(target.type === 'entity' ? [target.type, target.id, target.path] : target.type === 'pipeline' ? [target.type, target.sourceId, target.field, target.key] : [target.type, target.id]);
 const ownerKey = (owner: OptimisticOwner) => `${owner.visualSite}\0${owner.controlKey}\0${owner.generation}`;
-const record = (value: Json): value is Record<string, Json> => value !== null && typeof value === 'object' && !Array.isArray(value);
+const record = (value: Json | undefined): value is Record<string, Json> => value !== null && typeof value === 'object' && !Array.isArray(value);
 export class GenericOptimisticStore {
   private layers = new Map<string, (OptimisticLayer & { baseline?: Json; startedAt?: number; acceptedAt?: number; cancel?: () => void })[]>();
   private failed = new Map<string, { at: number; cancel?: () => void }>();
@@ -67,19 +74,23 @@ export class GenericOptimisticStore {
     for (const layers of this.layers.values()) for (const layer of layers) {
       if (!this.same(layer.owner, owner)) continue;
       if (layer.target.type === 'entity' && layer.target.path.length === 1 && layer.target.path[0] === 'state' && layer.holdMs) { layer.acceptedAt = this.host.now(); continue; }
+      if (layer.target.type === 'pipeline') { layer.acceptedAt = this.host.now(); continue; }
       if (layer.target.type !== 'local') continue;
       const val = layer.value;
       if (typeof val !== 'string' && typeof val !== 'number' && typeof val !== 'boolean') continue;
       const next = { type: typeof val, value: val } as LocalValue;
-      snapshot.push({ stateId: layer.target.id, before: this.host.local?.(layer.target.id), after: next });
+      snapshot.push({ stateId: layer.target.id, before: this.host['local']?.(layer.target.id), after: next });
       this.host.setLocal?.(layer.target.id, next);
     }
     if (snapshot.length) this.snapshots.set(ownerKey(owner), snapshot);
-    this.remove(owner);
+    for (const [target, layers] of this.layers) {
+      const next = layers.filter(layer => { if (!this.same(layer.owner, owner) || layer.target.type !== 'local') return true; layer.cancel?.(); return false; });
+      if (next.length) this.layers.set(target, next); else this.layers.delete(target);
+    }
     this.notify();
   }
   rollback(owner: OptimisticOwner) {
-    for (const [key, items] of this.snapshots) for (const item of items) if (key.startsWith(`${owner.visualSite}\0`) && key.endsWith(`\0${owner.generation}`) && equal(this.host.local?.(item.stateId), item.after) && item.before) { this.host.setLocal?.(item.stateId, item.before); this.snapshots.delete(key); }
+    for (const [key, items] of this.snapshots) for (const item of items) if (key.startsWith(`${owner.visualSite}\0`) && key.endsWith(`\0${owner.generation}`) && equal(this.host['local']?.(item.stateId), item.after) && item.before) { this.host.setLocal?.(item.stateId, item.before); this.snapshots.delete(key); }
     for (const layers of this.layers.values()) for (const layer of layers) if (layer.owner.visualSite === owner.visualSite && layer.owner.generation === owner.generation) this.remove(layer.owner);
     this.notify();
   }
@@ -88,7 +99,8 @@ export class GenericOptimisticStore {
     if (!layers) return;
     const next = layers.filter(layer => {
       if (layer.target.type === 'local') return true;
-      if (layer.clearOn === 'confirmation' ? equal(layer.value, value) : layer.clearOn === 'liveChange' && !equal(layer.baseline, value)) {
+      const clearOn = layer.clearOn ?? 'liveChange';
+      if (clearOn === 'confirmation' ? equal(layer.value, value) : clearOn === 'liveChange' && !equal(layer.baseline, value)) {
         if (layer.holdMs && layer.startedAt !== undefined && this.host.now() - layer.startedAt < layer.holdMs) {
           this.host.later(layer.holdMs - (this.host.now() - layer.startedAt), () => { if (this.layers.get(key(target))?.includes(layer)) { const remaining = this.layers.get(key(target))!.filter(item => item !== layer); if (remaining.length) this.layers.set(key(target), remaining); else this.layers.delete(key(target)); layer.cancel?.(); this.notify(); } });
           return true;
@@ -104,8 +116,11 @@ export class GenericOptimisticStore {
       const next = layers.filter(layer => {
         if (layer.target.type !== 'pipeline' || layer.target.sourceId !== sourceId) return true;
         const target = layer.target;
-        const match = rows.some(row => record(row) && row[target.field] === target.key);
-        if (layer.clearOn === 'liveChange' || (layer.clearOn === 'confirmation' && (layer.op === 'remove' ? !match : match))) { layer.cancel?.(); return false; }
+        const row = rows.find(row => record(row) && row[target.field] === target.key);
+        const matches = (patch: Json): boolean => record(row) && record(patch) && Object.entries(patch).every(([field, value]) => field in row && row[field] !== undefined && equal(row[field], value));
+        const confirmed = layer.op === 'remove' ? row === undefined : layer.op === 'insert' ? matches(layer.value) : matches(layer.value);
+        const clearOn = layer.clearOn ?? 'liveChange';
+        if (clearOn === 'liveChange' && layer.acceptedAt !== undefined || (clearOn === 'confirmation' && confirmed)) { layer.cancel?.(); return false; }
         return true;
       });
       if (next.length !== layers.length) { if (next.length) this.layers.set(target, next); else this.layers.delete(target); this.notify(); }
