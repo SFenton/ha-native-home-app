@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.8
+
+- Maintenance and internal changes.
+
 ## 0.8.7
 
 - Maintenance and internal changes.
