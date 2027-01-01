@@ -80,6 +80,7 @@ const SKIP_FILES = new Set(["package-lock.json", "THIRD_PARTY_NOTICES.md"]);
 const MAX_BYTES = 1_000_000;
 const CONFIG_PATH = "scripts/house-scan.json";
 const VOCABULARY_KEYS = ["version", "exclude", "allowedIdentifiers", "buckets", "classes", "baseline"];
+const VOCABULARY_CLASSES = new Set(["vendor", "house", "domain"]);
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === "string");
 const unique = (values: string[]): boolean => new Set(values).size === values.length;
@@ -98,7 +99,7 @@ function validateVocabulary(value: unknown): Vocabulary {
   const classes: Vocabulary["classes"] = {};
   const baseline: VocabularyBaseline = {};
   for (const [name, entry] of Object.entries(value.classes)) {
-    if (!/^[a-z][a-z0-9-]*$/.test(name) || !isRecord(entry) || !keys(entry, ["paths", "terms"])
+    if (!VOCABULARY_CLASSES.has(name) || !isRecord(entry) || !keys(entry, ["paths", "terms"])
       || !strings(entry.paths) || !entry.paths.length || !strings(entry.terms) || !unique(entry.terms)) throw new Error("invalid vocabulary class");
     classes[name] = { paths: entry.paths, terms: entry.terms };
     for (const term of entry.terms) {

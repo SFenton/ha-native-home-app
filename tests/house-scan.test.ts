@@ -217,6 +217,16 @@ describe('house-data scan', () => {
       expect(() => loadAllowlist(file)).toThrow();
     }
   });
+  it('exits 2 when vocabulary declares an unknown class', () => {
+    const base = config();
+    const directory = initialize(base);
+    save(directory, { ...base, vocabulary: { ...base.vocabulary!, classes: {
+      ...base.vocabulary!.classes, unexpected: { paths: [''], terms: ['other'] },
+    } } });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(runHouseScan(['--base', 'HEAD'], directory)).toBe(2);
+    expect(errors).toHaveBeenCalledWith('house-scan: invalid vocabulary class');
+  });
   it('ratchets vocabulary and structural rules against merge-base and allows first introduction', () => {
     const base = config();
     base.vocabulary!.baseline = { vendor: { 'zebra fish': { 'src/': 1 } } };
