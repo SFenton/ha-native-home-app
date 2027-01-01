@@ -15,6 +15,7 @@ import type { NavAction } from './navigation';
 import type { FormFlowSampleVariant } from '../workspace2/flow-form/sampleVariants';
 import type { HassScheduleUpdatePayload } from '../shared/composition/schedule-rules';
 import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
+import type { FlowHost } from '../shared/composition/form-flow-engine';
 
 /** A state the Studio forces on one state tile while it is selected: a state of the style, or a phase of the tap that follows. */
 export interface StatePreview { nodeId: string; state: string; phase?: 'sending' | 'failed' }
@@ -50,6 +51,7 @@ export interface RenderContext {
   stateStyles?: StateStyleLibrary;
   /** The canned operation answers explicitly supplied by a fixture or preview harness. */
   formFlowSamples?: Readonly<Record<string, readonly FormFlowSampleVariant[]>>;
+  formFlowHttp?: FlowHost['http'];
   /** A sheet's local form-flow registration point; page previews have none. */
   formFlowHost?: { register(chrome: FormFlowChrome): () => void };
   /** The document's sources as authored, for what a node draws from a source's own settings even while its data is loading (a map's flips). */

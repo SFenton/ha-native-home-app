@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Json } from '../../shared/types';
+import type { LegacyBoundControlNode } from '../../shared/composition/schema';
+import { useHoldRepeat } from './useHoldRepeat';
+
+export function HoldButton({ label, config, disabled, fire }: { label: string; config: { initialDelayMs: number; repeatIntervalMs: number } | undefined; disabled: boolean; fire(): void }) {
+  const hold = useHoldRepeat(config, fire, disabled);
+  return <button type="button" disabled={disabled} onPointerDown={hold.start} onPointerUp={hold.release} onPointerCancel={hold.stop} onPointerLeave={hold.stop} onBlur={hold.stop} onClick={event => { if (event.detail === 0) fire(); }}>{label}</button>;
+}
+export function TextSubmit({ config, value, disabled, send }: { config: NonNullable<LegacyBoundControlNode['props']['input']>; value?: Json; disabled: boolean; send(value: string): void }) {
+  const [draft, setDraft] = useState(typeof value === 'string' ? value : '');
+  const [editing, setEditing] = useState(false), [composing, setComposing] = useState(false);
+  const submit = () => { const next = config.trim === false ? draft : draft.trim(); if (!next || composing) return; send(next); if (config.clearOnSubmit !== false) setDraft(''); setEditing(false); };
+  return <div><input aria-label={config.placeholder ?? 'Text'} placeholder={config.placeholder} maxLength={config.maxLength} autoCorrect={config.autocorrect ? 'on' : 'off'} disabled={disabled} value={editing ? draft : typeof value === 'string' ? value : draft} onFocus={() => setEditing(true)} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onChange={event => { setEditing(true); setDraft(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter' && !composing) { event.preventDefault(); submit(); } }}/><button type="button" disabled={disabled || !(config.trim === false ? draft : draft.trim())} onClick={submit}>{config.submitLabel}</button></div>;
+}
+export function ClockInput({ kind, value, disabled, send }: { kind: 'time' | 'date'; value?: Json; disabled: boolean; send(value: string): void }) {
+  return <input type={kind} aria-label={kind === 'time' ? 'Time' : 'Date'} disabled={disabled} value={typeof value === 'string' ? value : ''} onChange={event => { if (event.target.value) send(event.target.value); }}/>;
+}
+const hsPosition = (hue: number, saturation: number) => ({ x: Math.cos(hue * Math.PI / 180) * saturation / 100, y: Math.sin(hue * Math.PI / 180) * saturation / 100 });
+const rgbToHs = (rgb: number[]) => {
+  const [r, g, b] = rgb.map(value => value / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  const hue = !delta ? 0 : max === r ? 60 * ((g - b) / delta % 6) : max === g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+  return [(hue + 360) % 360, max ? delta / max * 100 : 0];
+};
+const hsToRgb = (hue: number, saturation: number) => {
+  const chroma = saturation / 100, section = ((hue % 360) + 360) % 360 / 60, x = chroma * (1 - Math.abs(section % 2 - 1));
+  const [r, g, b] = section < 1 ? [chroma, x, 0] : section < 2 ? [x, chroma, 0] : section < 3 ? [0, chroma, x] : section < 4 ? [0, x, chroma] : section < 5 ? [x, 0, chroma] : [chroma, 0, x];
+  return [r, g, b].map(value => Math.round((value + 1 - chroma) * 255));
+};
+export function ColorPicker({ config, disabled, send, quietMs = 250, activeMode, values = {} }: { config: NonNullable<LegacyBoundControlNode['props']['color']>; disabled: boolean; send(mode: string, value: Json): void; quietMs?: number; activeMode?: string; values?: Record<string, Json> }) {
+  const [open, setOpen] = useState(false), [mode, setMode] = useState(config.channels.find(channel => channel.mode === activeMode)?.mode ?? config.channels[0].mode);
+  const [rgb, setRgb] = useState(Array.isArray(values.rgb) ? values.rgb.filter((item): item is number => typeof item === 'number') : [255, 170, 60]), [hs, setHs] = useState(Array.isArray(values.hs) ? values.hs.filter((item): item is number => typeof item === 'number') : [35, 75]), [kelvin, setKelvin] = useState(typeof values.kelvin === 'number' ? values.kelvin : 4000);
+  useEffect(() => { if (config.channels.some(channel => channel.mode === activeMode)) setMode(activeMode as typeof mode); }, [activeMode, config.channels]);
+  const wheel = useRef<HTMLDivElement>(null), drag = useRef(false), tap = useRef<{ x: number; y: number } | undefined>(undefined), last = useRef(0), pending = useRef<{ mode: string; value: Json } | undefined>(undefined), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const channel = config.channels.find(channel => channel.mode === mode);
+  const flush = () => { if (timer.current) clearTimeout(timer.current); timer.current = undefined; if (pending.current) { const next = pending.current; pending.current = undefined; send(next.mode, next.value); } };
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const emit = (mode: string, value: Json, final = false) => {
+    pending.current = { mode, value };
+    if (final) { flush(); return; }
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, quietMs);
+  };
+  const position = hsPosition(hs[0], hs[1]);
+  const fromPoint = (x: number, y: number) => {
+    const rect = wheel.current?.getBoundingClientRect(); if (!rect?.width || !rect.height) return;
+    const nx = (x - rect.left - rect.width / 2) / (rect.width / 2), ny = (y - rect.top - rect.height / 2) / (rect.height / 2);
+    const saturation = Math.min(100, Math.round(Math.hypot(nx, ny) * 100)), hue = (Math.round(Math.atan2(ny, nx) * 180 / Math.PI) + 360) % 360;
+    return [hue, saturation];
+  };
+  const hsChange = (next: number[], final = false) => { setHs(next); const rgb = hsToRgb(next[0], next[1]); setRgb(rgb); if (config.channels.some(channel => channel.mode === 'hs')) emit('hs', next, final); else emit('rgb', rgb, final); };
+  const rgbChange = (next: number[]) => { setRgb(next); setHs(rgbToHs(next)); emit('rgb', next); };
+  const temperature = (value: number) => { if (channel?.mode !== 'kelvin') return; const next = Math.min(channel.range.max, Math.max(channel.range.min, channel.range.min + Math.round((value - channel.range.min) / channel.range.step) * channel.range.step)); setKelvin(next); emit('kelvin', next); };
+  return <div><button type="button" aria-label="Color" disabled={disabled} onClick={() => setOpen(!open)}>Color</button>{config.presets?.map(preset => <button type="button" key={preset.id} aria-label={preset.label} disabled={disabled} onClick={() => { if (preset.mode === 'rgb' && Array.isArray(preset.value)) { const next = preset.value.filter((item): item is number => typeof item === 'number'); setRgb(next); setHs(rgbToHs(next)); } if (preset.mode === 'hs' && Array.isArray(preset.value)) setHs(preset.value.filter((item): item is number => typeof item === 'number')); if (preset.mode === 'kelvin' && typeof preset.value === 'number') setKelvin(preset.value); emit(preset.mode, preset.value, true); }} style={{ background: preset.mode === 'rgb' && Array.isArray(preset.value) ? `rgb(${preset.value.join(',')})` : preset.mode === 'hs' && Array.isArray(preset.value) ? `hsl(${preset.value[0]} ${preset.value[1]}% 50%)` : preset.mode === 'kelvin' ? 'linear-gradient(to right, #ff9e46, #80bfff)' : undefined }}>{preset.label}</button>)}
+    {open && <div><select aria-label="Color mode" value={mode} onChange={event => setMode(event.target.value as typeof mode)}>{config.channels.map(channel => <option key={channel.mode}>{channel.mode}</option>)}</select>
+      {(mode === 'rgb' || mode === 'hs') && rgb.map((value, index) => <input key={index} type="number" min={0} max={255} aria-label={['Red', 'Green', 'Blue'][index]} value={value} onChange={event => { const next = [...rgb]; next[index] = Math.max(0, Math.min(255, Number(event.target.value))); rgbChange(next); if (mode === 'hs') emit('hs', rgbToHs(next)); }}/>)}
+      {(mode === 'hs' || mode === 'rgb') && <div ref={wheel} role="slider" tabIndex={0} aria-label="Hue and saturation" aria-valuemin={0} aria-valuemax={359} aria-valuenow={Math.round(hs[0])} data-testid="color-wheel-overlay" style={{ width: 200, height: 200, margin: '8px auto', borderRadius: '50%', position: 'relative', touchAction: 'none', background: 'radial-gradient(circle, white 0%, transparent 70%), conic-gradient(from 90deg, red, yellow, lime, cyan, blue, magenta, red)' }}
+        onPointerDown={event => { const rect = event.currentTarget.getBoundingClientRect(), point = hsPosition(hs[0], hs[1]); const x = rect.left + rect.width / 2 + point.x * rect.width / 2, y = rect.top + rect.height / 2 + point.y * rect.height / 2; drag.current = Math.hypot(event.clientX - x, event.clientY - y) <= 28; tap.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture?.(event.pointerId); if (drag.current) { const next = fromPoint(event.clientX, event.clientY); if (next) hsChange(next); } }}
+        onPointerMove={event => { if (!drag.current) return; const next = fromPoint(event.clientX, event.clientY); if (next && Date.now() - last.current >= 90) { last.current = Date.now(); hsChange(next); } }}
+        onPointerUp={event => { const next = fromPoint(event.clientX, event.clientY); if (next && (drag.current || tap.current && Math.hypot(event.clientX - tap.current.x, event.clientY - tap.current.y) <= 10)) hsChange(next, true); drag.current = false; tap.current = undefined; }}
+        onPointerCancel={() => { drag.current = false; tap.current = undefined; }}
+        onKeyDown={event => { const step = event.shiftKey ? 15 : 5; let next: number[] | undefined; if (event.key === 'ArrowLeft') next = [(hs[0] - step + 360) % 360, hs[1]]; if (event.key === 'ArrowRight') next = [(hs[0] + step) % 360, hs[1]]; if (event.key === 'ArrowDown') next = [hs[0], Math.max(0, hs[1] - step)]; if (event.key === 'ArrowUp') next = [hs[0], Math.min(100, hs[1] + step)]; if (next) { event.preventDefault(); hsChange(next, true); } }}>
+        <span data-testid="color-wheel-marker" aria-hidden style={{ position: 'absolute', width: 14, height: 14, border: '2px solid white', borderRadius: '50%', boxShadow: '0 0 0 1px black', left: `${(position.x + 1) * 50}%`, top: `${(position.y + 1) * 50}%`, transform: 'translate(-50%, -50%)' }}/></div>}
+      {mode === 'kelvin' && channel?.mode === 'kelvin' && <><div role="slider" tabIndex={0} aria-label="Kelvin track" aria-valuemin={channel.range.min} aria-valuemax={channel.range.max} aria-valuenow={kelvin} style={{ height: 28, margin: '8px 0', borderRadius: 16, background: 'linear-gradient(to right, #ff9e46, white, #80bfff)', position: 'relative' }} onPointerDown={event => { const rect = event.currentTarget.getBoundingClientRect(); temperature(channel.range.min + (event.clientX - rect.left) / rect.width * (channel.range.max - channel.range.min)); }} onKeyDown={event => { const step = channel.range.step * (event.shiftKey ? 5 : 1); if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); temperature(event.key === 'Home' ? channel.range.min : event.key === 'End' ? channel.range.max : kelvin + (['ArrowLeft', 'ArrowDown'].includes(event.key) ? -step : step)); } }}><span style={{ position: 'absolute', left: `${(kelvin - channel.range.min) / (channel.range.max - channel.range.min) * 100}%`, top: 3, width: 22, height: 22, borderRadius: '50%', border: '2px solid white' }}/></div><input type="number" aria-label="Kelvin" min={channel.range.min} max={channel.range.max} step={channel.range.step} value={kelvin} onChange={event => temperature(Number(event.target.value))}/></>}
+    </div>}
+  </div>;
+}

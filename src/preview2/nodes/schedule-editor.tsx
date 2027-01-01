@@ -8,6 +8,9 @@ import { useRender } from '../render-context';
 import { useEntity, useSimulate } from './device-shared';
 import { Glyph } from './shared';
 import './schedule-editor.css';
+import { scheduleAutoEnableBlocker } from '../../shared/composition/schedule-editor';
+import { buildJsonSchedule, copyScheduleDays, jsonScheduleRules, parseJsonSchedule } from '../../shared/composition/schedule-rules';
+import { readStructured } from '../../shared/composition/structured-read';
 
 const memory = new WeakMap<object, Map<string, GenericScheduleRule[]>>();
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -30,13 +33,13 @@ function fixture(entity: ReturnType<typeof useEntity>, props: ScheduleEditorProp
   const raw = attrs.activities ?? attrs.schedule_blocks ?? attrs.schedule ?? attrs.days;
   if (Array.isArray(raw) && raw.some(item => record(item) && ('id' in item || 'rule_id' in item) && ('days' in item || 'rule_days' in item))) {
     const list = raw.filter(item => record(item) && typeof (item.rule_id ?? item.id) === 'string' && (Array.isArray(item.rule_days ?? item.days) || typeof (item.rule_days ?? item.days) === 'string'));
-    if (list.length) return { id: props.scheduleId, days: Object.fromEntries(scheduleWeekdays.map(day => [day, list.filter(item => record(item) && parseScheduleRuleDays(item.rule_days ?? item.days).includes(day)).flatMap(item => {
+    if (list.length) return { id: props.scheduleId ?? '', days: Object.fromEntries(scheduleWeekdays.map(day => [day, list.filter(item => record(item) && parseScheduleRuleDays(item.rule_days ?? item.days).includes(day)).flatMap(item => {
       if (!record(item)) return [];
       return [{ from: String(item.start ?? item.start_time ?? ''), to: String(item.end ?? item.end_time ?? ''), data: { ...item, rule_id: item.rule_id ?? item.id, rule_days: item.rule_days ?? item.days, start_time: item.start_time ?? item.start, end_time: item.end_time ?? item.end } }];
     })])) };
   }
-  if (Array.isArray(raw)) return scheduleFrom(raw, props.scheduleId);
-  return scheduleFrom(raw, props.scheduleId);
+  if (Array.isArray(raw)) return scheduleFrom(raw, props.scheduleId ?? '');
+  return scheduleFrom(raw, props.scheduleId ?? '');
 }
 const idOf = () => `rule-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 const sort = (rules: GenericScheduleRule[]) => [...rules].sort((a, b) => a.start.localeCompare(b.start) || a.label.localeCompare(b.label));
@@ -91,20 +94,23 @@ function Field({ field, rule, change }: { field: ScheduleEditorField; rule: Gene
 }
 const problems = (rule: GenericScheduleRule, all: GenericScheduleRule[], props: ScheduleEditorProps): string[] => {
   const errors: string[] = [];
-  if (!rule.label.trim()) errors.push('Enter a name.');
-  if (!rule.days.length) errors.push('Choose at least one day.');
-  if (!scheduleTimePattern.test(rule.start) || !scheduleTimePattern.test(rule.end)) errors.push('Enter valid start and end times.');
-  if (rule.start === rule.end) errors.push('Start and end times must differ.');
-  if (detectScheduleConflicts([...all.filter(item => item.id !== rule.id), rule], props).some(item => item.ruleId === rule.id || item.otherRuleId === rule.id)) errors.push('This activity overlaps another scheduled activity.');
+  if (props.entryNames !== false && !rule.label.trim()) errors.push(props.labels.nameRequiredError ?? 'Enter a name.');
+  if (!rule.days.length) errors.push(props.labels.daysRequiredError ?? 'Choose at least one day.');
+  if ((props.timeMode ?? 'range') === 'range' && (!scheduleTimePattern.test(rule.start) || !scheduleTimePattern.test(rule.end))) errors.push('Enter valid start and end times.');
+  if ((props.timeMode ?? 'range') === 'range' && props.storage !== 'json' && rule.start === rule.end && scheduleTimePattern.test(rule.start)) errors.push('Start and end times must differ.');
+  if ((props.timeMode ?? 'range') === 'point' && !scheduleTimePattern.test(rule.start)) errors.push('Enter a valid time.');
+  if (props.maxEntries && all.filter(item => item.id !== rule.id).length + 1 > props.maxEntries) errors.push('Too many entries.');
+  if (props.maxEntriesPerDay && rule.days.some(day => all.filter(item => item.id !== rule.id && item.days.includes(day)).length + 1 > props.maxEntriesPerDay!)) errors.push('Too many entries for a day.');
+  if (detectScheduleConflicts([...all.filter(item => item.id !== rule.id), rule], props).some(item => item.ruleId === rule.id || item.otherRuleId === rule.id)) errors.push(props.labels.overlapError ?? 'This activity overlaps another scheduled activity.');
   return errors;
 };
 
 export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
-  const { mode, store, ask, scheduleRequest } = useRender();
+  const { mode, store, ask, scheduleRequest, env, run } = useRender();
   const simulate = useSimulate();
   const entity = useEntity(node.props.scheduleEntityId);
   const enabled = useEntity(node.props.enabledEntityId);
-  const vacation = useEntity(node.props.vacationEntityId);
+  const blocker = useEntity(scheduleAutoEnableBlocker(node.props));
   const [editing, setEditing] = useState<GenericScheduleRule | undefined>();
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string>();
@@ -112,7 +118,11 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
   const [unsupported, setUnsupported] = useState(false);
   const [liveSchedule, setLiveSchedule] = useState<HassSchedule | undefined>();
   const [version, setVersion] = useState(0);
-  const props = node.props, key = props.scheduleId;
+  const props = node.props, key = props.scheduleId ?? node.id;
+  const jsonRead = props.json ? readStructured(props.json.value, env) : undefined;
+  const jsonBaseline = useRef<string | undefined>(undefined);
+  if (jsonRead?.status === 'value' && jsonBaseline.current === undefined) jsonBaseline.current = JSON.stringify(jsonRead.value);
+  const parsedJson = props.json && jsonRead?.status === 'value' ? parseJsonSchedule(jsonRead.value) : undefined;
   let stores = memory.get(store);
   if (!stores) { stores = new Map(); memory.set(store, stores); }
   const held = stores;
@@ -123,11 +133,12 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
     held.set(signatureKey, signature as unknown as GenericScheduleRule[]);
     held.set(key, extractScheduleRules(fixtureSchedule, props));
   }
-  if (!held.has(key)) held.set(key, [newScheduleRule(props, 'sample')]);
+  if (!held.has(key)) held.set(key, []);
+  if (parsedJson && !parsedJson.readOnly && !held.has(`${key}:json`)) { held.set(key, jsonScheduleRules(parsedJson.document)); held.set(`${key}:json`, []); }
   const rules = held.get(key)!;
   const commit = (next: GenericScheduleRule[]) => {
-    if (rules.length === 0 && next.length > 0 && vacation?.state !== 'on' && enabled?.state !== 'on') simulate(props.enabledEntityId, 'turn_on');
-    if (rules.length > 0 && next.length === 0 && enabled?.state !== 'off') simulate(props.enabledEntityId, 'turn_off');
+    if (rules.length === 0 && next.length > 0 && blocker?.state !== 'on' && enabled?.state !== 'on' && props.enabledEntityId) simulate(props.enabledEntityId, 'turn_on');
+    if (rules.length > 0 && next.length === 0 && enabled?.state !== 'off' && props.enabledEntityId) simulate(props.enabledEntityId, 'turn_off');
     held.set(key, sort(next)); setVersion(value => value + 1);
   };
   useEffect(() => {
@@ -147,8 +158,14 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
     || Boolean(fixtureSchedule && fixtureSchedule.days && Object.values(fixtureSchedule.days).some(blocks => blocks.some(block => !block.data.rule_id || !record(block.data))));
   const active = entity?.state === 'on' && typeof attrs?.rule_id === 'string' ? attrs.rule_id : undefined;
   const save = async () => {
-    if (!editing || problems(editing, rules, props).length || readonly) return;
+    if (!editing || problems(editing, rules, props).length || readonly || parsedJson?.readOnly) return;
     const next = sort([...rules.filter(rule => rule.id !== editing.id), editing]);
+    if (props.json) {
+      if (jsonRead?.status !== 'value' || JSON.stringify(jsonRead.value) !== jsonBaseline.current) { setError(props.labels.staleError ?? 'This schedule changed. Review it and try again.'); return; }
+      const document = buildJsonSchedule(next, props, parsedJson?.document);
+      if (mode === 'use') run(props.json.saveAction, props.json.format === 'string' ? JSON.stringify(document) : document as never);
+      commit(next); setEditing(undefined); return;
+    }
     const payload = scheduleUpdatePayload(liveSchedule ?? fixtureSchedule ?? { id: key, days: {} }, next, props);
     if (scheduleRequest) {
       try { await scheduleRequest(payload); } catch { setError('Could not save the schedule.'); return; }
@@ -175,10 +192,12 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
   }
   if (editing) return <div className="se-editor" data-testid="schedule-editor.editor">
     <header><button type="button" onClick={() => setEditing(undefined)}>Cancel</button><strong>{rules.some(rule => rule.id === editing.id) ? props.labels.editTitle : props.labels.newTitle}</strong><button type="button" data-testid="schedule-editor.save" disabled={Boolean(errors.length) || readonly} onClick={save}>Save</button></header>
-    <label className="se-row"><span>{props.labels.nameLabel}</span><input aria-label={props.labels.nameLabel} value={editing.label} onChange={event => setEditing({ ...editing, label: event.target.value })}/></label>
+    {props.entryNames !== false && <label className="se-row"><span>{props.labels.nameLabel}</span><input aria-label={props.labels.nameLabel} value={editing.label} onChange={event => setEditing({ ...editing, label: event.target.value })}/></label>}
     <div className="se-days" aria-label="Days">{scheduleWeekdays.map((day, index) => <button key={day} type="button" aria-label={day} aria-pressed={editing.days.includes(day)} onClick={() => toggle(day)}>{weekdays[index]}</button>)}</div>
-    <label className="se-row"><span>Start</span><input type="time" aria-label="Start" value={editing.start} onChange={event => setEditing({ ...editing, start: event.target.value })}/></label>
-    <label className="se-row"><span>End</span><input type="time" aria-label="End" value={editing.end} onChange={event => setEditing({ ...editing, end: event.target.value })}/></label>
+    {props.timeMode !== 'none' && <label className="se-row"><span>{props.timeMode === 'point' ? 'Time' : 'Start'}</span><input type="time" aria-label={props.timeMode === 'point' ? 'Time' : 'Start'} value={editing.start} onChange={event => setEditing({ ...editing, start: event.target.value })}/></label>}
+    {(props.timeMode ?? 'range') === 'range' && <label className="se-row"><span>End</span><input type="time" aria-label="End" value={editing.end} onChange={event => setEditing({ ...editing, end: event.target.value })}/></label>}
+    {props.entryEnabled && <label className="se-row"><span>{props.entryEnabled.label}</span><input type="checkbox" checked={editing.enabled ?? props.entryEnabled.defaultValue} onChange={event => setEditing({ ...editing, enabled: event.target.checked })}/></label>}
+    {props.copyToDays && <button type="button" onClick={() => { const targets = scheduleWeekdays.filter(day => !editing.days.includes(day)); if (!targets.length) return; const next = copyScheduleDays(rules, [editing], targets, props.copyToDays!.existing, idOf); if (detectScheduleConflicts(next, props).length) { setError(props.labels.overlapError ?? 'These entries overlap.'); return; } held.set(key, sort(next)); setVersion(value => value + 1); setEditing(undefined); }}>{props.copyToDays.label}</button>}
     <div className="se-fields">{groups.map((group, index) => group[0].dial ? <div className="se-dials" key={index}>{group.map(({ field }) => <Field key={field.key} field={field} rule={editing} change={change}/>)}</div> : <Field key={group[0].field.key} field={group[0].field} rule={editing} change={change}/>)}</div>
     {errors.map(text => <p className="se-error" role="alert" key={text}>{text}</p>)}
     {error && <p className="se-error" role="alert">{error}</p>}
@@ -193,6 +212,6 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
       {!formatScheduleSummary(rule, props) && active === rule.id && <small>{props.labels.activeSuffix}</small>}</span><ChevronRight size={18}/></button>)}
     {readonly && <p className="se-message">{props.labels.readOnly}</p>}
     {!readonly && <div className="sh-pill-row"><button type="button" data-testid="schedule-editor.add" className="sh-primary-button" disabled={loading} onClick={() => open(newScheduleRule(props, idOf()))}><Plus size={18} aria-hidden="true"/><span>{props.labels.add}</span></button></div>}
-    {enabled?.state && vacation?.state && <span className="se-hidden" aria-hidden="true">{enabled.state}:{vacation.state}</span>}
+    {enabled?.state && blocker?.state && <span className="se-hidden" aria-hidden="true">{enabled.state}:{blocker.state}</span>}
   </div>;
 }

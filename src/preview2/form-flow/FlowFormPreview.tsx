@@ -11,6 +11,9 @@ import { flowSampleVariants } from '../../workspace2/flow-form/sampleVariants';
 import { useRender } from '../render-context';
 import { createPreviewFlowHost, type PreviewFlowHost } from './previewHost';
 import SimulatedCamera from './SimulatedCamera';
+import Switch from '../controls/Switch';
+import WeekdaySelect from '../controls/WeekdaySelect';
+import { PullDownMenu } from '../nodes/PullDownMenu';
 
 const operandText = (session: FlowSession, operand: FormFlowOperand | undefined, fallback = '') =>
   operand ? scalarText(evaluateFlowOperand(session, operand) ?? null) ?? fallback : fallback;
@@ -42,13 +45,21 @@ function Field({ field, flow, session, snapshot }: {
   </div>;
   const label = <span className="sh-row-primary">{field.label}{field.required ? <span aria-label="required"> *</span> : null}</span>;
   if (field.control === 'toggle') return <label className="sh-row sh-form-row">
-    {label}<input type="checkbox" role="switch" aria-label={field.label} disabled={!enabled} checked={current === true}
-      onChange={event => field.key && session.set(field.key, event.target.checked)}/></label>;
+    {label}<Switch label={field.label} disabled={!enabled} checked={current === true} change={value => field.key && session.set(field.key, value)}/></label>;
+  if (field.control === 'weekday-select') return <div>{label}<WeekdaySelect value={Array.isArray(current) ? current.filter((item): item is string => typeof item === 'string') : []} disabled={!enabled} change={value => field.key && session.set(field.key, value)}/></div>;
+  if (field.control === 'string-list') return <div>{label}<input aria-label={field.label} value={Array.isArray(current) ? current.join(', ') : ''} disabled={!enabled} onChange={event => field.key && session.set(field.key, event.target.value.split(',').map(item => item.trim()).filter(Boolean))}/></div>;
+  if (field.control === 'repeating-group') return <div>{label}{Array.isArray(current) && current.map((row, index) => row && typeof row === 'object' && !Array.isArray(row) && typeof row.id === 'string' ? <div key={row.id}>{field.repeat?.itemTitle.replace('{n}', String(index + 1))}{field.repeat?.fields.map(item => <input key={item.key} aria-label={item.label} value={typeof row.values === 'object' && row.values !== null && !Array.isArray(row.values) && typeof row.values[item.key] === 'string' ? String(row.values[item.key]) : ''} onChange={event => field.key && session.setRow(field.key, row.id as string, item.key, event.target.value)}/>)}
+    <button type="button" onClick={() => field.key && session.removeRow(field.key, row.id as string)}>{field.repeat?.removeLabel}</button></div> : null)}<button type="button" onClick={() => field.key && session.addRow(field.key)}>{field.repeat?.addLabel}</button></div>;
+  if (field.control === 'attachments') return <div className="sh-row sh-form-row">{label}<input type="file" multiple aria-label={field.label} accept={field.attachments?.accept.join(',')} onChange={async event => { for (const file of [...(event.target.files ?? [])]) if (field.id) await session.addAttachment(field.id, { data: new Uint8Array(await file.arrayBuffer()), contentType: file.type, filename: file.name }); }}/><div>{session.attachmentFiles(id).map(file => <div key={file.id}><span>{file.filename}</span><span>{file.state === 'failed' ? 'Upload failed' : file.state === 'succeeded' ? 'Uploaded' : file.state === 'running' ? 'Uploading' : 'Pending'}</span>{file.state === 'failed' && <button type="button" aria-label={`Retry ${file.filename}`} onClick={() => void session.retryAttachment(id, file.id)}>Retry</button>}</div>)}</div></div>;
   if (field.control === 'choice' || field.control === 'segmented') {
     const definition = flow.draft.find(item => item.key === field.key);
+    const dynamic = field.key ? snapshot.structured?.choices[field.key] : undefined;
+    const options = session.choiceOptions(field.key ?? '');
+    if (dynamic && !options.length && dynamic !== 'ready') return <div>{label}<span>{dynamic === 'loading' ? definition?.optionsFrom?.loadingText : dynamic === 'empty' ? definition?.optionsFrom?.emptyText : definition?.optionsFrom?.errorText}</span></div>;
+    if (field.control === 'segmented' && options.length <= 4) return <div>{label}{options.map(option => <button type="button" key={option.value} aria-pressed={current === option.value} onClick={() => field.key && session.set(field.key, option.value)}>{option.label}</button>)}</div>;
     return <label className="sh-row sh-form-row">{label}<select aria-label={field.label} disabled={!enabled} value={typeof current === 'string' ? current : ''}
       onChange={event => field.key && session.set(field.key, event.target.value)}>
-      <option value="">Choose</option>{definition?.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      <option value="">Choose</option>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></label>;
   }
   const type = field.control === 'number' || field.control === 'percent' ? 'number'
@@ -80,14 +91,18 @@ function completion(flow: FormFlow, session: FlowSession) {
 export default function FlowFormPreview({ flow, nodeId, onDone }: {
   flow: FormFlow; nodeId: string; onDone?(): void;
 }) {
-  const { env, formFlowSamples } = useRender();
+  const stable = useRef(flow);
+  const signature = JSON.stringify(flow);
+  if (JSON.stringify(stable.current) !== signature) stable.current = flow;
+  flow = stable.current;
+  const { env, formFlowSamples, formFlowHttp, records } = useRender();
   const envRef = useRef(env);
   envRef.current = env;
   const [simulated, setSimulated] = useState<string>();
   const host: PreviewFlowHost = useMemo(() => createPreviewFlowHost({
-    flow, nodeId, env: envRef.current, getEnv: () => envRef.current, canned: formFlowSamples,
+    flow, nodeId, env: envRef.current, getEnv: () => envRef.current, canned: formFlowSamples, http: formFlowHttp,
     onSimulated: service => setSimulated(`Simulated: ${service}`),
-  }), [flow, nodeId, formFlowSamples]);
+  }), [flow, nodeId, formFlowSamples, formFlowHttp]);
   const sessionSerial = useRef(0);
   const [runtime, setRuntime] = useState<{ flow: FormFlow; key: number; session: FlowSession; snapshot: FlowSnapshot }>();
   useEffect(() => {
@@ -98,9 +113,19 @@ export default function FlowFormPreview({ flow, nodeId, onDone }: {
     const unsubscribe = session.subscribe(refresh);
     return () => { unsubscribe(); session.close(); };
   }, [flow, host]);
+  useEffect(() => { runtime?.session.reconcile(); }, [env]);
   if (!runtime || runtime.flow !== flow) return null;
-  return <FlowSessionPreview key={runtime.key} flow={runtime.flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
-    simulated={simulated} onDone={onDone}/>;
+  return <>{records && flow.draft.flatMap(draft => draft.optionsFrom?.from.type === 'records' ? [draft.optionsFrom.from.providerId] : []).map(id => {
+    const source = records.sources.find(source => source.id === id);
+    return source?.kind === 'model' && source.model === 'pipeline@1' ? <ProviderBridge key={id} id={id} source={source.inputs} records={records.use} host={host} reconcile={runtime.session.reconcile}/> : null;
+  })}<FlowSessionPreview key={runtime.key} flow={runtime.flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
+    simulated={simulated} onDone={onDone}/></>;
+}
+
+function ProviderBridge({ id, source, records, host, reconcile }: { id: string; source: import('../../shared/composition/pipeline').PipelineInputs; records: import('../flow-records').UseRecords; host: PreviewFlowHost; reconcile(): void }) {
+  const answer = records(id, source);
+  useEffect(() => { host.setRecords(id, answer); reconcile(); }, [answer, host, id, reconcile]);
+  return null;
 }
 
 function FlowSessionPreview({ flow, nodeId, host, session, snapshot, simulated, onDone }: {

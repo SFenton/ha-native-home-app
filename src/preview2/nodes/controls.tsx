@@ -17,6 +17,9 @@ import { holdMsFor } from '../../shared/composition/continuous-commit';
 import { useRef } from 'react';
 import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
+import { ColorPicker, HoldButton, TextSubmit, ClockInput } from '../controls/BoundInputs';
+import { gridValue } from '../../shared/composition/number-grid';
+import { readStructured } from '../../shared/composition/structured-read';
 
 /** `bound-control`: a toggle, stepper, slider, choice or button bound to a call-service action. */
 export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
@@ -44,7 +47,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, holdMs: holdMsFor(node.action), hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
     execute: (value, _use, _values, done) => { if (node.action && dispatch) dispatch(node.action, value, scope, undefined, done); else { if (node.action) send(node.action, value); done?.(true); } } });
   const drag = useRef<number | undefined>(undefined);
-  const unavailable = props.value && effective === undefined ? evaluateOperand(props.value, env).status !== 'value' || !props.follow || props.follow.display === 'own' : false;
+  const unavailable = props.value && effective === undefined && (props.kind === 'slider' || props.kind === 'stepper') ? evaluateOperand(props.value, env).status !== 'value' || !props.follow || props.follow.display === 'own' : false;
   const followPreview = links?.getPreview(node.id);
   const shown = followPreview ?? slider.shown;
   const handle = { range, displayed: () => links?.getPreview(node.id) ?? slider.displayedNow(), isHolding: () => slider.isHoldingNow(), participates: () => enabled && !unavailable && effective !== undefined, isDragging: () => drag.current !== undefined || slider.isDraggingNow(),
@@ -91,14 +94,17 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
         {hint && <span id={hintId} hidden>{hint}</span>}
       </>);
     }
-    case 'button': return frame(<button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
+    case 'button': return frame(props.holdRepeat ? <HoldButton label={node.title} config={props.holdRepeat} disabled={!enabled} fire={() => send(node.action)}/> : <button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
+    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => send(node.action, value)}/> : <span/>);
+    case 'time-picker': case 'date-picker': return frame(<ClockInput kind={props.kind === 'time-picker' ? 'time' : 'date'} value={props.value ? textOrValue(evaluateOperand(props.value, env)) : undefined} disabled={!enabled} send={value => send(node.action, value)}/>);
+    case 'color-picker': return frame(props.color ? <ColorPicker config={props.color} disabled={!enabled} activeMode={props.color.activeMode ? scalarText(textOrValue(evaluateOperand(props.color.activeMode, env)) ?? null) : undefined} values={Object.fromEntries(props.color.channels.flatMap(channel => { const read = channel.mode === 'kelvin' ? evaluateOperand(channel.value, env) : readStructured(channel.value, env); return read.status === 'value' ? [[channel.mode, read.value]] : []; }))} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 250} send={(mode, value) => send(props.color?.channels.find(channel => channel.mode === mode)?.action, value)}/> : <span/>);
     case 'stepper': {
       const step = props.range?.step ?? 1, min = props.range?.min ?? -Infinity, max = props.range?.max ?? Infinity, now = number ?? 0;
       const label = formatValue(props.format, number);
       return frame(<span className="sh-stepper">
-        <button type="button" aria-label={`Decrease ${node.title}`} disabled={now <= min} onClick={() => send(node.action, Math.max(min, now - step))}><Minus size={16}/></button>
+        <button type="button" aria-label={`Decrease ${node.title}`} disabled={now <= min} onClick={() => send(node.action, gridValue({ min, max, step }, Math.max(0, Math.round((now - min) / step) - 1)))}><Minus size={16}/></button>
         <output>{label}</output>
-        <button type="button" aria-label={`Increase ${node.title}`} disabled={now >= max} onClick={() => send(node.action, Math.min(max, now + step))}><Plus size={16}/></button>
+        <button type="button" aria-label={`Increase ${node.title}`} disabled={now >= max} onClick={() => send(node.action, gridValue({ min, max, step }, Math.min(Math.round((max - min) / step), Math.round((now - min) / step) + 1)))}><Plus size={16}/></button>
       </span>);
     }
     case 'slider': {
@@ -107,6 +113,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
       const pct = range.max > range.min ? Math.max(0, Math.min(100, ((current - range.min) / (range.max - range.min)) * 100)) : 0;
       return frame(<>
         <output className="sh-row-value">{label}</output>
+        {props.ticks && <span className="sh-row-value">{props.ticks.labels?.map(label => <span key={label.value}>{label.label} </span>)}</span>}
         <input type="range" aria-label={node.title} className="sh-slider sh-slider-track" min={range.min} max={range.max} step={range.step} style={{ '--pct': `${pct}%` } as CSSProperties}
           value={current} onPointerDown={() => { const start = shown ?? effective; if (start !== undefined && begin(start)) drag.current = start; }}
           onChange={event => { const value = Number(event.currentTarget.value); if (drag.current !== undefined) { drag.current = value; move(value); } else step(value); }}

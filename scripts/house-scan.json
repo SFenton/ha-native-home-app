@@ -60,7 +60,7 @@
           "src/": 21
         },
         "pantry": {
-          "src/": 2
+          "src/": 1
         },
         "recipe": {
           "src/": 146
@@ -74,7 +74,7 @@
         },
         "vacation": {
           "server/": 1,
-          "src/": 86
+          "src/": 82
         },
         "vacuum": {
           "server/": 4,
@@ -120,11 +120,6 @@
       "vendor": {
         "done tick": {
           "docs/": 4
-        },
-        "ever shelf": {
-          "contract/": 144,
-          "scripts/": 10,
-          "src/": 1
         },
         "hue sync": {
           "src/": 2

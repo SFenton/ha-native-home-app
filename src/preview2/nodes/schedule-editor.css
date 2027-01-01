@@ -20,7 +20,7 @@
 .se-row input,.se-row select{min-width:0;max-width:65%;background:transparent;border:0;color:inherit;text-align:right;font:inherit;padding:6px 0}
 .se-row select option{color:#161618;background:white}
 .se-days{display:flex;gap:5px;justify-content:space-between;padding:4px 0}
-.se-days button{width:36px;height:34px;flex:1;max-width:48px;border-radius:10px;border:0;color:inherit;background:var(--module,rgba(255,255,255,.08))}
+.se-days button{width:36px;height:34px;flex:1;max-width:48px;border-radius:10px;border:0;color:inherit;background:var(--module,rgba(255,255,255,.08));text-align:center}
 .se-days button[aria-pressed=true]{background:#0a84ff;color:white;font-weight:650}
 .se-fields{display:grid;gap:8px}
 .se-choice{display:grid;gap:6px;padding:6px 4px}

@@ -4,7 +4,7 @@ import { boundControlAllows, kindDependentActions, kindDependentProps, type Boun
 import { CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION } from '../../shared/composition/climate';
 
 /** The kinds a bound control can take, in the order the Kind row lists them. */
-export const boundControlKinds: readonly BoundControlKind[] = ['toggle', 'stepper', 'slider', 'choice', 'button'];
+export const boundControlKinds: readonly BoundControlKind[] = ['toggle', 'stepper', 'slider', 'choice', 'button', 'color-picker', 'text-submit', 'time-picker', 'date-picker'];
 
 /**
  * A bound control at `path` with its kind changed. Every field the new kind does not use (a toggle's "When turned on" under a

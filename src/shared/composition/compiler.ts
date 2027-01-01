@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
+import { BOUND_INPUT_CAPABILITY, boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
 import { settingsDomain, settingsDestination, settingsItem, settingsFixedItems, type SettingsKind } from './settings';
 import { CLIMATE_AWAY_CAPABILITY, CLIMATE_MENUS_CAPABILITY, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_CAPABILITY, CLIMATE_TOGGLE_PROJECTION, climateCapabilities, climateCapability, validateClimateControl, validateClimateInputs, type ClimateProps } from './climate';
 import { bodyCount, bodyHeight, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, ownedSources, readField,
@@ -56,11 +56,13 @@ import { readStudioCanvas, type DraftCanvasLayout } from './studio-logic/layout'
 import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
 import { SHEET_REVEAL_CAPABILITY, supportsSheetReveal } from './sheet-reveal';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
-import { checkFormFlow, FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, formFlowCapabilities } from './form-flow';
+import { checkFormFlow, FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, FORM_FLOW_FIELDS_CAPABILITY, FORM_ATTACHMENTS_CAPABILITY, formFlowCapabilities } from './form-flow';
 import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 import { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
-import { checkScheduleEditor, SCHEDULE_EDITOR_CAPABILITY } from './schedule-editor';
+import { checkScheduleEditor, SCHEDULE_EDITOR_CAPABILITY, SCHEDULE_MODES_CAPABILITY, scheduleAutoEnableBlocker, scheduleLegacyBlockerKey, scheduleUsesModes } from './schedule-editor';
+import { isValidSteppedRange, onGrid } from './number-grid';
+import { checkStructuredRead } from './structured-read';
 import { HTTP_REQUEST_CAPABILITY, REMOTE_IMAGE_CAPABILITY, httpBindingTarget } from './http-request';
 import { httpDocumentIssues } from './http-request-compile';
 export { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
@@ -198,6 +200,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
   WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
   FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, HTTP_REQUEST_CAPABILITY, REMOTE_IMAGE_CAPABILITY,
+  FORM_FLOW_FIELDS_CAPABILITY, FORM_ATTACHMENTS_CAPABILITY, SCHEDULE_MODES_CAPABILITY, BOUND_INPUT_CAPABILITY,
   CONTINUOUS_COMMIT_CAPABILITY, CONTINUOUS_FOLLOW_CAPABILITY,
   ...pendingCompositionCapabilities,
 ];
@@ -1761,7 +1764,22 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         case 'schedule-editor':
           capabilities.add(SCHEDULE_EDITOR_CAPABILITY);
           issues.push(...checkScheduleEditor(item.props, p).issues);
-          for (const key of ['scheduleEntityId', 'enabledEntityId', 'vacationEntityId'] as const) {
+          if (scheduleUsesModes(item.props)) capabilities.add(SCHEDULE_MODES_CAPABILITY);
+          if (item.props.json) {
+            checkStructuredRead(item.props.json.value, `${p}/props/json/value`, sources, issues, (id, path) => { collected.source(id, path); });
+            const save = item.props.json.saveAction;
+            const uses = (value: unknown): boolean => value !== null && typeof value === 'object' && (Array.isArray(value) ? value.some(uses) : (value as { type?: string }).type === 'control' || Object.values(value).some(uses));
+            if (!uses(save)) add('invalid_combination', `${p}/props/json/saveAction`);
+            if (save.type === 'call-service') useCall(save, `${p}/props/json/saveAction`, true);
+            else {
+              for (const [key, operand] of Object.entries(save.params)) absorb(checkOperand(operand, `${p}/props/json/saveAction/params/${key}`, true, false, repeatScope, accountingObserver));
+              if (save.body) absorb(checkOperand(save.body, `${p}/props/json/saveAction/body`, true, false, repeatScope, accountingObserver));
+              capabilities.add(HTTP_REQUEST_CAPABILITY);
+            }
+          }
+          const blocker = scheduleAutoEnableBlocker(item.props);
+          if (blocker) collected.entity(blocker, `${p}/props/${item.props.autoEnableBlockedByEntityId ? 'autoEnableBlockedByEntityId' : scheduleLegacyBlockerKey}`);
+          for (const key of ['scheduleEntityId', 'enabledEntityId'] as const) {
             if (item.props[key]) collected.entity(item.props[key], `${p}/props/${key}`);
           }
           break;
@@ -1911,6 +1929,42 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             break;
           }
           const props = item.props, kind = props.kind;
+          if (['color-picker', 'text-submit', 'time-picker', 'date-picker'].includes(kind) || props.holdRepeat || props.ticks || props.range && [props.range.min, props.range.max, props.range.step].some(value => !Number.isInteger(value))) capabilities.add(BOUND_INPUT_CAPABILITY);
+          if (['color-picker', 'time-picker', 'date-picker'].includes(kind) && props.commit !== undefined) {
+            if (typeof props.commit !== 'object' || props.commit.mode !== 'settle') add('invalid_combination', `${p}/props/commit`);
+            else capabilities.add(CONTINUOUS_COMMIT_CAPABILITY);
+          }
+          if (['color-picker', 'time-picker', 'date-picker'].includes(kind) && (item.onDragChange || item.onRelease)) add('invalid_combination', `${p}/${item.onDragChange ? 'onDragChange' : 'onRelease'}`);
+          if (props.holdRepeat && (item.action?.confirmation?.type === 'additional' || ['lock', 'alarm_control_panel', 'cover', 'valve', 'homeassistant'].includes(item.action?.domain ?? ''))) add('invalid_combination', `${p}/props/holdRepeat`);
+          if (props.ticks && props.range) {
+            if (!onGrid(props.range, props.range.min + props.ticks.interval) || (props.range.max - props.range.min) / props.ticks.interval + 1 > 41) add('invalid_value', `${p}/props/ticks/interval`);
+            props.ticks.labels?.forEach((label, index) => { if (!onGrid(props.range!, label.value)) add('invalid_value', `${p}/props/ticks/labels/${index}/value`); });
+            if (props.ticks.labels && new Set(props.ticks.labels.map(label => label.value)).size !== props.ticks.labels.length) add('duplicate_id', `${p}/props/ticks/labels`);
+          }
+          if (props.color) {
+            if (new Set(props.color.channels.map(channel => channel.mode)).size !== props.color.channels.length || props.color.channels.filter(channel => channel.mode !== 'kelvin').length > 1) add('duplicate_id', `${p}/props/color/channels`);
+            for (const [index, channel] of props.color.channels.entries()) {
+              const base = `${p}/props/color/channels/${index}`;
+              if (channel.mode === 'kelvin') {
+                if (channel.range.min >= channel.range.max || (channel.range.max - channel.range.min) % channel.range.step !== 0) add('invalid_value', `${base}/range`);
+                useOperand(channel.value, `${base}/value`);
+              } else checkStructuredRead(channel.value, `${base}/value`, sources, issues, (id, path) => { collected.source(id, path); });
+              useCall(channel.action, `${base}/action`, true);
+              const used = (value: unknown): boolean => value !== null && typeof value === 'object' && (Array.isArray(value) ? value.some(used) : (value as { type?: string }).type === 'control' || Object.values(value).some(used));
+              if (!used(channel.action) || channel.action.confirmation?.type === 'additional') add('invalid_combination', `${base}/action`);
+            }
+            props.color.presets?.forEach((preset, index) => {
+              const channel = props.color!.channels.find(channel => channel.mode === preset.mode);
+              const valid = preset.mode === 'rgb' ? Array.isArray(preset.value) && preset.value.length === 3 && preset.value.every(value => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 255)
+                : preset.mode === 'hs' ? Array.isArray(preset.value) && preset.value.length === 2 && typeof preset.value[0] === 'number' && preset.value[0] >= 0 && preset.value[0] < 360 && typeof preset.value[1] === 'number' && preset.value[1] >= 0 && preset.value[1] <= 100
+                : channel?.mode === 'kelvin' && typeof preset.value === 'number' && Number.isInteger(preset.value) && preset.value >= channel.range.min && preset.value <= channel.range.max && (preset.value - channel.range.min) % channel.range.step === 0;
+              if (!channel) add('invalid_reference', `${p}/props/color/presets/${index}/mode`);
+              if (!valid) add('invalid_value', `${p}/props/color/presets/${index}/value`);
+            });
+            if (props.color.presets && new Set(props.color.presets.map(preset => preset.id)).size !== props.color.presets.length) add('duplicate_id', `${p}/props/color/presets`);
+            if (props.color.activeMode) useOperand(props.color.activeMode, `${p}/props/color/activeMode`);
+          }
+          if (props.limits) for (const key of ['min', 'max'] as const) if (props.limits[key]) useOperand(props.limits[key]!, `${p}/props/limits/${key}`);
           if (props.surface !== undefined && kind !== 'toggle') add('invalid_combination', `${p}/props/surface`);
           const allowed = boundControlProps[kind];
           const actionKeys = boundControlActions[kind];
@@ -1930,12 +1984,18 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           }
           for (const key of ['onAction', 'offAction', 'action'] as const) {
             const call = item[key];
-            if (call) useCall(call, `${p}/${key}`, kind !== 'button');
+            if (call) {
+              useCall(call, `${p}/${key}`, kind !== 'button');
+              if (['text-submit', 'time-picker', 'date-picker'].includes(kind)) {
+                const uses = (value: unknown): boolean => value !== null && typeof value === 'object' && (Array.isArray(value) ? value.some(uses) : (value as { type?: string }).type === 'control' || Object.values(value).some(uses));
+                if (!uses(call)) add('invalid_combination', `${p}/${key}`);
+              }
+            }
           }
           enabled(item.enabledWhen, p);
           if (props.isOn) usePredicate(props.isOn, `${p}/props/isOn`);
           if (props.value) useOperand(props.value, `${p}/props/value`);
-          if (props.range && (props.range.min >= props.range.max || (props.range.max - props.range.min) % props.range.step !== 0))
+          if (props.range && !isValidSteppedRange(props.range))
             add('invalid_value', `${p}/props/range`);
           if (props.format !== undefined && !props.format.includes('{value}')) add('invalid_value', `${p}/props/format`);
           boundRow(item, p);
@@ -1990,6 +2050,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             formFlowCapabilities(item.props.flow).forEach(capability => capabilities.add(capability));
             checkFormFlow(item.props.flow, `${p}/props/flow`, issues, {
               sourceIds: new Set(sources.keys()),
+              sources,
               refreshSourceIds,
               providerReference: (id, path) => flowProviderRefs.push({ id, path }),
               sourceReference: (id, path) => { collected.source(id, path); },

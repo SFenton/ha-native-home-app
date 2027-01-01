@@ -75,7 +75,15 @@ export default function Harness() {
     const file = `../../contract/corpus/accept/${name}.json`;
     const load = devices ? import('./fixtures/device-controls.json').then(module => module.default)
       : name && corpus[file] ? corpus[file]() : import('./fixtures/home-domains.json').then(module => module.default);
-    void Promise.resolve(load).then(module => setDocument((module as { document: CompositionDocument }).document));
+    void Promise.resolve(load).then(module => {
+      const next = structuredClone((module as { document: CompositionDocument }).document);
+      if (query.get('color') === 'all') for (const node of next.pages[2]?.components ?? []) if (node.type === 'bound-control' && node.props.kind === 'color-picker' && node.props.color) {
+        const rgb = node.props.color.channels[0];
+        node.props.color.channels = [{ ...rgb, mode: 'hs', value: { type: 'source', sourceId: 'source-entity', path: ['attributes', 'hs_color'] } }, { mode: 'kelvin', value: { type: 'literal', value: 4000 }, range: { min: 2000, max: 6500, step: 100 }, action: rgb.action }];
+        node.props.color.presets = node.props.color.presets?.map(preset => ({ ...preset, mode: 'hs', value: [35, 75] }));
+      }
+      setDocument(next);
+    });
   }, [query, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow]);
   const house = useMemo(() => document ? follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow]);
   if (!document || !house) return <p>Loading the fixture…</p>;

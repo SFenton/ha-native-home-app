@@ -2,12 +2,13 @@ import { z } from 'zod/v4';
 import { identifierSchema } from '../validation';
 import type { CompositionIssue } from './json';
 import {
-  checkOperand, checkPredicate, expressionPathIssues, formFlowDraftKeySchema, formFlowOperandBase, formFlowPredicateBase, operandKind,
+  checkOperand, checkPredicate, expressionPathIssues, formFlowDraftKeySchema, formFlowOperandBase, formFlowPredicateBase, operandKind, predicateSchema,
   type ExpressionFacts, type FormFlowOperand, type FormFlowPredicate,
 } from './expression';
 import { text } from './slots';
 import { formFlowHttp } from './http-request';
 import { HTTP_REQUEST_CAPABILITY } from './http-request';
+import { checkStructuredRead, structuredReadSchema, type StructuredRead } from './structured-read';
 
 const object = z.strictObject;
 const id = identifierSchema;
@@ -25,6 +26,8 @@ const numberRange = (minimum: number, maximum: number) => z.number().superRefine
 
 export const FORM_FLOW_CAPABILITY = 'sh.form-flow@1';
 export const FORM_CAMERA_CAPABILITY = 'sh.form-camera@1';
+export const FORM_FLOW_FIELDS_CAPABILITY = 'sh.form-flow-fields@1';
+export const FORM_ATTACHMENTS_CAPABILITY = 'sh.form-attachments@1';
 export const FORM_FLOW_LIMITS = {
   draft: 32, steps: 8, operations: 16, data: 32, fields: 64, groups: 8, groupFields: 12,
   assigns: 16, then: 4, thenDepth: 4, instructions: 3, presets: 8, refresh: 8, ensure: 4,
@@ -32,22 +35,55 @@ export const FORM_FLOW_LIMITS = {
 } as const;
 
 const text80 = text(80);
+const initialValueSchema = z.custom<FormFlowOperand | StructuredRead>().superRefine((value, context) => {
+  const source = value !== null && typeof value === 'object' && 'type' in value && value.type === 'source';
+  const parsed = source ? structuredReadSchema.safeParse(value) : formFlowOperandBase.safeParse(value);
+  if (!parsed.success) for (const issue of parsed.error.issues) context.addIssue({ ...issue });
+});
+const initialValueRepresentation = z.union([structuredReadSchema, formFlowOperandBase]);
+initialValueSchema._zod.processJSONSchema = (context, _schema, parameters) =>
+  initialValueRepresentation._zod.processJSONSchema?.(context, _schema, parameters);
+if (initialValueSchema._zod.parent) initialValueSchema._zod.parent._zod.processJSONSchema = (context, _schema, parameters) =>
+  initialValueRepresentation._zod.processJSONSchema?.(context, _schema, parameters);
 const resultRef = object({ operation: id, path: z.array(text(160)).min(1).max(8) });
 export type ResultRef = z.infer<typeof resultRef>;
 
+const rowDraft = object({
+  key: flowKey, kind: z.enum(['text', 'number', 'boolean', 'date', 'time', 'choice', 'weekdays']),
+  initial: formFlowOperandBase.optional(), maxLength: integer(1, 2000).optional(),
+  bounds: object({ min: z.number(), max: z.number(), step: numberRange(Number.MIN_VALUE, Number.POSITIVE_INFINITY).optional() }).optional(),
+  options: z.array(object({ value: id, label: text80 })).min(1).max(24).optional(), minItems: integer(0, 7).optional(),
+});
 export const draftKeySchema = object({
   key: flowKey,
-  kind: z.enum(['text', 'number', 'boolean', 'date', 'choice']),
+  kind: z.enum(['text', 'number', 'boolean', 'date', 'time', 'choice', 'string-list', 'weekdays', 'records']),
   initial: formFlowOperandBase.optional(),
   maxLength: integer(1, 2000).optional(),
   bounds: object({ min: z.number(), max: z.number(), step: numberRange(Number.MIN_VALUE, Number.POSITIVE_INFINITY).optional() }).optional(),
   options: z.array(object({ value: id, label: text80 })).min(1).max(24).optional(),
+  optionsFrom: object({ from: z.union([object({ type: z.literal('records'), providerId: id }), structuredReadSchema]),
+    valuePath: z.array(text(160)).min(1).max(8).optional(), labelPath: z.array(text(160)).min(1).max(8).optional(),
+    labels: z.enum(['as-is', 'title-case']).optional(), loadingText: text80, emptyText: text80, errorText: text80 }).optional(),
+  maxItems: integer(1, 64).optional(), minItems: integer(0, 64).optional(), itemMaxLength: integer(1, 500).optional(),
+  fields: z.array(rowDraft).min(1).max(8).optional(),
 }).superRefine((draft, context) => {
   const issue = (path: string, code: 'missing_required' | 'invalid_combination' | 'invalid_value') => context.addIssue({
     code: 'custom', path: [path], message: code, params: { shCode: code },
   });
-  if (draft.kind === 'choice' && draft.options === undefined) issue('options', 'missing_required');
+  if (draft.kind === 'choice' && draft.options === undefined && draft.optionsFrom === undefined) issue('options', 'missing_required');
   if (draft.kind !== 'choice' && draft.options !== undefined) issue('options', 'invalid_combination');
+  if (draft.kind !== 'choice' && draft.optionsFrom !== undefined) issue('optionsFrom', 'invalid_combination');
+  if (draft.optionsFrom?.from.type === 'records' && !draft.optionsFrom.valuePath) context.addIssue({ code: 'custom', path: ['optionsFrom', 'valuePath'], message: 'missing_required', params: { shCode: 'missing_required' } });
+  if (draft.optionsFrom?.labelPath && draft.optionsFrom.labels) context.addIssue({ code: 'custom', path: ['optionsFrom', 'labels'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+  if (draft.kind === 'records' && draft.maxItems === undefined) issue('maxItems', 'missing_required');
+  if (draft.kind === 'records' && draft.fields === undefined) issue('fields', 'missing_required');
+  if (draft.kind !== 'records' && draft.fields !== undefined) issue('fields', 'invalid_combination');
+  if (draft.kind === 'records' && (draft.maxItems ?? 0) > 50) issue('maxItems', 'invalid_value');
+  if (draft.kind === 'weekdays' && (draft.minItems ?? 0) > 7) issue('minItems', 'invalid_value');
+  if (draft.minItems !== undefined && !['string-list', 'weekdays', 'records'].includes(draft.kind)) issue('minItems', 'invalid_combination');
+  if (draft.maxItems !== undefined && !['string-list', 'records'].includes(draft.kind)) issue('maxItems', 'invalid_combination');
+  if (draft.itemMaxLength !== undefined && draft.kind !== 'string-list') issue('itemMaxLength', 'invalid_combination');
+  if (draft.minItems !== undefined && draft.maxItems !== undefined && draft.minItems > draft.maxItems) issue('minItems', 'invalid_value');
   if (draft.kind !== 'text' && draft.maxLength !== undefined) issue('maxLength', 'invalid_combination');
   if (draft.kind !== 'number' && draft.bounds !== undefined) issue('bounds', 'invalid_combination');
   if (draft.bounds && draft.bounds.min > draft.bounds.max) issue('bounds', 'invalid_value');
@@ -75,9 +111,15 @@ export const flowActionSchema = z.discriminatedUnion('type', [
 export type FormFlowAction = z.infer<typeof flowActionSchema>;
 
 const actionList = z.array(flowActionSchema).min(1).max(6);
+const dataShape = object({ key: text(64), value: formFlowOperandBase.optional(), draft: flowKey.optional(), as: z.enum(['json', 'csv']).optional(), pluck: flowKey.optional(), uploads: id.optional(), path: z.array(text(160)).min(1).max(8).optional(), when: formFlowPredicateBase.optional() });
 export const dataEntrySchema = z.union([
-  object({ key: text(64), value: formFlowOperandBase, when: formFlowPredicateBase.optional() }),
   object({ pick: z.array(text(64)).min(1).max(16), from: resultRef }),
+  dataShape.superRefine((entry, context) => {
+    const count = [entry.value, entry.draft, entry.uploads].filter(value => value !== undefined).length;
+    if (count !== 1) context.addIssue({ code: 'custom', path: ['key'], message: count ? 'invalid_combination' : 'missing_required', params: { shCode: count ? 'invalid_combination' : 'missing_required' } });
+    if (entry.draft === undefined && (entry.as !== undefined || entry.pluck !== undefined)) context.addIssue({ code: 'custom', path: [entry.as !== undefined ? 'as' : 'pluck'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+    if (entry.uploads === undefined && entry.path !== undefined) context.addIssue({ code: 'custom', path: ['path'], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+  }),
 ]);
 export type FormFlowDataEntry = z.infer<typeof dataEntrySchema>;
 
@@ -132,13 +174,14 @@ const photoCameraSchema = object({
   onCapture: z.array(flowActionSchema).min(1).max(6),
 });
 const cameraSchema = z.discriminatedUnion('type', [detectCameraSchema, photoCameraSchema]);
+const rowControl = z.enum(['text', 'multiline', 'number', 'toggle', 'choice', 'segmented', 'date', 'time', 'percent', 'weekday-select']);
 
 export const flowFieldSchema = object({
   id: id.optional(),
   key: flowKey.optional(),
   label: text80,
   control: z.enum(['text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'percent', 'segmented',
-    'date-presets', 'button', 'note', 'camera']),
+    'date-presets', 'button', 'note', 'camera', 'string-list', 'weekday-select', 'repeating-group', 'attachments']),
   placeholder: text80.optional(),
   required: z.boolean().optional(),
   visibleWhen: formFlowPredicateBase.optional(),
@@ -152,6 +195,10 @@ export const flowFieldSchema = object({
   do: actionList.optional(),
   role: z.enum(['default', 'destructive']).optional(),
   camera: cameraSchema.optional(),
+  list: object({ addLabel: text(40), placeholder: text80.optional(), emptyText: text80.optional() }).optional(),
+  repeat: object({ itemTitle: text80, addLabel: text(40), removeLabel: text(40), emptyText: text80.optional(), reorder: z.boolean().optional(),
+    fields: z.array(object({ key: flowKey, label: text80, control: rowControl, placeholder: text80.optional(), required: z.boolean().optional(), visibleWhen: predicateSchema.optional(), enabledWhen: predicateSchema.optional() })).min(1).max(8) }).optional(),
+  attachments: object({ sources: z.array(z.enum(['photos', 'files'])).min(1).max(2), accept: z.array(z.string().regex(/^[a-z0-9!#$&^_.+-]+\/(?:[a-z0-9!#$&^_.+-]+|\*)$/)).min(1).max(16), maxFiles: integer(1, 10), maxFileBytes: integer(1, 15_728_640), addLabel: text(40), operation: id }).optional(),
 });
 export type FormFlowField = z.infer<typeof flowFieldSchema>;
 export type FormFlowCamera = z.infer<typeof cameraSchema>;
@@ -198,6 +245,7 @@ export const formFlowSchema = object({
   title: text80.optional(),
   subtitle: formFlowOperandBase.optional(),
   draft: z.array(draftKeySchema).min(1).max(FORM_FLOW_LIMITS.draft),
+  initialValues: z.record(flowKey, initialValueSchema).refine(value => Object.keys(value).length > 0 && Object.keys(value).length <= 32).optional(),
   steps: z.array(stepSchema).min(1).max(FORM_FLOW_LIMITS.steps),
   operations: z.array(operationSchema).max(FORM_FLOW_LIMITS.operations).optional(),
   submit: submitSchema,
@@ -213,6 +261,7 @@ export interface FormFlowCheckOptions {
   providerIds?: ReadonlySet<string>;
   providerReference?(id: string, pointer: string): void;
   sourceReference?(id: string, pointer: string): void;
+  sources?: ReadonlyMap<string, unknown>;
   expression?(facts: ExpressionFacts): void;
   accountingObserver?: Parameters<typeof checkOperand>[5];
 }
@@ -279,6 +328,8 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
   const captureOps = new Set<string>();
   for (const step of flow.steps) for (const group of step.groups) for (const field of group.fields)
     if (field.camera?.type === 'photo') field.camera.onCapture.forEach(action => { if (action.type === 'run') captureOps.add(action.operation); });
+  for (const step of flow.steps) for (const group of step.groups) for (const field of group.fields)
+    if (field.attachments) captureOps.add(field.attachments.operation);
   for (const id of captureOps) for (const next of ops.get(id)?.entry.then ?? []) captureOps.add(next);
 
   const inspectPredicate = (predicate: FormFlowPredicate, found: string, initial = false) => {
@@ -350,12 +401,27 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
     add('missing_required', at(pointer, 'exit', 'confirm'));
 
   flow.draft.forEach((draft, index) => { if (draft.initial) checkOperandAt(draft.initial, at(pointer, 'draft', index, 'initial'), 'initial'); });
+  Object.entries(flow.initialValues ?? {}).forEach(([key, value]) => {
+    const path = at(pointer, 'initialValues', key);
+    if (!drafts.has(key)) add('invalid_reference', path);
+    if (value.type === 'source') { if (options.sources) checkStructuredRead(value, path, options.sources, issues, options.sourceReference); }
+    else checkOperandAt(value, path, 'initial');
+  });
+  flow.draft.forEach((draft, index) => {
+    if (draft.optionsFrom?.from.type === 'source' && options.sources) checkStructuredRead(draft.optionsFrom.from, at(pointer, 'draft', index, 'optionsFrom', 'from'), options.sources, issues, options.sourceReference);
+    if (draft.optionsFrom?.from.type === 'records') options.providerReference?.(draft.optionsFrom.from.providerId, at(pointer, 'draft', index, 'optionsFrom', 'from', 'providerId'));
+    if (draft.fields && new Set(draft.fields.map(field => field.key)).size !== draft.fields.length) add('duplicate_id', at(pointer, 'draft', index, 'fields'));
+  });
+  if (flow.draft.reduce((total, draft) => total + (draft.kind === 'records' ? (draft.maxItems ?? 0) * (draft.fields?.length ?? 0) : 0), 0) > 400) add('limit_exceeded', at(pointer, 'draft'));
   if (flow.subtitle) checkOperandAt(flow.subtitle, at(pointer, 'subtitle'));
 
   operations.forEach((operation, index) => {
     const base = at(pointer, 'operations', index);
     if (operation.http) options.capability?.(HTTP_REQUEST_CAPABILITY);
     if (operation.http?.upload && !captureOps.has(operation.id)) add('invalid_combination', at(base, 'http', 'upload'));
+    if (operation.http?.upload) operation.data.forEach((entry, offset) => {
+      if ('value' in entry && entry.value) walkOperand(entry.value, '', operand => { if (operand.type === 'read' && operand.from.type === 'input') add('invalid_combination', at(base, 'data', offset, 'value')); });
+    });
     if (operation.http?.body) checkOperandAt(operation.http.body, at(base, 'http', 'body'), captureOps.has(operation.id) ? 'capture' : 'flow');
     if (operation.target) checkOperandAt(operation.target, at(base, 'target'));
     if (operation.busyText) checkOperandAt(operation.busyText, at(base, 'busyText'));
@@ -367,7 +433,12 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
       if ('key' in entry) {
         const scope = captureOps.has(operation.id) ? 'capture' : 'flow';
         if (entry.when) checkPredicateAt(entry.when, at(path, 'when'), scope);
-        checkOperandAt(entry.value, at(path, 'value'), scope);
+        if (entry.value !== undefined) checkOperandAt(entry.value, at(path, 'value'), scope);
+        if (entry.draft !== undefined && !drafts.has(entry.draft)) add('invalid_reference', at(path, 'draft'));
+        if (entry.pluck !== undefined && (drafts.get(entry.draft ?? '')?.entry.kind !== 'records' || !drafts.get(entry.draft ?? '')?.entry.fields?.some(field => field.key === entry.pluck))) add('invalid_reference', at(path, 'pluck'));
+        if (entry.as === 'csv' && !['string-list', 'weekdays'].includes(drafts.get(entry.draft ?? '')?.entry.kind ?? '')) add('invalid_combination', at(path, 'as'));
+        if (entry.uploads !== undefined && operation.id !== flow.submit.operation) add('invalid_combination', at(path, 'uploads'));
+        if (entry.uploads !== undefined && !flow.steps.some(step => step.groups.some(group => group.fields.some(field => field.control === 'attachments' && field.id === entry.uploads)))) add('invalid_reference', at(path, 'uploads'));
       } else {
         if (!ops.has(entry.from.operation)) add('invalid_reference', at(path, 'from', 'operation'));
         issues.push(...expressionPathIssues(entry.from.path, at(path, 'from', 'path'), 'invalid_value'));
@@ -459,8 +530,9 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
         checkActionList(field.also ?? [], at(fieldPath, 'also'));
         const draft = field.key === undefined ? undefined : drafts.get(field.key)?.entry;
         const expected = field.control === 'toggle' ? 'boolean' : ['number', 'percent'].includes(field.control) ? 'number'
-          : ['choice', 'segmented'].includes(field.control) ? 'choice' : ['date', 'time', 'date-presets'].includes(field.control) ? 'date' : 'text';
-        const needsKey = !['button', 'note'].includes(field.control) && field.camera?.type !== 'photo';
+          : ['choice', 'segmented'].includes(field.control) ? 'choice' : field.control === 'time' ? 'time' : ['date', 'date-presets'].includes(field.control) ? 'date'
+          : ['string-list', 'weekdays', 'records'].includes(field.control === 'weekday-select' ? 'weekdays' : field.control === 'repeating-group' ? 'records' : field.control) ? (field.control === 'weekday-select' ? 'weekdays' : field.control === 'repeating-group' ? 'records' : field.control) : 'text';
+        const needsKey = !['button', 'note', 'attachments'].includes(field.control) && field.camera?.type !== 'photo';
         if (needsKey && !draft) add(field.key === undefined ? 'missing_required' : 'invalid_reference', at(fieldPath, 'key'));
         if (!needsKey && field.key !== undefined) add('invalid_combination', at(fieldPath, 'key'));
         if (draft && needsKey && draft.kind !== expected) add('binding_type', at(fieldPath, 'control'));
@@ -484,7 +556,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
                 const operation = ops.get(id)?.entry;
                 if (operation?.http?.upload) return true;
                 if (operation?.data.some(entry => {
-                  if (!('value' in entry)) return false;
+                  if (!('value' in entry) || entry.value === undefined) return false;
                   let found = false;
                   const readsInput = (operand: FormFlowOperand) => { if (operand.type === 'read' && operand.from.type === 'input') found = true; };
                   walkOperand(entry.value, '', readsInput);
@@ -498,11 +570,36 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
             if (!runs.length || !carriesInput) add('invalid_value', at(fieldPath, 'camera', 'onCapture'));
           }
         } else if (field.camera !== undefined) add('invalid_combination', at(fieldPath, 'camera'));
+        if (field.control === 'attachments') {
+          if (!field.id) add('missing_required', at(fieldPath, 'id'));
+          if (!field.attachments) add('missing_required', at(fieldPath, 'attachments'));
+          else {
+            const op = ops.get(field.attachments.operation)?.entry;
+            if (!op) add('invalid_reference', at(fieldPath, 'attachments', 'operation'));
+            else if (op.kind !== 'response' || op.mode !== 'blocking' || !op.http?.upload || op.id === flow.submit.operation || op.assign || op.then || op.status) add('invalid_combination', at(fieldPath, 'attachments', 'operation'));
+            if (new Set(field.attachments.sources).size !== field.attachments.sources.length) add('duplicate_id', at(fieldPath, 'attachments', 'sources'));
+            if (field.attachments.accept.some(type => type === '*/*')) add('invalid_value', at(fieldPath, 'attachments', 'accept'));
+          }
+        }
+        if (field.control === 'repeating-group') {
+          if (!field.repeat) add('missing_required', at(fieldPath, 'repeat'));
+          if (field.repeat && draft?.kind === 'records') {
+            field.repeat.fields.forEach((row, rowIndex) => {
+              const sub = draft.fields?.find(item => item.key === row.key);
+              if (!sub) add('invalid_reference', at(fieldPath, 'repeat', 'fields', rowIndex, 'key'));
+              if (sub && (row.control === 'time' ? sub.kind !== 'time' : row.control === 'weekday-select' ? sub.kind !== 'weekdays' : row.control === 'toggle' ? sub.kind !== 'boolean' : row.control === 'number' || row.control === 'percent' ? sub.kind !== 'number' : row.control === 'choice' || row.control === 'segmented' ? sub.kind !== 'choice' : row.control === 'date' ? sub.kind !== 'date' : sub.kind !== 'text')) add('binding_type', at(fieldPath, 'repeat', 'fields', rowIndex, 'control'));
+              for (const key of ['visibleWhen', 'enabledWhen'] as const) if (row[key]) {
+                const parsed = checkPredicate(row[key]!, at(fieldPath, 'repeat', 'fields', rowIndex, key), false, { shape: { kind: 'object', fields: Object.fromEntries((draft.fields ?? []).map(item => [item.key, { shape: { kind: item.kind === 'weekdays' ? 'number' : item.kind === 'boolean' ? 'boolean' : item.kind === 'number' ? 'number' : 'string' } }])) } }, options.accountingObserver);
+                issues.push(...parsed.issues); facts.push(parsed); options.expression?.(parsed);
+              }
+            });
+          }
+        }
       });
     });
   });
 
-  const fieldCount = flow.steps.reduce((total, step) => total + step.groups.reduce((sum, group) => sum + group.fields.length, 0), 0);
+  const fieldCount = flow.steps.reduce((total, step) => total + step.groups.reduce((sum, group) => sum + group.fields.reduce((fields, field) => fields + 1 + (field.repeat?.fields.length ?? 0), 0), 0), 0);
   if (fieldCount > FORM_FLOW_LIMITS.fields) add('limit_exceeded', at(pointer, 'steps'));
   for (let index = 0; index < flow.steps.length; index++) {
     const targets = new Set<number>();
@@ -588,6 +685,17 @@ export function formFlowCapabilities(flow: FormFlow): string[] {
   if (flow.operations?.some(operation => operation.http)) capabilities.add(HTTP_REQUEST_CAPABILITY);
   const fields = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields));
   if (fields.some(field => field.control === 'camera')) capabilities.add(FORM_CAMERA_CAPABILITY);
+  if (flow.initialValues || flow.draft.some(draft => ['time', 'string-list', 'weekdays', 'records'].includes(draft.kind) || draft.optionsFrom)
+    || flow.operations?.some(operation => operation.data.some(entry => 'draft' in entry && entry.draft !== undefined))) capabilities.add(FORM_FLOW_FIELDS_CAPABILITY);
+  if (fields.some(field => field.control === 'attachments') || flow.operations?.some(operation => operation.data.some(entry => 'uploads' in entry && entry.uploads !== undefined))) {
+    capabilities.add(FORM_ATTACHMENTS_CAPABILITY); capabilities.add(HTTP_REQUEST_CAPABILITY);
+  }
+  if (fields.some(field => field.repeat?.fields.some(row => row.visibleWhen))) capabilities.add('sh.visible-when@1');
+  if (fields.some(field => field.repeat?.fields.some(row => row.enabledWhen))) capabilities.add('sh.enabled-when@1');
+  const rowUses = (value: unknown, type: string): boolean => value !== null && typeof value === 'object' && (Array.isArray(value) ? value.some(item => rowUses(item, type)) : (value as { type?: string }).type === type || Object.values(value).some(item => rowUses(item, type)));
+  const rows = fields.flatMap(field => field.repeat?.fields ?? []);
+  if (rows.some(row => rowUses(row.visibleWhen, 'item') || rowUses(row.enabledWhen, 'item'))) capabilities.add('sh.pipeline-operands@1');
+  if (rows.some(row => rowUses(row.visibleWhen, 'index') || rowUses(row.enabledWhen, 'index'))) { capabilities.add('sh.repeat@1'); capabilities.add('sh.pipeline-operands@1'); }
   const predicateTypes = new Set(['state', 'numeric', 'viewer', 'viewer-person', 'all', 'any', 'not', 'compare', 'in', 'exists', 'touched', 'operation']);
   const hasPredicate = (value: unknown): boolean => {
     if (value === null || typeof value !== 'object') return false;

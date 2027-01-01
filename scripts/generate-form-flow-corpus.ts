@@ -108,8 +108,8 @@ const addStep = (value: J, id: string, terminal: unknown = { type: 'submit' }) =
 const terminal = (type: string) => ({ type });
 const inventoryProvider = (copy: J, providerId: string, index: number) => {
   copy.document.pages[0].components.push({
-    id: `inventory-${index}`, title: 'Inventory', type: 'collection', layout: { span: 1 },
-    props: { providerId, template: 'inventory', loadingText: 'Loading', emptyText: 'Empty' },
+    id: `items-${index}`, title: 'Items', type: 'collection', layout: { span: 1 },
+    props: { providerId, template: 'rows', loadingText: 'Loading', emptyText: 'Empty' },
   });
 };
 const inventoryProviders = (ids: string[]) => (copy: J) => ids.forEach((id, index) => inventoryProvider(copy, id, index));
@@ -121,13 +121,13 @@ const BR = (operation: string, key: string) => compare(R(operation, [key], 'bool
 const choice = (cases: { when: unknown; then: unknown }[], otherwise: unknown) => ({ type: 'choose', cases, otherwise });
 const format = (pattern: string, args: Record<string, unknown>) => ({ type: 'format', pattern, args });
 const location = (values: Record<string, string>) => ({ type: 'map', of: D('location'),
-  cases: Object.entries(values).map(([equals, value]) => ({ equals, then: L(value) })), otherwise: L(values.altro) });
-const locationTitles = location({ dispensa: 'Pantry', frigo: 'Fridge', freezer: 'Freezer', spice_rack: 'Spice Rack', cabinet: 'Cabinet', altro: 'Library' });
-const locationPhrases = location({ dispensa: 'pantry', frigo: 'fridge', freezer: 'freezer', spice_rack: 'spice rack', cabinet: 'cabinet', altro: 'library' });
+  cases: Object.entries(values).map(([equals, value]) => ({ equals, then: L(value) })), otherwise: L(values.other) });
+const locationTitles = location({ group_a: 'Group A', group_b: 'Group B', group_c: 'Group C', group_d: 'Group D', group_e: 'Group E', other: 'Other' });
+const locationPhrases = location({ group_a: 'group a', group_b: 'group b', group_c: 'group_c', group_d: 'group d', group_e: 'group_e', other: 'library' });
 const expiryFound = all(any(BR('readExpiry', 'success'), BR('readExpiry', 'found')),
   any(exists(R('readExpiry', ['expiry_date'])), exists(R('readExpiry', ['date']))));
 const addItem = minimalFlow();
-addItem.unavailableText = "EverShelf isn't set up in Home Assistant.";
+addItem.unavailableText = "the catalog isn't set up in Home Assistant.";
 addItem.subtitle = format('{title} · Step {n} of {c}', {
   n: { type: 'step', part: 'number' }, c: { type: 'step', part: 'count' },
   title: { type: 'map', of: { type: 'step', part: 'id' }, cases: [
@@ -146,13 +146,13 @@ addItem.draft = [
   { key: 'expiry', kind: 'date' },
   { key: 'prepared', kind: 'boolean', initial: L(false) },
   { key: 'productId', kind: 'number' },
-  { key: 'location', kind: 'choice', initial: L('dispensa'), options: [
-    { value: 'dispensa', label: 'Pantry' }, { value: 'frigo', label: 'Fridge' }, { value: 'freezer', label: 'Freezer' },
-    { value: 'spice_rack', label: 'Spice Rack' }, { value: 'cabinet', label: 'Cabinet' }, { value: 'altro', label: 'Library' },
+  { key: 'location', kind: 'choice', initial: L('group_a'), options: [
+    { value: 'group_a', label: 'Group A' }, { value: 'group_b', label: 'Group B' }, { value: 'group_c', label: 'Group C' },
+    { value: 'group_d', label: 'Group D' }, { value: 'group_e', label: 'Group E' }, { value: 'other', label: 'Other' },
   ] },
 ];
 addItem.operations = [
-  { id: 'resolve', kind: 'response', service: 'evershelf.resolve_barcode', timeoutSeconds: 15, mode: 'blocking',
+  { id: 'resolve', kind: 'response', service: 'demo_catalog.lookup_code', timeoutSeconds: 15, mode: 'blocking',
     busyText: L('Looking Up Product'), data: [{ key: 'barcode', value: D('barcode') }], failureText: L('Unable to resolve barcode.'),
     assign: [
       { key: 'name', policy: 'always', when: BR('resolve', 'found'), value: choice([
@@ -169,7 +169,7 @@ addItem.operations = [
       { when: all(BR('resolve', 'found'), exists(D('name'))), severity: 'info', text: format('Found {name}.', { name: D('name') }) },
       { severity: 'warning', text: format('No barcode match found for {code}.', { code: D('barcode') }) },
     ], then: ['prepare'] },
-  { id: 'prepare', kind: 'response', service: 'evershelf.prepare_scanned_product', timeoutSeconds: 15, mode: 'background', reuse: 'same-input',
+  { id: 'prepare', kind: 'response', service: 'demo_catalog.prepare_entry', timeoutSeconds: 15, mode: 'background', reuse: 'same-input',
     blocksSubmit: true, when: exists(D('name')), data: [
       { pick: ['barcode', 'category', 'image_url', 'default_quantity', 'unit', 'notes', 'package_unit', 'nutriments'], from: { operation: 'resolve', path: ['product'] } },
       { key: 'barcode', value: D('barcode') }, { key: 'brand', value: D('brand') }, { key: 'name', value: D('name') },
@@ -181,19 +181,19 @@ addItem.operations = [
       { key: 'productId', policy: 'always', value: R('prepare', ['id'], 'number') },
       { key: 'prepared', policy: 'untouched', value: R('prepare', ['prepared_food'], 'boolean') },
     ], then: ['suggest'] },
-  { id: 'suggest', kind: 'response', service: 'evershelf.suggest_location', timeoutSeconds: 10, mode: 'background', reuse: 'same-input',
+  { id: 'suggest', kind: 'response', service: 'demo_catalog.suggest_group', timeoutSeconds: 10, mode: 'background', reuse: 'same-input',
     when: not(touched('location')), data: [
       { key: 'mode', value: choice([{ when: B('manual'), then: L('manual') }], L('barcode')) },
       { key: 'name', value: D('name') }, { key: 'barcode', value: D('barcode') },
       { key: 'category', value: R('resolve', ['product', 'category']) }, { key: 'product_id', value: D('productId', 'number') },
       { key: 'product_fingerprint', value: R('prepare', ['product_fingerprint']) },
     ], failWhen: any(compare(R('suggest', ['success'], 'boolean'), L(false)), not({ type: 'in', value: R('suggest', ['location']),
-      in: ['dispensa', 'frigo', 'freezer', 'spice_rack', 'cabinet', 'altro', 'unknown'].map(L) })),
+      in: ['group_a', 'group_b', 'group_c', 'group_d', 'group_e', 'other', 'unknown'].map(L) })),
     failureText: L(''), assign: [
       { key: 'location', policy: 'untouched', value: R('suggest', ['location']),
         when: compare(R('suggest', ['location']), L('unknown'), 'ne') },
     ] },
-  { id: 'readExpiry', kind: 'response', service: 'evershelf.read_expiry_image', timeoutSeconds: 45, mode: 'blocking',
+  { id: 'readExpiry', kind: 'response', service: 'demo_catalog.read_date_image', timeoutSeconds: 45, mode: 'blocking',
     busyText: L('Reading Expiration Date'), data: [{ key: 'image', value: { type: 'read', from: { type: 'input' }, as: 'string', missing: 'unavailable' } }],
     failWhen: all(not(expiryFound), exists(R('readExpiry', ['error']))),
     failureText: choice([
@@ -209,7 +209,7 @@ addItem.operations = [
       { when: expiryFound, severity: 'info', text: format('Expiration date read: {date}.', { date: D('expiry') }) },
       { severity: 'warning', text: L('No expiration date found in that image.') },
     ] },
-  { id: 'add', kind: 'response', service: 'evershelf.add_scanned_item', timeoutSeconds: 20, mode: 'blocking', idempotencyKey: 'idempotency_key',
+  { id: 'add', kind: 'response', service: 'demo_catalog.save_entry', timeoutSeconds: 20, mode: 'blocking', idempotencyKey: 'idempotency_key',
     exitWhileBusy: 'confirm', busyText: L('Adding Item'), data: [
       { pick: ['category', 'image_url', 'default_quantity', 'unit', 'notes', 'package_unit', 'nutriments'], from: { operation: 'resolve', path: ['product'] } },
       { key: 'barcode', value: D('barcode') }, { key: 'brand', value: D('brand') }, { key: 'location', value: D('location') },
@@ -286,10 +286,10 @@ addItem.steps = [
       { when: touched('location'), then: L('Location selected manually.') },
       { when: any(operationState('prepare', 'running'), operationState('suggest', 'running')), then: L('Checking previous items and the best storage location…') },
       { when: compare(R('suggest', ['location']), L('unknown')), then: L('No confident match; using the app default.') },
-      { when: { type: 'in', value: R('suggest', ['source']), in: [L('history_barcode'), L('history_name')] }, then: L('Selected from your previous EverShelf entries.') },
-      { when: operationState('suggest', 'succeeded'), then: L('Suggested for this product by EverShelf.') },
+      { when: { type: 'in', value: R('suggest', ['source']), in: [L('history_barcode'), L('history_name')] }, then: L('Selected from your previous the catalog entries.') },
+      { when: operationState('suggest', 'succeeded'), then: L('Suggested for this product by the catalog.') },
       { when: operationState('suggest', 'failed'), then: L('Storage suggestion unavailable; using the app default.') },
-    ], L('Using the app default until EverShelf finds a better match.')), fields: [
+    ], L('Using the app default until the catalog finds a better match.')), fields: [
       { key: 'location', label: 'Location', control: 'choice' },
     ] },
     { id: 'expiration', fields: [
@@ -304,9 +304,9 @@ addItem.submit = {
   requiresText: format('Product name is required before adding to {loc}.', { loc: locationTitles }),
   done: { mode: 'confirm', title: L('Item Added'), message: format('Added to {loc}', { loc: locationTitles }) },
   refresh: [
-    { providerId: 'records-inventory-pantry' }, { providerId: 'records-inventory-all-food' },
-    { providerId: 'records-inventory-fridge' }, { providerId: 'records-inventory-freezer' },
-    { providerId: 'records-inventory-spice-rack' }, { providerId: 'records-inventory-cabinet' },
+    { providerId: 'records-example-items-group-a' }, { providerId: 'records-example-items-all' },
+    { providerId: 'records-example-items-group-b' }, { providerId: 'records-example-items-group-c' },
+    { providerId: 'records-example-items-group-d' }, { providerId: 'records-example-items-group-e' },
   ],
 };
 addItem.exit = { whileBusy: 'cancel', confirm: { title: 'Stop Waiting?', message: 'The item may still be added.', confirmLabel: 'Stop' }, withChanges: 'confirm' };
@@ -368,10 +368,10 @@ fullSubmit.operations[0].idempotencyKey = 'idempotency_key';
 fullSubmit.operations.push(fire('ensure'));
 fullSubmit.submit = { operation: 'save', ensure: ['ensure'], requires: exists(D('title')), requiresText: L('Title required.'),
   idempotencyKey: 'ignored', done: { mode: 'confirm', title: L('Saved'), message: L('The item is saved.') },
-  refresh: [{ providerId: 'records-inventory-pantry' }, { sourceId: 'source-refresh' }] };
+  refresh: [{ providerId: 'records-example-items-group-a' }, { sourceId: 'source-refresh' }] };
 delete fullSubmit.submit.idempotencyKey;
 accept('form-flow-submit-full', 'Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds.', fullSubmit, copy => {
-  inventoryProviders(['records-inventory-pantry'])(copy);
+  inventoryProviders(['records-example-items-group-a'])(copy);
   copy.document.dataSources.push({ id: 'source-refresh', kind: 'model', model: 'pipeline@1', inputs: {
     title: 'Refresh fixture', parameters: [], request: { type: 'service-response', domain: 'script', service: 'form_flow_refresh', timeoutSeconds: 5, responseShape: { kind: 'string' } }, steps: [],
     output: { kind: 'scalar' }, schema: { kind: 'string' }, refresh: { on: ['manual'], staleAfterSeconds: 60 },
@@ -425,7 +425,7 @@ reject('form-flow-bounds-inverted', 'Number bounds cannot be inverted.', changed
 reject('form-flow-missing-timeout', 'Every operation names a timeout.', copy => { delete op(copy).timeoutSeconds; }, issue('missing_required', pointer('/operations/0/timeoutSeconds')));
 reject('form-flow-timeout-zero', 'Operation timeout starts at one second.', copy => { op(copy).timeoutSeconds = 0; }, issue('invalid_value', pointer('/operations/0/timeoutSeconds')));
 reject('form-flow-timeout-over-60', 'Operation timeout stops at sixty seconds.', copy => { op(copy).timeoutSeconds = 61; }, issue('invalid_value', pointer('/operations/0/timeoutSeconds')));
-reject('form-flow-service-malformed', 'Operation services use domain.service.', copy => { op(copy).service = 'evershelf'; }, issue('invalid_value', pointer('/operations/0/service')));
+reject('form-flow-service-malformed', 'Operation services use domain.service.', copy => { op(copy).service = 'example'; }, issue('invalid_value', pointer('/operations/0/service')));
 reject('form-flow-assign-on-fire', 'A fire operation cannot assign response data.', copy => { op(copy).assign = [{ key: 'title', value: L('x'), policy: 'always' }]; }, issue('invalid_combination', pointer('/operations/0/assign')));
 reject('form-flow-assign-unknown-key', 'An assignment names a declared draft key.', copy => { op(copy).kind = 'response'; op(copy).assign = [{ key: 'missing', value: L('x'), policy: 'always' }]; }, issue('invalid_reference', pointer('/operations/0/assign/0/key')));
 reject('form-flow-assign-policy-unknown', 'Assignment policy is always or untouched.', copy => { op(copy).kind = 'response'; op(copy).assign = [{ key: 'title', value: L('x'), policy: 'block' }]; }, issue('unknown_variant', pointer('/operations/0/assign/0/policy')));
@@ -766,7 +766,7 @@ evaluation('form-flow-submit-failure-returns', 'A submit failure keeps the submi
 
 for (const mode of ['confirm', 'dismiss'] as const) {
   const complete = evalFlow([evalOperation('save', { mode: 'blocking' })]);
-  complete.submit = { operation: 'save', done: { mode, title: L('Item Added'), message: L('Added to Pantry') } };
+  complete.submit = { operation: 'save', done: { mode, title: L('Item Added'), message: L('Added to Group A') } };
   evaluation(`form-flow-done-${mode}`, mode === 'confirm' ? 'A confirming submit enters the completion state.' : 'A dismissing submit completes immediately.',
     complete, [{ press: 'primary' }, { settle: 'save' }], evalEnv({ save: [{ after: 0, json: {} }] }));
 }
@@ -817,7 +817,7 @@ const addItemEvaluation = () => structuredClone(addItem);
 const addHappy = {
   resolve: { found: true, product: { id: 42, name: 'Tomatoes', brand: 'Garden', category: 'canned', barcode: '12345', prepared_food: false } },
   prepare: { success: true, id: 42, product_fingerprint: 'fp-42', prepared_food: false },
-  suggest: { success: true, location: 'dispensa', source: 'history_barcode' },
+  suggest: { success: true, location: 'group_a', source: 'history_barcode' },
   readExpiry: { success: true, found: true, expiry_date: '2027-01-31' },
   add: { success: true },
 };
@@ -857,7 +857,7 @@ const manual = addItemEvaluation();
 evaluation('form-flow-add-item-manual', 'Manual Add Item skips the camera and carries mode manual with no barcode.', manual, [
   { press: 'manualName' }, { set: { key: 'name', value: 'Loose Tomatoes' } }, { press: 'primary' },
   { settle: 'prepare' }, { settle: 'suggest' },
-], evalEnv({ prepare: [{ after: 0, json: addHappy.prepare }], suggest: [{ after: 0, json: { ...addHappy.suggest, location: 'frigo' } }] }));
+], evalEnv({ prepare: [{ after: 0, json: addHappy.prepare }], suggest: [{ after: 0, json: { ...addHappy.suggest, location: 'group_b' } }] }));
 
 const scanAgain = addItemEvaluation();
 evaluation('form-flow-add-item-scan-again', 'Scan Again clears barcode and product linkage, re-arms, and lets a fresh resolve replace it.', scanAgain, [
@@ -875,7 +875,7 @@ evaluation('form-flow-add-item-scan-again-manual', 'Scan Again followed by a man
   resolve: [{ after: 0, json: addHappy.resolve }], prepare: [
     { after: 0, json: addHappy.prepare }, { after: 0, json: { ...addHappy.prepare, product_fingerprint: 'manual-apples' } },
   ], suggest: [
-    { after: 0, json: addHappy.suggest }, { after: 0, json: { ...addHappy.suggest, location: 'frigo' } },
+    { after: 0, json: addHappy.suggest }, { after: 0, json: { ...addHappy.suggest, location: 'group_b' } },
   ],
 }));
 
@@ -935,4 +935,4 @@ for (const name of ['form-flow-blocking-message-across-steps', 'form-flow-ensure
   evaluationFiles.push(`${name}.json`);
 }
 for (const file of readdirSync(evalDir))
-  if (/^form-flow-.*\.json$/.test(file) && !evaluationFiles.includes(file)) unlinkSync(path.join(evalDir, file));
+  if (/^form-flow-.*\.json$/.test(file) && !file.startsWith('form-flow-v2-') && !evaluationFiles.includes(file)) unlinkSync(path.join(evalDir, file));

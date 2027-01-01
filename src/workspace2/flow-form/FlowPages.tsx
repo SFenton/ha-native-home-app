@@ -41,6 +41,9 @@ export default function FlowPages({ draft, nodePath }: { draft: Draft; nodePath:
     <FormFlowScopeProvider flow={flow} nodeId={node.id}>
       <div className="w2-editor-section" data-testid="form-flow-pages">
         <DraftList flow={flow} onChange={setFlow} onError={rows.onError}/>
+        <section className="w2-group" aria-label="Initial Values"><h3 className="w2-group-title">Initial Values</h3>
+          {flow.draft.map(item => { const initial = flow.initialValues?.[item.key]; return <div className="w2-picker-row" key={item.key}><span className="w2-row-label">{item.key}</span><input aria-label={`Initial value ${item.key}`} value={initial?.type === 'literal' ? String(initial.value ?? '') : ''} onChange={event => setFlow({ ...flow, initialValues: { ...flow.initialValues, [item.key]: { type: 'literal', value: event.target.value } } })}/></div>; })}
+        </section>
         <section className="w2-group" aria-label="Steps">
           <h3 className="w2-group-title">Steps</h3>
           <ol className="w2-data-steps">{flow.steps.map((step, index) => <li key={step.id} className="w2-data-step-row">
@@ -100,6 +103,7 @@ export default function FlowPages({ draft, nodePath }: { draft: Draft; nodePath:
               options={[{ value: 'cancel', label: 'Cancel' }, { value: 'confirm', label: 'Confirm' }]}
               onChange={whileBusy => setFlow({ ...flow, exit: { whileBusy: whileBusy as 'cancel' | 'confirm',
                 ...(whileBusy === 'confirm' ? { confirm: flow.exit?.confirm ?? { title: 'Stop Waiting?', message: 'The operation may still finish.', confirmLabel: 'Stop' } } : {}) } })}/></div>
+          <div className="w2-picker-row"><span className="w2-row-label">With Changes</span><SelectMenu label="Exit with changes" value={flow.exit?.withChanges ?? 'discard'} options={[{ value: 'discard', label: 'Discard' }, { value: 'confirm', label: 'Confirm' }]} onChange={withChanges => setFlow({ ...flow, exit: { whileBusy: 'cancel', ...flow.exit, withChanges: withChanges as 'discard' | 'confirm' } })}/></div>
         </section>
       </div>
     </FormFlowScopeProvider>

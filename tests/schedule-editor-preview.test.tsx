@@ -28,6 +28,8 @@ describe('schedule editor preview', () => {
     fireEvent.click(add);
     expect(screen.queryByTestId('schedule-editor.delete')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('schedule-editor.add'));
+    fireEvent.click(screen.getByTestId('schedule-editor.save'));
     fireEvent.click(screen.getByTestId('schedule-editor.rule'));
     const remove = screen.getByRole('button', { name: 'Delete Activity' });
     expect(remove).toBe(screen.getByTestId('schedule-editor.delete'));
@@ -38,9 +40,9 @@ describe('schedule editor preview', () => {
     expect(remove.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(remove.querySelector('span')?.textContent).toBe('Delete Activity');
   });
-  it('seeds a mock row and adds, edits, toggles fields and deletes in memory', () => {
+  it('starts empty and adds, edits, toggles fields and deletes in memory', () => {
     mount();
-    expect(screen.getByTestId('schedule-editor.rule').textContent).toContain('Weekdays · 9:00 AM–5:00 PM');
+    expect(screen.queryByTestId('schedule-editor.rule')).toBeNull();
     fireEvent.click(screen.getByTestId('schedule-editor.add'));
     change('Name', 'Evening');
     fireEvent.change(screen.getByLabelText('Start'), { target: { value: '19:00' } });
@@ -63,6 +65,8 @@ describe('schedule editor preview', () => {
   });
   it('prevents conflicting rules and shows inline validation', () => {
     mount();
+    fireEvent.click(screen.getByTestId('schedule-editor.add'));
+    fireEvent.click(screen.getByTestId('schedule-editor.save'));
     fireEvent.click(screen.getByTestId('schedule-editor.add'));
     change('Name', '');
     expect((screen.getByTestId('schedule-editor.save') as HTMLButtonElement).disabled).toBe(true);

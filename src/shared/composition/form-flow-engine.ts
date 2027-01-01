@@ -2,7 +2,9 @@ import type { Json } from '../types';
 import { evaluateOperand, evaluatePredicate, unavailable, type Environment } from './evaluator';
 import type { FormFlow, FormFlowAction, FormFlowCamera, FormFlowDraftKey, FormFlowField, FormFlowOperation } from './form-flow';
 import type { FormFlowOperand, FormFlowPredicate } from './expression';
-import { ActionEngine, ActionError, lowerFormOperation } from './action-engine';
+import { ActionEngine, ActionError, lowerFormOperation, type UploadPayload } from './action-engine';
+import { readStructured } from './structured-read';
+import { scheduleWeekdays } from './schedule-editor';
 
 export class FlowCallError extends Error {
   constructor(readonly reason: 'timeout' | 'transport') {
@@ -13,7 +15,8 @@ export class FlowCallError extends Error {
 
 export interface FlowHost {
   call(op: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
-  http?(op: { id: string; requestId: string; params: Json; body?: Json; upload?: true; timeoutMs: number; response: boolean }): Promise<Json>;
+  http?(op: { id: string; requestId: string; params: Json; body?: Json; upload?: UploadPayload; timeoutMs: number; response: boolean }): Promise<Json>;
+  records?(providerId: string): { state: 'loading' | 'ready' | 'empty' | 'unavailable' | 'error'; records: Json[] };
   now(): Date;
   timeZone: string;
   uuid(): string;
@@ -22,7 +25,7 @@ export interface FlowHost {
 
 export type FlowOperationState = 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped';
 export interface FlowStatus { text: string; severity: 'info' | 'warning' | 'error' }
-export interface FlowCallSnapshot { id: string; service: string; target?: Json; data: Json }
+export interface FlowCallSnapshot { id: string; service: string; target?: Json; data: Json; upload?: { contentType: string; size: number } }
 export interface FlowSnapshot {
   step: string;
   draft: Record<string, Json>;
@@ -37,6 +40,7 @@ export interface FlowSnapshot {
   hasUnrecoverableSubmitBlock: boolean;
   visibleFields: string[];
   done: boolean;
+  structured?: { choices: Record<string, string>; rows: Record<string, string[]>; attachments: Record<string, { count: number; uploaded: number }>; invalid: string[] };
 }
 export type ExitDecision =
   | { action: 'close' }
@@ -50,6 +54,17 @@ export interface FlowSession {
   press(target: 'primary' | 'secondary' | string): Promise<void>;
   detect(value: string): Promise<void>;
   capture(dataUrl: string): Promise<void>;
+  reconcile(): void;
+  addRow(key: string): void;
+  removeRow(key: string, rowId: string): void;
+  moveRow(key: string, rowId: string, toIndex: number): void;
+  setRow(key: string, rowId: string, subKey: string, value: Json): void;
+  clearRow(key: string, rowId: string, subKey: string): void;
+  addAttachment(field: string, file: { data: Uint8Array; contentType: string; filename: string }): Promise<string | undefined>;
+  removeAttachment(field: string, id: string): void;
+  retryAttachment(field: string, id: string): Promise<void>;
+  attachmentFiles(field: string): { id: string; filename: string; state: 'pending' | 'running' | 'succeeded' | 'failed' }[];
+  choiceOptions(key: string): { value: string; label: string }[];
   canGoBack(): boolean;
   presetSelected(fieldId: string, presetIndex: number): boolean;
   exit(options?: { confirmed?: boolean }): ExitDecision;
@@ -121,9 +136,74 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   let done = false;
   let closed = false;
   let lastDetectedAt = -Number.POSITIVE_INFINITY;
+  const pending = new Set<string>(), assigned = new Set<string>(), invalid = new Set<string>(), rowNumbers = new Map<string, number>();
+  const choices = new Map<string, { state: string; options: { value: string; label: string }[] }>();
+  const attachments = new Map<string, Map<string, { payload: UploadPayload; response?: Json; failed?: boolean; running?: boolean }>>();
+  const uploadResponses = new Map<string, Json>();
+  const attachmentFields = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields.filter(field => field.control === 'attachments')));
+  const structured = flow.initialValues !== undefined || flow.draft.some(draft => ['string-list', 'weekdays', 'records'].includes(draft.kind) || draft.optionsFrom) || attachmentFields.length > 0;
+  const pathValue = (value: Json, path: readonly string[]): Json | undefined => {
+    let found: Json | undefined = value;
+    for (const segment of path) { if (!isRecord(found) || !own(found, segment)) return undefined; found = found[segment]; }
+    return found;
+  };
+  const resolveChoices = (key: string) => {
+    const definition = drafts.get(key); const from = definition?.optionsFrom;
+    if (!from) return;
+    const old = choices.get(key);
+    const result = from.from.type === 'records' ? host.records?.(from.from.providerId) : readStructured(from.from, typeof base === 'function' ? base() : base);
+    const state = result && 'state' in result ? result.state : result?.status === 'loading' ? 'loading' : result?.status === 'unavailable' ? 'error' : 'ready';
+    if (state === 'error' && old && ['ready', 'empty'].includes(old.state)) return;
+    if (state === 'loading' || state === 'unavailable' || state === 'error') {
+      choices.set(key, { state: state === 'unavailable' ? 'error' : state, options: definition.options ?? [] }); return;
+    }
+    const raw = result && 'records' in result ? result.records : result && 'value' in result ? result.value : undefined;
+    if (!Array.isArray(raw) && raw !== null) { choices.set(key, { state: 'error', options: definition.options ?? [] }); return; }
+    const options: { value: string; label: string }[] = [], seen = new Set<string>();
+    for (const item of Array.isArray(raw) ? raw : []) {
+      const value = from.valuePath ? pathValue(item, from.valuePath) : item;
+      if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value))) continue;
+      const normalized = String(value); if (!normalized.trim() || seen.has(normalized)) continue; seen.add(normalized);
+      const label = from.labelPath ? pathValue(item, from.labelPath) : value;
+      options.push({ value: normalized, label: typeof label === 'string' || typeof label === 'number' ? String(label) : normalized });
+      if (options.length === 100) break;
+    }
+    choices.set(key, { state: options.length ? 'ready' : 'empty', options });
+    if (typeof draft[key] === 'string' && !options.some(option => option.value === draft[key])) {
+      delete draft[key]; invalid.add(key);
+      error = 'This choice is no longer available. Choose again.';
+    }
+  };
+  const rowField = (key: string, row: Json, field: NonNullable<FormFlowField['repeat']>['fields'][number], index: number): boolean => {
+    const values = isRecord(row) && isRecord(row.values) ? row.values : {};
+    const projected = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, drafts.get(key)?.fields?.find(item => item.key === name)?.kind === 'weekdays' ? Array.isArray(value) ? value.length : 0 : value]));
+    const env = typeof base === 'function' ? base() : base;
+    return field.visibleWhen ? evaluatePredicate(field.visibleWhen, { ...env, item: projected, index }) === 'yes' : true;
+  };
+  const reconcile = () => {
+    for (const key of pending) {
+      const read = flow.initialValues?.[key]; if (!read || read.type !== 'source') continue;
+      const result = readStructured(read, typeof base === 'function' ? base() : base); if (result.status === 'loading') continue;
+      pending.delete(key); if (touched.has(key) || assigned.has(key)) continue;
+      if (result.status === 'value') {
+        if (result.value === null) delete draft[key];
+        else if (drafts.get(key) && coerceDraft(drafts.get(key)!, result.value) !== undefined) assignDraft(key, result.value, false);
+      }
+    }
+    for (const definition of flow.draft) if (definition.optionsFrom) resolveChoices(definition.key);
+    changed();
+  };
 
   const state = (id: string): FlowOperationState => {
     if (closed) return closedSnapshot.get(id)?.state ?? 'idle';
+    const attachment = attachmentFields.find(field => field.attachments?.operation === id);
+    if (attachment) {
+      const files = [...(attachments.get(attachment.id!)?.values() ?? [])];
+      if (files.some(file => file.running)) return 'running';
+      if (files.some(file => file.failed)) return 'failed';
+      if (files.length && files.every(file => file.response !== undefined)) return 'succeeded';
+      return 'idle';
+    }
     const found = engine.state(id);
     return found === 'cancelled' ? 'idle' : found;
   };
@@ -139,7 +219,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     return {
       ...source,
       flow: {
-        draft: draftValues, touched, results: current ? { ...results, [current.id]: current.response } : results,
+        draft: Object.fromEntries(Object.entries(draftValues).map(([key, value]) => [key, ['string-list', 'weekdays', 'records'].includes(drafts.get(key)?.kind ?? '') ? Array.isArray(value) ? value.length : 0 : value])), touched, results: current ? { ...results, [current.id]: current.response } : results,
         ops, step: stepIndex, stepCount: flow.steps.length, input,
         stepId: flow.steps[stepIndex].id,
       },
@@ -166,7 +246,32 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       return undefined;
     }
     if (definition.kind === 'date' && typeof value === 'string' && (/^\d{4}-\d{2}-\d{2}$/.test(value) || value === '')) return value;
-    if (definition.kind === 'choice' && typeof value === 'string' && definition.options?.some(option => option.value === value)) return value;
+    if (definition.kind === 'time' && typeof value === 'string') return value === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(value) ? value.slice(0, 5) : undefined;
+    if (definition.kind === 'choice' && typeof value === 'string' && (definition.optionsFrom ? choices.get(definition.key)?.options.some(option => option.value === value) : definition.options?.some(option => option.value === value))) return value;
+    if (definition.kind === 'string-list' && Array.isArray(value) && value.every(item => typeof item === 'string')) {
+      const list = value.map(item => String(item).trim()).filter(Boolean);
+      if (list.length > (definition.maxItems ?? 20) || list.length < (definition.minItems ?? 0) || list.some(item => item.length > (definition.itemMaxLength ?? 200))) return undefined;
+      return list;
+    }
+    if (definition.kind === 'weekdays' && Array.isArray(value) && value.every(item => typeof item === 'string' && (scheduleWeekdays as readonly string[]).includes(item))) {
+      const days = scheduleWeekdays.filter(day => value.includes(day)); return days.length >= (definition.minItems ?? 0) ? days : undefined;
+    }
+    if (definition.kind === 'records' && Array.isArray(value) && value.length <= (definition.maxItems ?? 0)) {
+      const rows: Json[] = [];
+      for (const item of value) {
+        if (!isRecord(item)) return undefined;
+        const values = isRecord(item.values) ? item.values : item;
+        const output: Record<string, Json> = {};
+        for (const field of definition.fields ?? []) if (own(values, field.key)) {
+          const coerced = coerceDraft(field as FormFlowDraftKey, values[field.key]); if (coerced === undefined) return undefined; output[field.key] = coerced;
+        }
+        const id = typeof item.id === 'string' && item.id.startsWith('r') && isRecord(item.values) ? item.id : `r${(rowNumbers.get(definition.key) ?? 0) + 1}`;
+        rowNumbers.set(definition.key, Math.max(rowNumbers.get(definition.key) ?? 0, Number(id.slice(1)) || 0));
+        rows.push({ id, values: output });
+      }
+      while (rows.length < (definition.minItems ?? 0)) rows.push({ id: `r${(rowNumbers.get(definition.key) ?? 0) + 1}`, values: {} }), rowNumbers.set(definition.key, (rowNumbers.get(definition.key) ?? 0) + 1);
+      return rows;
+    }
     return undefined;
   };
   const assignDraft = (key: string, value: Json, byUser: boolean) => {
@@ -174,6 +279,8 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     const coerced = definition ? coerceDraft(definition, value) : undefined;
     if (coerced === undefined) return false;
     draft[key] = coerced;
+    if (byUser) invalid.delete(key);
+    if (!byUser) assigned.add(key);
     if (byUser) touched.add(key);
     return true;
   };
@@ -202,6 +309,8 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       if (current !== 'running') closedSnapshot.set(operation.id, { state: current, failure: engine.failure(operation.id) });
     }
     engine.clear();
+    attachments.clear();
+    uploadResponses.clear();
     closed = true;
     changed();
   };
@@ -220,10 +329,23 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     const data: Record<string, Json> = {};
     for (const entry of operation.data) {
       if ('when' in entry && entry.when && !condition(entry.when, undefined, input)) continue;
-      if ('key' in entry) {
+      if ('key' in entry && entry.value !== undefined) {
         const found = evaluate(entry.value, input);
         if (found !== undefined) data[entry.key] = found;
-      } else {
+      } else if ('key' in entry && entry.draft !== undefined) {
+        const raw = draft[entry.draft], definition = drafts.get(entry.draft);
+        if (raw === undefined) continue;
+        if (entry.pluck && Array.isArray(raw)) data[entry.key] = raw.flatMap(row => isRecord(row) && isRecord(row.values) && own(row.values, entry.pluck!) ? [row.values[entry.pluck!]] : []);
+        else if (entry.as === 'csv' && Array.isArray(raw)) { if (raw.some(item => typeof item === 'string' && item.includes(','))) return new Error('csv'); data[entry.key] = raw.join(','); }
+        else if (definition?.kind === 'records' && Array.isArray(raw)) data[entry.key] = raw.map(row => isRecord(row) && isRecord(row.values) ? row.values : row);
+        else data[entry.key] = raw;
+      } else if ('key' in entry && entry.uploads !== undefined) {
+        const field = attachmentFields.find(field => field.id === entry.uploads);
+        if (field?.visibleWhen && !condition(field.visibleWhen)) { data[entry.key] = []; continue; }
+        const files = [...(attachments.get(entry.uploads)?.values() ?? [])];
+        if (files.some(file => file.failed || file.response === undefined || entry.path && valueAtPath(file.response, entry.path) === undefined || entry.path && valueAtPath(file.response, entry.path) === null)) return new Error('upload');
+        data[entry.key] = files.map(file => entry.path ? valueAtPath(file.response, entry.path) : file.response).filter((value): value is Json => value !== undefined && value !== null);
+      } else if ('pick' in entry) {
         const baseValue = state(entry.from.operation) === 'succeeded'
           ? valueAtPath(results[entry.from.operation], entry.from.path) : undefined;
         if (!isRecord(baseValue)) continue;
@@ -244,7 +366,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     changed();
   };
 
-  const startOperation = (id: string, input?: Json, sameInput = false, clearStatus = true): Promise<void> => {
+  const startOperation = (id: string, input?: Json, sameInput = false, clearStatus = true, upload?: UploadPayload): Promise<void> => {
     const operation = operations.get(id);
     if (!operation) return Promise.resolve();
     if (operation.when && !condition(operation.when)) {
@@ -261,21 +383,25 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       return Promise.resolve();
     }
     const reusesInput = sameInput || operation.reuse === 'same-input';
-    const normalized = lowerFormOperation(operation, evaluated.target, evaluated.data);
     const body = operation.http?.body ? evaluate(operation.http.body, input) : undefined;
-    const attempt = engine.call({ ...normalized, ...(normalized.http && body !== undefined ? { http: { ...normalized.http, body } } : {}), fingerprint: evaluated.fingerprint, policy: reusesInput ? 'reuse' : 'replace',
+    const normalized = lowerFormOperation(operation, evaluated.target, evaluated.data, upload);
+    const fingerprint = canonical({ target: evaluated.target ?? null, data: evaluated.data, ...(body !== undefined ? { body } : {}), ...(upload ? { upload: { identity: upload.identity, contentType: upload.contentType, filename: upload.filename } } : {}) });
+    const attachment = upload && [...attachments.values()].some(files => files.has(upload.id));
+    const callId = attachment ? `${id}#${upload.id}` : id;
+    const attempt = engine.call({ ...normalized, id: callId, ...(normalized.http && body !== undefined ? { http: { ...normalized.http, body } } : {}), fingerprint, policy: reusesInput ? 'reuse' : 'replace',
       accept: response => !operation.failWhen || !condition(operation.failWhen, { id, response }),
       failureMessage: response => text(operation.failureText, response === undefined ? undefined : { id, response }),
-    }, { queue: true, started: call => {
+    }, { queue: true, ...(attachment ? { controlKey: callId } : {}), started: call => {
       if (operation.idempotencyKey && isRecord(call.data) && typeof call.data[operation.idempotencyKey] === 'string') {
         const value = call.data[operation.idempotencyKey];
         if (typeof value === 'string' && !uuidNumbers.has(value)) uuidNumbers.set(value, uuidNumbers.size + 1);
       }
-      pendingCalls.push({ id, service: operation.service ?? operation.http!.requestId, ...(call.target === undefined ? {} : { target: call.target }), data: call.data });
+      pendingCalls.push({ id: callId, service: operation.service ?? operation.http!.requestId, ...(call.target === undefined ? {} : { target: call.target }), data: call.data, ...(attachment ? { upload: { contentType: upload.contentType, size: upload.data.byteLength } } : {}) });
       changed();
     }, succeeded: response => {
       const current = { id, response };
       results[id] = response;
+      if (attachment) uploadResponses.set(upload.id, response);
       for (const assignment of operation.assign ?? []) {
         if (assignment.when && !condition(assignment.when, current)) continue;
         if (assignment.policy === 'untouched' && touched.has(assignment.key)) continue;
@@ -285,7 +411,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       const matched = (operation.status ?? []).find(entry => !entry.when || condition(entry.when, current));
       if (matched) status = { text: text(matched.text, current), severity: matched.severity };
       changed();
-      for (const next of operation.then ?? []) void startOperation(next, input, false, false);
+      for (const next of operation.then ?? []) void startOperation(next, input, false, false, upload);
     }, failed: response => failed(operation, response) });
     return attempt.then(() => {});
   };
@@ -341,6 +467,12 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         for (const field of group.fields)
           if (field.required && field.key && (!field.visibleWhen || condition(field.visibleWhen))
             && !requiredPresent(draft[field.key])) return field;
+        for (const field of group.fields) if (field.control === 'repeating-group' && field.key && (!field.visibleWhen || condition(field.visibleWhen))) {
+          const rows = draft[field.key]; if (!Array.isArray(rows)) continue;
+          for (const [index, row] of rows.entries()) for (const sub of field.repeat?.fields ?? []) if (sub.required && rowField(field.key, row, sub, index) && (!isRecord(row) || !isRecord(row.values) || !requiredPresent(row.values[sub.key]))) {
+            error = `${field.repeat?.itemTitle.replace('{n}', String(index + 1))}: ${sub.label} is required.`; return field;
+          }
+        }
       }
     }
     return undefined;
@@ -378,6 +510,16 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       return;
     }
     for (const id of flow.submit.ensure ?? []) await startOperation(id, undefined, true);
+    for (const field of attachmentFields) {
+      if (field.visibleWhen && !condition(field.visibleWhen)) continue;
+      for (const [id, item] of attachments.get(field.id!) ?? []) if (item.response === undefined && !item.failed) {
+        try { item.running = true; changed(); await startOperation(field.attachments!.operation, undefined, false, true, item.payload); item.response = uploadResponses.get(id); if (item.response === undefined) item.failed = true; }
+        catch { item.failed = true; }
+        finally { item.running = false; changed(); }
+        if (item.failed) { error = 'Upload failed. Retry this file.'; status = { text: error, severity: 'error' }; changed(); return; }
+      }
+      if ([...(attachments.get(field.id!)?.values() ?? [])].some(item => item.failed)) return;
+    }
     const blocked = blockedOperation();
     if (blocked) {
       error = failureMessage(blocked.id) ?? text(blocked.failureText);
@@ -425,9 +567,21 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     .flatMap(group => group.fields).find(field => (field.id ?? field.key) === id);
 
   flow.draft.forEach(definition => {
-    if (definition.initial === undefined) return;
-    const initial = evaluate(definition.initial);
-    if (initial !== undefined) assignDraft(definition.key, initial, false);
+    const authored = flow.initialValues?.[definition.key];
+    if (authored?.type === 'source') {
+      const found = readStructured(authored, typeof base === 'function' ? base() : base);
+      if (found.status === 'loading') pending.add(definition.key);
+      if (found.status === 'value') {
+        if (found.value !== null) assignDraft(definition.key, found.value, false);
+        if (found.value === null || coerceDraft(definition, found.value) !== undefined) return;
+      }
+    } else if (authored) {
+      const found = evaluate(authored);
+      if (found !== undefined && assignDraft(definition.key, found, false)) return;
+    }
+    if (definition.initial) { const initial = evaluate(definition.initial); if (initial !== undefined) assignDraft(definition.key, initial, false); }
+    if (definition.kind === 'records' && definition.minItems) assignDraft(definition.key, [], false);
+    if (definition.optionsFrom) resolveChoices(definition.key);
   });
   void enterStep(0);
 
@@ -439,6 +593,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       }));
       return {
         step: flow.steps[stepIndex].id, draft: { ...draft }, touched: [...touched].sort(),
+        ...(structured ? { structured: { choices: Object.fromEntries([...choices].map(([key, choice]) => [key, choice.state])), rows: Object.fromEntries(flow.draft.filter(definition => definition.kind === 'records').map(definition => [definition.key, Array.isArray(draft[definition.key]) ? (draft[definition.key] as Json[]).flatMap(row => isRecord(row) && typeof row.id === 'string' ? [row.id] : []) : []])), attachments: Object.fromEntries([...attachments].map(([key, files]) => [key, { count: files.size, uploaded: [...files.values()].filter(file => file.response !== undefined).length }])), invalid: [...invalid] } } : {}),
         ops: operationState(), calls, status, error, busy: blockingBusy(), canSubmit: !blockingBusy() && !hasUnrecoverableSubmitBlock(), blockingFailureMessage: blockingFailureMessage(), hasUnrecoverableSubmitBlock: hasUnrecoverableSubmitBlock(),
         visibleFields: visibleFields(), done,
       };
@@ -452,6 +607,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       if (closed) return;
       delete draft[key];
       touched.add(key);
+      invalid.delete(key);
       status = null; error = null; changed();
     },
     async press(target) {
@@ -488,8 +644,32 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     async capture(dataUrl) {
       const field = currentCamera('photo');
       if (closed || !field) return;
-      await runActions(field.camera.onCapture, true, dataUrl);
+      const bytes = typeof dataUrl === 'string' && dataUrl.includes(',') ? Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), char => char.charCodeAt(0)) : new Uint8Array();
+      const upload = { id: host.uuid(), identity: host.uuid(), data: bytes, contentType: 'image/jpeg', filename: 'capture.jpg' };
+      const needsUpload = field.camera.onCapture.some(action => action.type === 'run' && operations.get(action.operation)?.http?.upload);
+      if (needsUpload) upload.identity = await digest(bytes, upload.identity);
+      await runCapture(field.camera.onCapture, dataUrl, upload);
     },
+    reconcile,
+    choiceOptions(key) { return choices.get(key)?.options ?? drafts.get(key)?.options ?? []; },
+    addRow(key) { const definition = drafts.get(key); if (!definition || definition.kind !== 'records') return; const rows = Array.isArray(draft[key]) ? draft[key] as Json[] : []; if (rows.length >= (definition.maxItems ?? 0)) return; const id = `r${(rowNumbers.get(key) ?? 0) + 1}`; rowNumbers.set(key, (rowNumbers.get(key) ?? 0) + 1); draft[key] = [...rows, { id, values: {} }]; touched.add(key); changed(); },
+    removeRow(key, rowId) { const rows = draft[key]; if (!Array.isArray(rows) || rows.length <= (drafts.get(key)?.minItems ?? 0)) return; draft[key] = rows.filter(row => !isRecord(row) || row.id !== rowId); touched.add(key); changed(); },
+    moveRow(key, rowId, toIndex) { const rows = draft[key]; if (!Array.isArray(rows) || drafts.get(key)?.kind !== 'records') return; const index = rows.findIndex(row => isRecord(row) && row.id === rowId); if (index < 0) return; const next = [...rows]; const [row] = next.splice(index, 1); next.splice(Math.max(0, Math.min(next.length, toIndex)), 0, row); draft[key] = next; touched.add(key); changed(); },
+    setRow(key, rowId, subKey, value) { const rows = draft[key]; if (!Array.isArray(rows)) return; draft[key] = rows.map(row => isRecord(row) && row.id === rowId && isRecord(row.values) ? { ...row, values: { ...row.values, [subKey]: value } } : row); touched.add(key); changed(); },
+    clearRow(key, rowId, subKey) { const rows = draft[key]; if (!Array.isArray(rows)) return; draft[key] = rows.map(row => { if (!isRecord(row) || row.id !== rowId || !isRecord(row.values)) return row; const values = { ...row.values }; delete values[subKey]; return { ...row, values }; }); touched.add(key); changed(); },
+    async addAttachment(key, file) {
+      const field = attachmentFields.find(field => field.id === key), config = field?.attachments; if (!config) return 'Unknown attachment field.';
+      if (file.data.byteLength > config.maxFileBytes) return 'This file is too large.';
+      if (!config.accept.some(type => type.endsWith('/*') ? file.contentType.startsWith(type.slice(0, -1)) : type === file.contentType)) return 'This file type is not supported.';
+      const files = attachments.get(key) ?? new Map<string, { payload: UploadPayload; response?: Json; failed?: boolean; running?: boolean }>();
+      if (files.size >= config.maxFiles) return 'Too many files.';
+      if ([...attachments.values()].flatMap(map => [...map.values()]).reduce((sum, item) => sum + item.payload.data.byteLength, 0) + file.data.byteLength > 30 * 1024 * 1024) return 'This session has too many files.';
+      if (!/^[^\r\n]+$/.test(file.contentType)) return 'Invalid content type.';
+      const id = host.uuid(); files.set(id, { payload: { ...file, id, identity: await digest(file.data, host.uuid()) } }); attachments.set(key, files); touched.add(key); changed(); return undefined;
+    },
+    removeAttachment(key, id) { attachments.get(key)?.delete(id); touched.add(key); changed(); },
+    attachmentFiles(key) { return [...(attachments.get(key) ?? [])].map(([id, item]) => ({ id, filename: item.payload.filename, state: item.running ? 'running' : item.failed ? 'failed' : item.response !== undefined ? 'succeeded' : 'pending' })); },
+    async retryAttachment(key, id) { const field = attachmentFields.find(field => field.id === key), file = attachments.get(key)?.get(id); if (!field?.attachments || !file || file.response !== undefined) return; file.failed = false; file.running = true; changed(); await startOperation(field.attachments.operation, undefined, false, true, file.payload); file.response = uploadResponses.get(id); file.failed = file.response === undefined; file.running = false; changed(); },
     canGoBack() { return history.length > 0; },
     presetSelected(fieldId, presetIndex) {
       const field = fieldById(fieldId);
@@ -523,6 +703,19 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
   flowEvaluators.set(session, { operand: value => evaluate(value), predicate: value => condition(value) });
   return session;
+
+  async function runCapture(actions: readonly FormFlowAction[], input: Json, upload: UploadPayload) {
+    for (const action of actions) if (action.type === 'run') {
+      const attempt = startOperation(action.operation, input, false, true, upload);
+      if (operations.get(action.operation)?.mode === 'blocking') await attempt;
+    }
+    for (const action of actions) if (action.type !== 'run') await runActions([action], true, input);
+  }
+
+  async function digest(data: Uint8Array, fallback: string): Promise<string> {
+    if (globalThis.crypto?.subtle) return [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', data as BufferSource))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    return fallback;
+  }
 
   function maskIdempotency(data: Json): Json {
     if (!isRecord(data)) return data;
