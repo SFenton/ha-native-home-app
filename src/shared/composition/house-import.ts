@@ -39,7 +39,7 @@ const symbols: Record<string, string> = {
   'mdi:bed': 'bed.double', 'mdi:air-filter': 'wind', 'mdi:fan': 'fan', 'mdi:door': 'door.left.hand.closed',
   'mdi:motion-sensor': 'figure.walk.motion', 'mdi:window-closed': 'window.vertical.closed', 'mdi:air-purifier': 'air.purifier',
   'mdi:robot-vacuum': 'robotic.vacuum', 'mdi:remote': 'appletvremote.gen4', 'mdi:weather-sunset-up': 'sunrise', 'mdi:apple': 'apple.logo',
-  'mdi:air-humidifier': 'humidifier', 'mdi:controller': 'gamecontroller', 'mdi:gamepad': 'gamecontroller', 'mdi:dishwasher': 'dishwasher',
+  'mdi:controller': 'gamecontroller', 'mdi:gamepad': 'gamecontroller', 'mdi:dishwasher': 'dishwasher',
   'mdi:grill': 'flame', 'mdi:microsoft-xbox': 'gamecontroller', 'mdi:gamepad-variant': 'gamecontroller',
   'mdi:server': 'server.rack', 'mdi:microsoft-windows': 'pc',
   'mdi:projector': 'videoprojector', 'mdi:television': 'tv', 'mdi:washing-machine': 'washer', 'mdi:tumble-dryer': 'dryer',

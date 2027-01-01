@@ -218,7 +218,7 @@ export default function CompositionFields(props: Props) {
     </fieldset>;
   }
   if (options?.rows && (schema.const !== undefined || schema.enum?.length === 1))
-    return key === 'faultFeedback' ? leaf(<span className="w2-summary">Shared Notice</span>) : null;
+    return null;
   if (schema.const !== undefined) return <div className="composition-policy"><span>{label}</span><code>{String(schema.const)}</code></div>;
   if (schema.enum) {
     const owner = key === 'control' && path.at(-2) === 'props'

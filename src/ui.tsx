@@ -18,7 +18,7 @@ Object.assign(icons, { cloudsun: CloudSun, listchecks: ListChecks, 'mdi:lightbul
 Object.assign(icons, {
   wind: Wind, bed: Bed, sofa: Sofa, car: Car, shieldoff: ShieldOff, droplets: Droplets, sunrise: Sunrise, 'figure.walk': WalkingPerson,
   'lightbulb.2': Lightbulb, 'shield.slash': ShieldOff, 'person.walk': WalkingPerson, 'bed.double': Bed,
-  'exclamationmark.triangle': TriangleAlert, 'mdi:air-humidifier': Droplets, 'mdi:air-purifier': AirVent, 'mdi:apple': Apple, 'mdi:bathtub': Bath,
+  'exclamationmark.triangle': TriangleAlert, 'mdi:air-purifier': AirVent, 'mdi:apple': Apple, 'mdi:bathtub': Bath,
   'mdi:bed-king': Bed, 'mdi:blur': CircleGauge, 'mdi:controller': Gamepad2, 'mdi:desktop-tower': Computer,
   'mdi:dishwasher': WashingMachine, 'mdi:door-open': DoorOpen, 'mdi:door-closed': DoorClosed, 'mdi:dumbbell': Dumbbell,
   'mdi:food-fork-drink': Utensils, 'mdi:gamepad': Gamepad2, 'mdi:garage': Vault, 'mdi:grill': Flame,
