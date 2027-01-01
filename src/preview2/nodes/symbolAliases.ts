@@ -37,7 +37,7 @@ export const symbolAliases: Record<string, LucideIcon> = {
   'cloud.moon.fill': CloudMoon, 'cloud.moon.rain.fill': CloudMoonRain, 'cloud.rain.fill': CloudRain, 'cloud.heavyrain.fill': CloudRainWind,
   'cloud.sleet.fill': CloudHail, 'cloud.snow.fill': CloudSnow, 'smoke.fill': CloudFog, snowflake: Snowflake, 'snowflake.circle.fill': Snowflake,
   'sun.max.fill': Sun, 'sun.max.trianglebadge.exclamationmark.fill': Sun, 'thermometer.high': Thermometer, 'thermometer.low': Thermometer, 'thermometer.sun.fill': ThermometerSun, wind: Wind,
-  // The built-in state styles' glyphs (`state-styles.ts`): the garage door and blind verbs.
+  // The built-in state styles' glyphs (`state-styles.ts`): the door and blind verbs.
   'arrow.uturn.down': ArrowDownToLine, 'arrow.uturn.up': ArrowUpToLine, 'blinds.horizontal.closed': Blinds, 'blinds.horizontal.open': Blinds,
   // Plain names older drafts carried.
   Bot, Footprints, Gamepad2, History, Monitor, PlugZap,

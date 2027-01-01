@@ -105,7 +105,13 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
       const limit = (key: 'min' | 'max') => props.limits?.[key] ? scalarText(textOrValue(evaluateOperand(props.limits[key]!, env)) ?? null) : undefined;
       return frame(<ClockInput kind={props.kind === 'time-picker' ? 'time' : 'date'} value={props.value ? textOrValue(evaluateOperand(props.value, env)) : undefined} disabled={!enabled} min={limit('min')} max={limit('max')} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 600} send={value => sendAsync(node.action, value)}/>);
     }
-    case 'color-picker': return frame(props.color ? <ColorPicker config={props.color} disabled={!enabled} activeMode={props.color.activeMode ? scalarText(textOrValue(evaluateOperand(props.color.activeMode, env)) ?? null) : undefined} values={Object.fromEntries(props.color.channels.flatMap(channel => { const read = channel.mode === 'kelvin' ? evaluateOperand(channel.value, env) : readStructured(channel.value, env); return read.status === 'value' ? [[channel.mode, read.value]] : []; }))} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 250} send={(mode, value) => send(props.color?.channels.find(channel => channel.mode === mode)?.action, value)}/> : <span/>);
+    case 'color-picker': {
+      const available = props.color?.channels.some(channel => {
+        const ids = channel.value.type === 'source' ? [channel.value.sourceId] : channel.value.type === 'read' && channel.value.from.type === 'source' ? [channel.value.from.sourceId] : [];
+        return ids.length > 0 && ids.every(id => { const value = env.readRaw?.(id); return value?.status === 'value' && typeof value.value === 'string' && value.value !== 'unavailable' && value.value !== 'unknown'; });
+      });
+      return frame(props.color ? <ColorPicker config={props.color} disabled={!enabled || !available} activeMode={props.color.activeMode ? scalarText(textOrValue(evaluateOperand(props.color.activeMode, env)) ?? null) : undefined} values={Object.fromEntries(props.color.channels.flatMap(channel => { const read = channel.mode === 'kelvin' ? evaluateOperand(channel.value, env) : readStructured(channel.value, env); return read.status === 'value' ? [[channel.mode, read.value]] : []; }))} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 250} send={(mode, value) => send(props.color?.channels.find(channel => channel.mode === mode)?.action, value)}/> : <span/>);
+    }
     case 'stepper': {
       const step = props.range?.step ?? 1, min = props.range?.min ?? -Infinity, max = props.range?.max ?? Infinity, now = number ?? 0;
       const label = formatValue(props.format, number);

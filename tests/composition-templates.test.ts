@@ -5,7 +5,7 @@ import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { assertGenericTemplateEntry, defaultArgs } from '../src/shared/composition/templates/parts';
-import { booleanPower, installTemplate, isRegisteredEntityTemplate, lightPower, lightTile, matchesTemplateEntry, powerTile, quickAddTemplate, registeredTemplate, resolveRequiredStyle, securitySystem, switchPower, templateById, templatePreview, templateRef, templates, withTemplates } from '../src/shared/composition/templates';
+import { booleanPower, coverTile, doorTile, installTemplate, isRegisteredEntityTemplate, lightDetail, lightPower, lightTile, lockTile, matchesTemplateEntry, powerTile, quickAddTemplate, registeredTemplate, resolveRequiredStyle, securitySystem, switchPower, templateById, templatePreview, templateRef, templates, withTemplates } from '../src/shared/composition/templates';
 import { catalogEntry, tileType, typeForEntity } from '../src/workspace2/add/catalog';
 import { canHold, endOf, insertEntity, insertMade, insertType } from '../src/workspace2/add/insert';
 import { documentEdit } from '../src/workspace2/editors/documentEdit';
@@ -46,8 +46,8 @@ const editFallback = (entry: ComponentEntry): ComponentEntry => {
 
 describe('the unified template registry', () => {
   it('owns generic entries, domains and unique Quick-Add routes', () => {
-    const domains = templates.flatMap(template => template.quickAdd);
-    expect(new Set(domains).size).toBe(domains.length);
+    const routes = templates.flatMap(template => template.quickAdd.flatMap(domain => (template.quickAddClasses ?? [undefined]).map(deviceClass => `${domain}:${deviceClass ?? ''}`)));
+    expect(new Set(routes).size).toBe(routes.length);
     for (const template of templates) {
       expect(templateById(template.id)).toBe(template);
       expect(() => assertGenericTemplateEntry(template.entry)).not.toThrow();
@@ -57,6 +57,9 @@ describe('the unified template registry', () => {
     expect(quickAddTemplate('switch')).toBe(powerTile);
     expect(quickAddTemplate('input_boolean')).toBe(powerTile);
     expect(quickAddTemplate('alarm_control_panel')).toBe(securitySystem);
+    expect(quickAddTemplate('lock')).toBe(lockTile);
+    expect(quickAddTemplate('cover', 'garage')).toBe(doorTile);
+    expect(quickAddTemplate('cover', 'blind')).toBe(coverTile);
   });
 
   it('keeps Security entry and reference byte-identical', () => {
@@ -74,7 +77,9 @@ describe('the unified template registry', () => {
       const ref = doc.pages[0].components[0];
       if (ref.type !== 'component-ref') throw new Error('missing reference');
       expect(ref.args?.entity).toBe(entityId);
-      if (template !== securitySystem) expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });
+      if (template === lightDetail) expect(ref.args).toMatchObject({ title: 'Light' });
+      if (template === lockTile || template === doorTile || template === coverTile) expect(ref.args).toHaveProperty('title');
+      if ([lightTile, powerTile].includes(template) || template.id === 'binary-sensor-tile') expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });
       if (template === powerTile) expect(ref.values?.styleId).toBe(domain === 'light' ? 'light-power' : domain === 'input_boolean' ? 'boolean-power' : 'switch-power');
       for (const index of template.sample.states.keys()) expect(errors(templatePreview(template, index).document)).toEqual([]);
     }
@@ -205,7 +210,7 @@ describe('the unified template registry', () => {
     expect(templateRef(lightTile, 'ref', { ...reused.installed, entry: renamed, params: renamed.params ?? [] }, { entityId: 'light.demo_unnamed' }).args?.device).toBe('light.demo_unnamed');
   });
 
-  it('keeps a suffixed Light fallback registered after changing the swipe service and reinstalls the same ID', () => {
+  it('drops a suffixed Light fallback after changing the swipe service', () => {
     const canonical = ownerCanonical();
     const installed = installTemplate({ ...empty(), componentLibrary: [canonical] }, lightTile);
     const fallback = installed.installed.entry;
@@ -217,12 +222,10 @@ describe('the unified template registry', () => {
     const ref = templateRef(lightTile, 'light-ref', { ...installed.installed, entry: edited }, { entityId: 'light.demo_custom' });
     const placed = { ...document, pages: [{ ...document.pages[0], components: [ref] }] };
     expect(errors(placed)).toEqual([]);
-    expect(isRegisteredEntityTemplate(edited)).toBe(true);
-    expect(registeredTemplate(edited)).toBe(lightTile);
+    expect(isRegisteredEntityTemplate(edited)).toBe(false);
+    expect(registeredTemplate(edited)).toBeUndefined();
     const reused = installTemplate(placed, lightTile);
-    expect(reused.installed.entry).toBe(edited);
-    expect(reused.installed.entry.id).toBe('tpl-light-tile-2');
-    expect(reused.document.componentLibrary?.some(entry => entry.id === 'tpl-light-tile-3')).toBe(false);
+    expect(reused.installed.entry.id).toBe('tpl-light-tile-3');
     expect(registeredTemplate(ownerSuffixed())).toBeUndefined();
   });
 

@@ -24,7 +24,7 @@ import { isUse, usesOf, workedOut } from '../data/logic/logicModel';
 import { valueAt } from '../../composition-editor';
 import { unlinkTemplate } from '../logic-fields/templates';
 
-/** Splits "Garage Door is open" so the value's name is weight 600 ("**Garage Door** is open"). */
+/** Splits "Hall Light is open" so the value's name is weight 600 ("**Hall Light** is open"). */
 function Sentence({ predicate, ctx }: { predicate: Predicate; ctx: NameContext }) {
   const text = sentence(predicate, ctx), leaf = openLeaf(predicate);
   const name = leaf ? operandName(leaf.left, ctx) : undefined;

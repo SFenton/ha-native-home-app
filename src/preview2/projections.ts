@@ -16,6 +16,7 @@ import {
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
 import { revertMs } from '../shared/composition/action-schema';
 import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
+import { hsToRgb, rgbToHs } from '../shared/composition/color';
 
 /**
  * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity` and `home-status@1`;
@@ -119,6 +120,7 @@ export function attributeOf(entity: NativeState, name: string): Json | undefined
   if (field === 'lastChanged') return undefined;
   const found = field !== 'attributes' && Object.hasOwn(entity, field) ? (entity as Record<string, unknown>)[field] : undefined;
   if (found !== undefined) return found as Json;
+  if (field !== 'attributes' && Object.hasOwn(entity, field) && entity.attributes && Object.hasOwn(entity.attributes, name)) return entity.attributes[name];
   return entity.attributes && Object.hasOwn(entity.attributes, name) ? entity.attributes[name] : undefined;
 }
 
@@ -303,7 +305,7 @@ function readEntity(house: House, overlay: Overlay, projection: Projection, path
   if (path[0] !== 'attributes' || path.length < 2) return unavailable;
   let attribute = attributeOf(found, path[1]);
   for (const key of path.slice(2)) attribute = attribute && typeof attribute === 'object' && !Array.isArray(attribute) ? attribute[key] : undefined;
-  return attribute === undefined ? unavailable : value(attribute);
+  return attribute === undefined || attribute === null ? unavailable : value(attribute);
 }
 /** The current value of a local state field: the overlay's write, else its initial value. */
 export function localValue(document: Pick<CompositionDocument, 'localState'>, overlay: Overlay, stateId: string): LocalValue | undefined {
@@ -345,10 +347,23 @@ function changeFor(domain: string, service: string, entity: NativeState, data: R
     const change: Partial<NativeState> = { state: next ? 'on' : 'off' };
     const pct = finiteNumber(data.brightness_pct), raw = finiteNumber(data.brightness);
     if (next && (pct !== undefined || raw !== undefined)) change.brightness = pct !== undefined ? Math.round(pct * 255 / 100) : raw;
+    if (domain === 'light' && !next) {
+      if (entity.state === 'off' && !entity.brightness && !entity.rgbColor && !entity.hsColor && !entity.colorTempKelvin && !entity.effect && !entity.colorMode && !Object.entries(entity.attributes ?? {}).some(([key, value]) => ['brightness', 'rgb_color', 'hs_color', 'color_temp_kelvin', 'effect', 'color_mode'].includes(key) && value !== null && value !== undefined)) return undefined;
+      return { ...change, brightness: 0, rgbColor: undefined, hsColor: undefined, colorTempKelvin: undefined, effect: undefined, colorMode: undefined, attributes: { ...entity.attributes, brightness: null, rgb_color: null, hs_color: null, color_temp_kelvin: null, effect: null, color_mode: null } };
+    }
+    if (domain === 'light') {
+      const rgb = Array.isArray(data.rgb_color) && data.rgb_color.length === 3 && data.rgb_color.every(item => typeof item === 'number') ? data.rgb_color as [number, number, number] : undefined;
+      const hs = Array.isArray(data.hs_color) && data.hs_color.length === 2 && data.hs_color.every(item => typeof item === 'number') ? data.hs_color as [number, number] : undefined;
+      if (rgb || hs) { const color = rgb ?? hsToRgb(hs![0], hs![1]) as [number, number, number], hue = hs ?? rgbToHs(color) as [number, number]; change.rgbColor = color; change.hsColor = hue; change.colorMode = rgb && !hs ? 'rgb' : 'hs'; }
+      if (finiteNumber(data.color_temp_kelvin) !== undefined) { change.colorTempKelvin = finiteNumber(data.color_temp_kelvin); change.colorMode = 'color_temp'; }
+      if (typeof data.effect === 'string') change.effect = data.effect;
+    }
     return change;
   }
   if (domain === 'lock' && (service === 'lock' || service === 'unlock')) return { state: service === 'lock' ? 'locked' : 'unlocked' };
-  if (domain === 'cover' && (service === 'open_cover' || service === 'close_cover')) return { state: service === 'open_cover' ? 'open' : 'closed' };
+  if (domain === 'cover' && (service === 'open_cover' || service === 'close_cover')) return { state: service === 'open_cover' ? 'open' : 'closed', ...(entity.currentPosition !== undefined ? { currentPosition: service === 'open_cover' ? 100 : 0 } : {}) };
+  if (domain === 'cover' && service === 'stop_cover') return entity.state === 'opening' || entity.state === 'closing' ? { state: entity.currentPosition === 0 ? 'closed' : 'open' } : undefined;
+  if ((domain === 'input_select' || domain === 'select') && service === 'select_option' && typeof data.option === 'string') return { state: data.option };
   if (domain === 'alarm_control_panel' && alarmStates[service]) return { state: alarmStates[service] };
   // The swipe presets (`sh.tile-swipe@1`): a cover's position, a fan's speed and a speaker's volume move the entity the way the call asks.
   if (domain === 'cover' && service === 'set_cover_position') {

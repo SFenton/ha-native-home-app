@@ -10,11 +10,11 @@ export const wordsTileOf = (type: string | undefined, projection?: string): 'roo
   type === 'state-tile' && projection === 'status-overview@1' ? 'room-overview-tile' : type === 'room-overview-tile' ? type : undefined;
 
 /** The row label of each word (`build/design/sim-fidelity-contract.md`, section 2). */
-export const wordLabels: Record<StateWordKey, string> = { on: 'When On', off: 'When Off', unavailable: 'When Unavailable', count: 'Count Text', level: 'Level Text' };
+export const wordLabels: Record<StateWordKey, string> = { on: 'When On', off: 'When Off', unavailable: 'When Unavailable', count: 'Count Text' };
 /** What each word says when its field is empty: production's words. */
-export const wordDefaults: Record<StateWordKey, string> = { on: 'On', off: 'Off', unavailable: 'Unavailable', count: '{count} On', level: '{value}%' };
+export const wordDefaults: Record<StateWordKey, string> = { on: 'On', off: 'Off', unavailable: 'Unavailable', count: '{count} On' };
 /** The required token of a word, if it has one. */
-const tokenOf: Partial<Record<StateWordKey, string>> = { count: '{count}', level: '{value}' };
+const tokenOf: Partial<Record<StateWordKey, string>> = { count: '{count}' };
 
 /** The keys a room overview takes, in the table's order, by its source's projection. */
 export function wordRowsFor(type: string, projection?: string): StateWordKey[] {
@@ -33,7 +33,6 @@ export function wordLine(key: StateWordKey, word: string | undefined): { text: s
   const token = tokenOf[key];
   if (word !== undefined && token && !word.includes(token)) return { tone: 'warn', text: key === 'count' ? 'Count Text has no {count}, so every room would read the same.' : 'Level Text has no {value}.' };
   if (key === 'count') return { tone: 'note', text: `Shows “${(word ?? wordDefaults.count).split('{count}').join('2')}”.` };
-  if (key === 'level') return { tone: 'note', text: 'Shows 1% to 100% on a light that dims.' };
   return undefined;
 }
 
@@ -60,7 +59,7 @@ export function StateWordsFold({ path }: { path: EditorPath }) {
     {keys.map(key => {
       const line = wordLine(key, words?.[key]);
       return <div key={key} data-word-key={key}>
-        <LabeledRow label={wordLabels[key]}><TextInput label={wordLabels[key]} value={words?.[key] ?? ''} placeholder={wordDefaults[key]} maxLength={key === 'count' || key === 'level' ? 80 : 240} onCommit={text => write(key, text)}/></LabeledRow>
+        <LabeledRow label={wordLabels[key]}><TextInput label={wordLabels[key]} value={words?.[key] ?? ''} placeholder={wordDefaults[key]} maxLength={key === 'count' ? 80 : 240} onCommit={text => write(key, text)}/></LabeledRow>
         {line && <p className="w2-caption w2-swipe-line" role="note" data-tone={line.tone} data-word-line={key}>{line.text}</p>}
       </div>;
     })}

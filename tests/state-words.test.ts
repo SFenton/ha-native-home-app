@@ -6,7 +6,7 @@ import { compileCompositionDocument, legacyManifest } from '../src/shared/compos
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { overviewWordKeys, wordProblems } from '../src/shared/composition/state-words';
-import { lightLine, overviewLine } from '../src/preview2/state-words';
+import { overviewLine } from '../src/preview2/state-words';
 import { wordLine, wordRowsFor, wordsSummary } from '../src/workspace2/layout/StateWordsFold';
 
 const corpus = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -19,8 +19,8 @@ describe('sh.state-words@1 corpus', () => {
   it('is shipped and sorted, with compile cases and refusals that each carry an expect', () => {
     expect(pendingCompositionCapabilities).not.toContain('sh.state-words@1');
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
-    expect(ours.filter(item => item.outcome === 'reject').length).toBe(17);
-    expect(ours.filter(item => item.outcome === 'accept').length).toBe(5);
+    expect(ours.filter(item => item.outcome === 'reject').length).toBe(11);
+    expect(ours.filter(item => item.outcome === 'accept').length).toBe(3);
     for (const item of ours.filter(entry => entry.outcome === 'reject')) expect(item.issue).toMatchObject({ code: expect.any(String), pointer: expect.any(String) });
   });
   it.each(ours.filter(item => item.outcome === 'accept' && !item.file.includes('without-words')))('compiles $file and declares the id', item => {
@@ -38,7 +38,7 @@ describe('sh.state-words@1 corpus', () => {
     expect({ code: first?.code, pointer: first?.pointer }).toEqual({ code: item.issue!.code, pointer: item.issue!.pointer });
   });
   it('declares the id only on a document that has words', () => {
-    expect(envelope('accept/state-words-custom-light-brightness.json').capabilities).toContain('sh.state-words@1');
+    expect(envelope('accept/state-words-overview-lights-all-keys.json').capabilities).toContain('sh.state-words@1');
   });
 });
 
@@ -47,7 +47,6 @@ describe('word problems', () => {
     expect(wordProblems({ count: 'Some' }, ['count'])).toEqual([{ code: 'invalid_value', at: '/count' }]);
     expect(wordProblems({ count: '{count} lit' }, ['count'])).toEqual([]);
     expect(wordProblems({ on: '{count}' }, ['on'])).toEqual([{ code: 'invalid_value', at: '/on' }]);
-    expect(wordProblems({ level: '{value}%' }, ['on', 'off'])).toEqual([{ code: 'invalid_combination', at: '/level' }]);
   });
   it('gives each overview projection its keys', () => {
     expect(overviewWordKeys('lights')).toEqual(['on', 'off', 'unavailable', 'count']);
@@ -56,19 +55,6 @@ describe('word problems', () => {
 });
 
 describe('what the sim says', () => {
-  const lit = { dead: false, on: true, percent: 45, dims: true };
-  it('says production words when none are authored', () => {
-    expect(lightLine(undefined, lit)).toBe('45%');
-    expect(lightLine(undefined, { ...lit, on: false })).toBe('Off');
-    expect(lightLine(undefined, { ...lit, dead: true })).toBe('Unavailable');
-    expect(lightLine(undefined, { ...lit, dims: false })).toBe('On');
-  });
-  it('says each authored word', () => {
-    expect(lightLine({ level: 'Glowing {value} percent' }, lit)).toBe('Glowing 45 percent');
-    expect(lightLine({ off: 'Dark' }, { ...lit, on: false })).toBe('Dark');
-    expect(lightLine({ unavailable: 'Gone' }, { ...lit, dead: true })).toBe('Gone');
-    expect(lightLine({ on: 'Lit' }, { ...lit, dims: false })).toBe('Lit');
-  });
   it('says a room overview its words, and keeps the source line where it has none', () => {
     const lights = { projection: 'lights', format: 'room' };
     expect(overviewLine(undefined, { ...lights, count: 3, total: 4 }, '3 On')).toBe('3 On');
@@ -89,14 +75,11 @@ describe('the State Words fold', () => {
   });
   it('summarises as Default or N Changed', () => {
     expect(wordsSummary(undefined)).toBe('Default');
-    expect(wordsSummary({ off: 'Dark', level: '{value} up' })).toBe('2 Changed');
   });
   it('writes the example, the range and the token checks', () => {
     expect(wordLine('count', undefined)?.text).toBe('Shows “2 On”.');
     expect(wordLine('count', '{count} Lights On')?.text).toBe('Shows “2 Lights On”.');
     expect(wordLine('count', 'Many')).toEqual({ tone: 'warn', text: 'Count Text has no {count}, so every room would read the same.' });
-    expect(wordLine('level', 'Bright')).toEqual({ tone: 'warn', text: 'Level Text has no {value}.' });
-    expect(wordLine('level', undefined)?.text).toBe('Shows 1% to 100% on a light that dims.');
     expect(wordLine('off', 'x')).toBeUndefined();
   });
 });

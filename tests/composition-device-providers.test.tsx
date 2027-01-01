@@ -76,12 +76,8 @@ describe('authored device provider assemblies', () => {
     const value = fixture();
     const light = value.document.dataSources[0];
     expect(deviceProviderSourceSchema.safeParse({ ...light, credentials: 'not-accepted' }).success).toBe(false);
-    const brightness = value.document.pages[0].components[2];
-    if (brightness.type !== 'custom-light-control' || brightness.props.kind !== 'brightness') throw new Error('fixture');
-    brightness.props.entityId = 'light.demo_unlisted';
-    expect(() => compileCompositionDocument(value.document)).toThrow();
     const next = fixture();
-    const days = next.document.pages[0].components[10];
+    const days = next.document.pages[0].components.find(node => node.id === 'days')!;;
     if (days.type !== 'sprinkler-control' || days.props.kind !== 'days') throw new Error('fixture');
     days.props.zone = 1;
     expect(() => compileCompositionDocument(next.document)).toThrow();
@@ -89,14 +85,9 @@ describe('authored device provider assemblies', () => {
 
   it('requires exact clocks and disallows duplicate palette and member identities', () => {
     const value = fixture();
-    const source = deviceProviderSourceSchema.parse(value.document.dataSources[1]);
+    const source = deviceProviderSourceSchema.parse(value.document.dataSources[0]);
     if (source.model !== 'sprinkler-controller@1') throw new Error('fixture');
     expect(deviceProviderSourceSchema.safeParse({ ...source, inputs: { ...source.inputs, defaultStartTime: '07:00:30' } }).success).toBe(false);
-    const lights = deviceProviderSourceSchema.parse(value.document.dataSources[0]);
-    if (lights.model !== 'custom-lights@1') throw new Error('fixture');
-    lights.inputs.lights.push(lights.inputs.lights[0]);
-    const errors = deviceProviderIssues(lights);
-    expect(errors.length).toBeGreaterThan(0);
   });
 
   it('authors provider parameters through structured fields', () => {
@@ -107,11 +98,11 @@ describe('authored device provider assemblies', () => {
     const variant = fieldVariants(schema).find(v => v.properties?.model?.const === 'sprinkler-controller@1');
     expect(variant).toBeDefined();
     let updated = document;
-    render(<CompositionFields schema={variant!} value={document.dataSources[1]} document={document}
-      path={['dataSources', 1]} label="Sprinkler" onChange={next => { updated = next; }}
+    render(<CompositionFields schema={variant!} value={document.dataSources[0]} document={document}
+      path={['dataSources', 0]} label="Sprinkler" onChange={next => { updated = next; }}
       onError={message => { throw new Error(message); }}/>);
     fireEvent.change(screen.getByLabelText('Default Start Time'), { target: { value: '08:30' } });
-    expect(updated.dataSources[1]).toMatchObject({ inputs: { defaultStartTime: '08:30' } });
+    expect(updated.dataSources[0]).toMatchObject({ inputs: { defaultStartTime: '08:30' } });
     expect(() => compileCompositionDocument(updated)).not.toThrow();
   });
 });

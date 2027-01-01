@@ -1,9 +1,8 @@
 /*
- * The device controls: settings, vacuum, custom-light, climate, sprinkler and remote nodes. Same tokens as preview2.css
  * (`--module`, `--action`, `--ok`, the tile finish); nested under `.sh-preview2` so each rule outranks the element resets.
  */
 .sh-preview2 {
-  .sh-node[data-type=settings-control], .sh-node[data-type=custom-light-control], .sh-node[data-type=sprinkler-control], .sh-node[data-type=climate-control], .sh-node[data-type=vacuum-control], .sh-node[data-type=remote-control] { --ring-r: 22px; }
+  .sh-node[data-type=settings-control], .sh-node[data-type=sprinkler-control], .sh-node[data-type=climate-control], .sh-node[data-type=vacuum-control], .sh-node[data-type=remote-control] { --ring-r: 22px; }
   .sh-node[data-type=remote-control]:has(.sh-dv-key), .sh-node[data-type=vacuum-control]:has(.sh-dv-ctl) { --ring-r: 28px; }
   .sh-dv-row[data-state=unavailable] { opacity: .65; }
   /* A settings row never paints its name under its state: the name keeps its longest word, the state keeps its width (`item 16`). */
@@ -56,24 +55,7 @@
   .sh-dv-card-tile[data-state=unavailable] { opacity: .65; }
   .sh-dv-card-face { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
   .sh-dv-card-glyph { color: #8E8CFF; display: inline-flex; } .sh-dv-card-tile.sh-dv-lit .sh-dv-card-glyph { color: #fff; }
-  .sh-dv-card-face .sh-row-copy strong, .sh-dv-lighttile .sh-row-copy strong { font-size: 17px; font-weight: 600; } .sh-dv-card-face .sh-row-copy > span:last-child { font-size: 13px; color: var(--ink-2); }
   .sh-dv-disc { flex: none; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .16); color: #fff; }
-  .sh-dv-lighttile .sh-dv-disc { background: #1c1c1e; } .sh-dv-chev { flex: none; width: 24px; height: 44px; display: inline-flex; align-items: center; justify-content: center; opacity: .65; }
-  .sh-dv-lighttile { position: relative; display: flex; align-items: center; min-height: 72px; padding: 0; border-radius: 24px; overflow: hidden; background: var(--tile-bg); color: var(--ink); }
-  .sh-dv-lighttile[data-off] { background: var(--tile-bg); color: var(--ink); } .sh-dv-lighttile[data-state=unavailable] .sh-dv-lighttile-glyph { opacity: .5; }
-  .sh-dv-lighttile-band { position: absolute; z-index: 0; inset-block: 0; inset-inline-start: 0; width: var(--level); background: var(--band); } .sh-dv-lighttile > :not(.sh-dv-lighttile-band) { position: relative; z-index: 2; }
-  .sh-dv-lighttile-body, .sh-dv-lighttile-band-ink { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: inherit; padding: 8px var(--dv-reserve, 68px) 8px 14px; box-sizing: border-box; }
-  .sh-dv-lighttile-band-ink { position: absolute !important; inset: 0; visibility: hidden; pointer-events: none; color: #1C1C1E; }
-  .sh-dv-lighttile-actions { position: absolute !important; z-index: 3 !important; inset-block: 0; inset-inline-end: 12px; display: flex; align-items: center; gap: 4px; }
-  .sh-dv-lighttile[data-full=true]:not([data-band-clip=true]) .sh-dv-lighttile-body { color: #1C1C1E; }
-  .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-band-ink { visibility: visible; clip-path: inset(0 calc((1 - var(--share, 0)) * 100%) 0 0); }
-  .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-body { clip-path: inset(0 0 0 calc(var(--share, 0) * 100%)); }
-  .sh-dv-lighttile[data-band-clip=true]:dir(rtl) .sh-dv-lighttile-band-ink { clip-path: inset(0 0 0 calc((1 - var(--share, 0)) * 100%)); }
-  .sh-dv-lighttile[data-band-clip=true]:dir(rtl) .sh-dv-lighttile-body { clip-path: inset(0 calc(var(--share, 0) * 100%) 0 0); }
-  .sh-dv-lighttile[data-off] .sh-dv-lighttile-glyph { color: var(--ink); }
-  .sh-dv-lighttile .sh-row-copy { flex: 1; } .sh-dv-lighttile .sh-row-copy span { font-size: 13px; opacity: .8; } .sh-dv-lighttile-glyph { color: #D77A00; display: inline-flex; }
-  .sh-dv-swatch { flex: none; width: 44px; height: 24px; border-radius: 12px; } .sh-dv-well { flex: none; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
-  .sh-dv-copy { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 88px; font-size: 12px; text-align: center; color: var(--ink-2); } .sh-dv-copy small { font-size: 12px; opacity: .8; }
   .sh-dv-dot { width: 48px; height: 48px; border-radius: 50%; background: var(--warn); } .sh-dv-dot[data-off] { background: none; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
   .sh-dv-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; padding: 14px 16px; border-radius: 22px; background: var(--module); }
   .sh-dv-stat { display: flex; flex-direction: column; gap: 4px; } .sh-dv-stat span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); } .sh-dv-stat strong { font-size: 17px; }

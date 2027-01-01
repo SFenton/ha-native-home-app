@@ -36,6 +36,16 @@ for (const kind of ['color-picker', 'text-submit', 'time-picker', 'date-picker',
   add(`bound-v2-${kind}`, 'accept', `The ${kind} bound input compiles.`, bound);
 }
 const combined = base(); combined.document.pages[2].components = ['button', 'text-submit', 'time-picker', 'date-picker', 'slider'].map(kind => read(`accept/bound-v2-${kind}.json`).document.pages[2].components[0]); add('bound-v2-inputs', 'accept', 'Hold, text, time, date and decimal slider in one page.', combined);
+const listRead = { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['attributes', 'rgb_color'] }, as: 'list', missing: 'unavailable' };
+const rgb = base(); rgb.document.pages[2].components[0] = { id: 'rgb-list', title: 'RGB list', type: 'primary-button', layout: { span: 1 }, props: {}, action: { type: 'call-service', domain: 'light', service: 'turn_on', data: { type: 'object', fields: { rgb_color: listRead } } } };
+add('bound-v2-rgb-list', 'accept', 'An RGB attribute may be read as a list.', rgb);
+const joined = { type: 'collection', op: 'join', of: listRead, separator: literal(',') };
+const colorValue = { type: 'format', pattern: 'rgb({rgb})', args: { rgb: joined } };
+const fill = base(); fill.document.pages[2].components[0] = { id: 'rgb-fill', title: 'RGB fill', type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: 'light.demo_lamp', styleId: 'light-power' }, props: {}, offFill: { type: 'bound-color', value: colorValue, fallback: { type: 'solid-rgb', red: 44, green: 44, blue: 46 } } };
+fill.document.stateStyles = { type: 'state-styles@1', styles: [{ id: 'light-power', name: 'Light', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }], fallback: { class: 'resting', active: false } }] };
+add('bound-v2-rgb-fill', 'accept', 'A bound color formats a joined RGB list with a fallback.', fill);
+const rgbEvaluation = { format: 1, name: 'bound-v2-rgb-fill', note: 'A joined RGB list is a bound color.', subject: { fill: fill.document.pages[2].components[0].offFill, role: 'fill' }, env: { reads: { 'source-entity/attributes/rgb_color': { status: 'value', value: [255, 170, 60] } } }, expected: { look: { type: 'solid-rgb', red: 137, green: 91, blue: 32 }, status: 'value' } };
+write('evaluation/bound-v2-rgb-fill.json', rgbEvaluation);
 const reject = base(); flow(reject).operations[0].data = [{ key: 'bad', value: literal('x'), draft: 'title' }];
 add('form-flow-v2-data-exclusive', 'reject', 'Value and draft cannot coexist on one data entry.', reject, { issue: { code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/flow/operations/0/data/0/key' } });
 const evaluation = { format: 1, name: 'form-flow-v2-fields', note: 'A structured form stores whole values and emits CSV days.', subject: { formflow: f }, env: { clock: '2027-01-01T12:00:00', sources: {}, responses: {} }, expected: { events: [{ set: { key: 'days', value: ['monday', 'sunday'] } }, { set: { key: 'tags', value: ['one', 'two'] } }], snapshots: [] } };

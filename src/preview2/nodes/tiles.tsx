@@ -151,7 +151,8 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   // The rule's action, whatever the request phase: it names the disc's glyph and words, so a power transition keeps the disc
   // mounted (the arc crossfades over its glyph) instead of unmounting it. `action` is the tappable copy, gone while a request
   // is in flight or failed.
-  const ruleAction = !style || !look || look.stateClass === 'unknown' ? undefined : ruleFor(style, request.inFlight ? house.states?.get(binding.entityId)?.state ?? state ?? 'unavailable' : state ?? 'unavailable').action;
+  const rawAction = !style || !look || look.stateClass === 'unknown' ? undefined : ruleFor(style, request.inFlight ? house.states?.get(binding.entityId)?.state ?? state ?? 'unavailable' : state ?? 'unavailable').action;
+  const ruleAction = rawAction?.requiresFeature !== undefined && entity?.supportedFeatures !== undefined && (entity.supportedFeatures & rawAction.requiresFeature) === 0 ? rawAction.otherwise ? { ...rawAction, ...rawAction.otherwise } : undefined : rawAction;
   const action = ruleAction && !request.inFlight && !request.failed ? ruleAction : undefined;
   const play = () => {
     const start = () => {

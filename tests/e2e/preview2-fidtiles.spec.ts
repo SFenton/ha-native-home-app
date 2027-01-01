@@ -27,7 +27,7 @@ async function open(page: Page, view: typeof viewports[number], scheme: typeof s
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width: view.width, height: view.height });
   await page.goto(`/?preview2=1&panel=0&bezel=0&window=${encodeURIComponent(view.window)}&fixture=fidtiles&mode=use&surface=${surface}`);
-  await expect(page.locator('.sh-tile, .sh-dv-lighttile').first()).toBeVisible(patient);
+  await expect(page.locator('.sh-tile').first()).toBeVisible(patient);
   await expect(page.locator('.sh-placeholder')).toHaveCount(0, patient);
   await page.waitForTimeout(400);
 }
@@ -61,19 +61,20 @@ for (const view of viewports) for (const scheme of schemes) {
     await open(page, view, scheme, 'page:page-fid-custom-lights');
     await shot(page, 'item3-custom-lights', scheme, view);
     if (!checks) return;
-    const names = page.locator('.sh-dv-lighttile-body .sh-row-copy strong');
+    const names = tile(page, 'fid-custom-grid').locator('.sh-tile-body .sh-tile-title');
     await expect(names).toHaveCount(4);
-    await expect(page.locator('.sh-dv-lighttile-body .sh-dv-lighttile-glyph')).toHaveCount(4);
-    await expect(page.locator('.sh-dv-chev')).toHaveCount(3);
+    await expect(tile(page, 'fid-custom-grid').locator('.sh-tile-body .sh-tile-glyph')).toHaveCount(4);
     for (const name of await names.all()) {
       const box = (await name.boundingBox())!;
-      // One 17 point line: the name neither wraps nor clips.
-      expect(box.height, `${await name.textContent()} is on one line`).toBeLessThan(26);
+      // The generic tile permits two lines, without clipping.
+      expect(box.height, `${await name.textContent()} is on one line`).toBeLessThan(45);
       expect(await name.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     }
-    for (const tileBox of await page.locator('.sh-dv-lighttile').all()) {
-      const power = (await tileBox.locator('.sh-dv-disc').boundingBox())!, copy = (await tileBox.locator('.sh-dv-lighttile-body .sh-row-copy').boundingBox())!;
-      expect(power.x).toBeGreaterThanOrEqual(copy.x + copy.width - 1);
+    for (const tileBox of await tile(page, 'fid-custom-grid').locator('.sh-tile-parts').all()) {
+      const disc = tileBox.locator('.sh-tile-disc');
+      if (!await disc.count()) continue;
+      const power = (await disc.boundingBox())!, copy = (await tileBox.locator('.sh-tile-body .sh-tile-title').boundingBox())!;
+      expect(power.x >= copy.x + copy.width - 1 || power.y >= copy.y + copy.height - 1).toBe(true);
     }
   });
 
@@ -113,7 +114,7 @@ for (const view of viewports) for (const scheme of schemes) {
       await expect(node).toHaveCSS('grid-column-start', /span 1/);
       await expect(node.getByRole('button')).toHaveCount(1);
       await expect(power).toBeEnabled();
-      await expect(node.locator('.sh-dv-lighttile-glyph, .sh-tile-glyph')).toHaveCount(0);
+      await expect(node.locator('.sh-tile-glyph')).toHaveCount(0);
       const target = (await power.boundingBox())!, copy = (await node.locator('.sh-row-copy, .sh-tile-title, .sh-tile-line').first().boundingBox())!;
       expect(target.x, `${id} text stays before its power target`).toBeGreaterThanOrEqual(copy.x + copy.width - 1);
       const dimensions = await power.evaluate(button => {

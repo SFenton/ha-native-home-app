@@ -107,14 +107,6 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         dialRange: dial ? dialRange : undefined, dialDimmed: dial ? !dialRange && dial.state === 'off' && dialThermal === 'idle' : undefined,
       });
     }
-    case 'custom-lights@1': {
-      const input = source.inputs, manual = read(input.manualEntityId), mode = read(input.modeEntityId);
-      return done(source.model, phaseFor(loaded, manual, mode), {
-        manualEntityId: input.manualEntityId, manualOn: manual?.state === 'on', mode: live(mode) ? mode!.state : undefined, modes: input.fallbackModes, customMode: input.customMode,
-        manualTitle: input.manualTitle, modeTitle: input.modeTitle, sectionTitle: input.sectionTitle,
-        swatch: input.palettes.find(palette => palette.mode === (mode?.state ?? input.customMode))?.colors.map(color => `rgb(${color.red} ${color.green} ${color.blue})`),
-      });
-    }
     case 'sprinkler-controller@1': {
       const c = source.inputs.controller, battery = read(c.batteryEntityId), next = read(c.nextWateringEntityId), hub = read(c.hubConnectedEntityId);
       const zones = c.zones.map(zone => ({ valve: read(zone.valveEntityId)?.state ?? null, program: read(zone.programEntityId)?.state ?? null, last: live(read(zone.historyEntityId)) ? read(zone.historyEntityId)!.state : null }));

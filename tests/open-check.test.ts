@@ -8,8 +8,7 @@ import { createApp } from '../server/app';
 import { CompositionStore } from '../server/composition-store';
 import { matchesServedDocument } from '../server/ha-publication';
 import { StudioStore } from '../server/store';
-import { installTemplate, lightTile } from '../src/shared/composition/templates';
-import { roomLightsModal } from '../src/shared/composition/room-lights';
+import { installTemplate, lightTile, templateRef } from '../src/shared/composition/templates';
 import { createCompositionDocument, type CompositionDraft } from '../src/shared/composition/workspace';
 import { fakeHomeAssistant } from './fake-ha-publication';
 
@@ -47,8 +46,9 @@ async function studio(connected: boolean | 'down' = true) {
 }
 const live = (name: string) => ({ ...createCompositionDocument('document-published-elsewhere'), name });
 function withRetiredTileOptions(document: CompositionDraft['document']) {
-  const valid = installTemplate(document, lightTile).document;
-  valid.modals = [roomLightsModal({ id: 'demo-lights', title: 'Demo Lights', idPrefix: 'demo', members: [{ entityId: 'light.demo', title: 'Demo' }] })];
+  const ready = installTemplate(document, lightTile), valid = ready.document;
+  const modal = { id: 'demo-lights', title: 'Demo Lights', icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, parameters: {}, toolbar: { type: 'replace', groups: [] }, layout: { type: 'column', padding: { top: { type: 'token', name: 'm' }, leading: { type: 'token', name: 'm' }, bottom: { type: 'token', name: 'm' }, trailing: { type: 'token', name: 'm' } }, spacing: { type: 'token', name: 'm' }, maxWidth: { type: 'unbounded' }, scroll: 'content-fit@1', chrome: 'canonical-page@1', ground: 'host' }, presentation: { type: 'sheet', width: 'page', height: { type: 'full' }, appearance: 'system', placement: 'canonical-sheet@1', grabber: 'canonical', navigation: 'local-stack@1', close: { type: 'close', visibility: 'all-depths', placement: 'trailing', rail: 'automatic', guard: { type: 'none' } } } } as const;
+  valid.modals = [{ ...modal, toolbar: { type: 'replace', groups: [] }, components: [templateRef(lightTile, 'demo', ready.installed, { entityId: 'light.demo', name: 'Demo' })] }];
   const tile = lightTile.entry.node;
   if (tile.type !== 'state-tile') throw new Error('The light template must be a state tile');
   const stale = { ...valid, componentLibrary: valid.componentLibrary?.map(entry => entry.id === 'tpl-light-tile' ? {

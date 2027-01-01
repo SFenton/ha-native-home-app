@@ -82,7 +82,6 @@ export function nodeMinimumWidth(node: CompositionNode): number {
     const carried = node.props.bodyDiscId !== undefined && node.props.glyphPlacement !== 'leading';
     return stateTileWidths(node.title, discs, !node.icon || carried, Boolean(node.action)).minimum;
   }
-  if (node.type === 'custom-light-control') return node.props.kind === 'brightness' ? lightTileWidths(node.title, Boolean(node.props.action)).minimum : 0;
   if (node.type !== 'vacuum-control' || node.props.primitive.kind !== 'card') return 0;
   return discTileWidths(node.title, node.props.primitive.commands.length).minimum;
 }

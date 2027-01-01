@@ -19,6 +19,17 @@ const color = (modes: ('rgb' | 'hs' | 'kelvin')[] = ['rgb', 'hs', 'kelvin']) => 
 }) as NonNullable<LegacyBoundControlNode['props']['color']>;
 
 describe('W09 controls and inspectors', () => {
+  it('shows neutral off values, no Kelvin-only well, wrapping presets and reactive values', () => {
+    const send = vi.fn(), config = color(['kelvin']);
+    const view = render(<ColorPicker config={config} disabled={false} send={send} values={{ kelvin: 2700 }}/>);
+    expect(screen.queryByRole('button', { name: 'Color' })).toBeNull();
+    expect((screen.getByRole('slider', { name: 'Kelvin gradient' }) as HTMLInputElement).value).toBe('2700');
+    view.rerender(<ColorPicker config={config} disabled={false} send={send} values={{}}/>);
+    expect((screen.getByRole('slider', { name: 'Kelvin gradient' }) as HTMLInputElement).value).toBe('4000');
+    view.unmount();
+    render(<ColorPicker config={color(['rgb'])} disabled={false} send={send}/>);
+    expect((screen.getByRole('button', { name: 'Color' }) as HTMLElement).style.background).toBe('rgb(255, 255, 255)');
+  });
   it('does not dispatch a tap after visibility cancellation', async () => {
     const fire = vi.fn();
     function Held() { const hold = useHoldRepeat({ initialDelayMs: 400, repeatIntervalMs: 200 }, fire, false); return <><button onClick={hold.start}>Start</button><button onClick={hold.release}>Release</button></>; }
@@ -63,7 +74,7 @@ describe('W09 controls and inspectors', () => {
   });
   it('supports wheel keyboard, numeric channels, Kelvin and swatches with settle', () => {
     vi.useFakeTimers(); const send = vi.fn();
-    render(<ColorPicker config={color()} disabled={false} send={send} quietMs={250}/>);
+    render(<ColorPicker config={color()} disabled={false} send={send} quietMs={250} values={{ hs: [35, 75] }}/>);
     fireEvent.click(screen.getByRole('button', { name: 'Color' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Color mode' }), { target: { value: 'hs' } });
     const wheel = screen.getByRole('slider', { name: 'Hue and saturation' });

@@ -214,8 +214,6 @@
   .sh-sheet:not([data-appearance=dark]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=dark]) .sh-tile[data-disabled] { --fam-neutral-glyph: #818186; }
   @media (prefers-color-scheme: dark) { .sh-sheet:not([data-appearance=light]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=light]) .sh-tile[data-disabled] { --fam-neutral-glyph: #8E8E93; } }
   &[data-ink=muted] .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #8E8E93; } &[data-ink=muted] .sh-sheet:not([data-appearance=dark]) .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #818186; }
-  .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: 1; }
-  &[data-ink=muted] .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: .8; }
   &[data-ink=muted] .sh-tile:not(.sh-state-tile):not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink-2); }
   .sh-tile-title { font-size: 15px; font-weight: 700; line-height: 1.25; } .sh-tile-line { font-size: 13px; line-height: 1.25; color: var(--ink-2); }
   .sh-tile-text-ink { display: inline-block; max-width: 100%; vertical-align: top; }
@@ -636,7 +634,7 @@
 .sh-preview2 .sh-circle .sh-badge { top: -2px; inset-inline-end: -4px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; }
 /* sh.badge-nodes@1: a settings row's capsule sits before the chevron, centred on the row; a light tile's sits in its corner */
 .sh-preview2 .sh-settings-link .sh-badge { position: static; margin-inline-start: auto; flex: none; }
-.sh-preview2 .sh-dv-lighttile, .sh-preview2 .sh-avatar-stage { position: relative; }
+.sh-preview2 .sh-avatar-stage { position: relative; }
 /* sh.avatar@1 and the header's profile: the initials disc (the preview never draws a photo) */
 .sh-preview2 .sh-avatar-disc { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; line-height: 1; flex: none; box-sizing: border-box; font-family: var(--sh-font); }
 .sh-preview2 .sh-avatar-node { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; justify-content: center; background: none; border: 0; padding: 0; color: inherit; }

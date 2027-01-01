@@ -6,10 +6,9 @@
   .sh-swipe[data-swiping] { z-index: 6; cursor: grabbing; transition: transform .2s var(--ease-standard), box-shadow .2s var(--ease-standard); transform: scale(1.03); box-shadow: 0 6px 12px rgba(0, 0, 0, .35); }
   .sh-swipe:not([data-swiping]) { transition: transform .2s var(--ease-standard), box-shadow .2s var(--ease-standard); }
   /* The band and grabber follow every sample with no animation while dragging; at rest a live change moves both on `quick`. */
-  .sh-swipe .sh-dv-lighttile-band, .sh-swipe .sh-tile-band { transition: width .2s var(--ease-standard); }
+  .sh-swipe .sh-tile-band { transition: width .2s var(--ease-standard); }
   .sh-swipe:not([data-swiping]) .sh-swipe-grabber-pill { transition: left .2s var(--ease-standard); }
-  .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-band-ink,
-  .sh-swipe .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-body, .sh-swipe .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-band-ink { transition: clip-path .2s var(--ease-standard); }
+  .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-band-ink { transition: clip-path .2s var(--ease-standard); }
   .sh-swipe-grabber-host { position: absolute; inset: 0; z-index: 1; pointer-events: none; --sh-grabber-frosted-opacity: .24; }
   .sh-swipe-grabber-host[hidden] { display: none; }
   .sh-swipe-grabber-sharp-clip, .sh-swipe-grabber-frosted-clip { position: absolute; inset: 0; pointer-events: none; }
@@ -34,9 +33,8 @@
     .sh-swipe-grabber-pill[data-grabber-layer=sharp]::before,
     .sh-swipe-grabber-pill[data-grabber-layer=frosted]::before { inset: -4px; background: var(--sh-grabber-sharp-contrast-sprite) center / 100% 100% no-repeat; }
   }
-  .sh-swipe[data-swiping] .sh-dv-lighttile-band, .sh-swipe[data-swiping] .sh-tile-band,
-  .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-band-ink,
-  .sh-swipe[data-swiping] .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-body, .sh-swipe[data-swiping] .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-band-ink { transition: none; }
+  .sh-swipe[data-swiping] .sh-tile-band,
+  .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-band-ink { transition: none; }
   .sh-grid > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
   .sh-grid > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
   .sh-grid > .sh-node > .sh-swipe > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
@@ -44,7 +42,6 @@
 @media (prefers-reduced-motion: reduce) {
   .sh-preview2 .sh-swipe[data-swiping] { transform: none; }
   .sh-preview2 .sh-swipe:not([data-swiping]) .sh-swipe-grabber-pill { transition: none; }
-  .sh-preview2 .sh-swipe .sh-dv-lighttile-band, .sh-preview2 .sh-swipe .sh-tile-band,
-  .sh-preview2 .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-preview2 .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-band-ink,
-  .sh-preview2 .sh-swipe .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-body, .sh-preview2 .sh-swipe .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-band-ink { transition: none; }
+  .sh-preview2 .sh-swipe .sh-tile-band,
+  .sh-preview2 .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-preview2 .sh-swipe .sh-state-tile[data-band-clip=true] .sh-tile-band-ink { transition: none; }
 }

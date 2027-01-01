@@ -14,7 +14,7 @@ import { settingsKinds } from '../src/shared/composition/settings';
 afterEach(cleanup);
 
 const document = deviceControls.document as unknown as CompositionDocument;
-const types = ['settings-control', 'vacuum-control', 'custom-light-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
+const types = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
 const nodes: CompositionNode[] = [];
 const collect = (node: CompositionNode) => { nodes.push(node); compositionChildren(node).forEach(collect); };
 document.pages.forEach(page => page.components.forEach(collect));
@@ -50,7 +50,6 @@ describe('the device-controls fixture', () => {
     const kinds = (type: string) => new Set(nodes.filter(node => node.type === type).map(kindOf));
     expect(kinds('settings-control').size).toBe(settingsKinds.length);
     expect(kinds('vacuum-control').size).toBe(14);
-    expect(kinds('custom-light-control').size).toBe(8);
     expect(kinds('climate-control').size).toBe(12);
     expect(kinds('sprinkler-control').size).toBe(18);
     expect(kinds('remote-control').size).toBe(10);
@@ -245,29 +244,6 @@ describe('vacuum-control', () => {
     expect(blocked.textContent).toContain('Unavailable');
     fireEvent.click(blocked);
     expect(calls).toEqual([]);
-  });
-});
-
-describe('custom-light-control', () => {
-  it('draws a tile with the light colour and level, an off light and a light the house lacks', () => {
-    const { container } = mount('page-lights');
-    const left = frame(container, 'lt-left');
-    expect(left.textContent).toContain('100%');
-    expect((left.querySelector('.sh-dv-lighttile') as HTMLElement).style.getPropertyValue('--band')).toBe('rgb(120 240 90)');
-    expect(frame(container, 'lt-b2').textContent).toContain('Off');
-    expect(frame(container, 'lt-missing').textContent).toContain('Unavailable');
-    expect(frame(container, 'lt-mode').textContent).toContain('Holiday');
-    expect(within(frame(container, 'lt-manual')).getByRole('switch').getAttribute('aria-checked')).toBe('true');
-    expect(frame(container, 'lt-c3').textContent).toContain('Off');
-  });
-
-  it('powers a light off in Use through the overlay', () => {
-    const calls: string[] = [];
-    const overlays = vi.fn();
-    const { container, props } = mount('page-lights', { mode: 'use', onSimulatedCall: summary => calls.push(summary), onOverlayChange: overlays });
-    fireEvent.click(within(frame(container, 'lt-left')).getByRole('button', { name: 'Turn Off Left Door Light' }));
-    expect(calls).toEqual(['light.demo_left: turn off']);
-    expect(shownEntity(props.house!, overlays.mock.calls[0][0], 'light.demo_left')?.state).toBe('off');
   });
 });
 
@@ -472,7 +448,6 @@ describe('device projections', () => {
 
   it('resolves each model from its entities', () => {
     expect(project('demo-climate-whole').fields).toMatchObject({ phase: 'ready', state: 'heat', isOn: true, hvacAction: 'heating', target: 72, low: 70, high: 76 });
-    expect(project('demo-lights').fields).toMatchObject({ manualOn: true, mode: 'Holiday' });
     expect(project('demo-sprinkler').fields).toMatchObject({ batteryPercent: 82, batteryLow: false, hubConnected: true, watering: false, next: '7:00 AM' });
     expect(project('demo-vacuum').fields).toMatchObject({ state: 'docked', battery: 87, fan: 'max' });
     expect(project('demo-remote').fields).toMatchObject({ isOn: true, volume: .32 });

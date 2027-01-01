@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { planAction } from '../src/preview2/actions';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import type { CompositionActionSlot, CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
+import { doorTile, installTemplate, lightDetail, templateRef } from '../src/shared/composition/templates';
+import { compositionWarnings } from '../src/shared/composition/lints';
 
 afterEach(cleanup);
 type J = Record<string, any>;
@@ -31,6 +33,41 @@ const stateTile = (rest: J = {}): CompositionNode => ({ id: 't', title: 'Door', 
 const navTile = (rest: J = {}, presentation?: J): CompositionNode => ({ id: 'n', title: 'Nav', type: 'navigation-tile', layout: { span: 1 }, icon,
   props: { selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(home.pages[1].id), ...rest }) as never;
 const el = (container: HTMLElement, id: string) => { const node = container.querySelector<HTMLElement>(`[data-sel="node:${id}"]`)!; return node.matches('button') ? node : node.querySelector<HTMLElement>('button') ?? node; };
+
+describe('W13 W03 door sequence', () => {
+  it('keeps an off-light template picker available inside a sheet', () => {
+    const ready = installTemplate(home, lightDetail), ref = templateRef(lightDetail, 'detail', ready.installed, { entityId: 'light.example_lamp' });
+    const modal = { id: 'light-detail', title: 'Light Detail', icon, parameters: {}, toolbar: { type: 'replace', groups: [] }, layout: home.pages[0].layout, presentation: { type: 'sheet', width: 'page', height: { type: 'full' }, appearance: 'system', placement: 'canonical-sheet@1', grabber: 'canonical', navigation: 'local-stack@1', close: { type: 'close', visibility: 'all-depths', placement: 'trailing', rail: 'automatic', guard: { type: 'none' } } }, components: [ref] } as CompositionDocument['modals'][number];
+    const document = { ...ready.document, modals: [modal] };
+    const house = houseFrom({ states: [{ entityId: 'light.example_lamp', name: 'Lamp', state: 'off', supportedColorModes: ['rgb', 'color_temp'], effectList: ['None', 'Rainbow'] }] });
+    render(<Preview2 document={document} mode="use" surface={{ kind: 'modal', id: 'light-detail' }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false} house={house} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    expect((screen.getByRole('button', { name: 'Color' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Effect' }).textContent).toContain('None');
+  });
+  it('asks before opening, Cancel sends nothing, and Stop is unconfirmed', async () => {
+    const ready = installTemplate(home, doorTile), ref = templateRef(doorTile, 'door', ready.installed, { entityId: 'cover.demo_w13' });
+    const doc = { ...ready.document, pages: [{ ...home.pages[0], components: [ref] }], modals: [] } as CompositionDocument;
+    const calls = vi.fn(), overlays = vi.fn();
+    const view = (state: string) => render(<Preview2 document={doc} mode="use" surface={{ kind: 'page', id: home.pages[0].id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false} house={houseFrom({ states: [{ entityId: 'cover.demo_w13', name: 'Door', state }] })} overlay={emptyOverlay} onOverlayChange={overlays} onSimulatedCall={calls}/>);
+    const closed = view('closed');
+    fireEvent.click(closed.getByRole('button', { name: 'Open Door' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(calls).not.toHaveBeenCalled();
+    closed.unmount();
+    const opening = view('opening');
+    fireEvent.click(opening.getByRole('button', { name: 'Stop Door' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await Promise.resolve();
+    expect(calls).toHaveBeenCalledWith('Door: stop cover');
+  });
+  it('does not warn for sequence confirms, swipe actions, or safety Stop', () => {
+    expect(compositionWarnings({ action: { type: 'sequence', steps: [{ type: 'confirm' }, { type: 'call-service', domain: 'lock', service: 'unlock' }] } })).toEqual([]);
+    expect(compositionWarnings({ props: { swipe: { axis: 'horizontal', commit: 'release', action: { type: 'call-service', domain: 'cover', service: 'set_cover_position' } } } })).toEqual([]);
+    expect(compositionWarnings({ type: 'call-service', domain: 'cover', service: 'stop_cover' })).toEqual([]);
+    expect(compositionWarnings({ type: 'call-service', domain: 'lock', service: 'unlock' })).toHaveLength(1);
+  });
+});
 
 describe('badges in the preview', () => {
   it('draws the value, and nothing for a value of 0 or for none', () => {

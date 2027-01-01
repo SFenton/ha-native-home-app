@@ -32,11 +32,15 @@ Dial
 Dial Control
 Arc
 Ready-Made
-4
+8
 Light Tile
 Switch / Power Tile
 Security System
 Binary Sensor Tile
+Light Detail Sheet
+Lock Tile
+Garage Door Tile
+Blind / Cover Tile
 
 [names]
 Close

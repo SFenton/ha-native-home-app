@@ -88,7 +88,7 @@ export class CompositionReferences {
       const endpoint = (id: unknown) => {
         if (typeof id === 'string' && entityId.test(id)) this.add({ target: { type: 'entity', id }, path, reader, from: source.id, kind: 'definition' });
       };
-      const entitySlot = /entity_?ids?$/i.test(field) || field === 'copySourceId';
+      const entitySlot = /entity_?ids?$/i.test(field);
       if (typeof value === 'string' && entitySlot) endpoint(value);
       if (Array.isArray(value)) { value.forEach((item, at) => visit(item, [...path, at], field)); return; }
       if (!record(value)) return;

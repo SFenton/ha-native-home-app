@@ -66,7 +66,7 @@ const roomCard = (id: string, title: string, sourceId: string, kind: string, ico
 /** The light tiles leave `layout.span` unset, so the grid gives each the tracks its content needs. */
 const fidLightEntity = (sourceId: string) => {
   const key = sourceId.replace('fid-light-', '');
-  return `light.demo_fid_${key === 'dim' ? 'dimmer' : key === 'off' ? 'office' : key}`;
+  return `light.demo_fid_${key === 'dim' ? 'dimmer' : key === 'off' ? 'office' : key === 'bed' ? 'bed_a' : key}`;
 };
 const lightTile = (id: string, title: string, sourceId: string) => ({
   id, type: 'component-ref', componentId: 'tpl-light-tile', layout: {},
@@ -85,10 +85,6 @@ const compactPairTile = (id: string, title: string, sourceId: string) => {
     },
   };
 };
-const brightness = (id: string, title: string, entityId: string, withAction: boolean) => ({
-  id, title, type: 'custom-light-control', layout: {},
-  props: { sourceId: 'fid-custom-lights', kind: 'brightness', entityId, ...(withAction ? { action: { type: 'present', modalId: 'modal-demo', arguments: {}, ifPresented: 'reject' } } : {}) },
-});
 const plainTile = {
   id: 'fid-quick-chores', title: 'Chores', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('checklist'),
   props: { family: 'neutral', selected: 'none', subtitle: literal('') }, action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
@@ -146,9 +142,9 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
       ], 'tile@1', 2),
     ]),
     basePage('page-fid-custom-lights', 'Custom Lights', [grid('fid-custom-grid', 'Custom Lights', [
-      brightness('fid-cl-living', 'Living Room Lamp', 'light.demo_fid_dimmer', true), brightness('fid-cl-bed', 'Bedroom Reading Light', 'light.demo_fid_bed_a', true),
-      brightness('fid-cl-off', 'Office Lamp', 'light.demo_fid_office', true), brightness('fid-cl-dead', 'Hall Sconce', 'light.demo_fid_dead', false),
-    ], 'tile@1', 4)]),
+      lightTile('fid-cl-living', 'Living Room Lamp', 'fid-light-dim'), lightTile('fid-cl-bed', 'Bedroom Reading Light', 'fid-light-bed'),
+      lightTile('fid-cl-off', 'Office Lamp', 'fid-light-off'), lightTile('fid-cl-dead', 'Hall Sconce', 'fid-light-dead'),
+    ], 'tile@1', 2)]),
     basePage('page-fid-quick', 'Quick Links', [grid('fid-quick-grid', 'Quick Links', [plainTile], 'tile@1', 2)]),
   ];
   document.pages = [...document.pages, ...pages] as CompositionDocument['pages'];
@@ -181,14 +177,11 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
     room('fid-st-partial', ['light.demo_fid_kitchen', 'light.demo_fid_hall']),
     homeStatus('fid-st-range', { projection: 'entity', entityIds: ['input_text.demo_fid_range'] }), homeStatus('fid-st-missing', { projection: 'entity', entityIds: ['input_text.demo_fid_range_gone'] }),
     entitySource('fid-temp-a', 'sensor.demo_fid_temp_a'), entitySource('fid-temp-gone', 'sensor.demo_fid_temp_gone'),
-    entitySource('fid-light-dim', 'light.demo_fid_dimmer'), entitySource('fid-light-plain', 'light.demo_fid_plain'), entitySource('fid-light-off', 'light.demo_fid_office'), entitySource('fid-light-dead', 'light.demo_fid_dead'),
+    entitySource('fid-light-dim', 'light.demo_fid_dimmer'), entitySource('fid-light-bed', 'light.demo_fid_bed_a'), entitySource('fid-light-plain', 'light.demo_fid_plain'), entitySource('fid-light-off', 'light.demo_fid_office'), entitySource('fid-light-dead', 'light.demo_fid_dead'),
     entitySource('fid-vent-open-source', 'cover.demo_fid_vent_open'), entitySource('fid-vent-closed-source', 'cover.demo_fid_vent_closed'),
     entitySource('fid-window-source', 'binary_sensor.demo_fid_window'), entitySource('fid-window-off-source', 'binary_sensor.demo_fid_window_off'), entitySource('fid-window-gone-source', 'binary_sensor.demo_fid_window_gone'),
     entitySource('fid-lamp-source', 'light.demo_fid_dimmer'),
-    { id: 'fid-custom-lights', kind: 'model', model: 'custom-lights@1', inputs: {
-      sectionTitle: 'Fidelity', manualTitle: 'Manual', modeTitle: 'Mode', manualEntityId: 'input_boolean.demo_manual', modeEntityId: 'input_select.demo_mode', groupEntityId: 'light.demo_group',
-      customMode: 'Custom', fallbackModes: ['Warm White', 'Custom'], palettes: [], resetKelvin: 2700, resetBrightness: 255, resetTransition: 1,
-      lights: [['Living Room Lamp', 'light.demo_fid_dimmer'], ['Bedroom Reading Light', 'light.demo_fid_bed_a'], ['Office Lamp', 'light.demo_fid_office'], ['Hall Sconce', 'light.demo_fid_dead']].map(([title, entityId]) => ({ title, entityId })) } },
+
   ] as CompositionDocument['dataSources'];
   return { document, house: houseFrom({ states: [...deviceStates, ...fidtilesStates] }) };
 }

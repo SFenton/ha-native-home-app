@@ -11,7 +11,7 @@ test.beforeEach(() => { test.slow(); });
 const patient = { timeout: 20_000 };
 
 const pages = [
-  ['settings', 'page-settings', 'Settings'], ['vacuum', 'page-vacuum', 'Vacuum'], ['custom-light', 'page-lights', 'Custom Lights'],
+  ['settings', 'page-settings', 'Settings'], ['vacuum', 'page-vacuum', 'Vacuum'],
   ['climate', 'page-climate', 'Climate'], ['sprinkler', 'page-sprinklers', 'Sprinklers'], ['remote', 'page-remote', 'Remote'],
 ] as const;
 

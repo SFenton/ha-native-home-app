@@ -2069,7 +2069,7 @@ used none of them reads as before, except that a `text` parameter bound to a ser
 The root of the expansion has the reference's id and width. Every inner node has the id `<ref id>~<inner id>` (`~` is outside the id alphabet, so it cannot clash).
 Bindings are applied by node id and field path (`props/sourceId`), taking the place's value from `args`. A reference inside a body is refused
 (`invalid_combination`), so expansion is one level and always ends. The expanded document is the library's removal plus these additions, in this order:
-1. every key `sourceId`, `providerId` (or ending in either, except `copySourceId`) whose value is the id of a source the entry owns is rewritten to
+1. every key `sourceId`, `providerId` (or ending in either) whose value is the id of a source the entry owns is rewritten to
    `<ref id>~<source id>`, and so is each string of a list under a key ending `SourceIds` or `ProviderIds`. This happens first, so an argument is never rewritten;
 2. each bound node field takes the argument of its parameter;
 3. node ids and the root's width are set as above;
@@ -2097,8 +2097,10 @@ reachable everywhere else). The body names it by its plain id (`state`); a refer
 | `args` | every param needs a value at `<ref>/args/<name>` (`missing_required`), a key that is not a param is `unknown_field`, an id kind that names nothing is `invalid_reference` (a source, a page, a sheet or a local state field), an `entity-id` that is not `domain.object` is `invalid_value`; a value a bound field's own rule refuses is reported at the argument with that rule's code |
 
 **Field kinds.** `fieldKind` classifies a string field by its name and where it sits, first match wins: `pageId` is `page-id`, `modalId` is `modal-id`, `stateId` is
-`state-id`, `entityId`, `copySourceId` and any key ending `EntityId` are `entity-id`, and so is the literal `value` under an `entityId` or `entity_id` key (D6: a service
-target's `entity_id/value`); a key ending `sourceId` or `providerId` (not `copySourceId`) is `source-id`; `name` of an `sf-symbol` is `symbol`; `value` of any other `literal` and a
+The W13 inbox provides generic Light Detail, Lock Tile, Garage Door Tile and Blind / Cover Tile templates. The lock and door tiles use W03 `confirm` sequences; the door's Stop remains unconfirmed and immediate. The Light Detail template separates RGB and Kelvin controls so unsupported channels disappear. Legacy custom-light controls and their provider are retired; use bound controls and state tiles instead.
+
+`state-id`, `entityId` and any key ending `EntityId` are `entity-id`, and so is the literal `value` under an `entityId` or `entity_id` key (D6: a service
+target's `entity_id/value`); a key ending `sourceId` or `providerId` is `source-id`; `name` of an `sf-symbol` is `symbol`; `value` of any other `literal` and a
 node's own `title` are `text`. No other field may be a parameter. The same table classifies a field of an owned source (`entityId/value`).
 
 **Arguments are checked as the field they fill.** The compiler expands the document and compiles it, giving each derived id (`<ref>~<id>`) a plain stand-in for

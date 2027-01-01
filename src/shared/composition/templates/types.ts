@@ -3,7 +3,7 @@ import type { StateStyleDefinition } from '../state-styles';
 
 export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning';
 export interface TemplateEntity { entityId: string; deviceClass?: string }
-export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile'] as const;
+export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'bound-control'] as const;
 export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
 export interface TemplateQuestion {
   readonly param: string;
@@ -24,6 +24,8 @@ export interface MakerTemplate {
   readonly glyph: string;
   readonly accepts: readonly string[];
   readonly quickAdd: readonly string[];
+  readonly quickAddClasses?: readonly string[];
+  readonly quickAddExcept?: readonly string[];
   readonly questions: readonly TemplateQuestion[];
   readonly styles: readonly StateStyleDefinition[];
   readonly sample: TemplateSample;

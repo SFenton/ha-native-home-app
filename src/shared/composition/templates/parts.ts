@@ -7,7 +7,7 @@ export const SOURCE = 'src-entity';
 export const literal = <T extends string | number | boolean>(value: T) => ({ type: 'literal' as const, value });
 export const symbol = (name: string) => ({ type: 'sf-symbol' as const, name, rendering: 'canonical' as const, unavailable: 'fallback' as const });
 export const points = (value: number) => ({ type: 'points' as const, value });
-export const token = (name: 'xs' | 'm') => ({ type: 'token' as const, name });
+export const token = (name: 'xs' | 's' | 'm' | 'l') => ({ type: 'token' as const, name });
 export const insets = (top: number, side: number, bottom = top) => ({ top: points(top), bottom: points(bottom), leading: points(side), trailing: points(side) });
 export const rgb = (red: number, green: number, blue: number) => ({ type: 'solid-rgb' as const, red, green, blue });
 export const rgba = (red: number, green: number, blue: number, alpha: number) => ({ type: 'rgba' as const, red, green, blue, alpha });
@@ -36,6 +36,7 @@ export function assertGenericTemplateEntry(entry: ComponentEntry): void {
     if (!(TEMPLATE_NODE_TYPES as readonly string[]).includes(node.type)) throw new Error(`Template node ${node.type} is not generic.`);
     if ('binding' in node && node.binding && typeof node.binding === 'object' && 'projection' in node.binding) throw new Error(`Template node ${node.id} has a model projection.`);
     if (node.type === 'state-tile') for (const [key, value] of Object.entries(node.props)) if (key.toLowerCase().includes('action') || key === 'swipe' || key === 'discs') action(value);
+    if (node.type === 'bound-control') for (const key of ['onAction', 'offAction', 'color', 'options', 'optionsFrom'] as const) action(key in node ? (node as unknown as Record<string, unknown>)[key] : (node.props as unknown as Record<string, unknown>)[key]);
     if ('action' in node) action(node.action);
     if ('children' in node) node.children?.forEach(walk);
   };

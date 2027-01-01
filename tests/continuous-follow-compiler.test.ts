@@ -5,7 +5,6 @@ import { CompositionValidationError } from '../src/shared/composition/json';
 import { expandDocument, expandRef } from '../src/shared/composition/components';
 import { installTemplate, lightTile, templateRef } from '../src/shared/composition/templates';
 import { recommendedLightFade, transitionField } from '../src/shared/composition/commit-fade';
-import { roomLightsSections } from '../src/shared/composition/room-lights';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 
 const base = JSON.parse(readFileSync(new URL('./fixtures/composition-first-slice.json', import.meta.url), 'utf8')).document as CompositionDocument;
@@ -60,9 +59,8 @@ describe('continuous follow compiler', () => {
     expect(installTemplate(installed, lightTile).document.componentLibrary!.find(item => item.id === 'tpl-light-tile')).toBe(entry);
     const ready = installTemplate(base, lightTile);
     expect(templateRef(lightTile, 'parent', ready.installed, { entityId: 'light.demo', name: 'Parent', follow: policy(['child']) }).values?.swipeFollow).toEqual(policy(['child']));
-    const options = { idPrefix: 'group', group: 'light.group', members: [{ entityId: 'light.demo_a', title: 'A' }, { entityId: 'light.demo_b', title: 'B' }] };
-    expect((roomLightsSections(options)[0] as any).children[0].values).toBeUndefined();
-    expect((roomLightsSections({ ...options, follow: { mode: 'scale', display: 'mean' } })[0] as any).children[0].values.swipeFollow).toEqual(policy(['group-member-1', 'group-member-2']));
+    expect(templateRef(lightTile, 'group', ready.installed, { entityId: 'light.group', name: 'Group' }).values).toBeUndefined();
+    expect(templateRef(lightTile, 'group', ready.installed, { entityId: 'light.group', name: 'Group', follow: { mode: 'scale', display: 'mean', targets: ['group-member-1', 'group-member-2'] } }).values?.swipeFollow).toEqual(policy(['group-member-1', 'group-member-2']));
   });
   it('preserves authored and absent fades, while deriving fades for fresh and explicit commits', () => {
     const swipe = (doc: CompositionDocument) => {

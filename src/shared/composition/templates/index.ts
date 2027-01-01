@@ -7,3 +7,7 @@ export { lightTile } from './light-tile';
 export { powerTile } from './power-tile';
 export { securitySystem } from './security-system';
 export { binarySensorTile, binarySensorLook } from './binary-sensor-tile';
+export { lightDetail } from './light-detail';
+export { lockTile } from './lock-tile';
+export { doorTile } from './door-tile';
+export { coverTile } from './cover-tile';

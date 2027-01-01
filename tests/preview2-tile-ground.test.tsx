@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { tilecontractStory } from '../src/preview2/fixtures/tilecontract-story';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
-import { BrightnessTile } from '../src/preview2/nodes/custom-lights';
 import { grabberFrostedSprite, grabberInBand, grabberInkPolarity, grabberPlacement, grabberScissorSplit, grabberSharpSprite, measureGrabberInk, swipeTrackMetrics } from '../src/preview2/nodes/swipe';
 import { RenderCtx } from '../src/preview2/render-context';
 import type { CompositionDocument } from '../src/shared/composition/schema';
@@ -312,7 +311,6 @@ describe('Preview2 tile ground', () => {
     expect(devices).not.toContain('.sh-state-tile.sh-class-unknown { opacity');
     expect(devices).not.toContain('.sh-state-tile.sh-class-warning .sh-tile-glyph');
     expect(devices).not.toContain('.sh-state-arc');
-    expect(devices).toContain('.sh-dv-lighttile[data-full=true]:not([data-band-clip=true]) .sh-dv-lighttile-body { color: #1C1C1E; }');
     expect(preview).not.toContain('.sh-sheet:not([data-appearance=dark]) .sh-state-tile { --neutral-ink: #1C1C1E');
     expect(preview).toContain('.sh-preview2 .sh-state-tile.sh-class-warning:not([data-disabled]):not(.sh-unavailable) { --glyph: var(--warn); }');
     expect(preview).not.toContain('.sh-class-in-progress');
@@ -475,18 +473,6 @@ describe('Preview2 tile ground', () => {
     expect(grabberInBand(0.2, 180, 10, false)).toBe(true);
     expect(grabberInBand(0.2, 180, 10, true)).toBe(true);
     expect(grabberInBand(0.02, 180, 10, true)).toBe(false);
-
-    const { document, house } = tilecontractStory();
-    const fullLight = render(<RenderCtx.Provider value={{ document, mode: 'use', house, overlay: emptyOverlay, stateStyles: document.stateStyles, env: { states: {}, inputs: {}, area: {}, scope: {} }, run: vi.fn(), surface: 'page' } as never}>
-      <BrightnessTile title="Full" entity={{ entityId: 'light.demo_tc_full', name: 'Full', state: 'on', brightness: 255, supportedColorModes: ['brightness'] }}/>
-      <BrightnessTile title="Twenty" entity={{ entityId: 'light.demo_tc_twenty', name: 'Twenty', state: 'on', brightness: 51, supportedColorModes: ['brightness'] }}/>
-    </RenderCtx.Provider>);
-    const tiles = fullLight.container.querySelectorAll<HTMLElement>('.sh-dv-lighttile');
-    expect(tiles[0].getAttribute('data-full')).toBe('true');
-    expect(tiles[0].getAttribute('data-partial')).toBeNull();
-    expect(tiles[1].getAttribute('data-partial')).toBe('true');
-    expect(tiles[1].getAttribute('data-full')).toBeNull();
-    expect(tiles[1].querySelector('.sh-dv-lighttile-actions')).not.toBeNull();
 
     // Disabled tiles drop authored glyph tints just like Native `UKGlassTileView`, while enabled idle tiles keep them.
     const disabledStory = tilecontractStory();

@@ -42,7 +42,7 @@
           "src/": 49
         },
         "garage door": {
-          "src/": 18
+          "src/": 10
         },
         "grill": {
           "src/": 39
@@ -70,7 +70,7 @@
         },
         "sprinkler": {
           "server/": 1,
-          "src/": 106
+          "src/": 105
         },
         "vacation": {
           "server/": 1,
@@ -78,7 +78,7 @@
         },
         "vacuum": {
           "server/": 4,
-          "src/": 306
+          "src/": 305
         },
         "wake light": {
           "src/": 24
@@ -91,9 +91,6 @@
           "scripts/": 2,
           "src/": 8,
           "tests/": 8
-        },
-        "front yard": {
-          "src/": 7
         },
         "guest room": {
           "src/": 6,
