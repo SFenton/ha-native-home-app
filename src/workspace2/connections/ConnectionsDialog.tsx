@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { broker, connectionDraft, localImage, localSample, localShape, requestDraft, type BrokerRequest, type BrokerResult, type Connection } from './api';
+import { broker, clearHttpCapture, connectionDraft, localImage, localSample, localShape, requestDraft, type BrokerRequest, type BrokerResult, type Connection } from './api';
 import { SecretField } from './SecretField';
 import { HttpValues } from './HttpValues';
 import { capturedShape } from '../data/samples';
@@ -26,16 +26,20 @@ export default function ConnectionsDialog() {
   const [test, setTest] = useState<TestResult>(), [params, setParams] = useState('{}'), [body, setBody] = useState(''), [confirm, setConfirm] = useState(false);
   const [testError, setTestError] = useState('');
   const [file, setFile] = useState<{ contentType: string; filename: string; base64: string }>();
-  const activeRequestId = useRef<string | undefined>(undefined), testRunSeq = useRef(0);
+  const [deletingRequestId, setDeletingRequestId] = useState<string>(), [deletingHadResult, setDeletingHadResult] = useState(false);
+  const activeRequestId = useRef<string | undefined>(undefined), testRunSeq = useRef(0), requestsRef = useRef<BrokerRequest[]>([]), requestsLoadSeq = useRef(0), deletingRef = useRef<string | undefined>(undefined);
   const clearTest = () => { testRunSeq.current++; setTest(undefined); setTestError(''); setConfirm(false); };
+  const setRequestList = (next: BrokerRequest[]) => { requestsRef.current = next; setRequests(next); };
+  const exists = (id: string) => requestsRef.current.some(item => item.id === id);
   const selectRequest = (next?: BrokerRequest, reset = true) => {
     if (reset || activeRequestId.current !== next?.id) clearTest();
     activeRequestId.current = next?.id; setRequest(next);
   };
   const load = async () => {
+    const seq = ++requestsLoadSeq.current;
     setStatus('Loading…'); setError('');
-    try { const [c, r] = await Promise.all([broker<{ revision: number; connections: Connection[] }>('connections'), broker<{ revision: number; requests: BrokerRequest[] }>('requests')]); setConnections(c.connections); setRequests(r.requests); setRevision(Math.max(c.revision, r.revision)); setStatus(''); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Home Assistant is offline.'); setStatus(''); }
+    try { const [c, r] = await Promise.all([broker<{ revision: number; connections: Connection[] }>('connections'), broker<{ revision: number; requests: BrokerRequest[] }>('requests')]); if (seq === requestsLoadSeq.current) { setConnections(c.connections); setRequestList(r.requests); setRevision(Math.max(c.revision, r.revision)); setStatus(''); } }
+    catch (reason) { if (seq === requestsLoadSeq.current) { setError(reason instanceof Error ? reason.message : 'Home Assistant is offline.'); setStatus(''); } }
   };
   useEffect(() => { void load(); }, []);
   const run = async (action: () => Promise<unknown>, rethrow = false) => { setError(''); try { await action(); await load(); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not complete the request.'); if (rethrow) throw reason; } };
@@ -47,6 +51,7 @@ export default function ConnectionsDialog() {
   });
   const saveRequest = () => request && run(async () => {
     const result = await broker<{ request: BrokerRequest }>(`requests/${request.id}`, 'PUT', { request: writeRequest(request), expectedRevision: revision || undefined });
+    setRequestList([...requestsRef.current.filter(item => item.id !== result.request.id), result.request]);
     if (activeRequestId.current === request.id) selectRequest(result.request, false);
   });
   const validateTest = () => {
@@ -55,34 +60,51 @@ export default function ConnectionsDialog() {
     setTestError(''); return { params: p.value as Record<string, Json>, ...(b.value !== undefined ? { body: b.value } : {}) };
   };
   const beginTest = () => {
+    if (deletingRef.current !== undefined) return;
     const values = validateTest(); if (!values || !request) return;
     setTest(undefined);
     if (request.method !== 'GET') { setConfirm(true); return; }
     void testRequest(values);
   };
   const testRequest = async (values: { params: Record<string, Json>; body?: Json }, confirmed = false) => {
-    if (!request) return;
+    if (!request || deletingRef.current !== undefined) return;
     const requestId = request.id, method = request.method, seq = ++testRunSeq.current;
     setTestError('');
     try {
       const data = await broker<BrokerResult>(`requests/${requestId}/test`, 'POST', { ...values, ...(method !== 'GET' ? { confirmWrite: confirmed } : {}), ...(file ? { file } : {}) });
-      if (seq === testRunSeq.current && activeRequestId.current === requestId) setTest({ requestId, data });
+      if (seq === testRunSeq.current && activeRequestId.current === requestId && exists(requestId)) setTest({ requestId, data });
     } catch (reason) {
-      if (seq === testRunSeq.current && activeRequestId.current === requestId) setTestError(reason instanceof Error ? reason.message : 'Could not complete the request.');
+      if (seq === testRunSeq.current && activeRequestId.current === requestId && exists(requestId)) setTestError(reason instanceof Error ? reason.message : 'Could not complete the request.');
     }
   };
   const deleteRequest = () => {
-    if (!request) return;
+    if (!request || deletingRef.current !== undefined) return;
     const requestId = request.id;
+    deletingRef.current = requestId; setDeletingRequestId(requestId);
+    setDeletingHadResult(test?.requestId === requestId);
     clearTest();
-    const seq = testRunSeq.current;
+    clearHttpCapture(requestId);
     void run(async () => {
-      await broker(`requests/${requestId}`, 'DELETE', { expectedRevision: revision || undefined });
-      if (seq === testRunSeq.current && activeRequestId.current === requestId) selectRequest();
+      try {
+        await broker(`requests/${requestId}`, 'DELETE', { expectedRevision: revision || undefined });
+        clearTest(); clearHttpCapture(requestId);
+        requestsLoadSeq.current++;
+        setRequestList(requestsRef.current.filter(item => item.id !== requestId));
+        if (activeRequestId.current === requestId) selectRequest();
+      } finally {
+        deletingRef.current = undefined; setDeletingRequestId(undefined); setDeletingHadResult(false);
+      }
     });
   };
   const origin = connections.find(item => item.id === request?.connectionId)?.baseUrl ?? request?.connectionId ?? '';
-  const currentTest = test && test.requestId === request?.id ? test : undefined;
+  const currentTest = test && test.requestId === request?.id && requests.some(item => item.id === test.requestId) ? test : undefined;
+  const showCapture = currentTest || (deletingRequestId === request?.id && deletingHadResult);
+  const capture = (kind: 'sample' | 'shape') => {
+    if (!currentTest || deletingRef.current !== undefined || !exists(currentTest.requestId)) return;
+    const { requestId, data } = currentTest;
+    if (kind === 'shape') { if (data.body !== undefined) localShape(requestId, capturedShape(data.body)); setStatus('Response shape saved locally for preview.'); }
+    else { if (data.body !== undefined) localSample(requestId, data.body); if (data.image) localImage(requestId, data.image); setStatus('Sample saved locally for preview.'); }
+  };
   return <div className="w2-http"><h3>Connections &amp; Requests</h3>
     <p className="w2-caption">Home Assistant stores the connection and its secrets; published documents hold only request IDs and parameters. <button type="button" onClick={() => void load()}>Reload</button></p>
     {status && <p role="status">{status}</p>}{error && <p role="alert" className="w2-error-text">{error}</p>}{warning && <p role="alert">{warning}</p>}
@@ -117,20 +139,20 @@ export default function ConnectionsDialog() {
         <label>Access<select value={request.access} onChange={event => setRequest({ ...request, access: event.target.value as BrokerRequest['access'] })}>{['authenticated', 'admin'].map(value => <option key={value}>{value}</option>)}</select></label>
         <label><input type="checkbox" checked={request.allowWrite} onChange={event => setRequest({ ...request, allowWrite: event.target.checked })}/> Allow writes</label>
         {field('Cache seconds', String(request.cacheSeconds), value => setRequest({ ...request, cacheSeconds: Number(value) }), 'number')}
-        <button type="button" onClick={saveRequest}>Save Request</button><button type="button" onClick={deleteRequest}>Delete Request</button>
+        <button type="button" onClick={saveRequest}>Save Request</button><button type="button" disabled={deletingRequestId !== undefined} onClick={deleteRequest}>Delete Request</button>
         <h4>Test Request</h4><label>Parameters (JSON)<textarea value={params} onChange={event => { setParams(event.target.value); setConfirm(false); setTestError(''); }}/></label><label>Body (JSON)<textarea value={body} onChange={event => { setBody(event.target.value); setConfirm(false); setTestError(''); }}/></label>
         <label>Upload (256 KiB maximum)<input type="file" onChange={event => { const chosen = event.target.files?.[0]; if (!chosen) { setFile(undefined); return; } if (chosen.size > 262144) { setError('The upload is too large.'); return; } const reader = new FileReader(); reader.onload = () => setFile({ contentType: chosen.type, filename: chosen.name, base64: String(reader.result).split(',')[1] }); reader.readAsDataURL(chosen); }}/></label>
         {testError && <p role="alert" className="w2-error-text">{testError}</p>}
-        <button type="button" onClick={beginTest}>Run Test</button>
-        {currentTest && <div role="status"><p>{currentTest.data.status} · {currentTest.data.durationMs} ms · {currentTest.data.bytes} bytes</p>{currentTest.data.image ? <img alt="Test response" src={`data:${currentTest.data.image.mimeType};base64,${currentTest.data.image.base64}`}/> : <pre>{json(currentTest.data.body)}</pre>}
-          <button type="button" disabled={currentTest.data.body === undefined} onClick={() => { if (currentTest.data.body !== undefined) localShape(currentTest.requestId, capturedShape(currentTest.data.body)); setStatus('Response shape saved locally for preview.'); }}>Use as response shape</button>
-          <button type="button" onClick={() => { if (currentTest.data.body !== undefined) localSample(currentTest.requestId, currentTest.data.body); if (currentTest.data.image) localImage(currentTest.requestId, currentTest.data.image); setStatus('Sample saved locally for preview.'); }}>Keep as sample</button></div>}
+        <button type="button" disabled={deletingRequestId !== undefined} onClick={beginTest}>Run Test</button>
+        {showCapture && <div role="status">{currentTest && <><p>{currentTest.data.status} · {currentTest.data.durationMs} ms · {currentTest.data.bytes} bytes</p>{currentTest.data.image ? <img alt="Test response" src={`data:${currentTest.data.image.mimeType};base64,${currentTest.data.image.base64}`}/> : <pre>{json(currentTest.data.body)}</pre>}</>}
+          <button type="button" disabled={deletingRequestId !== undefined || currentTest?.data.body === undefined} onClick={() => capture('shape')}>Use as response shape</button>
+          <button type="button" disabled={deletingRequestId !== undefined} onClick={() => capture('sample')}>Keep as sample</button></div>}
       </div>}
     </section></div>
     <AlertDialog.Root open={confirm} onOpenChange={setConfirm}><AlertDialog.Portal><AlertDialog.Backdrop className="w2-backdrop"/><AlertDialog.Viewport className="w2-dialog-viewport"><AlertDialog.Popup className="w2-scope w2-dialog w2-dialog-s">
       <header className="w2-dialog-head"><AlertDialog.Title>Confirm {request?.method} request?</AlertDialog.Title></header>
       <AlertDialog.Description className="w2-dialog-text">{request?.name} · {origin}</AlertDialog.Description>
-      <footer className="w2-dialog-foot"><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="w2-primary" onClick={() => {
+      <footer className="w2-dialog-foot"><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="w2-primary" disabled={deletingRequestId !== undefined} onClick={() => {
         setConfirm(false); const values = validateTest(); if (values) void testRequest(values, true);
       }}>Confirm {request?.method}</button></footer>
     </AlertDialog.Popup></AlertDialog.Viewport></AlertDialog.Portal></AlertDialog.Root>

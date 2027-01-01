@@ -30,6 +30,7 @@ let version = 0;
 const notify = () => { version++; listeners.forEach(listener => listener()); };
 const get = (key: string) => { try { return sessionStorage.getItem(key) ?? memory.get(key); } catch { return memory.get(key); } };
 const put = (key: string, value: string) => { memory.set(key, value); try { sessionStorage.setItem(key, value); } catch { /* session-only fallback */ } notify(); };
+const remove = (key: string) => { memory.delete(key); try { sessionStorage.removeItem(key); } catch { /* session-only fallback */ } };
 export function useHttpCapture(id?: string): { sample?: Json; image?: string; shape?: Shape } {
   useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => version);
   return id ? { sample: localSample(id), image: localImage(id), shape: localShape(id) } : {};
@@ -47,4 +48,7 @@ export const imageKey = (id: string) => `http-request-image:${id}`;
 export function localImage(id: string, value?: { mimeType: string; base64: string }): string | undefined {
   if (value) { const data = `data:${value.mimeType};base64,${value.base64}`; put(imageKey(id), data); return data; }
   return get(imageKey(id));
+}
+export function clearHttpCapture(id: string): void {
+  remove(sampleKey(id)); remove(shapeKey(id)); remove(imageKey(id)); notify();
 }
