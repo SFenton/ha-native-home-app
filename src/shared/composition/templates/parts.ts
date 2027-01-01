@@ -15,6 +15,8 @@ export const pair = <T extends ReturnType<typeof rgb> | ReturnType<typeof rgba>>
 export const is = (...states: string[]): Predicate => ({ type: 'state', sourceId: SOURCE, path: ['state'], in: states });
 export const entitySource = (entityId: string) => ({ id: SOURCE, kind: 'ha-entity' as const, entityId: literal(entityId) });
 
+export const numberedSuffix = (id: string, base: string): boolean => id.startsWith(`${base}-`) && /^\d+$/.test(id.slice(base.length + 1));
+
 export function defineTemplate(template: Omit<MakerTemplate, 'entry'> & { entry: Omit<ComponentEntry, 'params' | 'bindings'> }): MakerTemplate {
   const { id, name, sources, node, ...rest } = template.entry;
   return { ...template, entry: { id, name, params: template.questions.map(({ param, kind, label }) => ({ name: param, kind, label })),

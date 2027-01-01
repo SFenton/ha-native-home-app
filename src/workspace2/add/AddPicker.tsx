@@ -13,8 +13,7 @@ import { canSetAppLaunchTarget, type AppLaunchTarget } from '../../shared/compos
 import { Icon } from '../../ui';
 import EntityList from '../pickers/EntityList';
 import { recents, remember } from '../pickers/entities';
-import { humidifiersOf, NO_STYLE_FITS, tileChoices, tileKinds, tileTypes, typeForEntity, type Made, type TileType } from './catalog';
-import { templateById } from '../../shared/composition/templates';
+import { humidifiersOf, NO_STYLE_FITS, tileChoices, tileKinds, tileType, tileTypes, typeForEntity, type Made, type TileType } from './catalog';
 import TemplatePreview from './TemplatePreview';
 import { useWorkspaceData } from '../pickers/WorkspaceData';
 import type { EntityRow } from '../pickers/entities';
@@ -44,12 +43,12 @@ export function offeredTypes(document: CompositionDocument, destination: Destina
  * goes to Entities with its domains set; an entity added directly becomes the tile that fits its domain, already bound.
  */
 export default function AddPicker({ document, destination, onChoose, onClose, initialType, templates }: { document: CompositionDocument; destination: Destination; onChoose: (choice: AddChoice) => void; onClose: () => void; templates?: (query: string) => ReactNode; initialType?: string }) {
-  const [segment, setSegment] = useState<'tiles' | 'templates' | 'entities'>(initialType && !tileTypes.find(type => type.key === initialType)?.asks ? 'entities' : 'tiles');
+  const [segment, setSegment] = useState<'tiles' | 'templates' | 'entities'>(initialType && !tileType(initialType, document)?.asks ? 'entities' : 'tiles');
   const [query, setQuery] = useState('');
-  const [wanted, setWanted] = useState<TileType | undefined>(() => initialType && !tileTypes.find(type => type.key === initialType)?.asks ? tileTypes.find(type => type.key === initialType) : undefined);
+  const [wanted, setWanted] = useState<TileType | undefined>(() => initialType && !tileType(initialType, document)?.asks ? tileType(initialType, document) : undefined);
   // A tile is not one thing: "Tile" asks what it should do before anything is added.
   const [asking, setAsking] = useState(false);
-  const [modelAsk, setModelAsk] = useState(() => tileTypes.find(type => type.key === initialType && type.asks));
+  const [modelAsk, setModelAsk] = useState(() => initialType ? (tileType(initialType, document)?.asks ? tileType(initialType, document) : undefined) : undefined);
   const [appTarget, setAppTarget] = useState<AppLaunchTarget>({ sourceId: '', key: '' });
   // A state tile for an entity no style fits asks to make one from the entity's states first.
   const [styling, setStyling] = useState<{ row: EntityRow; busy: boolean; error?: string }>();
@@ -62,7 +61,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
   const showTile = hasTile && (!needle || 'tile'.includes(needle) || tileChoices.some(choice => `${choice.name} ${choice.detail}`.toLowerCase().includes(needle)));
   const ready = types.filter(type => type.template && (!needle || `${type.name} ${type.description ?? ''}`.toLowerCase().includes(needle)));
   const readyRows = (items: readonly TileType[]) => <div className="w2-add-choices" role="list" aria-label="Ready-Made">{items.map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile w2-add-choice" data-type={type.key} onClick={() => choose(type)}><span className="w2-add-choice-name"><Icon name={lucide[type.glyph] ?? 'grid'} size={18}/>{type.name}</span><span className="w2-add-choice-detail">{type.description}</span></button>)}</div>;
-  const activeTemplate = wanted ? templateById(wanted.key) : undefined;
+  const activeTemplate = wanted?.templateDefinition;
   const entityQuestion = activeTemplate?.questions.find(question => question.role === 'entity');
   const title = ownerTitle(document, destination.owner) || 'this page';
   const searchWords = 'Search tiles, templates and entities';

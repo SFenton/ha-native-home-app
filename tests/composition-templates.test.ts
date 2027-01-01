@@ -5,8 +5,8 @@ import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { assertGenericTemplateEntry, defaultArgs } from '../src/shared/composition/templates/parts';
-import { booleanPower, installTemplate, isRegisteredEntityTemplate, lightPower, lightTile, powerTile, quickAddTemplate, securitySystem, switchPower, templateById, templatePreview, templateRef, templates, withTemplates } from '../src/shared/composition/templates';
-import { catalogEntry, typeForEntity } from '../src/workspace2/add/catalog';
+import { booleanPower, installTemplate, isRegisteredEntityTemplate, lightPower, lightTile, matchesTemplateEntry, powerTile, quickAddTemplate, registeredTemplate, resolveRequiredStyle, securitySystem, switchPower, templateById, templatePreview, templateRef, templates, withTemplates } from '../src/shared/composition/templates';
+import { catalogEntry, tileType, typeForEntity } from '../src/workspace2/add/catalog';
 import { canHold, endOf, insertEntity, insertMade, insertType } from '../src/workspace2/add/insert';
 import { documentEdit } from '../src/workspace2/editors/documentEdit';
 import { buildDocumentIndex } from '../src/preview2/model';
@@ -26,6 +26,13 @@ const library = (): CompositionDocument => {
   const grid = { id: 'grid', title: 'Grid', type: 'stack' as const, layout: { span: 1 }, props: { axis: 'vertical' as const, spacing: { type: 'token' as const, name: 'm' as const } }, children: [] };
   const ref = { id: 'saved', type: 'component-ref' as const, componentId: 'custom', layout: { span: 1 } };
   return { ...doc, componentLibrary: [{ id: 'custom', name: 'Custom', node: grid }], pages: [{ ...doc.pages[0], components: [ref] }] };
+};
+const incompatibleLight = { ...lightPower, actionId: undefined, rules: [{ states: ['on'], class: 'resting' as const, active: true }], fallback: { class: 'resting' as const, active: false } };
+const ownerCanonical = (): ComponentEntry => ({ ...lightTile.entry, params: [{ name: 'title', kind: 'text' }], bindings: [{ param: 'title', nodeId: 'tile', field: 'title' }] });
+const ownerSuffixed = (): ComponentEntry => {
+  const node = lightTile.entry.node;
+  if (node.type !== 'state-tile') throw new Error('expected a light state tile');
+  return { ...lightTile.entry, id: 'tpl-light-tile-2', name: 'Owner custom', node: { ...node, title: 'Owner custom' }, params: [{ name: 'entity', kind: 'entity-id' }], bindings: [{ param: 'entity', nodeId: 'tile', field: 'binding/entityId' }] };
 };
 
 describe('the unified template registry', () => {
@@ -80,6 +87,31 @@ describe('the unified template registry', () => {
     expect(booleanPower.rules[2]).not.toHaveProperty('icon');
   });
 
+  it('reuses compatible light-power-3 across a hole instead of allocating light-power-2', () => {
+    const suffix = { ...lightPower, id: 'light-power-3' }, styles = [incompatibleLight, suffix];
+    expect(resolveRequiredStyle(styles, lightPower)).toEqual({ id: 'light-power-3' });
+    const document = { ...empty(), stateStyles: { type: 'state-styles@1' as const, styles } };
+    const result = installTemplate(document, lightTile);
+    expect(result.document.stateStyles?.styles).toBe(styles);
+    expect(result.installed.entry.node).toMatchObject({ binding: { styleId: 'light-power-3' } });
+  });
+
+  it('reuses compatible light-power-3 across a hole at the 32-style cap', () => {
+    const suffix = { ...lightPower, id: 'light-power-3' };
+    const styles = [incompatibleLight, suffix, ...Array.from({ length: 30 }, (_, n) => ({ ...lightPower, id: `other-${n}` }))];
+    const document = { ...empty(), stateStyles: { type: 'state-styles@1' as const, styles } };
+    const result = installTemplate(document, lightTile);
+    expect(result.document.stateStyles?.styles).toBe(styles);
+    expect(result.document.stateStyles?.styles).toHaveLength(32);
+    expect(result.installed.entry.node).toMatchObject({ binding: { styleId: 'light-power-3' } });
+  });
+
+  it('finds a compatible suffix when the canonical style is absent and still allocates the lowest free suffix when none fits', () => {
+    const suffix = { ...lightPower, id: 'light-power-3' };
+    expect(resolveRequiredStyle([suffix], lightPower)).toEqual({ id: 'light-power-3' });
+    expect(resolveRequiredStyle([incompatibleLight, { ...incompatibleLight, id: 'light-power-3' }], lightPower)).toEqual({ id: 'light-power-2', add: { ...lightPower, id: 'light-power-2' } });
+  });
+
   it('keeps reused entries untouched, binds the only entity param, and supplies owner-added params', () => {
     const installed = installTemplate(empty(), lightTile);
     const entry = installed.installed.entry;
@@ -109,6 +141,55 @@ describe('the unified template registry', () => {
     expect(second.installed.entry.id).toBe('tpl-light-tile-2');
     expect(first.document.componentLibrary?.[0]).toBe(custom);
     expect(isRegisteredEntityTemplate(custom)).toBe(false);
+  });
+
+  it('skips an unrelated suffixed owner entry and reuses the genuine built-in at the lowest free ID', () => {
+    const canonical = ownerCanonical(), unrelated = ownerSuffixed();
+    const document = { ...empty(), componentLibrary: [canonical, unrelated] };
+    const first = installTemplate(document, lightTile);
+    expect(first.installed.entry.id).toBe('tpl-light-tile-3');
+    expect(first.installed.entry).toMatchObject({ ...lightTile.entry, id: 'tpl-light-tile-3' });
+    expect(first.document.componentLibrary?.[0]).toBe(canonical);
+    expect(first.document.componentLibrary?.[1]).toBe(unrelated);
+    expect(first.document.componentLibrary).toHaveLength(3);
+    const second = installTemplate(first.document, lightTile);
+    expect(second.document).toBe(first.document);
+    expect(second.installed.entry).toBe(first.installed.entry);
+    expect(second.installed.entry.id).toBe('tpl-light-tile-3');
+  });
+
+  it('recognizes genuine suffixed definitions but not unrelated owner entries with the same ID and node type', () => {
+    const canonical = ownerCanonical(), unrelated = ownerSuffixed();
+    const fallback = installTemplate({ ...empty(), componentLibrary: [canonical] }, lightTile).installed.entry;
+    expect(fallback.id).toBe('tpl-light-tile-2');
+    expect(matchesTemplateEntry(fallback, lightTile)).toBe(true);
+    expect(isRegisteredEntityTemplate(fallback)).toBe(true);
+    expect(registeredTemplate(fallback)).toBe(lightTile);
+    expect(isRegisteredEntityTemplate(unrelated)).toBe(false);
+    expect(registeredTemplate(unrelated)).toBeUndefined();
+    expect(matchesTemplateEntry(unrelated, lightTile)).toBe(false);
+    expect(isRegisteredEntityTemplate({ ...fallback, id: 'tpl-light-tile-custom' })).toBe(false);
+    expect(isRegisteredEntityTemplate({ ...fallback, name: 'Renamed Light' })).toBe(true);
+    expect(isRegisteredEntityTemplate({ ...fallback, params: [] })).toBe(false);
+  });
+
+  it('recognizes an installed fallback with a suffixed style and routes a saved catalog entry to its exact ID', () => {
+    const canonical = ownerCanonical(), unrelated = ownerSuffixed();
+    const styles = [incompatibleLight, { ...lightPower, id: 'light-power-3' }];
+    const document = { ...empty(), componentLibrary: [canonical, unrelated], stateStyles: { type: 'state-styles@1' as const, styles } };
+    const installed = installTemplate(document, lightTile);
+    const fallback = installed.installed.entry;
+    expect(fallback.id).toBe('tpl-light-tile-3');
+    expect(fallback.node).toMatchObject({ binding: { styleId: 'light-power-3' } });
+    expect(isRegisteredEntityTemplate(fallback)).toBe(true);
+    expect(registeredTemplate(fallback)).toBe(lightTile);
+    expect(installTemplate(installed.document, lightTile).installed.entry).toBe(fallback);
+    const kind = tileType(fallback.id, installed.document);
+    expect(kind?.templateDefinition).toBe(lightTile);
+    expect(kind?.domains).toEqual(['light']);
+    expect(tileType(unrelated.id, installed.document)).toBeUndefined();
+    const node = insertType(installed.document, endOf(installed.document, 'page:page-home')!, fallback.id, { entityId: 'light.demo_selected' }).document.pages[0].components[0];
+    expect(node).toMatchObject({ type: 'component-ref', componentId: fallback.id, args: { entity: 'light.demo_selected' } });
   });
 
   it('enforces caps without changing the supplied document', () => {

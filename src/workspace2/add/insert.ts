@@ -105,7 +105,7 @@ export function insertMade(document: CompositionDocument, destination: Destinati
 
 /** Adds a tile of a catalog type. */
 export function insertType(document: CompositionDocument, destination: Destination, type: string, entity?: { entityId: string; name?: string; deviceClass?: string }): { document: CompositionDocument; key: SelectionKey } {
-  const kind = tileType(type);
+  const kind = tileType(type, document);
   if (!kind) throw new Error('Unknown tile type');
   return insertMade(document, destination, kind.make({ document, entityId: entity?.entityId, name: entity?.name, deviceClass: entity?.deviceClass }));
 }

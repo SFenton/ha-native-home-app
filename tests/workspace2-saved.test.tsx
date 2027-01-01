@@ -1,19 +1,31 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CompositionDocument } from '../src/shared/composition/schema';
+import type { ComponentEntry, CompositionDocument } from '../src/shared/composition/schema';
+import { createCompositionDocument } from '../src/shared/composition/workspace';
+import { installTemplate, lightTile } from '../src/shared/composition/templates';
 import LibraryPalette from '../src/workspace2/LibraryPalette';
 import SavedComponents from '../src/workspace2/SavedComponents';
 import { insertPlace, saveAsComponent } from '../src/workspace2/linked';
 import { endOf } from '../src/workspace2/add/insert';
+import AddHost, { useAdd } from '../src/workspace2/add/AddHost';
+import DragLayer from '../src/workspace2/dnd/DragLayer';
+import * as geometry from '../src/workspace2/dnd/geometry';
+import { WorkspaceDataProvider } from '../src/workspace2/pickers/WorkspaceData';
 import { useLibrary } from '../src/workspace2/useLibrary';
 import { targetOf, wordsFor } from '../src/workspace2/checkWords';
 import { copyOf, voiceIssues } from './support/copy';
+import { Project } from './support/workspace2-surfaces';
 
 type J = Record<string, any>;
-beforeEach(() => localStorage.clear());
-afterEach(cleanup);
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('w2-vlist') ? 320 : 0; });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('w2-vlist') ? 360 : 0; });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function documentWith(uses: number): { document: CompositionDocument; entryId: string } {
   const base: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
@@ -29,6 +41,47 @@ function Harness({ document, mode = 'edit', apply, say }: { document: Compositio
   const library = useLibrary('docked', 1440);
   const ws = { document, mode, setMode: vi.fn(), studio: { apply }, linked: { say }, selectAnywhere: vi.fn(), index: undefined } as any;
   return <LibraryPalette ws={ws} kind="components" library={library}/>;
+}
+
+function fallbackDocument(unrelated = false): CompositionDocument {
+  const canonical: ComponentEntry = { ...lightTile.entry, params: [{ name: 'title', kind: 'text' }], bindings: [{ param: 'title', nodeId: 'tile', field: 'title' }] };
+  const node = lightTile.entry.node;
+  if (node.type !== 'state-tile') throw new Error('expected a light state tile');
+  const owner: ComponentEntry = { ...lightTile.entry, id: 'tpl-light-tile-2', name: 'Owner custom', node: { ...node, title: 'Owner custom' }, params: [{ name: 'entity', kind: 'entity-id' }], bindings: [{ param: 'entity', nodeId: 'tile', field: 'binding/entityId' }] };
+  return installTemplate({ ...createCompositionDocument('saved-template-test'), componentLibrary: unrelated ? [canonical, owner] : [canonical] }, lightTile).document;
+}
+
+function OpenAdd() {
+  const add = useAdd();
+  return <button type="button" onClick={() => add?.openDefault()}>Open Add</button>;
+}
+
+function SavedTemplateHarness({ initial, applied }: { initial: CompositionDocument; applied: (document: CompositionDocument) => void }) {
+  const [document, setDocument] = useState(initial), [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const ws = Project.workspace(document, undefined, {}, next => { applied(next); setDocument(next); });
+  return <WorkspaceDataProvider document={document} house={{}}><AddHost ws={ws} narrow stage={null} onError={() => {}}><DragLayer ws={ws} stage={stage} narrow onError={() => {}}>
+    <div ref={setStage} data-testid="stage"/>
+    <div data-testid="saved-palette"><SavedComponents ws={ws} query="" disabled={false}/></div><OpenAdd/>
+  </DragLayer></AddHost></WorkspaceDataProvider>;
+}
+
+function savedRow(root: HTMLElement, id: string) {
+  return root.querySelector<HTMLButtonElement>(`[data-component="${id}"] .w2-tpl-row`)!;
+}
+
+function chooseEntity() {
+  const picker = screen.getByTestId('add-picker');
+  expect(within(picker).getByRole('heading', { name: 'Light' })).toBeTruthy();
+  fireEvent.change(within(picker).getByRole('searchbox'), { target: { value: 'light.demo_selected' } });
+  fireEvent.click(within(picker).getByRole('option', { name: /light.demo_selected/ }));
+}
+
+function expectFallback(applied: ReturnType<typeof vi.fn>, initial: CompositionDocument, id: string) {
+  expect(applied).toHaveBeenCalledTimes(1);
+  const document = applied.mock.calls[0][0] as CompositionDocument;
+  expect(document.componentLibrary).toEqual(initial.componentLibrary);
+  expect(document.pages[0].components).toHaveLength(1);
+  expect(document.pages[0].components[0]).toMatchObject({ type: 'component-ref', componentId: id, args: { entity: 'light.demo_selected' } });
 }
 
 describe('the Templates group', () => {
@@ -161,6 +214,57 @@ describe('what a row does', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More for Door Note' }));
     fireEvent.click(await screen.findByText('Show Uses'));
     expect(ws.setUsesId).toHaveBeenCalledWith(entryId);
+  });
+
+  it('the palette + asks for an entity and binds the selected fallback entry without overwriting its canonical owner', () => {
+    const initial = fallbackDocument(true), applied = vi.fn();
+    render(<SavedTemplateHarness initial={initial} applied={applied}/>);
+    const palette = screen.getByTestId('saved-palette');
+    fireEvent.click(palette.querySelector<HTMLButtonElement>('[data-component="tpl-light-tile-3"] .w2-saved-add')!);
+    expect(applied).not.toHaveBeenCalled();
+    chooseEntity();
+    expectFallback(applied, initial, 'tpl-light-tile-3');
+  });
+
+  it('choosing a fallback saved row in the phone Add sheet asks for an entity and binds that saved ID', () => {
+    const initial = fallbackDocument(), applied = vi.fn();
+    render(<SavedTemplateHarness initial={initial} applied={applied}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Add' }));
+    const picker = screen.getByTestId('add-picker');
+    fireEvent.click(within(picker).getByRole('button', { name: 'Templates' }));
+    const saved = within(picker).getByRole('list', { name: 'Templates' });
+    fireEvent.click(savedRow(saved, 'tpl-light-tile-2'));
+    expect(applied).not.toHaveBeenCalled();
+    chooseEntity();
+    expectFallback(applied, initial, 'tpl-light-tile-2');
+  });
+
+  it('dragging a fallback saved row opens the picker and binds the saved ID at the drop', () => {
+    const initial = fallbackDocument(true), applied = vi.fn();
+    const locate = vi.spyOn(geometry, 'locateOnCanvas').mockImplementation(() => ({
+      destination: endOf(initial, 'page:page-home')!, cue: { line: { left: 0, top: 0, width: 10, height: 3 }, name: 'New page', vertical: false },
+    }));
+    const elements = window.document.elementsFromPoint;
+    if (!elements) Object.defineProperty(window.document, 'elementsFromPoint', { configurable: true, value: () => [] });
+    if (!('PointerEvent' in window)) Object.defineProperty(window, 'PointerEvent', { configurable: true, value: class extends MouseEvent {
+      pointerType: string;
+      constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? ''; }
+    } });
+    try {
+      render(<SavedTemplateHarness initial={initial} applied={applied}/>);
+      const saved = savedRow(screen.getByTestId('saved-palette'), 'tpl-light-tile-3');
+      fireEvent.pointerDown(saved, { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { button: 0, pointerType: 'mouse', clientX: 30, clientY: 30 });
+      fireEvent.pointerUp(window, { button: 0, pointerType: 'mouse', clientX: 30, clientY: 30 });
+      expect(locate).toHaveBeenCalled();
+      expect(locate.mock.calls[0][5]).toBe('component-ref');
+      expect(applied).not.toHaveBeenCalled();
+      chooseEntity();
+      expectFallback(applied, initial, 'tpl-light-tile-3');
+    } finally {
+      locate.mockRestore();
+      if (!elements) Reflect.deleteProperty(window.document, 'elementsFromPoint');
+    }
   });
 });
 

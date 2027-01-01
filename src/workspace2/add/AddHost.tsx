@@ -64,7 +64,7 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
   const open = useCallback((destination: Destination, anchor?: HTMLElement | null, type?: string) => {
     if (narrow) select(undefined); // one open sheet on narrow widths
     const page = document && surface ? endDestination(document, `${surface.kind}:${surface.id}`) : undefined;
-    const safe = type && tileType(type)?.type === 'component-ref' && document && !canHold(document, destination.owner, 'component-ref') ? page : destination;
+    const safe = type && tileType(type, document)?.type === 'component-ref' && document && !canHold(document, destination.owner, 'component-ref') ? page : destination;
     if (safe) setState({ destination: safe, anchor, type });
   }, [narrow, select, document, surface]);
   const defaultDestination = useCallback((): Destination | undefined => {
@@ -75,7 +75,7 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
   const openDefault = useCallback((anchor?: HTMLElement | null) => { const destination = defaultDestination(); if (destination) open(destination, anchor); }, [defaultDestination, open]);
   const close = useCallback(() => setState(undefined), []);
   const addType = useCallback((typeName: string, anchor?: HTMLElement | null) => {
-    const kind = tileType(typeName), start = defaultDestination();
+    const kind = tileType(typeName, document), start = defaultDestination();
     if (!document || !kind || !start) return;
     const page = surface ? endOf(document, `${surface.kind}:${surface.id}`) : undefined;
     if (kind.domains || kind.asks) {

@@ -1,5 +1,5 @@
 import type { StateStyleDefinition } from '../state-styles';
-import { rgb, pair } from './parts';
+import { rgb, pair, numberedSuffix } from './parts';
 
 const neutral = pair(rgb(110, 110, 115), rgb(142, 142, 147));
 const style = (id: string, domain: string): StateStyleDefinition => ({
@@ -27,12 +27,13 @@ export function isStyleCompatible(existing: StateStyleDefinition, required: Stat
 
 export function resolveRequiredStyle(styles: readonly StateStyleDefinition[], required: StateStyleDefinition): { id: string; add?: StateStyleDefinition } {
   const canonical = styles.find(style => style.id === required.id);
+  if (canonical && isStyleCompatible(canonical, required)) return { id: required.id };
+  const compatible = styles.find(style => numberedSuffix(style.id, required.id) && isStyleCompatible(style, required));
+  if (compatible) return { id: compatible.id };
   if (!canonical) return { id: required.id, add: required };
-  if (isStyleCompatible(canonical, required)) return { id: required.id };
   let number = 2;
   for (;; number++) {
-    const id = `${required.id}-${number}`, existing = styles.find(style => style.id === id);
-    if (!existing) return { id, add: { ...required, id } };
-    if (isStyleCompatible(existing, required)) return { id };
+    const id = `${required.id}-${number}`;
+    if (!styles.some(style => style.id === id)) return { id, add: { ...required, id } };
   }
 }

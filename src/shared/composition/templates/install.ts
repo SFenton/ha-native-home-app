@@ -1,9 +1,9 @@
 import type { ComponentEntry, ComponentRefNode, CompositionDocument } from '../schema';
 import type { StateStyleDefinition } from '../state-styles';
 import { COMPONENT_LIMITS } from '../components';
-import { defaultArgs } from './parts';
+import { defaultArgs, numberedSuffix } from './parts';
 import { resolveRequiredStyle } from './power-styles';
-import { templateById } from './registry';
+import { matchesTemplateEntry, templateById } from './registry';
 import type { InstalledTemplate, MakerTemplate } from './types';
 import type { Json } from '../../types';
 
@@ -24,12 +24,12 @@ const styleFor = (template: MakerTemplate, entityId: string): StateStyleDefiniti
   return template.styles.find(style => style.id === id);
 };
 
-export function installTemplate(document: CompositionDocument, template: MakerTemplate, entityId = template.sample.entityId): Result {
+export function installTemplate(document: CompositionDocument, template: MakerTemplate, entityId = template.sample.entityId, saved?: ComponentEntry): Result {
   const entries = document.componentLibrary ?? [], styles = document.stateStyles?.styles ?? [];
   const canonical = entries.find(entry => entry.id === template.id);
   const reused = canonical?.params?.some(param => param.kind === 'entity-id') ? canonical : undefined;
-  const existing = reused ?? (canonical ? entries.find(entry => entry.id.startsWith(`${template.id}-`) && entry.params?.some(param => param.kind === 'entity-id') && entry.node.type === template.entry.node.type) : undefined);
-  const entry = reused ?? existing;
+  const existing = reused ?? (canonical ? entries.find(entry => numberedSuffix(entry.id, template.id) && matchesTemplateEntry(entry, template)) : undefined);
+  const entry = saved ?? reused ?? existing;
   if (entry) {
     const question = template.questions.find(item => item.role === 'style');
     if (question && entry.params?.some(param => param.name === question.param && param.kind === 'value')) {

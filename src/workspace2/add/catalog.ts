@@ -1,11 +1,11 @@
-import type { CompositionDocument, CompositionNode } from '../../shared/composition/schema';
+import type { ComponentEntry, CompositionDocument, CompositionNode } from '../../shared/composition/schema';
 import { createId as uid } from '../../shared/ids';
 import { builtInStyles, type StateStyleDefinition } from '../../shared/composition/state-styles';
 import { newStateTile } from '../../shared/composition/state-style-library';
 import { newRepeat } from './repeat';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
 import { newRoomTile } from '../../shared/composition/room-tile-edit';
-import { templates, templateById, quickAddTemplate, installTemplate, templateRef } from '../../shared/composition/templates';
+import { templates, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
 import { authoredOverviewTile, overviewTileSources } from '../../shared/composition/overview-tile-edit';
 import { authoredCameraTile, cameraTileTargets } from '../../shared/composition/camera-tile-edit';
 import { cameraStreamSources } from '../../shared/composition/video-edit';
@@ -41,6 +41,7 @@ export interface TileType {
   glyph: string;
   description?: string;
   template?: boolean;
+  templateDefinition?: MakerTemplate;
   /** Ask for an entity first; an empty list allows any entity domain. */
   domains?: readonly string[];
   /** Builds the node. */
@@ -49,6 +50,12 @@ export interface TileType {
 
 const shortId = (entityId: string) => entityId.replace(/[^A-Za-z0-9_-]/g, '-');
 const nodeId = (prefix: string) => `${prefix}-${uid('n').replace(/^n-?/, '').slice(0, 8)}`;
+const makeTemplate = (template: MakerTemplate, { document, entityId = template.sample.entityId, name }: MakeContext, saved?: ComponentEntry): Made => {
+  const result = installTemplate(document, template, entityId, saved);
+  const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
+  const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
+  return { node: templateRef(template, nodeId('tile'), result.installed, { entityId, name }), sources: [], components, stateStyles };
+};
 const sourceFor = (document: CompositionDocument, make: (id: string) => Source, find: (source: Source) => boolean, base: string): { source: Source; created: Source[] } => {
   const found = document.dataSources.find(find);
   if (found) return { source: found, created: [] };
@@ -105,12 +112,7 @@ const entries: readonly Entry[] = [
       item => holdsEntity(item, undefined, entityId), shortId(entityId));
     return { node: newRoomTile({ ...base('tile', name ?? entityId), icon: symbol('circle') }, source.id), sources: created };
   } },
-  ...templates.map(template => ({ type: 'component-ref' as const, key: template.id, name: template.name, glyph: template.glyph, description: template.description, domains: template.accepts, template: true, make({ document, entityId = template.sample.entityId, name }: MakeContext): Made {
-    const result = installTemplate(document, template, entityId);
-    const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
-    const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
-    return { node: templateRef(template, nodeId('tile'), result.installed, { entityId, name }), sources: [], components, stateStyles };
-  } })),
+  ...templates.map(template => ({ type: 'component-ref' as const, key: template.id, name: template.name, glyph: template.glyph, description: template.description, domains: template.accepts, template: true, templateDefinition: template, make: (context: MakeContext) => makeTemplate(template, context) })),
   { type: 'state-tile', key: 'overview-state-tile', name: 'Status overview', glyph: 'activity', asks: 'status', make({ document, sourceId, name }) {
     const source = overviewTileSources(document).find(item => item.id === sourceId);
     if (!source) throw new Error('Choose a Home Status source.');
@@ -263,8 +265,13 @@ export const paletteGroups: Record<PaletteKind, readonly { id: string; title: st
 /** What each palette offers, in order. */
 export const paletteTypes: Record<PaletteKind, readonly string[]> = { components: paletteGroups.components.flatMap(group => group.keys), controls: paletteGroups.controls.flatMap(group => group.keys) };
 
-/** The catalog entry for a node type. */
-export const tileType = (key: string): TileType | undefined => tileTypes.find(item => item.key === key);
+/** The catalog entry for a node type or an explicitly chosen registered saved entry. */
+export const tileType = (key: string, document?: CompositionDocument): TileType | undefined => {
+  const kind = tileTypes.find(item => item.key === key);
+  if (kind || !document) return kind;
+  const entry = document.componentLibrary?.find(item => item.id === key), template = entry && registeredTemplate(entry);
+  return entry && template ? { ...catalogEntry(template), key: entry.id, name: entry.name, make: context => makeTemplate(template, context, entry) } : undefined;
+};
 
 /** What an entity's domain adds when it is chosen in the Entities segment: the fitting bound tile. */
 export function typeForEntity(entityId: string, holds: (type: string) => boolean = () => true): TileType {
@@ -283,6 +290,6 @@ export function makeForEntity(document: CompositionDocument, entityId: string, n
   const type = typeForEntity(entityId, holds);
   return type.make({ document, entityId, name: name || undefined });
 }
-export function catalogEntry(template: Parameters<typeof installTemplate>[1]) { return tileTypes.find(type => type.key === template.id) ?? { key: template.id, type: 'component-ref' as const, name: template.name, glyph: template.glyph, domains: template.accepts, template: true, description: template.description, make: ({ document, entityId = template.sample.entityId, name }: MakeContext): Made => { const result = installTemplate(document, template, entityId); return { node: templateRef(template, nodeId('tile'), result.installed, { entityId, name }), sources: [], components: result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)), stateStyles: result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) }; } }; }
+export function catalogEntry(template: MakerTemplate): TileType { return tileTypes.find(type => type.key === template.id) ?? { key: template.id, type: 'component-ref', name: template.name, glyph: template.glyph, domains: template.accepts, template: true, templateDefinition: template, description: template.description, make: context => makeTemplate(template, context) }; }
 export const templateEntry = catalogEntry;
 export { holdsEntity };

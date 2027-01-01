@@ -53,7 +53,7 @@ export default function SavedComponents({ ws, query, disabled, describedBy, onAd
         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < SLOP) return;
         started = true; dragged.current = true;
         const registered = isRegisteredEntityTemplate(entry);
-        drag.begin({ key: 'node:__new__', carry: registered ? entry.id : `${SAVED_CARRY}${entry.id}`, mode: 'mouse', point: start, locate: drag.locateNew(registered ? 'component-ref' : entry.node.type), ghostOf: cell });
+        drag.begin({ key: 'node:__new__', carry: `${SAVED_CARRY}${entry.id}`, mode: 'mouse', point: start, locate: drag.locateNew(registered ? 'component-ref' : entry.node.type), ghostOf: cell });
       }
       drag.move(e.clientX, e.clientY);
     };
