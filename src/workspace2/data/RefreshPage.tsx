@@ -5,11 +5,13 @@ import { useDraftDocument, type Draft } from '../editors/draft';
 import { useRows } from '../rowsContext';
 import EntitiesChooser from './EntitiesChooser';
 import { flowById, updateFlow } from './flow';
+import { literalEntityId } from '../../shared/composition/pipeline/schema';
 
 const triggerWords: Record<typeof refreshTriggers[number], { title: string; note: string }> = {
   open: { title: 'When Opened', note: 'Each time the app opens' },
   manual: { title: 'When Pulled', note: 'Pull to refresh on a list' },
   'entity-change': { title: 'On a Change', note: 'When an entity changes' },
+  interval: { title:'Interval', note:'While visible, for read-only services' },
 };
 /** How out of date the data may be before the app says so: up to 5 minutes of lag is fine for EverShelf for now (owner, studio-ux2). */
 export const staleChoices = [{ value: '60', label: '1 minute' }, { value: '300', label: '5 minutes' }, { value: '900', label: '15 minutes' }, { value: '3600', label: '1 hour' }, { value: '86400', label: '1 day' }] as const;
@@ -29,18 +31,20 @@ function RefreshBody({ draft, flowId }: { draft: Draft; flowId: string }) {
     const watches = on.includes('entity-change');
     const { entityIds, ...rest } = refresh;
     void entityIds;
-    set({ ...rest, on, ...(service && watches ? { entityIds: refresh.entityIds ?? [{ type: 'literal' as const, value: 'todo.example_list' }] } : {}) });
+    const { intervalSeconds, ...withoutInterval } = rest;
+    set({ ...withoutInterval, on, ...(service && watches ? { entityIds: refresh.entityIds ?? [{ type: 'literal' as const, value: 'todo.example_list' }] } : {}), ...(on.includes('interval') ? { intervalSeconds: intervalSeconds ?? 60 } : {}) });
   };
   return <div className="w2-editor-section w2-data-step" data-testid="refresh-page">
     <h3 className="w2-group-title">Run again</h3>
     <ul className="w2-data-triggers">{refreshTriggers.map(trigger => <li key={trigger}><label className="w2-switch-row"><span className="w2-data-trigger"><span className="w2-row-label">{triggerWords[trigger].title}</span><small className="w2-caption">{triggerWords[trigger].note}</small></span>
       <input type="checkbox" role="switch" checked={refresh.on.includes(trigger)} disabled={refresh.on.length === 1 && refresh.on.includes(trigger)} onChange={() => toggle(trigger)}/></label></li>)}</ul>
-    {service && refresh.on.includes('entity-change') && <EntitiesChooser label="Watch" ids={(refresh.entityIds ?? []).map(item => item.value)} max={PIPELINE_LIMITS.entityIds}
+    {service && refresh.on.includes('entity-change') && <EntitiesChooser label="Watch" ids={(refresh.entityIds ?? []).flatMap(item => literalEntityId(item) ? [literalEntityId(item)!] : [])} max={PIPELINE_LIMITS.entityIds}
       onChange={ids => set({ ...refresh, entityIds: ids.map(value => ({ type: 'literal', value })) })}/>}
     <div className="w2-picker-row"><span className="w2-row-label">Out of date after</span>
       <SelectMenu label="Out of date after" value={staleChoices.some(item => item.value === String(refresh.staleAfterSeconds)) ? String(refresh.staleAfterSeconds) : '300'} options={staleChoices}
         onChange={next => set({ ...refresh, staleAfterSeconds: Number(next) })}/></div>
-    <p className="w2-caption">There is no timer. Home Assistant reports changes, and a person can pull to refresh.</p>
+    {service && refresh.on.includes('interval') && <label>Interval seconds<input type="number" min={15} max={3600} value={refresh.intervalSeconds ?? 60} onChange={event => set({...refresh,intervalSeconds:Math.min(3600,Math.max(15,Number(event.target.value)))})}/></label>}
+    <p className="w2-caption">Intervals run only while visible and only for read-only services.</p>
   </div>;
 }
 

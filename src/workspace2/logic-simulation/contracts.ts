@@ -13,6 +13,7 @@ export const anchorSchema = z.union([
 export const clockSchema = object({
   now: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/),
   utcOffsetMinutes: z.number().int().min(-840).max(840),
+  timeZone: z.string().min(1).max(128).optional(),
 }).refine(clock => Boolean(wallTime(clock.now, clock.utcOffsetMinutes)), 'Enter a valid ISO local clock and UTC offset.');
 const answer = z.discriminatedUnion('status', [
   object({ status: z.literal('value'), value: z.json() }),

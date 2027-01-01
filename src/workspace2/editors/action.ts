@@ -2,6 +2,7 @@ import type { CompositionAction, CompositionDocument, CallService, Operand } fro
 import type { Json } from '../../shared/types';
 import { fieldVariants, resolveField, variantName, type SchemaField } from '../../composition-editor';
 import { sourceEntity } from '../add/sources';
+export { operandDepth } from '../../shared/composition/expression';
 
 /** The chips of the action editor, in the spec's order. */
 export const actionKindOrder = ['call-service', 'push', 'present', 'select-tab', 'back', 'dismiss', 'set-local', 'domain'] as const;
@@ -93,17 +94,6 @@ export function operandFor(source: ValueSource, current: Operand | undefined, so
     case 'control': return { type: 'control' };
     case 'viewer': return { type: 'viewer', field: 'userId' };
     case 'formula': return current && !['literal', 'read', 'control', 'viewer'].includes(current.type) ? current : { type: 'format', pattern: '{value}', args: { value: current ?? { type: 'literal', value: '' } } };
-  }
-}
-/** How many levels of operands an operand tree has. */
-export function operandDepth(operand: Operand): number {
-  switch (operand.type) {
-    case 'format': return 1 + Math.max(0, ...Object.values(operand.args).map(operandDepth));
-    case 'map': return 1 + Math.max(operandDepth(operand.of), operandDepth(operand.otherwise), ...operand.cases.map(entry => operandDepth(entry.then)));
-    case 'math': return 1 + Math.max(0, ...operand.args.map(operandDepth));
-    case 'object': return 1 + Math.max(0, ...Object.values(operand.fields).map(operandDepth));
-    case 'list': return 1 + Math.max(0, ...operand.items.map(operandDepth));
-    default: return 1;
   }
 }
 /** The "When tapped" row's one-line summary for a service call: the service name and the first target. */

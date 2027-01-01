@@ -6,6 +6,13 @@ have shipped. Source baseline: `697f638d5e84a2d313f75be70f933c383b1a6afc`.
 The existing [design](design.md) and [composition contract](native-composition.md)
 still govern everything not changed here.
 
+W04 parameter values can read local state or a presentation argument; request
+and refresh operands enter through those parameters. The Studio's `Try values`
+are local authoring inputs, never publication data. The shared clock requires
+an IANA zone, and date comparisons resolve offsets at the instant rather than
+using the current offset. Paged service responses and `repeat.loadMore` are
+separate from ordinary list limits.
+
 ## 1. Decisions and approved references
 
 **Logic belongs to data, not a component.** A typed output can be used by any

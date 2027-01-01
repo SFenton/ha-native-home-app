@@ -9,6 +9,7 @@ export const READY_KEY = '\u0000ready';
 export const VIEWER_KEY = '\u0000viewer';
 export const TIME_ZONE_KEY = '\u0000time-zone';
 export const HOUSE_CONFIG_KEY = '\u0000house-config';
+export const REGISTRY_KEY = '\u0000registry';
 /** The key a reader holds when it looked at every entity (a scan, a size or an iteration). */
 export const ALL_KEY = '\u0000all';
 
@@ -73,6 +74,7 @@ export class LiveHouse {
   get viewer() { return this.viewerValue; }
   get timeZone() { return this.timeZoneValue; }
   get houseConfig() { return this.houseConfigValue; }
+  registryChanged() { this.commit([REGISTRY_KEY]); }
   /** A number that rises whenever the key's value changes. {@link ALL_KEY} rises on every change. */
   versionOf(key: string): number { return key === ALL_KEY ? this.global : this.versions.get(key) ?? 0; }
   /** Listens to commits; returns the way to stop. */

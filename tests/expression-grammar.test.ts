@@ -116,7 +116,7 @@ describe('the one evaluator', () => {
     expect(resolveLook(red, env)).toBe(red);
   });
   it('spends the flow budget on every operand and condition node, and stops when it runs out', () => {
-    const context: FlowContext = { clock: { now: '2026-11-15T09:30:00', utcOffsetMinutes: 0 } };
+    const context: FlowContext = { clock: { now: '2026-11-15T09:30:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
     const rule = { type: 'choose', cases: [{ when: cmp('eq', lit(1), lit(1)), then: lit('a') }], otherwise: lit('b') } as Operand;
     const meter = new Meter(1000);
     expect(evaluateOperand(rule, { params: new Map() }, context, meter)).toBe('a');

@@ -89,6 +89,7 @@ export function useHouseStates(document: Pick<CompositionDocument, 'dataSources'
     const close = connectLiveStates({
       onSnapshot: states => live.applyStream(states),
       onUpdate: (states, removed) => live.applyStream(states, removed),
+      onRegistry: () => live.registryChanged(),
       onOpen: setStreaming,
     }, openStream ? { open: openStream } : {});
     return () => { close(); setStreaming(false); };

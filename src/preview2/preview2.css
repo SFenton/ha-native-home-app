@@ -714,3 +714,4 @@
 @keyframes sh-rail-fade-rest { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-rail-menu-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 @keyframes sh-rail-menu-fade { from { opacity: 0; } to { opacity: 1; } }
+.sh-adaptive-column { height: 100%; min-height: 0; display: flex; flex-direction: column; }

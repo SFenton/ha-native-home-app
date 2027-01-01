@@ -12,3 +12,4 @@ export { typeOperand, typeWhere, typeStep, typeSteps, newFacts, parameterShape, 
 export * from './operands';
 export * from './evaluate';
 export * from './compile';
+export * from './paging';

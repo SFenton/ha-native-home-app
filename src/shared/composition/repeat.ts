@@ -28,6 +28,8 @@ export function checkRepeat(node: RepeatNode, at: string): { issues: Composition
   const issues: CompositionIssue[] = [];
   const add = (code: CompositionIssue['code'], pointer: string) => issues.push({ code, pointer });
   const { paging, placeholder } = node.props;
+  if (node.props.loadMore && node.props.axis !== 'vertical') add('invalid_combination',`${at}/props/loadMore`);
+  if (!node.props.loadMore && (node.props.limit ?? 100) > 100) add('limit_exceeded',`${at}/props/limit`);
   if (paging) {
     if (node.props.axis !== 'horizontal') add('invalid_combination', `${at}/props/paging`);
     if (paging.minimum !== undefined && (paging.minimum > paging.compact || paging.minimum > paging.regular)) add('invalid_value', `${at}/props/paging/minimum`);

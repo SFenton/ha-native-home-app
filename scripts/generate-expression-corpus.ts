@@ -27,7 +27,7 @@ import { pbCases, pbEvaluations, pbFamilies, pbNeeds } from './profile-badges-co
 import { dialCtlCases, dialCtlEvaluations, dialCtlFamilies, dialCtlNeeds } from './dialctl-corpus';
 import { countCases, countEvaluations, countFamilies, countNeeds } from './count-corpus';
 import { foldSidesEvaluations } from './fold-sides-evaluations';
-import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { mergeCorpusEntries, placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
 
 type J = Record<string, any>;
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -155,9 +155,10 @@ const needsIds: Record<string, string> = {
 };
 const shipped = shippedCapabilities(root);
 // `tile-ink-default-` belongs to its own generator: the grammar2 family `tile-ink` must not claim it by prefix.
-const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?tile-ink-default-/.test(String(file));
+const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-paging-options|repeat-presentation|stack-background-action)-/.test(String(file));
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
-index.cases = index.cases.filter(entry => !own(entry.file));
+const previous = index.cases;
+index.cases = [];
 for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
 const problems: string[] = [];
 for (const item of cases) {
@@ -168,7 +169,8 @@ for (const item of cases) {
   item.tweak?.(draft);
   const bytes = () => new TextEncoder().encode(JSON.stringify(draft));
   let studioIssue: J | undefined;
-  try { draft.capabilities = compileCompositionDocument(draft.document).capabilities; }
+  const tileInkDefault = item.name.includes('dialctl') || item.name.endsWith('duration-format-off-fallback') || item.name.includes('room-device');
+  try { draft.capabilities = compileCompositionDocument(draft.document, { tileInkDefault }).capabilities; }
   catch { draft.capabilities = [...new Set([...draft.capabilities, ...item.needs.map(name => needsIds[name])])].sort(); }
   (item as { finish?: (envelope: J) => void }).finish?.(draft);
   try { decodeCompositionPublication(bytes()); if (item.reject) problems.push(`${item.name} was accepted`); }
@@ -186,6 +188,7 @@ for (const item of cases) {
   index.cases.push(entry);
 }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+index.cases = mergeCorpusEntries(previous, index.cases, own);
 writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
 
 // MARK: Evaluation corpus
@@ -204,7 +207,7 @@ const operand = (name: string, note: string, subject: J, expected: J, env: J = {
 const condition = (name: string, note: string, subject: J, expected: 'yes' | 'no' | 'unknown', env: J = {}) => evaluations.push({ name, note, subject: { condition: subject }, env, expected: { tri: expected } });
 const reads = (map: Record<string, J>): J => ({ reads: map });
 /** `now` is the wall time on the clock's own offset, without a zone suffix, as in a flow's context. */
-const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480 };
+const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 
 condition('compare-eq-text-yes', 'eq on equal text is yes.', cmp('eq', lit('on'), lit('on')), 'yes');
 condition('compare-eq-text-no', 'eq on different text is no.', cmp('eq', lit('on'), lit('off')), 'no');
@@ -215,7 +218,7 @@ condition('compare-ne-null-is-no', 'A null value gives no, for ne as for eq: ne 
 condition('compare-above-yes', 'above on numbers.', cmp('above', lit(3), lit(2)), 'yes');
 condition('compare-above-text-is-no', 'above takes numbers only: a numeric text gives no.', cmp('above', lit('3'), lit(2)), 'no');
 condition('compare-below-read-number', 'A read as a number turns a state text into a number.', cmp('below', read('temp', ['state'], 'number'), lit(60)), 'yes', reads({ 'temp/state': value('55.5') }));
-condition('compare-before-date', 'before compares dates.', cmp('before', lit('2026-11-14'), lit('2026-11-15')), 'yes');
+condition('compare-before-date', 'before compares dates.', cmp('before', lit('2026-11-14'), lit('2026-11-15')), 'yes', { clock: { now: '2026-11-15T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC' } });
 condition('compare-after-offset', 'A date and time is compared as an instant on the clock\'s offset: 23:00 at +02:00 is 21:00 UTC.', cmp('after', lit('2026-11-15T23:00:00+02:00'), lit('2026-11-15T22:00:00Z')), 'no');
 condition('compare-loading-is-unknown', 'An operand that is loading makes a comparison unknown.', cmp('above', read('temp', ['state'], 'number'), lit(60)), 'unknown', reads({ 'temp/state': LOADING }));
 condition('compare-unavailable-is-unknown', 'An operand that is unavailable makes a comparison unknown, not no.', cmp('eq', read('temp', ['state']), lit('on')), 'unknown');
@@ -268,14 +271,23 @@ operand('object-gap-flow', 'In flow mode the gap is null and the object stands.'
 operand('list-gap-flow', 'The same for a list in flow mode.', { type: 'list', items: [lit(1), read('x', ['state'])] }, value([1, null]), { flow: true });
 operand('read-entity-id-pattern', 'A read as entity-id keeps only text shaped like an entity id.', read('x', ['state'], 'entity-id'), UNAVAILABLE, reads({ 'x/state': value('not an id') }));
 operand('read-boolean-text', 'A read as a boolean turns "true" into true.', read('x', ['state'], 'boolean'), value(true), reads({ 'x/state': value('true') }));
-operand('clock-today', 'today is the date on the clock\'s own wall time.', { type: 'clock', part: 'today' }, value('2026-11-15'), { clock: { now: '2026-11-15T23:30:00', utcOffsetMinutes: -300 } });
-operand('date-days-between', 'Whole days between two dates.', { type: 'date', op: 'days-between', from: lit('2026-11-10'), to: lit('2026-11-15') }, value(5));
+operand('clock-today', 'today is the date on the clock\'s own wall time.', { type: 'clock', part: 'today' }, value('2026-11-15'), { clock: { now: '2026-11-15T23:30:00', utcOffsetMinutes: -300, timeZone: 'Etc/GMT+5'} });
+operand('date-days-between', 'Whole days between two dates.', { type: 'date', op: 'days-between', from: lit('2026-11-10'), to: lit('2026-11-15') }, value(5), { clock: { now: '2026-11-15T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC' } });
 operand('date-invalid', 'An invalid date is unavailable.', { type: 'date', op: 'days-between', from: lit('2026-13-10'), to: lit('2026-11-15') }, UNAVAILABLE);
 operand('item-path', 'item reads a field of the item a step looks at.', { type: 'item', path: ['a', 'b'] }, value(7), { item: { a: { b: 7 } } });
 operand('item-missing', 'A missing item path is null: a value, not unavailable.', { type: 'item', path: ['z'] }, value(null), { item: { a: 1 } });
 operand('param-value', 'param reads a declared parameter.', { type: 'param', name: 'p' }, value('x'), { params: { p: 'x' } });
 operand('viewer-before-known', 'A viewer fact is loading before the connection knows the person.', { type: 'viewer', field: 'userId' }, LOADING);
 operand('expr-string-with-count', 'The text a slot shows: a count and a total.', fmt('{n} of {m} on', { n: read('lights', ['count'], 'number'), m: read('lights', ['total'], 'number') }), value('18 of 24 on'), reads({ 'lights/count': value(18), 'lights/total': value(24) }));
+const W04_CLOCK = { now: '2026-11-02T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles' };
+operand('w04-text-nfc-length', 'Text length counts normalized Unicode scalars, not UTF-16 units.', { type: 'text', op: 'length', of: lit('e\u0301😀') }, value(2));
+operand('w04-text-trim', 'Trim removes the pinned Unicode whitespace set.', { type: 'text', op: 'trim', of: lit('\u0085a\ufeff') }, value('a'));
+operand('w04-text-ascii', 'Only ASCII letters change case.', { type: 'text', op: 'upper', of: lit('éßa') }, value('éßA'));
+operand('w04-collection-find', 'A collection lambda binds the position and returns the first matching item.', { type: 'collection', op: 'find', of: lit(['a','b']), where: cmp('eq', { type: 'index' }, lit(1)) }, value('b'));
+operand('w04-collection-toggle', 'Toggle removes all scalar matches in order.', { type: 'collection', op: 'toggle-member', of: lit([1,2,1]), value: lit(1) }, value([2]));
+operand('w04-calendar-dst-spring', 'A spring gap moves a wall time forward by the gap duration.', { type: 'calendar', op: 'add-days', of: lit('2026-03-07T02:30:00-08:00'), days: lit(1) }, value('2026-03-08T03:30:00-07:00'), { clock: W04_CLOCK });
+operand('w04-calendar-dst-fall', 'Adding zero days preserves the repeated-hour side of the input.', { type: 'calendar', op: 'add-days', of: lit('2026-11-01T01:30:00-08:00'), days: lit(0) }, value('2026-11-01T01:30:00-08:00'), { clock: W04_CLOCK });
+operand('w04-calendar-pattern', 'A closed format pattern accepts quoted literal text.', { type: 'calendar', op: 'format-pattern', of: lit('2026-11-02T09:05:00'), pattern: "YYYY-MM-DD 'at' HH:mm" }, value('2026-11-02 at 09:05'), { clock: W04_CLOCK });
 
 evaluations.push(...askEvaluations as Evaluation[]);
 evaluations.push(...grammar2Evaluations as Evaluation[]);
@@ -291,7 +303,7 @@ evaluations.push(...countEvaluations as Evaluation[]);
 evaluations.push(...foldSidesEvaluations as Evaluation[]);
 const evaluationRoot = path.join(root, 'evaluation');
 mkdirSync(evaluationRoot, { recursive: true });
-for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json')) unlinkSync(path.join(evaluationRoot, name));
+for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json') && !name.startsWith('form-flow-')) unlinkSync(path.join(evaluationRoot, name));
 const seen = new Set<string>();
 for (const entry of evaluations) {
   if (seen.has(entry.name)) throw new Error(`duplicate evaluation ${entry.name}`);

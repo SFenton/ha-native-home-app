@@ -68,7 +68,7 @@ export function capturedEnvironment(base: SimulationCase['base'], pins: readonly
       if (!base.viewerPerson) gaps.add('Missing captured viewer person state.');
       return base.viewerPerson ? clone(base.viewerPerson) as ReadResult : unavailable;
     },
-    clock,
+    clock: { ...clock, timeZone: clock.timeZone ?? 'UTC' },
   };
 }
 function prepared(root: SimulationRoot, pins: readonly SimulationPin[]) {
@@ -142,7 +142,8 @@ export function runSimulation(program: SimulationProgram, held: HeldSnapshot, op
     base.reads = base.reads.filter(capture => sourceKey(capture) !== sourceKey(read));
     base.reads.push(...held.base.reads.filter(capture => sourceKey(capture) === sourceKey(read)).map(clone));
   }
-  const clock = clockSchema.parse(options.liveClock ? held.base.clock : options.clock ?? scenario?.clock ?? base.clock);
+  const chosenClock = clockSchema.parse(options.liveClock ? held.base.clock : options.clock ?? scenario?.clock ?? base.clock);
+  const clock = { ...chosenClock, timeZone: chosenClock.timeZone ?? 'UTC' };
   const simulated = Boolean(scenario || pins.length || options.clock);
   const outputs: OutputAnswer[] = [];
   const flowAnswers = new Map<string, { result?: RunResult; trace: ObservationReport; issues: string[]; perItem?: PerItemObservations }>(), pending = new Set<string>();

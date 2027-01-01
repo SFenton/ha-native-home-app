@@ -39,7 +39,7 @@ describe('preview 2 navigation', () => {
 
   it('draws a presented sheet over the page that presents it and dismisses it', () => {
     const sheet = run(start, present('hc-overview-lights'));
-    expect(sheet.sheets).toEqual([{ modalId: 'hc-overview-lights', pages: [] }]);
+    expect(sheet.sheets).toEqual([{ id: 1, modalId: 'hc-overview-lights', pages: [], arguments: {} }]);
     expect(basePageId(document, sheet)).toBe('page-home');
     expect(currentSurface(document, sheet)).toEqual({ kind: 'modal', id: 'hc-overview-lights' });
     expect(run(sheet, { type: 'dismiss', scope: 'current-modal' }).sheets).toEqual([]);
@@ -50,7 +50,7 @@ describe('preview 2 navigation', () => {
     expect(currentSurface(document, open)).toEqual({ kind: 'page', id: DETAIL });
     expect(run(open, present('hc-overview-lights', 'reject'))).toBe(open);
     const replaced = run(open, present('hc-overview-lights', 'replace'));
-    expect(replaced.sheets).toEqual([{ modalId: 'hc-overview-lights', pages: [] }]);
+    expect(replaced.sheets).toEqual([{ id: 1, modalId: 'hc-overview-lights', pages: [], arguments: {} }]);
     expect(run(start, present('missing'))).toBe(start);
   });
 
@@ -125,7 +125,7 @@ describe('preview 2 navigation', () => {
     const initial = initialNav(doc);
     const open = reduceNavigation(doc, initial, present(host.id));
     const pushed = reduceNavigation(doc, open, push(mid.id));
-    expect(pushed.sheets).toEqual([{ modalId: host.id, pages: [mid.id] }]);
+    expect(pushed.sheets).toEqual([{ id: 1, modalId: host.id, pages: [mid.id], arguments: {} }]);
     expect(currentSurface(doc, pushed)).toEqual({ kind: 'modal', id: mid.id, sheetId: host.id });
     expect(reduceNavigation(doc, pushed, push(host.id)).sheets[0].pages).toEqual([]);
     expect(reduceNavigation(doc, open, push(host.id))).toBe(open);
@@ -133,9 +133,9 @@ describe('preview 2 navigation', () => {
     expect(sameSurface({ kind: 'modal', id: mid.id, sheetId: host.id }, { kind: 'modal', id: mid.id, sheetId: 'other' })).toBe(false);
     // Show action navigates down multi-hop modal chains and returns cleanly to the root sheet.
     const toLeaf = navigateTo(doc, pushed, { kind: 'modal', id: leaf.id, sheetId: host.id });
-    expect(toLeaf.sheets).toEqual([{ modalId: host.id, pages: [mid.id, leaf.id] }]);
+    expect(toLeaf.sheets).toEqual([{ id: 1, modalId: host.id, pages: [mid.id, leaf.id], arguments: {} }]);
     const backToRoot = navigateTo(doc, toLeaf, { kind: 'modal', id: host.id, sheetId: host.id });
-    expect(backToRoot.sheets).toEqual([{ modalId: host.id, pages: [] }]);
+    expect(backToRoot.sheets).toEqual([{ id: 1, modalId: host.id, pages: [], arguments: {} }]);
     expect(currentSurface(doc, backToRoot)).toEqual({ kind: 'modal', id: host.id });
     // Component-ref modal pushes resolve through componentLibrary expansion too.
     const refHost = { ...structuredClone(host), id: 'demo_ref_host', components: [{ id: 'open-ref', type: 'component-ref', layout: { span: 1 }, componentId: 'open-modal-tpl', args: { target: mid.id } }] };
@@ -148,7 +148,7 @@ describe('preview 2 navigation', () => {
         node: { id: 'open-modal-btn', type: 'primary-button', title: 'Open', layout: { span: 1 }, props: {}, action: push('page-home') },
       }],
     } as CompositionDocument;
-    expect(navigateTo(refDoc, initialNav(refDoc), { kind: 'modal', id: mid.id, sheetId: refHost.id }).sheets).toEqual([{ modalId: refHost.id, pages: [mid.id] }]);
+    expect(navigateTo(refDoc, initialNav(refDoc), { kind: 'modal', id: mid.id, sheetId: refHost.id }).sheets).toEqual([{ id: 1, modalId: refHost.id, pages: [mid.id], arguments: {} }]);
   });
 });
 
@@ -165,13 +165,13 @@ describe('showing a level (sh.sheet-levels@1)', () => {
 
   it('opens the sheet over the page that presents it with the level pushed inside', () => {
     const state = go(first, { kind: 'level', id: 'demo_level_a' });
-    expect(state.sheets).toEqual([{ modalId: 'demo_sheet', pages: ['demo_level_a'] }]);
+    expect(state.sheets).toEqual([{ id: 1, modalId: 'demo_sheet', pages: ['demo_level_a'], arguments: {} }]);
     expect(tabStack(levels, state)).toEqual(['page-home']);
     expect(currentSurface(levels, state)).toEqual({ kind: 'level', id: 'demo_level_a', sheetId: 'demo_sheet' });
   });
 
   it('builds the chain from the sheet to a level it reaches only through another', () => {
-    expect(go(first, { kind: 'level', id: 'demo_level_b' }).sheets).toEqual([{ modalId: 'demo_sheet', pages: ['demo_level_a', 'demo_level_b'] }]);
+    expect(go(first, { kind: 'level', id: 'demo_level_b' }).sheets).toEqual([{ id: 1, modalId: 'demo_sheet', pages: ['demo_level_a', 'demo_level_b'], arguments: {} }]);
   });
 
   it('keeps the way the person came, and cuts back to a level already on the stack', () => {

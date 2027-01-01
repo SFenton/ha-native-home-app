@@ -253,6 +253,10 @@ export function createApp(store: StudioStore, config: ServerConfig) {
   app.get('/native/api/ha/areas', async (_req, res) => {
     res.json(await listEntityAreas(ha.live, [config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? '']));
   });
+  app.get('/native/api/ha/registry', async (_req, res) => {
+    if (!ha.live) return res.status(503).json({ error: 'Home Assistant is not configured' });
+    res.json(await ha.live.registrySnapshot([config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? '']));
+  });
   app.get('/native/api/ha/entity-states', async (req, res) => {
     res.json(await ha.entities.states(z.strictObject({ entityId: z.string().max(160) }).parse(req.query).entityId));
   });

@@ -396,7 +396,7 @@ const UNAVAILABLE: J = { status: 'unavailable' };
 const operand = (name: string, note: string, subject: J, expected: J, env: J = {}) => wgFlowEvaluations.push({ name, note, subject: { operand: subject }, env, expected });
 const dateAt = (text: unknown, style: string): J => fmt('{d}', { d: lit(text) }, { d: { date: { style } } });
 /** The clock the date cases share: 9:30 AM on Sunday 15 November 2026 at -08:00 (the weekday of that date is Sunday). */
-const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480 };
+const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 const dated = { locale: 'en_US', clock: CLOCK };
 const hourCase = (name: string, note: string, text: unknown, expected: J) => operand(name, note, dateAt(text, 'hour'), expected, dated);
 // `WeatherDates.hour` (`apple/Sources/HassCore/Weather/WeatherDates.swift:55-59`): the 12-hour clock's hour and AM or PM, no minutes.
@@ -409,7 +409,7 @@ hourCase('date-hour-moved-to-clock-zone', 'A time with an offset is moved to the
 hourCase('date-hour-of-a-date', 'A date with no time is the start of its day: 12 AM.', '2026-11-12', value('12 AM'));
 hourCase('date-hour-invalid', 'Text that is not a date is unavailable.', 'later', UNAVAILABLE);
 operand('date-hour-number-argument', 'A number is not a date: unavailable.', fmt('{d}', { d: lit(7) }, { d: { date: { style: 'hour' } } }), UNAVAILABLE, dated);
-operand('date-hour-without-clock', 'A time with no offset needs no clock: the hour is read as written.', dateAt('2026-11-12T19:05:00', 'hour'), value('7 PM'), { locale: 'en_US' });
+operand('date-hour-without-clock', 'A date format without a clock has no text.', dateAt('2026-11-12T19:05:00', 'hour'), UNAVAILABLE, { locale: 'en_US' });
 // `WeatherDates.weekday` (`WeatherDates.swift:61-66`): the short name, Sun first.
 const weekdayCase = (name: string, note: string, text: unknown, expected: J) => operand(name, note, dateAt(text, 'weekday'), expected, dated);
 weekdayCase('date-weekday-sunday', '15 November 2026 is a Sunday (WeatherDates.swift:61-66, names start at Sun).', '2026-11-15T10:00:00', value('Sun'));
@@ -421,13 +421,13 @@ weekdayCase('date-weekday-invalid', 'Text that is not a date is unavailable.', '
 operand('date-weekday-number-argument', 'A number is not a date: unavailable.', fmt('{d}', { d: lit(3) }, { d: { date: { style: 'weekday' } } }), UNAVAILABLE, dated);
 // `progress` follows `WeatherPresentation.sun` (`WeatherPresentation.swift:255-263`): the clock's place between two moments, from 0 to 1.
 const progress = (from: unknown, to: unknown): J => ({ type: 'date', op: 'progress', from: lit(from), to: lit(to) });
-const at0830 = { clock: { now: '2026-11-15T08:30:00', utcOffsetMinutes: -480 } };
+const at0830 = { clock: { now: '2026-11-15T08:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'} };
 operand('date-progress-quarter', 'At 8:30 AM, a quarter of the way from 6 AM to 4 PM (2.5 of 10 hours).', progress('2026-11-15T06:00:00', '2026-11-15T16:00:00'), value(0.25), at0830);
 operand('date-progress-before-the-start', 'Before the first moment it is 0, never negative (clampPercent).', progress('2026-11-15T09:00:00', '2026-11-15T16:00:00'), value(0), at0830);
 operand('date-progress-after-the-end', 'After the last moment it is 1.', progress('2026-11-14T06:00:00', '2026-11-15T08:00:00'), value(1), at0830);
 operand('date-progress-offsets-moved-to-clock-zone', 'Moments with offsets are moved to the clock\'s zone: 14:00 UTC to 00:00 UTC is 6 AM to 4 PM at -08:00.', progress('2026-11-15T14:00:00Z', '2026-11-16T00:00:00Z'), value(0.25), at0830);
-operand('date-progress-across-a-day', 'The sun case: from the last sunrise to the next sunset, 34 hours; the clock at 11:30 PM is 17 hours in, half way.', progress('2026-11-14T06:30:00', '2026-11-15T16:30:00'), value(0.5), { clock: { now: '2026-11-14T23:30:00', utcOffsetMinutes: -480 } });
-operand('date-progress-of-dates', 'Two dates with no time are each the start of their day: noon is half way through the day.', progress('2026-11-15', '2026-11-16'), value(0.5), { clock: { now: '2026-11-15T12:00:00', utcOffsetMinutes: -480 } });
+operand('date-progress-across-a-day', 'The sun case: from the last sunrise to the next sunset, 34 hours; the clock at 11:30 PM is 17 hours in, half way.', progress('2026-11-14T06:30:00', '2026-11-15T16:30:00'), value(0.5), { clock: { now: '2026-11-14T23:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'} });
+operand('date-progress-of-dates', 'Two dates with no time are each the start of their day: noon is half way through the day.', progress('2026-11-15', '2026-11-16'), value(0.5), { clock: { now: '2026-11-15T12:00:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'} });
 operand('date-progress-equal-moments', 'No span to measure (duration is not above 0): unavailable (WeatherPresentation.swift:259).', progress('2026-11-15T06:00:00', '2026-11-15T06:00:00'), UNAVAILABLE, at0830);
 operand('date-progress-reversed-moments', 'The end before the start: unavailable.', progress('2026-11-15T16:00:00', '2026-11-15T06:00:00'), UNAVAILABLE, at0830);
 operand('date-progress-invalid-date', 'A moment that is not a date: unavailable.', progress('later', '2026-11-15T16:00:00'), UNAVAILABLE, at0830);
@@ -450,7 +450,7 @@ const pipe = (name: string, note: string, response: unknown, steps: J[], output:
   const shapes = typeSteps(steps as any, (request as any).responseShape, new Map(parameters.map(entry => [entry.name, entry.type])), '', newFacts());
   const final = shapes.length ? shapes[shapes.length - 1] : (request as any).responseShape;
   wgFlowPipelines.push({
-    name, note, response, compiles: true, context: { clock: { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480 } },
+    name, note, response, compiles: true, context: { clock: { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'} },
     inputs: { title: 'Case', parameters, request, steps, output, schema: final.kind === 'any' ? final : withoutNull(final), refresh: { on: ['open'], staleAfterSeconds: 300 } },
     expected: { status: 'ok', output: expected },
   });

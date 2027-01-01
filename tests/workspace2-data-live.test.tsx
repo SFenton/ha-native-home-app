@@ -13,7 +13,7 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 const home = homeDomains.document as unknown as CompositionDocument;
 const chores = newFlow(home, 'live-list', { entityId: 'todo.example_chores', title: 'Chores' });
 const inputs = flowById(chores.document, chores.id)!.inputs;
-const context = { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0 } };
+const context = { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
 const state = (value: string): NativeState => ({ entityId: 'todo.example_chores', state: value, name: 'Chores' });
 const answer = (titles: string[]) => ({ source: 'live', at: '2026-11-12T17:41:00.000Z', output: [], items: titles.length, response: { items: titles.map((summary, at) => ({ uid: `u${at}`, summary, status: 'needs_action' })) } });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

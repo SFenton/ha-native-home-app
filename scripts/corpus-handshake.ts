@@ -22,6 +22,20 @@ export function shippedIssue(shipped: ReadonlySet<string>, capabilities: readonl
   return at < 0 ? undefined : { code: 'unsupported_capability', pointer: `/capabilities/${at}`, capability: capabilities[at] };
 }
 
+/** Replaces an owned family without moving all its old entries to the end of the shared index. */
+export function mergeCorpusEntries<T extends { file: string }>(previous: T[], next: T[], own: (file: string) => boolean): T[] {
+  const byFile = new Map(next.map(entry => [entry.file, entry]));
+  const held = new Set<string>();
+  const merged = previous.flatMap(entry => {
+    if (!own(entry.file)) return [entry];
+    const replacement = byFile.get(entry.file);
+    if (!replacement) return [];
+    held.add(entry.file);
+    return [replacement];
+  });
+  return [...merged, ...next.filter(entry => !held.has(entry.file))];
+}
+
 /**
  * The file and the index entry for one generated case. `name` may carry the `pending-` prefix an accepted case had while its capability was pending;
  * it is dropped once the case no longer needs it. `studioIssue` is the Studio's first issue for a rejected case, and `undefined` for an accepted one.

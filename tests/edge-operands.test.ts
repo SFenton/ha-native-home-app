@@ -49,7 +49,7 @@ function compile(operand: J) {
 }
 const where = (result: { issues: CompositionIssue[] }) => result.issues.map(issue => `${issue.code} ${issue.pointer.replace('/document/pages/2/components/0/props/value/value', '~')}`);
 const run = (operand: J, env: Environment) => evaluateOperand(operand as Operand, env);
-const clockAt = (now: string, utcOffsetMinutes = 0) => ({ now, utcOffsetMinutes });
+const clockAt = (now: string, utcOffsetMinutes = 0) => ({ now, utcOffsetMinutes, timeZone: utcOffsetMinutes === 0 ? 'UTC' : 'America/Los_Angeles' });
 const changedAt = (text: string | undefined): Environment => ({ read: () => unavailable, clock: clockAt('2026-11-17T23:10:05'), readChanged: () => text === undefined ? unavailable : value(text) });
 
 describe('formatDuration', () => {
@@ -280,7 +280,7 @@ describe('the preview clock', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
   it('reads the wall clock of this browser\'s zone', () => {
-    expect(wallClock(new Date('2026-11-17T10:00:07'))).toEqual({ now: '2026-11-17T10:00:07', utcOffsetMinutes: -480 });
+    expect(wallClock(new Date('2026-11-17T10:00:07'))).toEqual({ now: '2026-11-17T10:00:07', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'});
   });
 });
 

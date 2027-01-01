@@ -8,6 +8,8 @@ import { formatDuration } from './duration-format';
 import { mathArity } from './pipeline/schema';
 import { clockTime, clockToday, daysBetween, instant, progressBetween, secondsBetween, wallTime, type Clock } from './pipeline/dates';
 import { finiteNumber, formatNumber, roundHalfAwayFromZero, scalarText, textEquals, titleCase, wordsCase } from './pipeline/text';
+import { operation } from './operand-ops';
+import { resolved } from './zoned-time';
 
 /**
  * The one definition of what an operand and a condition mean, for every consumer: a Data Flow, a `visibleWhen`, a rule-based value and an
@@ -72,6 +74,8 @@ export interface Environment {
    * preview, the app) gives it seconds that move, and a host that does not gives the minute's.
    */
   clock?: Clock;
+  localState?: Readonly<Record<string, Json>>;
+  presentArgs?: Readonly<Record<string, Json>>;
   /** The item a flow step or a repeat is looking at (`item` operands). */
   item?: Json;
   /** The 0-based position of that item (`index` operands, `sh.repeat@1`). */
@@ -117,7 +121,8 @@ export function valueAt(v: Json | undefined, path: readonly string[]): Json {
   return current === undefined ? null : current;
 }
 /** Coerces a read to its declared kind: a Home Assistant state is text, so `"3"` reads as the number 3; anything else is undefined. */
-export function coerce(v: Json, kind: 'string' | 'number' | 'boolean' | 'entity-id'): Json | undefined {
+export function coerce(v: Json, kind: 'string' | 'number' | 'boolean' | 'entity-id' | 'list'): Json | undefined {
+  if (kind === 'list') return Array.isArray(v) ? v : undefined;
   if (kind === 'string' && typeof v === 'string') return v;
   if (kind === 'entity-id' && typeof v === 'string') return /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(v) ? v : undefined;
   if (kind === 'boolean') return typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : undefined;
@@ -192,6 +197,8 @@ export function evaluateOperand(operand: Operand | FormFlowOperand, env: Environ
 function operandResult(operand: Operand | FormFlowOperand, env: Environment): ReadResult {
   switch (operand.type) {
     case 'literal': return value(operand.value);
+    case 'present-arg': return env.presentArgs && Object.hasOwn(env.presentArgs, operand.name) ? value(valueAt(env.presentArgs[operand.name], operand.path ?? [])) : unavailable;
+    case 'text': case 'collection': case 'calendar': return operation(operand, env, evaluateOperand, evaluatePredicate);
     case 'control': {
       const sent = operand.stopper === undefined ? env.controlValue : env.controlValues?.[operand.stopper];
       return sent === undefined ? unavailable : value(sent);
@@ -205,6 +212,7 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
       const from = operand.from;
       let result: ReadResult;
       if (from.type === 'source') result = env.read(from.sourceId, from.path);
+      else if (from.type === 'local-state') result = env.localState && Object.hasOwn(env.localState, from.stateId) ? value(env.localState[from.stateId]) : unavailable;
       else if (from.type === 'draft') {
         const flow = typeof env.flow === 'object' ? env.flow : undefined;
         result = flow && Object.hasOwn(flow.draft, from.key) ? value(flow.draft[from.key] as Json) : unavailable;
@@ -212,10 +220,10 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
         const flow = typeof env.flow === 'object' ? env.flow : undefined;
         const found = flow?.ops[from.operation] === 'succeeded' ? flow.results[from.operation] : undefined;
         result = found === undefined ? unavailable : value(valueAt(found, from.path));
-      } else {
+      } else if (from.type === 'input') {
         const found = typeof env.flow === 'object' ? env.flow.input : undefined;
         result = found === undefined ? unavailable : value(found);
-      }
+      } else result = unavailable;
       if (result.status !== 'value') return result;
       const coerced = coerce(result.value, operand.as);
       return coerced === undefined ? unavailable : value(coerced);
@@ -313,10 +321,10 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
         return fraction === undefined ? unavailable : value(fraction);
       }
       if (operand.op === 'seconds-between') {
-        const seconds = secondsBetween(from.value, to.value, env.clock?.utcOffsetMinutes ?? 0);
+        const seconds = env.clock ? secondsBetween(from.value, to.value, env.clock) : undefined;
         return seconds === undefined ? unavailable : value(seconds);
       }
-      const days = daysBetween(from.value, to.value, env.clock?.utcOffsetMinutes ?? 0);
+      const days = env.clock ? daysBetween(from.value, to.value, env.clock.timeZone) : undefined;
       return days === undefined ? unavailable : value(days);
     }
     case 'format': {
@@ -400,8 +408,7 @@ const member = (list: string[], v: Json): Tri => {
 /** The ordering key of a date or date and time text on the environment's clock, or undefined. */
 function instantOf(v: Json, env: Environment): number | undefined {
   if (typeof v !== 'string') return undefined;
-  const time = wallTime(v, env.clock?.utcOffsetMinutes ?? 0);
-  return time ? instant(time) : undefined;
+  return env.clock ? resolved(v, env.clock) : undefined;
 }
 const scalarValue = (v: Json): boolean => v !== null && typeof v !== 'object';
 
@@ -561,7 +568,7 @@ export function resolveSymbol(slot: SymbolLook | Conditional<SymbolLook> | Bound
 
 /** A text slot with optional unavailable text and a policy to retain the last answered text (`sh.text-keep@1`). */
 export type TextSlot = { type: 'literal'; value: string }
-  | (Extract<Operand, { type: 'read' }> | { type: 'expr'; value: Operand }) & { fallback?: string; whenUnavailable?: 'fallback' | 'keep' };
+  | ((Extract<Operand, { type: 'read' }> & {from:{type:'source';sourceId:string;path:string[]};as:'string'|'number'|'boolean'|'entity-id'}) | { type: 'expr'; value: Operand }) & { fallback?: string; whenUnavailable?: 'fallback' | 'keep' };
 /** Applies a text slot's retention and fallback to an already evaluated result. `previous` is answered text for keep, last shown text for loading. */
 export function resolveTextResult(slot: TextSlot, result: ReadResult, previous?: string): ReadResult {
   if (result.status === 'loading') return previous === undefined ? result : value(previous);

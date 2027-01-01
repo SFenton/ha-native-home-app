@@ -52,7 +52,7 @@ describe('Weather mode presentation scope', () => {
     const { presentation: _presentation, ...surface } = structuredClone(modal);
     modal.components = [];
     next.levels = [{
-      ...surface, id: 'hc-weather-level', title: 'Weather level', components: panels,
+      ...surface, parameters:{}, id: 'hc-weather-level', title: 'Weather level', components: panels,
       layout: { ...surface.layout, ground: 'host' },
     }];
     expect(issues(next)).toEqual([]);

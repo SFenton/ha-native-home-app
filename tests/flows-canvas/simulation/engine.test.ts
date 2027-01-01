@@ -85,7 +85,7 @@ describe('S-scenarios independent offline cases', () => {
       expect(runAll(program, scenarios, held).map(result => result.status)).toEqual(['Passed', 'Failed', 'Incomplete']);
       expect(fetch).not.toHaveBeenCalled();
       const local = { ...bedroomPin, answer: { status: 'value' as const, value: '20' } };
-      const modified = runSimulation(program, held, { scenario: scenarios[0], pins: [local], clock: { now: '2026-11-19T00:00:00', utcOffsetMinutes: 0 } });
+      const modified = runSimulation(program, held, { scenario: scenarios[0], pins: [local], clock: { now: '2026-11-19T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
       expect(modified.modified).toBe(true);
       expect(resultText(modified.outputs.find(output => output.output.id === 'subtitle')?.result)).toBe('Comfortable');
       expect(resultText(modified.outputs.find(output => output.output.id === 'today')?.result)).toBe('2026-11-19');
@@ -136,8 +136,8 @@ describe('S-scenarios independent offline cases', () => {
     const tolerant = { ...scenario, expected: scenario.expected.map(expected => expected.output.id === 'bedroom' && expected.kind === 'operand'
       ? { ...expected, answer: { status: 'value' as const, value: 22 }, absoluteTolerance: 0.11 } : expected) };
     expect(runAll(program, [tolerant], held)[0].status).toBe('Passed');
-    expect(clockSchema.safeParse({ now: '2026-02-30T00:00:00', utcOffsetMinutes: 0 }).success).toBe(false);
-    expect(clockSchema.safeParse({ now: '2026-11-18T23:59', utcOffsetMinutes: 0 }).success).toBe(false);
+    expect(clockSchema.safeParse({ now: '2026-02-30T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'}).success).toBe(false);
+    expect(clockSchema.safeParse({ now: '2026-11-18T23:59', utcOffsetMinutes: 0, timeZone: 'UTC'}).success).toBe(false);
     const slot = { type: 'expr' as const, value: { type: 'read' as const, from: { type: 'source' as const, sourceId: 'offline', path: ['state'] }, as: 'string' as const, missing: 'unavailable' as const }, fallback: 'No reading', whenUnavailable: 'keep' as const };
     const env = capturedEnvironment({ ...held.base, previousText: [{ output: program.roots[0].anchor, text: 'Previous reading' }] }, [], held.base.clock, new Set());
     expect(resolveText(slot, env, 'Previous reading')).toEqual({ status: 'value', value: 'Previous reading' });

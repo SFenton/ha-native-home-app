@@ -18,6 +18,7 @@ import { wgdialStory } from './fixtures/wgdial-story';
 import { demoDocument } from './fixtures/gcprev-story';
 import { formflowStory, formflowStorySamples } from './fixtures/formflow-story';
 import { followStory } from './fixtures/follow-story';
+import { w04Records, w04Story } from './fixtures/w04-story';
 import type { SelectionKey } from './model';
 import Preview2, { previewWindows, type PreviewSurface } from './Preview2';
 import { useAppearance } from '../workspace2/appearance';
@@ -55,7 +56,9 @@ export default function Harness() {
   const wgdial = useMemo(() => query.get('fixture') === 'wgdial' ? wgdialStory() : undefined, [query]);
   const formflow = useMemo(() => query.get('fixture') === 'formflow' ? formflowStory() : undefined, [query]);
   const follow = useMemo(() => query.get('fixture') === 'follow' ? followStory() : undefined, [query]);
+  const w04 = useMemo(() => query.get('fixture') === 'w04' ? w04Story() : undefined, [query]);
   useEffect(() => {
+    if (w04) { setDocument(w04.document); return; }
     if (follow) { setDocument(follow.document); return; }
     if (asks) { setDocument(asks.document); return; }
     if (simfix) { setDocument(simfix.document); return; }
@@ -76,15 +79,15 @@ export default function Harness() {
     const load = devices ? import('./fixtures/device-controls.json').then(module => module.default)
       : name && corpus[file] ? corpus[file]() : import('./fixtures/home-domains.json').then(module => module.default);
     void Promise.resolve(load).then(module => setDocument((module as { document: CompositionDocument }).document));
-  }, [query, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow]);
-  const house = useMemo(() => document ? follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow]);
+  }, [query, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04]);
+  const house = useMemo(() => document ? w04 ? w04.house : follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04]);
   if (!document || !house) return <p>Loading the fixture…</p>;
   const shown = surface ?? { kind: 'page' as const, id: document.navigation.initialPageId };
   const bezel = query.get('bezel') !== '0';
   return <div style={{ display: 'grid', gridTemplateColumns: query.get('panel') === '0' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 280px', height: '100vh', background: '#e9eaee', font: '13px system-ui' }}>
     <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host"><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
       selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined}
-      deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={wgflow || wgchartflow ? wgflowRecords : undefined}/></div>
+      deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={w04 ? w04Records : wgflow || wgchartflow ? wgflowRecords : undefined}/></div>
     {query.get('panel') !== '0' && <aside style={{ padding: 12, overflow: 'auto' }}>
       <button onClick={() => setMode(mode === 'edit' ? 'use' : 'edit')}>Mode: {mode}</button>
       <p data-testid="surface">{shown.kind}:{shown.id}</p><p data-testid="selection">{selection ?? 'none'}</p>

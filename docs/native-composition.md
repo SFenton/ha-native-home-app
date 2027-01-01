@@ -10,6 +10,18 @@ invalid references and bindings, excessive input, and conflicting chrome.
 `compositionDocumentSchema` also exposes the structural JSON Schema through
 Zod; semantic compilation is still mandatory.
 
+W04 adds typed modal parameters and frozen `present` arguments. The nearest
+modal owns an argument frame; a pushed level inherits it, while a pushed modal
+starts from its own defaults. Source reads in an argument frame remain isolated
+between presentations. Text, collection and calendar operands share the same
+evaluator as Data Flow; their IANA clock and NFC/scalar rules are pinned in the
+shared corpus.
+
+Registry selectors use Home Assistant area, device, entity and label membership;
+they do not silently fall back to a domain scan when a registry is unavailable.
+Paged repeats keep a non-cell footer and stable record identities; foreground
+intervals are restricted to Home Assistant services proven to return data only.
+
 `server/composition.ts` validates publication metadata, canonical asset-manifest
 SHA-256 and capability equality. Its byte decoder rejects duplicate decoded JSON
 keys before ordinary JSON parsing. Hashing stays on the server, so authoring on

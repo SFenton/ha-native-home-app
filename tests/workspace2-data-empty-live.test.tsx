@@ -28,7 +28,7 @@ const lights = settleFlow({
 const todo = defaultInputs('live-list', 'To-do list', { entityId: 'todo.demo_list' });
 const states = (state = 'off') => new Map(lightIds.map(entityId => [entityId, { entityId, name: 'Demo light', state }]));
 const listState = (state = '0'): ReadonlyMap<string, NativeState> => new Map([['todo.demo_list', { entityId: 'todo.demo_list', name: 'Demo list', state }]]);
-const context = { clock: { now: '2026-11-21T12:00:00', utcOffsetMinutes: 0 } };
+const context = { clock: { now: '2026-11-21T12:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
 const at = '2026-11-21T20:00:00.000Z';
 const timeout = RUN_DEBOUNCE_MS + 2500;
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

@@ -29,6 +29,7 @@ import { foldSideSchema, foldSidesSchema, type FoldSide } from './fold-sides';
 import { logicUseBindingsSchema } from './studio-logic/schemas';
 import { formFlowSchema, type FormFlow } from './form-flow';
 import { scheduleEditorPropsSchema } from './schedule-editor';
+import { presentActionSchema, presentParametersSchema } from './present-action';
 
 export { badgeSchema };
 
@@ -82,7 +83,7 @@ const roomPowerAction = domainAction.extend({ icon: symbol.optional() });
 const homeNavigationAction = z.discriminatedUnion('type', [
   push,
   object({ type: z.literal('select-tab'), tabId: id }),
-  object({ type: z.literal('present'), modalId: id, arguments: empty, ifPresented: z.literal('reject') }),
+  presentActionSchema({allowReplace:false}),
   object({ type: z.literal('dismiss-then-push'), destination: push }),
 ]);
 export const compositionActionSchema = z.union([
@@ -763,7 +764,7 @@ const remoteNode = object({
 const cameraTile = object({
   ...node, type: z.literal('camera-tile'),
   props: object({ sourceId: id, openHint: title }),
-  action: object({ type: z.literal('present'), modalId: id, arguments: empty, ifPresented: z.literal('reject') }),
+  action: presentActionSchema({allowReplace:false}),
 });
 const cameraVideo = object({ ...node, type: z.literal('camera-video'), props: object({ sourceId: id }) });
 const cameraButtons = z.array(object({
@@ -887,9 +888,9 @@ const repeatPaging = object({
  */
 export const weatherRecordSetKinds = ['weather-briefing', 'weather-hourly'] as const;
 const repeatProps = object({
-  providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 100).optional(),
+  providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 200).optional(),
   recordSet: z.enum(weatherRecordSetKinds).optional(),
-  paging: repeatPaging.optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
+  paging: repeatPaging.optional(), loadMore: object({ label:z.string().max(240).optional(),loadingLabel:z.string().max(240).optional(),retryLabel:z.string().max(240).optional(),trigger:z.enum(['button','near-end']) }).optional(), truncatedText:z.string().max(240).optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
   cellMinHeight: integer(1, 320).optional(), messageMinHeight: integer(1, 320).optional(),
   messageStyle: z.enum(['leading-footnote']).optional(), stalePresentation: z.enum(['hidden']).optional(),
   loadingText: title, emptyText: title, unavailableText: title, errorText: title, staleText: title,
@@ -1324,6 +1325,7 @@ const page = object({ ...surface, layout: pageLayout, hides: pageHides.optional(
 const level = object({ ...surface });
 const modal = object({
   ...surface,
+  parameters: presentParametersSchema.optional(),
   layout: object({
     type: z.literal('column'), padding: insets, spacing: space, maxWidth: width,
     scroll: z.literal('content-fit@1'), chrome: z.literal('canonical-page@1'), ground: surfaceGround,
@@ -1377,7 +1379,7 @@ export const todoCollectionSource = object({
   }),
 });
 const source = z.discriminatedUnion('kind', [
-  object({ id, kind: z.literal('ha-entity'), entityId: value(160, false) }),
+  object({ id, kind: z.literal('ha-entity'), entityId: z.union([value(160,false), object({type:z.literal('present-arg'),name:z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,31}$/),path:z.array(z.string().max(64)).max(8).default([])})]) }),
   z.discriminatedUnion('model', [
     object({ id, kind: z.literal('model'), model: z.literal('settings-provider@1'),
       inputs: object({ providerId: id, domain: z.enum(['household', 'away', 'preferences', 'feedback', 'profile', 'performance']) }) }),

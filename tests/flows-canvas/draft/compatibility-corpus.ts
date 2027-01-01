@@ -524,6 +524,22 @@ export const newCompatibilityFiles = [
 ].map(corpus);
 
 export const activeCompatibilityAdditions = [
+  'accept/pipeline-w04-capabilities.json',
+  'accept/pipeline-parameters.json',
+  'reject/pipeline-item-in-parameter.json',
+  'reject/pipeline-parameter-cycle.json',
+  'reject/pipeline-parameter-duplicate-name.json',
+  'reject/pipeline-parameter-entity-literal-malformed.json',
+  'reject/pipeline-parameter-self-reference.json',
+  'reject/pipeline-parameter-type-mismatch.json',
+  'reject/pipeline-parameter-unknown-reference.json',
+  'reject/pipeline-read-unknown-source.json',
+  'reject/pipeline-refresh-interval.json',
+  'reject/pipeline-w04-selector-empty.json',
+  'reject/pipeline-w04-selector-exclusive.json',
+  'reject/pipeline-w04-paging-identity.json',
+  'reject/pipeline-w04-paging-step.json',
+  'reject/pipeline-w04-interval-missing.json',
   'accept/schedule-editor-basic.json', 'accept/schedule-editor-fields.json',
   'reject/schedule-editor-duplicate-key.json', 'reject/schedule-editor-invalid-choice-default.json',
   'reject/schedule-editor-reserved-key.json', 'reject/schedule-editor-unknown-when-field.json',
@@ -537,10 +553,10 @@ const reviewedChangeFiles = new Set([
 ]);
 
 export const compatibilityHashes = {
-  frozenCount: 1677,
-  activeCount: 2135,
-  frozenIdentity: '2d3a7b74410bb9efd9a8353d036f89f32b38a2682cc6233817ab13e33c460306',
-  frozenResult: 'fc2544a0d525aa0d45a647d5ea16666e5e2e77d74c2774464381e9a1da8e6a3d',
+  frozenCount: 1667,
+  activeCount: 2141,
+  frozenIdentity: 'cf37ba3272b0d6948b79cc2602ca8d6c89dd64c6172b02b72cd9a0f165052ad4',
+  frozenResult: '5229dcd35e70cb99281d560604a8718f0ab00c982ae6cbb77460b738b2fac4e8',
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {

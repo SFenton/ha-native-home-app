@@ -45,6 +45,32 @@ export function requestShape(request: PipelineRequest): Shape {
 
 /** What the app holds about one entity. */
 export interface HeldEntity { state: string; attributes: { [key: string]: Json } }
+export interface RegistryEntity { entityId: string; areaId?: string; labels?: string[]; hidden?: boolean; disabled?: boolean }
+export interface RegistrySnapshot { areas: { id: string; name: string }[]; labels: { id: string; name: string }[]; entities: RegistryEntity[]; revision: number; homeTimeZone?: string }
+export interface ResolvedSelector { domain?: string[]; areaId?: string[]; labelId?: string[]; includeHidden?: boolean; includeDisabled?: boolean; limit?: number }
+export function selectorValues(selector: Extract<PipelineRequest, { type: 'entities' }>['selector']): ResolvedSelector | undefined {
+  if (!selector) return undefined;
+  const values = (facet: typeof selector.domain): string[] | undefined => {
+    const items = Array.isArray(facet) ? facet : facet ? [facet] : undefined;
+    if (!items) return undefined;
+    return items.flatMap(item => item.type === 'literal' && typeof item.value === 'string' ? [item.value] : []);
+  };
+  return { domain: values(selector.domain), areaId: values(selector.areaId), labelId: values(selector.labelId), includeHidden: selector.includeHidden, includeDisabled: selector.includeDisabled, limit: selector.limit };
+}
+export function selectRegistry(selector: ResolvedSelector, registry: RegistrySnapshot, entityIds: Iterable<string>): { ids: string[]; truncated: boolean } {
+  const byId = new Map(registry.entities.map(entity => [entity.entityId, entity]));
+  const facet = (values: string[] | undefined, candidates: string[]) => values === undefined || values.some(value => candidates.includes(value));
+  const ids = [...new Set(entityIds)].filter(id => {
+    const entity = byId.get(id);
+    if (entity?.hidden && !selector.includeHidden || entity?.disabled && !selector.includeDisabled) return false;
+    if (selector.domain !== undefined && !facet(selector.domain, [id.split('.')[0]])) return false;
+    if (selector.areaId !== undefined && (!entity?.areaId || !facet(selector.areaId, [entity.areaId]))) return false;
+    if (selector.labelId !== undefined && !facet(selector.labelId, entity?.labels ?? [])) return false;
+    return true;
+  }).sort();
+  const limit = selector.limit ?? 100;
+  return { ids: ids.slice(0, limit), truncated: ids.length > limit };
+}
 /**
  * The answer of a request that needs no server, from what is held: `null` for `none`, the rows of `entities`, or an entity's attribute. `undefined` for a
  * service or a live list, and for an attribute that is not held.
@@ -53,14 +79,21 @@ export function heldResponse(request: PipelineRequest, held: (entityId: string) 
   if (request.type === 'none') return null;
   if (request.type === 'entities') return entityRows(request, held);
   if (request.type !== 'entity-attribute') return undefined;
-  return request.path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, held(request.entityId.value)?.attributes);
+  const id = request.entityId.type === 'literal' ? request.entityId.value : undefined;
+  return request.path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, typeof id === 'string' ? held(id)?.attributes : undefined);
 }
 /**
  * The answer of an `entities` request: one row per listed entity in the order listed, `{entityId, state, ...attributes}`. An entity the app does not
  * hold gives state "unavailable"; an attribute it lacks is `null`. A name that is `entityId` or `state` is the compiler's to refuse.
  */
 export function entityRows(request: Extract<PipelineRequest, { type: 'entities' }>, held: (entityId: string) => HeldEntity | undefined): Json[] {
-  return request.entityIds.map(({ value: entityId }) => {
+  return entityRowsFor(request, (request.entityIds ?? []).flatMap(entry => {
+    const entityId = entry.type === 'literal' && typeof entry.value === 'string' ? entry.value : undefined;
+    return entityId ? [entityId] : [];
+  }), held);
+}
+export function entityRowsFor(request: Extract<PipelineRequest, { type: 'entities' }>, ids: string[], held: (entityId: string) => HeldEntity | undefined): Json[] {
+  return ids.map(entityId => {
     const entity = held(entityId);
     const row: { [key: string]: Json } = { entityId, state: entity?.state ?? 'unavailable' };
     for (const name of request.attributes) if (!(name in row)) row[name] = entity && Object.hasOwn(entity.attributes, name) ? entity.attributes[name] : null;

@@ -91,7 +91,7 @@ export function modelReadFields(source: Source): Record<string, Kind> | undefine
  * Returns the issue's code and its pointer suffix (relative to the reference), or undefined when the read is sound; `capability` names what the
  * read needs beyond the source's own.
  */
-export function checkModelRead(source: Source, path: readonly string[], kind: 'string' | 'number' | 'boolean' | 'entity-id' | undefined):
+export function checkModelRead(source: Source, path: readonly string[], kind: 'string' | 'number' | 'boolean' | 'entity-id' | 'list' | undefined):
   { code: CompositionIssue['code']; suffix: string } | { capability: string } | undefined {
   const at = kind === undefined ? '/path' : '/from/path';
   if (source.kind === 'model' && source.model === 'pipeline@1') {

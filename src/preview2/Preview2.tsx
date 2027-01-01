@@ -8,7 +8,7 @@ import { DeviceFrame, STAGE_PADDING, useAutoFit } from './DeviceFrame';
 import { usePreviewClock, useReadsSecondClock } from './clock';
 import { createEnvironment, localValue, revertOptimistic, type House, type Overlay } from './projections';
 import { buildDocumentIndex, type SelectionKey } from './model';
-import { currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, type NavAction, type NavState, type NavSurface } from './navigation';
+import { activeArguments, currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, type NavAction, type NavState, type NavSurface } from './navigation';
 import { deliverCall } from './live-calls';
 import type { LiveHouse } from './live-house';
 import { RenderCtx, type RenderContext, type StatePreview } from './render-context';
@@ -115,11 +115,11 @@ export default function Preview2(props: Preview2Props) {
   const index = useMemo(() => buildDocumentIndex(document), [document]);
 
   // Navigation: the surface prop is the shell's choice; Use moves on its own and reports where it went.
-  const [nav, setNav] = useState<NavState>(() => navigateTo(document, initialNav(document), surface));
+  const [nav, setNav] = useState<NavState>(() => navigateTo(document, initialNav(document), surface, mode === 'edit'));
   const [seen, setSeen] = useState(surface);
   if (!sameSurface(seen, surface)) {
     setSeen(surface);
-    if (!sameSurface(currentSurface(document, nav), surface)) setNav(navigateTo(document, nav, surface));
+    if (!sameSurface(currentSurface(document, nav), surface)) setNav(navigateTo(document, nav, surface, mode === 'edit'));
   }
   const latest = useRef({ ...props, nav });
   latest.current = { ...props, nav };
@@ -161,7 +161,7 @@ export default function Preview2(props: Preview2Props) {
     if (now.mode !== 'use') { onComplete?.(true); return; }
     const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
     const echo = onComplete ? now.deviceEcho : undefined;
-    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
+    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope, presentArgs: activeArguments(now.document, now.nav) }, delay > 0 || Boolean(echo));
     if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
     markPerson();
     lay(plan);

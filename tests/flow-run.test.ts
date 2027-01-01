@@ -102,6 +102,24 @@ describe('FlowRunner', () => {
     hub.stop();
   });
 
+  it('resolves registry selectors and sends a cursor only on later pages', async () => {
+    const { hub, calls } = fakeHub({ answer: command => {
+      if (command.type === 'config/area_registry/list') return { success: true, result: [{ area_id: 'room', name: 'Room' }] };
+      if (command.type === 'config/device_registry/list') return { success: true, result: [{ id: 'd', area_id: 'room', labels: ['tag'] }] };
+      if (command.type === 'config/label_registry/list') return { success: true, result: [{ label_id: 'tag', name: 'Tag' }] };
+      if (command.type === 'config/entity_registry/list') return { success: true, result: [{ entity_id: 'sensor.example_temp', device_id: 'd' }, { entity_id: 'todo.example_chores', hidden_by: 'user' }] };
+      if (command.type === 'get_services') return { success: true, result: SERVICES };
+      return { success: true, result: { context: {}, response: { rows: [] } } };
+    } });
+    const runner = new FlowRunner(hub);
+    const selector = flow({ type: 'entities', selector: { domain: { type: 'literal', value: 'sensor' }, labelId: { type: 'literal', value: 'tag' } }, attributes: [] }, [], { kind: 'records', max: 100 });
+    expect((await run(runner, selector)).output).toEqual([{ entityId: 'sensor.example_temp', state: '21' }]);
+    const request = { type: 'service-response', domain: 'todo', service: 'get_items', timeoutSeconds: 5, responseShape: { kind: 'any' }, paging: { cursorField: 'cursor', nextCursor: ['next'], identity: ['id'] } };
+    await run(runner, flow(request, [], { kind: 'records', max: 100 }), { cursor: 'opaque' });
+    expect(calls.find(command => command.type === 'call_service')?.service_data).toEqual({ cursor: 'opaque' });
+    hub.stop();
+  });
+
   it('runs a live to-do subscription and a forecast through the read-only services', async () => {
     const { hub, calls } = fakeHub({ answer: command => command.type === 'get_services' ? { success: true, result: SERVICES }
       : { success: true, result: { response: { 'weather.example_home': { forecast: [{ datetime: '2026-11-16T12:00:00', temperature: 60 }] } } } } });

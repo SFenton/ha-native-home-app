@@ -16,6 +16,8 @@ import { clearSample, setHideValues, useSample } from './samples';
 import { setPickSlot } from './focus';
 import { useFlow } from './useFlow';
 import { useLogicFields } from '../logic-fields/LogicFields';
+import ParametersSection from './ParametersSection';
+import PagingSection from './PagingSection';
 
 /** The flow's More menu: Duplicate, Clear the Sample, Hide Values, Delete (a flow something uses cannot be deleted; the menu says what uses it). */
 export function FlowMenu({ ws, id, onError }: { ws: Workspace2; id: string; onError: (message: string) => void }) {
@@ -59,7 +61,9 @@ export default function FlowEditor({ ws, id }: { ws: Workspace2; id: string }) {
     <section className="w2-group w2-data-section" aria-label="Name"><div className="w2-picker-row"><span className="w2-row-label">Name</span>
       <TextInput label="Name" value={inputs.title} maxLength={240} onCommit={text => { if (text.trim()) edit(held => ({ ...held, title: text })); }}/></div></section>
     {!suspended && <RunBar flowId={id} inputs={inputs} onSample={json => edit(held => withSampleShape(held, json))}/>}
+    <ParametersSection inputs={inputs} edit={edit} flowId={id}/>
     <RequestSection flowId={id} inputs={inputs} edit={edit}/>
+    <PagingSection inputs={inputs} edit={edit}/>
     <StepList flowId={id} inputs={inputs}/>
     <OutputSection flowId={id} inputs={inputs} edit={edit}/>
     {hasRefresh(inputs.request) && inputs.refresh && <RefreshRow flowId={id} inputs={inputs}/>}

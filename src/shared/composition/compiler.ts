@@ -2,7 +2,7 @@ import { z } from 'zod/v4';
 import { boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
 import { settingsDomain, settingsDestination, settingsItem, settingsFixedItems, type SettingsKind } from './settings';
 import { CLIMATE_AWAY_CAPABILITY, CLIMATE_MENUS_CAPABILITY, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_CAPABILITY, CLIMATE_TOGGLE_PROJECTION, climateCapabilities, climateCapability, validateClimateControl, validateClimateInputs, type ClimateProps } from './climate';
-import { bodyCount, bodyHeight, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, ownedSources, readField,
+import { bodyCount, bodyHeight, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, isSourceKey, ownedSources, readField,
   type DocumentSource } from './components';
 import { baseTextStyles, compositionChildren, compositionDocumentSchema, type CompositionAction, type CompositionDocument, type CompositionGroups,
   climateMenusControlNodeSchema, climateToggleControlNodeSchema, isBedSideDialControlNode,
@@ -10,6 +10,7 @@ import { baseTextStyles, compositionChildren, compositionDocumentSchema, type Co
   type CompositionNode, type ComponentEntry, type ComponentRefNode,
   type CompositionRead, type CompositionValue, type LegacyBoundControlNode, type RepeatNode } from './schema';
 import type { Shape } from './pipeline/shape';
+import { shapeAt } from './pipeline/shape';
 import { assertCompositionBounds, canonicalOfBounded, CompositionValidationError, MAX_COMPOSITION_BYTES,
   pointer, reject, type CompositionIssue } from './json';
 import { acceptsLocalValue, initialLocalValue } from './shell';
@@ -60,6 +61,8 @@ import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 import { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
 import { checkScheduleEditor, SCHEDULE_EDITOR_CAPABILITY } from './schedule-editor';
+import { fitsParameter, parameterProblems, parameterShape } from './present-action';
+import { isAssignable } from './pipeline/shape';
 export { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
 
 const referenceCache = new WeakMap<object, CompositionDependencies>();
@@ -147,6 +150,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.bootstrap-policy@1', 'sh.bootstrap-message@1', 'sh.bootstrap-notifications@1',
   'sh.section@1', 'sh.rows@1', 'sh.local-tabs@1', 'sh.local-state@1',
   'sh.local-controls@1', 'sh.primary-button@1', 'sh.row-collection@1',
+  'sh.text-ops@1','sh.collection-ops@1','sh.calendar-ops@1','sh.route-arguments@1','sh.local-state-read@1','sh.pipeline-dynamic-entity@1','sh.pipeline-registry@1','sh.pipeline-debounce@1','sh.pipeline-cursor@1','sh.pipeline-interval@1',
   'sh.collection@1', 'sh.form@1', 'sh.recipe-part@1', 'sh.pinned-actions@1',
   'sh.modal-handoff@1', 'sh.bedroom-collection-links@1',
   'sh.navigation-columns@1',
@@ -203,7 +207,7 @@ const unsupported: Record<string, string> = {
   'room-app-launch': 'room-app-launch', 'section-sides': 'section-sides', 'content-panes': 'content-panes',
   'navigation-columns': 'navigation-columns', fullscreen: 'fullscreen', draft: 'forms',
   'form-actions': 'forms', 'public-https': 'public-assets', count: 'profile-count',
-  variable: 'local-state', parameter: 'route-arguments',
+  variable: 'local-state',
   'info-box': 'info-box', 'content-unavailable': 'content-unavailable', 'arc-spinner': 'arc-spinner',
   'pending-value-bar': 'pending-value-bar', 'modal-tab-bar': 'modal-tab-bar', 'sheet-edit-toolbar': 'forms',
   'floating-action-bar': 'floating-action-bar', 'schedule-date-fields': 'schedule-date-fields',
@@ -346,7 +350,11 @@ export function parseCompositionShape<T>(schema: z.ZodType<T>, input: unknown, a
         capability = `sh.${unsupported[owner.type]}@1`; unsupportedPath = ownerPath; break;
       }
       const key = ownerPath.at(-1);
-      if (record(owner) && Object.keys(owner).length && (key === 'parameters' || key === 'arguments' || key === 'initialArguments' || key === 'variables')) {
+      const parent = at(input, ownerPath.slice(0,-1));
+      const legacy = key === 'parameters' && ownerPath[0] !== 'modals' && record(parent) && (ownerPath.at(-3) === 'pages' || ownerPath.at(-3) === 'levels')
+        || key === 'arguments' && record(parent) && (parent.type === 'push' || ownerPath.at(-3) === 'tabs')
+        || key === 'initialArguments' || key === 'variables';
+      if (legacy && record(owner) && Object.keys(owner).length) {
         capability = key === 'variables' ? 'sh.local-state@1' : 'sh.route-arguments@1';
         unsupportedPath = ownerPath; break;
       }
@@ -446,13 +454,13 @@ export function compileCompositionDocumentWithOrigins(input: unknown, options: C
   if (expansion.document === input) {
     const compiled = compilePlain(input, options, true, references);
     // A draft with Show at Most or Spoken As is handed back as authored; `expanded` is what a publication holds.
-    return { compiled: { document: compiled.badged ? input as CompositionDocument : compiled.document, capabilities: compiled.capabilities, expanded: compiled.document }, ...provenance };
+    return { compiled: { document: compiled.badged ? input as CompositionDocument : compiled.document, capabilities: compiled.capabilities, expanded: compiled.document, ...(compiled.scopedSourceIds?.length ? { scopedSourceIds: compiled.scopedSourceIds } : {}) }, ...provenance };
   }
   // The draft holds named logic: every use is worked out first, so capabilities, budgets and every other check read plain operands and conditions.
   // An issue inside a worked-out use is reported where the use stands in the draft.
   try {
     const compiled = compilePlain(expansion.document, options, false, references);
-    return { compiled: { document: input as CompositionDocument, capabilities: compiled.capabilities, expanded: compiled.document }, ...provenance };
+    return { compiled: { document: input as CompositionDocument, capabilities: compiled.capabilities, expanded: compiled.document, ...(compiled.scopedSourceIds?.length ? { scopedSourceIds: compiled.scopedSourceIds } : {}) }, ...provenance };
   } catch (error) {
     if (error instanceof CompositionValidationError && !isAccountingObserverFailure(error)) throw new CompositionExpansionError(
       remapLogicIssues(error.issues, expansion.origins, '/document', expansion.bindings, expansion.useBindings),
@@ -522,8 +530,9 @@ export interface CompiledComposition {
   capabilities: string[];
   /** The document with every logic use worked out and no `logicLibrary`: what a publication carries. */
   expanded: CompositionDocument;
+  scopedSourceIds?: string[];
 }
-function compilePlain(input: unknown, options: CompileOptions, bounded = false, references?: CompositionDependencies): { document: CompositionDocument; capabilities: string[]; badged?: true } {
+function compilePlain(input: unknown, options: CompileOptions, bounded = false, references?: CompositionDependencies): { document: CompositionDocument; capabilities: string[]; badged?: true; scopedSourceIds?: string[] } {
   const accountingObserver = options.accountingObserver;
   if (!bounded) assertCompositionBounds(input);
   // Show at Most and Spoken As are the draft's: they are worked out into plain operands first, so capabilities and every other check read what a publication holds.
@@ -575,6 +584,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   if (document.pages.some(page => page.navigation.type === 'navigation-columns')) require('navigation-columns');
   if (document.modals.some(modal => modal.presentation.adaptive)) require('adaptive-presentation');
   document.modals.forEach((modal, index) => {
+    if (modal.parameters && Object.keys(modal.parameters).length) require('route-arguments');
+    if (modal.parameters) for (const issue of parameterProblems(modal.parameters, `/document/modals/${index}/parameters`)) add(issue.code,issue.pointer);
     if (modal.presentation.weatherModeScope !== undefined) capabilities.add(WEATHER_MODE_SCOPE_CAPABILITY);
     if (modal.presentation.reveal !== undefined) {
       capabilities.add(SHEET_REVEAL_CAPABILITY);
@@ -700,7 +711,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const settingsRefs: { id: string; kind: SettingsKind; path: string }[] = [];
   const cameraRefs: { id: string; path: string; records: boolean }[] = [];
   const cameraPresentations: { source: string; modal: string; path: string }[] = [];
-  const reads: { read: CompositionRead; path: string }[] = [];
+  const reads: { read: Extract<Operand,{type:'read'}> & {from:{type:'source';sourceId:string;path:string[]}}; path: string }[] = [];
   /** Nodes that name a source as their provider; a Data Flow (`pipeline@1`) must be a rows flow. */
   const providerRefs: { id: string; node: { type: 'row-collection' | 'collection'; template?: string; refreshable?: boolean }; path: string }[] = [];
   const flowProviderRefs: { id: string; path: string }[] = [];
@@ -950,7 +961,20 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       case 'push': refs.push({ kind: 'page', id: value.pageId, path: `${path}/pageId`, from: surfaceKind, origin: surfaceId }); break;
       case 'present':
         if (value.ifPresented === 'replace') require('modal-handoff');
+        if (Object.keys(value.arguments).length) require('route-arguments');
         refs.push({ kind: 'modal', id: value.modalId, path: `${path}/modalId` });
+        const target = document.modals.find(modal => modal.id === value.modalId);
+        if (target) {
+          if (Object.keys(value.arguments).length > 16) add('limit_exceeded',`${path}/arguments`);
+          for (const name of Object.keys(value.arguments)) if (!Object.hasOwn(target.parameters ?? {},name)) add('unknown_field',`${path}/arguments/${name}`);
+          for (const [name,param] of Object.entries(target.parameters ?? {})) if (!param.optional && param.default === undefined && !Object.hasOwn(value.arguments,name)) add('missing_required',`${path}/arguments/${name}`);
+          for (const [name,arg] of Object.entries(value.arguments)) {
+            if (Object.hasOwn(target.parameters ?? {},name)) {
+              useOperand(arg,`${path}/arguments/${name}`);
+              if (arg.type === 'literal' && !fitsParameter(arg.value,target.parameters![name])) add('binding_type',`${path}/arguments/${name}`);
+            }
+          }
+        }
         break;
       case 'select-tab': refs.push({ kind: 'tab', id: value.tabId, path: `${path}/tabId` }); break;
       case 'dismiss-then-push': {
@@ -1222,7 +1246,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     else if (item.props.recordSet || source.kind !== 'model' || source.model !== 'pipeline@1') add('binding_type', `${p}/props/providerId`);
     else {
-      const provided = checkRepeatProvider(source.inputs, `${p}/props`);
+      const provided = checkRepeatProvider(source.inputs, `${p}/props`, Boolean(item.props.loadMore));
       issues.push(...provided.issues);
       shape = provided.item;
     }
@@ -2332,6 +2356,114 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       onPage = false;
     });
   }
+  const presentRead = (value: unknown, at: string, hosts: readonly string[]) => {
+    if (Array.isArray(value)) { value.forEach((item,index) => presentRead(item,`${at}/${index}`,hosts)); return; }
+    if (!value || typeof value !== 'object') return;
+    const item = value as Record<string,unknown>;
+    if (item.type === 'present-arg' && typeof item.name === 'string') {
+      require('route-arguments');
+      if (!hosts.length) { add('invalid_combination',at); return; }
+      const declarations = hosts.map(id => document.modals.find(modal => modal.id === id)?.parameters?.[item.name as string]);
+      if (declarations.some(parameter => !parameter)) { add('invalid_reference',`${at}/name`); return; }
+      const first = declarations[0]!;
+      if (declarations.some(parameter => JSON.stringify(parameterShape(parameter!)) !== JSON.stringify(parameterShape(first)))) { add('invalid_combination',at); return; }
+      const path = Array.isArray(item.path) ? item.path : [];
+      if (path.length) {
+        const shape = shapeAt(parameterShape(first), path as string[]);
+        if (!shape && parameterShape(first).kind !== 'any') add('invalid_reference',`${at}/path`);
+      }
+    }
+    if (item.type === 'push' && typeof item.pageId === 'string') {
+      const target = document.modals.find(modal => modal.id === item.pageId);
+      if (target) for (const [name,parameter] of Object.entries(target.parameters ?? {})) if (!parameter.optional && parameter.default === undefined && !(item.arguments && typeof item.arguments === 'object' && Object.hasOwn(item.arguments,name))) add('missing_required',`${at}/arguments/${name}`);
+    }
+    if ((typeof item.modalId === 'string' && item.type !== 'present') || (item.type === 'route' && typeof item.modalId === 'string')) {
+      const target = document.modals.find(modal => modal.id === item.modalId);
+      if (target && Object.values(target.parameters ?? {}).some(parameter => !parameter.optional && parameter.default === undefined)) add('missing_required',`${at}/modalId`);
+    }
+    for (const [key,child] of Object.entries(item)) presentRead(child,`${at}/${key}`,hosts);
+  };
+  for (const [kind,surfaces] of [['pages',document.pages],['modals',document.modals],['levels',document.levels ?? []]] as const) surfaces.forEach((surface,index) => {
+    const hosts = kind === 'modals' ? [surface.id] : kind === 'levels' ? document.modals.filter(modal => modalReaches(expanded,modal.id,surface.id)).map(modal => modal.id) : [];
+    presentRead(surface,`/document/${kind}/${index}`,hosts);
+  });
+  type ScopeArgument = { at: string; path: string[]; expected?: Shape; entity?: boolean };
+  const scoped = new Map<string, Map<string, ScopeArgument[]>>();
+  const scopeEdges: { from: string; to: string }[] = [];
+  const scan = (value: unknown, at: string, visit: (object: Record<string, unknown>, at: string) => void): void => {
+    if (Array.isArray(value)) { value.forEach((item,index) => scan(item,`${at}/${index}`,visit)); return; }
+    if (!value || typeof value !== 'object') return;
+    const object = value as Record<string, unknown>; visit(object,at);
+    for (const [key,child] of Object.entries(object)) scan(child,`${at}/${key}`,visit);
+  };
+  for (const [index,source] of expanded.dataSources.entries()) {
+    if (source.kind !== 'ha-entity' && (source.kind !== 'model' || source.model !== 'pipeline@1')) continue;
+    const names = new Map<string,ScopeArgument[]>();
+    const note = (name: string, entry: ScopeArgument) => {
+      const held = names.get(name) ?? [];
+      if (!held.some(item => item.at === entry.at && item.path.join('/') === entry.path.join('/'))) held.push(entry);
+      names.set(name,held);
+    };
+    const argumentsIn = (value: unknown, at: string, expected?: Shape) => scan(value,at,(item,own) => {
+      if (item.type === 'present-arg' && typeof item.name === 'string')
+        note(item.name,{at:own,path:Array.isArray(item.path) ? item.path.filter((part):part is string => typeof part === 'string') : [],...(expected ? {expected} : {})});
+    });
+    if (source.kind === 'ha-entity' && source.entityId.type === 'present-arg')
+      note(source.entityId.name,{at:`/document/dataSources/${index}/entityId`,path:source.entityId.path,entity:true});
+    if (source.kind === 'model' && source.model === 'pipeline@1') for (const [offset,parameter] of source.inputs.parameters.entries()) {
+      const expected: Shape = parameter.type === 'entity-id' ? {kind:'string',format:'entity-id'} : {kind:parameter.type};
+      argumentsIn(parameter.value,`/document/dataSources/${index}/inputs/parameters/${offset}/value`,expected);
+    }
+    scan(source,`/document/dataSources/${index}`,(item,at) => {
+      if (item.type === 'present-arg' && typeof item.name === 'string' && !names.get(item.name)?.some(entry => entry.at === at))
+        note(item.name,{at,path:Array.isArray(item.path) ? item.path.filter((part):part is string => typeof part === 'string') : []});
+      if (item.type === 'read' && item.from && typeof item.from === 'object' && 'sourceId' in item.from && typeof item.from.sourceId === 'string') scopeEdges.push({from:source.id,to:item.from.sourceId});
+    });
+    if (names.size) scoped.set(source.id,names);
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const edge of scopeEdges) {
+      const names = scoped.get(edge.to); if (!names) continue;
+      const held = scoped.get(edge.from) ?? new Map<string,ScopeArgument[]>();
+      for (const [name,entries] of names) {
+        const existing = held.get(name) ?? [];
+        for (const entry of entries) if (!existing.some(item => item.at === entry.at && item.path.join('/') === entry.path.join('/'))) { existing.push(entry); changed = true; }
+        if (existing.length) held.set(name,existing);
+      }
+      if (held.size) scoped.set(edge.from,held);
+    }
+  }
+  const compatible = (left: Shape, right: Shape) => isAssignable(left,right) || isAssignable(right,left) || (left.kind === 'string' && right.kind === 'string' && (left.format === 'entity-id' || right.format === 'entity-id'));
+  const consumers = new Map<string, Map<string, { host: string; shape: Shape }>>();
+  for (const [kind,surfaces] of [['pages',expanded.pages],['modals',expanded.modals],['levels',expanded.levels ?? []]] as const) surfaces.forEach((surface,index) => {
+    const hosts = kind === 'modals' ? [surface.id] : kind === 'levels' ? document.modals.filter(modal=>modalReaches(expanded,modal.id,surface.id)).map(modal=>modal.id) : [];
+    scan(surface,`/document/${kind}/${index}`,(item,at) => {
+      const ids = [item.type === 'read' && item.from && typeof item.from === 'object' && 'sourceId' in item.from ? item.from.sourceId : undefined];
+      for (const [key,value] of Object.entries(item)) {
+        if (isSourceKey(key) && typeof value === 'string') ids.push(value);
+        if (/(?:source|provider)Ids$/i.test(key) && Array.isArray(value)) ids.push(...value.filter((id):id is string => typeof id === 'string'));
+      }
+      for (const id of new Set(ids)) {
+        if (typeof id !== 'string' || !scoped.has(id)) continue;
+        if (!hosts.length) { add('invalid_combination',at); continue; }
+        for (const [name,entries] of scoped.get(id)!) for (const host of hosts) {
+          const parameter = document.modals.find(modal=>modal.id===host)?.parameters?.[name];
+          if (!parameter) { add('invalid_reference',at); continue; }
+          const shape = parameterShape(parameter), seen = consumers.get(id) ?? new Map<string,{host:string;shape:Shape}>();
+          if (seen.has(name) && seen.get(name)!.host !== host && !compatible(seen.get(name)!.shape,shape)) add('invalid_combination',at);
+          if (!seen.has(name)) seen.set(name,{host,shape});
+          consumers.set(id,seen);
+          for (const entry of entries) {
+            if (entry.path.length && !shapeAt(shape,entry.path) && shape.kind !== 'any') add('invalid_reference',at);
+            if (entry.entity && !['string','entity-id'].includes(parameter.type)) add('binding_type',entry.at);
+            else if (entry.expected && !compatible(shape,entry.expected)) add('binding_type',at);
+          }
+        }
+      }
+    });
+  });
   surfaceKind = 'page';
   surfaceId = undefined;
   const collectionProviderIds = new Set(providerRefs.map(ref => ref.id));
@@ -2371,7 +2503,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       collected.define(source, p, undefined, found.entities);
       issues.push(...found.issues);
       for (const name of found.capabilities) capabilities.add(name);
-      reads.push(...found.reads);
+      reads.push(...found.reads.filter(entry => entry.read.from.type === 'source').map(entry => ({ ...entry, read: entry.read as Extract<Operand,{type:'read'}> & { from:{type:'source';sourceId:string;path:string[]} } })));
       dependencies.push(...found.dependencies);
       return;
     }
@@ -2526,7 +2658,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const value = source.kind === 'model' ? source.inputs.entityId : source.entityId;
     const path = `${p}/${power ? 'inputs/entityId' : 'entityId'}`;
     if (power) require('power-toggle');
-    binding(value, 'entity-id', path, power);
+    if (value.type === 'present-arg') { require('route-arguments'); if (power) add('invalid_combination',path); }
+    else binding(value, 'entity-id', path, power);
     if (value.type === 'read') dependencies.push({ from: source.id, to: value.from.sourceId, path: `${path}/from/sourceId` });
   });
   for (const ref of refs) {
@@ -2782,7 +2915,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   validateChromeContexts(expanded, add);
   if (references) { references.issues = issues; references.complete = true; }
   if (issues.length) throw new CompositionValidationError(issues);
-  return { document, capabilities: [...capabilities].sort() };
+  return { document, capabilities: [...capabilities].sort(), ...(scoped.size ? { scopedSourceIds: [...scoped.keys()].sort() } : {}) };
 }
 
 function modalReaches(document: CompositionDocument, modalId: string, target: string): boolean {

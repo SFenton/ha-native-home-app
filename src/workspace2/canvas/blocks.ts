@@ -18,6 +18,9 @@ const words: Record<string, string> = {
   'before': 'Is Before', 'after': 'Is After', 'in': 'Is One Of', 'exists': 'Has a Value', 'all': 'All Of', 'any': 'Any Of', 'not': 'Not',
   'logic-ref': 'Use Output', 'hole': 'Template Setting', 'text': 'Text Slot', 'look-rules': 'Look Rules', 'action-rules': 'Action Rules',
   'bound-symbol': 'Bound Symbol', 'field': 'Field', 'for-each': 'For Each', 'bundle-outputs': 'Output Bundle', 'group': 'Group',
+  'trim': 'Trim Text', 'lower': 'Lowercase', 'upper': 'Uppercase', 'length': 'Text Length', 'starts-with': 'Starts With', 'split': 'Split Text', 'slice': 'Slice Text',
+  'flat-map': 'Flat Map', 'find': 'Find Item', 'at': 'Item At', 'join': 'Join List', 'concat': 'Join Lists', 'toggle-member': 'Toggle List Member',
+  'start-of-day': 'Start of Day', 'add-days': 'Add Days', 'parse-time': 'Parse Time', 'format-pattern': 'Format Pattern', 'weekday': 'Weekday', 'present-arg': 'Passed Value',
 };
 const title = (text: string) => text.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 export function blockFields(value: GraphJSON | undefined): Readonly<Record<string, GraphJSON>> | undefined {
