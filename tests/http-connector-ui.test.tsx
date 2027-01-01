@@ -41,7 +41,7 @@ const listedBroker = (ids: string[], test: (id: string) => Promise<unknown>, del
     const match = /\/requests\/([^/]+)\/test$/.exec(url);
     if (match) return { ok: true, json: () => test(match[1]) };
     const deleted = /\/requests\/([^/]+)$/.exec(url);
-    if (options?.method === 'DELETE' && deleted) return { ok: true, json: () => deletion ? deletion(deleted[1]) : Promise.resolve({}) };
+    if (options?.method === 'DELETE' && deleted) { const value = deletion ? await deletion(deleted[1]) : {}; return { ok: true, json: async () => value }; }
     return { ok: true, json: async () => ({}) };
   });
   vi.stubGlobal('fetch', fetch); return fetch;
@@ -184,12 +184,13 @@ describe('HTTP connector UI', () => {
     expect((screen.getByRole('button', { name: 'Keep as sample' }) as HTMLButtonElement).disabled).toBe(true);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Run Test' })).toBeNull());
   });
-  it('blocks running and discards a test racing with deletion, clearing cached sample, shape and image', async () => {
+  it('blocks running and discards a test racing with deletion, preserving captures until deletion succeeds', async () => {
     const id = 'delete-race-request', ids = [id];
     let resolveTest!: (value: unknown) => void, resolveDelete!: (value: unknown) => void;
     const pendingTest = new Promise<unknown>(done => { resolveTest = done; }), pendingDelete = new Promise<unknown>(done => { resolveDelete = done; });
     const fetch = listedBroker(ids, () => pendingTest, async () => { await pendingDelete; ids.splice(0); return {}; });
-    localSample(id, { old: true }); localShape(id, { kind: 'object', fields: {} }); localImage(id, { mimeType: 'image/png', base64: 'old' });
+    const sample = { old: true }, shape = { kind: 'object' as const, fields: {} };
+    localSample(id, sample); localShape(id, shape); localImage(id, { mimeType: 'image/png', base64: 'old' });
     render(<ConnectionsDialog/>);
     await screen.findByRole('button', { name: `${id} · GET` });
     selectListed(id);
@@ -198,16 +199,37 @@ describe('HTTP connector UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Request' }));
     expect((screen.getByRole('button', { name: 'Run Test' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Delete Request' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(localSample(id)).toBeUndefined(); expect(localShape(id)).toBeUndefined(); expect(localImage(id)).toBeUndefined();
+    expect(localSample(id)).toEqual(sample); expect(localShape(id)).toEqual(shape); expect(localImage(id)).toBe('data:image/png;base64,old');
     fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
     expect(runCalls(fetch)).toHaveLength(1);
     await act(async () => { resolveTest(testResult({ title: 'Late result' })); });
     expect(screen.queryByText(/Late result/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
-    localSample(id, { late: true }); localShape(id, { kind: 'string' }); localImage(id, { mimeType: 'image/png', base64: 'late' });
+    expect(localSample(id)).toEqual(sample); expect(localShape(id)).toEqual(shape); expect(localImage(id)).toBe('data:image/png;base64,old');
     await act(async () => { resolveDelete({}); });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Run Test' })).toBeNull());
     expect(localSample(id)).toBeUndefined(); expect(localShape(id)).toBeUndefined(); expect(localImage(id)).toBeUndefined();
+  });
+  it('preserves saved captures and leaves the request selected when deletion fails', async () => {
+    const id = 'failed-delete-request', ids = [id];
+    let rejectDelete!: (reason: Error) => void;
+    const pendingDelete = new Promise<unknown>((_done, reject) => { rejectDelete = reject; });
+    listedBroker(ids, async () => testResult({}), () => pendingDelete);
+    const sample = { saved: true }, shape = { kind: 'string' as const };
+    localSample(id, sample); localShape(id, shape); localImage(id, { mimeType: 'image/png', base64: 'saved' });
+    render(<ConnectionsDialog/>);
+    await screen.findByRole('button', { name: `${id} · GET` });
+    selectListed(id);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Request' }));
+    expect((screen.getByRole('button', { name: 'Run Test' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(localSample(id)).toEqual(sample); expect(localShape(id)).toEqual(shape); expect(localImage(id)).toBe('data:image/png;base64,saved');
+    await act(async () => { rejectDelete(new Error('Revision conflict')); });
+    expect(screen.getByRole('alert').textContent).toBe('Revision conflict');
+    expect((screen.getByRole('textbox', { name: 'ID' }) as HTMLInputElement).value).toBe(id);
+    expect(screen.getByRole('button', { name: `${id} · GET` })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Run Test' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Delete Request' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(localSample(id)).toEqual(sample); expect(localShape(id)).toEqual(shape); expect(localImage(id)).toBe('data:image/png;base64,saved');
   });
   it('disables capture while deleting a completed test', async () => {
     const id = 'completed-delete-race', ids = [id];

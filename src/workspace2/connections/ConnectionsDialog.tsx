@@ -83,7 +83,6 @@ export default function ConnectionsDialog() {
     deletingRef.current = requestId; setDeletingRequestId(requestId);
     setDeletingHadResult(test?.requestId === requestId);
     clearTest();
-    clearHttpCapture(requestId);
     void run(async () => {
       try {
         await broker(`requests/${requestId}`, 'DELETE', { expectedRevision: revision || undefined });
