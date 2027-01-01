@@ -91,7 +91,8 @@ const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]
 function validateVocabulary(value: unknown): Vocabulary {
   if (!isRecord(value) || !keys(value, VOCABULARY_KEYS) || !VOCABULARY_KEYS.every(key => Object.hasOwn(value, key))
     || value.version !== 1 || !strings(value.exclude) || !strings(value.allowedIdentifiers)
-    || !value.exclude.every(entry => entry.length > 0) || !value.allowedIdentifiers.every(entry => entry.length > 0) || !unique(value.allowedIdentifiers)
+    || !value.exclude.every(entry => entry.length > 0) || !unique(value.exclude)
+    || !value.allowedIdentifiers.every(entry => entry.length > 0) || !unique(value.allowedIdentifiers)
     || !strings(value.buckets) || !value.buckets.includes("") || !unique(value.buckets)
     || !value.buckets.every(bucket => bucket === "" || bucket.endsWith("/"))
     || !isRecord(value.classes) || !isRecord(value.baseline)) throw new Error("invalid vocabulary schema");

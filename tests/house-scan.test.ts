@@ -227,6 +227,17 @@ describe('house-data scan', () => {
     expect(runHouseScan(['--base', 'HEAD'], directory)).toBe(2);
     expect(errors).toHaveBeenCalledWith('house-scan: invalid vocabulary class');
   });
+  it.each([
+    ['exclude', 'tests/'],
+    ['allowedIdentifiers', 'S+H'],
+  ] as const)('exits 2 when vocabulary.%s contains duplicates', (field, value) => {
+    const base = config();
+    const directory = initialize(base);
+    save(directory, { ...base, vocabulary: { ...base.vocabulary!, [field]: [value, value] } });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(runHouseScan(['--base', 'HEAD'], directory)).toBe(2);
+    expect(errors).toHaveBeenCalledWith('house-scan: invalid vocabulary schema');
+  });
   it('ratchets vocabulary and structural rules against merge-base and allows first introduction', () => {
     const base = config();
     base.vocabulary!.baseline = { vendor: { 'zebra fish': { 'src/': 1 } } };
