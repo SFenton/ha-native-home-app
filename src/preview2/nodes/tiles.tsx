@@ -31,12 +31,13 @@ import { Badge, isTrue, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, us
 /** The state ids a room card reads as having no value yet or none at all (`EntityState.isUnavailable`). */
 const isGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
 function TileArtwork({ artwork, fallback, unavailable }: { artwork: NodeOf<'state-tile'>['props']['artwork']; fallback: SfSymbol; unavailable: boolean }) {
-  const { assetUrl, env } = useRender();
+  const { assetUrl, env, entityPicture } = useRender();
   const source = artwork?.type === 'entity-picture' && artwork.sourceId ? env.read(artwork.sourceId, ['entityId']) : undefined;
   const operand = artwork?.type === 'entity-picture' && artwork.entity ? evaluateOperand(artwork.entity, env) : undefined;
   const entityId = operand?.status === 'value' && typeof operand.value === 'string' ? operand.value : source?.status === 'value' && typeof source.value === 'string' ? source.value : undefined;
   const entity = useEntityPicture(entityId, artwork?.refreshSeconds);
-  const raw = useEntity(entityId)?.attributes?.entity_picture;
+  const state = useEntity(entityId);
+  const raw = !entityPicture ? state?.attributes?.entity_picture : undefined;
   const http = useHttpImage(artwork?.type === 'http-request' ? artwork : undefined, artwork?.refreshSeconds);
   const url = artwork?.type === 'asset' ? assetUrl?.(artwork.assetId) : artwork?.type === 'http-request' ? http : entity ?? (typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//') ? raw : undefined);
   const [loaded, setLoaded] = useState<string>();

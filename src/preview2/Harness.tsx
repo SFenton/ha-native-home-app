@@ -24,6 +24,8 @@ import Preview2, { previewWindows, type PreviewSurface } from './Preview2';
 import { useAppearance } from '../workspace2/appearance';
 import { emptyOverlay, type Overlay } from './projections';
 import { WorkspaceDataProvider } from '../workspace2/pickers/WorkspaceData';
+import { createCompositionDocument } from '../shared/composition/workspace';
+import { cameraViewer } from '../shared/composition/templates/camera-viewer';
 
 /**
  * A story page for the 2.0 preview, mounted only in development at `/?preview2=1` until the workspace shell hosts it. It
@@ -37,7 +39,7 @@ export default function Harness() {
   const [document, setDocument] = useState<CompositionDocument>();
   const [mode, setMode] = useState<'edit' | 'use'>(query.get('mode') === 'use' ? 'use' : 'edit');
   const [selection, setSelection] = useState<SelectionKey | undefined>((query.get('select') ?? undefined) as SelectionKey | undefined);
-  const [overlay, setOverlay] = useState<Overlay>(emptyOverlay);
+  const [overlay, setOverlay] = useState<Overlay>(() => query.get('fixture') === 'camera-viewer' ? { ...emptyOverlay, streams: { 'viewer~stream': { pipAvailable: true } } } : emptyOverlay);
   const [log, setLog] = useState<string[]>([]);
   const uploads = useRef(new Map<string, number>());
   const first = query.get('surface')?.split(':');
@@ -61,6 +63,12 @@ export default function Harness() {
   const w04 = useMemo(() => query.get('fixture') === 'w04' ? w04Story() : undefined, [query]);
   const w04Request = useMemo(() => w04 ? w04Transport() : undefined, [w04]);
   useEffect(() => {
+    if (query.get('fixture') === 'camera-viewer') {
+      const next = createCompositionDocument('camera-viewer');
+      next.componentLibrary = [cameraViewer.entry];
+      next.pages[0].components = [{ id: 'viewer', type: 'component-ref', componentId: 'camera-viewer', layout: { span: 1 }, args: { camera: 'camera.example_feed', name: 'Camera' } }];
+      setDocument(next); return;
+    }
     if (w04) { setDocument(w04.document); return; }
     if (follow) { setDocument(follow.document); return; }
     if (asks) { setDocument(asks.document); return; }

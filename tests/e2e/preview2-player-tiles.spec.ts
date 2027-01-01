@@ -1,27 +1,30 @@
 import { expect, test } from '@playwright/test';
 
-for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`player tile controls stay vertical glass tiles at ${viewport.width}px`, async ({ page }) => {
+for (const viewport of [{ width: 1440, height: 900, window: 'iPad sideways', axis: 'horizontal' }, { width: 390, height: 844, window: 'iPhone', axis: 'vertical' }]) {
+  test(`W02 camera viewer fills its grouped tile grid at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/?preview2=1&panel=0&bezel=0');
-    await expect(page.locator('.sh-preview2')).toBeVisible();
-    await page.locator('.sh-preview2').evaluate(host => {
-      const holder = document.createElement('div');
-      holder.innerHTML = '<button class="sh-control sh-control-tile sh-player-tile" data-kind="button"><svg width="24" height="24"></svg><span>Snapshot</span><small>Idle</small></button><button class="sh-control sh-control-tile sh-player-tile" data-kind="toggle"><svg width="24" height="24"></svg><span>Sound</span><small>Muted</small></button>';
-      holder.style.cssText = 'position:absolute;top:0;left:0;width:160px;z-index:999';
-      host.append(holder);
-    });
-    for (const kind of ['button', 'toggle']) {
-      const control = page.locator(`.sh-player-tile[data-kind=${kind}]`);
+    await page.goto(`/?preview2=1&panel=0&bezel=0&fixture=camera-viewer&mode=use&window=${encodeURIComponent(viewport.window)}`);
+    const stack = page.locator('[data-sel="node:viewer"] > .sh-stack > .sh-stack-body');
+    const grid = page.locator('[data-sel="node:viewer~controls"] > .sh-grid');
+    await expect(stack).toHaveAttribute('data-axis', viewport.axis);
+    await expect(grid).toBeVisible();
+    const group = grid.locator('xpath=../..');
+    const bounds = await grid.boundingBox(), parent = await group.boundingBox();
+    expect(bounds!.width).toBeGreaterThan(200);
+    expect(Math.abs(bounds!.width - parent!.width)).toBeLessThan(2);
+    if (viewport.width === 1440) expect(Number(await grid.getAttribute('data-columns'))).toBe(2);
+    for (const title of ['Snapshot', 'Sound', 'PiP', 'Record']) {
+      const control = grid.getByRole(title === 'Sound' || title === 'PiP' || title === 'Record' ? 'switch' : 'button', { name: title === 'Snapshot' ? /^Snapshot/ : title, exact: title !== 'Snapshot' });
       await expect(control).toHaveCSS('display', 'flex');
       await expect(control).toHaveCSS('flex-direction', 'column');
       await expect(control).toHaveCSS('border-radius', '22px');
       await expect(control).toHaveCSS('min-height', '82px');
-      await expect(control).toHaveCSS('text-align', 'center');
       expect(await control.evaluate(node => getComputedStyle(node).backdropFilter)).toContain('blur');
-      const boxes = await control.evaluate(node => [...node.children].map(child => child.getBoundingClientRect().y));
-      expect(boxes[0]).toBeLessThan(boxes[1]);
-      expect(boxes[1]).toBeLessThan(boxes[2]);
     }
+    const pip = grid.getByRole('switch', { name: 'PiP', exact: true });
+    await expect(pip.locator('svg[data-icon="pip"]')).toBeVisible();
+    expect(await pip.locator('svg[data-icon="pip"] path, svg[data-icon="pip"] rect').count()).toBeGreaterThan(0);
+    const columns = await grid.locator('.sh-player-tile').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
+    expect(columns[0]).toBeLessThan(columns[1]);
   });
 }

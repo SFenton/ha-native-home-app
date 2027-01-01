@@ -179,6 +179,26 @@ describe('Preview2 node registry', () => {
     expect(root.querySelector('.sh-tile-artwork-badge')).toBeNull();
     expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
   });
+
+  it('never uses raw entity_picture while an authenticated artwork provider is pending or returns null', async () => {
+    const node = { id: 'w10-art', title: 'Front', type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
+      binding: { entityId: 'lock.demo_front', styleId: 'lock' }, props: { artwork: { type: 'entity-picture', sourceId: 'w10-camera', placement: 'icon' } } } satisfies CompositionNode;
+    const document = pageOf(home, [node], { dataSources: [...home.dataSources, { id: 'w10-camera', kind: 'ha-entity', entityId: { type: 'literal', value: 'camera.demo' } }] });
+    const house = { states: new Map([['lock.demo_front', { entityId: 'lock.demo_front', name: 'Front', state: 'locked' }],
+      ['camera.demo', { entityId: 'camera.demo', name: 'Camera', state: 'idle', attributes: { entity_picture: '/private-camera.png' } }]]) };
+    let resolve!: (value: ArrayBuffer | undefined) => void;
+    const provider = vi.fn(() => new Promise<ArrayBuffer | undefined>(done => { resolve = done; }));
+    const view = mount(document, { house, entityPicture: provider });
+    const root = nodeEl(view.container, node.id);
+    expect(provider).toHaveBeenCalledWith('camera.demo', expect.anything());
+    expect(root.querySelector('img')).toBeNull();
+    await act(async () => { resolve(undefined); });
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
+    view.unmount();
+    const empty = mount(document, { house, entityPicture: vi.fn(async () => undefined) });
+    expect(nodeEl(empty.container, node.id).querySelector('img')).toBeNull();
+  });
 });
 
 describe('Preview2 selection', () => {
