@@ -181,7 +181,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     const start = () => {
       const declared = style?.request?.pendingStates?.[action?.service ?? ''];
       if (declared && declared !== liveState) setPending({ value: declared, startedAt: Date.now() });
-      if (node.props.glyphPlacement === 'leading' && action?.service && style) run({ type: 'call-service', domain: style.domain, service: action.service, target: { entity_id: { type: 'literal', value: binding.entityId } } });
+      if (action?.service && style) run({ type: 'call-service', domain: style.domain, service: action.service, target: { entity_id: { type: 'literal', value: binding.entityId } } });
       else note?.(`${node.title}: ${action?.verb ?? ''}`.trim());
     };
     const confirmation = action?.confirmation;

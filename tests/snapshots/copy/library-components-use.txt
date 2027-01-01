@@ -14,8 +14,7 @@ Overlay
 Stack
 Repeat
 Tiles
-3
-Action tile
+2
 Navigation tile
 State tile
 Content
@@ -33,7 +32,9 @@ Dial
 Dial Control
 Arc
 Ready-Made
-1
+3
+Light Tile
+Switch / Power Tile
 Security System
 
 [names]

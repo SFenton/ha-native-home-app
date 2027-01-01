@@ -10,7 +10,7 @@ import { WorkspaceDataProvider } from '../src/workspace2/pickers/WorkspaceData';
 import { compositionErrors } from '../src/composition-editor';
 import { sourceChoices } from '../src/workspace2/add/sources';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
-import { installLightTemplates, lightTemplateRef } from '../src/shared/composition/light-templates';
+import { installTemplate, lightTile, templateRef } from '../src/shared/composition/templates';
 import { authoredOverviewTile } from '../src/shared/composition/overview-tile-edit';
 import PropertiesPanel from '../src/workspace2/PropertiesPanel';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
@@ -89,8 +89,9 @@ it('previews independent Overview navigation and simulated aggregate Power witho
 });
 
 it('previews a generic Light Tile and its provider states without a legacy node', () => {
-  const document = installLightTemplates(createCompositionDocument('demo-light'));
-  const legacy = lightTemplateRef('demo-light-tile', 'Demo fixture', 'light.demo_lamp');
+  const result = installTemplate(createCompositionDocument('demo-light'), lightTile);
+  const document = result.document;
+  const legacy = templateRef(lightTile, 'demo-light-tile', result.installed, { entityId: 'light.demo_lamp', name: 'Demo fixture' });
   document.pages[0].components = [{ id: 'grid', type: 'tile-grid', title: 'Lights', layout: { span: 1 },
     props: { minimum: 'tile@1', maxColumns: 2, spacing: { type: 'token', name: 'm' }, equalRowHeights: false, shortRow: 'share', fold: 'page' },
     children: [legacy] }];
@@ -132,7 +133,7 @@ const house = { states: new Map([
 function mount() {
   const chosen: AddChoice[] = [];
   render(<WorkspaceDataProvider document={home} house={house}>
-    <AddPicker document={home} destination={endOf(home, 'page:page-home')!} onChoose={choice => chosen.push(choice)} onClose={() => {}}/></WorkspaceDataProvider>);
+    <AddPicker document={home} destination={endOf(home, 'page:page-home')!} onChoose={choice => chosen.push(choice)} onClose={() => {}} onError={vi.fn()}/></WorkspaceDataProvider>);
   return chosen;
 }
 const toEntities = async () => {
@@ -157,9 +158,9 @@ describe('Add picker: Show a Device’s State', () => {
   });
   it('sits in "What should this tile do?" with its sentence, and is found by searching for a lock', () => {
     mount();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tiles and entities' }), { target: { value: 'sensor' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tiles, templates and entities' }), { target: { value: 'sensor' } });
     expect(window.document.querySelector('[data-type="tile"]')).toBeTruthy();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tiles and entities' }), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tiles, templates and entities' }), { target: { value: 'zzz' } });
     expect(window.document.querySelector('[data-type="tile"]')).toBeNull();
   });
 
@@ -202,7 +203,7 @@ describe('Add picker: Show a Device’s State', () => {
 
   it('adds a generic Light Tile as a reusable component', async () => {
     const chosen = mount();
-    fireEvent.click(window.document.querySelector('[data-type="tile"]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Templates' }));
     fireEvent.click(await screen.findByText('Light Tile'));
     fireEvent.click(screen.getByRole('option', { name: /Demo lamp/ }));
     const [{ made }] = chosen;

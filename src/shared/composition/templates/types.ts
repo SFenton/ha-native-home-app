@@ -1,0 +1,39 @@
+import type { ComponentEntry, ComponentParamKind, ComponentRefNode, CompositionDocument, CompositionNode } from '../schema';
+import type { StateStyleDefinition } from '../state-styles';
+
+export type TemplateCategory = 'lighting' | 'power' | 'security';
+export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile'] as const;
+export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
+export interface TemplateQuestion {
+  readonly param: string;
+  readonly kind: ComponentParamKind;
+  readonly label: string;
+  readonly role: 'entity' | 'title' | 'icon' | 'style' | 'option';
+  readonly initial?: (entityId: string) => string;
+  readonly fields: readonly { readonly node?: string; readonly source?: string; readonly field: string }[];
+}
+export interface TemplateSample { readonly entityId: string; readonly name: string; readonly states: readonly string[] }
+export interface MakerTemplate {
+  readonly id: string;
+  readonly category: TemplateCategory;
+  readonly name: string;
+  readonly shortName?: string;
+  readonly description: string;
+  readonly glyph: string;
+  readonly accepts: readonly string[];
+  readonly quickAdd: readonly string[];
+  readonly questions: readonly TemplateQuestion[];
+  readonly styles: readonly StateStyleDefinition[];
+  readonly sample: TemplateSample;
+  readonly entry: ComponentEntry;
+}
+export interface InstalledTemplate {
+  readonly entry: ComponentEntry;
+  readonly params: readonly NonNullable<ComponentEntry['params']>[number][];
+  readonly styleIds: Readonly<Record<string, string>>;
+}
+export interface TemplateInstall {
+  readonly document: CompositionDocument;
+  readonly installed: ReadonlyMap<string, InstalledTemplate>;
+}
+export type TemplateRef = ComponentRefNode;

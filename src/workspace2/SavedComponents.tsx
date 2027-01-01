@@ -10,6 +10,7 @@ import { useDrag } from './dnd/DragLayer';
 import { nameTaken, nameValid, renameComponent, usesText } from './linked';
 import RowGlyph from './RowGlyph';
 import type { Workspace2 } from './useWorkspace2';
+import { isRegisteredEntityTemplate } from '../shared/composition/templates';
 
 /** A drag starts after this many pixels, as everywhere else in the Studio. */
 const SLOP = 4;
@@ -51,7 +52,8 @@ export default function SavedComponents({ ws, query, disabled, describedBy, onAd
       if (!started) {
         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < SLOP) return;
         started = true; dragged.current = true;
-        drag.begin({ key: 'node:__new__', carry: `${SAVED_CARRY}${entry.id}`, mode: 'mouse', point: start, locate: drag.locateNew(entry.node.type), ghostOf: cell });
+        const registered = isRegisteredEntityTemplate(entry);
+        drag.begin({ key: 'node:__new__', carry: `${SAVED_CARRY}${entry.id}`, mode: 'mouse', point: start, locate: drag.locateNew(registered ? 'component-ref' : entry.node.type), ghostOf: cell });
       }
       drag.move(e.clientX, e.clientY);
     };

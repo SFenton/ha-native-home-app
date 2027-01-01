@@ -1,19 +1,33 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CompositionDocument } from '../src/shared/composition/schema';
+import type { ComponentEntry, CompositionDocument } from '../src/shared/composition/schema';
+import { createCompositionDocument } from '../src/shared/composition/workspace';
+import { installTemplate, lightPower, lightTile, powerTile } from '../src/shared/composition/templates';
 import LibraryPalette from '../src/workspace2/LibraryPalette';
 import SavedComponents from '../src/workspace2/SavedComponents';
+import PhoneTemplates from '../src/workspace2/PhoneTemplates';
+import { RowsProvider } from '../src/workspace2/rows';
 import { insertPlace, saveAsComponent } from '../src/workspace2/linked';
 import { endOf } from '../src/workspace2/add/insert';
+import AddHost, { useAdd } from '../src/workspace2/add/AddHost';
+import DragLayer from '../src/workspace2/dnd/DragLayer';
+import * as geometry from '../src/workspace2/dnd/geometry';
+import { WorkspaceDataProvider } from '../src/workspace2/pickers/WorkspaceData';
 import { useLibrary } from '../src/workspace2/useLibrary';
 import { targetOf, wordsFor } from '../src/workspace2/checkWords';
 import { copyOf, voiceIssues } from './support/copy';
+import { Project } from './support/workspace2-surfaces';
 
 type J = Record<string, any>;
-beforeEach(() => localStorage.clear());
-afterEach(cleanup);
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('w2-vlist') ? 320 : 0; });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('w2-vlist') ? 360 : 0; });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function documentWith(uses: number): { document: CompositionDocument; entryId: string } {
   const base: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
@@ -31,7 +45,109 @@ function Harness({ document, mode = 'edit', apply, say }: { document: Compositio
   return <LibraryPalette ws={ws} kind="components" library={library}/>;
 }
 
+function fallbackDocument(unrelated = false): CompositionDocument {
+  const canonical: ComponentEntry = { ...lightTile.entry, params: [{ name: 'title', kind: 'text' }], bindings: [{ param: 'title', nodeId: 'tile', field: 'title' }] };
+  const node = lightTile.entry.node;
+  if (node.type !== 'state-tile') throw new Error('expected a light state tile');
+  const owner: ComponentEntry = { ...lightTile.entry, id: 'tpl-light-tile-2', name: 'Owner custom', node: { ...node, title: 'Owner custom', props: {} }, params: [{ name: 'entity', kind: 'entity-id' }], bindings: [{ param: 'entity', nodeId: 'tile', field: 'binding/entityId' }] };
+  return installTemplate({ ...createCompositionDocument('saved-template-test'), componentLibrary: unrelated ? [canonical, owner] : [canonical] }, lightTile).document;
+}
+
+function editedFallback(document: CompositionDocument): CompositionDocument {
+  return { ...document, componentLibrary: document.componentLibrary?.map(entry => {
+    if (entry.id !== 'tpl-light-tile-2' || entry.node.type !== 'state-tile') return entry;
+    return { ...entry, name: 'Owner light', node: { ...entry.node, title: 'Edited light', props: { ...entry.node.props, subtitle: { type: 'literal', value: 'Edited subtitle' } } },
+      params: [...(entry.params ?? []), { name: 'extra', kind: 'text' as const }], bindings: [...(entry.bindings ?? []), { param: 'extra', nodeId: entry.node.id, field: 'props/subtitle/value' }] };
+  }) };
+}
+
+function atCap(cap: 'styles' | 'components'): CompositionDocument {
+  const document = createCompositionDocument('cap-test');
+  return cap === 'styles' ? { ...document, stateStyles: { type: 'state-styles@1', styles: Array.from({ length: 32 }, (_, n) => ({ ...lightPower, id: `style-${n}` })) } }
+    : { ...document, componentLibrary: Array.from({ length: 100 }, (_, n) => ({ ...lightTile.entry, id: `owner-${n}`, name: `Owner ${n}`, params: undefined, bindings: undefined })) };
+}
+
+function OpenAdd() {
+  const add = useAdd();
+  return <button type="button" onClick={() => add?.openDefault()}>Open Add</button>;
+}
+
+function PhoneHarness({ initial, mode, applied, closed }: { initial: CompositionDocument; mode: 'edit' | 'use'; applied: (document: CompositionDocument) => void; closed: () => void }) {
+  const ws = { ...Project.workspace(initial, undefined, {}, applied), mode };
+  return <WorkspaceDataProvider document={initial} house={{}}><RowsProvider value={{ document: initial, onChange: applied, onError: vi.fn() }}><AddHost ws={ws} narrow stage={null} onError={vi.fn()}>
+    <PhoneTemplates ws={ws} onClose={closed}/><DirectAdd/>
+  </AddHost></RowsProvider></WorkspaceDataProvider>;
+}
+
+function DirectAdd() {
+  const add = useAdd();
+  return <button type="button" onClick={() => add?.addType(lightTile.id)}>Direct Add</button>;
+}
+
+function SavedTemplateHarness({ initial, applied, onError = vi.fn() }: { initial: CompositionDocument; applied: (document: CompositionDocument) => void; onError?: (message: string) => void }) {
+  const [document, setDocument] = useState(initial), [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const ws = Project.workspace(document, undefined, {}, next => { applied(next); setDocument(next); });
+  return <WorkspaceDataProvider document={document} house={{}}><AddHost ws={ws} narrow stage={null} onError={onError}><DragLayer ws={ws} stage={stage} narrow onError={onError}>
+    <div ref={setStage} data-testid="stage"/>
+    <div data-testid="saved-palette"><SavedComponents ws={ws} query="" disabled={false}/></div><OpenAdd/>
+  </DragLayer></AddHost></WorkspaceDataProvider>;
+}
+
+function savedRow(root: HTMLElement, id: string) {
+  return root.querySelector<HTMLButtonElement>(`[data-component="${id}"] .w2-tpl-row`)!;
+}
+
+function chooseEntity(entity = 'light.demo_selected', heading = 'Light') {
+  const picker = screen.getByTestId('add-picker');
+  if (heading) expect(within(picker).getByRole('heading', { name: heading })).toBeTruthy();
+  fireEvent.change(within(picker).getByRole('searchbox'), { target: { value: entity } });
+  fireEvent.click(within(picker).getByRole('option', { name: new RegExp(entity) }));
+}
+
+function expectFallback(applied: ReturnType<typeof vi.fn>, initial: CompositionDocument, id: string) {
+  expect(applied).toHaveBeenCalledTimes(1);
+  const document = applied.mock.calls[0][0] as CompositionDocument;
+  expect(document.componentLibrary).toEqual(initial.componentLibrary);
+  expect(document.pages[0].components).toHaveLength(1);
+  expect(document.pages[0].components[0]).toMatchObject({ type: 'component-ref', componentId: id, args: { entity: 'light.demo_selected' } });
+}
+
+function chooseRoute(route: 'Ready-Made' | 'Quick-Add') {
+  fireEvent.click(screen.getByRole('button', { name: 'Open Add' }));
+  const picker = screen.getByTestId('add-picker');
+  if (route === 'Quick-Add') { fireEvent.click(within(picker).getByRole('button', { name: 'Entities' })); return; }
+  fireEvent.click(within(picker).getByRole('button', { name: 'Templates' }));
+  const ready = within(picker).getByRole('list', { name: 'Ready-Made' });
+  fireEvent.click(within(ready).getByText('Light Tile'));
+}
+
 describe('the Templates group', () => {
+  it('disables every Phone Project Ready-Made button and guards AddHost in Use, while Edit still adds', () => {
+    const initial = createCompositionDocument('phone-template-mode'), applied = vi.fn(), closed = vi.fn();
+    const view = render(<PhoneHarness initial={initial} mode="use" applied={applied} closed={closed}/>);
+    const ready = within(screen.getByRole('list', { name: 'Ready-Made' }));
+    const buttons = ready.getAllByRole('button');
+    expect(buttons).toHaveLength(3);
+    for (const button of buttons) {
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(button);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Direct Add' }));
+    expect(closed).not.toHaveBeenCalled();
+    expect(applied).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('add-picker')).toBeNull();
+    expect(voiceIssues(screen.getByTestId('phone-templates'))).toEqual([]);
+    view.rerender(<PhoneHarness initial={initial} mode="edit" applied={applied} closed={closed}/>);
+    const light = ready.getByRole('button', { name: /Light Tile/ }) as HTMLButtonElement;
+    expect(light.disabled).toBe(false);
+    fireEvent.click(light);
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('add-picker')).toBeTruthy();
+    chooseEntity('light.demo_selected', 'Light');
+    expect(applied).toHaveBeenCalledTimes(1);
+    expect(applied.mock.calls[0][0].componentLibrary?.[0].id).toBe(lightTile.id);
+  });
+
   it('says how to save one when none exists', () => {
     const { document } = documentWith(1);
     render(<Harness document={{ ...document, componentLibrary: undefined }} apply={vi.fn()} say={vi.fn()}/>);
@@ -161,6 +277,93 @@ describe('what a row does', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More for Door Note' }));
     fireEvent.click(await screen.findByText('Show Uses'));
     expect(ws.setUsesId).toHaveBeenCalledWith(entryId);
+  });
+
+  it('the palette + asks for an entity and binds the selected fallback entry without overwriting its canonical owner', () => {
+    const initial = fallbackDocument(true), applied = vi.fn();
+    render(<SavedTemplateHarness initial={initial} applied={applied}/>);
+    const palette = screen.getByTestId('saved-palette');
+    fireEvent.click(palette.querySelector<HTMLButtonElement>('[data-component="tpl-light-tile-3"] .w2-saved-add')!);
+    expect(applied).not.toHaveBeenCalled();
+    chooseEntity();
+    expectFallback(applied, initial, 'tpl-light-tile-3');
+  });
+
+  it('choosing an edited fallback saved row in the phone Add sheet asks for an entity and binds that saved ID', () => {
+    const initial = editedFallback(fallbackDocument()), applied = vi.fn();
+    render(<SavedTemplateHarness initial={initial} applied={applied}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Add' }));
+    const picker = screen.getByTestId('add-picker');
+    fireEvent.click(within(picker).getByRole('button', { name: 'Templates' }));
+    const saved = within(picker).getByRole('list', { name: 'Templates' });
+    fireEvent.click(savedRow(saved, 'tpl-light-tile-2'));
+    expect(applied).not.toHaveBeenCalled();
+    chooseEntity();
+    expectFallback(applied, initial, 'tpl-light-tile-2');
+    expect(applied.mock.calls[0][0].pages[0].components[0].args).toMatchObject({ title: 'Edited light', extra: 'Edited subtitle' });
+  });
+
+  it.each([{ unrelated: true, id: 'tpl-light-tile-3' }, { unrelated: false, id: 'tpl-light-tile-2' }])('dragging fallback $id opens the picker and binds the saved ID at the drop', ({ unrelated, id }) => {
+    const initial = unrelated ? fallbackDocument(true) : editedFallback(fallbackDocument()), applied = vi.fn();
+    const locate = vi.spyOn(geometry, 'locateOnCanvas').mockImplementation(() => ({
+      destination: endOf(initial, 'page:page-home')!, cue: { line: { left: 0, top: 0, width: 10, height: 3 }, name: 'New page', vertical: false },
+    }));
+    const elements = window.document.elementsFromPoint;
+    if (!elements) Object.defineProperty(window.document, 'elementsFromPoint', { configurable: true, value: () => [] });
+    if (!('PointerEvent' in window)) Object.defineProperty(window, 'PointerEvent', { configurable: true, value: class extends MouseEvent {
+      pointerType: string;
+      constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? ''; }
+    } });
+    try {
+      render(<SavedTemplateHarness initial={initial} applied={applied}/>);
+      const saved = savedRow(screen.getByTestId('saved-palette'), id);
+      fireEvent.pointerDown(saved, { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { button: 0, pointerType: 'mouse', clientX: 30, clientY: 30 });
+      fireEvent.pointerUp(window, { button: 0, pointerType: 'mouse', clientX: 30, clientY: 30 });
+      expect(locate).toHaveBeenCalled();
+      expect(locate.mock.calls[0][5]).toBe('component-ref');
+      expect(applied).not.toHaveBeenCalled();
+      chooseEntity();
+      expectFallback(applied, initial, id);
+    } finally {
+      locate.mockRestore();
+      if (!elements) Reflect.deleteProperty(window.document, 'elementsFromPoint');
+    }
+  });
+
+  it.each([
+    { route: 'Ready-Made' as const, cap: 'styles' as const, message: 'The document can hold at most 32 state styles.' },
+    { route: 'Ready-Made' as const, cap: 'components' as const, message: 'The document can hold at most 100 component library entries.' },
+    { route: 'Quick-Add' as const, cap: 'styles' as const, message: 'The document can hold at most 32 state styles.' },
+    { route: 'Quick-Add' as const, cap: 'components' as const, message: 'The document can hold at most 100 component library entries.' },
+  ])('$route reports the $cap cap without escaping or changing the document', ({ route, cap, message }) => {
+    const initial = atCap(cap), applied = vi.fn(), onError = vi.fn(), uncaught = vi.fn();
+    window.addEventListener('error', uncaught);
+    try {
+      render(<SavedTemplateHarness initial={initial} applied={applied} onError={onError}/>);
+      chooseRoute(route);
+      expect(() => chooseEntity('light.demo_selected', route === 'Ready-Made' ? 'Light' : '')).not.toThrow();
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(message);
+      expect(applied).not.toHaveBeenCalled();
+      expect(uncaught).not.toHaveBeenCalled();
+      expect(initial.pages[0].components).toEqual([]);
+      expect(cap === 'styles' ? initial.stateStyles?.styles.length : initial.componentLibrary?.length).toBe(cap === 'styles' ? 32 : 100);
+    } finally { window.removeEventListener('error', uncaught); }
+  });
+
+  it('reports a saved Power template style-cap error from its entity pick without changing the document', () => {
+    const base = atCap('styles'), initial = { ...base, componentLibrary: [powerTile.entry] }, applied = vi.fn(), onError = vi.fn();
+    render(<SavedTemplateHarness initial={initial} applied={applied} onError={onError}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Add' }));
+    const picker = screen.getByTestId('add-picker');
+    fireEvent.click(within(picker).getByRole('button', { name: 'Templates' }));
+    fireEvent.click(savedRow(within(picker).getByRole('list', { name: 'Templates' }), 'tpl-power-tile'));
+    expect(() => chooseEntity('switch.demo_selected', 'Entity')).not.toThrow();
+    expect(onError).toHaveBeenCalledWith('The document can hold at most 32 state styles.');
+    expect(applied).not.toHaveBeenCalled();
+    expect(initial.componentLibrary).toEqual([powerTile.entry]);
+    expect(initial.stateStyles?.styles).toHaveLength(32);
   });
 });
 

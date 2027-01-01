@@ -11,6 +11,7 @@ import { tileType } from '../add/catalog';
 import { useAdd } from '../add/AddHost';
 import { insertPlace } from '../linked';
 import { libraryById } from '../../shared/composition/components';
+import { isRegisteredEntityTemplate } from '../../shared/composition/templates';
 import { movedIntoProblems, moveToSlot, placementOf, spoken, validSlots } from './moves';
 import { measureBefore, playSettle, settleGhost } from './settle';
 import { SHEET_SNAP_EVENT } from '../editors/EditorRow';
@@ -173,7 +174,7 @@ export default function DragLayer({ ws, stage, narrow, onError, children }: { ws
       box: { width: ghost?.width ?? 0, height: ghost?.height ?? 0, dx: rect ? args.point.x - rect.left : 0, dy: rect ? args.point.y - rect.top : 0 } });
     const entry = latest.current.ws.index?.get(args.key);
     if (args.carry?.startsWith('component:')) setAnnouncement(`Picked up ${libraryById(latest.current.ws.document ?? {}).get(args.carry.slice(10))?.name ?? 'a component'}.`);
-    else if (args.carry) setAnnouncement(`Picked up ${tileType(args.carry)?.name ?? 'a new item'}.`);
+    else if (args.carry) setAnnouncement(`Picked up ${tileType(args.carry, latest.current.ws.document)?.name ?? 'a new item'}.`);
     else if (entry?.node && args.mode !== 'keyboard') setAnnouncement(`Picked up ${entry.node.title}.`);
   }, [update]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -187,6 +188,11 @@ export default function DragLayer({ ws, stage, narrow, onError, children }: { ws
     if (!commit || !current.hit || !document) { setAnnouncement(spoken.cancelled); return; }
     const title = workspace.index?.get(current.key)?.node?.title ?? 'item';
     if (current.carry?.startsWith('component:')) {
+      const entry = libraryById(document).get(current.carry.slice(10));
+      if (entry && isRegisteredEntityTemplate(entry)) {
+        latest.current.add?.open(current.hit.destination, undefined, entry.id);
+        return;
+      }
       // A saved component: a linked place is added at the drop.
       try {
         const added = insertPlace(document, current.carry.slice(10), current.hit.destination);
@@ -198,14 +204,14 @@ export default function DragLayer({ ws, stage, narrow, onError, children }: { ws
     }
     if (current.carry) {
       // A type that needs an entity or a source asks for it first; the picker then adds the node at the drop.
-      const kind = tileType(current.carry);
+      const kind = tileType(current.carry, document);
       if (kind && (kind.domains || kind.asks)) { latest.current.add?.open(current.hit.destination, undefined, kind.key); return; }
       // A new node from the library: it is added at the drop, selected, and is one undo step.
       try {
         const added = insertType(document, current.hit.destination, current.carry);
         workspace.studio.apply(added.document);
         workspace.select(added.key);
-        setAnnouncement(`Added ${tileType(current.carry)?.name ?? 'item'}.`);
+        setAnnouncement(`Added ${tileType(current.carry, document)?.name ?? 'item'}.`);
       } catch (error) { fail(error instanceof Error ? error.message : String(error)); setAnnouncement(spoken.cancelled); }
       return;
     }

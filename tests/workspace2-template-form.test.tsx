@@ -207,7 +207,7 @@ describe('the phone Add sheet\'s Templates segment', () => {
   const picker = (document: CompositionDocument, onAdd: (id: string) => void, withTemplates = true) => {
     const ws = Project.workspace(document, undefined, { extra: { linked: { session: undefined, say: vi.fn() } } as never });
     const destination = { owner: `page:${document.navigation.initialPageId}`, list: ['pages', 0, 'components'], index: 0 } as never;
-    return render(<AddPicker document={document} destination={destination} onChoose={() => {}} onClose={() => {}}
+    return render(<AddPicker document={document} destination={destination} onChoose={() => {}} onClose={() => {}} onError={vi.fn()}
       templates={withTemplates ? query => <SavedComponents ws={ws} query={query} disabled={false} onAdd={onAdd}/> : undefined}/>);
   };
 
@@ -240,11 +240,11 @@ describe('the phone Add sheet\'s Templates segment', () => {
     expect(screen.getByText('Nothing matches.')).toBeTruthy();
   });
 
-  it('is not there on a wide screen, where the library holds the templates', () => {
+  it('also offers templates on a wide screen', () => {
     const { document } = template(false);
     picker(document, vi.fn(), false);
-    expect(screen.queryByRole('button', { name: 'Templates' })).toBeNull();
-    expect(screen.getByRole('searchbox', { name: 'Search tiles and entities' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Templates' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search tiles, templates and entities' })).toBeTruthy();
   });
 });
 

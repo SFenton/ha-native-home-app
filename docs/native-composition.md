@@ -732,11 +732,28 @@ bounded RGB channels and status copy are generated structured inspector fields,
 not expressions or raw-JSON-only controls. Source variants retain `kind: model`;
 the fixed `model` policy identifies the selected adapter.
 
+### Template Registry
+
+`src/shared/composition/templates/` owns the declarative Ready-Made registry.
+`types.ts` defines the template and ordered questions; `parts.ts` builds generic
+AST and validates it; `install.ts` installs without overwriting and binds a
+reference; `preview.ts` renders synthetic sample states through that same path.
+The registry currently contains Light Tile, Switch / Power Tile and Security
+System. A future template adds its declaration and one registry entry, not UI
+branches. The picker asks for an entity and inserts in one click; a reused entry
+supplies all of its declared string parameters. Quick-Add routes light, switch,
+input boolean and alarm panel domains; a library body or repeat falls back to a
+generic Toggle or Row because a component reference cannot nest in a template.
+A suffixed fallback keeps its identity when its core wiring still matches; a
+Light's swipe service is editable. Fallback body IDs avoid existing node IDs
+across the library and surfaces, and their bindings and internal references move
+with them. A canonical installation with no collisions keeps its original IDs.
+
 ### Security System (a template, not a node kind)
 
 The library's **Security System** (Components, Ready-Made) places a card that shows
 an alarm panel's state over a row of four buttons. Drag it onto a page, a section
-or a modal, then choose the entity. `src/shared/composition/security-system-template.ts`
+or a modal, then choose the entity. `src/shared/composition/templates/security-system.ts`
 is its data: a `componentLibrary` entry with one `entity` parameter, built from a
 `stack`, `symbol`, `text` and `tile-grid`. Neither the contract, the compiler nor
 the app knows what it controls.
@@ -1801,7 +1818,7 @@ first, then `scripts/generate-layout-corpus.ts`.
 | exact binding `{ "sourceId": "<wake-light model source>", "projection": "wake-tile-face@1" }`, `props.providerFeedback { label, unavailableText }` and a navigation `action` | `state-tile` alternative | `sh.wake-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "wake-light"`; Bed, draft, entity or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`. Feedback uses the legacy nonblank 240-character limits and is required only here. The authored title, sunrise icon, existing modal/page action policy and optional `layout.span` stay generic Studio fields. No subtitle, progress, discs, swipe, badge, enabled/read/look override or tile ink fields are accepted (`unknown_field`). Studio previews only the authored face and navigation marker, never runtime Wake words. The legacy `wake-tile`, raw-state room-card/chip and importer remain unchanged. |
 | exact binding `{ "sourceId": "<entity source>", "projection": "room-state@1" }` with `props.roomFace` | `state-tile` alternative | `sh.room-tile-face@1` (pending) | `roomFace` carries the existing Room Card settings, including state words, subtitle sources, optional navigation and an independently bound typed Power action. Native compiles it to the same room face and action targets. Studio's **Add → Tile → Show a Room Face** starts with a passive face; **Convert to State Tile** retains an existing card's sources and layout. This projection rejects style overrides, generic swipe and extra tile discs; legacy cards, chips and imports remain compatible. |
 | `state-tile` with `props.bodyDiscId`, `props.discs[].holdsProgress` or `props.personalization` | ordinary state tile | `sh.tile-body@1` | See [Tile bodies](#tile-bodies-shtile-body1). Not accepted on projected faces. |
-| `state-tile` with `props.glyphPlacement` | ordinary state tile | `sh.tile-layout-options@2` | `glyphPlacement` is `disc` (the default) or `leading`. This generic field is not accepted on projected faces. Studio's **Light Tile** and **Power Light Tile** templates compose ordinary state tiles with a leading glyph and an action disc. |
+| `state-tile` with `props.glyphPlacement` | ordinary state tile | `sh.tile-layout-options@2` | `glyphPlacement` is `disc` (the default) or `leading`. This generic field is not accepted on projected faces. Studio's **Light Tile** and **Switch / Power Tile** templates compose ordinary state tiles with a leading glyph and an action disc. |
 | `state-tile.props.swipe.rest`, `zeroWord`, `zeroAction`, `enabledWhen` | ordinary state tile | `sh.tile-swipe-options@2` | Rest is `none` (the default) or `grabber`; a grabber requires a band. `zeroWord` replaces the bubble and live subtitle at minimum; `zeroAction` sends a call without `control` at minimum and rejects an additional confirmation. `enabledWhen` uses `sh.enabled-when@1`. |
 | `room-overview-tile` state and fallback `appearance.glyph` | room overview or projected status overview | `sh.overview-glyph-tint@1` | Authored glyph colors are used while available; unavailable rooms retain the muted neutral glyph. |
 | exact binding `{ "sourceId": "<Home Status model source>", "projection": "status-overview@1" }`, `props.overviewFace`, and optional `props.words` | `state-tile` alternative | `sh.overview-tile-face@1` (pending) | **Add → Tile → Show a Status Overview** starts from a `home-status@1` source without a tap action, or **Convert to State Tile** keeps an existing Overview's copy and destinations. `overviewFace` owns the state appearances, fallback appearance, announcements, and optional ruled navigation `action`. It can add a separate `powerSourceId` only if navigation is present and the `home-light@1` aggregate and members exactly match the room lights status source. Unavailable Power does not disable navigation. Native uses the same renderer and typed command as the legacy `room-overview-tile`; Studio Preview simulates the changes only in its overlay. |
@@ -1814,7 +1831,7 @@ labels also write `tabBar`. A container's choice field in `localState` must list
 
 **`layout.span` is optional.** Unset means Automatic: the grid decides. A written span, 1 included, is the author's and wins. Old documents stay valid.
 
-Studio light templates keep a leading glyph separate from the trailing Power
+Studio Light and Switch / Power templates keep a leading glyph separate from the trailing Power
 disc. Compact tiles can share a row when both fit. Custom Lights keeps its
 existing navigation face.
 

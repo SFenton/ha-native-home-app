@@ -3,6 +3,7 @@ import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import { nodeTitle } from '../../shared/composition/components';
 import { buildDocumentIndex, type SelectionKey } from '../../preview2/model';
 import { makeForEntity, tileType, type Made } from './catalog';
+import { COMPONENT_LIMITS } from '../../shared/composition/components';
 
 /** Where a new or moved node lands: the child list it joins and its position in it. */
 export interface Destination {
@@ -59,6 +60,7 @@ function containerOf(document: CompositionDocument, owner: SelectionKey): { kind
  * the table lets through can still be refused at the drop by the compiler, which has the last word.
  */
 export function canHold(document: CompositionDocument, owner: SelectionKey, childType: string): boolean {
+  if (childType === 'component-ref' && buildDocumentIndex(document).get(owner)?.component !== undefined) return false;
   const container = containerOf(document, owner);
   if (container.kind === 'node') {
     switch (container.type) {
@@ -92,6 +94,8 @@ export function insertMade(document: CompositionDocument, destination: Destinati
   const node = fitSpan(made.node, grid);
   const next = [...items.slice(0, destination.index), node, ...items.slice(destination.index)];
   let result = replaceAt(document, destination.list, next);
+  if ((document.stateStyles?.styles.length ?? 0) + (made.stateStyles?.length ?? 0) > 32) throw new Error('The document can hold at most 32 state styles.');
+  if ((document.componentLibrary?.length ?? 0) + (made.components?.length ?? 0) > COMPONENT_LIMITS.entries) throw new Error('The document can hold at most 100 component library entries.');
   if (made.sources.length) result = { ...result, dataSources: [...result.dataSources, ...made.sources] };
   if (made.localState?.length) result = { ...result, localState: [...(result.localState ?? []), ...made.localState] };
   if (made.stateStyles?.length) result = { ...result, stateStyles: { type: 'state-styles@1', styles: [...(result.stateStyles?.styles ?? []), ...made.stateStyles] } };
@@ -101,14 +105,14 @@ export function insertMade(document: CompositionDocument, destination: Destinati
 
 /** Adds a tile of a catalog type. */
 export function insertType(document: CompositionDocument, destination: Destination, type: string, entity?: { entityId: string; name?: string; deviceClass?: string }): { document: CompositionDocument; key: SelectionKey } {
-  const kind = tileType(type);
+  const kind = tileType(type, document);
   if (!kind) throw new Error('Unknown tile type');
   return insertMade(document, destination, kind.make({ document, entityId: entity?.entityId, name: entity?.name, deviceClass: entity?.deviceClass }));
 }
 
 /** Adds the bound tile that fits an entity's domain. */
 export function insertEntity(document: CompositionDocument, destination: Destination, entityId: string, name?: string) {
-  return insertMade(document, destination, makeForEntity(document, entityId, name));
+  return insertMade(document, destination, makeForEntity(document, entityId, name, type => canHold(document, destination.owner, type)));
 }
 
 /** Why an area refuses a drop of this type, when the reason is the one the person can fix: the line the tree says. */

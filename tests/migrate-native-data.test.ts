@@ -6,7 +6,7 @@ import { CompositionStore } from '../server/composition-store';
 import { migrateComposition } from '../src/shared/composition/migrate';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { roomLightsModal } from '../src/shared/composition/room-lights';
-import { installLightTemplates } from '../src/shared/composition/light-templates';
+import { installTemplate, lightTile } from '../src/shared/composition/templates';
 import corpus from '../contract/corpus/accept/device-bedroom-config.json';
 import photoCorpus from '../contract/corpus/accept/form-camera-photo.json';
 import detectCorpus from '../contract/corpus/accept/form-camera-detect.json';
@@ -153,7 +153,7 @@ describe('CompositionStore.migrateDraft', () => {
     cleanup.push(() => rm(directory, { recursive: true, force: true }));
     const store = await CompositionStore.open(directory);
     const base = store.getDraft();
-    const template = installLightTemplates(base.document, { overwrite: true });
+    const template = installTemplate(base.document, lightTile).document;
     const modal = roomLightsModal({ id: 'demo-lights', title: 'Demo Lights', idPrefix: 'demo', group: 'light.demo_group', members: [{ entityId: 'light.demo_a', title: 'A' }, { entityId: 'light.demo_b', title: 'B' }] });
     const saved = await store.save({ ...template, modals: [modal] }, base.revision);
     await store.publish(saved.revision);

@@ -4,6 +4,14 @@ Cancel
 Tiles
 Templates
 Entities
+Ready-Made
+Light Tile
+A light with Power and a brightness swipe.
+Switch / Power Tile
+Turns a switch, input boolean or light on and off.
+Security System
+Shows the security system state and its arm and disarm controls.
+Saved
 Lamp Row
 2
 

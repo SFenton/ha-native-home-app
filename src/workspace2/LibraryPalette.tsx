@@ -31,7 +31,7 @@ export default function LibraryPalette({ ws, kind, library }: { ws: Workspace2; 
   const noun = kind === 'controls' ? 'controls' : 'components';
   const types = useMemo(() => paletteTypes[kind].flatMap(type => { const found = tileType(type); return found ? [found] : []; }), [kind]);
   const needle = query.trim().toLowerCase();
-  const shown = types.filter(type => !needle || type.name.toLowerCase().includes(needle));
+  const shown = types.filter(type => !needle || `${type.name} ${type.description ?? ''}`.toLowerCase().includes(needle));
   const disabled = ws.mode !== 'edit';
   const grouped = Boolean(library);
   const saved = useMemo(() => grouped ? savedRows(ws.document) : [], [grouped, ws.document]);

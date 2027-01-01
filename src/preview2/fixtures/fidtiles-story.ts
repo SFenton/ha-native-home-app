@@ -1,6 +1,6 @@
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { NativeState } from '../../shared/native-state';
-import { installLightTemplates } from '../../shared/composition/light-templates';
+import { withTemplates, lightTile as lightTemplate, powerTile } from '../../shared/composition/templates';
 import { houseFrom, type House } from '../projections';
 import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
@@ -161,7 +161,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
   const room = (id: string, entityIds: string[], range?: string) => homeStatus(id, {
     projection: 'lights', entityIds, ...(range ? { rangeEntityId: literal(range) } : {}),
   });
-  Object.assign(document, installLightTemplates(document, { overwrite: true }));
+  Object.assign(document, withTemplates(document, [lightTemplate, powerTile]).document);
   document.stateStyles = {
     type: 'state-styles@1',
     styles: [

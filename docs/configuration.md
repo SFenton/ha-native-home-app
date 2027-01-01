@@ -47,6 +47,13 @@ appearance. A group with multiple members gets a separate compact whole-room
 control, including switch and input boolean group entities. The room card
 receives a `present` action to the sheet.
 
+Template and state-style imports never overwrite maker-authored entries. An
+existing compatible style is reused; an incompatible style is left untouched and
+the compatible built-in is installed beside it under the lowest free `-N` id.
+An existing template with an entity parameter is reused, while a custom entry
+without one is kept and a separate built-in entry is installed. The limits are
+100 component entries and 32 state styles; exceeding either is reported explicitly.
+
 Unsupported, ambiguous or incomplete references remain explicit dropped fields.
 They do not create a link to a guessed group, an invented entity or a partially
 authored sheet. If the sheet id is already used by a page, sheet or sheet level,

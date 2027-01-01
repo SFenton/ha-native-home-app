@@ -2,7 +2,7 @@ import type { CompositionDocument } from '../../shared/composition/schema';
 import type { NativeState } from '../../shared/native-state';
 import { houseFrom, type House } from '../projections';
 import { fidtilesStory } from './fidtiles-story';
-import { lightDimmable, lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-templates';
+import { lightDimmable, lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-operands';
 
 /**
  * The story of the tile contract lane (`sh.tile-swipe@1`, `sh.state-words@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`; task `sim-fidelity`):

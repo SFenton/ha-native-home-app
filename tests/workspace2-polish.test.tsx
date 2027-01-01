@@ -106,7 +106,7 @@ describe('F13: adding a tile', () => {
   const chosen = vi.fn();
 
   it('lists one Tile where there were three, and asks what it should do', () => {
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     const tiles = screen.getByRole('list', { name: 'Tiles' });
     const names = within(tiles).getAllByRole('listitem').map(node => node.textContent);
     expect(names).toContain('Tile');
@@ -116,7 +116,7 @@ describe('F13: adding a tile', () => {
     fireEvent.click(within(tiles).getByText('Tile'));
     expect(screen.getByRole('heading', { name: 'What should this tile do?' })).toBeTruthy();
     const choices = within(screen.getByRole('list', { name: 'What a tile can do' })).getAllByRole('listitem');
-    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Switch an Entity', 'Run On and Off Services', 'Open a Page', 'Show a Device’s State', 'Show a Room Face', 'Light Tile', 'Power Light Tile', 'Show a Status Overview', 'Show a Camera Preview', 'Launch an App']);
+    expect(choices.map(node => node.querySelector('.w2-add-choice-name')?.textContent)).toEqual(['Run On and Off Services', 'Open a Page', 'Show a Device’s State', 'Show a Room Face', 'Show a Status Overview', 'Show a Camera Preview', 'Launch an App']);
   });
 
   describe('adding a status chip to a rail', () => {
@@ -126,7 +126,7 @@ describe('F13: adding a tile', () => {
       const destination = endOf(home, rail.key)!;
       const status = home.dataSources.filter(source => source.kind === 'model' && source.model === 'home-status@1');
       const chosen = vi.fn<(choice: AddChoice) => void>();
-      render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+      render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
       fireEvent.click(screen.getByText('Status chip'));
       const models = screen.getByRole('group', { name: 'Home Status sources' });
       expect(within(models).getAllByRole('button')).toHaveLength(status.length);
@@ -144,21 +144,21 @@ describe('F13: adding a tile', () => {
   });
 
   it('adds a navigation tile at once for Open a Page, and goes to entities for the others', () => {
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     fireEvent.click(screen.getByText('Tile'));
     fireEvent.click(screen.getByText('Open a Page'));
     expect(chosen).toHaveBeenCalledTimes(1);
     expect(chosen.mock.calls[0][0].made.node.type).toBe('navigation-tile');
     cleanup();
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     fireEvent.click(screen.getByText('Tile'));
-    fireEvent.click(screen.getByText('Switch an Entity'));
-    expect(screen.getByText('Choose an entity for the Action tile.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Run On and Off Services'));
+    expect(screen.getByText('Choose an entity for the Toggle.')).toBeTruthy();
     expect(chosen).toHaveBeenCalledTimes(1);
   });
 
   it('goes back from the question to the tiles', () => {
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     fireEvent.click(screen.getByText('Tile'));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('list', { name: 'Tiles' })).toBeTruthy();

@@ -109,7 +109,7 @@ describe('Studio Climate presentation presets', () => {
     const start = doc(), destination = endOf(start, `page:${start.pages[0].id}`);
     if (!destination) throw new Error('Expected a destination');
     const onChoose = vi.fn();
-    const picker = render(<AddPicker document={start} destination={destination} onChoose={onChoose} onClose={vi.fn()}/>);
+    const picker = render(<AddPicker document={start} destination={destination} onChoose={onChoose} onClose={vi.fn()} onError={vi.fn()}/>);
     fireEvent.click(screen.getByText('Inline Alert'));
     const models = screen.getByRole('group', { name: 'Away Status models' });
     expect(within(models).getAllByRole('button')).toHaveLength(2);
