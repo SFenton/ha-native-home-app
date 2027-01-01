@@ -26,6 +26,7 @@ import { emptyOverlay, type Overlay } from './projections';
 import { WorkspaceDataProvider } from '../workspace2/pickers/WorkspaceData';
 import { createCompositionDocument } from '../shared/composition/workspace';
 import { cameraViewer } from '../shared/composition/templates/camera-viewer';
+import { cameraTile } from '../shared/composition/templates/camera-tile';
 
 /**
  * A story page for the 2.0 preview, mounted only in development at `/?preview2=1` until the workspace shell hosts it. It
@@ -67,6 +68,12 @@ export default function Harness() {
       const next = createCompositionDocument('camera-viewer');
       next.componentLibrary = [cameraViewer.entry];
       next.pages[0].components = [{ id: 'viewer', type: 'component-ref', componentId: 'camera-viewer', layout: { span: 1 }, args: { camera: 'camera.example_feed', name: 'Camera' } }];
+      setDocument(next); return;
+    }
+    if (query.get('fixture') === 'camera-tile') {
+      const next = createCompositionDocument('camera-tile');
+      next.componentLibrary = [cameraTile.entry];
+      next.pages[0].components = [{ id: 'tile', type: 'component-ref', componentId: 'camera-tile', layout: { span: 1 }, args: { camera: 'camera.example_feed', name: 'Camera' } }];
       setDocument(next); return;
     }
     if (w04) { setDocument(w04.document); return; }

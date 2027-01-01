@@ -40,7 +40,7 @@
   .sh-stack-group > .sh-node:is([data-type=tile-grid], [data-type=overlay], [data-type=video], [data-type=remote-image]) { width: 100%; min-width: 0; align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-group > .sh-node:is([data-type=tile-grid], [data-type=overlay], [data-type=video], [data-type=remote-image]) { flex: 1 1 auto; }
   /* A tile and a tile grid have no width of their own: in a column they take the stack's width, as the app gives them (`UKStackMeasuring.stackFillsWidth`). */
-  .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid]) { align-self: stretch; }
+  .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=overlay], [data-type=video], [data-type=remote-image]) { align-self: stretch; }
   .sh-stack-divider { flex: none; align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-divider { align-self: stretch; }
   .sh-shape { display: block; flex: none; }

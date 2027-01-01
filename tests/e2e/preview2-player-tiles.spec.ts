@@ -9,9 +9,14 @@ for (const viewport of [{ width: 1440, height: 900, window: 'iPad sideways', axi
     await expect(stack).toHaveAttribute('data-axis', viewport.axis);
     await expect(grid).toBeVisible();
     const group = grid.locator('xpath=../..');
-    const bounds = await grid.boundingBox(), parent = await group.boundingBox();
-    expect(bounds!.width).toBeGreaterThan(200);
-    expect(Math.abs(bounds!.width - parent!.width)).toBeLessThan(2);
+    await expect.poll(async () => {
+      const bounds = await grid.boundingBox(), parent = await group.boundingBox();
+      return bounds && parent ? { wide: bounds.width > 200, difference: Math.abs(bounds.width - parent.width) } : undefined;
+    }).toEqual({ wide: true, difference: expect.any(Number) });
+    await expect.poll(async () => {
+      const bounds = await grid.boundingBox(), parent = await group.boundingBox();
+      return bounds && parent ? Math.abs(bounds.width - parent.width) : Infinity;
+    }).toBeLessThan(2);
     if (viewport.width === 1440) expect(Number(await grid.getAttribute('data-columns'))).toBe(2);
     for (const title of ['Snapshot', 'Sound', 'PiP', 'Record']) {
       const control = grid.getByRole(title === 'Sound' || title === 'PiP' || title === 'Record' ? 'switch' : 'button', { name: title === 'Snapshot' ? /^Snapshot/ : title, exact: title !== 'Snapshot' });
@@ -28,3 +33,16 @@ for (const viewport of [{ width: 1440, height: 900, window: 'iPad sideways', axi
     expect(columns[0]).toBeLessThan(columns[1]);
   });
 }
+
+test('W02 Camera Tile stretches its ungrouped overlay and loads its owned stream poster', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?preview2=1&panel=0&bezel=0&fixture=camera-tile&mode=use&window=iPhone&picture=fake');
+  const stack = page.locator('[data-sel="node:tile"] > .sh-stack > .sh-stack-body');
+  const overlay = page.locator('[data-sel="node:tile~overlay"]');
+  await expect(overlay).toBeVisible();
+  await expect.poll(async () => {
+    const outer = await stack.boundingBox(), inner = await overlay.boundingBox();
+    return outer && inner ? Math.abs(outer.width - inner.width) : Infinity;
+  }).toBeLessThan(2);
+  await expect(overlay.locator('.sh-video img')).toBeVisible();
+});
