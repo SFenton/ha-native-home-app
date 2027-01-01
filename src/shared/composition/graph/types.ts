@@ -221,7 +221,7 @@ export interface LogicUseBinding {
 export type SimulationResult =
   | { readonly kind: 'condition'; readonly answer: Tri }
   | { readonly kind: 'operand'; readonly answer: Immutable<ReadResult> };
-export interface SimulationClock { readonly now: string; readonly utcOffsetMinutes: number }
+export interface SimulationClock { readonly now: string; readonly utcOffsetMinutes: number; readonly timeZone?: string }
 export type ReadCapture = {
   readonly sourceId: string;
   readonly answer: Immutable<ReadResult>;

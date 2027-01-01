@@ -3,6 +3,7 @@ import { evaluateOperand, evaluatePredicate, unavailable, type Environment } fro
 import type { FormFlow, FormFlowAction, FormFlowCamera, FormFlowDraftKey, FormFlowField, FormFlowOperation } from './form-flow';
 import type { FormFlowOperand, FormFlowPredicate } from './expression';
 import { ActionEngine, ActionError, lowerFormOperation } from './action-engine';
+import { addDays as addCalendarDays } from './zoned-time';
 
 export class FlowCallError extends Error {
   constructor(readonly reason: 'timeout' | 'transport') {
@@ -96,8 +97,7 @@ function clockToday(host: FlowHost): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 function addDays(date: string, days: number): string {
-  const time = Date.parse(`${date}T00:00:00Z`) + days * 86_400_000;
-  return new Date(time).toISOString().slice(0, 10);
+  return addCalendarDays(date, days, { now: '', utcOffsetMinutes: 0, timeZone: 'UTC' }) ?? '';
 }
 
 export function createFlowSession(flow: FormFlow, base: Environment | (() => Environment), host: FlowHost): FlowSession {

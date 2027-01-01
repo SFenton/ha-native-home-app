@@ -15,7 +15,7 @@ const ids = (groups: ReturnType<typeof chromeGroups>) => groups.flatMap(group =>
 describe('a push from a sheet (proposal section 3)', () => {
   it('to an entry of pages[] closes every level and the sheet, then pushes on the tab stack; Back returns to the page under the sheet', () => {
     const inLevels = run(start, present('demo_sheet'), push('demo_level_a'), push('demo_level_b'));
-    expect(inLevels.sheets).toEqual([{ modalId: 'demo_sheet', pages: ['demo_level_a', 'demo_level_b'] }]);
+    expect(inLevels.sheets).toEqual([{ id: 1, modalId: 'demo_sheet', pages: ['demo_level_a', 'demo_level_b'], arguments: {} }]);
     const landed = run(inLevels, push('demo_plain'));
     expect(landed.sheets).toEqual([]);
     expect(tabStack(document, landed)).toEqual(['page-home', 'demo_plain']);

@@ -39,6 +39,8 @@ A fresh presentation starts each Weather panel at its authored mode. Panels usin
 Needs a newer app. Publishing it waits for an app update.
 Fade in content together
 After the sheet opens, its contents fade in as one group. A loading indicator appears only if content is still loading.
+Parameters
+Add Parameter
 Opened from
 Security
 Home

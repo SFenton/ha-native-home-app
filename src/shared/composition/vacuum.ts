@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import { presentActionSchema } from './present-action';
 import { identifierSchema as id } from '../validation';
 import { visibilityFields } from './expression';
 import { symbolUnavailable } from './symbol-unavailable';
@@ -43,7 +44,7 @@ export const vacuumDescriptorSchema = object({
 });
 const destination = z.discriminatedUnion('type', [
   object({ type: z.literal('push'), pageId: id, arguments: object({}), origin: z.literal('sender'), duplicate: z.literal('reuse-nearest') }),
-  object({ type: z.literal('present'), modalId: id, arguments: object({}), ifPresented: z.literal('reject') }),
+  presentActionSchema({allowReplace:false}),
 ]);
 /** The commands a vacuum's `command` tile and a `source-command` map button take. */
 export const vacuumCommands = ['clean', 'cleanArea', 'dock', 'stop', 'resume', 'cancelResume',

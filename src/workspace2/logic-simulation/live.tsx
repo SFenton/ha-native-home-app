@@ -25,7 +25,7 @@ export function simulationClock(date: Date, suppliedTimeZone: string): Simulatio
     hour: '2-digit', minute: '2-digit', second: '2-digit',
   }).formatToParts(date).map(part => [part.type, part.value]));
   const now = `${parts.year.padStart(4, '0')}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
-  return { now, utcOffsetMinutes: (Date.parse(`${now}Z`) - Math.floor(date.getTime() / 1000) * 1000) / 60_000 };
+  return { now, utcOffsetMinutes: (Date.parse(`${now}Z`) - Math.floor(date.getTime() / 1000) * 1000) / 60_000, timeZone };
 }
 
 export function useSimulationClock(document: unknown) {
@@ -78,8 +78,8 @@ export function useSimulationSnapshot(program: SimulationProgram, document: Pick
     const ids = new Set<string>();
     program.reads.forEach(read => { const entity = program.sourceEntities[read.sourceId]; if (entity) ids.add(entity); });
     for (const [, inputs] of program.flows) {
-      if (inputs.request.type === 'entities') inputs.request.entityIds.forEach(entity => ids.add(entity.value));
-      else if (inputs.request.type === 'entity-attribute' || inputs.request.type === 'ha-subscription') ids.add(inputs.request.entityId.value);
+      if (inputs.request.type === 'entities') inputs.request.entityIds?.forEach(entity => { if (entity.type === 'literal' && typeof entity.value === 'string') ids.add(entity.value); });
+      else if ((inputs.request.type === 'entity-attribute' || inputs.request.type === 'ha-subscription') && inputs.request.entityId.type === 'literal' && typeof inputs.request.entityId.value === 'string') ids.add(inputs.request.entityId.value);
     }
     return [...ids];
   }, [program]);
@@ -93,7 +93,7 @@ export function useSimulationSnapshot(program: SimulationProgram, document: Pick
   const { liveClock } = useSimulationClock(clockProgram);
   const now = options.clock ?? liveClock;
   return useMemo(() => {
-    const environment: Environment = createEnvironment(document, house ?? {}, emptyOverlay, undefined, now);
+    const environment: Environment = createEnvironment(document, house ?? {}, emptyOverlay, undefined, { ...now,timeZone:now.timeZone ?? 'UTC' });
     const reads: SimulationCase['base']['reads'] = program.reads.filter(read => !program.flows.has(read.sourceId)).map(read => ({
       ...read,
       answer: read.access === 'raw-state' ? environment.readRaw?.(read.sourceId) ?? { status: 'unavailable' }
@@ -108,7 +108,7 @@ export function useSimulationSnapshot(program: SimulationProgram, document: Pick
       if (request.type === 'entities' && (live?.ready || house?.states)) {
         flowResponses.push({ sourceId, requestFingerprint: fingerprint, response: entityRows(request, id => heldEntity(house?.states?.get(id))), at, trimmed: false });
       } else if (request.type === 'entity-attribute') {
-        const entity = heldEntity(house?.states?.get(request.entityId.value));
+        const entity = request.entityId.type === 'literal' && typeof request.entityId.value === 'string' ? heldEntity(house?.states?.get(request.entityId.value)) : undefined;
         if (entity) flowResponses.push({ sourceId, requestFingerprint: fingerprint, response: valueAt(entity.attributes, request.path), at, trimmed: false });
       } else {
         const state = flows[sourceId], answer = state?.fingerprint === fingerprint ? state.run.answer : undefined;

@@ -74,7 +74,7 @@ describe('explicit For Each and strict arithmetic recipes', () => {
     for (const source of result.sources) {
       expect(checkGraphPipeline(source, '').issues).toEqual([]);
       expect(source.inputs).toMatchObject({ output: { kind: 'scalar' }, schema: { kind: 'number' } });
-      const run = evaluatePipeline(pipelineSourceSchema.parse(source).inputs, null, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0 } });
+      const run = evaluatePipeline(pipelineSourceSchema.parse(source).inputs, null, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
       expect(run).toMatchObject({ status: 'ok', value: 1 });
     }
   });
@@ -108,7 +108,7 @@ describe('G-average target-gated step and finite-total two-flow fallback', () =>
     }));
     const reads = new Map<string, Json>();
     for (const source of recipe.sources) {
-      const run = evaluatePipeline(pipelineSourceSchema.parse(source).inputs, [], { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0 } });
+      const run = evaluatePipeline(pipelineSourceSchema.parse(source).inputs, [], { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
       expect(run.status).toBe('ok');
       if (run.status === 'ok') reads.set(source.id, run.value);
     }
@@ -137,7 +137,7 @@ describe('G-average target-gated step and finite-total two-flow fallback', () =>
     const fallback = recipe('two-flow'), reads = new Map<string, Json>();
     for (const source of fallback.sources) {
       const baseline = pipelineSourceSchema.parse(source);
-      const run = evaluatePipeline(baseline.inputs, rows, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0 } });
+      const run = evaluatePipeline(baseline.inputs, rows, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
       expect(run.status).toBe('ok');
       if (run.status === 'ok') reads.set(source.id, run.value);
     }
@@ -145,7 +145,7 @@ describe('G-average target-gated step and finite-total two-flow fallback', () =>
     if (expected === null) expect(actual).toEqual({ status: 'unavailable' });
     else { expect(actual.status).toBe('value'); if (actual.status === 'value') expect(actual.value).toBeCloseTo(expected, 12); }
     const supported = pipelineSourceSchema.parse(recipe('step').sources[0]);
-    const run = evaluatePipeline(supported.inputs, rows, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0 } });
+    const run = evaluatePipeline(supported.inputs, rows, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
     expect(run.status).toBe('ok');
     if (run.status === 'ok') {
       if (expected === null) expect(run.value).toBeNull();
@@ -163,13 +163,13 @@ describe('G-average target-gated step and finite-total two-flow fallback', () =>
     const build = (strategy: 'step' | 'two-flow') => value(lowerListAverage({ id: 'large', prefix, value: { type: 'item', path: [] }, targetCapabilities: capabilities, strategy }));
     const step = build('step'), fallback = build('two-flow'), reads = new Map<string, Json>();
     for (const source of fallback.sources) {
-      const run = evaluatePipeline(pipelineSourceSchema.parse(source).inputs, null, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0 } });
+      const run = evaluatePipeline(pipelineSourceSchema.parse(source).inputs, null, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
       expect(run.status).toBe('ok');
       if (run.status === 'ok') reads.set(source.id, run.value);
     }
     expect(evaluateOperand(operandBase.parse(fallback.ast), { read: id => ({ status: 'value', value: reads.get(id)! }) })).toEqual({ status: 'unavailable' });
     expect(fallback.diagnostics).toContainEqual(expect.objectContaining({ code: 'average_fallback_overflow', severity: 'warning' }));
-    const run = evaluatePipeline(pipelineSourceSchema.parse(step.sources[0]).inputs, null, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0 } });
+    const run = evaluatePipeline(pipelineSourceSchema.parse(step.sources[0]).inputs, null, { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
     expect(run.status).toBe('ok');
     if (run.status === 'ok') expect(run.value).toBe(mean);
   });

@@ -11,7 +11,7 @@ import type { Operand } from '../src/shared/composition/expression';
 const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
   .flatMap(entry => entry.isDirectory() ? jsonFiles(`${directory}/${entry.name}`) : entry.name.endsWith('.json') ? [`${directory}/${entry.name}`] : []);
 const files = ['contract/corpus/accept', 'src/preview2/fixtures', 'tests/fixtures'].flatMap(jsonFiles).sort();
-const read: Extract<Operand, { type: 'read' }> = { type: 'read', from: { type: 'source', sourceId: 'logic-sample', path: ['state'] }, as: 'string', missing: 'unavailable' };
+const read: Extract<Operand,{type:'read'}> & {from:{type:'source';sourceId:string;path:string[]};as:'string'} = { type: 'read', from: { type: 'source', sourceId: 'logic-sample', path: ['state'] }, as: 'string', missing: 'unavailable' };
 const base: CompositionDocument = JSON.parse(readFileSync('src/preview2/fixtures/logic-gallery.json', 'utf8')).document;
 const omittedSamples = logicParamKinds.flatMap(kind => ['read', 'constant', 'hole'].map(shape => {
   const hole = { type: 'hole', name: 'optional' };

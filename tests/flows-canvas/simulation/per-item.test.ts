@@ -155,7 +155,7 @@ describe('per-item observations', () => {
   });
   it('uses Scenario and local clock/output pins on empty input, never a made-up Live date', () => {
     const fixture = todoItemFixture();
-    const clock = { now: '2026-11-22T00:00:01', utcOffsetMinutes: 330 };
+    const clock = { now: '2026-11-22T00:00:01', utcOffsetMinutes: 330, timeZone: 'Etc/GMT-5.5'};
     const scenario = captureScenario(fixture.program, fixture.held, { id: 'demo-clock', name: 'Tomorrow', clock });
     const selected = observe(fixture, { scenario });
     expect(selected.at(todayAt)).toMatchObject({ value: '2026-11-22', source: 'scenario', pinned: true });

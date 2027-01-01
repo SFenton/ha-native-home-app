@@ -179,7 +179,7 @@ operand('raw-state-missing-is-unavailable', 'Raw states of entities that do not 
 operand('raw-state-loading-and-missing-is-loading', 'One loading and one missing, none answered: loading.', rawTwo, LOADING, { raw: { a: LOADING } });
 operand('raw-state-one-loading-one-answered-is-a-value', 'One answered is enough for a number: the loading one is not counted.', rawTwo, value(1), { raw: { a: value('on'), b: LOADING } });
 const changedTwo = count(changedAfter('a'), changedAfter('b'));
-operand('last-changed-value', 'A test over when a state last changed counts when it holds: one after the date, one before.', changedTwo, value(1), { changed: { a: value('2026-11-17T21:30:00.000Z'), b: value('2025-05-01T00:00:00.000Z') } });
+operand('last-changed-value', 'A test over when a state last changed counts when it holds: one after the date, one before.', changedTwo, value(1), { changed: { a: value('2026-11-17T21:30:00.000Z'), b: value('2025-05-01T00:00:00.000Z') }, clock: { now: '2026-11-17T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC' } });
 operand('last-changed-loading-is-loading', 'Last-change times still loading, nothing answered: loading.', changedTwo, LOADING, { changed: { a: LOADING, b: LOADING } });
 operand('last-changed-missing-is-unavailable', 'No last-change time at all: unavailable.', changedTwo, UNAVAILABLE);
 const home = count({ type: 'viewer-person', in: ['home'] }, { type: 'viewer-person', in: ['home', 'work'] });

@@ -214,6 +214,7 @@
   .sh-text[data-state=loading], [data-state=loading] { opacity: .5; }
   .sh-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; background: var(--module); border-radius: 22px; text-align: left; }
   .sh-section-module-list .sh-row { border-radius: 0; background: none; }
+  .sh-repeat .sh-row { border-radius: 0; background: transparent; }
   .sh-row-glyph { color: var(--action); display: inline-flex; } .sh-row-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sh-row-primary { flex: 1; font-size: 17px; } .sh-row-copy .sh-row-primary { flex: none; } .sh-row-secondary { font-size: 13px; color: var(--ink-3); } .sh-row-value { color: var(--ink-2); }
   .sh-row > svg:last-child { color: var(--ink-3); }
@@ -229,6 +230,10 @@
   /* A segmented choice is a bare row: its title line, then the control across the row (`UKRowView.setBody`). */
   .sh-control:has(> .sh-segments) { flex-wrap: wrap; row-gap: 0; padding-block: 0 8px; background: transparent; }
   .sh-control:has(> .sh-segments) > .sh-row-primary { display: flex; align-items: center; min-height: 36px; } .sh-control > .sh-segments { flex: 1 0 100%; }
+  .sh-control[data-kind="text-field"] { flex-wrap: wrap; row-gap: 4px; background: transparent; }
+  .sh-control[data-kind="text-field"] > .sh-row-primary { flex: 1 0 100%; }
+  .sh-control[data-kind="text-field"] > .sh-field { flex: 1 0 100%; min-width: 0; width: 100%; box-sizing: border-box; color: var(--ink); background: rgba(118, 118, 128, .24); }
+  .sh-control[data-kind="text-field"] > .sh-field::placeholder { color: var(--ink-3); opacity: 1; }
   .sh-control:has(.sh-control-failure) { flex-wrap: wrap; } .sh-control-failure { flex: 1 0 100%; font-size: 13px; color: var(--danger, #ff453a); }
   /* The check face (`sh.check-face@1`): one checkbox row, a circle the size of the title in the leading slot. */
   .sh-control-check { min-height: 44px; padding: 11px 16px; } .sh-control-check > button { display: flex; align-items: center; gap: 14px; flex: 1; text-align: left; min-height: 24px; }
@@ -714,3 +719,4 @@
 @keyframes sh-rail-fade-rest { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-rail-menu-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 @keyframes sh-rail-menu-fade { from { opacity: 0; } to { opacity: 1; } }
+.sh-adaptive-column { height: 100%; min-height: 0; display: flex; flex-direction: column; }

@@ -25,6 +25,17 @@ An `http-request` step has the same opaque `requestId`, `params`, optional
 `body`, confirmation, feedback and pipeline `refresh` fields as a standalone
 HTTP action, plus the sequence `id` and `when`. A named HTTP step exposes its
 response to later steps; a failed request halts the sequence.
+W04 adds typed modal parameters and frozen `present` arguments. The nearest
+modal owns an argument frame; a pushed level inherits it, while a pushed modal
+starts from its own defaults. Source reads in an argument frame remain isolated
+between presentations. Text, collection and calendar operands share the same
+evaluator as Data Flow; their IANA clock and NFC/scalar rules are pinned in the
+shared corpus.
+
+Registry selectors use Home Assistant area, device, entity and label membership;
+they do not silently fall back to a domain scan when a registry is unavailable.
+Paged repeats keep a non-cell footer and stable record identities; foreground
+intervals are restricted to Home Assistant services proven to return data only.
 
 `server/composition.ts` validates publication metadata, canonical asset-manifest
 SHA-256 and capability equality. Its byte decoder rejects duplicate decoded JSON

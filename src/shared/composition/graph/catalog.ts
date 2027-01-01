@@ -1,4 +1,4 @@
-import { compareOperations, dateOperations, mathOperations } from '../expression';
+import { calendarOperations, collectionOperations, compareOperations, dateOperations, mathOperations, textOperations } from '../expression';
 import { flowExtrasSteps, stepOperations } from '../pipeline/schema';
 import type { GraphScopeKind } from './types';
 
@@ -42,6 +42,10 @@ add('operand.clock', ['today', 'now'], all, ['sh.pipeline-operands@1']);
 add('operand.clock', ['now-second'], document, ['sh.pipeline-operands@1', 'sh.countdown@1']);
 for (const op of dateOperations) add('operand.date', [op], all, ['sh.pipeline-operands@1', ...(op === 'progress' ? ['sh.flow-extras@1'] : op === 'seconds-between' ? ['sh.countdown@1'] : [])]);
 for (const op of mathOperations) add('operand.math', [op], all, op === 'truncate' ? ['sh.math-truncate@1'] : []);
+for (const op of textOperations) add('operand.text', [op], all, ['sh.text-ops@1']);
+for (const op of collectionOperations) add('operand.collection', [op], all, ['sh.collection-ops@1']);
+for (const op of calendarOperations) add('operand.calendar', [op], all, ['sh.calendar-ops@1']);
+add('operand.present-arg', ['value'], document, ['sh.route-arguments@1']);
 for (const name of ['format', 'map', 'list', 'object']) add(`operand.${name}`, ['value']);
 add('operand.choose', ['value'], all, ['sh.rules@1']);
 add('template.logic-ref', ['operand', 'condition'], all);

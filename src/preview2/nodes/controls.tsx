@@ -169,7 +169,7 @@ export function LocalControlNode({ node }: { node: NodeOf<'local-control'> }) {
           onClick={() => write({ type: 'string', value: option.id })}><GlyphByName name={option.symbol.name} size={18}/></button>
         : <button key={option.id} type="button" role="radio" aria-checked={text === option.id} title={option.hint} onClick={() => write({ type: 'string', value: option.id })}>{option.label}</button>)}
     </span>;
-  } else control = <input className="sh-field" aria-label={node.title} placeholder={node.props.placeholder} maxLength={def.type === 'string' ? def.maxLength : undefined} value={text}
+  } else control = <input className="sh-field" aria-label={node.title} type="text" placeholder={node.props.placeholder} maxLength={def.type === 'string' ? def.maxLength : undefined} value={text}
     onChange={event => write({ type: 'string', value: event.currentTarget.value })}/>;
   return <div className="sh-control sh-control-row" data-kind={node.props.kind}><span className="sh-row-primary">{node.title}</span>{control}</div>;
 }

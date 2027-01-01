@@ -37,7 +37,7 @@ export function defaultFor(picked: Picked): Predicate {
   if (picked.kind === 'yesno') return { type: 'compare', op: 'eq', left, right: { type: 'literal', value: true } };
   if (picked.kind === 'date') return { type: 'compare', op: 'after', left, right: { type: 'literal', value: '2026-01-01' } };
   const read = left.type === 'read' ? left : undefined;
-  if (read && read.from.path.length === 1 && read.from.path[0] === 'state') return { type: 'state', sourceId: read.from.sourceId, path: read.from.path, in: [picked.closed?.[0] ?? 'on'] };
+  if (read && read.from.type === 'source' && read.from.path.length === 1 && read.from.path[0] === 'state') return { type: 'state', sourceId: read.from.sourceId, path: read.from.path, in: [picked.closed?.[0] ?? 'on'] };
   return { type: 'compare', op: 'eq', left, right: { type: 'literal', value: picked.closed?.[0] ?? '' } };
 }
 

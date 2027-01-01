@@ -123,6 +123,6 @@ export function simulationFixture(keep = false) {
     scenarioOutputs: program.roots.filter(root => ['subtitle', 'badge'].includes(root.anchor.id)).map(root => anchorKey(root.anchor)),
   };
   const offline = captureScenario(program, held, { id: 'offline', name: 'Sensor offline', pins: [{ ...bedroomPin, answer: { status: 'value', value: 'unavailable' } }],
-    clock: { now: '2026-11-18T23:30:00', utcOffsetMinutes: 0 } });
+    clock: { now: '2026-11-18T23:30:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
   return { document, program, graphs, held, bedroomPin, blockNames, presentation, states, offline, scenarios: [hot, failed, incomplete] };
 }

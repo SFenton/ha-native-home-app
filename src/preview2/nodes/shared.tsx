@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { CompositionActionSlot, CompositionNode } from '../../shared/composition/schema';
 import type { Json } from '../../shared/types';
-import { evaluateOperand, type ReadResult } from '../evaluate';
+import { evaluateOperand, type Environment, type ReadResult } from '../evaluate';
 import type { EnabledWhen, Operand } from '../../shared/composition/expression';
 import type { BadgeSlot } from '../../shared/composition/evaluator';
 import {
@@ -67,11 +67,11 @@ const shown = (result: ReadResult, unavailable: string): Shown => result.status 
  * retains answered text, never a fallback mistaken for an answer.
  */
 export function useOperand(operand: Operand | TextSlot | undefined, unavailable = '', keep?: string,
-  slotMemory?: Map<string, unknown>): Shown {
+  slotMemory?: Map<string, unknown>, env?: Environment): Shown {
   const ctx = useRender();
   const kept = slotMemory ?? ctx.kept;
   if (!operand) return { state: 'ready', text: '' };
-  const raw = evaluateOperand(operand.type === 'expr' ? operand.value : operand, ctx.env);
+  const raw = evaluateOperand(operand.type === 'expr' ? operand.value : operand, env ?? ctx.env);
   const holdsUnavailable = 'whenUnavailable' in operand && operand.whenUnavailable === 'keep';
   const answeredKey = `answered-text:${keep}`;
   const previous = keep && kept?.get(raw.status === 'unavailable' && holdsUnavailable ? answeredKey : keep);

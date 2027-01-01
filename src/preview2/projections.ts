@@ -3,7 +3,8 @@ import { initialLocalValue, type LocalValue } from '../shared/composition/shell'
 import { isWeatherSource, weatherBriefingFields, weatherSummaryFields } from '../shared/composition/model-reads';
 import { heldEntity, type NativeCurrentUser, type NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
-import { evaluatePipeline, heldResponse, type PipelineInputs } from '../shared/composition/pipeline';
+import { evaluatePipeline, heldResponse, resolveRequest, type PipelineInputs } from '../shared/composition/pipeline';
+import { clockInZone } from '../shared/composition/zoned-time';
 import { wallClock } from './clock';
 import { isDateTimeText } from '../shared/composition/pipeline/dates';
 import type { Json } from '../shared/types';
@@ -239,23 +240,30 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
  * the state text, `['attributes', name]` an attribute; a model read gives the field it names (`stateText`, `isOn`, `phase`,
  * `isActive` and so on), and a Data Flow of one record or value the field of its answer. A source of a model phase 1 does not resolve reads as unavailable, or loading before the first read.
  */
-export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock): Environment {
+export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>): Environment {
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
   /** The field of a flow's answer (a single value is read at `value`), from the house or a saved HTTP preview sample. */
   const readFlow = (inputs: PipelineInputs, path: string[]): ReadResult => {
     if (!house.states && inputs.request.type !== 'http-request') return loading;
-    const response = heldResponse(inputs.request, id => heldEntity(shownEntity(house, overlay, id)));
+    const host = clock ?? wallClock();
+    const flowClock = inputs.clock?.zone === 'home' ? house.timeZone ? clockInZone(host, house.timeZone) : undefined : host;
+    if (!flowClock) return house.timeZone ? unavailable : loading;
+    const context = { clock: flowClock, viewer: house.viewer, presentArgs, localState: env.localState };
+    const response = heldResponse(resolveRequest(inputs, context), id => heldEntity(shownEntity(house, overlay, id)));
     if (response === undefined) return unavailable;
-    const run = evaluatePipeline(inputs, response, { clock: clock ?? wallClock(), viewer: house.viewer, read: (id, at) => { const found = env.read(id, at); return found.status === 'value' ? found.value : undefined; } });
+    const run = evaluatePipeline(inputs, response, { ...context, read: (id, at) => { const found = env.read(id, at); return found.status === 'value' ? found.value : undefined; } });
     if (run.status !== 'ok') return unavailable;
     const found = flowPath(inputs.output.kind === 'scalar' ? { value: run.output } : run.output, path);
     return found === undefined || found === null ? unavailable : value(found);
   };
+  const localState = Object.fromEntries(Object.entries(overlay['local']).map(([id, field]) => [id, field.value]));
   const env: Environment = {
     viewer: house.viewer,
     controlValue: control,
     clock,
+    presentArgs,
+    localState,
     viewerPersonState: () => {
       const id = house.viewer?.personEntityId;
       if (!house.viewer) return loading;

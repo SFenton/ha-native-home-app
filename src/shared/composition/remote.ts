@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import { presentActionSchema } from './present-action';
 import { identifierSchema } from '../validation';
 import { symbolUnavailable } from './symbol-unavailable';
 
@@ -33,7 +34,7 @@ export const remoteFeedbackSchema = object({ loadingText: title, errorText: titl
 const navigation = z.discriminatedUnion('type', [
   object({ type: z.literal('push'), pageId: identifierSchema, arguments: object({}),
     origin: z.literal('sender'), duplicate: z.literal('reuse-nearest') }),
-  object({ type: z.literal('present'), modalId: identifierSchema, arguments: object({}), ifPresented: z.literal('reject') }),
+  presentActionSchema({allowReplace:false}),
   object({ type: z.literal('select-tab'), tabId: identifierSchema }),
   object({ type: z.literal('dismiss-then-push'), destination: object({
     type: z.literal('push'), pageId: identifierSchema, arguments: object({}),

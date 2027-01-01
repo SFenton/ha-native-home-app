@@ -66,15 +66,15 @@ export function editClock(base: SimulationClock, date: string, time: string, sup
   const now = `${date}T${time}:00`;
   const parsed = new Date(`${now}Z`);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 19) !== now) return undefined;
-  const timeZone = browserTimeZone(suppliedTimeZone);
-  if (!timeZone) return { now, utcOffsetMinutes: base.utcOffsetMinutes };
+  const timeZone = browserTimeZone(suppliedTimeZone ?? base.timeZone);
+  if (!timeZone) return { now, utcOffsetMinutes: base.utcOffsetMinutes, ...(base.timeZone ? { timeZone: base.timeZone } : {}) };
   const formatter = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const wanted = parsed.getTime();
   let instant = wanted - base.utcOffsetMinutes * 60_000;
   for (let attempt = 0; attempt < 4; attempt++) {
     const parts = Object.fromEntries(formatter.formatToParts(instant).map(part => [part.type, part.value]));
     const shown = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
-    if (shown === wanted) return { now, utcOffsetMinutes: (wanted - instant) / 60_000 };
+    if (shown === wanted) return { now, utcOffsetMinutes: (wanted - instant) / 60_000, timeZone };
     instant += wanted - shown;
   }
   return undefined;

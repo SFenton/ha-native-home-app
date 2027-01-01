@@ -8,7 +8,7 @@ import {
 } from '../src/shared/composition/pipeline';
 import type { Json } from '../src/shared/types';
 
-const clock = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480 };
+const clock = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 const context: FlowContext = { clock, viewer: { userId: 'user-1', isAdmin: false, personEntityId: 'person.demo_alex' } };
 const lit = (value: Json): PipelineOperand => ({ type: 'literal', value });
 const item = (...path: string[]): PipelineOperand => ({ type: 'item', path });

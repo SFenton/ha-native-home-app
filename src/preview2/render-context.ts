@@ -68,6 +68,9 @@ export interface RenderContext {
   appearance?: 'light' | 'dark';
   /** The surface tile grounds are composited on; a sheet paints custom colors opaque. */
   surface?: 'page' | 'sheet';
+  presentationId?: number;
+  frameIndex?: number;
+  loadedPages?: number;
   /** Set when the window draws the tabs at the top, in the navigation bar's row (the iPad): the app draws no menu button there. */
   topTabs?: boolean;
   /** The navigation flyout in a window that keeps its tab bar (the iPhone): the header's `shell-menu` button toggles it. */

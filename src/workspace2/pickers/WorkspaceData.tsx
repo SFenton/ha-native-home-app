@@ -6,6 +6,7 @@ import type { Environment } from '../../preview2/evaluate';
 import type { Overlay } from '../../preview2/projections';
 import { noTries, type TryApi } from '../expr/useTryValues';
 import { rowsFromDocument, rowsFromStates, type EntityRow } from './entities';
+import type { ServiceRow } from './services';
 
 /** What a creation flow made: its id, and the document as it stands with the new page or sheet in it. */
 export interface Made { id: string; document: CompositionDocument }
@@ -25,8 +26,12 @@ export interface WorkspaceData {
   /** The house and overlay the preview reads, so an editor can evaluate its own draft (which may hold sources the document lacks). */
   house?: House;
   overlay?: Overlay;
+  sources?: CompositionDocument['dataSources'];
   /** The house's store, which a reader subscribes to hear one entity change (the `house` map is mutated in place and never changes identity). */
   live?: LiveHouse;
+  /** The fixture can provide the flow transport without replacing the production paging or pipeline runtime. */
+  flowRequest?: <T>(path: string, init?: RequestInit) => Promise<T>;
+  flowServices?: () => Promise<ServiceRow[] | undefined>;
   /** Try Values: the overrides the open editor applies to the simulator and its result lines. */
   tried: TryApi;
 }
@@ -35,7 +40,7 @@ const Data = createContext<WorkspaceData>({ entities: [], connected: false, trie
 export const useWorkspaceData = () => useContext(Data);
 
 /** Provides {@link WorkspaceData} from the house the preview already reads, so there is no second request. */
-export function WorkspaceDataProvider({ document, house, live: store, environment, overlay, tried = noTries, onCreatePage, onCreateSheet, children }: { document: CompositionDocument | undefined; house: House; live?: LiveHouse; environment?: Environment; overlay?: Overlay; tried?: TryApi; onCreatePage?: CreateFlow; onCreateSheet?: CreateFlow; children: ReactNode }) {
+export function WorkspaceDataProvider({ document, house, live: store, environment, overlay, tried = noTries, onCreatePage, onCreateSheet, flowRequest, flowServices, children }: { document: CompositionDocument | undefined; house: House; live?: LiveHouse; environment?: Environment; overlay?: Overlay; tried?: TryApi; onCreatePage?: CreateFlow; onCreateSheet?: CreateFlow; flowRequest?: WorkspaceData['flowRequest']; flowServices?: WorkspaceData['flowServices']; children: ReactNode }) {
   const states = house.states;
   // Offline, the entities come from walking the document. Nothing needs them while a field is typed into, so they are read on
   // demand and kept for the document they were read from.
@@ -53,8 +58,8 @@ export function WorkspaceDataProvider({ document, house, live: store, environmen
         if (cache.for !== current) { cache.for = current; cache.rows = rowsFromDocument(current); }
         return cache.rows!;
       },
-      connected: live, onCreatePage, onCreateSheet, environment, house, live: store, overlay, tried,
+      connected: live, onCreatePage, onCreateSheet, environment, house, live: store, overlay, tried, flowRequest, flowServices, sources: latest.current?.dataSources,
     };
-  }, [states, house, store, onCreatePage, onCreateSheet, environment, overlay, tried]);
+  }, [states, house, store, onCreatePage, onCreateSheet, environment, overlay, tried, flowRequest, flowServices, document?.dataSources]);
   return <Data.Provider value={value}>{children}</Data.Provider>;
 }

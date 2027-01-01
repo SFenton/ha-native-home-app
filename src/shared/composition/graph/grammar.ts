@@ -11,7 +11,7 @@ import { identifierSchema } from '../../validation';
 export type FragmentKind = 'operand' | 'condition' | 'call' | 'source-selection' | 'flow' | 'flow-inputs' | 'request' | 'step' | 'output' | 'logic-entry' | 'slot' | 'document' | 'fragment' | 'auto';
 export interface ChildBinding<T = Json> { readonly binding: string; readonly kind: FragmentKind; readonly value: T }
 export interface GrammarDescription { readonly payload: GraphPayload; readonly key: string; readonly children: readonly ChildBinding[] }
-const operandNames = new Set(['literal', 'read', 'control', 'viewer', 'format', 'raw-state', 'last-changed', 'list-count', 'list-includes', 'count', 'map', 'math', 'object', 'list', 'item', 'param', 'clock', 'date', 'index', 'choose']);
+const operandNames = new Set(['literal', 'read', 'control', 'viewer', 'format', 'raw-state', 'last-changed', 'list-count', 'list-includes', 'count', 'map', 'math', 'object', 'list', 'item', 'param', 'clock', 'date', 'index', 'choose', 'text', 'collection', 'calendar', 'present-arg']);
 const predicateNames = new Set(['state', 'numeric', 'viewer', 'viewer-person', 'all', 'any', 'not', 'compare', 'in', 'exists']);
 const literal: Operand = { type: 'literal', value: 0 };
 const condition = { type: 'compare' as const, op: 'eq' as const, left: literal, right: literal };
@@ -27,6 +27,7 @@ export function inferFragment(value: GraphJSON, hint: FragmentKind = 'auto'): Fr
     if (value.type === 'state' && !Object.hasOwn(value, 'sourceId')) return 'document';
     if (value.type === 'map' && !Object.hasOwn(value, 'of')) return 'document';
     if (value.type === 'count' && !Object.hasOwn(value, 'of')) return 'document';
+    if ((value.type === 'text' || value.type === 'collection') && !Object.hasOwn(value, 'op')) return 'document';
     if (value.type === 'read' && (Object.hasOwn(value, 'fallback') || Object.hasOwn(value, 'whenUnavailable'))) return 'slot';
     if (['expr', 'conditional', 'bound-symbol'].includes(value.type)) return 'slot';
     if (value.type === 'viewer') return 'field' in value ? 'operand' : 'condition';
@@ -56,6 +57,9 @@ export function expressionChildren(value: Readonly<Record<string, GraphJSON>>, k
     case 'object': fields('fields'); break;
     case 'list': array('items'); break;
     case 'date': take('/from'); take('/to'); break;
+    case 'text': case 'calendar': take('/of'); take('/search'); take('/with'); take('/separator'); take('/start'); take('/end'); take('/days'); take('/on'); break;
+    case 'collection':
+      take('/of'); take('/select'); take('/where', 'condition'); take('/index'); take('/separator'); take('/value'); array('lists'); break;
     case 'list-includes': case 'exists': take('/value'); break;
     case 'numeric': take('/above'); take('/below'); break;
     case 'compare': take('/left'); take('/right'); break;

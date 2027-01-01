@@ -42,7 +42,7 @@ function clockText(seconds: number): string {
 
 /** The text of `text` (a date or a date and time) in `style` on `clock`, or undefined when there is none. */
 export function formatDate(style: DateStyle, text: string, clock: Clock | undefined): string | undefined {
-  const time: WallTime | undefined = wallTime(text, clock?.utcOffsetMinutes ?? 0);
+  const time: WallTime | undefined = clock ? wallTime(text, clock.timeZone) : undefined;
   if (!time) return undefined;
   const { year, month, day } = civilFromDays(time.days);
   const monthShort = months[month - 1].slice(0, 3);

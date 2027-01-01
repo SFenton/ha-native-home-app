@@ -78,8 +78,8 @@ describe('human-readable simulation and canvas observation seam', () => {
     expect(displayValue({ kind: 'operand', answer: { status: 'value', value: 'unknown' } })).toBe("Can't tell");
     expect(localTime('2026-11-18T23:30:00')).toBe('11:30 PM');
     expect(changedAgo('2026-11-18T23:59:47Z', '2026-11-18T23:59:59Z')).toBe('changed 12 seconds ago');
-    expect(editClock({ now: '2026-11-18T23:59:59', utcOffsetMinutes: 330 }, '2026-11-19', '00:00')).toEqual({ now: '2026-11-19T00:00:00', utcOffsetMinutes: 330 });
-    expect(editClock({ now: '2026-11-18T23:59:59', utcOffsetMinutes: 0 }, '2026-02-30', '12:00')).toBeUndefined();
+    expect(editClock({ now: '2026-11-18T23:59:59', utcOffsetMinutes: 330, timeZone: 'Asia/Kolkata'}, '2026-11-19', '00:00')).toEqual({ now: '2026-11-19T00:00:00', utcOffsetMinutes: 330, timeZone: 'Asia/Kolkata'});
+    expect(editClock({ now: '2026-11-18T23:59:59', utcOffsetMinutes: 0, timeZone: 'UTC'}, '2026-02-30', '12:00')).toBeUndefined();
   });
   it('projects actual output ports with local/scenario provenance, unavailable state and unchanged answers/costs', () => {
     const { program, held, bedroomPin, offline, blockNames } = simulationFixture();
@@ -114,11 +114,11 @@ describe('human-readable simulation and canvas observation seam', () => {
     expect(plain.order).toEqual([]);
   });
   it('uses the authored zone across daylight-saving edges and can return a scenario clock to held Live', () => {
-    const base = { now: '2026-03-07T12:00:00', utcOffsetMinutes: -480 };
+    const base = { now: '2026-03-07T12:00:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
     expect(editClock(base, '2026-03-08', '02:30', 'America/Los_Angeles')).toBeUndefined();
-    expect(editClock(base, '2026-03-08', '03:30', 'America/Los_Angeles')).toEqual({ now: '2026-03-08T03:30:00', utcOffsetMinutes: -420 });
+    expect(editClock(base, '2026-03-08', '03:30', 'America/Los_Angeles')).toEqual({ now: '2026-03-08T03:30:00', utcOffsetMinutes: -420, timeZone: 'America/Los_Angeles'});
     const { program, held, offline } = simulationFixture(true);
-    const scenario = { ...offline, clock: { now: '2026-11-19T00:00:00', utcOffsetMinutes: 0 } };
+    const scenario = { ...offline, clock: { now: '2026-11-19T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
     const pinned = runSimulation(program, held, { scenario }), live = runSimulation(program, held, { scenario, liveClock: true });
     expect(pinned.outputs.find(output => output.output.id === 'today')?.result).toMatchObject({ answer: { value: '2026-11-19' } });
     expect(live.outputs.find(output => output.output.id === 'today')?.result).toMatchObject({ answer: { value: '2026-11-18' } });

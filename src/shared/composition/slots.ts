@@ -2,6 +2,7 @@ import { z } from 'zod/v4';
 import { identifierSchema } from '../validation';
 import { MAX_RULE_CASES, operandBase, predicateBase } from './expression';
 import { symbolUnavailable } from './symbol-unavailable';
+import { presentActionSchema } from './present-action';
 
 /**
  * The slot shapes several nodes share, kept apart from `schema.ts` so a node's own module (the vacuum, the surface controls) can use them
@@ -49,6 +50,6 @@ export const push = object({
 export const navigationAction = z.discriminatedUnion('type', [
   push,
   object({ type: z.literal('select-tab'), tabId: id }),
-  object({ type: z.literal('present'), modalId: id, arguments: object({}), ifPresented: z.enum(['reject', 'replace']) }),
+  presentActionSchema(),
   object({ type: z.literal('dismiss-then-push'), destination: push }),
 ]);

@@ -39,9 +39,9 @@ export interface Picked {
 }
 const kindFor = (as: 'string' | 'number' | 'boolean'): ValueKind => as === 'number' ? 'number' : as === 'boolean' ? 'yesno' : 'text';
 const titleCase = (text: string) => text.replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^\w/, letter => letter.toUpperCase());
-const all: readonly PickerGroup[] = ['templateSettings', 'logic', 'entities', 'counts', 'flows', 'time', 'window', 'phone', 'notifications', 'settings', 'person', 'models'];
+const all: readonly PickerGroup[] = ['templateSettings', 'logic', 'entities', 'counts', 'flows', 'time', 'window', 'phone', 'notifications', 'settings', 'person', 'models', 'text', 'list', 'date'];
 /** Inside a flow's step the picker offers only the item's fields, the flow's inputs, and Today and Now (a step cannot read an entity or the person). */
-const flowGroups: readonly PickerGroup[] = ['item', 'inputs', 'time'];
+const flowGroups: readonly PickerGroup[] = ['item', 'inputs', 'time', 'text', 'list', 'date'];
 
 /**
  * The grouped value picker (spec "The value picker"): a search field and groups. Entities and their state, counts, the app's own facts
@@ -66,6 +66,30 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
   const match = (label: string) => !text || label.toLowerCase().includes(text);
   const rows = useMemo(() => {
     const out: { group: PickerGroup; label: string; note?: string; make: () => Picked }[] = [];
+    const fixed = (value: string | number): Operand => ({ type: 'literal', value });
+    const operation = (group: 'text' | 'list' | 'date', label: string, operand: Operand, kind: ValueKind) => {
+      if (groups.includes(group) && !conditions) out.push({ group, label, make: () => ({ document: draft.get(), operand, kind }) });
+    };
+    operation('text', 'Trim', { type: 'text', op: 'trim', of: fixed('') }, 'text');
+    operation('text', 'Lowercase', { type: 'text', op: 'lower', of: fixed('') }, 'text');
+    operation('text', 'Uppercase', { type: 'text', op: 'upper', of: fixed('') }, 'text');
+    operation('text', 'Text Length', { type: 'text', op: 'length', of: fixed('') }, 'number');
+    operation('text', 'Contains', { type: 'text', op: 'contains', of: fixed(''), search: fixed('') }, 'yesno');
+    operation('text', 'Starts With', { type: 'text', op: 'starts-with', of: fixed(''), search: fixed('') }, 'yesno');
+    operation('text', 'Replace', { type: 'text', op: 'replace', of: fixed(''), search: fixed(''), with: fixed('') }, 'text');
+    operation('text', 'Split', { type: 'text', op: 'split', of: fixed(''), separator: fixed(',') }, 'text');
+    operation('text', 'Slice', { type: 'text', op: 'slice', of: fixed(''), start: fixed(0) }, 'text');
+    const list: Operand = { type: 'literal', value: [] };
+    operation('list', 'For each item', { type: 'collection', op: 'map', of: list, select: { type: 'item', path: [] } }, 'text');
+    operation('list', 'Filter', { type: 'collection', op: 'filter', of: list, where: { type: 'exists', value: { type: 'item', path: [] } } }, 'text');
+    operation('list', 'Find', { type: 'collection', op: 'find', of: list, where: { type: 'exists', value: { type: 'item', path: [] } } }, 'text');
+    operation('list', 'Item At', { type: 'collection', op: 'at', of: list, index: fixed(0) }, 'text');
+    operation('list', 'Toggle Member', { type: 'collection', op: 'toggle-member', of: list, value: fixed('') }, 'text');
+    operation('date', 'Start of Day', { type: 'calendar', op: 'start-of-day', of: { type: 'clock', part: 'today' } }, 'date');
+    operation('date', 'Add Days', { type: 'calendar', op: 'add-days', of: { type: 'clock', part: 'today' }, days: fixed(1) }, 'date');
+    operation('date', 'Parse Time', { type: 'calendar', op: 'parse-time', of: fixed('9:00 AM') }, 'date');
+    operation('date', 'Format Pattern', { type: 'calendar', op: 'format-pattern', of: { type: 'clock', part: 'today' }, pattern: 'YYYY-MM-DD' }, 'text');
+    operation('date', 'Weekday', { type: 'calendar', op: 'weekday', of: { type: 'clock', part: 'today' } }, 'number');
     if (form) {
       const samples = Object.fromEntries((form.flow.operations ?? []).map(operation =>
         [operation.id, flowSampleVariants(form.nodeId, operation.id).map(variant => variant.json)]));

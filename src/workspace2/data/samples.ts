@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Json } from '../../shared/types';
 import {
-  evaluatePipeline, heldResponse, inferShapeFromSamples, requestShape, type FlowContext, type PipelineInputs, type RunResult, type Shape,
+  evaluatePipeline, heldResponse, inferShapeFromSamples, requestShape, resolveRequest, type FlowContext, type PipelineInputs, type RunResult, type Shape,
 } from '../../shared/composition/pipeline';
 import { heldEntity, type NativeState } from '../../shared/native-state';
 
@@ -113,7 +113,8 @@ const demoItem = (shape: Shape, at: number, today: string, depth: number): Json 
   if (value && typeof value === 'object' && !Array.isArray(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, typeof item === 'string' && item === 'Sample' ? `Sample ${at + 1}` : item]));
   return value;
 };
-const addDays = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+import { addDays as addCalendarDays } from '../../shared/composition/zoned-time';
+const addDays = (today: string, days: number) => addCalendarDays(today, days, { now: '', utcOffsetMinutes: 0, timeZone: 'UTC' }) ?? '';
 const CHORES = ['Take Out the Trash', 'Water the Plants', 'Change the Furnace Filter', 'Wipe the Counters', 'Sweep the Porch', 'Wash the Towels'];
 /** Made-up chores and a made-up forecast for the live lists. */
 export function demoLive(request: Extract<PipelineInputs['request'], { type: 'ha-subscription' }>, today = '2026-11-12'): Json {
@@ -133,14 +134,15 @@ export interface FlowData { source: DataSource; response?: Json; result?: RunRes
  * The data a flow draws now and what its steps make of it. A group of entities and an attribute read the house; a service and a live list draw what the server's live run returned (`live`), else the kept run, else demo data. Hide Values draws demo data in place of a sample.
  */
 export function flowData(inputs: PipelineInputs, held: { states?: ReadonlyMap<string, NativeState>; sample?: Sample; hide?: boolean; /** What the server's read-only run returned for a service or a live list. */ live?: Json; context: FlowContext }): FlowData {
-  const { request } = inputs;
+  const request = resolveRequest(inputs, held.context);
   let response: Json | undefined, source: DataSource = 'none';
-  if (request.type === 'entities' && !held.states?.size) { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
+  if (request.type === 'entities' && !held.states?.size && !request.selector) { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
   else if (request.type !== 'http-request') {
     response = heldResponse(request, id => heldEntity(held.states?.get(id)));
+    if (request.type === 'entities' && request.selector) response = held.live;
     if (response !== undefined) source = 'live';
   }
-  if (response === undefined && held.live !== undefined && !held.hide && (request.type === 'service-response' || request.type === 'ha-subscription')) { source = 'live'; response = held.live; }
+  if (response === undefined && held.live !== undefined && !held.hide && (request.type === 'service-response' || request.type === 'ha-subscription' || request.type === 'entities' && request.selector)) { source = 'live'; response = held.live; }
   if (response === undefined && held.sample && !held.hide) { source = 'sample'; response = held.sample.json; }
   if (response === undefined && request.type === 'http-request' && !held.hide) {
     const sample = heldResponse(request, () => undefined);

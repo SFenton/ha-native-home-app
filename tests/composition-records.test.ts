@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { compositionChildren, compositionDocumentSchema, isFlowFormProps, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
-import { compositionEditorSchema, defaultField, fieldVariants } from '../src/composition-editor';
+import { compositionEditorSchema, defaultField, fieldVariants, nodeDefinition } from '../src/composition-editor';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from '../src/shared/composition/collection-list-appearance';
 import { CompositionValidationError } from '../src/shared/composition/json';
 
@@ -224,8 +224,7 @@ describe('record composition contracts', () => {
   });
   it('exposes every field through generated inspectors with usable defaults', () => {
     const document = fixture();
-    const schema = Object.values(compositionEditorSchema.definitions ?? {}).find(schema =>
-      fieldVariants(schema).some(item => item.properties?.type?.const === 'collection'))!;
+    const schema = nodeDefinition();
     const variants = fieldVariants(schema);
     for (const kind of ['collection', 'form', 'recipe-part', 'pinned-actions', 'info-box', 'status-pill', 'paged-row']) {
       const variant = variants.find(item => item.properties?.type?.const === kind)!;

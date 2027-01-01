@@ -52,7 +52,7 @@ export function ReadRow({ leaf, entityId, onChange }: { leaf: Leaf; entityId: st
   }
   if (!known.has(current)) options.push({ value: current, label: `${current.slice(2)}${current.startsWith('c:') ? ` · ${words.itemCount}` : current.startsWith('i:') ? ` · ${words.includes}` : ''}` });
   options.push({ value: 'other', label: words.otherAttribute });
-  const as = leaf.left.type === 'read' && leaf.left.as !== 'entity-id' ? leaf.left.as : 'string';
+  const as = leaf.left.type === 'read' && leaf.left.as !== 'entity-id' && leaf.left.as !== 'list' ? leaf.left.as : 'string';
   const set = (next: string) => {
     if (next === 'other') { setOther(true); return; }
     const choice = next as ReadChoice, numeric = choice.startsWith('a:') && Number.isFinite(Number(attributes.find(item => `a:${item.name}` === choice)?.value));
@@ -67,7 +67,7 @@ export function ReadRow({ leaf, entityId, onChange }: { leaf: Leaf; entityId: st
     {current === 'changed' && <p className="w2-caption">{words.lastChangedNote}</p>}
     {needle !== undefined && leaf.left.type === 'list-includes' && <TextInput label={words.item} placeholder={words.item} value={needle}
       onCommit={text => onChange({ ...leaf, left: { ...leaf.left, value: { type: 'literal', value: text } } as Operand })}/>}
-    {other && <TextInput label="Attribute name" placeholder="Attribute" value="" onCommit={name => { if (/^[A-Za-z0-9_-]+$/.test(name)) onChange(leaf.left.type === 'read' ? { ...leaf, left: { ...leaf.left, from: { ...leaf.left.from, path: ['attributes', name] } } } : withLeft(leaf, operandForChoice(sourceId, `a:${name}`))); }}/>}
+    {other && <TextInput label="Attribute name" placeholder="Attribute" value="" onCommit={name => { if (/^[A-Za-z0-9_-]+$/.test(name)) onChange(leaf.left.type === 'read' && leaf.left.from.type === 'source' ? { ...leaf, left: { ...leaf.left, from: { ...leaf.left.from, path: ['attributes', name] } } } : withLeft(leaf, operandForChoice(sourceId, `a:${name}`))); }}/>}
   </div>;
 }
 
@@ -96,7 +96,7 @@ export default function SimpleCondition({ draft, rule, ctx, write, compact = fal
     <PickerRow stacked title="Entity" path="when" primary={compact && leaf ? operandName(leaf.left, ctx) : row?.name ?? entityId ?? <span className="w2-placeholder">Choose</span>} secondary={!compact && entityId && row?.name !== entityId ? entityId : undefined}>
       {close => compact ? <>
         <ValuePicker draft={draft} conditions onPick={picked => {
-          const sourceId = picked.operand.type === 'read' && picked.operand.from.path.length === 1 && picked.operand.from.path[0] === 'state' ? picked.operand.from.sourceId : undefined;
+          const sourceId = picked.operand.type === 'read' && picked.operand.from.type === 'source' && picked.operand.from.path.length === 1 && picked.operand.from.path[0] === 'state' ? picked.operand.from.sourceId : undefined;
           const entity = sourceId ? sourceEntity(picked.document.dataSources.find(source => source.id === sourceId)) : undefined;
           if (entity && !picked.predicate) pick(entity);
           else write(defaultFor(picked), picked.document);

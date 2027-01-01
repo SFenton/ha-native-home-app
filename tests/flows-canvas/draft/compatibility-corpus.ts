@@ -528,6 +528,23 @@ export const activeCompatibilityAdditions = [
   'accept/http-action-sequence-valid.json', 'reject/http-action-sequence-result.json',
   'reject/http-request-missing-params.json', 'reject/http-request-invalid-id.json', 'reject/http-request-url.json', 'reject/http-request-refresh.json',
   'reject/http-request-hidden-action.json', 'reject/http-form-xor.json', 'reject/http-form-upload.json',
+  'accept/pipeline-w04-capabilities.json',
+  'accept/pipeline-parameters.json',
+  'reject/pipeline-item-in-parameter.json',
+  'reject/pipeline-parameter-cycle.json',
+  'reject/pipeline-parameter-duplicate-name.json',
+  'reject/pipeline-parameter-entity-literal-malformed.json',
+  'reject/pipeline-parameter-self-reference.json',
+  'reject/pipeline-parameter-type-mismatch.json',
+  'reject/pipeline-parameter-unknown-reference.json',
+  'reject/pipeline-read-unknown-source.json',
+  'reject/pipeline-refresh-interval.json',
+  'reject/pipeline-w04-selector-empty.json',
+  'reject/pipeline-w04-selector-exclusive.json',
+  'reject/pipeline-w04-paging-identity.json',
+  'reject/pipeline-w04-paging-step.json',
+  'reject/pipeline-w04-interval-missing.json',
+  'accept/w04-present-shape-extra.json', 'reject/w04-present-shape-directional.json',
   'accept/schedule-editor-basic.json', 'accept/schedule-editor-fields.json',
   'reject/schedule-editor-duplicate-key.json', 'reject/schedule-editor-invalid-choice-default.json',
   'reject/schedule-editor-reserved-key.json', 'reject/schedule-editor-unknown-when-field.json',
@@ -541,10 +558,10 @@ const reviewedChangeFiles = new Set([
 ]);
 
 export const compatibilityHashes = {
-  frozenCount: 1676,
-  activeCount: 2146,
-  frozenIdentity: '6697fb5a558cd42e265e6db5bb7c9fc22717afb7185174d029b4cfa90d0c4a1a',
-  frozenResult: '2eee893a1213d8b499ceb2d0c89b5799f535f27e0e41b61ca3ca1d9ea6447d54',
+  frozenCount: 1666,
+  activeCount: 2154,
+  frozenIdentity: '3b394934594cb1c1b485ac413195ef54dbcf4dc280496eae75cf8f6f9df0181a',
+  frozenResult: '6959c58b90d200b8227903c1e2191c40c751161d560d0ba695d3cb4828988de6',
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {

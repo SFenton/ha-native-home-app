@@ -82,7 +82,7 @@ export const wgflowFeed: Json = {
 /** The sources a repeat reads in the story: the first answers, `slow` never does. A copy a template owns is `<place>~<id>`, answered like the flow it is a copy of. */
 export const wgflowRecords: UseRecords = (sourceId, inputs): RecordsAnswer => {
   if (sourceId === 'slow') return { state: 'loading', records: [] };
-  const result = evaluatePipeline(inputs, wgflowFeed, { clock: { now: '2026-11-15T18:30:00', utcOffsetMinutes: 0 } });
+  const result = evaluatePipeline(inputs, wgflowFeed, { clock: { now: '2026-11-15T18:30:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
   const output = result.status === 'ok' ? result.output as Json : null;
   return Array.isArray(output) ? { state: output.length ? 'ready' : 'empty', records: output } : { state: 'unavailable', records: [] };
 };

@@ -89,6 +89,15 @@ describe('FlowRunner', () => {
   const run = (runner: FlowRunner, inputs: unknown, extra: Record<string, unknown> = {}) => runner.run({ inputs, ...extra });
   const failure = async (promise: Promise<unknown>) => { try { await promise; } catch (error) { return error as HttpError & { details: { code: string } }; } throw new Error('expected a refusal'); };
 
+  it('refuses a missing or invalid home zone instead of silently using the device zone', async () => {
+    const { hub } = fakeHub({ answer: command => command.type === 'get_config' ? { success: true, result: { time_zone: 'bad/zone' } } : { success: true, result: {} } });
+    const inputs = { ...flow({ type: 'none', value: { type: 'literal', value: 'value' } }, [], { kind: 'scalar' }), clock: { zone: 'home' } };
+    const invalid = await failure(new FlowRunner(hub).run({ inputs }));
+    expect(invalid.status).toBe(503); expect(invalid.details.code).toBe('unavailable');
+    const missing = await failure(new FlowRunner(undefined).run({ inputs }));
+    expect(missing.status).toBe(503); expect(missing.details.code).toBe('unavailable');
+  });
+
   it('runs a to-do service and gives its rows, on the hub\'s one connection', async () => {
     const { hub, calls, sockets } = fakeHub();
     const answer = await run(new FlowRunner(hub, [TOKEN]), flow(todoRequest, pick));
@@ -99,6 +108,34 @@ describe('FlowRunner', () => {
     expect(call).toMatchObject({ domain: 'todo', service: 'get_items', return_response: true, target: { entity_id: 'todo.example_chores' } });
     expect(sockets()).toBe(1);
     expect(JSON.stringify(answer)).not.toContain(TOKEN);
+    hub.stop();
+  });
+
+  it('resolves source-reading parameters through chained dynamic HA entities in a paged run', async () => {
+    const { hub, calls } = fakeHub();
+    const entity = (id: string, entityId: unknown) => ({ id, kind: 'ha-entity', entityId });
+    const sources = [entity('a', { type: 'present-arg', name: 'entity', path: [] }), entity('b', { type: 'read', from: { type: 'source', sourceId: 'a', path: ['entityId'] }, as: 'entity-id', missing: 'unavailable' })];
+    const inputs = { ...flow({ ...todoRequest, target: { entity_id: { type: 'param', name: 'entity' } }, paging: { cursorField: 'cursor', nextCursor: ['next'], identity: ['id'] } }, [], { kind: 'records', max: 20 }), parameters: [{ name: 'entity', type: 'entity-id', value: { type: 'read', from: { type: 'source', sourceId: 'b', path: ['entityId'] }, as: 'entity-id', missing: 'unavailable' } }] };
+    await run(new FlowRunner(hub), inputs, { presentArgs: { entity: 'todo.example_chores' }, sources, cursor: 'next-page' });
+    expect(calls.find(item => item.type === 'call_service')).toMatchObject({ target: { entity_id: 'todo.example_chores' }, service_data: { cursor: 'next-page' } });
+    hub.stop();
+  });
+
+  it('resolves registry selectors and sends a cursor only on later pages', async () => {
+    const { hub, calls } = fakeHub({ answer: command => {
+      if (command.type === 'config/area_registry/list') return { success: true, result: [{ area_id: 'room', name: 'Room' }] };
+      if (command.type === 'config/device_registry/list') return { success: true, result: [{ id: 'd', area_id: 'room', labels: ['tag'] }] };
+      if (command.type === 'config/label_registry/list') return { success: true, result: [{ label_id: 'tag', name: 'Tag' }] };
+      if (command.type === 'config/entity_registry/list') return { success: true, result: [{ entity_id: 'sensor.example_temp', device_id: 'd' }, { entity_id: 'todo.example_chores', hidden_by: 'user' }] };
+      if (command.type === 'get_services') return { success: true, result: SERVICES };
+      return { success: true, result: { context: {}, response: { rows: [] } } };
+    } });
+    const runner = new FlowRunner(hub);
+    const selector = flow({ type: 'entities', selector: { domain: { type: 'literal', value: 'sensor' }, labelId: { type: 'literal', value: 'tag' } }, attributes: [] }, [], { kind: 'records', max: 100 });
+    expect((await run(runner, selector)).output).toEqual([{ entityId: 'sensor.example_temp', state: '21' }]);
+    const request = { type: 'service-response', domain: 'todo', service: 'get_items', timeoutSeconds: 5, responseShape: { kind: 'any' }, paging: { cursorField: 'cursor', nextCursor: ['next'], identity: ['id'] } };
+    await run(runner, flow(request, [], { kind: 'records', max: 100 }), { cursor: 'opaque' });
+    expect(calls.find(command => command.type === 'call_service')?.service_data).toEqual({ cursor: 'opaque' });
     hub.stop();
   });
 

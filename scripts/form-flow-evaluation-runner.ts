@@ -64,7 +64,7 @@ export async function runEvaluation(entry: EvaluationCase, options: EvaluationRu
     read: (sourceId, segments) => entry.env.sources?.[`${sourceId}/${segments.join('/')}`] ?? unavailable,
     viewer: entry.env.viewer,
     params: entry.env.params ? { get: key => entry.env.params![key] } : undefined,
-    clock: { now: new Date(entry.env.clock).toISOString().slice(0, 19), utcOffsetMinutes: 0 },
+    clock: { now: new Date(entry.env.clock).toISOString().slice(0, 19), utcOffsetMinutes: 0, timeZone: 'UTC'},
   };
   let session = createFlowSession(entry.subject.formflow, environment, host);
   const snapshots: FlowSnapshot[] = [];

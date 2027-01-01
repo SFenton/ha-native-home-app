@@ -23,6 +23,7 @@ import { sourceName } from '../dialogs/sources';
 import { WEATHER_MODE_SCOPE_CAPABILITY } from '../../shared/composition/weather-mode-scope';
 import { SHEET_REVEAL_CAPABILITY, supportsSheetReveal } from '../../shared/composition/sheet-reveal';
 import { SHEET_SUBTITLE_CAPABILITY } from '../../shared/composition/sheet-subtitle';
+import SheetParameters from './SheetParameters';
 
 type Page = CompositionDocument['pages'][number];
 type Modal = CompositionDocument['modals'][number];
@@ -59,7 +60,7 @@ export default function SurfaceSettings({ ws, kind, path, onGo }: { ws: Workspac
   const push = usePush();
   const surface = valueAt(document, path) as Page & Modal;
   const owner = kind === 'page' ? 'page' : 'sheet';
-  const skip = (at: EditorPath) => at.at(-1) === 'components' || (kind === 'page' && at.at(-1) === 'navigation')
+  const skip = (at: EditorPath) => at.at(-1) === 'components' || (kind === 'modal' && at.at(-1) === 'parameters') || (kind === 'page' && at.at(-1) === 'navigation')
     || (kind === 'modal' && at.at(-2) === 'presentation' && at.at(-1) === 'reveal');
   const set = (at: EditorPath, value: Json) => onChange(replaceAt(document, at, value));
   const options = fieldOptions(owner, path);
@@ -167,6 +168,7 @@ export default function SurfaceSettings({ ws, kind, path, onGo }: { ws: Workspac
       <p className="w2-caption">The app shows this on iOS 26 or later. Earlier systems keep the title alone; pushed pages never inherit it.</p>
     </> : undefined}/>
     {kind === 'page' && <WideWindow ws={ws} path={path} index={Number(path[1])}/>}
+    {kind === 'modal' && <SheetParameters document={document} modalId={surface.id} onChange={onChange}/>}
     {kind === 'page' && <section className="w2-group"><button type="button" className="w2-disclosure-head" onClick={() => push?.push({
       title: 'Links', body: <LinksList pageId={surface.id}/>,
     })}><span className="w2-row-label w2-wide-label">Opens from outside the app</span><span className="w2-summary">{routes.length}</span><ChevronRight size={16} aria-hidden/></button></section>}

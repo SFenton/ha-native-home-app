@@ -255,7 +255,7 @@ const evaluation = (name: string, note: string, subject: J, expected: J, env: J 
 const value$ = (v: unknown): J => ({ status: 'value', value: v });
 const LOADING: J = { status: 'loading' }, UNAVAILABLE: J = { status: 'unavailable' };
 const reads = (map: Record<string, J>): J => ({ reads: map });
-const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480 };
+const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 const bound = (operand: J, fallback: J = tealFallback): J => ({ type: 'bound-color', value: operand, fallback });
 const color = (name: string, note: string, text: string | null, expected: J, role = 'fill', fallback: J = tealFallback) => evaluation(name, note,
   { fill: bound(read('c', ['state']), fallback), role }, expected, text === null ? {} : reads({ 'c/state': value$(text) }));
@@ -364,7 +364,7 @@ dates('date-time-midnight', 'Time: just after midnight is 12:07 AM.', 'time', '2
 dates('date-time-noon', 'Time: noon is 12:00 PM.', 'time', '2026-11-12T12:00:00', '12:00 PM');
 dates('date-time-of-a-date', 'A date has no time: it is midnight.', 'time', '2026-11-12', '12:00 AM');
 dates('date-time-moved-to-clock-zone', 'A time with an offset is moved to the clock\'s: 17:41 UTC is 9:41 AM at -08:00.', 'time', '2026-11-12T17:41:00Z', '9:41 AM');
-dates('date-time-without-clock', 'The time needs no clock: it reads the value on offset 0.', 'time', '2026-11-12T09:41:00', '9:41 AM', {});
+dates('date-time-without-clock', 'A date format without a clock has no text.', 'time', '2026-11-12T09:41:00', UNAVAILABLE, {});
 dates('date-date-time', 'Date and time: Nov 12 at 9:41 AM.', 'date-time', '2026-11-12T09:41:00', 'Nov 12 at 9:41 AM');
 dates('date-date-time-other-year', 'Date and time in another year carries the year.', 'date-time', '2025-12-31T23:59:00', 'Dec 31, 2025 at 11:59 PM');
 dates('date-relative-today', 'Relative: the clock\'s day is Today.', 'relative', '2026-11-15', 'Today');

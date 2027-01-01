@@ -9,6 +9,7 @@ import { requestShape, subscriptionDomains } from './sources';
 import { checkSegments, newFacts, typeOperand, typeSteps, type TypeFacts, type TypeScope } from './typing';
 import type { BudgetAccountingObserver } from '../expression';
 import { HTTP_REQUEST_CAPABILITY } from '../http-request';
+import { operandChildren } from '../expression';
 
 /**
  * The compiler rules of `sh.pipeline@1` that need only the flow itself: every reference inside it, the acyclic parameters, each step's typing,
@@ -67,19 +68,23 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
     else kinds.set(parameter.name, parameter.type);
   });
   const parameterRefs: { from: string; name: string; pointer: string }[] = [];
-  const parameterScope: TypeScope = { params: kinds, allowRead: true, allowViewer: true };
+  const parameterScope: TypeScope = { params: kinds, allowRead: true, allowViewer: true, allowLocal: true, allowPresent: true, allowParam: false };
   inputs.parameters.forEach((parameter, index) => {
     const own = join(join(join(base, 'parameters'), index), 'value');
     const local = newFacts();
+    const hasLocal = (op: PipelineOperand): boolean => op.type === 'read' && op.from.type === 'local-state' || operandChildren(op).some(hasLocal);
+    if (parameter.debounceMs !== undefined && !hasLocal(parameter.value)) issue('invalid_combination', join(join(join(base,'parameters'),index),'debounceMs'));
+    if (hasLocal(parameter.value) && (parameter.debounceMs ?? 250) > 0) facts.edge.add('pipeline-debounce');
     const shape = typeOperand(parameter.value, parameterScope, own, local, undefined, 1, accountingObserver);
     facts.issues.push(...local.issues); facts.reads.push(...local.reads); facts.newOperands ||= local.newOperands; facts.wordsCase ||= local.wordsCase; facts.usesRules ||= local.usesRules; facts.flowExtras ||= local.flowExtras; facts.usesRepeat ||= local.usesRepeat; local.edge.forEach(name => facts.edge.add(name));
     local.paramRefs.forEach(ref => { facts.paramRefs.push(ref); parameterRefs.push({ from: parameter.name, ...ref }); });
     const have = kindsOf(withoutNull(shape));
     const wants = parameter.type === 'number' ? 'number' : parameter.type === 'boolean' ? 'boolean' : 'string';
-    if (have.size && !have.has(wants)) issue('binding_type', own);
+    if (have.size && parameter.value.type !== 'present-arg' && !have.has(wants)) issue('binding_type', own);
     if (parameter.type === 'entity-id' && parameter.value.type === 'literal' && (typeof parameter.value.value !== 'string' || !entityPattern.test(parameter.value.value))) issue('invalid_value', join(own, 'value'));
   });
   for (const ref of parameterRefs) {
+    if (parameterScope.allowParam === false) continue;
     if (!kinds.has(ref.name)) continue;
     const pending = [ref.name], seen = new Set<string>();
     while (pending.length) {
@@ -92,9 +97,21 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
   // Request.
   const request = inputs.request, requestAt = join(base, 'request');
   const requestScope: TypeScope = { params: kinds, allowRead: false, allowViewer: true };
+  const dynamic = (operand: PipelineOperand, at: string, domain?: string) => {
+    const local = newFacts(); typeOperand(operand, requestScope, at, local, undefined, 1, accountingObserver); absorb(local);
+    if (operand.type === 'literal') { if (typeof operand.value === 'string') entity(facts, operand.value, at, domain); else issue('invalid_value',join(at,'value')); }
+    else facts.edge.add('pipeline-dynamic-entity');
+  };
   const absorb = (local: TypeFacts) => { facts.issues.push(...local.issues); facts.paramRefs.push(...local.paramRefs); facts.newOperands ||= local.newOperands; facts.wordsCase ||= local.wordsCase; facts.usesRules ||= local.usesRules; facts.flowExtras ||= local.flowExtras; facts.usesRepeat ||= local.usesRepeat; local.edge.forEach(name => facts.edge.add(name)); };
   const shapeCheck = (shape: Shape, pointer: string) => { const found = shapeProblem(shape, pointer); if (found) issue(found.code, found.pointer); };
   if (request.type === 'service-response') {
+    if (request.paging) {
+      facts.edge.add('pipeline-cursor');
+      if (!['records','rows'].includes(inputs.output.kind)) issue('invalid_combination',join(requestAt,'paging'));
+      if (inputs.output.kind === 'records' && !request.paging.identity) issue('missing_required',join(join(requestAt,'paging'),'identity'));
+      if (request.data && Object.hasOwn(request.data.fields,request.paging.cursorField)) issue('invalid_combination',join(join(requestAt,'paging'),'cursorField'));
+      for (const [index,step] of inputs.steps.entries()) if (!['get','map','filter','flatten','unique','default'].includes(step.op)) issue('invalid_combination',join(join(join(base,'steps'),index),'op'));
+    }
     const local = newFacts();
     const targets = Object.entries(request.target ?? {}).filter(([, value]) => value !== undefined).sort(([a], [b]) => a < b ? -1 : 1);
     if (request.target && !targets.length) issue('invalid_value', join(requestAt, 'target'));
@@ -119,16 +136,23 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
     absorb(local);
     shapeCheck(request.responseShape, join(requestAt, 'responseShape'));
   } else if (request.type === 'entity-attribute') {
-    entity(facts, request.entityId.value, join(requestAt, 'entityId'));
+    dynamic(request.entityId, join(requestAt, 'entityId'));
     checkSegments(request.path, join(requestAt, 'path'), facts);
     shapeCheck(request.responseShape, join(requestAt, 'responseShape'));
   } else if (request.type === 'entities') {
     const seen = new Set<string>(), names = new Set<string>();
-    request.entityIds.forEach((entry, index) => {
+    if (!!request.entityIds === !!request.selector) issue('invalid_combination',requestAt);
+    if (request.selector) {
+      facts.edge.add('pipeline-registry');
+      if (!request.selector.domain && !request.selector.areaId && !request.selector.labelId) issue('invalid_combination',join(requestAt,'selector'));
+      for (const [key,value] of Object.entries(request.selector)) if (['domain','areaId','labelId'].includes(key)) {
+        const operands = Array.isArray(value) ? value : [value]; for (const [index,operand] of operands.entries()) { const local = newFacts(); typeOperand(operand as PipelineOperand,requestScope,join(join(requestAt,'selector'),key),local,undefined,1,accountingObserver); absorb(local); }
+      }
+    }
+    request.entityIds?.forEach((entry, index) => {
       const own = join(join(requestAt, 'entityIds'), index);
-      entity(facts, entry.value, own);
-      if (seen.has(entry.value)) issue('invalid_combination', join(own, 'value'));
-      seen.add(entry.value);
+      dynamic(entry,own);
+      if (entry.type === 'literal' && typeof entry.value === 'string') { if (seen.has(entry.value)) issue('invalid_combination', join(own, 'value')); seen.add(entry.value); }
     });
     request.attributes.forEach((name, index) => {
       const own = join(join(requestAt, 'attributes'), index);
@@ -141,7 +165,7 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
     typeOperand(request.value, requestScope, join(requestAt, 'value'), local, undefined, 1, accountingObserver);
     absorb(local);
   } else {
-    entity(facts, request.entityId.value, join(requestAt, 'entityId'), subscriptionDomains[request.kind]);
+    dynamic(request.entityId, join(requestAt, 'entityId'), subscriptionDomains[request.kind]);
   }
 
   // Refresh: a live source takes none; the others state when they run again.
@@ -151,6 +175,11 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
   } else if (!refresh) issue('missing_required', refreshAt);
   else {
     if (new Set(refresh.on).size !== refresh.on.length) issue('invalid_combination', join(refreshAt, 'on'));
+    if (refresh.on.includes('interval')) {
+      facts.edge.add('pipeline-interval');
+      if (request.type !== 'service-response') issue('invalid_combination',join(refreshAt,'on'));
+      if (refresh.intervalSeconds === undefined) issue('missing_required',join(refreshAt,'intervalSeconds'));
+    } else if (refresh.intervalSeconds !== undefined) issue('invalid_combination',join(refreshAt,'intervalSeconds'));
     const watches = refresh.on.includes('entity-change');
     if (request.type === 'service-response' || request.type === 'http-request') {
       if (watches && !refresh.entityIds) issue('invalid_combination', join(refreshAt, 'on'));
@@ -159,9 +188,8 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
     const seen = new Set<string>();
     refresh.entityIds?.forEach((entry, index) => {
       const own = join(join(refreshAt, 'entityIds'), index);
-      entity(facts, entry.value, own);
-      if (seen.has(entry.value)) issue('invalid_combination', join(own, 'value'));
-      seen.add(entry.value);
+      dynamic(entry,own);
+      if (entry.type === 'literal' && typeof entry.value === 'string') { if (seen.has(entry.value)) issue('invalid_combination', join(own, 'value')); seen.add(entry.value); }
     });
   }
 
@@ -181,6 +209,7 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
   const outputAt = join(base, 'output');
   const rowScope = (item: Shape): TypeScope => ({ item, params: kinds, allowRead: false, allowViewer: false });
   const output = inputs.output;
+  if ((output.kind === 'rows' || output.kind === 'records') && output.max > 100 && !(request.type === 'service-response' && request.paging)) issue('limit_exceeded',join(outputAt,'max'));
   if (clean) {
     const core = withoutNull(final), present = kindsOf(core);
     if (output.kind === 'rows') {
@@ -229,7 +258,8 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
     ...(output.kind === 'records' || facts.usesRepeat ? [REPEAT_CAPABILITY] : []), ...(facts.flowExtras ? [FLOW_EXTRAS_CAPABILITY] : []),
     ...(inputs.steps.some(step => step.op === 'average') ? [FLOW_AVERAGE_CAPABILITY] : []),
     ...[...facts.edge].sort().map(name => `sh.${name}@1`)];
-  const dependencies = facts.reads.map(entry => ({ from: source.id, to: entry.read.from.sourceId, path: join(join(entry.pointer, 'from'), 'sourceId') }));
+  if (facts.reads.some(entry => entry.read.from.type === 'local-state')) capabilities.push('sh.local-state@1','sh.local-state-read@1');
+  const dependencies = facts.reads.filter(entry => entry.read.from.type === 'source').map(entry => ({ from: source.id, to: (entry.read.from as Extract<PipelineOperand, {type:'read'}>['from'] & {type:'source'}).sourceId, path: join(join(entry.pointer, 'from'), 'sourceId') }));
   return { issues: facts.issues, entities: facts.entities, reads: facts.reads.map(entry => ({ read: entry.read, path: entry.pointer })), dependencies, capabilities };
 }
 
@@ -248,6 +278,7 @@ export function checkPipelineRead(inputs: PipelineInputs, path: readonly string[
   else leaf = shapeAt(inputs.schema, path);
   if (!leaf) return { code: 'invalid_reference', suffix: '/from/path' };
   const have = kindsOf(withoutNull(leaf));
+  if (as === 'list') return (leaf.kind === 'array' || kindsOf(withoutNull(leaf)).has('array')) ? undefined : { code:'binding_type',suffix:'/as' };
   if (!have.size) return undefined;
   const want = as === 'number' ? 'number' : as === 'boolean' ? 'boolean' : 'string';
   return have.has(want) ? undefined : { code: 'binding_type', suffix: '/as' };
@@ -269,7 +300,8 @@ export function checkPipelineProvider(inputs: PipelineInputs, node: { type: 'row
  * Checks a `repeat` node's `providerId` (`sh.repeat@1`): only a records flow is drawn by a `repeat`, so any other output is `binding_type` at the
  * provider. `at` is the pointer of the node's `props`. Returns the shape of one record, or undefined with an issue.
  */
-export function checkRepeatProvider(inputs: PipelineInputs, at: string): { issues: CompositionIssue[]; item?: Shape } {
+export function checkRepeatProvider(inputs: PipelineInputs, at: string, loadMore = false): { issues: CompositionIssue[]; item?: Shape } {
   if (inputs.output.kind !== 'records') return { issues: [{ code: 'binding_type', pointer: join(at, 'providerId') }] };
+  if (loadMore && (inputs.request.type !== 'service-response' || !inputs.request.paging)) return { issues: [{ code: 'invalid_combination', pointer: join(at, 'loadMore') }] };
   return { issues: [], item: elementOf(inputs.schema) };
 }

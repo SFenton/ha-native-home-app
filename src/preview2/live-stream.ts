@@ -17,6 +17,7 @@ export interface LiveStreamHandlers {
   onUpdate(states: NativeState[], removed: string[]): void;
   /** The server's own link to Home Assistant dropped or came back. The states stay as they are. */
   onLink?(connected: boolean): void;
+  onRegistry?(revision: number): void;
   /** Whether this page's stream is open (`true` from the first frame, `false` while it retries). */
   onOpen?(open: boolean): void;
 }
@@ -59,6 +60,10 @@ export function connectLiveStates(handlers: LiveStreamHandlers, options: { open?
     current.addEventListener('status', event => {
       const data = parse(event);
       if (live() && data && typeof data.connected === 'boolean') handlers.onLink?.(data.connected);
+    });
+    current.addEventListener('registry', event => {
+      const data = parse(event);
+      if (live() && data && typeof data.revision === 'number') handlers.onRegistry?.(data.revision);
     });
     current.addEventListener('error', () => {
       if (!live()) return;

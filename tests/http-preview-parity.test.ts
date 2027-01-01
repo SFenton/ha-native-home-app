@@ -27,7 +27,7 @@ const source = (id: string, output: PipelineSource['inputs']['output'], steps: P
 const record = source('http-demo', { kind: 'record' });
 const list = source('http-list', { kind: 'records', max: 100 }, [{ id: 'items', op: 'get', path: ['items'] }]);
 const document = { dataSources: [record, list] };
-const context = { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0 } };
+const context = { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0, timeZone: 'UTC' } };
 
 afterEach(() => { cleanup(); clearHttpCapture(requestId); });
 

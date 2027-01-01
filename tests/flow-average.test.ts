@@ -13,7 +13,7 @@ const inputs: PipelineInputs = {
   refresh: { on: ['open'], staleAfterSeconds: 300 }, steps: [step], output: { kind: 'scalar' },
   schema: { kind: 'number' },
 };
-const context = { clock: { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0 } };
+const context = { clock: { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
 
 describe('average typing', () => {
   it('has the min/max nullable-number typing and its own capability, not flow-extras', () => {

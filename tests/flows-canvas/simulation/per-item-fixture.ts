@@ -4,7 +4,7 @@ import type { Json } from '../../../src/shared/types';
 import { createSimulationProgram, flowFingerprint } from '../../../src/workspace2/logic-simulation/program';
 import type { HeldSnapshot } from '../../../src/workspace2/logic-simulation/engine';
 
-export const TODO_CLOCK = { now: '2026-11-21T12:34:56', utcOffsetMinutes: -480 };
+export const TODO_CLOCK = { now: '2026-11-21T12:34:56', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 export function todoFlowInputs(): PipelineInputs {
   return {
     title: 'Past Due Tasks', parameters: [],

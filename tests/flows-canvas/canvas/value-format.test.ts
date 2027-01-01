@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { describeValue, formatObservation, formatValue, nodeValueOptions } from '../../../src/workspace2/canvas/value-format';
 import { lift } from '../../../src/shared/composition/graph';
 
-const clock = { now: '2026-11-21T12:34:56', utcOffsetMinutes: -480 };
+const clock = { now: '2026-11-21T12:34:56', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 const home = { clock, timeZone: 'America/Los_Angeles' };
 
 describe('canvas value presentation', () => {
@@ -39,9 +39,9 @@ describe('canvas value presentation', () => {
   });
 
   it('uses the home zone at the value instant, not the current DST offset or browser zone', () => {
-    const summerClock = { now: '2026-07-21T12:00:00', utcOffsetMinutes: -420 };
+    const summerClock = { now: '2026-07-21T12:00:00', utcOffsetMinutes: -420, timeZone: 'Etc/GMT+7'};
     expect(formatValue('2026-11-21T17:30:00Z', { clock: summerClock, timeZone: home.timeZone })).toBe('Nov 21, 9:30 AM');
-    const newYear = { now: '2027-01-01T00:30:00', utcOffsetMinutes: 330 };
+    const newYear = { now: '2027-01-01T00:30:00', utcOffsetMinutes: 330, timeZone: 'Etc/GMT-5.5'};
     expect(formatValue('2026-12-31T19:00:00Z', { clock: newYear, timeZone: 'Asia/Kolkata' })).toBe('Today, 12:30 AM');
     expect(formatValue('2026-12-31T18:29:59Z', { clock: newYear, timeZone: 'Asia/Kolkata' })).toBe('Yesterday, 11:59 PM');
     expect(formatValue('2026-12-30', { clock: newYear })).toBe('Dec 30, 2026');

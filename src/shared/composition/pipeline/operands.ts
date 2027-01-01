@@ -24,6 +24,8 @@ export interface FlowContext {
   viewer?: Viewer;
   /** The value at `path` of a declared source, as the app's operand evaluator reads it (a parameter's `read`). */
   read?: (sourceId: string, path: string[]) => Json | undefined;
+  localState?: Readonly<Record<string, Json>>;
+  presentArgs?: Readonly<Record<string, Json>>;
   observe?: {
     readonly evaluation?: EvaluationObserver;
     readonly pipeline: (event: PipelineObservation) => void;
@@ -61,6 +63,8 @@ function environment(scope: Scope, context: FlowContext, meter: Meter): Environm
     spend: () => meter.spend(),
     clock: context.clock,
     viewer: context.viewer,
+    localState: context.localState,
+    presentArgs: context.presentArgs,
     item: scope.item,
     index: scope.index,
     params: scope.params,

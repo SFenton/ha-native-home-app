@@ -9,7 +9,7 @@ import {
 } from '../src/workspace2/data/flow';
 
 const base = (JSON.parse(readFileSync(new URL('../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: CompositionDocument }).document;
-const clock = { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0 };
+const clock = { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0, timeZone: 'UTC'};
 
 describe('newFlow', () => {
   for (const kind of requestKinds) {

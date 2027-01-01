@@ -119,7 +119,7 @@ const text = (name: string, note: string, subject: J, expected: J, env: J = {}) 
 const time = (sourceId: string, what: J): J => ({ changed: { [sourceId]: what } });
 const reads = (map: Record<string, J>): J => ({ reads: map });
 /** The wall clock the cases pin: `now` is wall time on the clock's own offset. */
-const at2130 = { now: '2026-11-17T23:10:05', utcOffsetMinutes: 0 };
+const at2130 = { now: '2026-11-17T23:10:05', utcOffsetMinutes: 0, timeZone: 'UTC'};
 
 // Entity time. Evening of 17 November 2026 on an offset of 0 unless a case says otherwise.
 operand('entity-time-value', 'The time is the entity\'s `last_changed` as Home Assistant reports it, to the millisecond, in UTC.', changed('sensor'), value('2026-11-17T21:30:00.000Z'), time('sensor', value('2026-11-17T21:30:00.000Z')));
@@ -131,7 +131,7 @@ operand('entity-time-since-today', 'Changed today: "Since 9:30 PM" (the alarm pa
 operand('entity-time-since-yesterday', 'Changed yesterday: the short date, "Since Nov 16" (the clock\'s own year draws no year).', since, value('Since Nov 16'), { ...time('temp', value('2026-11-16T21:30:00.000Z')), clock: at2130 });
 operand('entity-time-since-older-year', 'Changed in another year: the short date draws the year, "Since Oct 14, 2025".', since, value('Since Oct 14, 2025'), { ...time('temp', value('2025-10-14T08:05:00.000Z')), clock: at2130 });
 operand('entity-time-since-moved-to-clock-zone', 'The time is moved to the clock\'s wall: 02:30 UTC on the 18th is 9:30 PM on the 17th at an offset of -300 minutes, so it is today.', since, value('Since 9:30 PM'),
-  { ...time('temp', value('2026-11-18T02:30:00.000Z')), clock: { now: '2026-11-17T22:00:00', utcOffsetMinutes: -300 } });
+  { ...time('temp', value('2026-11-18T02:30:00.000Z')), clock: { now: '2026-11-17T22:00:00', utcOffsetMinutes: -300, timeZone: 'Etc/GMT+5'} });
 operand('entity-time-since-a-later-day', 'A change dated after today (a clock behind Home Assistant\'s) is not today: the short date, "Since Nov 18".', since, value('Since Nov 18'), { ...time('temp', value('2026-11-18T09:00:00.000Z')), clock: at2130 });
 operand('entity-time-absent-line-is-loading', 'With no time the rule cannot decide: it is loading, so the line keeps what it showed.', since, LOADING, { clock: at2130 });
 operand('entity-time-absent-format-is-unavailable', 'A format with no time has no text.', fmt('Since {t}', { t: changed('temp') }, { t: { date: { style: 'time' } } }), UNAVAILABLE, { clock: at2130 });
@@ -140,30 +140,30 @@ condition('entity-time-past-after-clock', 'A change before the clock is not afte
 condition('entity-time-absent-compare-is-unknown', 'Without a time a comparison cannot be answered.', cmp('after', changed('temp'), now), 'unknown', { clock: at2130 });
 
 // Countdown: seconds between two moments, and the second clock.
-const clockAt = (second: string) => ({ now: `2026-11-17T10:00:${second}`, utcOffsetMinutes: 0 });
+const clockAt = (second: string) => ({ now: `2026-11-17T10:00:${second}`, utcOffsetMinutes: 0, timeZone: 'UTC'});
 const timer = (extra: J = {}) => ({ ...reads({ 'timer/attributes/finishes_at': value('2026-11-17T10:05:00+00:00') }), ...extra });
 const remaining = (style: string) => fmt('{s}', { s: seconds(nowSecond, read('timer', ['attributes', 'finishes_at'])) }, { s: duration(style) });
-operand('countdown-seconds-between-whole', 'Five minutes is 300 seconds.', seconds(lit('2026-11-17T10:00:00'), lit('2026-11-17T10:05:00')), value(300));
-operand('countdown-seconds-between-negative', 'Later to earlier is negative: the sign says it is past.', seconds(lit('2026-11-17T10:05:00'), lit('2026-11-17T10:00:00')), value(-300));
-operand('countdown-seconds-between-across-days', 'Across midnight: 30 seconds before it to 10 seconds after is 40.', seconds(lit('2026-11-17T23:59:30'), lit('2026-11-18T00:00:10')), value(40));
-operand('countdown-seconds-between-fraction-dropped', 'A fraction of a second is dropped, as in every date: 00.9 is 00 and 02.1 is 02.', seconds(lit('2026-11-17T10:00:00.900'), lit('2026-11-17T10:00:02.100')), value(2));
-operand('countdown-seconds-between-date-is-midnight', 'A date alone is midnight.', seconds(lit('2026-11-17'), lit('2026-11-17T00:00:30')), value(30));
+operand('countdown-seconds-between-whole', 'Five minutes is 300 seconds.', seconds(lit('2026-11-17T10:00:00'), lit('2026-11-17T10:05:00')), value(300), { clock: clockAt('00') });
+operand('countdown-seconds-between-negative', 'Later to earlier is negative: the sign says it is past.', seconds(lit('2026-11-17T10:05:00'), lit('2026-11-17T10:00:00')), value(-300), { clock: clockAt('00') });
+operand('countdown-seconds-between-across-days', 'Across midnight: 30 seconds before it to 10 seconds after is 40.', seconds(lit('2026-11-17T23:59:30'), lit('2026-11-18T00:00:10')), value(40), { clock: clockAt('00') });
+operand('countdown-seconds-between-fraction-dropped', 'A fraction of a second is dropped, as in every date: 00.9 is 00 and 02.1 is 02.', seconds(lit('2026-11-17T10:00:00.900'), lit('2026-11-17T10:00:02.100')), value(2), { clock: clockAt('00') });
+operand('countdown-seconds-between-date-is-midnight', 'A date alone is midnight.', seconds(lit('2026-11-17'), lit('2026-11-17T00:00:30')), value(30), { clock: clockAt('00') });
 operand('countdown-seconds-between-offsets-moved-to-clock', '10:00 UTC and 12:00 at +02:00 are the same moment: 0 seconds.', seconds(lit('2026-11-17T10:00:00Z'), lit('2026-11-17T12:00:00+02:00')), value(0), { clock: clockAt('00') });
 operand('countdown-seconds-between-invalid', 'Text that is not a date is unavailable.', seconds(lit('soon'), lit('2026-11-17T10:00:00')), UNAVAILABLE);
 operand('countdown-seconds-between-number-is-unavailable', 'A number is not a moment.', seconds(lit(5), lit('2026-11-17T10:00:00')), UNAVAILABLE);
 operand('countdown-seconds-between-loading', 'A read that is loading makes the whole loading.', seconds(read('timer', ['attributes', 'finishes_at']), lit('2026-11-17T10:00:00')), LOADING, reads({ 'timer/attributes/finishes_at': LOADING }));
 operand('countdown-now-second-value', 'The second clock gives the wall time to the second.', nowSecond, value('2026-11-17T10:00:07'), { clock: clockAt('07') });
 operand('countdown-now-second-without-clock-is-unavailable', 'Without a clock there is no now.', nowSecond, UNAVAILABLE);
-operand('countdown-now-second-needs-seconds', 'A clock whose time has no seconds does not parse: unavailable.', nowSecond, UNAVAILABLE, { clock: { now: '2026-11-17T10:00', utcOffsetMinutes: 0 } });
+operand('countdown-now-second-needs-seconds', 'A clock whose time has no seconds does not parse: unavailable.', nowSecond, UNAVAILABLE, { clock: { now: '2026-11-17T10:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
 operand('countdown-remaining-seconds', 'The seconds left to a timer: 10:00:07 to 10:05:00 is 293.', seconds(nowSecond, read('timer', ['attributes', 'finishes_at'])), value(293), { ...timer(), clock: clockAt('07') });
 operand('countdown-remaining-text', 'The fan\'s text: 293 seconds is 04:53.', remaining('clock'), value('04:53'), { ...timer(), clock: clockAt('07') });
 operand('countdown-remaining-text-next-second', 'One second later the same line says 04:52.', remaining('clock'), value('04:52'), { ...timer(), clock: clockAt('08') });
-operand('countdown-remaining-text-at-zero', 'At the finish time: 00:00.', remaining('clock'), value('00:00'), { ...timer(), clock: { now: '2026-11-17T10:05:00', utcOffsetMinutes: 0 } });
-operand('countdown-remaining-text-past-zero', 'After the finish time the clock never goes below 00:00.', remaining('clock'), value('00:00'), { ...timer(), clock: { now: '2026-11-17T10:05:09', utcOffsetMinutes: 0 } });
+operand('countdown-remaining-text-at-zero', 'At the finish time: 00:00.', remaining('clock'), value('00:00'), { ...timer(), clock: { now: '2026-11-17T10:05:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
+operand('countdown-remaining-text-past-zero', 'After the finish time the clock never goes below 00:00.', remaining('clock'), value('00:00'), { ...timer(), clock: { now: '2026-11-17T10:05:09', utcOffsetMinutes: 0, timeZone: 'UTC'} });
 operand('countdown-remaining-minutes-seconds', 'The bed\'s text: 293 seconds is 4:53.', remaining('minutes-seconds'), value('4:53'), { ...timer(), clock: clockAt('07') });
 operand('countdown-remaining-over-an-hour', 'A timer of an hour and a half: the fan draws hours from one hour.', fmt('{s}', { s: seconds(nowSecond, lit('2026-11-17T11:30:00')) }, { s: duration('clock') }), value('01:29:53'), { clock: clockAt('07') });
 condition('countdown-before-finish', 'Now, to the second, before the finish: yes.', cmp('before', nowSecond, read('timer', ['attributes', 'finishes_at'])), 'yes', { ...timer(), clock: clockAt('07') });
-condition('countdown-after-finish', 'Now, to the second, is not before a finish that has passed.', cmp('before', nowSecond, read('timer', ['attributes', 'finishes_at'])), 'no', { ...timer(), clock: { now: '2026-11-17T10:05:01', utcOffsetMinutes: 0 } });
+condition('countdown-after-finish', 'Now, to the second, is not before a finish that has passed.', cmp('before', nowSecond, read('timer', ['attributes', 'finishes_at'])), 'no', { ...timer(), clock: { now: '2026-11-17T10:05:01', utcOffsetMinutes: 0, timeZone: 'UTC'} });
 
 // Duration format. Each case is a number of seconds (minutes where it says so) and the words production draws.
 const dur = (name: string, note: string, style: string, number: number | string, expected: string | null, unit?: string) =>

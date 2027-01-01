@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { PipelineInputs } from '../../shared/composition/pipeline';
@@ -113,13 +113,23 @@ function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsA
   const { fold, mode, statePreview, textScale } = useRender();
   const { props, children } = node;
   const host = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null), near = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (props.loadMore?.trigger !== 'near-end' || answer.next !== 'ready' || answer.auto === false || !footer.current || typeof IntersectionObserver === 'undefined') return;
+    const token = `${answer.page ?? 0}:${answer.records.length}`;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(item => item.isIntersecting) && near.current !== token) { near.current = token; answer.loadMore?.(); }
+    }, { rootMargin: '0px 0px 240px 0px' });
+    observer.observe(footer.current);
+    return () => observer.disconnect();
+  }, [props.loadMore?.trigger, answer.next, answer.records, answer.loadMore, answer.page, answer.auto]);
   const width = useElementWidth(host);
   const regular = props.paging?.sizing === 'window-class' && fold ? fold.regular : width >= REGULAR_WIDTH;
   const forced = mode === 'edit' && statePreview?.nodeId === node.id ? statePreview.state : undefined;
   const state = forced === 'loading' || forced === 'empty' || forced === 'error' || forced === 'unavailable' ? forced : answer.state;
   const stale = forced === 'stale' || (answer.stale === true && state === 'ready');
   const [cell, ghost] = children;
-  const limit = props.limit ?? 100;
+  const limit = props.limit ?? (props.loadMore ? 200 : 100);
   const shown = state === 'ready' || forced === 'stale' ? answer.records.slice(0, limit) : [];
   const horizontal = props.axis === 'horizontal';
   const gap = spacePoints(props.spacing);
@@ -127,7 +137,7 @@ function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsA
   const ghosts = !shown.length && state === 'loading' && ghost ? props.placeholder : undefined;
   const decorative = ghosts?.presentation === 'decorative';
   let cells: React.ReactNode[] = [];
-  if (shown.length > 0) cells = shown.map((record, at) => <Cell key={at} child={cell} item={record} index={at} copy={at > 0}/>);
+  if (shown.length > 0) cells = shown.map((record, at) => <Cell key={props.loadMore && record && typeof record === 'object' && !Array.isArray(record) && typeof record.id === 'string' ? record.id : at} child={cell} item={record} index={at} copy={at > 0}/>);
   else if (ghosts && ghost) cells = Array.from({ length: ghosts.count }, (_, at) => <Cell key={at} child={ghost} item={null} index={at} copy={at > 0} decorative={decorative}/>);
   const paged = horizontal && props.paging !== undefined && cells.length > 0;
   const size = props.paging ? pageSizeOf(props.paging, regular, textStepOf(textScale)) : 1;
@@ -142,6 +152,8 @@ function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsA
           style={{ minHeight: props.messageMinHeight }}><strong className="sh-list-state-title" data-testid="repeat-word">{word}</strong></div>}
     {ghosts && <span className={decorative ? 'sh-visually-hidden' : 'sh-repeat-word'} role="status" data-testid="repeat-word">{props.loadingText}</span>}
     {stale && props.stalePresentation !== 'hidden' && <p className="sh-list-footnote" data-testid="repeat-stale">{props.staleText}</p>}
+    {props.loadMore && answer.next && <div ref={footer} className="sh-repeat-footer"><button type="button" disabled={answer.next === 'loading'} onClick={answer.loadMore}>{answer.next === 'error' ? props.loadMore.retryLabel ?? 'Retry' : answer.next === 'loading' ? props.loadMore.loadingLabel ?? 'Loading…' : props.loadMore.label ?? 'Load More'}</button></div>}
+    {answer.truncated && props.truncatedText && <p className="sh-list-footnote">{props.truncatedText}</p>}
   </div></ListContext.Provider>;
 }
 

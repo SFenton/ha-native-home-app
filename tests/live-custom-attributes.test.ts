@@ -24,7 +24,7 @@ import { fakeHomeAssistant } from './fake-ha-publication';
 const entityId = 'sensor.demo_custom';
 const sourceId = 'demo-source';
 const source = { id: sourceId, kind: 'ha-entity' as const, entityId: { type: 'literal' as const, value: entityId } };
-const read = (name: string, as: 'string' | 'number' | 'entity-id' = 'string', id = sourceId): Extract<Operand, { type: 'read' }> =>
+const read = (name: string, as: 'string' | 'number' | 'entity-id' = 'string', id = sourceId): Extract<Operand, { type: 'read' }> & {from:{type:'source';sourceId:string;path:string[]};as:'string'|'number'|'entity-id'} =>
   ({ type: 'read', from: { type: 'source', sourceId: id, path: ['attributes', name] }, as, missing: 'unavailable' });
 const text = (id: string, operand: Operand = read('line')): Extract<CompositionNode, { type: 'text' }> => ({
   id, title: id, type: 'text', layout: { span: 1 },
@@ -339,7 +339,7 @@ function liveHub() {
   cleanup.push(() => hub.stop());
   return { hub, socket };
 }
-const statesOf = (message: LiveMessage): NativeState[] => message.type === 'status' ? [] : message.states;
+const statesOf = (message: LiveMessage): NativeState[] => message.type === 'snapshot' || message.type === 'update' ? message.states : [];
 
 describe.each(['snapshot', 'delta'] as const)('credential-safe custom attributes on the %s path', phase => {
   beforeEach(() => vi.useFakeTimers());

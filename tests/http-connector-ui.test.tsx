@@ -80,7 +80,7 @@ describe('HTTP connector UI', () => {
     expect(localSample(id)).toEqual(value); expect(localShape(id)).toBeUndefined();
     const made = newFlow(document(), 'http'), source = flowById(made.document, made.id)!;
     const inputs = { ...source.inputs, request: { type: 'http-request' as const, requestId: id, params: {}, timeoutSeconds: 10, responseShape: { kind: 'any' as const } } };
-    expect(flowData(inputs, { context: { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0 } } })).toMatchObject({ source: 'sample', response: value });
+    expect(flowData(inputs, { context: { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0, timeZone: 'UTC' } } })).toMatchObject({ source: 'sample', response: value });
     fireEvent.click(screen.getByRole('button', { name: 'Use as response shape' }));
     expect(localShape(id)).toMatchObject({ kind: 'object', fields: { title: { shape: { kind: 'string' } }, count: { shape: { kind: 'number' } } } });
     const edit = vi.fn();

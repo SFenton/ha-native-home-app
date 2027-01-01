@@ -12,7 +12,7 @@ import { evaluateOperand } from './evaluate';
 import { resolveAction } from '../shared/composition/evaluator';
 import { attributeOf } from './projections';
 import { buildDocumentIndex, type SelectionKey } from './model';
-import { currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, type NavAction, type NavState, type NavSurface } from './navigation';
+import { activeArguments, currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, type NavAction, type NavState, type NavSurface } from './navigation';
 import { createPreviewActionEngine, deliverCall, type ActionOutcomeMode } from './action-executor';
 import { ActionToast } from './ActionToast';
 import { ChooseSheetOverlay } from './ChooseSheetOverlay';
@@ -35,6 +35,7 @@ import { markTitle, useUseMarker } from './use-marker';
 import { useRepeatMark } from './repeat-marker';
 import { PreviewInkContext, type PreviewInk } from './ink';
 import { markPerson } from './grid-groups';
+import { splitGeometry } from './split';
 import './preview2.css';
 import './duo-rig.css';
 import './text-size.css';
@@ -124,11 +125,11 @@ export default function Preview2(props: Preview2Props) {
   const index = useMemo(() => buildDocumentIndex(document), [document]);
 
   // Navigation: the surface prop is the shell's choice; Use moves on its own and reports where it went.
-  const [nav, setNav] = useState<NavState>(() => navigateTo(document, initialNav(document), surface));
+  const [nav, setNav] = useState<NavState>(() => navigateTo(document, initialNav(document), surface, mode === 'edit'));
   const [seen, setSeen] = useState(surface);
   if (!sameSurface(seen, surface)) {
     setSeen(surface);
-    if (!sameSurface(currentSurface(document, nav), surface)) setNav(navigateTo(document, nav, surface));
+    if (!sameSurface(currentSurface(document, nav), surface)) setNav(navigateTo(document, nav, surface, mode === 'edit'));
   }
   const latest = useRef({ ...props, nav });
   latest.current = { ...props, nav };
@@ -178,7 +179,7 @@ export default function Preview2(props: Preview2Props) {
     return executor.current;
   }, [commit]);
   // Use mode: an action that asks first waits for the person's answer to the alert.
-  const [pending, setPending] = useState<{ action?: CompositionActionSlot; control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; alert: AlertSpec; then?: () => void; onComplete?: (ok: boolean) => void }>();
+  const [pending, setPending] = useState<{ action?: CompositionActionSlot; nav?: NavAction; control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; sender?: string; alert: AlertSpec; then?: () => void; onComplete?: (ok: boolean) => void }>();
   const execute = useCallback((action: CompositionActionSlot, control: Json | undefined, confirmed: boolean, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string, onComplete?: (ok: boolean) => void) => {
     const now = latest.current;
     if (now.mode !== 'use') { onComplete?.(true); return; }
@@ -196,8 +197,8 @@ export default function Preview2(props: Preview2Props) {
     }
     const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
     const echo = onComplete ? now.deviceEcho : undefined;
-    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
-    if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
+    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope, presentArgs: activeArguments(now.document, now.nav) }, delay > 0 || Boolean(echo));
+    if (plan.confirm) { setPending({ action, nav: plan.nav, control, controlValues, scope, sender, alert: plan.confirm, onComplete }); return; }
     markPerson();
     if (leaf?.type === 'http-request' && plan.kind === 'simulate-http') {
       void ensureExecutor().engine.http(leaf, { controlKey: sender ?? leaf.requestId, visualSite: sender ?? leaf.requestId });
@@ -222,7 +223,7 @@ export default function Preview2(props: Preview2Props) {
       deliverCall(call);
     } else lay(plan);
     if (plan.simulated) now.onSimulatedCall?.(plan.simulated);
-    if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender));
+    if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender, Boolean(splitGeometry(now.window))));
     if (plan.call && (delay || echo)) {
       const call = plan.call;
       const apply = (value: Json | undefined) => {
@@ -257,7 +258,7 @@ export default function Preview2(props: Preview2Props) {
     } else onComplete?.(true);
   }, [commit, lay, ensureExecutor]);
   /** Navigation that Edit keeps live: Back in the sheet's bar and rail steps out of a level. Everything else in Edit selects. */
-  const navigate = useCallback((action: NavAction) => commit(reduceNavigation(latest.current.document, latest.current.nav, action)), [commit]);
+  const navigate = useCallback((action: NavAction) => commit(reduceNavigation(latest.current.document, latest.current.nav, action, undefined, Boolean(splitGeometry(latest.current.window)))), [commit]);
   const run = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string) => execute(action, control, false, scope, controlValues, sender), [execute]);
   const dispatch = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void, sender?: string) => execute(action, control, false, scope, controlValues, sender, onComplete), [execute]);
   const declare = useCallback((site: string, id: string, value: string, revertMs: number) => {
@@ -265,7 +266,14 @@ export default function Preview2(props: Preview2Props) {
     const generation = (declarations.current.get(site) ?? 0) + 1; declarations.current.set(site, generation);
     store.commit({ target: { type: 'entity', id, path: ['state'] }, owner: { visualSite: site, controlKey: site, generation }, value, revertMs, clearOn: 'liveChange', holdMs: 1000 }, house.states?.get(id)?.state);
   }, [ensureExecutor]);
-  const answer = (confirmed: boolean) => { const held = pending; setPending(undefined); if (held) { if (confirmed) { if (held.then) held.then(); else if (held.action) execute(held.action, held.control, true, held.scope, held.controlValues, undefined, held.onComplete); } else held.onComplete?.(false); } };
+  const answer = (confirmed: boolean) => {
+    const held = pending; setPending(undefined);
+    if (!held) return;
+    if (!confirmed) { held.onComplete?.(false); return; }
+    if (held.then) held.then();
+    else if (held.nav) { const now = latest.current; commit(reduceNavigation(now.document, latest.current.nav, held.nav, held.sender, Boolean(splitGeometry(now.window)))); held.onComplete?.(true); }
+    else if (held.action) execute(held.action, held.control, true, held.scope, held.controlValues, held.sender, held.onComplete);
+  };
   const ask = useCallback((alert: AlertSpec, then: () => void) => { if (latest.current.mode === 'use') setPending({ alert, then }); }, []);
   const note = useCallback((summary: string) => latest.current.onSimulatedCall?.(summary), []);
   useEffect(() => { if (props.mode !== 'use') setPending(undefined); }, [props.mode]);
