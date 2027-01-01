@@ -28,11 +28,14 @@ export interface LiveAnswer { response: Json; at: string; items?: number; trimme
 export interface LiveRun { answer?: LiveAnswer; error?: string; running: boolean }
 
 interface Entry { state: LiveRun & { requestKey?: string }; listeners: Set<() => void>; lastKey?: string; timer?: ReturnType<typeof setTimeout>; sequence: number; controller?: AbortController; pending?: Promise<void>; finish?: () => void; consumers: number }
-interface PagingEntry { state: PageState; listeners: Set<() => void>; key?: string; busy?: boolean; generation: number; consumers: number; controller?: AbortController }
+interface PagingEntry { state: PageState; listeners: Set<() => void>; key?: string; identity?: string; timer?: ReturnType<typeof setTimeout>; busy?: boolean; generation: number; consumers: number; controller?: AbortController; pending?: Promise<void>; finish?: () => void; refreshing?: boolean }
 const pages = new Map<string, PagingEntry>();
 const pageOf = (flowId: string): PagingEntry => { let entry = pages.get(flowId); if (!entry) { entry = { state: emptyPage(), listeners: new Set(), generation: 0, consumers: 0 }; pages.set(flowId, entry); } return entry; };
 const publishPage = (entry: PagingEntry, state: PageState) => { entry.state = state; entry.listeners.forEach(listener => listener()); };
-const cancelPage = (entry: PagingEntry) => { entry.generation++; entry.controller?.abort(); entry.controller = undefined; entry.busy = false; entry.key = undefined; };
+const cancelPage = (entry: PagingEntry) => {
+  clearTimeout(entry.timer); entry.timer = undefined; entry.generation++; entry.controller?.abort(); entry.controller = undefined; entry.busy = false; entry.refreshing = false; entry.key = undefined;
+  entry.finish?.(); entry.finish = undefined; entry.pending = undefined;
+};
 export function resetPages() { for (const entry of pages.values()) cancelPage(entry); pages.clear(); }
 const entries = new Map<string, Entry>();
 const idle: LiveRun = { running: false };
@@ -120,11 +123,12 @@ export function loadRegistry(force = false): Promise<RegistrySnapshot> {
 export const requestKeyOf = (inputs: PipelineInputs): string => JSON.stringify([inputs.request, inputs.parameters]);
 
 export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'edit' | 'use' = 'edit', context?: Pick<FlowContext, 'localState' | 'presentArgs'>): PageState & { loadMore: () => void } {
-  const { house } = useWorkspaceData();
+  const { house, flowRequest = request, flowServices = loadServices } = useWorkspaceData();
   const values = useSyncExternalStore(subscribeTryValues, () => JSON.stringify(tryValues(flowId)));
   const entry = pageOf(flowId);
   const present = JSON.stringify(context?.presentArgs ?? {}), local = JSON.stringify(context?.localState ?? {});
-  const key = `${requestKeyOf(inputs)}|${values}|${present}|${local}`;
+  const identity = `${requestKeyOf(inputs)}|${values}|${present}`;
+  const key = `${identity}|${local}`;
   const state = useSyncExternalStore(listener => { entry.listeners.add(listener); return () => { entry.listeners.delete(listener); }; }, () => entry.state);
   const viewer = house?.viewer;
   useEffect(() => {
@@ -132,26 +136,58 @@ export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'e
     return () => { entry.consumers--; if (!entry.consumers) { cancelPage(entry); entry.state = emptyPage(); } };
   }, [entry, flowId]);
   const fetchPage = useCallback((cursor?: string | number) => {
-    if (entry.busy) return;
+    if (entry.busy) return entry.pending;
     entry.busy = true;
     const generation = ++entry.generation;
     const controller = new AbortController(); entry.controller = controller;
+    const pending = new Promise<void>(resolve => { entry.finish = resolve; }); entry.pending = pending;
     if (cursor !== undefined) publishPage(entry, { ...entry.state, next: 'loading' });
     const values = tryContext(inputs, tryValues(flowId));
     const frame = { clock: studioClock(), viewer, localState: { ...values.localState, ...context?.localState }, presentArgs: { ...values.presentArgs, ...context?.presentArgs } };
-    request<LiveAnswer>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs, clock: frame.clock, viewer, localState: frame.localState, presentArgs: frame.presentArgs, ...(cursor !== undefined ? { cursor } : {}) }) }).then(answer => {
+    flowRequest<LiveAnswer>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs, clock: frame.clock, viewer, localState: frame.localState, presentArgs: frame.presentArgs, ...(cursor !== undefined ? { cursor } : {}) }) }).then(answer => {
       if (generation !== entry.generation) return;
       const result = evaluatePipeline(inputs, answer.response, frame);
       if (result.status !== 'ok' || !Array.isArray(result.output)) throw new Error('The page did not return records.');
       publishPage(entry, mergePage(cursor === undefined ? emptyPage() : entry.state, inputs, answer.response, result.output));
-    }).catch(() => { if (generation === entry.generation) publishPage(entry, { ...entry.state, next: cursor === undefined ? undefined : 'error', error: cursor === undefined ? 'The page could not be loaded.' : undefined }); }).finally(() => { if (generation === entry.generation) { entry.busy = false; entry.controller = undefined; } });
-  }, [entry, inputs, viewer, flowId, present, local]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).catch(() => { if (generation === entry.generation) publishPage(entry, { ...entry.state, next: cursor === undefined ? undefined : 'error', error: cursor === undefined ? 'The page could not be loaded.' : undefined }); }).finally(() => {
+      if (generation === entry.generation) {
+        entry.busy = false; entry.controller = undefined; entry.refreshing = false;
+        entry.finish?.(); entry.finish = undefined; entry.pending = undefined;
+      }
+    });
+    return pending;
+  }, [entry, inputs, viewer, flowId, flowRequest, present, local]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (entry.key === key) return;
-    cancelPage(entry); entry.key = key; publishPage(entry, emptyPage());
-    if (mode === 'use') fetchPage();
-  }, [entry, key, fetchPage, mode]);
-  return { ...state, loadMore: () => { if (entry.state.cursor !== undefined) fetchPage(entry.state.cursor); } };
+    const same = entry.identity === identity;
+    const localChange = same && Boolean(entry.key) && entry.key !== key;
+    cancelPage(entry); entry.identity = identity; entry.key = key;
+    if (!same) publishPage(entry, emptyPage());
+    else if (localChange) publishPage(entry, { ...entry.state, next: undefined });
+    if (mode !== 'use') return;
+    if (localChange) {
+      entry.refreshing = true;
+      const delay = Math.max(0, ...inputs.parameters.filter(parameter => parameter.value.type === 'read' && parameter.value.from.type === 'local-state').map(parameter => parameter.debounceMs ?? 250));
+      entry.timer = setTimeout(() => { entry.timer = undefined; void fetchPage(); }, delay);
+    } else void fetchPage();
+  }, [entry, identity, key, fetchPage, mode]);
+  useEffect(() => {
+    if (mode !== 'use' || inputs.request.type !== 'service-response' || !inputs.refresh?.on.includes('interval') || !inputs.refresh.intervalSeconds) return;
+    const serviceRequest = inputs.request;
+    let release: (() => void) | undefined, closed = false;
+    void flowServices().then(services => {
+      if (closed || !services) return;
+      const service = services.find(row => row.domain === serviceRequest.domain && row.service === serviceRequest.service);
+      if (service?.readOnly !== true || REFUSED_DOMAINS.has(serviceRequest.domain)) return;
+      release = foregroundInterval(() => {
+        if (entry.busy) return entry.pending;
+        if (entry.timer || entry.refreshing) return;
+        return fetchPage();
+      }, inputs.refresh?.intervalSeconds ?? 60, undefined, () => entry.state.pages <= 1);
+    });
+    return () => { closed = true; release?.(); };
+  }, [inputs, flowServices, mode, entry, fetchPage]);
+  return { ...state, loadMore: () => { if (!entry.refreshing && entry.state.cursor !== undefined) void fetchPage(entry.state.cursor); } };
 }
 
 function schedule(flowId: string, key: string, requestKey: string, inputs: PipelineInputs, viewer: FlowContext['viewer'], context?: Pick<FlowContext, 'localState' | 'presentArgs'>, delay = RUN_DEBOUNCE_MS): Promise<void> | undefined {

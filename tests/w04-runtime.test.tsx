@@ -10,8 +10,10 @@ import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
 import { createSelectionStore } from '../src/preview2/selection-store';
 import { createEnvironment, emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
+import { Screen } from '../src/preview2/Screen';
 import home from '../src/preview2/fixtures/home-domains.json';
 import { resetServices } from '../src/workspace2/pickers/services';
+import { recordsSessionKey } from '../src/workspace2/data/useRecords';
 
 const document = home.document as unknown as CompositionDocument;
 const house = houseFrom({ states: [{ entityId: 'sensor.demo_one', state: 'ready', name: 'Demo' }] });
@@ -60,6 +62,65 @@ describe('W04 session runtime', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('coalesces rapid paged local changes and retains rows, then resets when the presentation changes', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(response([{ id: 'A' }], 'second')).mockResolvedValueOnce(response([{ id: 'B' }], 'third'));
+    vi.stubGlobal('fetch', fetch);
+    const hook = renderHook(({ frame, local }) => usePagedRecords('scope:1:0:flow', inputs, 'use', { presentArgs: { recordId: frame }, localState: { query: local } }), { wrapper, initialProps: { frame: 'A', local: '' } });
+    await settled();
+    hook.rerender({ frame: 'A', local: 'd' });
+    await tick(100);
+    hook.rerender({ frame: 'A', local: 'de' });
+    await tick(100);
+    hook.rerender({ frame: 'A', local: 'demo' });
+    expect(hook.result.current.records).toEqual([{ id: 'A' }]);
+    await tick(249);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await tick(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetch.mock.calls[1][1].body).localState).toEqual({ query: 'demo' });
+    expect(hook.result.current.records).toEqual([{ id: 'B' }]);
+    hook.rerender({ frame: 'B', local: 'demo' });
+    expect(hook.result.current.records).toEqual([]);
+  });
+
+  it('refreshes page one at the read-only interval, waits for settlement, and skips page two and hidden state', async () => {
+    let release: (response: Response) => void = () => {};
+    const fetch = vi.fn().mockImplementation((_url, init) => {
+      if (String(_url).includes('services')) return Promise.resolve(new Response(JSON.stringify([{ domain: 'demo', services: [{ service: 'records', fields: {}, target: false, readOnly: true }] }])));
+      if (fetch.mock.calls.filter(call => String(call[0]).includes('flow-run')).length === 1) return Promise.resolve(response([{ id: 'A' }], 'second'));
+      if (JSON.parse(init.body).cursor) return Promise.resolve(response([{ id: 'B' }], 'third'));
+      return new Promise<Response>(resolve => { release = resolve; });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const refresh = { ...inputs, refresh: { on: ['interval' as const], intervalSeconds: 15, staleAfterSeconds: 300 } };
+    const hook = renderHook(() => usePagedRecords('interval', refresh, 'use'), { wrapper });
+    await settled();
+    await tick(15_000);
+    expect(fetch.mock.calls.filter(call => String(call[0]).includes('flow-run'))).toHaveLength(2);
+    await tick(30_000);
+    expect(fetch.mock.calls.filter(call => String(call[0]).includes('flow-run'))).toHaveLength(2);
+    await act(async () => { release(response([{ id: 'A' }], 'second')); });
+    act(() => hook.result.current.loadMore());
+    await settled();
+    expect(hook.result.current.pages).toBe(2);
+    await tick(60_000);
+    expect(fetch.mock.calls.filter(call => String(call[0]).includes('flow-run'))).toHaveLength(3);
+    hook.unmount();
+    await tick(60_000);
+    expect(fetch.mock.calls.filter(call => String(call[0]).includes('flow-run'))).toHaveLength(3);
+  });
+
+  it('finds scoped dynamic entities through computed and transitive source operands, never literal lookalikes', () => {
+    const entity = { id: 'entity', kind: 'ha-entity', entityId: { type: 'present-arg', name: 'record', path: [] } } as CompositionDocument['dataSources'][number];
+    const pipeline = (id: string, operand: unknown) => ({ id, kind: 'model', model: 'pipeline@1', inputs: { ...inputs, parameters: [{ name: 'value', type: 'string', value: operand }] } }) as CompositionDocument['dataSources'][number];
+    const read = { type: 'read', from: { type: 'source', sourceId: 'entity', path: ['state'] }, as: 'string', missing: 'unavailable' };
+    const middle = pipeline('middle', { type: 'text', op: 'upper', of: read });
+    const top = pipeline('top', { type: 'choose', cases: [], otherwise: { type: 'read', from: { type: 'source', sourceId: 'middle', path: ['value'] }, as: 'string', missing: 'unavailable' } });
+    expect(recordsSessionKey('top', inputs, [entity, middle, top], 3, 2)).toBe('top:3:2');
+    expect(recordsSessionKey('top', inputs, [entity, middle, top])).toBe('top');
+    expect(recordsSessionKey('plain', { ...inputs, parameters: [{ name: 'plain', type: 'string', value: { type: 'literal', value: 'present-arg' } }] }, [entity], 3)).toBe('plain');
+  });
+
   it('replays the same frozen present from a confirmation after its row changes', () => {
     const modal = { ...document.modals[0], id: 'w04-detail', parameters: { recordId: { type: 'string' } }, components: [{ id: 'frozen', title: 'Frozen', type: 'text', layout: { span: 1 }, props: { value: { type: 'expr', value: { type: 'present-arg', name: 'recordId' } }, style: 'body', unavailableText: 'Unavailable' } }] } as CompositionDocument['modals'][number];
     const base = { ...document, navigation: { ...document.navigation, initialPageId: document.pages[0].id, initialTabId: null, tabs: [] }, pages: [{ ...document.pages[0], components: [] }], modals: [modal], levels: undefined, dataSources: [{ id: 'flow', kind: 'model', model: 'pipeline@1', inputs }] } as CompositionDocument;
@@ -76,5 +137,17 @@ describe('W04 session runtime', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.getByText('A', { exact: true })).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('draws the top pushed modal and its nearest frame in the adaptive column', () => {
+    const root = { ...document.modals[0], id: 'w04-adaptive', title: 'Adaptive', presentation: { ...document.modals[0].presentation, adaptive: true }, parameters: { record: { type: 'string' as const } }, components: [] };
+    const pushed = { ...root, id: 'w04-pushed', title: 'Pushed', parameters: { record: { type: 'string' as const, default: 'default' } }, components: [{ id: 'w04-frame', title: 'Frame', type: 'text', layout: { span: 1 }, props: { value: { type: 'expr', value: { type: 'present-arg', name: 'record' } }, style: 'body', unavailableText: 'Unavailable' } }] } as CompositionDocument['modals'][number];
+    const base = { ...document, navigation: { ...document.navigation, initialPageId: document.pages[0].id, initialTabId: null, tabs: [] }, modals: [root, pushed] } as CompositionDocument;
+    const nav = { tabId: undefined, stacks: { '': [base.pages[0].id] }, sheets: [{ id: 1, modalId: root.id, arguments: { record: 'root' }, pages: [pushed.id], frameArguments: [{ record: 'pushed' }] }], motion: 'none' as const, scrollTop: 0 };
+    render(<RenderCtx.Provider value={context}><Screen document={base} nav={nav} window={previewWindows.find(item => item.name === 'iPad sideways')!}/></RenderCtx.Provider>);
+    const column = screen.getByTestId('adaptive-column');
+    expect(within(column).getByRole('heading', { name: 'Pushed' })).toBeTruthy();
+    expect(within(column).getByText('pushed')).toBeTruthy();
+    expect(within(column).queryByText('root')).toBeNull();
   });
 });

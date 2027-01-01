@@ -71,11 +71,10 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
   useEffect(() => { if (vertical) setFlyoutOpen(false); }, [vertical]);
   const fold = useMemo(() => windowFold(win), [win]);
   const stack = tabStack(document, nav);
-  const loadedPages = nav.sheets.length ? nav.sheets.at(-1)!.pages.length + 1 : stack.length;
   const ctx = useMemo(() => {
-    const base = { ...parent, fold, loadedPages };
+    const base = { ...parent, fold };
     return vertical ? { ...base, verticalBar: true } : topTabs ? { ...base, topTabs: true } : hasTabs ? { ...base, menu: { open: flyoutOpen, toggle } } : base;
-  }, [parent, fold, loadedPages, vertical, topTabs, hasTabs, flyoutOpen]);
+  }, [parent, fold, vertical, topTabs, hasTabs, flyoutOpen]);
   const pageId = basePageId(document, nav);
   const [transition, setTransition] = useState<Transition>({ shown: pageId });
   const next = beginTransition(transition, pageId, nav.motion, ctx.mode === 'use');
@@ -111,13 +110,19 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
   // The row of the leading pane that opened the trailing one stays selected, in the cascade too (HIG, Split views).
   const openedIds = useMemo(() => hostPage && openedPage ? openedNodes(hostPage, openedPage.id) : [], [hostPage, openedPage]);
   const adaptiveId = adaptive?.modalId;
+  const adaptiveTop = adaptive?.pages.at(-1);
+  const adaptivePage = adaptiveTop ? document.levels?.find(item => item.id === adaptiveTop) ?? document.modals.find(item => item.id === adaptiveTop) ?? document.pages.find(item => item.id === adaptiveTop) : undefined;
+  const adaptiveSurface = adaptivePage ?? document.modals.find(item => item.id === adaptiveId);
+  const adaptiveNearest = adaptive?.pages.reduce((found, id, at) => document.modals.some(modal => modal.id === id) ? at : found, -1) ?? -1;
+  const adaptiveModal = adaptiveNearest >= 0 ? document.modals.find(item => item.id === adaptive?.pages[adaptiveNearest]) : undefined;
+  const adaptiveArgs = adaptiveModal ? adaptive?.frameArguments?.[adaptiveNearest] ?? parameterDefaults(adaptiveModal.parameters) : adaptive?.arguments;
   const content = geometry && columns && hostPage
     ? <div className="sh-deck sh-columns" data-columns="" data-layout={`${columns.leading}:${columns.trailing ?? ''}`}>
       <div className="sh-pane" data-pane="leading" style={{ width: geometry.leading }}><RenderCtx.Provider value={leadingCtx}><PageView key={`lead:${hostPage.id}`} document={document} page={hostPage} root={leadKind === 'none'} depth={topIndex} chrome={decider}
         close={leadKind === 'close'} column="leading" current onBack={back} scrollToTop={nav.scrollTop}/></RenderCtx.Provider><OpenedRow ids={openedIds}/></div>
       <div className="sh-band" style={{ width: geometry.band }} aria-hidden="true"/>
       <div className="sh-pane" style={{ width: geometry.trailing }} data-pane="detail">
-        {adaptiveId ? <RenderCtx.Provider value={{ ...ctx, presentationId: adaptive?.id, frameIndex: 0, env: createEnvironment({ dataSources: ctx.sources ?? [] }, ctx.house, ctx.overlay, undefined, ctx.env.clock, adaptive?.arguments) }}><div className="sh-adaptive-column" data-testid="adaptive-column"><PageBody key={`adaptive:${adaptiveId}:${adaptive?.id}`} surface={document.modals.find(modal => modal.id === adaptiveId)!} largeTitle/></div></RenderCtx.Provider> : detailPage ? <PageView key={`detail:${detailPage.id}`} document={document} page={detailPage} root={false} depth={topIndex} chrome={decider} column="trailing" detail current/>
+        {adaptiveSurface ? <RenderCtx.Provider value={{ ...ctx, presentationId: adaptive?.id, frameIndex: adaptiveNearest >= 0 ? adaptiveNearest + 1 : 0, env: createEnvironment({ dataSources: ctx.sources ?? [] }, ctx.house, ctx.overlay, undefined, ctx.env.clock, adaptiveArgs) }}><div className="sh-adaptive-column" data-testid="adaptive-column"><PageBody key={`adaptive:${adaptiveSurface.id}:${adaptive?.id}`} surface={adaptiveSurface} largeTitle/></div></RenderCtx.Provider> : detailPage ? <PageView key={`detail:${detailPage.id}`} document={document} page={detailPage} root={false} depth={topIndex} chrome={decider} column="trailing" detail current/>
           : <p className="sh-empty-pane">{hostPage.navigation.type === 'navigation-columns' ? hostPage.navigation.placeholder : ''}</p>}
       </div>
     </div>

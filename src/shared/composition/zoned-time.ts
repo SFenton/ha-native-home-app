@@ -109,10 +109,10 @@ export function formatPattern(pattern: string, date: string, clock: Clock): stri
   const civil = civilFromDays(found.wall.days);
   const hour = Math.floor(found.wall.seconds / 3600), minute = Math.floor(found.wall.seconds / 60) % 60, second = found.wall.seconds % 60;
   const tokens: Record<string,string> = { YYYY: pad(civil[0],4), YY: pad(civil[0] % 100), MMMM: months[civil[1]-1], MMM: months[civil[1]-1].slice(0,3), MM: pad(civil[1]), M: String(civil[1]), DD: pad(civil[2]), D: String(civil[2]), dddd: weekdays[((found.wall.days + 4) % 7 + 7) % 7], ddd: weekdays[((found.wall.days + 4) % 7 + 7) % 7].slice(0,3), HH: pad(hour), H: String(hour), hh: pad(hour % 12 || 12), h: String(hour % 12 || 12), mm: pad(minute), m: String(minute), ss: pad(second), s: String(second), A: hour < 12 ? 'AM' : 'PM', a: hour < 12 ? 'am' : 'pm' };
-  return tokensFor(pattern)?.map(token => tokens[token] ?? token).join('');
+  return tokensFor(pattern)?.map(token => token.literal ? token.text : tokens[token.text] ?? token.text).join('');
 }
-export function tokensFor(pattern: string): string[] | undefined {
-  const result: string[] = [];
+export function tokensFor(pattern: string): { text: string; literal: boolean }[] | undefined {
+  const result: { text: string; literal: boolean }[] = [];
   for (let index = 0; index < pattern.length;) {
     if (pattern[index] === "'") {
       index++; let text = '';
@@ -125,11 +125,11 @@ export function tokensFor(pattern: string): string[] | undefined {
         text += pattern[index++];
       }
       if (index === pattern.length) return;
-      result.push(text); index++; continue;
+      result.push({ text, literal: true }); index++; continue;
     }
     const token = calendarTokens.find(token => pattern.startsWith(token, index));
-    if (token) { result.push(token); index += token.length; continue; }
-    if (/[ \-/:.,()|·]/.test(pattern[index])) { result.push(pattern[index++]); continue; }
+    if (token) { result.push({ text: token, literal: false }); index += token.length; continue; }
+    if (/[ \-/:.,()|·]/.test(pattern[index])) { result.push({ text: pattern[index++], literal: true }); continue; }
     return;
   }
   return result;

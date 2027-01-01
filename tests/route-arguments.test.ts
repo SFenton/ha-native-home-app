@@ -116,6 +116,13 @@ describe('W04 record passing', () => {
     expect(replaced.sheets).toHaveLength(1);
     expect(replaced.sheets[0].modalId).toBe(second);
   });
+  it('rejects an adaptive target while a non-adaptive sheet remains open on wide geometry', () => {
+    const doc = document(), host = doc.modals[0].id, adaptive = doc.modals[1].id;
+    doc.modals[1].presentation.adaptive = true;
+    const open = reduceNavigation(doc, initialNav(doc), action(host, 'a'), undefined, true);
+    expect(reduceNavigation(doc, open, action(adaptive, 'b', 'reject'), undefined, true)).toBe(open);
+    expect(open.sheets[0].modalId).toBe(host);
+  });
   it('clears popped frame arguments and writes an empty pushed modal frame', () => {
     const doc = document(), host = doc.modals[0].id, second = doc.modals[1].id;
     doc.modals.push({ ...structuredClone(doc.modals[1]), id: 'modal-third', parameters: { recordId: { type: 'string', optional: true } } }, { ...structuredClone(doc.modals[1]), id: 'modal-empty', parameters: undefined });

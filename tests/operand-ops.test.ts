@@ -48,5 +48,6 @@ describe('W04 calendar and DST', () => {
     expect(addDays('bad', 1, env.clock!)).toBeUndefined();
     expect(parseTime('9:05PM', '2026-11-02', env.clock!)).toBe('2026-11-02T21:05:00-08:00');
     expect(formatPattern("YYYY-MM-DD 'at' HH:mm", '2026-11-02T09:05:00', env.clock!)).toBe('2026-11-02 at 09:05');
+    expect(formatPattern("dddd, MMMM D 'at' h:mm A 'M'", '2026-11-01T01:30:00-07:00', env.clock!)).toBe('Sunday, November 1 at 1:30 AM M');
   });
 });

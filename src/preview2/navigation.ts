@@ -161,6 +161,7 @@ export function reduceNavigation(document: CompositionDocument, state: NavState,
       const next = frame(document,state,action.modalId,action.frozen ?? {});
       const adaptive = (id: string) => split && document.modals.find(modal => modal.id === id)?.presentation.adaptive === true;
       const targetAdaptive = adaptive(action.modalId);
+      if (top && action.ifPresented === 'reject' && !adaptive(top.modalId)) return state;
       if (top && adaptive(top.modalId) && !targetAdaptive && state.sheets.length === 1) return { ...state, nextSheetId: next.id, sheets: [top, next.frame], motion: 'none' };
       if (top && action.ifPresented === 'reject' && !targetAdaptive) return state;
       if (top && targetAdaptive && !adaptive(top.modalId) && state.sheets.length > 1) {
