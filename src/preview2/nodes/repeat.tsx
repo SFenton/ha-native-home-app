@@ -169,8 +169,9 @@ function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId
   const session = recordsSessionKey(sourceId, inputs, context.sources, context.presentationId, context.frameIndex);
   useEffect(() => { rememberRows(sourceId, answer.records); }, [sourceId, answer.records]);
   const records = optimistic?.project(session, answer.records) ?? answer.records;
-  const localState = { ...Object.fromEntries((node.props.search ? [node.props.search.stateId] : []).concat((node.props.filters ?? []).map(filter => filter.stateId), node.props.sort ? [node.props.sort.stateId] : [], node.props.sort?.reverse ? [node.props.sort.reverse.stateId] : []).map(id => [id, context.field(id)?.initial ?? null])), ...context.env.localState };
-  const visibleCount = evaluateRepeatCollection(node.props, answer.records, { ...context.env, localState }, { host: 'page' }).matchedCount;
+  const initial = Object.fromEntries((node.props.search ? [node.props.search.stateId] : []).concat((node.props.filters ?? []).map(filter => filter.stateId), node.props.sort ? [node.props.sort.stateId] : [], node.props.sort?.reverse ? [node.props.sort.reverse.stateId] : []).map(id => [id, context.field(id)?.initial ?? null]));
+  const localState = { ...initial, ...context.env.localState };
+  const visibleCount = evaluateRepeatCollection(node.props, answer.records, { ...context.env, localState }, { host: 'page', initial }).matchedCount;
   const removedKeys = node.props.key ? answer.records.flatMap(row => { const key = rowKey(valueAt(row, node.props.key!)); return key !== undefined && !records.some(held => rowKey(valueAt(held, node.props.key!)) === key) ? [key] : []; }) : [];
   const previous = useRef<Json[]>([]), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), holding = useRef(false), [held, setHeld] = useState<Json[] | undefined>(undefined);
   if (records.length < previous.current.length && node.props.checkable && !holding.current && !held) holding.current = true;

@@ -35,6 +35,6 @@ export function w08Story(): { document: CompositionDocument; house: ReturnType<t
 }
 export function w08Records(_id: string, _inputs: PipelineInputs): RecordsAnswer {
   const [page, setPage] = useState(1), [loading, setLoading] = useState(false), [refreshing, setRefreshing] = useState(false);
-  const rows = Array.from({ length: page === 1 ? 30 : 75 }, (_, index) => ({ id: `row-${String(index).padStart(3, '0')}`, title: `Item ${index + 1}`, group: ['Alpha', 'Beta', 'Gamma'][index % 3] }));
+  const rows = Array.from({ length: page === 1 ? 30 : 75 }, (_, index) => ({ id: `row-${index}`, title: `Item ${index + 1}`, group: ['Alpha', 'Beta', 'Gamma'][index % 3] }));
   return { state: 'ready', records: rows, page, sourceCount: rows.length, next: page === 1 ? loading ? 'loading' : 'ready' : undefined, loadMore: () => { if (loading || refreshing) return; setLoading(true); setTimeout(() => { setPage(2); setLoading(false); }, 300); }, refresh: async () => { setRefreshing(true); await new Promise(resolve => setTimeout(resolve, 300)); setPage(1); setRefreshing(false); }, refreshing };
 }

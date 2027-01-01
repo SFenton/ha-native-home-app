@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { createElement, useState } from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { evaluateRepeatCollection } from '../src/shared/composition/repeat-collection-evaluate';
 import { repeatChildRole, repeatHost } from '../src/shared/composition/repeat-collection';
-import { w08Story } from '../src/preview2/fixtures/w08-story';
+import { w08Records, w08Story } from '../src/preview2/fixtures/w08-story';
 import { collectionColumns } from '../src/preview2/nodes/repeat-collection/grid';
 import { RepeatCollection } from '../src/preview2/nodes/repeat-collection';
 import { RepeatControlsBar } from '../src/preview2/nodes/repeat-collection/controls';
+import { RepeatNode as RepeatRenderer } from '../src/preview2/nodes/repeat';
 import { RenderCtx, SurfaceChildrenContext, type RenderContext } from '../src/preview2/render-context';
 import { createSelectionStore } from '../src/preview2/selection-store';
 import type { CompositionNode, RepeatNode, RepeatProps } from '../src/shared/composition/schema';
@@ -130,6 +131,33 @@ describe('repeat collection', () => {
     expect(list.props.sections).toMatchObject({ by: item('group'), showCount: true });
     expect(list.props.search).toBeDefined(); expect(list.props.filters).toBeDefined(); expect(list.props.sort).toBeDefined(); expect(list.props.where).toBeDefined(); expect(list.props.noMatchText).toBe('No matches');
   });
+  it('uses the declared initial sort and Native fixture ids for the home list and only resets when no rows match', () => {
+    cleanup();
+    const story = w08Story().document, node = story.pages[0].components[0] as RepeatNode;
+    const context = (localState: Record<string, string>): RenderContext => ({
+      mode: 'use', env: { read: () => ({ status: 'unavailable' }), localState }, house: {}, overlay: { entities: {}, local: {} },
+      field: id => story.localState?.find(field => field.id === id), local: id => { const field = story.localState?.find(field => field.id === id); return field ? { type: field.type === 'boolean' ? 'boolean' : 'string', value: localState[id] ?? field.initial } as import('../src/shared/composition/shell').LocalValue : undefined; },
+      records: { sources: story.dataSources, use: w08Records }, run: () => {}, store: createSelectionStore(), previous: new Map(),
+    });
+    const draw = (localState: Record<string, string> = {}) => createElement(RenderCtx.Provider, { value: context(localState) }, createElement(SurfaceChildrenContext.Provider, { value: [node] }, createElement(RepeatRenderer, { node })));
+    const view = render(draw());
+    const alpha = () => [...view.container.querySelectorAll('.sh-repeat-section-card')[0].querySelectorAll('.sh-repeat-row')].map(row => row.getAttribute('data-row-key')?.replace(/^s:/, ''));
+    expect(alpha()).toEqual(['row-0', 'row-12', 'row-15', 'row-18', 'row-21', 'row-24', 'row-27', 'row-3', 'row-6', 'row-9']);
+    expect(view.getByRole('combobox', { name: 'Sort' })).toHaveProperty('value', 'first');
+    expect(view.queryByRole('button', { name: 'Reset' })).toBeNull();
+    view.rerender(draw({ 'w08-search': 'Item 1' }));
+    expect(alpha().slice(0, 5)).toEqual(['row-0', 'row-12', 'row-15', 'row-18', 'row-9']);
+    expect([...view.container.querySelectorAll('.sh-repeat-section-card')][0].textContent).toContain('Item 13');
+    expect(view.getByText('Alpha (5)')).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Reset' })).toBeNull();
+    expect(view.getByRole('button', { name: 'Alpha only' })).toBeTruthy();
+    view.rerender(draw({ 'w08-search': 'zzzz' }));
+    expect(view.getByRole('button', { name: 'Reset' })).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Alpha only' })).toBeNull();
+    expect(view.queryByRole('combobox', { name: 'Sort' })).toBeNull();
+    expect(view.getByText('No matches')).toBeTruthy();
+    view.unmount();
+  });
   it('renders grouped rows inside one continuous card and counts beside section titles', () => {
     cleanup();
     const node = fixtureList(), siblings = [node], context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map() };
@@ -144,17 +172,25 @@ describe('repeat collection', () => {
   it('resets search, filters and sort atomically without losing earlier writes', () => {
     cleanup();
     const fields = { search: { id: 'search', type: 'string', initial: '', maxLength: 64 }, filter: { id: 'filter', type: 'boolean', initial: false }, sort: { id: 'sort', type: 'choice', initial: 'first', options: [{ id: 'first', label: 'Original' }, { id: 'second', label: 'Title' }] } } satisfies Record<string, LocalField>;
-    const values = { search: 'zzzz', filter: true, sort: 'second' };
+    const values = { search: 'Item 1', filter: true, sort: 'second' };
     function Host() {
       const [state, setState] = useState<Record<string, string | boolean>>(values);
       const context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: id => fields[id as keyof typeof fields], local: id => { const value = state[id]; return typeof value === 'boolean' ? { type: 'boolean', value } : typeof value === 'string' ? { type: 'string', value } : undefined; }, run: action => { if (action.type === 'set-local' && (action.value.type === 'string' || action.value.type === 'boolean')) { const value = action.value.value; setState(previous => ({ ...previous, [action.stateId]: value })); } }, store: createSelectionStore(), previous: new Map() };
       const props = { ...base, layout: 'list', search: { stateId: 'search', placeholder: 'Search' }, filters: [{ stateId: 'filter', label: 'Filter' }], sort: { stateId: 'sort', label: 'Sort' } } as RepeatProps;
-      return createElement(RenderCtx.Provider, { value: context }, createElement(RepeatControlsBar, { props }), createElement('output', null, JSON.stringify(state)));
+      return createElement(RenderCtx.Provider, { value: context }, createElement(RepeatControlsBar, { props, noMatch: state.search === 'zzzz' }), createElement('output', null, JSON.stringify(state)));
     }
     const view = render(createElement(Host));
+    expect(view.getByRole('combobox', { name: 'Sort' })).toHaveProperty('value', 'second');
+    expect(view.container.querySelector('.sh-repeat-sort span')?.textContent).toBe('Sort');
+    expect(view.queryByRole('button', { name: 'Reset' })).toBeNull();
+    expect(view.getByRole('button', { name: 'Filter' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(view.getByRole('textbox', { name: 'Search' }), { target: { value: 'zzzz' } });
+    expect(view.queryByRole('combobox', { name: 'Sort' })).toBeNull();
     view.getByRole('button', { name: 'Reset' }).click();
     expect(view.container.querySelector('output')?.textContent).toBe(JSON.stringify({ search: '', filter: false, sort: 'first' }));
     expect(view.queryByRole('button', { name: 'Reset' })).toBeNull();
+    expect(view.getByRole('button', { name: 'Filter' }).getAttribute('aria-pressed')).toBe('false');
+    expect(view.getByRole('combobox', { name: 'Sort' })).toHaveProperty('value', 'first');
     view.unmount();
   });
   it('keeps the pointer refresh action available to non-touch hosts', () => {
