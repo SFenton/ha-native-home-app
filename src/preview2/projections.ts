@@ -14,6 +14,8 @@ import {
   isActive as roomIsActive, lightsActive, lightSubtitle, type Group,
 } from './room-overview';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
+import { revertMs } from '../shared/composition/action-schema';
+import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
 
 /**
  * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity`, `power-toggle@1`,
@@ -35,6 +37,7 @@ export interface Overlay {
   entities: Readonly<Record<string, Partial<NativeState>>>;
   /** Scene values written by `set-local`, by local state id. */
   local: Readonly<Record<string, LocalValue>>;
+  optimistic?: GenericOptimisticStore;
 }
 export const emptyOverlay: Overlay = { entities: {}, local: {} };
 export type Phase = 'loading' | 'unavailable' | 'ready';
@@ -63,7 +66,28 @@ const isDead = (state: string | undefined) => !state || ['unavailable', 'unknown
 /** The entity as shown: the house's state with the overlay's fields on top. Undefined when the house lacks it. */
 export function shownEntity(house: House, overlay: Overlay, entityId: string): NativeState | undefined {
   const base = house.states?.get(entityId), change = overlay.entities[entityId];
-  return base && change ? { ...base, ...change } : base ?? (change ? { entityId, state: 'unknown', name: entityId, ...change } : undefined);
+  let shown = base && change ? { ...base, ...change } : base ?? (change ? { entityId, state: 'unknown', name: entityId, ...change } : undefined);
+  const layers = overlay.optimistic?.entityLayers(entityId) ?? [];
+  for (const layer of layers) {
+    if (layer.target.type !== 'entity') continue;
+    const path = layer.target.path;
+    if (path.length === 1 && path[0] === 'state' && typeof layer.value === 'string') shown = { ...(shown ?? { entityId, state: 'unknown', name: entityId }), state: layer.value };
+    if (path[0] === 'attributes' && path.length >= 2 && shown) {
+      const next = { ...shown.attributes };
+      if (path.length === 2) next[path[1]] = layer.value;
+      else {
+        const put = (value: Json | undefined, parts: string[]): Json => {
+          const object = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+          return { ...object, [parts[0]]: parts.length === 1 ? layer.value : put(object[parts[0]], parts.slice(1)) };
+        };
+        next[path[1]] = put(next[path[1]], path.slice(2));
+      }
+      shown = { ...shown, attributes: next };
+      const field = attributeAliases[path[1]] ?? snake(path[1]);
+      if (path.length === 2 && Object.hasOwn(shown, field)) (shown as Record<string, unknown>)[field] = layer.value;
+    }
+  }
+  return shown;
 }
 
 const jsonRecord = (value: Json | undefined): Record<string, Json> | undefined =>
@@ -275,12 +299,15 @@ function readEntity(house: House, overlay: Overlay, projection: Projection, path
   // The entity's id, for a node that draws more of the entity than its state (a room card's colour family).
   if (path.length === 1 && path[0] === 'entityId') return value(found.entityId);
   if (path[0] !== 'attributes' || path.length < 2) return unavailable;
-  const attribute = attributeOf(found, path[1]);
+  let attribute = attributeOf(found, path[1]);
+  for (const key of path.slice(2)) attribute = attribute && typeof attribute === 'object' && !Array.isArray(attribute) ? attribute[key] : undefined;
   return attribute === undefined ? unavailable : value(attribute);
 }
 /** The current value of a local state field: the overlay's write, else its initial value. */
 export function localValue(document: Pick<CompositionDocument, 'localState'>, overlay: Overlay, stateId: string): LocalValue | undefined {
   const field = document.localState?.find(item => item.id === stateId);
+  const layer = overlay.optimistic?.read({ type: 'local', id: stateId });
+  if (typeof layer === 'string' || typeof layer === 'number' || typeof layer === 'boolean') return { type: typeof layer, value: layer } as LocalValue;
   return overlay.local[stateId] ?? (field ? initialLocalValue(field) : undefined);
 }
 
@@ -379,12 +406,13 @@ export function applyOptimistic(house: House, before: Overlay, after: Overlay, c
   let overlay = after;
   const held: OptimisticState[] = [];
   for (const entry of call.optimistic ?? []) {
+    if (!('sourceId' in entry)) continue;
     const read = env.read(entry.sourceId, ['entityId']);
     if (read.status !== 'value' || typeof read.value !== 'string') continue;
     const entityId = read.value, was = shownEntity(house, before, entityId);
     if (!was || was.state !== shownEntity(house, after, entityId)?.state || was.state === entry.value) continue;
     overlay = { ...overlay, entities: { ...overlay.entities, [entityId]: { ...overlay.entities[entityId], state: entry.value } } };
-    held.push({ entityId, value: entry.value, revertAfterMs: entry.revertAfterSeconds * 1000 });
+    held.push({ entityId, value: entry.value, revertAfterMs: revertMs(entry)! });
   }
   return { overlay, held };
 }

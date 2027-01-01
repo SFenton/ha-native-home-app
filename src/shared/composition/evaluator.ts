@@ -46,6 +46,7 @@ export function notifyEvaluation(observer: EvaluationObserver, event: Evaluation
 }
 /** The state snapshot an evaluation reads. */
 export interface Environment {
+  action?: { results: Readonly<Record<string, Json>>; states: Readonly<Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'>> };
   /** The value at `path` of a declared source (`['state']` or `['attributes', ...]` for an entity; a read field for a model). */
   read(sourceId: string, path: string[]): ReadResult;
   /** The signed-in person; undefined before the connection knows them. */
@@ -209,9 +210,14 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
         const flow = typeof env.flow === 'object' ? env.flow : undefined;
         result = flow && Object.hasOwn(flow.draft, from.key) ? value(flow.draft[from.key] as Json) : unavailable;
       } else if (from.type === 'result') {
+        if (env.action) {
+          const found = env.action.states[from.operation] === 'succeeded' ? env.action.results[from.operation] : undefined;
+          result = found === undefined ? unavailable : value(valueAt(found, from.path));
+        } else {
         const flow = typeof env.flow === 'object' ? env.flow : undefined;
         const found = flow?.ops[from.operation] === 'succeeded' ? flow.results[from.operation] : undefined;
         result = found === undefined ? unavailable : value(valueAt(found, from.path));
+        }
       } else {
         const found = typeof env.flow === 'object' ? env.flow.input : undefined;
         result = found === undefined ? unavailable : value(found);
@@ -452,7 +458,7 @@ function predicateResult(predicate: Predicate | FormFlowPredicate, env: Environm
     }
     case 'operation': {
       const flow = typeof env.flow === 'object' ? env.flow : undefined;
-      const state = flow?.ops[predicate.id] ?? 'idle';
+      const state = env.action?.states[predicate.id] ?? flow?.ops[predicate.id] ?? 'idle';
       return predicate.is.includes(state) ? 'yes' : 'no';
     }
     case 'all': return all(predicate.of.map(part => evaluatePredicate(part, env)));

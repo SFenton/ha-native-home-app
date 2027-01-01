@@ -4,6 +4,7 @@ import { identifierSchema } from '../validation';
 import type { Json } from '../types';
 import type { CompositionIssue } from './json';
 import { attachSchemaAccounting, beginSchemaAccounting, reportAccounting } from './studio-logic/accounting';
+import { localValueSchema } from './shell';
 
 /**
  * The generic grammar the native app accepts (`ServerUIOperand`, `ServerUIPredicate`, `ServerUICallService`,
@@ -236,9 +237,18 @@ const confirmationSchema = z.discriminatedUnion('type', [
     when: predicateBase.optional(),
   }),
 ]);
-const optimisticSchema = object({
-  sourceId: id, value: text(160), revertAfterSeconds: z.number().min(0.1).max(60), failsOnTimeout: z.boolean(),
-});
+const legacyOptimistic = object({ sourceId: id, value: text(160), revertAfterSeconds: z.number().min(.1).max(60), failsOnTimeout: z.boolean(), revertMs: z.number().optional() });
+const optimisticPolicy = { revertMs: z.number().int().min(100).max(300_000), revertAfterSeconds: z.number().optional(), clearOn: z.enum(['confirmation', 'liveChange']).optional(), failsOnTimeout: z.boolean().optional() };
+const optimisticKey = object({ field: text(160), value: formFlowOperandBase });
+const optimisticTarget = object({ type: z.literal('pipeline-item'), sourceId: id, key: optimisticKey });
+export const optimisticEntrySchema = z.union([
+  legacyOptimistic,
+  object({ ...optimisticPolicy, target: object({ type: z.literal('ha-entity'), sourceId: id, path: z.array(text(160)).min(1).max(8) }), value: formFlowOperandBase }),
+  object({ ...optimisticPolicy, target: optimisticTarget, op: z.literal('patch'), fields: z.record(text(160), formFlowOperandBase) }),
+  object({ ...optimisticPolicy, target: optimisticTarget, op: z.literal('insert'), item: object({ type: z.literal('object'), fields: z.record(text(160), formFlowOperandBase) }), at: z.enum(['start', 'end']) }),
+  object({ ...optimisticPolicy, target: optimisticTarget, op: z.literal('remove') }),
+  object({ target: object({ type: z.literal('local-state'), stateId: id }), value: z.union([localValueSchema, formFlowOperandBase]), revertMs: z.number().optional(), revertAfterSeconds: z.number().optional() }),
+]);
 const callServiceBase = object({
   type: z.literal('call-service'),
   domain: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), service: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
@@ -247,9 +257,10 @@ const callServiceBase = object({
     floor_id: operandBase.optional(), label_id: operandBase.optional(),
   }).optional(),
   data: objectOperand.optional(),
-  optimistic: z.array(optimisticSchema).max(16).optional(),
+  optimistic: z.array(optimisticEntrySchema).max(16).optional(),
   confirmation: confirmationSchema.optional(),
   feedback: z.literal('policy').optional(),
+  timeoutSeconds: z.number().int().min(1).max(60).optional(),
 });
 export type CallService = z.infer<typeof callServiceBase>;
 export type CallConfirmation = z.infer<typeof confirmationSchema>;
@@ -269,7 +280,7 @@ export interface ExpressionFacts {
   /** Sources named by a read or a predicate, for the compiler's reference checks. */
   references: { sourceId: string; path: string[]; pointer: string; kind: 'string' | 'number' | 'boolean' | 'entity-id' | undefined;
     /** Set for `raw-state`, `last-changed` and the list reads, which stand only on an `ha-entity` source; `list` also needs an attribute path. */ entityOnly?: 'raw' | 'changed' | 'list' }[];
-  optimisticReferences: { sourceId: string; pointer: string }[];
+  optimisticReferences: { sourceId: string; pointer: string; target?: 'ha-entity' | 'pipeline-item' | 'local-state'; path?: string[]; field?: string }[];
   usedOperands: boolean;
   usesControl: boolean;
   /** Capability names (without `sh.` and `@1`) the walk found beyond the base grammar: `pipeline-operands`, `conditions`, `rules`. */
@@ -347,7 +358,7 @@ class Checker implements ExpressionFacts {
    * `controlStoppers` is the stopper ids of a dial control's one call (`sh.dial-control@1`): there every `control` names one of them. `'any'` is the
    * schema's own pass, which leaves that to the compiler. Absent, a `control` names none (a bound control, a swipe, or a stopper's own call).
    */
-  constructor(private readonly allowControl: boolean, private readonly flow: boolean | 'form' = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
+  constructor(private readonly allowControl: boolean, private readonly flow: boolean | 'form' | 'action' = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
   add(code: CompositionIssue['code'], pointer: string) { this.issues.push({ code, pointer }); }
   start(nodes: number, pointer: string) {
     this.budget = nodes;
@@ -388,7 +399,7 @@ class Checker implements ExpressionFacts {
           this.path(value.from.path, at('from', 'path'));
           this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
         } else {
-          if (this.flow !== 'form') this.add('invalid_combination', at('from'));
+          if (this.flow !== 'form' && !(this.flow === 'action' && value.from.type === 'result')) this.add('invalid_combination', at('from'));
           if (value.from.type === 'result') this.path(value.from.path, at('from', 'path'), 'invalid_value');
         }
         break;
@@ -633,7 +644,7 @@ class Checker implements ExpressionFacts {
         break;
       case 'operation':
         this.needs.add('conditions');
-        if (this.flow !== 'form') this.add('invalid_combination', pointer);
+        if (this.flow !== 'form' && this.flow !== 'action') this.add('invalid_combination', pointer);
         break;
     }
   }
@@ -649,8 +660,24 @@ class Checker implements ExpressionFacts {
       if (operand.type === 'literal' && !isIdentifier(operand.value)) this.add('invalid_value', `${at}/value`);
       if (value.data && Object.hasOwn(value.data.fields, key)) this.add('invalid_combination', at);
     }
-    value.optimistic?.forEach((entry, index) =>
-      this.optimisticReferences.push({ sourceId: entry.sourceId, pointer: `${pointer}/optimistic/${index}/sourceId` }));
+    value.optimistic?.forEach((entry, index) => {
+      const at = `${pointer}/optimistic/${index}`;
+      if ('revertMs' in entry && 'revertAfterSeconds' in entry) this.add('invalid_value', `${at}/revertAfterSeconds`);
+      if ('target' in entry && entry.target.type === 'local-state' && ('revertMs' in entry || 'revertAfterSeconds' in entry) && !('revertMs' in entry && 'revertAfterSeconds' in entry)) this.add('invalid_combination', at);
+      if ('sourceId' in entry) this.optimisticReferences.push({ sourceId: entry.sourceId, pointer: `${at}/sourceId` });
+      else if (entry.target.type === 'local-state') {
+        this.optimisticReferences.push({ sourceId: entry.target.stateId, pointer: `${at}/target/stateId`, target: 'local-state' });
+        if ('value' in entry && 'type' in entry.value && ['literal', 'read', 'format', 'math', 'choose', 'control', 'viewer', 'object', 'list', 'map', 'count', 'list-includes', 'list-count', 'raw-state', 'last-changed', 'clock', 'date', 'index', 'item', 'param', 'step'].includes(entry.value.type)) this.operand(entry.value as FormFlowOperand, `${at}/value`, 1);
+      } else if (entry.target.type === 'ha-entity') {
+        this.optimisticReferences.push({ sourceId: entry.target.sourceId, pointer: `${at}/target/sourceId`, target: 'ha-entity', path: entry.target.path });
+        if ('value' in entry) this.operand(entry.value as FormFlowOperand, `${at}/value`, 1);
+      } else {
+        this.optimisticReferences.push({ sourceId: entry.target.sourceId, pointer: `${at}/target/sourceId`, target: 'pipeline-item', field: entry.target.key.field });
+        this.operand(entry.target.key.value, `${at}/target/key/value`, 1);
+        if ('op' in entry && entry.op === 'patch') for (const [key, val] of Object.entries(entry.fields)) this.operand(val as FormFlowOperand, `${at}/fields/${key}`, 1);
+        if ('op' in entry && entry.op === 'insert') this.operand(entry.item, `${at}/item`, 1);
+      }
+    });
     if (value.confirmation?.type === 'additional' && !value.confirmation.cancelLabel) this.add('invalid_value', `${pointer}/confirmation/cancelLabel`);
     if (value.confirmation?.type === 'additional' && value.confirmation.when) {
       this.needs.add('confirm-when');
@@ -677,7 +704,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
    * `controlStoppers` is the stopper ids of a dial control's one call (`sh.dial-control@1`): there every `control` names one of them. `'any'` is the
    * schema's own pass, which leaves that to the compiler. Absent, a `control` names none (a bound control, a swipe, or a stopper's own call).
    */
-  constructor(private readonly allowControl: boolean, private readonly flow: boolean | 'form' = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
+  constructor(private readonly allowControl: boolean, private readonly flow: boolean | 'form' | 'action' = false, private readonly scope?: ItemScope, private readonly controlStoppers?: readonly string[] | 'any') {}
   add(code: CompositionIssue['code'], pointer: string) { this.issues.push({ code, pointer }); }
   start(nodes: number, pointer: string) {
     this.budget = nodes;
@@ -703,7 +730,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
           this.path(value.from.path, at('from', 'path'));
           this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
         } else {
-          if (this.flow !== 'form') this.add('invalid_combination', at('from'));
+          if (this.flow !== 'form' && !(this.flow === 'action' && value.from.type === 'result')) this.add('invalid_combination', at('from'));
           if (value.from.type === 'result') this.path(value.from.path, at('from', 'path'), 'invalid_value');
         }
         break;
@@ -936,7 +963,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'operation':
         this.needs.add('conditions');
-        if (this.flow !== 'form') this.add('invalid_combination', pointer);
+        if (this.flow !== 'form' && this.flow !== 'action') this.add('invalid_combination', pointer);
         break;
     }
   }
@@ -952,8 +979,24 @@ const PlainChecker = class Checker implements ExpressionFacts {
       if (operand.type === 'literal' && !isIdentifier(operand.value)) this.add('invalid_value', `${at}/value`);
       if (value.data && Object.hasOwn(value.data.fields, key)) this.add('invalid_combination', at);
     }
-    value.optimistic?.forEach((entry, index) =>
-      this.optimisticReferences.push({ sourceId: entry.sourceId, pointer: `${pointer}/optimistic/${index}/sourceId` }));
+    value.optimistic?.forEach((entry, index) => {
+      const at = `${pointer}/optimistic/${index}`;
+      if ('revertMs' in entry && 'revertAfterSeconds' in entry) this.add('invalid_value', `${at}/revertAfterSeconds`);
+      if ('target' in entry && entry.target.type === 'local-state' && ('revertMs' in entry || 'revertAfterSeconds' in entry) && !('revertMs' in entry && 'revertAfterSeconds' in entry)) this.add('invalid_combination', at);
+      if ('sourceId' in entry) this.optimisticReferences.push({ sourceId: entry.sourceId, pointer: `${at}/sourceId` });
+      else if (entry.target.type === 'local-state') {
+        this.optimisticReferences.push({ sourceId: entry.target.stateId, pointer: `${at}/target/stateId`, target: 'local-state' });
+        if ('value' in entry && 'type' in entry.value && ['literal', 'read', 'format', 'math', 'choose', 'control', 'viewer', 'object', 'list', 'map', 'count', 'list-includes', 'list-count', 'raw-state', 'last-changed', 'clock', 'date', 'index', 'item', 'param', 'step'].includes(entry.value.type)) this.operand(entry.value as FormFlowOperand, `${at}/value`, 1);
+      } else if (entry.target.type === 'ha-entity') {
+        this.optimisticReferences.push({ sourceId: entry.target.sourceId, pointer: `${at}/target/sourceId`, target: 'ha-entity', path: entry.target.path });
+        if ('value' in entry) this.operand(entry.value as FormFlowOperand, `${at}/value`, 1);
+      } else {
+        this.optimisticReferences.push({ sourceId: entry.target.sourceId, pointer: `${at}/target/sourceId`, target: 'pipeline-item', field: entry.target.key.field });
+        this.operand(entry.target.key.value, `${at}/target/key/value`, 1);
+        if ('op' in entry && entry.op === 'patch') for (const [key, val] of Object.entries(entry.fields)) this.operand(val as FormFlowOperand, `${at}/fields/${key}`, 1);
+        if ('op' in entry && entry.op === 'insert') this.operand(entry.item, `${at}/item`, 1);
+      }
+    });
     if (value.confirmation?.type === 'additional' && !value.confirmation.cancelLabel) this.add('invalid_value', `${pointer}/confirmation/cancelLabel`);
     if (value.confirmation?.type === 'additional' && value.confirmation.when) {
       this.needs.add('confirm-when');
@@ -985,7 +1028,7 @@ const isIdentifier = (value: unknown) => typeof value === 'string' ? value.lengt
   : Array.isArray(value) && value.length > 0 && value.every(item => typeof item === 'string' && item.length > 0);
 
 /** Checks one operand the way the app's parser does. `allowControl` is true only inside a control's own call. */
-export function checkOperand(value: FormFlowOperand, pointer: string, allowControl = false, flow: boolean | 'form' = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
+export function checkOperand(value: FormFlowOperand, pointer: string, allowControl = false, flow: boolean | 'form' | 'action' = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
   if (observer) return observedOperand(new Checker(allowControl, flow, scope), value, pointer, observer);
   const checker = new PlainChecker(allowControl, flow, scope);
   checker.start(MAX_EXPRESSION_NODES, pointer); checker.operand(value, pointer, 1); return checker;
@@ -995,12 +1038,12 @@ function observedOperand(checker: Checker, value: FormFlowOperand, pointer: stri
   return observedFacts(checker);
 }
 /** Checks one predicate. */
-export function checkPredicate(value: FormFlowPredicate, pointer: string, flow: boolean | 'form' = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
+export function checkPredicate(value: FormFlowPredicate, pointer: string, flow: boolean | 'form' | 'action' = false, scope?: ItemScope, observer?: BudgetAccountingObserver): ExpressionFacts {
   if (observer) return observedPredicate(new Checker(false, flow, scope), value, pointer, flow, observer);
   const checker = new PlainChecker(false, flow, scope);
   checker.start(MAX_EXPRESSION_NODES, pointer); if (flow === true) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); return checker;
 }
-function observedPredicate(checker: Checker, value: FormFlowPredicate, pointer: string, flow: boolean | 'form', observer: BudgetAccountingObserver) {
+function observedPredicate(checker: Checker, value: FormFlowPredicate, pointer: string, flow: boolean | 'form' | 'action', observer: BudgetAccountingObserver) {
   observing(checker, observer, () => { checker.start(MAX_EXPRESSION_NODES, pointer); if (flow === true) checker.beginCondition(pointer); checker.predicate(value, pointer, 1); });
   return observedFacts(checker);
 }

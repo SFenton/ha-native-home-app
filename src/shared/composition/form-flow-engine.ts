@@ -2,6 +2,7 @@ import type { Json } from '../types';
 import { evaluateOperand, evaluatePredicate, unavailable, type Environment } from './evaluator';
 import type { FormFlow, FormFlowAction, FormFlowCamera, FormFlowDraftKey, FormFlowField, FormFlowOperation } from './form-flow';
 import type { FormFlowOperand, FormFlowPredicate } from './expression';
+import { ActionEngine, ActionError, lowerFormOperation } from './action-engine';
 
 export class FlowCallError extends Error {
   constructor(readonly reason: 'timeout' | 'transport') {
@@ -31,6 +32,8 @@ export interface FlowSnapshot {
   error: string | null;
   busy: boolean;
   canSubmit: boolean;
+  blockingFailureMessage: string | null;
+  hasUnrecoverableSubmitBlock: boolean;
   visibleFields: string[];
   done: boolean;
 }
@@ -113,6 +116,9 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   const abandoned = new Map<string, { generation: number; reject: () => void }>();
   const idempotency = new Map<string, { fingerprint: string; value: string }>();
   const uuidNumbers = new Map<string, number>();
+  const engine = new ActionEngine({ call: async op => {
+    try { return await host.call(op); } catch (cause) { throw cause instanceof FlowCallError ? new ActionError(cause.reason) : cause; }
+  }, uuid: host.uuid });
   const pendingCalls: FlowCallSnapshot[] = [];
   const history: number[] = [];
   const visitedSteps = new Set<number>([0]);
@@ -222,6 +228,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
   const close = () => {
     if (closed) return;
+    engine.clear();
     for (const operation of flow.operations ?? []) {
       if (states[operation.id] !== 'running') continue;
       abandon(operation.id);
@@ -272,6 +279,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
   const failed = (operation: FormFlowOperation, generation: number, response?: Json, cause?: unknown) => {
     if (generation !== generations[operation.id]) return;
+    if (inFlight[operation.id]?.generation === generation) delete inFlight[operation.id];
     states[operation.id] = 'failed';
     const message = text(operation.failureText, response === undefined ? undefined : { id: operation.id, response });
     failureMessages[operation.id] = message;
@@ -287,6 +295,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     const operation = operations.get(id);
     if (!operation) return Promise.resolve();
     if (operation.when && !condition(operation.when)) {
+      engine.cancel(id);
       abandon(id);
       generations[id] = (generations[id] ?? 0) + 1;
       states[id] = 'skipped';
@@ -316,43 +325,20 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     const generation = ++generations[id];
     states[id] = 'running';
     const callInput = withIdempotency(operation, evaluated);
+    const engineInput = callInput;
     changed();
-    const work = enqueue({
-      id, generation, run: async () => {
+    const work = (async () => {
         if (generation !== generations[id]) return;
         const data = callInput.data;
-        if (byteLength(data) > 2 * 1024 * 1024) { failed(operation, generation, undefined, new Error('data-too-big')); return; }
-        const timed = async () => {
-          let timer: ReturnType<typeof setTimeout> | undefined;
-          try {
-            let rejectAbandoned!: () => void;
-            const cancellation = new Promise<never>((_resolve, reject) => {
-              rejectAbandoned = () => reject(new FlowCallError('transport'));
-              abandoned.set(id, { generation, reject: rejectAbandoned });
-            });
-            return await Promise.race([
-              host.call({
-                id: operation.id,
-                service: operation.service, ...(callInput.target === undefined ? {} : { target: callInput.target }),
-                data, timeoutMs: operation.timeoutSeconds * 1000, response: operation.kind === 'response',
-              }),
-              new Promise<never>((_resolve, reject) => {
-                timer = setTimeout(() => reject(new FlowCallError('timeout')), operation.timeoutSeconds * 1000);
-                (timer as unknown as { unref?: () => void }).unref?.();
-              }),
-              cancellation,
-            ]);
-          } finally {
-            if (timer !== undefined) clearTimeout(timer);
-            if (abandoned.get(id)?.generation === generation) abandoned.delete(id);
-          }
-        };
         pendingCalls.push({ id, service: operation.service, ...(callInput.target === undefined ? {} : { target: callInput.target }), data });
         changed();
         let response: Json;
-        try { response = await timed(); }
-        catch (cause) { failed(operation, generation, undefined, cause); return; }
+        const normalized = lowerFormOperation(operation, engineInput.target, engineInput.data);
+        const outcome = await engine.call({ ...normalized, idempotencyKey: undefined, fingerprint: evaluated.fingerprint, policy: reusesInput ? 'reuse' : 'replace', accept: response => !operation.failWhen || !condition(operation.failWhen, { id, response }) }, { queue: true });
+        if (outcome.state !== 'succeeded') { if (outcome.state === 'failed') failed(operation, generation, outcome.result, outcome.result === undefined ? new Error('transport') : undefined); return; }
+        response = outcome.result ?? null;
         if (generation !== generations[id]) return;
+        if (inFlight[id]?.generation === generation) delete inFlight[id];
         const bytes = byteLength(response);
         if (bytes > 256 * 1024) { failed(operation, generation, undefined, new Error('response-too-big')); return; }
         const current = { id, response };
@@ -360,6 +346,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         results[id] = response;
         states[id] = 'succeeded';
         lastSuccess[id] = evaluated.fingerprint;
+        idempotency.delete(id);
         for (const assignment of operation.assign ?? []) {
           if (generation !== generations[id]) return;
           if (assignment.when && !condition(assignment.when, current)) continue;
@@ -371,10 +358,9 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         if (matched) status = { text: text(matched.text, current), severity: matched.severity };
         changed();
         for (const next of operation.then ?? []) void startOperation(next, input, false, false);
-      },
-    });
+      })();
     const promise = work.then(() => {
-      if (inFlight[id]?.promise === promise) delete inFlight[id];
+      if (inFlight[id]?.promise === promise && inFlight[id]?.generation === generation) delete inFlight[id];
     });
     inFlight[id] = { fingerprint: evaluated.fingerprint, promise, generation };
     return promise;
@@ -448,6 +434,14 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     return evaluatePredicate(flow.submit.requires, environment(undefined, undefined, values)) === 'yes';
   };
   const submitReady = () => !blockingBusy() && !blockedOperation();
+  const blockingFailureMessage = () => {
+    const blocked = blockedOperation();
+    return blocked ? failureMessages[blocked.id] ?? text(blocked.failureText) : null;
+  };
+  const hasUnrecoverableSubmitBlock = () => {
+    const blocked = blockedOperation();
+    return !!blocked && !(flow.submit.ensure ?? []).includes(blocked.id);
+  };
 
   const submit = async () => {
     if (flow.submit.requires && !requiresSatisfied()) {
@@ -525,7 +519,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       }));
       return {
         step: flow.steps[stepIndex].id, draft: { ...draft }, touched: [...touched].sort(),
-        ops: operationState(), calls, status, error, busy: blockingBusy(), canSubmit: submitReady(),
+        ops: operationState(), calls, status, error, busy: blockingBusy(), canSubmit: !blockingBusy() && !hasUnrecoverableSubmitBlock(), blockingFailureMessage: blockingFailureMessage(), hasUnrecoverableSubmitBlock: hasUnrecoverableSubmitBlock(),
         visibleFields: visibleFields(), done,
       };
     },

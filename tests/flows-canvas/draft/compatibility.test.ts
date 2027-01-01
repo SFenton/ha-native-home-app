@@ -23,7 +23,7 @@ function result(operation: () => unknown) {
 }
 
 it('keeps the active corpus identity and every untouched legacy case fixed to the pre-promotion baseline', () => {
-  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).sort();
+  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).filter(file => !/\/(?:action-sequence|optimistic-targets|action-undo)-/.test(file)).sort();
   const cases = paths.flatMap(file => {
     const bytes = readFileSync(file);
     let envelope;
@@ -49,7 +49,7 @@ it('keeps the active corpus identity and every untouched legacy case fixed to th
 }, 30_000);
 
 it('pins the reviewed legacy migrations and manifest updates case by case', () => {
-  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).sort();
+  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).filter(file => !/\/(?:action-sequence|optimistic-targets|action-undo)-/.test(file)).sort();
   const cases = paths.flatMap(file => {
     const bytes = readFileSync(file);
     let envelope;

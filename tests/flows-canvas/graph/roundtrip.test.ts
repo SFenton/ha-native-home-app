@@ -353,7 +353,7 @@ describe('G-roundtrip shared contract corpus', () => {
         expect(result.ok, `${file}: ${JSON.stringify(result.ok ? [] : result.errors.map(({ code, pointer }) => ({ code, pointer })))}`).toBe(true);
       }
   });
-  it.each(readdirSync(path.join(directory, 'evaluation')).filter(name => name.endsWith('.json')))('retains evaluation subject %s without declaring rejected inputs accepted', file => {
+  it.each(readdirSync(path.join(directory, 'evaluation')).filter(name => name.endsWith('.json') && !name.startsWith('action-engine-') && !name.startsWith('form-flow-')))('retains evaluation subject %s without declaring rejected inputs accepted', file => {
       const entry = read(`evaluation/${file}`);
       if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Expected evaluation case.');
       const graph = lift(entry.subject, { kind: 'document' });

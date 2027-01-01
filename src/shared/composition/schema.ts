@@ -41,6 +41,7 @@ import {
   HUMIDIFIER_INFO_PROJECTION, humidifierInfoBindingSchema, humidifierInfoProblems, humidifierInfoPropsSchema,
 } from './humidifier-info';
 import { formFlowSchema, type FormFlow } from './form-flow';
+import { sequenceActionSchema } from './action-schema';
 
 export { badgeSchema };
 
@@ -98,7 +99,7 @@ const homeNavigationAction = z.discriminatedUnion('type', [
   object({ type: z.literal('dismiss-then-push'), destination: push }),
 ]);
 export const compositionActionSchema = z.union([
-  navigationAction, domainAction, callServiceSchema,
+  navigationAction, domainAction, callServiceSchema, sequenceActionSchema,
   object({ type: z.literal('back') }),
   object({ type: z.literal('dismiss'), scope: z.literal('current-modal') }),
   object({ type: z.literal('set-local'), stateId: id, value: localValueSchema }),

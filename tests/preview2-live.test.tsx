@@ -9,7 +9,7 @@ import { createEnvironment, emptyOverlay, shownEntity } from '../src/preview2/pr
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { RenderCtx, useRender, type RenderContext } from '../src/preview2/render-context';
 import { useHouseStates } from '../src/preview2/useHouseStates';
-import { deliverCall, SEND_USE_CALLS_TO_HOME_ASSISTANT } from '../src/preview2/live-calls';
+import { deliverCall, SEND_USE_CALLS_TO_HOME_ASSISTANT } from '../src/preview2/action-executor';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 import type { NativeState } from '../src/shared/native-state';
 

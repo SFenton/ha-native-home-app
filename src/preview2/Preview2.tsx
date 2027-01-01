@@ -6,10 +6,17 @@ import { AlertOverlay } from './AlertOverlay';
 import type { AlertSpec } from './alert';
 import { DeviceFrame, STAGE_PADDING, useAutoFit } from './DeviceFrame';
 import { usePreviewClock, useReadsSecondClock } from './clock';
-import { createEnvironment, localValue, revertOptimistic, type House, type Overlay } from './projections';
+import { applyCall, createEnvironment, localValue, type House, type Overlay } from './projections';
+import { evaluateOperand } from './evaluate';
+import { resolveAction } from '../shared/composition/evaluator';
+import { attributeOf } from './projections';
 import { buildDocumentIndex, type SelectionKey } from './model';
 import { currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, type NavAction, type NavState, type NavSurface } from './navigation';
-import { deliverCall } from './live-calls';
+import { createPreviewActionEngine, deliverCall, type ActionOutcomeMode } from './action-executor';
+import { ActionToast } from './ActionToast';
+import { ChooseSheetOverlay } from './ChooseSheetOverlay';
+import type { ActionToastOffer } from '../shared/composition/action-engine';
+import type { ActionStep } from '../shared/composition/action-schema';
 import type { LiveHouse } from './live-house';
 import { RenderCtx, type RenderContext, type StatePreview } from './render-context';
 import type { ItemScope, UseRecords } from './flow-records';
@@ -91,6 +98,7 @@ export interface Preview2Props {
   statePreview?: StatePreview;
   /** Reads a vacuum map camera's PNG for the live map (`RenderContext.mapPicture`); without it the map is a schematic. */
   mapPicture?: RenderContext['mapPicture'];
+  actionOutcome?: ActionOutcomeMode;
 }
 
 const loadingHouse: House = {};
@@ -125,25 +133,23 @@ export default function Preview2(props: Preview2Props) {
   const completionTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const echoTimers = useRef(new Map<string, Set<ReturnType<typeof setTimeout>>>());
   const echoPrevious = useRef(new Map<string, number>());
-  const heldTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const [toast, setToast] = useState<ActionToastOffer>();
+  const [failure, setFailure] = useState<string>();
+  const [choose, setChoose] = useState<{ step: Extract<ActionStep, { type: 'choose-sheet' }>; message?: string; resolve(value?: string): void }>();
+  const executor = useRef<ReturnType<typeof createPreviewActionEngine> | undefined>(undefined);
+  const execution = useRef<{ control?: Json; scope?: ItemScope; sender?: string }>({});
+  const declarations = useRef(new Map<string, number>());
+  const [revision, setRevision] = useState(0);
+  useEffect(() => { setRevision(value => value + 1); }, [document]);
   useEffect(() => () => {
     for (const timer of completionTimers.current) clearTimeout(timer);
     for (const timers of echoTimers.current.values()) for (const timer of timers) clearTimeout(timer);
-    for (const timer of heldTimers.current.values()) clearTimeout(timer);
   }, []);
   /** Lays a plan's change over the house, and takes each declared state off again after its time. */
   const lay = useCallback((plan: ActionPlan) => {
     if (!plan.overlay) return;
     const write = (overlay: Overlay) => { latest.current = { ...latest.current, overlay }; latest.current.onOverlayChange(overlay); };
     write(plan.overlay);
-    for (const held of plan.held ?? []) {
-      clearTimeout(heldTimers.current.get(held.entityId));
-      heldTimers.current.set(held.entityId, setTimeout(() => {
-        heldTimers.current.delete(held.entityId);
-        const next = revertOptimistic(latest.current.overlay, held);
-        if (next !== latest.current.overlay) write(next);
-      }, held.revertAfterMs));
-    }
   }, []);
   const commit = useCallback((next: NavState) => {
     const from = latest.current;
@@ -153,18 +159,62 @@ export default function Preview2(props: Preview2Props) {
     const before = currentSurface(from.document, from.nav), after = currentSurface(from.document, next);
     if (!sameSurface(before, after)) from.onSurfaceChange(after);
   }, []);
+  const ensureExecutor = useCallback(() => {
+    const get = () => latest.current;
+    if (!executor.current) executor.current = createPreviewActionEngine({
+      mode: () => get().actionOutcome ?? 'auto', onChange: () => setRevision(value => value + 1),
+      environment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { ...get().overlay, optimistic: executor.current?.store }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
+      liveEnvironment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { entities: {}, local: {} }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
+      target: id => { const source = get().document.dataSources.find(item => item.id === id); return source?.kind === 'ha-entity' && source.entityId.type === 'literal' ? source.entityId.value : id.includes('.') ? id : undefined; },
+      field: id => get().document.localState?.find(field => field.id === id),
+      local: id => localValue(get().document, get().overlay, id)?.value, setLocal: (id, value) => { const current = get(); if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') current.onOverlayChange({ ...current.overlay, local: { ...current.overlay.local, [id]: { type: typeof value, value } as import('../shared/composition/shell').LocalValue } }); },
+      navigate: nav => { if (nav.type === 'back' || nav.type === 'dismiss') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); else if (nav.type === 'push' || nav.type === 'present' || nav.type === 'select-tab' || nav.type === 'dismiss-then-push') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); },
+      confirm: (step, message) => new Promise(resolve => setPending({ alert: { title: step.title, message, confirmLabel: step.confirmLabel, cancelLabel: 'Cancel', destructive: step.destructive }, then: () => resolve(true), onComplete: ok => resolve(ok) })),
+      choose: (step, message) => new Promise(resolve => setChoose({ step, message, resolve })),
+      failure: message => { setFailure(message); setTimeout(() => setFailure(undefined), 4000); },
+    });
+    return executor.current;
+  }, [commit]);
   // Use mode: an action that asks first waits for the person's answer to the alert.
   const [pending, setPending] = useState<{ action?: CompositionActionSlot; control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; alert: AlertSpec; then?: () => void; onComplete?: (ok: boolean) => void }>();
   const execute = useCallback((action: CompositionActionSlot, control: Json | undefined, confirmed: boolean, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string, onComplete?: (ok: boolean) => void) => {
     const now = latest.current;
     if (now.mode !== 'use') { onComplete?.(true); return; }
+    execution.current = { control, scope, sender };
+    const environment = createEnvironment(now.document, now.live?.house ?? now.house ?? loadingHouse, now.overlay, control);
+    if (scope) { environment.item = scope.item; environment.index = scope.index; }
+    const leaf = resolveAction(action, environment);
+    if (leaf?.type === 'sequence' || leaf?.type === 'call-service' || leaf?.type === 'domain') {
+      const runtime = ensureExecutor();
+      if (leaf.type === 'sequence') {
+        void runtime.engine.sequence(leaf, { controlKey: sender ?? 'sequence', visualSite: sender ?? 'sequence', toast: setToast }).then(() => onComplete?.(true));
+        return;
+      }
+    }
     const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
     const echo = onComplete ? now.deviceEcho : undefined;
     const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope }, delay > 0 || Boolean(echo));
     if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
     markPerson();
-    lay(plan);
-    if (plan.call) deliverCall(plan.call);
+    if (plan.call) {
+      const call = plan.call;
+      const overlay = now.overlay, house = now.live?.house ?? now.house ?? loadingHouse;
+      const env = createEnvironment(now.document, house, overlay, control);
+      if (controlValues) env.controlValues = controlValues;
+      if (scope) { env.item = scope.item; env.index = scope.index; }
+      const resolved = resolveAction(action, env), authored = resolved?.type === 'call-service' ? resolved : undefined;
+      const next = applyCall(house, overlay, call);
+      if (!delay && !echo) lay({ overlay: next === overlay ? undefined : next });
+      if (executor.current) {
+        const target: Record<string, Json> = {};
+        for (const [name, operand] of Object.entries(authored?.target ?? {})) if (operand) { const found = evaluateOperand(operand, env); if (found.status === 'value') target[name] = found.value; }
+        if (call.entityIds.length && !target.entity_id) target.entity_id = call.entityIds.length === 1 ? call.entityIds[0] : call.entityIds;
+        const optimistic = authored?.optimistic?.filter(entry => 'target' in entry || delay > 0 || echo || plan.held?.some(held => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === held.entityId; }) || call.entityIds.some(id => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === id; }));
+        const key = sender ?? `${call.domain}.${call.service}`;
+        void executor.current.engine.call({ id: `${call.domain}.${call.service}`, domain: call.domain, service: call.service, target: Object.keys(target).length ? target : undefined, data: call.data, response: false, timeoutMs: authored?.timeoutSeconds === undefined ? undefined : authored.timeoutSeconds * 1000, optimistic }, { controlKey: key, visualSite: key.split('#')[0], policy: control !== undefined ? 'latest' : 'ignore' });
+      }
+      deliverCall(call);
+    } else lay(plan);
     if (plan.simulated) now.onSimulatedCall?.(plan.simulated);
     if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender));
     if (plan.call && (delay || echo)) {
@@ -172,7 +222,8 @@ export default function Preview2(props: Preview2Props) {
       const apply = (value: Json | undefined) => {
         const current = latest.current;
         const input = { document: current.document, house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control: value, controlValues, confirmed, scope };
-        lay(planAction(action, input));
+        const next = planAction(action, input);
+        if (next.call) lay({ overlay: applyCall(input.house, input.overlay, next.call) });
       };
       const site = call.entityIds.join(',') || `${call.domain}.${call.service}`;
       for (const timer of echoTimers.current.get(site) ?? []) clearTimeout(timer);
@@ -198,11 +249,16 @@ export default function Preview2(props: Preview2Props) {
         completionTimers.current.add(timer);
       } else { if (!echo) apply(control); onComplete?.(true); }
     } else onComplete?.(true);
-  }, [commit, lay]);
+  }, [commit, lay, ensureExecutor]);
   /** Navigation that Edit keeps live: Back in the sheet's bar and rail steps out of a level. Everything else in Edit selects. */
   const navigate = useCallback((action: NavAction) => commit(reduceNavigation(latest.current.document, latest.current.nav, action)), [commit]);
   const run = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string) => execute(action, control, false, scope, controlValues, sender), [execute]);
-  const dispatch = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void) => execute(action, control, false, scope, controlValues, undefined, onComplete), [execute]);
+  const dispatch = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void, sender?: string) => execute(action, control, false, scope, controlValues, sender, onComplete), [execute]);
+  const declare = useCallback((site: string, id: string, value: string, revertMs: number) => {
+    const store = ensureExecutor().store, current = latest.current, house = current.live?.house ?? current.house ?? loadingHouse;
+    const generation = (declarations.current.get(site) ?? 0) + 1; declarations.current.set(site, generation);
+    store.commit({ target: { type: 'entity', id, path: ['state'] }, owner: { visualSite: site, controlKey: site, generation }, value, revertMs, clearOn: 'liveChange', holdMs: 1000 }, house.states?.get(id)?.state);
+  }, [ensureExecutor]);
   const answer = (confirmed: boolean) => { const held = pending; setPending(undefined); if (held) { if (confirmed) { if (held.then) held.then(); else if (held.action) execute(held.action, held.control, true, held.scope, held.controlValues, undefined, held.onComplete); } else held.onComplete?.(false); } };
   const ask = useCallback((alert: AlertSpec, then: () => void) => { if (latest.current.mode === 'use') setPending({ alert, then }); }, []);
   const note = useCallback((summary: string) => latest.current.onSimulatedCall?.(summary), []);
@@ -217,16 +273,29 @@ export default function Preview2(props: Preview2Props) {
   const dataSources = useMemo(() => previewSources(document), [document.dataSources, document.pages, document.modals, document.componentLibrary]); // eslint-disable-line react-hooks/exhaustive-deps
   // The clock `clock` and `date` operands read; it ticks once a second only while the document reads `now-second` (`sh.countdown@1`).
   const clock = usePreviewClock(useReadsSecondClock(document));
-  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, overlay, undefined, clock), [dataSources, resolvedHouse, overlay, clock]);
+  const displayOverlay = useMemo(() => ({ ...overlay, optimistic: executor.current?.store }), [overlay, executor.current ? revision : 0]);
+  useEffect(() => { if (toast?.site && executor.current?.store.isFailed(toast.site)) setToast(undefined); }, [toast, revision]);
+  useEffect(() => {
+    const store = executor.current?.store;
+    if (!store || !house?.states) return;
+    for (const [id, entity] of house.states) for (const layer of store.entityLayers(id)) {
+      if (layer.target.type !== 'entity') continue;
+      const path = layer.target.path;
+      let value: Json | undefined = path.length === 1 && path[0] === 'state' ? entity.state : path[0] === 'attributes' && path[1] ? attributeOf(entity, path[1]) : undefined;
+      for (const segment of path.slice(2)) value = value && typeof value === 'object' && !Array.isArray(value) ? value[segment] : undefined;
+      if (value !== undefined) store.live(layer.target, value);
+    }
+  }, [house, revision]);
+  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock), [dataSources, resolvedHouse, displayOverlay, clock]);
   const localState = document.localState;
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
-    mode, env, house: resolvedHouse, overlay, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
+    mode, env, house: resolvedHouse, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
     live: live ? { store: live, dataSources } : undefined,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),
-  }), [mode, env, resolvedHouse, overlay, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
+  }), [mode, env, resolvedHouse, displayOverlay, executor.current ? revision : 0, declare, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
 
   // Selection lives in the store; a local tab that holds the selection or the reveal target must show it.
   const tabs = useMemo(() => {
@@ -297,6 +366,8 @@ export default function Preview2(props: Preview2Props) {
   const renderScreen = (shown: PreviewWindow, _copy: ScreenCopy) => <SelectionLayer mode={mode} index={index} selection={selection} onSelect={props.onSelect} onTab={onTab}>
     <Screen document={document} nav={nav} window={shown}/>
     <AlertOverlay alert={mode === 'use' ? pending?.alert : props.alert} live={mode === 'use' && Boolean(pending)} onCancel={() => answer(false)} onConfirm={() => answer(true)}/>
+    {choose && <ChooseSheetOverlay step={choose.step} message={choose.message} onChoose={value => { choose.resolve(value); setChoose(undefined); }}/>}
+    <ActionToast offer={toast} failure={failure} onDismiss={() => { setToast(undefined); setFailure(undefined); }}/>
   </SelectionLayer>;
   const style = { '--sh-inset': `${bottomInset / zoom}px`, '--sh-zoom': zoom, ...(props.textScale && props.textScale !== 1 ? { '--sh-text-scale': props.textScale } : {}) } as CSSProperties;
   return <div ref={host} className="sh-preview2" data-preview-root data-ink={props.ink ?? ink} data-mode={mode} data-text-scale={props.textScale && props.textScale !== 1 ? props.textScale : undefined} data-bezel={bezel ? '' : undefined} style={style}>

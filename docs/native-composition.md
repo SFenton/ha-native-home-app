@@ -10,6 +10,18 @@ invalid references and bindings, excessive input, and conflicting chrome.
 `compositionDocumentSchema` also exposes the structural JSON Schema through
 Zod; semantic compilation is still mandatory.
 
+## Action sequences, optimistic targets and Undo
+
+`sequence` (`sh.action-sequence@1`) runs ordered calls, local writes, refreshes,
+captures, prompts and navigation. A call can branch on success or error; an
+unhandled failure halts the sequence. `optimistic` also accepts `ha-entity`,
+`pipeline-item` and `local-state` targets (`sh.optimistic-targets@1`). Legacy
+entries retain `revertAfterSeconds`; v2 timers use `revertMs`. An optimistic
+layer that fails on timeout marks its visual site failed for four seconds.
+`undo` (`sh.action-undo@1`) offers an explicit action or a local-only rollback
+after success. Undo is one scene toast at a time; it is never inferred for
+sensitive domains. Studio Use mode simulates calls and never mutates live HA.
+
 `server/composition.ts` validates publication metadata, canonical asset-manifest
 SHA-256 and capability equality. Its byte decoder rejects duplicate decoded JSON
 keys before ordinary JSON parsing. Hashing stays on the server, so authoring on

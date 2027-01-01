@@ -74,6 +74,7 @@ const authored: Record<string, FieldLabel> = {
   'bound-control.props.follow.targets': entry('Controls', { hidden: true }), 'bound-control.props.follow.mode': entry('When Dragged', { hidden: true }), 'bound-control.props.follow.display': entry('Display', { hidden: true }),
   'dial-control.props.commit': entry('Sends', { hidden: true }), 'dial-control.onDragChange': entry('While Dragging', { hidden: true }), 'dial-control.onRelease': entry('When Released', { hidden: true }),
   'state-tile.props.swipe.zeroAction.target.entity_id': entry('Entity', { hidden: true }), 'state-tile.props.swipe.zeroAction.target.device_id': entry('Device', { hidden: true }), 'state-tile.props.swipe.zeroAction.target.area_id': entry('Area', { hidden: true }), 'state-tile.props.swipe.zeroAction.target.floor_id': entry('Floor', { hidden: true }), 'state-tile.props.swipe.zeroAction.target.label_id': entry('Label', { hidden: true }),
+  'state-tile.props.swipe.zeroAction.timeoutSeconds': entry('Timeout', { hidden: true }),
   'state-tile.props.glyphPlacement': entry('Icon placement', { group: 'look', order: 4, options: { disc: 'Action disc', leading: 'Leading' } }),
   'tile-swipe.zeroAction': advanced('At zero'), 'tile-swipe.enabledWhen': advanced('Only enabled when'),
   'tile-swipe.value': advanced('Value', { caption: 'The number the tile shows now.' }), 'tile-swipe.action': advanced('When you let go', { caption: 'The call a release sends; the value is the number the finger chose.' }),

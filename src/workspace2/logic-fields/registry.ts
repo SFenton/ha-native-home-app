@@ -1,4 +1,4 @@
-import { replaceAt, valueAt, type EditorPath, type SchemaField } from '../../composition-editor';
+import { replaceAt, resolveField, valueAt, type EditorPath, type SchemaField } from '../../composition-editor';
 import type { CompositionDocument, CompositionNode } from '../../shared/composition/schema';
 import { childLists } from '../../shared/composition/components';
 import type { Json } from '../../shared/types';
@@ -300,7 +300,13 @@ export function schemaFieldKind(schema: SchemaField): LogicFieldKind | undefined
   if (schema.xValue) return 'slot';
   if (schema.properties?.model?.const === 'pipeline@1') return 'flow';
   const variants = schema.anyOf ?? schema.oneOf ?? [schema];
-  const types = new Set(variants.flatMap(variant => typeof variant.properties?.type?.const === 'string' ? [variant.properties.type.const] : []));
+  const types = new Set<string>();
+  const visit = (value: SchemaField) => {
+    const resolved = resolveField(value);
+    if (typeof resolved.properties?.type?.const === 'string') types.add(resolved.properties.type.const);
+    for (const child of resolved.anyOf ?? resolved.oneOf ?? []) if (child !== value) visit(child);
+  };
+  variants.forEach(visit);
   if (types.has('compare') || types.has('all') || types.has('viewer-person') || types.has('state') && types.has('not')) return 'condition';
   if (types.has('math') || types.has('choose') || types.has('raw-state')) return 'operand';
   if (types.has('call-service') && types.size === 1) return 'call';

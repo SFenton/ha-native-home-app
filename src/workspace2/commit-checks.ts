@@ -12,8 +12,10 @@ export interface FollowLane { id: string; policy?: CommitPolicy; action?: Commit
 
 export function collectActionCalls(slot: unknown): CommitCallLike[] {
   if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return [];
-  const node = slot as { type?: string; domain?: string; service?: string; target?: CommitCallLike['target']; data?: unknown; cases?: { then?: unknown }[]; otherwise?: unknown };
-  if (node.type === 'call-service' || (node.domain && node.service)) return [{ domain: node.domain, service: node.service, target: node.target, data: node.data }];
+  const node = slot as { type?: string; domain?: string; service?: string; target?: CommitCallLike['target']; data?: unknown; cases?: { then?: unknown }[]; otherwise?: unknown; steps?: unknown[]; onSuccess?: unknown[]; onError?: { steps?: unknown[] }; options?: { steps?: unknown[] }[]; undo?: { action?: { steps?: unknown[] } } };
+  if (node.type === 'call-service' || (node.domain && node.service)) return [{ domain: node.domain, service: node.service, target: node.target, data: node.data }, ...(node.onSuccess ?? []).flatMap(collectActionCalls), ...(node.onError?.steps ?? []).flatMap(collectActionCalls)];
+  if (node.type === 'choose-sheet') return (node.options ?? []).flatMap(option => (option.steps ?? []).flatMap(collectActionCalls));
+  if (node.type === 'sequence') return [...(node.steps ?? []), ...(node.undo?.action?.steps ?? [])].flatMap(collectActionCalls);
   if (node.type === 'conditional') {
     const out: CommitCallLike[] = [];
     for (const entry of node.cases ?? []) out.push(...collectActionCalls(entry?.then));

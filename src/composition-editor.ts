@@ -47,7 +47,7 @@ const valueVariants: Record<string, 'text' | 'look'> = { expr: 'text', condition
  * `rowAction`, `refreshable` and `emptyMessage` are drawn by the Data tab's inspector rows (L-data), the last entry that was here.
  */
 const notYetAuthoredFields: Record<string, { own?: string[]; props?: string[] }> = {};
-const actionTypes = new Set(['push', 'call-service', 'select-tab', 'present', 'back', 'dismiss', 'set-local', 'domain', 'dismiss-then-push']);
+const actionTypes = new Set(['push', 'call-service', 'sequence', 'select-tab', 'present', 'back', 'dismiss', 'set-local', 'domain', 'dismiss-then-push']);
 function pruneUnauthored(node: unknown): void {
   if (Array.isArray(node)) { node.forEach(pruneUnauthored); return; }
   if (!node || typeof node !== 'object') return;
