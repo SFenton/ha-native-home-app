@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GenericOptimisticStore } from '../src/shared/composition/optimistic-store';
+import type { LocalValue } from '../src/shared/composition/shell';
 
 describe('generic optimistic store', () => {
   it('only clears liveChange when the live value changes and a confirmation only on equality', () => {
@@ -56,5 +57,54 @@ describe('generic optimistic store', () => {
     expect(store.isPending('tile')).toBe(true);
     store.sourcePublished('rows', [{ id: 'one', title: 'New', count: 2 }]);
     expect(store.isPending('tile')).toBe(false);
+  });
+  it('isolates snapshots, entity layers and pipeline layers for distinct controls on one site', () => {
+    const values = new Map<string, LocalValue>([['a', { type: 'boolean', value: false }], ['b', { type: 'boolean', value: false }]]);
+    const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {}, local: id => values.get(id), setLocal: (id, value) => values.set(id, value) });
+    const a = { visualSite: 'site', controlKey: 'a', generation: 1 }, b = { visualSite: 'site', controlKey: 'b', generation: 1 };
+    const entity = { type: 'entity' as const, id: 'light.demo_lamp', path: ['state'] };
+    const pipeline = { type: 'pipeline' as const, sourceId: 'rows', field: 'id', key: 'one' };
+    const base = [{ id: 'one', title: 'Base' }];
+    for (const [owner, stateId, value] of [[a, 'a', 'on'], [b, 'b', 'off']] as const) {
+      store.snapshot(owner, stateId, { type: 'boolean', value: false }, { type: 'boolean', value: true });
+      values.set(stateId, { type: 'boolean', value: true });
+      store.commit({ target: entity, owner, value, clearOn: 'confirmation' }, 'unknown');
+      store.commit({ target: pipeline, owner, op: 'patch', value: { title: stateId }, clearOn: 'confirmation' }, undefined);
+    }
+    expect(store.read(entity)).toBe('off');
+    expect(store.project('rows', base)).toEqual([{ id: 'one', title: 'b' }]);
+    store.rollback(b);
+    expect(values.get('a')).toEqual({ type: 'boolean', value: true });
+    expect(values.get('b')).toEqual({ type: 'boolean', value: false });
+    expect(store.read(entity)).toBe('on');
+    expect(store.project('rows', base)).toEqual([{ id: 'one', title: 'a' }]);
+    expect(store.isPending('site')).toBe(true);
+    store.rollback(a);
+    expect(values.get('a')).toEqual({ type: 'boolean', value: false });
+    expect(store.read(entity)).toBeUndefined();
+    expect(store.project('rows', base)).toEqual(base);
+    expect(store.isPending('site')).toBe(false);
+  });
+  it('accepts and rejects only the exact owner and keeps visual failures aggregated', () => {
+    const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {} });
+    const a = { visualSite: 'site', controlKey: 'a', generation: 1 }, b = { visualSite: 'site', controlKey: 'b', generation: 1 };
+    const target = { type: 'pipeline' as const, sourceId: 'rows', field: 'id', key: 'one' };
+    store.commit({ target, owner: a, op: 'patch', value: { title: 'a' }, clearOn: 'confirmation' }, undefined);
+    store.commit({ target, owner: b, op: 'patch', value: { title: 'b' }, clearOn: 'confirmation' }, undefined);
+    store.accepted(a);
+    store.sourcePublished('rows', [{ id: 'one', title: 'a' }]);
+    expect(store.project('rows', [{ id: 'one', title: 'base' }])).toEqual([{ id: 'one', title: 'b' }]);
+    store.reject(b);
+    expect(store.project('rows', [{ id: 'one', title: 'base' }])).toEqual([{ id: 'one', title: 'base' }]);
+    expect(store.isFailed('site')).toBe(true);
+  });
+  it('rolls repeated snapshots back in reverse order without crossing an intervening change', () => {
+    let value: LocalValue = { type: 'boolean', value: true };
+    const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {}, local: () => value, setLocal: (_id, next) => { value = next; } });
+    const owner = { visualSite: 'site', controlKey: 'a', generation: 1 };
+    store.snapshot(owner, 'a', { type: 'boolean', value: true }, { type: 'boolean', value: false });
+    store.snapshot(owner, 'a', { type: 'boolean', value: false }, { type: 'boolean', value: true });
+    store.rollback(owner);
+    expect(value).toEqual({ type: 'boolean', value: true });
   });
 });

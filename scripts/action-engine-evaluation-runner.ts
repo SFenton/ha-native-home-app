@@ -11,11 +11,12 @@ import type { CallService } from '../src/shared/composition/expression';
 type Call = { id: string; domain: string; service: string; data: Json; response: boolean; optimistic?: CallService['optimistic']; retry?: { attempts: 1 | 2 | 3; delayMs: number }; retrySafe?: boolean; idempotencyKey?: string };
 type Read = { id: string; path: string[] };
 type Dispatch = { id: string; controlKey?: string; visualSite?: string; policy?: DuplicatePolicy };
-type Observed = { state: string; sent?: string[]; pending?: boolean; failed?: boolean; sending?: boolean; local?: Json; projected?: Json[]; toast?: boolean; failure?: string; prompts?: string[]; entity?: Json; results?: Json[]; requests?: { id: string; data: Json }[]; form?: string };
+type Sequence = { steps: SequenceAction['steps']; undo?: SequenceAction['undo']; controlKey?: string; visualSite?: string };
+type Observed = { state: string; sent?: string[]; pending?: boolean; failed?: boolean; sending?: boolean; local?: Json; locals?: Record<string, Json>; projected?: Json[]; toast?: boolean; failure?: string; prompts?: string[]; entity?: Json; results?: Json[]; requests?: { id: string; data: Json }[]; form?: string };
 export interface ActionEvaluationCase {
   format: number; name: string;
-  subject: { kind: string; steps: SequenceAction['steps']; undo?: SequenceAction['undo']; calls?: Call[]; site?: string; form?: FormFlow; initial?: { local?: Record<string, Json>; live?: { id: string; path: string[]; value: Json }[]; rows?: Json[] }; read?: Read; observeLocal?: boolean; observePrompts?: boolean; observePending?: boolean; observeFailed?: boolean; observeSending?: boolean; observeProjected?: boolean; observeResults?: boolean; observeRequests?: boolean };
-  events: ({ start?: boolean; call?: string | Dispatch; settle?: string; response?: Json; unwrap?: boolean; error?: 'not-sent' | 'timeout' | 'transport' | 'rejected'; tick?: number; live?: { id: string; path: string[]; value: Json }; publish?: { source: string; rows: Json[] }; choose?: string; confirm?: boolean; undo?: boolean; revision?: number; local?: { id: string; value: Json }; openForm?: boolean; closeForm?: boolean; press?: string; set?: { key: string; value: Json }; expect?: Partial<Observed> })[];
+  subject: { kind: string; steps: SequenceAction['steps']; undo?: SequenceAction['undo']; sequences?: Record<string, Sequence>; calls?: Call[]; site?: string; form?: FormFlow; refresh?: 'hang'; initial?: { local?: Record<string, Json>; live?: { id: string; path: string[]; value: Json }[]; rows?: Json[] }; read?: Read; observeLocal?: boolean; observeLocals?: string[]; observePrompts?: boolean; observePending?: boolean; observeFailed?: boolean; observeSending?: boolean; observeProjected?: boolean; observeResults?: boolean; observeRequests?: boolean };
+  events: ({ start?: boolean; sequence?: string; call?: string | Dispatch; settle?: string; response?: Json; unwrap?: boolean; error?: 'not-sent' | 'timeout' | 'transport' | 'rejected'; tick?: number; live?: { id: string; path: string[]; value: Json }; publish?: { source: string; rows: Json[] }; choose?: string; confirm?: boolean; undo?: boolean; revision?: number; local?: { id: string; value: Json }; openForm?: boolean; closeForm?: boolean; press?: string; set?: { key: string; value: Json }; expect?: Partial<Observed> })[];
   expected: Observed;
 }
 
@@ -36,6 +37,7 @@ export async function runActionEvaluation(entry: ActionEvaluationCase): Promise<
   const engine = new ActionEngine({ now: () => now, revision: () => revision, later, sleep: async () => {}, uuid: () => '00000000-0000-4000-8000-000000000001',
     environment: () => ({ read, action: undefined }), liveEnvironment: () => ({ read }), local: id => local.get(id), setLocal: (id, value) => local.set(id, value),
     target: source => source === 'source' ? 'light.demo' : source, call,
+    refresh: () => entry.subject.refresh === 'hang' ? new Promise<void>(() => {}) : Promise.resolve(),
     confirm: step => { prompts.push(step.id ?? step.title); return confirmed === undefined ? new Promise(resolve => confirmations.push(resolve)) : Promise.resolve(confirmed); },
     choose: () => chosen === undefined ? new Promise(resolve => choices.push(resolve)) : Promise.resolve(chosen),
     failure: message => { failure = message; },
@@ -47,7 +49,13 @@ export async function runActionEvaluation(entry: ActionEvaluationCase): Promise<
     task = promise;
     void promise.then(value => { if (task === promise) outcome = value; });
   };
-  const start = () => track(engine.sequence({ type: 'sequence', steps: entry.subject.steps, undo: entry.subject.undo }, { controlKey: entry.subject.site ?? 'tile', visualSite: entry.subject.site ?? 'tile', toast: offer => { toast = offer; } }));
+  const start = (name?: string) => {
+    const subject = name === undefined ? entry.subject : entry.subject.sequences?.[name];
+    if (!subject) throw new Error(`${entry.name}: no sequence ${name}`);
+    const controlKey = 'controlKey' in subject ? subject.controlKey : undefined;
+    const site = 'visualSite' in subject ? subject.visualSite : undefined;
+    track(engine.sequence({ type: 'sequence', steps: subject.steps, undo: subject.undo }, { controlKey: controlKey ?? entry.subject.site ?? 'tile', visualSite: site ?? entry.subject.site ?? 'tile', toast: offer => { toast = offer; } }));
+  };
   const openForm = () => {
     if (!entry.subject.form) throw new Error(`${entry.name}: no form subject`);
     form = createFlowSession(entry.subject.form, { read }, { call: input => call(input), now: () => new Date(now), timeZone: 'UTC', uuid: () => '00000000-0000-4000-8000-000000000001', refresh: async () => {} });
@@ -55,7 +63,7 @@ export async function runActionEvaluation(entry: ActionEvaluationCase): Promise<
   const observed = (): Observed => {
     const projected = store.project('pipeline', records);
     const state = form ? (form.snapshot().done ? 'succeeded' : Object.values(form.snapshot().ops).some(value => value === 'running') ? 'running' : Object.values(form.snapshot().ops).some(value => value === 'failed') ? 'failed' : 'idle') : outcome?.state ?? 'running';
-    return { state, ...(sent.length ? { sent: [...sent] } : {}), ...(store.isPending(entry.subject.site ?? 'tile') || entry.subject.observePending ? { pending: store.isPending(entry.subject.site ?? 'tile') } : {}), ...(store.isFailed(entry.subject.site ?? 'tile') || entry.subject.observeFailed ? { failed: store.isFailed(entry.subject.site ?? 'tile') } : {}), ...(entry.subject.observeSending ? { sending: engine.isSending(entry.subject.site ?? 'tile') } : {}), ...(entry.subject.observeLocal ? { local: local.get('demo') ?? null } : {}), ...(entry.subject.observeProjected || JSON.stringify(projected) !== JSON.stringify(records) ? { projected } : {}), ...(toast ? { toast: true } : {}), ...(failure ? { failure } : {}), ...(entry.subject.observePrompts ? { prompts: [...prompts] } : {}), ...(entry.subject.read ? { entity: store.entity(entry.subject.read.id, entry.subject.read.path) ?? null } : {}), ...(entry.subject.observeResults ? { results: [...results] } : {}), ...(entry.subject.observeRequests ? { requests: [...requests] } : {}), ...(form ? { form: form.snapshot().step } : {}) };
+    return { state, ...(sent.length ? { sent: [...sent] } : {}), ...(store.isPending(entry.subject.site ?? 'tile') || entry.subject.observePending ? { pending: store.isPending(entry.subject.site ?? 'tile') } : {}), ...(store.isFailed(entry.subject.site ?? 'tile') || entry.subject.observeFailed ? { failed: store.isFailed(entry.subject.site ?? 'tile') } : {}), ...(entry.subject.observeSending ? { sending: engine.isSending(entry.subject.site ?? 'tile') } : {}), ...(entry.subject.observeLocal ? { local: local.get('demo') ?? null } : {}), ...(entry.subject.observeLocals ? { locals: Object.fromEntries(entry.subject.observeLocals.map(id => [id, local.get(id) ?? null])) } : {}), ...(entry.subject.observeProjected || JSON.stringify(projected) !== JSON.stringify(records) ? { projected } : {}), ...(toast ? { toast: true } : {}), ...(failure ? { failure } : {}), ...(entry.subject.observePrompts ? { prompts: [...prompts] } : {}), ...(entry.subject.read ? { entity: store.entity(entry.subject.read.id, entry.subject.read.path) ?? null } : {}), ...(entry.subject.observeResults ? { results: [...results] } : {}), ...(entry.subject.observeRequests ? { requests: [...requests] } : {}), ...(form ? { form: form.snapshot().step } : {}) };
   };
   const assert = (expected: Partial<Observed>) => {
     const actual = observed();
@@ -65,7 +73,7 @@ export async function runActionEvaluation(entry: ActionEvaluationCase): Promise<
     }
   };
   for (const event of entry.events) {
-    if (event.start) start();
+    if (event.start) start(event.sequence);
     if (event.call !== undefined) {
       const dispatch = typeof event.call === 'string' ? { id: event.call } : event.call;
       const target = entry.subject.calls?.find(value => value.id === dispatch.id);

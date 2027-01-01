@@ -188,7 +188,7 @@ export class ActionEngine {
     const evaluate = (operand: Parameters<typeof evaluateOperand>[0], live = false) => { const result = evaluateOperand(operand, environment(live)); return result.status === 'value' ? result.value : undefined; };
     const predicate = (condition: Parameters<typeof evaluatePredicate>[0] | undefined) => condition === undefined || evaluatePredicate(condition, environment()) === 'yes';
     const text = (operand: Parameters<typeof evaluateOperand>[0] | undefined, fallback = '') => { const val = operand ? evaluate(operand) : undefined; return typeof val === 'string' ? val : fallback; };
-    const stepOwner = (step: ActionStep, index: number): OptimisticOwner => ({ visualSite, controlKey: `${key}/${step.id ?? index}`, generation });
+    const stepOwner = (): OptimisticOwner => ({ visualSite, controlKey: key, generation });
     const shown: OptimisticOwner[] = [];
     const prompt = async (step: Extract<ActionStep, { type: 'confirm' }>, message?: string) => {
       const viewer = environment().viewer?.userId;
@@ -244,19 +244,21 @@ export class ActionEngine {
           if (field && !acceptsLocalValue(field, local)) return fail(step);
           const before = this.host['local']?.(step.stateId);
           this.host.setLocal?.(step.stateId, value);
-          if (sequence.undo && 'rollback' in sequence.undo && (typeof before === 'string' || typeof before === 'number' || typeof before === 'boolean')) this.store?.snapshot(stepOwner(step, index), step.stateId, { type: typeof before, value: before } as import('./shell').LocalValue, local);
+          if (sequence.undo && 'rollback' in sequence.undo && (typeof before === 'string' || typeof before === 'number' || typeof before === 'boolean')) this.store?.snapshot(stepOwner(), step.stateId, { type: typeof before, value: before } as import('./shell').LocalValue, local);
           states[id] = 'succeeded';
         } else if (step.type === 'show') {
-          for (const entry of step.optimistic) if ('target' in entry && entry.target.type !== 'ha-entity') this.commit(entry, stepOwner(step, index), environment());
-          shown.push(stepOwner(step, index));
+          for (const entry of step.optimistic) if ('target' in entry && entry.target.type !== 'ha-entity') this.commit(entry, stepOwner(), environment());
+          shown.push(stepOwner());
           states[id] = 'succeeded';
         } else if (step.type === 'capture') {
           const fields: Record<string, Json> = {};
           for (const [name, operand] of Object.entries(step.value.fields)) fields[name] = evaluate(operand, true) ?? null;
           results[id] = fields; states[id] = 'succeeded';
         } else if (step.type === 'refresh') {
-          try { await Promise.race([this.host.refresh?.(step.target) ?? Promise.resolve(), new Promise<never>((_, reject) => (this.host.later ?? later)((step.timeoutSeconds ?? 10) * 1000, () => reject(new ActionError('timeout'))))]); }
+          let cancel: (() => void) | undefined;
+          try { await Promise.race([this.host.refresh?.(step.target) ?? Promise.resolve(), new Promise<never>((_, reject) => { cancel = (this.host.later ?? later)((step.timeoutSeconds ?? 10) * 1000, () => reject(new ActionError('timeout'))); })]); }
           catch { if (step.required) return fail(step); }
+          finally { cancel?.(); }
           states[id] = 'succeeded';
         } else if (step.type === 'navigate') { this.host.navigate?.(step.action); states[id] = 'succeeded'; }
         else if (step.type === 'confirm' || step.type === 'choose-sheet') {

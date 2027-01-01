@@ -107,4 +107,32 @@ describe('action engine', () => {
     await toast!.run();
     expect(sent.mock.calls[1][0]).toMatchObject({ id: 'undo', data: { value: 42 } });
   });
+  it('isolates Undo rollback and show layers between two controls on the same site', async () => {
+    const local = new Map<string, Json>([['a', false], ['b', false]]);
+    const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {}, local: id => { const value = local.get(id); return typeof value === 'boolean' ? { type: 'boolean', value } : undefined; }, setLocal: (id, value) => local.set(id, value.value) });
+    const engine = new ActionEngine({ call: async () => ({}), local: id => local.get(id), setLocal: (id, value) => local.set(id, value) }, store);
+    const offers = new Map<string, ActionToastOffer>();
+    const entity = { type: 'entity' as const, id: 'light.demo_lamp', path: ['state'] };
+    const base = [{ id: 'one', title: 'base' }];
+    for (const id of ['a', 'b']) {
+      const outcome = await engine.sequence({ type: 'sequence', steps: [
+        { type: 'set-local', stateId: id, value: { type: 'boolean', value: true } },
+        { type: 'show', optimistic: [{ target: { type: 'pipeline-item', sourceId: 'rows', key: { field: 'id', value: { type: 'literal', value: 'one' } } }, op: 'patch', fields: { title: { type: 'literal', value: id } }, revertMs: 1000 }] },
+      ], undo: { message: { type: 'literal', value: 'Changed.' }, rollback: true } }, { controlKey: id, visualSite: 'site', toast: offer => { offers.set(id, offer); } });
+      expect(outcome.state).toBe('succeeded');
+      store.commit({ target: entity, owner: { visualSite: 'site', controlKey: id, generation: 1 }, value: id === 'a' ? 'on' : 'off', clearOn: 'confirmation' }, 'unknown');
+    }
+    expect(local.get('a')).toBe(true);
+    expect(local.get('b')).toBe(true);
+    expect(store.project('rows', base)).toEqual([{ id: 'one', title: 'b' }]);
+    await offers.get('b')!.run();
+    expect(local.get('a')).toBe(true);
+    expect(local.get('b')).toBe(false);
+    expect(store.read(entity)).toBe('on');
+    expect(store.project('rows', base)).toEqual([{ id: 'one', title: 'a' }]);
+    await offers.get('a')!.run();
+    expect(local.get('a')).toBe(false);
+    expect(store.read(entity)).toBeUndefined();
+    expect(store.project('rows', base)).toEqual(base);
+  });
 });

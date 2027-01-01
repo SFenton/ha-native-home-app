@@ -112,7 +112,7 @@ write('index.json', index);
 const capabilities = read('capabilities.json') as string[];
 for (const name of ['action-sequence', 'optimistic-targets', 'action-undo']) if (!capabilities.includes(capability(name))) capabilities.push(capability(name));
 write('capabilities.json', capabilities.sort());
-const cases = ['order', 'skip', 'halt', 'on-error-continue', 'on-error-halt', 'fail-when', 'ok-when', 'choose-branch', 'confirm-cancel', 'double-tap-ignored', 'multi-disc-distinct-controls', 'latest-wins', 'legacy-slow-reply', 'retry-not-sent', 'no-retry-after-timeout', 'retry-safe-same-uuid', 'revision-superseded', 'response-envelope', 'form-reopen-ensure', 'optimistic-legacy-seconds', 'optimistic-fails-on-timeout', 'optimistic-silent-revert', 'optimistic-reject-immediate', 'optimistic-stale-failure', 'optimistic-two-sites-one-entity', 'optimistic-attribute', 'optimistic-clear-on-confirmation', 'optimistic-clear-on-live-change', 'optimistic-equal-value-no-layer', 'optimistic-pipeline-patch', 'optimistic-pipeline-insert', 'optimistic-pipeline-remove', 'optimistic-local-commit', 'optimistic-local-rollback', 'undo-action', 'undo-rollback', 'undo-rollback-changed-since', 'undo-expires', 'undo-paused', 'undo-replaced', 'undo-unresolvable-hidden', 'undo-confirm-reject', 'undo-confirm-accept', 'optimistic-attribute-retained', 'optimistic-pipeline-retained', 'optimistic-pipeline-nonmatching', 'optimistic-local-fail-when', 'optimistic-local-ok-when', 'undo-originating-result'];
+const cases = ['order', 'skip', 'halt', 'on-error-continue', 'on-error-halt', 'fail-when', 'ok-when', 'choose-branch', 'confirm-cancel', 'double-tap-ignored', 'multi-disc-distinct-controls', 'latest-wins', 'legacy-slow-reply', 'retry-not-sent', 'no-retry-after-timeout', 'retry-safe-same-uuid', 'revision-superseded', 'response-envelope', 'form-reopen-ensure', 'optimistic-legacy-seconds', 'optimistic-fails-on-timeout', 'optimistic-silent-revert', 'optimistic-reject-immediate', 'optimistic-stale-failure', 'optimistic-two-sites-one-entity', 'optimistic-attribute', 'optimistic-clear-on-confirmation', 'optimistic-clear-on-live-change', 'optimistic-equal-value-no-layer', 'optimistic-pipeline-patch', 'optimistic-pipeline-insert', 'optimistic-pipeline-remove', 'optimistic-local-commit', 'optimistic-local-rollback', 'undo-action', 'undo-rollback', 'undo-rollback-changed-since', 'undo-expires', 'undo-paused', 'undo-replaced', 'undo-unresolvable-hidden', 'undo-confirm-reject', 'undo-confirm-accept', 'optimistic-attribute-retained', 'optimistic-pipeline-retained', 'optimistic-pipeline-nonmatching', 'optimistic-local-fail-when', 'optimistic-local-ok-when', 'undo-originating-result', 'undo-rollback-control-isolation', 'refresh-timeout'];
 for (const name of cases) {
   const step = (id: string, extra = {}) => ({ ...call, id, ...extra });
   let steps: any[] = [step('first')];
@@ -151,7 +151,11 @@ for (const name of cases) {
     if (name === 'optimistic-fails-on-timeout') events.splice(1, 1, { tick: 1000 });
     if (name === 'optimistic-reject-immediate') events.splice(1, 1, { settle: 'first', error: 'rejected' });
     if (name === 'optimistic-clear-on-confirmation' || name === 'optimistic-clear-on-live-change') events.splice(1, 1, { live: { id: fixtureEntity, path: ['state'], value: name.endsWith('live-change') ? 'unknown' : 'on' } });
-    if (name === 'optimistic-local-rollback') { undo = { message: literal('Changed.'), rollback: true }; events.push({ undo: true }); }
+    if (name === 'optimistic-local-rollback') {
+      steps = [{ type: 'show', optimistic: [entry] }];
+      undo = { message: literal('Changed.'), rollback: true };
+      events.splice(1, 1, { undo: true });
+    }
   }
   if (name.startsWith('undo-')) {
     if (name === 'undo-action') undo = { message: literal('Changed.'), action: { steps: [step('undo')] } };
@@ -223,7 +227,46 @@ for (const name of cases) {
     entry.events = [{ start: true }, { settle: 'first', response: { id: 42 }, expect: { toast: true } }, { undo: true, expect: { sent: ['first', 'undo'] } }, { settle: 'undo' }];
     entry.expected = { state: 'succeeded', sent: ['first', 'undo'], toast: true, requests: [{ id: 'first', data: {} }, { id: 'undo', data: { value: 42 } }] };
   }
-  if (!['response-envelope', 'legacy-slow-reply', 'form-reopen-ensure', 'undo-confirm-reject', 'undo-confirm-accept', 'optimistic-attribute-retained', 'optimistic-pipeline-retained', 'optimistic-pipeline-nonmatching', 'optimistic-local-fail-when', 'optimistic-local-ok-when', 'undo-originating-result'].includes(name)) entry.expected = await runActionEvaluation(entry);
+  if (name === 'undo-rollback-control-isolation') {
+    const action = (stateId: string) => ({ type: 'set-local' as const, stateId, value: { type: 'boolean' as const, value: true } });
+    const rollback = { message: literal('Changed.'), rollback: true as const };
+    delete entry.subject.observeLocal;
+    entry.subject.site = 'site';
+    entry.subject.steps = [action('a')];
+    entry.subject.undo = rollback;
+    entry.subject.initial = { local: { a: false, b: false } };
+    entry.subject.observeLocals = ['a', 'b'];
+    entry.subject.sequences = {
+      first: { controlKey: 'first', visualSite: 'site', steps: [action('a')], undo: rollback },
+      second: { controlKey: 'second', visualSite: 'site', steps: [action('b')], undo: rollback },
+    };
+    entry.events = [
+      { start: true, sequence: 'first', expect: { state: 'succeeded', locals: { a: true, b: false }, toast: true } },
+      { start: true, sequence: 'second', expect: { state: 'succeeded', locals: { a: true, b: true }, toast: true } },
+      { undo: true, expect: { state: 'succeeded', locals: { a: true, b: false } } },
+    ];
+    entry.expected = { state: 'succeeded', locals: { a: true, b: false }, toast: true };
+  }
+  if (name === 'refresh-timeout') {
+    entry.subject.refresh = 'hang';
+    entry.subject.steps = [
+      { type: 'refresh', id: 'explicit', target: { sourceId: 'rows' }, timeoutSeconds: 1 },
+      step('after-explicit'),
+      { type: 'refresh', id: 'default', target: { sourceId: 'rows' } },
+      step('after-default'),
+    ];
+    entry.events = [
+      { start: true, expect: { state: 'running', sent: [] } },
+      { tick: 999, expect: { state: 'running', sent: [] } },
+      { tick: 1, expect: { state: 'running', sent: ['after-explicit'] } },
+      { settle: 'after-explicit', expect: { state: 'running', sent: ['after-explicit'] } },
+      { tick: 9999, expect: { state: 'running', sent: ['after-explicit'] } },
+      { tick: 1, expect: { state: 'running', sent: ['after-explicit', 'after-default'] } },
+      { settle: 'after-default', expect: { state: 'succeeded', sent: ['after-explicit', 'after-default'] } },
+    ];
+    entry.expected = { state: 'succeeded', sent: ['after-explicit', 'after-default'] };
+  }
+  if (!['response-envelope', 'legacy-slow-reply', 'form-reopen-ensure', 'undo-confirm-reject', 'undo-confirm-accept', 'optimistic-attribute-retained', 'optimistic-pipeline-retained', 'optimistic-pipeline-nonmatching', 'optimistic-local-fail-when', 'optimistic-local-ok-when', 'undo-originating-result', 'undo-rollback-control-isolation', 'refresh-timeout'].includes(name)) entry.expected = await runActionEvaluation(entry);
   else if (!isDeepStrictEqual(await runActionEvaluation(entry), entry.expected)) throw new Error(`${name}: evaluation mismatch: ${JSON.stringify(await runActionEvaluation(entry))}`);
   write(`evaluation/action-engine-${name}.json`, entry);
 }

@@ -15,6 +15,7 @@ const equal = (a: unknown, b: unknown): boolean => {
 };
 const key = (target: OptimisticTarget): string => JSON.stringify(target.type === 'entity' ? [target.type, target.id, target.path] : target.type === 'pipeline' ? [target.type, target.sourceId, target.field, target.key] : [target.type, target.id]);
 const ownerKey = (owner: OptimisticOwner) => `${owner.visualSite}\0${owner.controlKey}\0${owner.generation}`;
+const controlKey = (owner: OptimisticOwner) => JSON.stringify([owner.visualSite, owner.controlKey]);
 const record = (value: Json | undefined): value is Record<string, Json> => value !== null && typeof value === 'object' && !Array.isArray(value);
 export class GenericOptimisticStore {
   private layers = new Map<string, (OptimisticLayer & { baseline?: Json; startedAt?: number; acceptedAt?: number; cancel?: () => void })[]>();
@@ -24,7 +25,7 @@ export class GenericOptimisticStore {
   constructor(private host: StoreHost) {}
   private notify() { this.host.changed?.(); }
   private same(a: OptimisticOwner, b: OptimisticOwner) { return ownerKey(a) === ownerKey(b); }
-  supersede(owner: OptimisticOwner) { this.generations.set(owner.controlKey, owner.generation); }
+  supersede(owner: OptimisticOwner) { this.generations.set(controlKey(owner), owner.generation); }
   private failure(site: string) {
     const old = this.failed.get(site); old?.cancel?.();
     const item: { at: number; cancel?: () => void } = { at: this.host.now() };
@@ -38,12 +39,12 @@ export class GenericOptimisticStore {
   entity(id: string, path: string[]): Json | undefined { return this.read({ type: 'entity', id, path }); }
   entityLayers(id: string): readonly OptimisticLayer[] { return [...this.layers.values()].flat().filter(layer => layer.target.type === 'entity' && layer.target.id === id); }
   commit(layer: OptimisticLayer, live: Json | undefined) {
-    this.generations.set(layer.owner.controlKey, layer.owner.generation);
+    this.supersede(layer.owner);
     if (layer.target.type !== 'pipeline' && equal(layer.value, live)) return;
     const target = key(layer.target), layers = this.layers.get(target) ?? [];
     const entry = { ...layer, baseline: live, startedAt: this.host.now(), cancel: undefined as (() => void) | undefined };
     if (layer.revertMs !== undefined) entry.cancel = this.host.later(layer.revertMs, () => {
-      if (this.generations.get(layer.owner.controlKey) !== layer.owner.generation) return;
+      if (this.generations.get(controlKey(layer.owner)) !== layer.owner.generation) return;
       if (!this.layers.get(target)?.includes(entry)) return;
       this.remove(layer.owner, target);
       if (layer.failsOnTimeout) this.failure(layer.owner.visualSite);
@@ -59,7 +60,7 @@ export class GenericOptimisticStore {
     }
   }
   reject(owner: OptimisticOwner) {
-    const stale = this.generations.get(owner.controlKey) !== undefined && this.generations.get(owner.controlKey) !== owner.generation;
+    const stale = this.generations.get(controlKey(owner)) !== undefined && this.generations.get(controlKey(owner)) !== owner.generation;
     const had = [...this.layers.values()].some(layers => layers.some(layer => this.same(layer.owner, owner)));
     this.remove(owner, undefined, true);
     if (had && !stale) this.failure(owner.visualSite);
@@ -82,7 +83,7 @@ export class GenericOptimisticStore {
       snapshot.push({ stateId: layer.target.id, before: this.host['local']?.(layer.target.id), after: next });
       this.host.setLocal?.(layer.target.id, next);
     }
-    if (snapshot.length) this.snapshots.set(ownerKey(owner), snapshot);
+    if (snapshot.length) this.snapshots.set(ownerKey(owner), [...(this.snapshots.get(ownerKey(owner)) ?? []), ...snapshot]);
     for (const [target, layers] of this.layers) {
       const next = layers.filter(layer => { if (!this.same(layer.owner, owner) || layer.target.type !== 'local') return true; layer.cancel?.(); return false; });
       if (next.length) this.layers.set(target, next); else this.layers.delete(target);
@@ -90,8 +91,12 @@ export class GenericOptimisticStore {
     this.notify();
   }
   rollback(owner: OptimisticOwner) {
-    for (const [key, items] of this.snapshots) for (const item of items) if (key.startsWith(`${owner.visualSite}\0`) && key.endsWith(`\0${owner.generation}`) && equal(this.host['local']?.(item.stateId), item.after) && item.before) { this.host.setLocal?.(item.stateId, item.before); this.snapshots.delete(key); }
-    for (const layers of this.layers.values()) for (const layer of layers) if (layer.owner.visualSite === owner.visualSite && layer.owner.generation === owner.generation) this.remove(layer.owner);
+    const key = ownerKey(owner), items = this.snapshots.get(key);
+    if (items) {
+      for (const item of [...items].reverse()) if (equal(this.host['local']?.(item.stateId), item.after) && item.before) this.host.setLocal?.(item.stateId, item.before);
+      this.snapshots.delete(key);
+    }
+    this.remove(owner);
     this.notify();
   }
   live(target: OptimisticTarget, value: Json) {
