@@ -19,7 +19,7 @@
 .se-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:4px 10px;background:var(--module,rgba(255,255,255,.08));border-radius:10px}
 .se-row>span:first-child{display:flex;align-items:center;gap:6px}
 .se-row input{min-width:0;max-width:65%;background:transparent;border:0;color:inherit;text-align:right;font:inherit;padding:6px 0}
-.se-row .sh-dv-pulldown{border:0;background:none;font-size:inherit;padding:0}
+.se-row .sh-dv-menu{border:0;min-height:34px;border-radius:999px;font-size:inherit}
 .se-days{display:flex;gap:5px;justify-content:space-between;padding:4px 0}
 .se-days button{width:36px;height:34px;flex:1;max-width:48px;border-radius:10px;border:0;color:inherit;background:var(--module,rgba(255,255,255,.08))}
 .se-days button[aria-pressed=true]{background:#0a84ff;color:white;font-weight:650}

@@ -86,10 +86,10 @@ function Field({ field, rule, change }: { field: ScheduleEditorField; rule: Gene
   if (field.kind === 'choice') {
     const current = field.options.find(item => item.value === value);
     return <div className="se-row"><span>{field.label}</span>
-      <PullDownMenu title={field.label} className="sh-dv-pulldown" disabled={field.options.length === 0} selected={current !== undefined ? String(current.value) : undefined}
+      <PullDownMenu title={field.label} className="sh-dv-menu" disabled={field.options.length === 0} selected={current !== undefined ? String(current.value) : undefined}
         options={field.options.map(option => ({ value: String(option.value), label: option.label }))}
         onSelect={next => { const option = field.options.find(item => String(item.value) === next); if (option) change(field.key, option.value); }}>
-        <span className="sh-row-value">{current?.label ?? field.label}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu></div>;
+        <span className="sh-dv-menu-value">{current?.label ?? field.label}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu></div>;
   }
   return <label className="se-row"><span>{field.kind === 'boolean' && field.icon && <Glyph symbol={field.icon}/>} {field.label}</span>
     {field.kind === 'number' ? <span className="se-stepper"><button type="button" aria-label={`Decrease ${field.label}`} onClick={() => change(field.key, Math.max(field.min, Number(value) - field.step))}><Minus size={15}/></button><output>{value}{field.unit ? ` ${field.unit}` : ''}</output><button type="button" aria-label={`Increase ${field.label}`} onClick={() => change(field.key, Math.min(field.max, Number(value) + field.step))}><Plus size={15}/></button></span>
