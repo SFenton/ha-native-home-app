@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { ChevronRight, Lock, MoreHorizontal } from 'lucide-react';
-import { builtInStyles } from '../../shared/composition/state-styles';
+import { ChevronRight, MoreHorizontal } from 'lucide-react';
+import { stylePresets } from '../../shared/composition/state-styles';
 import { deleteBlock, deleteStyle, duplicateStyle, renameStyle, usedByText } from '../../shared/composition/state-style-library';
 import { usePush } from '../kit';
 import { TextInput } from '../editors/controls';
@@ -12,9 +12,7 @@ import { styleUses } from './useStyle';
 import './styles.css';
 
 /**
- * State Styles (studio-ux2, pick 7): the style library of the project, the 2.0 home of the 1.0 Styles panel. "Saved" lists the
- * project's own styles with "Used by N tiles" and a More menu; "Built-In" lists the eight styles the app ships, read-only. Each
- * row pushes the style's page.
+ * State Styles: the document's styles with "Used by N tiles" and a More menu, followed by presets copied into the document.
  */
 export function StylesPanel() {
   const { document, onChange, onError } = useRows();
@@ -25,8 +23,8 @@ export function StylesPanel() {
   const open = (id: string, name: string) => push?.push({ title: name, body: <StylePage id={id}/> });
   const run = (action: () => void) => { try { action(); } catch (error) { onError(error instanceof Error ? error.message : String(error)); } };
   return <div className="w2-styles-panel">
-    <section aria-label="Saved"><h3 className="w2-group-title">Saved</h3>
-      {saved.length === 0 && <p className="w2-caption">No saved styles yet. Duplicate a built-in style, or make one from an entity.</p>}
+    <section aria-label="Document Styles"><h3 className="w2-group-title">Document Styles</h3>
+      {saved.length === 0 && <p className="w2-caption">No document styles yet. Start from a preset, or make one from an entity.</p>}
       <ul className="w2-style-list">
         {saved.map(item => {
           const blocked = deleteBlock(document, item.id);
@@ -52,11 +50,13 @@ export function StylesPanel() {
       <button type="button" className="w2-link-row w2-new-style" onClick={() => push?.push({ title: 'New Style From an Entity…', body: <NewFromEntity/> })}>
         <span>New Style From an Entity…</span><ChevronRight size={16} aria-hidden/></button>
     </section>
-    <section aria-label="Built-In"><h3 className="w2-group-title">Built-In</h3>
+    <section aria-label="Start from a preset"><h3 className="w2-group-title">Start from a preset</h3>
       <ul className="w2-style-list">
-        {builtInStyles.map(item => <li key={item.id} className="w2-style-row">
-          <button type="button" className="w2-link-row" onClick={() => open(item.id, item.name)}>
-            <Lock size={14} aria-hidden className="w2-lock"/><span className="w2-style-text"><span className="w2-page-title">{item.name}</span><span className="w2-page-via">{usedByText(styleUses(document, item.id))}</span></span><ChevronRight size={16} aria-hidden/></button>
+        {stylePresets.map(item => <li key={item.id} className="w2-style-row">
+          <button type="button" className="w2-link-row" onClick={() => run(() => {
+            const copy = duplicateStyle(library, item, item.name); onChange({ ...document, stateStyles: copy.library }); open(copy.id, item.name);
+          })}>
+            <span className="w2-style-text"><span className="w2-page-title">{item.name}</span></span><ChevronRight size={16} aria-hidden/></button>
         </li>)}
       </ul>
     </section>

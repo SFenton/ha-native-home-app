@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
-import { acceptsClimateMenus, acceptsClimateNotice } from '../../shared/composition/climate';
-import { authoredClimateMenus, authoredClimateNotice, climateMenusFrom, climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
-import { isClimateMenusControlNode, type BoundControlNode, type InlineAlertNode, type ClimateMenusControlNode, type CompositionNode } from '../../shared/composition/schema';
+import { acceptsClimateMenus } from '../../shared/composition/climate';
+import { authoredClimateMenus, climateMenusFrom, climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
+import { isClimateMenusControlNode, type BoundControlNode, type ClimateMenusControlNode, type CompositionNode } from '../../shared/composition/schema';
 import { TextField } from '../../ui';
 import { IconField } from '../pickers/PickerField';
 import { SelectMenu } from '../SelectMenu';
@@ -14,10 +14,10 @@ const Row = ({ children }: { children: ReactNode }) => <div className="w2-row">{
 const Group = ({ title, children }: { title: string; children: ReactNode }) =>
   <section className="w2-group" aria-label={title}><h3 className="w2-group-title">{title}</h3>{children}</section>;
 
-function PresentationSource({ path, node }: { path: EditorPath; node: InlineAlertNode | ClimateMenusControlNode }) {
+function PresentationSource({ path, node }: { path: EditorPath; node: ClimateMenusControlNode }) {
   const { document, onChange } = useRows();
-  const notice = node.type === 'inline-alert';
-  const models = climateSourcesFor(document, notice ? acceptsClimateNotice : acceptsClimateMenus);
+  const notice = false;
+  const models = climateSourcesFor(document, acceptsClimateMenus);
   return <Group title={notice ? 'Away Notice' : 'Thermostat Menus'}>
     <SourceField label={notice ? 'Away Status Source' : 'Thermostat Source'} current={models.find(item => item.id === node.binding.sourceId)}
       path={[...path, 'binding', 'sourceId'].join('/')}
@@ -106,42 +106,15 @@ export function ClimateChoiceInspector({ path }: { path: EditorPath }) {
   return 'binding' in node ? null : <StartChoice path={path} node={node}/>;
 }
 
-export function ClimateAwayInspector({ path, node }: { path: EditorPath; node: InlineAlertNode }) {
-  const { document, onChange } = useRows();
-  const fields = [
-    ['awayText', 'Away', 2000], ['vacationText', 'Vacation', 2000], ['unknownText', 'Unknown Mode', 240],
-    ['unavailableModeText', 'Unavailable Mode', 240], ['reasonFallback', 'No Reason', 2000], ['separator', 'Reason Separator', 80],
-  ] as const;
-  const noticeAt = [...path, 'props', 'notice'];
-  return <>
-    <PresentationSource path={path} node={node}/>
-    <Group title="Presentation">
-      {(['useEffectiveMode', 'isWarning'] as const).map((field, index) => <Row key={field}>
-        <label><input type="checkbox" checked={node.props.notice[field]}
-          onChange={event => onChange(replaceAt(document, [...noticeAt, field], event.target.checked))}/>
-          {['Use Effective Mode', 'Warning Appearance'][index]}</label>
-      </Row>)}
-    </Group>
-    <Group title="Copy">
-      <Row><TextField label="Loading" value={node.props.loadingText} maxLength={240}
-        onChange={value => onChange(replaceAt(document, [...path, 'props', 'loadingText'], value))}/></Row>
-      {fields.map(([field, label, maxLength]) => <Row key={field}>
-        <TextField label={label} value={node.props.notice[field]} maxLength={maxLength}
-          onChange={value => onChange(replaceAt(document, [...noticeAt, field], value))}/>
-      </Row>)}
-    </Group>
-  </>;
-}
-
 export function ClimatePresentationMigration({ path, node }: { path: EditorPath; node: Extract<CompositionNode, { type: 'climate-control' }> }) {
   const { document, onChange } = useRows();
   const kind = node.props.kind;
-  if ((kind !== 'hub' && kind !== 'notice') || node.action) return null;
-  const accepts = kind === 'hub' ? acceptsClimateMenus : acceptsClimateNotice;
+  if (kind !== 'hub' || node.action) return null;
+  const accepts = acceptsClimateMenus;
   if (!climateSourcesFor(document, accepts).some(item => item.id === node.props.sourceId)) return null;
   return <Group title={kind === 'hub' ? 'Choice' : 'Inline Alert'}>
     <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path,
-      kind === 'hub' ? authoredClimateMenus(node) : authoredClimateNotice(node)))}>
+      authoredClimateMenus(node)))}>
       {kind === 'hub' ? 'Convert to Choice' : 'Convert to Inline Alert'}
     </button>
   </Group>;

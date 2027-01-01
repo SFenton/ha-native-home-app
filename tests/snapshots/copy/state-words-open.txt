@@ -1,6 +1,5 @@
 Living Room
 Room overview tile · Lights › Lights
-Convert to State Tile
 Title
 Icon
 Light bulb
@@ -45,7 +44,6 @@ Advanced
 [names]
 More
 Close
-State Tile
 Icon value: Fixed
 On
 Off

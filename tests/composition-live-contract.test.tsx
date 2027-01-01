@@ -47,8 +47,8 @@ it('edits sprinkler entities and thresholds using generated structured controls'
 
 it('authors an independent inventory list space through structured source fields', () => {
   const document = createCompositionDocument('demo-document');
-  document.dataSources = [{ id: 'demo-source', kind: 'model', model: 'power-toggle@1',
-    inputs: { entityId: { type: 'literal', value: 'switch.demo_unit' } } }];
+  document.dataSources = [{ id: 'demo-source', kind: 'ha-entity',
+    entityId: { type: 'literal', value: 'switch.demo_unit' } }];
   const schema = resolveField(compositionEditorSchema.properties!.dataSources);
   if (!schema.items || Array.isArray(schema.items)) throw Error('Expected source items');
   const current = fields(document, schema.items, ['dataSources', 0]);
@@ -65,13 +65,13 @@ it('authors an independent inventory list space through structured source fields
 
 it('authors inventory targets and copy using the existing schema-derived inspector, without JSON', () => {
   const document = createCompositionDocument('demo-document');
-  document.dataSources = [{ id: 'demo-source', kind: 'model', model: 'power-toggle@1',
-    inputs: { entityId: { type: 'literal', value: 'switch.demo_unit' } } }];
+  document.dataSources = [{ id: 'demo-source', kind: 'ha-entity',
+    entityId: { type: 'literal', value: 'switch.demo_unit' } }];
   const schema = resolveField(compositionEditorSchema.properties!.dataSources);
   if (!schema.items || Array.isArray(schema.items)) throw Error('Expected source items');
   const current = fields(document, schema.items, ['dataSources', 0]);
   const selector = screen.getByLabelText('Configured source type');
-  expect(within(selector).getByRole<HTMLOptionElement>('option', { name: 'power-toggle@1' }).selected).toBe(true);
+  expect(within(selector).getByRole<HTMLOptionElement>('option', { name: 'ha-entity' }).selected).toBe(true);
   const summary = within(selector).getByRole<HTMLOptionElement>('option', { name: 'inventory-summary@1' });
   fireEvent.change(selector, { target: { value: summary.value } });
   fireEvent.change(within(screen.getByRole('group', { name: 'Total Entity Id' })).getByLabelText('Value'),

@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
-import overviewFixture from '../contract/corpus/accept/overview-tile-face.json';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { endOf, insertMade } from '../src/workspace2/add/insert';
 import AddPicker, { type AddChoice } from '../src/workspace2/add/AddPicker';
@@ -11,7 +10,6 @@ import { compositionErrors } from '../src/composition-editor';
 import { sourceChoices } from '../src/workspace2/add/sources';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { installTemplate, lightTile, templateRef } from '../src/shared/composition/templates';
-import { authoredOverviewTile } from '../src/shared/composition/overview-tile-edit';
 import PropertiesPanel from '../src/workspace2/PropertiesPanel';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
@@ -26,66 +24,6 @@ beforeEach(() => {
   // jsdom lays nothing out; the virtual list needs a viewport to draw rows in.
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 320 });
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 360 });
-});
-
-it('converts an Overview without losing authored copy and offers only the matching Light model for Power', () => {
-  const document = structuredClone(overviewFixture.document) as unknown as CompositionDocument;
-  const node = document.pages[0].components[0];
-  if (node.type !== 'state-tile' || !node.props.overviewFace || !node.binding.sourceId) throw Error('Missing the Overview fixture');
-  const { action, ...face } = node.props.overviewFace;
-  const legacy = { id: node.id, title: node.title, layout: node.layout, type: 'room-overview-tile' as const,
-    action, props: { ...face, sourceId: node.binding.sourceId, words: node.props.words } };
-  document.pages[0].components = [legacy];
-  let current = document;
-  const error = vi.fn();
-  render(<Project.Live document={document} seen={next => { current = next; }}>{ws => {
-    const entry = ws.index?.entries.get(`node:${legacy.id}`);
-    if (!entry) throw Error('Expected the Overview');
-    return <PropertiesPanel ws={{ ...ws, target: { kind: 'node', key: entry.key, path: entry.path } }}
-      onClose={vi.fn()} onOpenProject={vi.fn()} onError={error}/>;
-  }}</Project.Live>);
-  fireEvent.click(screen.getByRole('button', { name: 'Convert to State Tile' }));
-  expect(current.pages[0].components[0]).toEqual(authoredOverviewTile(legacy));
-  expect(current.dataSources).toEqual(document.dataSources);
-  expect(compositionErrors(current)).toEqual([]);
-  expect(screen.getByRole('button', { name: /Opens.*Lights/ })).toBeTruthy();
-  const power = screen.getByLabelText('Power Source');
-  expect(power).toHaveProperty('value', 'lights');
-  expect(screen.queryByRole('option', { name: 'unrelated' })).toBeNull();
-  fireEvent.change(power, { target: { value: '' } });
-  expect(current.pages[0].components[0]).not.toHaveProperty('props.overviewFace.powerSourceId');
-  fireEvent.change(power, { target: { value: 'lights' } });
-  expect(current.pages[0].components[0]).toHaveProperty('props.overviewFace.powerSourceId', 'lights');
-  fireEvent.click(screen.getByRole('button', { name: /State Words/ }));
-  expect(screen.getByLabelText('Count Text')).toHaveProperty('value', '{count} glowing');
-  expect(error).not.toHaveBeenCalled();
-});
-
-it('previews independent Overview navigation and simulated aggregate Power without touching another source', () => {
-  const document = overviewFixture.document as unknown as CompositionDocument;
-  const onSurfaceChange = vi.fn(), onOverlayChange = vi.fn();
-  const props = { document, mode: 'use' as const, surface: { kind: 'page' as const, id: 'page-home' },
-    onSurfaceChange, onSelect: vi.fn(), window: previewWindows[0], bezel: false, overlay: emptyOverlay, onOverlayChange };
-  const previewHouse = (group: string) => houseFrom({ states: [
-    { entityId: 'light.demo_group', state: group, name: 'Demo group' },
-    { entityId: 'light.demo_first', state: 'on', name: 'First light' },
-    { entityId: 'light.demo_second', state: 'on', name: 'Second light' },
-    { entityId: 'light.demo_other_room', state: 'on', name: 'Other room' },
-  ] });
-  const { rerender } = render(<Preview2 {...props} house={previewHouse('on')}/>);
-  expect(screen.getByText('2 glowing')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Turn Off Demo Room lights' }));
-  expect(onOverlayChange.mock.calls[0]?.[0].entities).toEqual({
-    'light.demo_group': { state: 'off' }, 'light.demo_first': { state: 'off' }, 'light.demo_second': { state: 'off' },
-  });
-  expect(onSurfaceChange).not.toHaveBeenCalled();
-  rerender(<Preview2 {...props} house={previewHouse('on')} overlay={onOverlayChange.mock.calls[0][0]}/>);
-  expect(screen.getByText('Off')).toBeTruthy();
-  rerender(<Preview2 {...props} house={previewHouse('unavailable')}/>);
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Turn Off Demo Room lights' }).disabled).toBe(true);
-  fireEvent.click(screen.getByText('Demo Room'));
-  expect(onSurfaceChange).toHaveBeenCalledWith(expect.objectContaining({ kind: 'page', id: 'page-detail' }));
-  expect(onOverlayChange).toHaveBeenCalledTimes(1);
 });
 
 it('previews a generic Light Tile and its provider states without a legacy node', () => {
@@ -150,9 +88,9 @@ describe('Add picker: Show a Device’s State', () => {
     expect(screen.queryByRole('button', { name: /Demo lamp|Siren|Front door/ })).toBeNull();
     fireEvent.click(model);
     const [{ made }] = chosen;
-    expect(made.node).toMatchObject({ type: 'state-tile', binding: { projection: 'status-overview@1' } });
-    expect(made.node).not.toHaveProperty('props.overviewFace.powerSourceId');
-    expect(made.node).not.toHaveProperty('props.overviewFace.action');
+    expect(made.node).toMatchObject({ type: 'room-overview-tile', props: { sourceId: expect.any(String) } });
+    expect(made.node).not.toHaveProperty('props.powerSourceId');
+    expect(made.node).not.toHaveProperty('action');
     expect(made.sources).toEqual([]);
     expect(compositionErrors(insertMade(home, endOf(home, 'page:page-home')!, made).document)).toEqual([]);
   });
@@ -170,7 +108,7 @@ describe('Add picker: Show a Device’s State', () => {
     expect(await screen.findByText('Choose an entity for the State tile.')).toBeTruthy();
     fireEvent.click(await screen.findByRole('option', { name: /Front door/ }));
     expect(chosen).toHaveLength(1);
-    expect(chosen[0].made.node).toMatchObject({ binding: { entityId: 'lock.demo_front', builtIn: 'lock' } });
+    expect(chosen[0].made.node).toMatchObject({ binding: { entityId: 'lock.demo_front', styleId: 'lock' } });
   });
 
   it('says no style fits a sensor with no device class, and makes one from the entity’s states', async () => {
@@ -187,18 +125,10 @@ describe('Add picker: Show a Device’s State', () => {
     expect(chosen[0].made.node).toMatchObject({ binding: { styleId: expect.any(String) } });
   });
 
-  it('adds a passive room face and its entity source together, without requiring a state style', async () => {
-    const chosen = mount();
+  it('does not offer the retired room-face projection', async () => {
+    mount();
     fireEvent.click(window.document.querySelector('[data-type="tile"]')!);
-    fireEvent.click(await screen.findByText('Show a Room Face'));
-    fireEvent.click(await screen.findByRole('option', { name: /Siren/ }));
-    expect(chosen).toHaveLength(1);
-    const { made } = chosen[0];
-    expect(made.node).toMatchObject({ type: 'state-tile', title: 'Siren',
-      binding: { projection: 'room-state@1', sourceId: made.sources[0].id }, props: { roomFace: { showState: true } } });
-    expect(made.node).not.toHaveProperty('props.roomFace.power');
-    expect(made.stateStyles).toBeUndefined();
-    expect(insertMade(home, endOf(home, 'page:page-home')!, made).document.dataSources).toContainEqual(made.sources[0]);
+    expect(screen.queryByText('Show a Room Face')).toBeNull();
   });
 
   it('adds a generic Light Tile as a reusable component', async () => {

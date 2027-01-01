@@ -60,7 +60,7 @@ describe('configured atomic vacuums', () => {
     ] })];
     expect(() => compileCompositionDocument(document)).toThrow(CompositionValidationError);
     document.pages[0].components = [vacuumNode({ kind: 'status', metric: 'battery' })];
-    document.dataSources = [{ id: 'source-robot', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'switch.demo_unit' } } }];
+    document.dataSources = [{ id: 'source-robot', kind: 'ha-entity', entityId: { type: 'literal', value: 'switch.demo_unit' } }];
     expect(() => compileCompositionDocument(document)).toThrow(CompositionValidationError);
     const source = vacuumDocument().dataSources[0];
     if (source.kind !== 'model' || source.model !== 'vacuum@1') throw Error('Expected vacuum source');

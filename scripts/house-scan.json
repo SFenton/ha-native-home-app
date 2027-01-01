@@ -26,7 +26,7 @@
     "baseline": {
       "domain": {
         "bed side": {
-          "src/": 84
+          "src/": 77
         },
         "bedroom config": {
           "src/": 4
@@ -39,16 +39,16 @@
         },
         "chore": {
           "server/": 20,
-          "src/": 69
+          "src/": 49
         },
         "garage door": {
-          "src/": 21
+          "src/": 18
         },
         "grill": {
           "src/": 39
         },
         "grocery": {
-          "src/": 13
+          "src/": 8
         },
         "hot flash": {
           "src/": 21
@@ -74,11 +74,11 @@
         },
         "vacation": {
           "server/": 1,
-          "src/": 86
+          "src/": 59
         },
         "vacuum": {
           "server/": 4,
-          "src/": 315
+          "src/": 307
         },
         "wake light": {
           "src/": 24
@@ -136,8 +136,7 @@
           "src/": 1
         },
         "plex": {
-          "src/": 6,
-          "tests/": 5
+          "src/": 6
         },
         "valetudo": {
           "src/": 47,

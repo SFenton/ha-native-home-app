@@ -15,7 +15,7 @@ const reject = (name: string, note: string, components: J[], expect: TileCase['e
 const space = { type: 'token', name: 'm' };
 const tiles = (): J[] => [
   node('lamp', 'state-tile', { icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: 'light.demo_lamp', styleId: 'demo-light' }, props: {} }),
-  node('blinds-tile', 'state-tile', { icon: { type: 'sf-symbol', name: 'blinds.horizontal.open', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: 'cover.demo_blinds', builtIn: 'blind' }, props: {} }),
+  node('blinds-tile', 'state-tile', { icon: { type: 'sf-symbol', name: 'blinds.horizontal.open', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: 'cover.demo_blinds', styleId: 'blind' }, props: {} }),
 ];
 const grid = (groups?: J, props: J = {}): J => node('grid', 'tile-grid', {
   props: { minimum: 'tile@1', maxColumns: 2, spacing: space, equalRowHeights: false, shortRow: 'share', fold: 'page', ...(groups ? { groups } : {}), ...props }, children: tiles(),

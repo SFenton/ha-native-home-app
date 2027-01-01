@@ -25,7 +25,7 @@ const header = (visibility = 'always'): J => ({
 const push = (pageId: string): J => ({ type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' });
 const tile = (id: string, action: J): J => ({
   id, type: 'navigation-tile', title: id, icon: { type: 'sf-symbol', name: 'info.circle', rendering: 'canonical', unavailable: 'fallback' }, layout: { span: 1 },
-  props: { family: 'neutral', selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
+  props: { selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
 });
 /** The first-slice document with a Quick Links and Profile pair added to the header: tabs `page-orbit` and `page-lattice`, buttons `chrome-inspect` (first page only) and `chrome-palette`. */
 function base(): J {

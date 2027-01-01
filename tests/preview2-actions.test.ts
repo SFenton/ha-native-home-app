@@ -5,7 +5,7 @@ import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 
 const house = houseFrom({ states: [{ entityId: 'light.demo_kitchen', name: 'Kitchen', state: 'off' }, { entityId: 'input_boolean.demo_guest', name: 'Guest', state: 'off' }] });
 const input = (over: Partial<ActionInput> = {}): ActionInput => ({
-  document: { dataSources: [{ id: 'guest', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'input_boolean.demo_guest' } } }] as never,
+  document: { dataSources: [{ id: 'guest', kind: 'ha-entity', entityId: { type: 'literal', value: 'input_boolean.demo_guest' } }] as never,
     localState: [{ id: 'flag', type: 'boolean', initial: false }, { id: 'level', type: 'number', initial: 1, minimum: 0, maximum: 4, step: 1 }] },
   house, overlay: emptyOverlay, ...over,
 });
@@ -48,10 +48,9 @@ describe('planAction', () => {
     expect(plan.overlay?.entities['light.demo_kitchen']).toEqual({ state: 'on', brightness: 128 });
   });
 
-  it('toggles the entity of a power domain action through its source', () => {
+  it('does not dispatch a retired power source as a domain action', () => {
     const plan = planAction({ type: 'domain', sourceId: 'guest', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, input());
-    expect(plan.simulated).toBe('Guest: toggle');
-    expect(plan.overlay?.entities['input_boolean.demo_guest']).toEqual({ state: 'on' });
+    expect(plan).toEqual({});
     expect(planAction({ type: 'domain', sourceId: 'unknown', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, input())).toEqual({});
   });
 

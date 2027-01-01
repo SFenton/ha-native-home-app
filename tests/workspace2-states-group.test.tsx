@@ -6,7 +6,7 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import type { StatePreview } from '../src/preview2/render-context';
 import { addStateTile, newStateTile, type StateTileNode } from '../src/shared/composition/state-style-library';
-import { builtInStyle } from '../src/shared/composition/state-styles';
+import { stylePreset } from '../src/shared/composition/state-styles';
 import { buildDocumentIndex } from '../src/preview2/model';
 import PropertiesPanel from '../src/workspace2/PropertiesPanel';
 import type { Workspace2 } from '../src/workspace2/useWorkspace2';
@@ -19,7 +19,8 @@ const home = homeDomains.document as unknown as CompositionDocument;
 function withTile(binding?: Partial<StateTileNode['binding']>, library?: CompositionDocument['stateStyles']): { document: CompositionDocument; id: string } {
   const tile = newStateTile('cover.demo_garage', 'Garage', 'garage', undefined)!;
   const next = { ...tile, binding: { ...tile.binding, ...binding } } as StateTileNode;
-  return { document: { ...addStateTile(home, home.pages[0].id, next), ...(library ? { stateStyles: library } : {}) }, id: tile.id };
+  const needed = stylePreset(next.binding.styleId);
+  return { document: { ...addStateTile(home, home.pages[0].id, next), stateStyles: library ?? { type: 'state-styles@1', styles: [...(home.stateStyles?.styles ?? []), ...(needed && !home.stateStyles?.styles.some(style => style.id === needed.id) ? [needed] : [])] } }, id: tile.id };
 }
 const tileOf = (document: CompositionDocument, id: string) => [...buildDocumentIndex(document).entries.values()].find(entry => entry.node?.id === id)!;
 
@@ -142,27 +143,24 @@ describe('pick 7: the States group of a state tile', () => {
   });
 
   it('lists only the styles of the entity’s domain, then Manage Styles…', async () => {
-    const saved = { ...builtInStyle('garage-door')!, id: 'house-garage', name: 'House garage', base: 'garage-door' as const };
-    const other = { ...builtInStyle('lock')!, id: 'house-lock', name: 'House lock', base: 'lock' as const };
+    const saved = { ...stylePreset('garage-door')!, id: 'house-garage', name: 'House garage' };
+    const other = { ...stylePreset('lock')!, id: 'house-lock', name: 'House lock' };
     const { document, id } = withTile(undefined, { type: 'state-styles@1', styles: [saved, other] });
     mount(document, id);
     const names = (await open('Style')).map(item => item.textContent);
-    expect(names).toContain('Garage door');
     expect(names).toContain('House garage');
     expect(names).not.toContain('Lock');
     expect(names).not.toContain('House lock');
     expect(names.at(-1)).toBe('Manage Styles…');
   });
 
-  it('writes the chosen saved style and keeps the built-in one as the fallback', async () => {
-    const saved = { ...builtInStyle('garage-door')!, id: 'house-garage', name: 'House garage', base: 'garage-door' as const };
+  it('writes the chosen saved style and requires it to remain in the document', async () => {
+    const saved = { ...stylePreset('garage-door')!, id: 'house-garage', name: 'House garage' };
     const { document, id } = withTile(undefined, { type: 'state-styles@1', styles: [saved] });
     const view = mount(document, id);
     await choose('Style', 'House garage');
-    expect(view.binding()).toMatchObject({ styleId: 'house-garage', builtIn: 'garage-door' });
-    await choose('Style', 'Garage door');
-    expect(view.binding().styleId).toBeUndefined();
-    expect(view.binding().builtIn).toBe('garage-door');
+    expect(view.binding()).toMatchObject({ styleId: 'house-garage' });
+    expect(screen.queryByText('This style is no longer in the project.')).toBeNull();
   });
 
   it('starts "Show state" on the first state when Home Assistant is not connected, and writes nothing for it', async () => {
@@ -216,7 +214,8 @@ describe('pick 7: the States group of a state tile', () => {
   });
 
   it('disables Color on a warning, an error and an unavailable state, with the reason', async () => {
-    const { document, id } = withTile({ builtIn: 'lock', entityId: 'lock.demo_front' });
+    const lock = stylePreset('lock')!;
+    const { document, id } = withTile({ styleId: lock.id, entityId: 'lock.demo_front' }, { type: 'state-styles@1', styles: [lock] });
     mount(document, id);
     for (const state of ['Open', 'Jammed', 'Unavailable']) {
       await choose('Show state', state);
@@ -228,7 +227,8 @@ describe('pick 7: the States group of a state tile', () => {
   });
 
   it('gives way to "Set by the style." and a Request Settings row for Sending and Didn’t Respond', async () => {
-    const { document, id } = withTile({ builtIn: 'lock', entityId: 'lock.demo_front' });
+    const lock = stylePreset('lock')!;
+    const { document, id } = withTile({ styleId: lock.id, entityId: 'lock.demo_front' }, { type: 'state-styles@1', styles: [lock] });
     const view = mount(document, id);
     await choose('Show state', 'Sending');
     expect(view.seen.preview).toMatchObject({ nodeId: id, phase: 'sending' });
@@ -240,7 +240,8 @@ describe('pick 7: the States group of a state tile', () => {
   });
 
   it('offers After a Tap only when the style has a tap', async () => {
-    const { document, id } = withTile({ builtIn: 'detector', entityId: 'binary_sensor.demo_door' });
+    const detector = stylePreset('binary-detector')!;
+    const { document, id } = withTile({ styleId: detector.id, entityId: 'binary_sensor.demo_door' }, { type: 'state-styles@1', styles: [detector] });
     mount(document, id);
     const options = await open('Show state');
     expect(options.map(item => item.textContent).join('|')).not.toContain('Sending');
@@ -264,7 +265,7 @@ describe('pick 7: the States group of a state tile', () => {
   it('warns when the saved style is no longer in the project, and says what the tile shows', () => {
     const { document, id } = withTile({ styleId: 'gone-style' });
     mount(document, id);
-    expect(screen.getByText('This style is no longer in the project. The tile shows its built-in style.')).toBeTruthy();
+    expect(screen.getByText(/This style is no longer in the project/)).toBeTruthy();
     expect(within(window.document.body).getByText('Missing')).toBeTruthy();
   });
 
@@ -272,9 +273,9 @@ describe('pick 7: the States group of a state tile', () => {
     const { document, id } = withTile();
     mount(document, id);
     fireEvent.click(screen.getByRole('button', { name: /When tapped/ }));
-    expect(await screen.findByText('Built-in styles can’t be changed.')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add State' })).toBeTruthy();
     expect(window.document.querySelector('.w2-pushed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Duplicate to Edit' })).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Garage door');
   });
 
@@ -282,9 +283,9 @@ describe('pick 7: the States group of a state tile', () => {
     const { document: doc, id } = withTile();
     mount(doc, id);
     await choose('Style', 'Manage Styles…');
-    expect(await screen.findByRole('heading', { name: 'Built-In' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Saved' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Garage door/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Start from a preset' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Document Styles' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Garage door/ }).length).toBeGreaterThan(0);
     fireEvent.click(document.querySelector<HTMLElement>('.w2-back')!);
     expect(screen.getByRole('combobox', { name: 'Style' })).toBeTruthy();
   });

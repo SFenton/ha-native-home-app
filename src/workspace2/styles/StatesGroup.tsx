@@ -23,7 +23,7 @@ import { ClassDot, StateMenu } from './StateMenu';
 import { StylesPanel } from './StylesPanel';
 import { StylePage } from './StylePage';
 import { RequestPage } from './RequestPage';
-import { builtInsFor, hasTap, indicatorWord, phaseWords, stateName, stateNote, styleStates, useStatePreview } from './words';
+import { presetsFor, hasTap, indicatorWord, phaseWords, stateName, stateNote, styleStates, useStatePreview } from './words';
 
 const colourChoices: readonly Choice[] = [{ value: '', label: 'From the style' }, { value: 'unlit', label: 'Unlit' }, { value: 'lit', label: 'Lit' }];
 
@@ -59,7 +59,7 @@ export function StatesGroup({ path }: { path: EditorPath }) {
       <div className="field"><span>Face</span><span className="w2-readonly">Native {wake ? 'Wake' : 'Bed'} face</span></div>
       <p className="w2-caption">{wake
         ? 'The native Wake provider owns subtitle, family, fill and availability. Studio previews the authored title, icon and destination, not live words.'
-        : 'The native bed-side provider owns family, fill and availability. The Studio previews the authored parts, not this face.'}</p>
+        : 'The native bedside provider owns family, fill and availability. The Studio previews the authored parts, not this face.'}</p>
     </div>;
   }
   if (!binding.entityId || !node.icon) return null;
@@ -71,7 +71,7 @@ export function StatesGroup({ path }: { path: EditorPath }) {
   const domain = binding.entityId.split('.')[0];
   const saved = (library?.styles ?? []).filter(item => item.domain === domain);
   const missing = Boolean(binding.styleId) && !library?.styles.some(item => item.id === binding.styleId);
-  const styleValue = binding.styleId && !missing ? `saved:${binding.styleId}` : `built:${binding.builtIn ?? ''}`;
+  const styleValue = binding.styleId && !missing ? `saved:${binding.styleId}` : '';
   const nativeSources = document.dataSources.flatMap(source => source.kind === 'model'
     && source.model === 'bedroom-provider@1' && ['bed-side', 'wake-light'].includes(source.inputs.kind) ? [source] : []);
   const pickStyle = (value: string) => {
@@ -96,23 +96,19 @@ export function StatesGroup({ path }: { path: EditorPath }) {
       edit({ sourceId, projection: 'tile-face@1' });
       return;
     }
-    const { styleId: _gone, builtIn: _was, ...rest } = binding;
-    if (value.startsWith('built:')) { edit({ ...rest, builtIn: value.slice(6) as StateTileBinding['builtIn'] }); return; }
-    const chosen = saved.find(item => item.id === value.slice(6));
-    const builtIn = binding.builtIn ?? chosen?.base;
-    edit({ ...rest, styleId: value.slice(6), ...(builtIn ? { builtIn } : {}) });
+    const { styleId: _gone, ...rest } = binding;
+    edit({ ...rest, styleId: value.slice(6) });
   };
-  const styleFieldPath = binding.styleId ? `${path.join('/')}/binding/styleId` : binding.builtIn ? `${path.join('/')}/binding/builtIn` : `${path.join('/')}/binding/style`;
+  const styleFieldPath = `${path.join('/')}/binding/styleId`;
   const styleRow = <div className="w2-row" data-field-path={styleFieldPath}><div className="field"><span>Style</span>
     <ChoiceSelect label="Style" value={styleValue} shown={style?.name} onChange={pickStyle} groups={[
-      ...(builtInsFor(domain).length ? [{ heading: 'Built-In', choices: builtInsFor(domain).map(item => ({ value: `built:${item.id}`, label: item.name })) }] : []),
-      ...(saved.length ? [{ heading: 'Saved', choices: saved.map(item => ({ value: `saved:${item.id}`, label: item.name })) }] : []),
+      ...(saved.length ? [{ heading: 'Document Styles', choices: saved.map(item => ({ value: `saved:${item.id}`, label: item.name })) }] : []),
       ...(nativeSources.length ? [{ heading: 'Native face', choices: nativeSources.map(source => ({
         value: `face:${source.id}`, label: `${source.inputs.kind === 'wake-light' ? 'Wake' : 'Bed'} · ${source.inputs.providerId}`,
       })) }] : []),
       { choices: [{ value: 'manage', label: 'Manage Styles…' }] },
     ]}/></div>
-    {missing && <p className="w2-caption w2-missing-style"><Tag tone="warning">Missing</Tag> This style is no longer in the project. The tile shows its built-in style.</p>}
+    {missing && <p className="w2-caption w2-missing-style"><Tag tone="warning">Missing</Tag> This style is no longer in the project. Choose another style.</p>}
   </div>;
   if (!style) return <>{styleRow}</>;
 

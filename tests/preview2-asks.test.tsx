@@ -27,9 +27,9 @@ function draw(components: J[], sensor?: string, colorText?: string) {
   return render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
     window={previewWindows[0]} bezel={false} house={houseFrom({ states })} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>).container;
 }
-const stateTile = (rest: J = {}): CompositionNode => ({ id: 't', title: 'Door', type: 'state-tile', layout: { span: 1 }, icon, props: {}, binding: { entityId: 'lock.demo_door', builtIn: 'lock' }, ...rest }) as never;
+const stateTile = (rest: J = {}): CompositionNode => ({ id: 't', title: 'Door', type: 'state-tile', layout: { span: 1 }, icon, props: {}, binding: { entityId: 'lock.demo_door', styleId: 'lock' }, ...rest }) as never;
 const navTile = (rest: J = {}, presentation?: J): CompositionNode => ({ id: 'n', title: 'Nav', type: 'navigation-tile', layout: { span: 1 }, icon,
-  props: { family: 'neutral', selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(home.pages[1].id), ...rest }) as never;
+  props: { selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(home.pages[1].id), ...rest }) as never;
 const el = (container: HTMLElement, id: string) => { const node = container.querySelector<HTMLElement>(`[data-sel="node:${id}"]`)!; return node.matches('button') ? node : node.querySelector<HTMLElement>('button') ?? node; };
 
 describe('badges in the preview', () => {

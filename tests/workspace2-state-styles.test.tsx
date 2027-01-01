@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { addStateTile, newStateTile, type StateTileNode } from '../src/shared/composition/state-style-library';
-import { builtInStyle, type StateStyleDefinition } from '../src/shared/composition/state-styles';
+import { stylePreset, type StateStyleDefinition } from '../src/shared/composition/state-styles';
 import { PushStack } from '../src/workspace2/kit';
 import { RowsProvider } from '../src/workspace2/rows';
 import { StylesPanel } from '../src/workspace2/styles/StylesPanel';
@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 const home = homeDomains.document as unknown as CompositionDocument;
-const saved = (patch: Partial<StateStyleDefinition> = {}): StateStyleDefinition => ({ ...structuredClone(builtInStyle('lock')!), id: 'house-lock', name: 'House lock', base: 'lock', ...patch });
+const saved = (patch: Partial<StateStyleDefinition> = {}): StateStyleDefinition => ({ ...structuredClone(stylePreset('lock')!), id: 'house-lock', name: 'House lock', ...patch });
 
 /** A document with a saved style and `uses` tiles that use it. */
 function withStyle(uses = 0, style = saved()) {
@@ -49,29 +49,26 @@ const style = (seen: { document: CompositionDocument }, id = 'house-lock') => se
 const row = (name: RegExp | string) => screen.getByRole('button', { name });
 
 describe('pick 7: State Styles', () => {
-  it('lists the saved styles with their uses, and the seven built-ins with a lock', () => {
+  it('lists document styles with their uses and ten presets to copy', () => {
     mount(withStyle(2));
-    const savedList = within(screen.getByRole('region', { name: 'Saved' }));
+    const savedList = within(screen.getByRole('region', { name: 'Document Styles' }));
     expect(savedList.getByText('House lock')).toBeTruthy();
     expect(savedList.getByText('Used by 2 tiles')).toBeTruthy();
-    const built = within(screen.getByRole('region', { name: 'Built-In' }));
-    expect(built.getAllByRole('button')).toHaveLength(7);
-    expect(window.document.querySelectorAll('.w2-lock')).toHaveLength(7);
+    const built = within(screen.getByRole('region', { name: 'Start from a preset' }));
+    expect(built.getAllByRole('button')).toHaveLength(10);
+    expect(window.document.querySelectorAll('.w2-lock')).toHaveLength(0);
     expect(screen.getByRole('button', { name: /New Style From an Entity…/ })).toBeTruthy();
   });
 
-  it('shows a built-in style read-only, with Duplicate to Edit', async () => {
+  it('copies a preset into the document and opens it editable', async () => {
     const seen = mount(withStyle());
     fireEvent.click(row(/^Lock/));
-    expect(await screen.findByText('Built-in styles can’t be changed.')).toBeTruthy();
-    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Add State' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Duplicate to Edit' }));
+    expect(await screen.findByRole('button', { name: 'Add State' })).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).disabled).toBe(false);
     expect(seen.document.stateStyles!.styles).toHaveLength(2);
     const copy = seen.document.stateStyles!.styles[1];
-    expect(copy.base).toBe('lock');
-    expect(await screen.findByText('Copied from')).toBeTruthy();
-    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Lock copy');
+    expect(copy.domain).toBe('lock');
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Lock');
   });
 
   it('renames a saved style from its page, and from its More menu', async () => {

@@ -12,6 +12,7 @@ import { resolveLogicUseBindings } from '../../../src/shared/composition/studio-
 import { encodeStudioCanvas } from '../../../src/shared/composition/studio-logic/layout';
 import { studioCanvasMetadataSchema } from '../../../src/shared/composition/studio-logic/schemas';
 import type { CompositionDocument } from '../../../src/shared/composition/schema';
+import { stateStyleLibrarySchema } from '../../../src/shared/composition/state-styles';
 import type { Operand } from '../../../src/shared/composition/expression';
 import { createDraft, type Draft } from '../../../src/workspace2/editors/draft';
 import { editSubtrees, rebuildField } from '../../../src/workspace2/editors/provenance';
@@ -97,7 +98,7 @@ export function meaningFixture(kind: string, policy: 'fallback' | 'keep' = 'fall
     pages: [{ ...document.pages[0], components: [...document.pages[0].components, independent as CompositionDocument['pages'][number]['components'][number]] }, ...document.pages.slice(1)],
   };
   const optional = compileCompositionDocument(lamps.document).document.componentLibrary![0];
-  document = { ...document, componentLibrary: [...document.componentLibrary ?? [], {
+  document = { ...document, stateStyles: stateStyleLibrarySchema.parse({ type: 'state-styles@1', styles: [...(document.stateStyles?.styles ?? []), ...(lamps.document.stateStyles?.styles ?? [])] }), componentLibrary: [...document.componentLibrary ?? [], {
     ...optional, params: [{ name: 'tint', kind: 'value' }], bindings: [{ param: 'tint', nodeId: 'demo-lamp', field: 'glyphTint' }],
   }], pages: [...document.pages, { ...document.pages[0], id: 'other-page', title: 'Other page', components: [] }] };
   const optionalIndex = document.componentLibrary!.length - 1;

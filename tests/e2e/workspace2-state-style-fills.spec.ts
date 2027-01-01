@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { addStateTile, duplicateStyle, newStateTile } from '../../src/shared/composition/state-style-library';
-import { builtInStyle } from '../../src/shared/composition/state-styles';
+import { stylePreset } from '../../src/shared/composition/state-styles';
 import { isPhone, openWorkspace, previewRoot, seed, snap } from './workspace2-helpers';
 
-const home = (JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: { pages: { id: string }[]; stateStyles?: unknown } }).document;
-const copy = duplicateStyle(undefined, builtInStyle('garage-door')!, 'Garage look');
-const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id, builtIn: 'garage-door' as const } };
+const home = (JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: { pages: { id: string }[]; stateStyles?: import('../../src/shared/composition/state-styles').StateStyleLibrary } }).document;
+const copy = duplicateStyle(home.stateStyles, stylePreset('garage-door')!, 'Garage look');
+const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id } };
 const document = { ...(addStateTile(home as never, home.pages[0].id, garage as never) as object), stateStyles: copy.library };
 
 test.beforeEach(async ({ request, page }) => {
@@ -60,11 +60,12 @@ test('Hidden words are a labelled field on the style, kept when left, and cleare
   await expect(field).toHaveValue('');
 });
 
-test('a built-in style shows both fields disabled', async ({ page }) => {
+test('a preset copies into an editable document style', async ({ page }) => {
   await openWorkspace(page);
   await page.getByRole('button', { name: 'Project' }).click();
   await page.getByRole('menuitem', { name: 'State Styles' }).or(page.getByRole('button', { name: 'State Styles' })).first().click();
   const panel = page.getByLabel('Properties');
-  await panel.getByRole('button', { name: /^Garage door/ }).click();
-  await expect(panel.getByRole('textbox', { name: 'Hidden words' })).toBeDisabled();
+  await panel.getByRole('region', { name: 'Start from a preset' }).getByRole('button', { name: 'Garage door', exact: true }).click();
+  await expect(panel.getByRole('textbox', { name: 'Hidden words' })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: /^Closed/ })).toBeVisible();
 });

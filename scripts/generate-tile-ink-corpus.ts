@@ -15,17 +15,16 @@ const accept = (name: string, note: string, components: J[], tweak?: TileCase['t
 
 const sources: J[] = [
   ...demoSources,
-  { id: 'power', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_lamp') } },
+  { id: 'power', kind: 'ha-entity', entityId: lit('switch.demo_lamp') },
   { id: 'rooms-lights', kind: 'model', model: 'home-status@1', labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' },
     inputs: { projection: 'lights', format: 'room', entityIds: [lit('light.demo_a'), lit('light.demo_b')] } },
 ];
 
 accept('state-tile', 'A state tile with no family and no tint: its glyph and its state line draw the primary ink when idle.', [node('blinds-tile', 'state-tile', {
-  icon: symbolOf('blinds.horizontal.open'), binding: { entityId: 'cover.demo_blinds', builtIn: 'blind' }, props: {} })]);
+  icon: symbolOf('blinds.horizontal.open'), binding: { entityId: 'cover.demo_blinds', styleId: 'blind' }, props: {} })]);
 accept('room-overview-tile', 'A room overview tile: the idle glyph and its count line draw the primary ink.', [node('room', 'room-overview-tile', {
   props: { sourceId: 'rooms-lights', states: [], fallback: { icon: symbolOf('lightbulb'), fill: { type: 'standard' } }, announcement: 'none' } })]);
-accept('action-tile', 'A power action tile with the neutral family: its glyph and state line draw the primary ink when off.', [node('power-tile', 'action-tile', {
-  icon: symbolOf('power'), binding: { sourceId: 'power', projection: 'power-tile@1' }, props: { family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
-  action: { type: 'domain', sourceId: 'power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } } })]);
+accept('action-tile', 'A generic switch state tile: its glyph and state line draw the primary ink when off.', [node('power-tile', 'state-tile', {
+  icon: symbolOf('power'), binding: { entityId: 'switch.demo_lamp', styleId: 'switch-plain' }, props: {} })]);
 
 writeFamily('tile-ink-default', cases, { 'tile-ink-default': 'sh.tile-ink-default@1' }, sources);

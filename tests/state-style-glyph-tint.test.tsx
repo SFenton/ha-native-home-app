@@ -33,7 +33,7 @@ const pair = (light: J, dark: J): J => ({ type: 'solid-appearance', light, dark 
 const tile = (rest: J = {}): J => ({ id: 'tile', title: 'Main Floor', type: 'state-tile', layout: { span: 1 }, icon: symbol('fan'),
   binding: { entityId: 'vacuum.demo_robot', styleId: 'tidy' }, props: {}, ...rest });
 const library = (rules: J[], fallback: J = { class: 'unknown', active: false }): J => ({ type: 'state-styles@1', styles: [
-  { id: 'tidy', name: 'Tidy', base: 'robot', domain: 'vacuum', rules, fallback }] });
+  { id: 'tidy', name: 'Tidy', domain: 'vacuum', rules, fallback }] });
 const rules = (docked: J = {}): J[] => [
   { states: ['docked'], class: 'resting', active: false, ...docked },
   { states: ['cleaning'], class: 'in-progress', active: true, glyphTint: cool },
@@ -44,7 +44,7 @@ type Outcome = { capabilities: string[]; issues: string[] };
 function compile(components: J[], styles: J = library(rules({ glyphTint: warm }))): Outcome {
   const document = structuredClone(base.document);
   document.pages[2].components = components;
-  document.stateStyles = styles;
+  document.stateStyles = { ...styles, styles: [...styles.styles, ...base.document.stateStyles.styles] };
   try { return { capabilities: compileCompositionDocument(document).capabilities, issues: [] }; }
   catch (error) {
     if (!(error instanceof CompositionValidationError)) throw error;

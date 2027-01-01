@@ -21,10 +21,6 @@ const props: ClimateProps[] = [
   { ...common, kind: 'preset', choices: [choice] }, { ...common, kind: 'options', choices: [choice] },
   { ...common, kind: 'status', status: { projection: 'indoor', unit: '°C', states: [], fallbackText: 'No prediction' } },
   { ...common, kind: 'hub', hub: { modeLabel: 'Zone Mode', fanLabel: 'Zone Fan', modes: [choice], fans: [] } },
-  { ...common, kind: 'notice', notice: {
-    useEffectiveMode: true, isWarning: false, awayText: 'Away active', vacationText: 'Vacation active',
-    unknownText: 'Unknown mode', unavailableModeText: 'No mode', reasonFallback: 'No reason', separator: ' / ',
-  } },
   { ...common, kind: 'check' },
   { ...common, kind: 'link', status: { projection: 'state', unit: '°C', states: [], fallbackText: 'Unknown' } },
   { ...common, kind: 'room-tile', paletteIndex: 2 },
@@ -36,10 +32,8 @@ function fixture() {
     const domain = props.kind === 'toggle' || props.kind === 'check' || props.kind === 'explicit-switch' ? 'switch' : props.kind === 'options' ? 'select' : 'climate';
     document.dataSources.push({
       id: sourceId, kind: 'model', model: 'climate@1',
-      inputs: { entityId: `${domain}.demo_zone`, rangeCommitEntityIds: [], ...(props.kind === 'notice' ? { homeAway: {
-        modeEntityId: 'sensor.demo_mode', reasonEntityId: 'sensor.demo_reason',
-        fallbackEntityId: 'binary_sensor.demo_away', vacationEntityId: 'input_boolean.demo_vacation',
-      } } : {}), ...(props.kind === 'room-tile' ? { sensorEntityId: 'sensor.demo_temperature', occupancyEntityId: 'sensor.demo_occupancy' } : {}) },
+      inputs: { entityId: `${domain}.demo_${i}`, rangeCommitEntityIds: [],
+        ...(props.kind === 'room-tile' ? { sensorEntityId: 'sensor.demo_temperature', occupancyEntityId: 'sensor.demo_occupancy' } : {}) },
     });
     return { id: `control-${i}`, title: `Zone ${i}`, type: 'climate-control', layout: { span: 1 }, props: { ...props, sourceId },
       ...(['link', 'room-tile'].includes(props.kind) ? { action: { type: 'push' as const, pageId: document.pages[0].id,
@@ -88,11 +82,10 @@ describe('climate composition contract', () => {
     issue({ ...document, pages: [{ ...document.pages[0], components: [{ id: 'panes', title: 'Split sections', type: 'section-sides' }] }] },
       'unsupported_capability', '/document/pages/0/components/0');
   });
-  it('requires injected away inputs and distinct typed tracking targets', () => {
+  it('requires distinct typed tracking targets and no longer accepts an away notice', () => {
     const document = fixture(), source = document.dataSources[9];
     if (source?.kind !== 'model' || source.model !== 'climate@1') throw Error('Fixture');
-    delete source.inputs.homeAway;
-    issue(document, 'binding_type', '/document/pages/0/components/9/props/sourceId');
+    expect(() => compileCompositionDocument(document)).not.toThrow();
     const tracking = document.dataSources[1];
     if (tracking.kind !== 'model' || tracking.model !== 'climate@1') throw Error('Fixture');
     document.pages[0].components.splice(9, 1); document.dataSources.splice(9, 1);
@@ -140,7 +133,6 @@ describe('climate composition contract', () => {
     render(<CompositionFields schema={climate.properties.props} value={JSON.parse(JSON.stringify((document.pages[0].components[9] as { props: unknown }).props))}
       path={['pages', 0, 'components', 9, 'props']} label="Climate" document={document}
       onChange={next => { updated = next; }} onError={message => { throw Error(message); }}/>);
-    fireEvent.change(screen.getByLabelText('Away Text'), { target: { value: 'Authored energy notice' } });
-    expect(valueAt(updated, ['pages', 0, 'components', 9, 'props', 'notice', 'awayText'])).toBe('Authored energy notice');
+    expect(screen.queryByLabelText('Away Text')).toBeNull();
   });
 });

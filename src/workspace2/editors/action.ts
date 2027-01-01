@@ -22,7 +22,7 @@ export const acceptsRules = (schema: SchemaField) => fieldVariants(schema).some(
 export function acceptedKinds(schema: SchemaField, optional: boolean, bedSidePowerDisc = false): ActionKind[] {
   const names = new Set(fieldVariants(schema).map(variant => variantName(resolveField(variant))));
   names.delete('conditional');
-  // Domain power belongs to an action-tile, plus the one negotiated bedroom state-tile disc.
+  // Domain power belongs only to the bedroom state-tile disc.
   const kinds: ActionKind[] = actionKindOrder.filter(kind => names.has(kind) && (kind !== 'domain' || names.size === 1 || bedSidePowerDisc));
   if (names.has('dismiss-then-push')) kinds.push('dismiss-then-push');
   if (optional) kinds.push('none');

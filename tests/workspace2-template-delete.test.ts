@@ -16,7 +16,7 @@ const lit = (value: unknown) => ({ type: 'literal', value });
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const tile = (id: string, title = id): J => ({
   id, title, type: 'navigation-tile', layout: { span: 1 }, icon: symbol('info.circle'),
-  props: { family: 'neutral', selected: 'navigation-path', subtitle: lit('Open') },
+  props: { selected: 'navigation-path', subtitle: lit('Open') },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 const ref = (id: string, componentId: string, rest: J = {}): J => ({ id, type: 'component-ref', componentId, layout: { span: 1 }, ...rest });

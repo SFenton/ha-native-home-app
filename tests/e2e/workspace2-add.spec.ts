@@ -570,6 +570,6 @@ test('the Add picker has Tiles, Templates and Entities at every width', async ({
   await expect(picker.getByRole('group', { name: 'Kind' }).getByRole('button')).toHaveText(['Tiles', 'Templates', 'Entities']);
   await expect(picker.getByRole('searchbox', { name: 'Search tiles, templates and entities' })).toBeVisible();
   await picker.getByRole('button', { name: 'Templates' }).click();
-  await expect(picker.getByRole('list', { name: 'Ready-Made' }).getByRole('listitem')).toHaveCount(3);
+  await expect(picker.getByRole('list', { name: 'Ready-Made' }).getByRole('listitem')).toHaveCount(4);
   await expect(picker.getByTestId('saved-empty')).toHaveText('No templates yet. Choose Save as Template from a component’s More menu.');
 });

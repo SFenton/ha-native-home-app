@@ -12,7 +12,7 @@ const style: J = { id: 'stage-style', name: 'Demo stage', domain: 'input_text', 
 ], fallback: { class: 'resting', active: false } };
 const personalization: J = { residentId: 'demo-resident', ownTitle: 'Your Machine', otherTitle: 'Alex’s Machine' };
 const tile = (props: J, rest: J = {}): J => node('stage-tile', 'state-tile', { icon: symbolOf('gearshape'), binding: { entityId: 'input_text.demo_stage', styleId: 'stage-style' }, props, ...rest });
-const withStyle: TileCase['tweak'] = envelope => { envelope.document.stateStyles = { type: 'state-styles@1', styles: [style] }; };
+const withStyle: TileCase['tweak'] = envelope => { envelope.document.stateStyles = { type: 'state-styles@1', styles: [style, ...envelope.document.stateStyles.styles] }; };
 const cases: TileCase[] = [];
 const accept = (name: string, note: string, components: J[], tweak = withStyle, needs = ['tile-body']) =>
   cases.push({ name: `tile-body-${name}`, note, components, needs, reject: false, tweak });
@@ -39,9 +39,8 @@ reject('no-buttons', 'A tile with no button has none to run.', [tile({ bodyDiscI
 reject('with-a-destination', 'A tile opens something or runs a button, not both.', [tile({ discs: [disc()], bodyDiscId: 'start' }, { action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' } })], 'invalid_combination', at(0, '/props/bodyDiscId'));
 reject('holds-progress-not-a-boolean', 'Holding is yes or no.', [tile({ discs: [disc({ holdsProgress: 'yes' })] })], 'invalid_value', at(0, '/props/discs/0/holdsProgress'));
 reject('personalization-missing-title', 'Both titles are required.', [tile({ personalization: { residentId: 'demo-resident', ownTitle: 'Your Machine' } })], 'missing_required', at(0, '/props/personalization/otherTitle'));
-const roomFace: J = { kind: 'light', showState: false, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] };
-const room = (props: J): J => tile({ roomFace, ...props }, { binding: { sourceId: 'light-main', projection: 'room-state@1' } });
-reject('button-on-a-room-face', 'A projected face has no body button.', [room({ bodyDiscId: 'start' })], 'unknown_field', at(0, '/props/bodyDiscId'));
-reject('personalization-on-a-room-face', 'A projected face carries its own personalization.', [room({ personalization })], 'unknown_field', at(0, '/props/personalization'));
+const projected = (props: J): J => node('stage-tile', 'state-tile', { icon: symbolOf('gearshape'), binding: { sourceId: 'bed', projection: 'tile-face@1' }, props });
+reject('button-on-a-room-face', 'A projected face has no body button.', [projected({ bodyDiscId: 'start' })], 'unknown_field', at(0, '/props/bodyDiscId'));
+reject('personalization-on-a-room-face', 'A projected face carries its own personalization.', [projected({ personalization })], 'unknown_field', at(0, '/props/personalization'));
 
-writeFamily('tile-body', cases, { 'tile-body': 'sh.tile-body@1' }, [...demoSources, { id: 'stage', kind: 'ha-entity', entityId: lit('input_text.demo_stage') }]);
+writeFamily('tile-body', cases, { 'tile-body': 'sh.tile-body@1' }, [...demoSources, { id: 'stage', kind: 'ha-entity', entityId: lit('input_text.demo_stage') }, { id: 'bed', kind: 'model', model: 'bedroom-provider@1', inputs: { kind: 'bed-side', providerId: 'bed' } }]);

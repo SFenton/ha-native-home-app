@@ -12,7 +12,7 @@ const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonic
 
 const nav = (id: string, title: string): J => ({
   id, title, layout: { span: 1 }, type: 'navigation-tile', icon: symbol('info.circle'),
-  props: { family: 'neutral', selected: 'navigation-path', subtitle: lit('Open') },
+  props: { selected: 'navigation-path', subtitle: lit('Open') },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 const light = (id: string, title: string, sourceId: string): J => ({ id, title, layout: { span: 1 }, type: 'room-card', icon: symbol('lightbulb'), binding: { sourceId, projection: 'room-state@1' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] } });
@@ -72,8 +72,8 @@ describe('convert-tiles script', () => {
     const document = doc();
     expect(idsOf(document, 'navigation-tile', /^hc-/)).toEqual(['hc-a', 'hc-b']);
     expect(idsOf(document, 'navigation-tile', /^hc-a$/)).toEqual(['hc-a']);
-    expect(idsOf(document, 'navigation-tile', /^hc-/, { 'props/family': 'neutral' })).toEqual(['hc-a', 'hc-b']);
-    expect(idsOf(document, 'navigation-tile', /./, { 'props/family': 'none' })).toEqual([]);
+    expect(idsOf(document, 'navigation-tile', /^hc-/, { 'props/selected': 'navigation-path' })).toEqual(['hc-a', 'hc-b']);
+    expect(idsOf(document, 'navigation-tile', /./, { 'props/selected': 'none' })).toEqual([]);
     expect(idsOf(document, 'room-card', /./)).toEqual(['other']);
   });
 

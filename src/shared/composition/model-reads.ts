@@ -60,7 +60,6 @@ const climateDialFields = {
 export function modelReadFields(source: Source): Record<string, Kind> | undefined {
   if (source.kind !== 'model') return undefined;
   switch (source.model) {
-    case 'power-toggle@1': return { stateText: 'string', isOn: 'boolean', phase: 'string', isError: 'boolean' };
     case 'bathroom-fan@1': case 'grill@1':
       return { stateText: 'string', phase: 'string' };
     case 'inventory-summary@1': case 'todo-counts@1': return { stateText: 'string', phase: 'string' };

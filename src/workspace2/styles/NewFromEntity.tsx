@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { request } from '../../api';
 import { buildStateMap, styleFromEntity, type HaState, type StateMapDraft } from '../../shared/composition/state-style-library';
-import { suggestBuiltInStyle } from '../../shared/composition/state-styles';
 import { Tag, usePush } from '../kit';
 import { TextInput } from '../editors/controls';
 import EntityList from '../pickers/EntityList';
@@ -42,8 +41,7 @@ export function NewFromEntity() {
   const { row, states, draft } = picked;
   const create = () => {
     const made = styleFromEntity(row.entityId, name.trim(), draft);
-    const base = suggestBuiltInStyle(row.entityId, states.deviceClass);
-    const style = { ...made, ...(base ? { base } : {}) };
+    const style = made;
     onChange({ ...document, stateStyles: { type: 'state-styles@1', styles: [...(document.stateStyles?.styles ?? []), style] } });
     push?.pop(); push?.push({ title: style.name, body: <StylePage id={style.id}/> });
   };

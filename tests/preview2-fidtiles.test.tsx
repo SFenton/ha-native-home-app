@@ -50,7 +50,7 @@ describe('the home-status projection says what the app says (items 1, 2 and 7)',
     expect(fields('fid-st-missing')).toMatchObject({ stateText: 'Unavailable', phase: 'unavailable' });
   });
   it('reads the entity of a light, for the tile that draws it', () => {
-    expect(fields('fid-light-dim')).toMatchObject({ entityId: 'light.demo_fid_dimmer', isOn: true });
+    expect(fields('fid-light-dim')).toMatchObject({ entityId: 'light.demo_fid_dimmer', state: 'on' });
     expect(createEnvironment(story.document, story.house).read('fid-light-dim', ['entityId'])).toEqual({ status: 'value', value: 'light.demo_fid_dimmer' });
   });
   it('drops the line for a loading house', () => {

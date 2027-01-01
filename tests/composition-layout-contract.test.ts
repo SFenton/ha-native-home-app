@@ -65,7 +65,7 @@ describe('layout contract: tab areas, tab bar, overlay and tile parts', () => {
   it('negotiates a bed-side Power disc separately from existing entity power', () => {
     const caps = compileCaps('tile-parts-disc-bedside-power');
     expect(caps).toContain('sh.bedside-power-disc@1');
-    expect(caps).toContain('sh.power-toggle@1');
+    expect(caps).not.toContain('sh.power-toggle@1');
     expect(compileCaps('pending-tile-parts-destination')).not.toContain('sh.bedside-power-disc@1');
   });
   it('negotiates the Bed face without turning an existing state style into a projection', () => {
@@ -78,10 +78,10 @@ describe('layout contract: tab areas, tab bar, overlay and tile parts', () => {
     expect(caps).toEqual([
       'sh.actions.navigation@1', 'sh.assets.publisher@1', 'sh.backdrop@1', 'sh.bedroom-sources@1', 'sh.bindings@1',
       'sh.chrome@1', 'sh.composition@1', 'sh.grid@1', 'sh.local-state@1', 'sh.local-tabs@1', 'sh.page@1',
-      'sh.power-toggle@1', 'sh.sheet@1', 'sh.shell@1', 'sh.symbols@1', 'sh.text@1', 'sh.tile-ink-default@1',
+      'sh.sheet@1', 'sh.shell@1', 'sh.state-style@1', 'sh.symbols@1', 'sh.text@1', 'sh.tile-ink-default@1',
       'sh.tile-parts@1', 'sh.tiles@1', 'sh.wake-summary@1', 'sh.wake-tile-face@1',
     ]);
-    for (const id of ['sh.bedside-tile-face@1', 'sh.bedside-power-disc@1', 'sh.state-style@1', 'sh.wake-tile@1']) expect(caps).not.toContain(id);
+    for (const id of ['sh.bedside-tile-face@1', 'sh.bedside-power-disc@1', 'sh.wake-tile@1']) expect(caps).not.toContain(id);
     const legacy = compileCaps('family-wake-tile');
     expect(legacy).toContain('sh.wake-tile@1');
     expect(legacy).not.toContain(WAKE_FACE);

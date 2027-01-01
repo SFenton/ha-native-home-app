@@ -1,19 +1,14 @@
 import type { ComponentEntry, CompositionDocument, CompositionNode } from '../../shared/composition/schema';
 import { createId as uid } from '../../shared/ids';
-import { builtInStyles, type StateStyleDefinition } from '../../shared/composition/state-styles';
+import { stylePresets, stylePreset, type StateStyleDefinition } from '../../shared/composition/state-styles';
 import { newStateTile } from '../../shared/composition/state-style-library';
 import { newRepeat } from './repeat';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
-import { newRoomTile } from '../../shared/composition/room-tile-edit';
 import { templates, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
-import { authoredOverviewTile, overviewTileSources } from '../../shared/composition/overview-tile-edit';
+import { authoredOverviewTile, overviewTileSources } from '../../shared/composition/overview-tile';
 import { authoredCameraTile, cameraTileTargets } from '../../shared/composition/camera-tile-edit';
 import { cameraStreamSources } from '../../shared/composition/video-edit';
 import { CAMERA_LIVE_PROJECTION } from '../../shared/composition/camera';
-import { appLaunchCatalog, appLaunchSources, canSetAppLaunchTarget } from '../../shared/composition/app-launch-tile-edit';
-import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
-import { acceptsClimateNotice } from '../../shared/composition/climate';
-import { climateSourcesFor, newClimateNotice } from '../../shared/composition/climate-presentation-edit';
 
 /** An SF Symbol reference as the document stores it. */
 export const symbol = (name: string) => ({ type: 'sf-symbol' as const, name, rendering: 'canonical' as const, unavailable: 'fallback' as const });
@@ -33,7 +28,7 @@ export interface TileType {
   /** What the picker, the palette and a drag call this entry. One node type can have several entries (a Command and a Toggle are both a `bound-control`), so it is not always the node type. */
   key: string;
   /** A model source chosen before anything is added. */
-  asks?: 'robot' | 'inline-alert' | 'status' | 'app-launch-tile' | 'camera-preview' | 'video';
+  asks?: 'robot' | 'inline-alert' | 'status' | 'camera-preview' | 'video';
   /** The app's name for it (spec section 10, "Add picker"). */
   name: string;
   /** A Lucide icon name for the picker's grid (the Studio's own stand-in glyph). */
@@ -49,11 +44,11 @@ export interface TileType {
 
 const shortId = (entityId: string) => entityId.replace(/[^A-Za-z0-9_-]/g, '-');
 const nodeId = (prefix: string) => `${prefix}-${uid('n').replace(/^n-?/, '').slice(0, 8)}`;
-const makeTemplate = (template: MakerTemplate, { document, entityId = template.sample.entityId, name }: MakeContext, saved?: ComponentEntry): Made => {
-  const result = installTemplate(document, template, entityId, saved);
+const makeTemplate = (template: MakerTemplate, { document, entityId = template.sample.entityId, deviceClass, name }: MakeContext, saved?: ComponentEntry): Made => {
+  const result = installTemplate(document, template, { entityId, deviceClass }, saved);
   const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
   const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
-  return { node: templateRef(template, nodeId('tile'), result.installed, { entityId, name }), sources: [], components, stateStyles };
+  return { node: templateRef(template, nodeId('tile'), result.installed, { entityId, deviceClass, name }), sources: [], components, stateStyles };
 };
 const sourceFor = (document: CompositionDocument, make: (id: string) => Source, find: (source: Source) => boolean, base: string): { source: Source; created: Source[] } => {
   const found = document.dataSources.find(find);
@@ -84,16 +79,6 @@ const entries: readonly Entry[] = [
     props: { scheduleId: 'schedule', scheduleEntityId: 'schedule.example',
       labels: { add: 'Add Scheduled Activity', empty: 'No scheduled activities', loading: 'Loading schedule', readOnly: 'This schedule is read-only', activeSuffix: 'Active now', newTitle: 'New Activity', editTitle: 'Edit Activity', deleteConfirm: 'Delete Activity', nameLabel: 'Name' },
       defaults: { label: 'Activity', days: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], start: '09:00', end: '17:00' }, fields: [], summary: [] } } }) },
-  { type: 'action-tile', key: 'app-launch-tile', name: 'App launch', glyph: 'play', asks: 'app-launch-tile', make({ document, sourceId = '', appKey: key = '' }) {
-    const source = appLaunchSources(document).find(item => item.id === sourceId);
-    if (!source || !canSetAppLaunchTarget(document, { sourceId, key })) throw new Error('Choose a Media Remote and a valid App Key.');
-    const catalog = appLaunchCatalog(document, source);
-    const app = catalog?.find(item => item.title === key);
-    return { sources: [], node: { ...base('tile', key), type: 'action-tile', icon: symbol('play.rectangle'),
-      binding: { sourceId, projection: APP_LAUNCH_PROJECTION },
-      props: { appFace: { key, artwork: !catalog || app?.imagePath ? 'provider' : 'none', whiteBackground: app?.whiteBackground ?? false, activeText: 'Playing' } },
-      feedback: { loadingText: 'Reading app state', errorText: `Could not launch ${key}` } } };
-  } },
   { type: 'bound-control', name: 'Toggle', glyph: 'toggle-right', domains: ['light', 'switch', 'input_boolean', 'fan', 'media_player'], make({ document, entityId = 'light.example', name }) {
     const { source, created } = sourceFor(document, id => ({ id, kind: 'ha-entity', entityId: literal(entityId) }), item => holdsEntity(item, undefined, entityId), entityId);
     const call = (service: string) => ({ type: 'call-service' as const, domain: entityId.split('.')[0], service, target: { entity_id: literal(entityId) } });
@@ -103,27 +88,22 @@ const entries: readonly Entry[] = [
     return { node, sources: created };
   } },
   { type: 'navigation-tile', name: 'Navigation tile', glyph: 'arrow-right-circle', make: ({ document }) => ({ sources: [], node: { ...base('tile', 'New tile'), type: 'navigation-tile', icon: symbol('square.grid.2x2'),
-    props: { family: 'neutral', selected: 'navigation-path', subtitle: literal('') }, action: { type: 'push', pageId: firstOtherPage(document), arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } } }) },
-  { type: 'state-tile', name: 'State tile', glyph: 'activity', domains: [...new Set(builtInStyles.map(style => style.domain))], make({ document, entityId = 'lock.example', name, deviceClass }) {
+    props: { selected: 'navigation-path', subtitle: literal('') }, action: { type: 'push', pageId: firstOtherPage(document), arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } } }) },
+  { type: 'state-tile', name: 'State tile', glyph: 'activity', domains: [...new Set(stylePresets.map(style => style.domain))], make({ document, entityId = 'lock.example', name, deviceClass }) {
     const node = newStateTile(entityId, name ?? entityId, deviceClass, document.stateStyles);
     if (!node) throw new Error(NO_STYLE_FITS);
-    return { node: node as CompositionNode, sources: [] };
-  } },
-  { type: 'state-tile', key: 'room-state-tile', name: 'Room face', glyph: 'activity', domains: [], make({ document, entityId, name }) {
-    if (!entityId) throw new Error('Choose an entity for the Room face.');
-    const { source, created } = sourceFor(document, id => ({ id, kind: 'ha-entity', entityId: literal(entityId) }),
-      item => holdsEntity(item, undefined, entityId), shortId(entityId));
-    return { node: newRoomTile({ ...base('tile', name ?? entityId), icon: symbol('circle') }, source.id), sources: created };
+    const preset = stylePreset(node.binding.styleId);
+    return { node: node as CompositionNode, sources: [], stateStyles: preset && !document.stateStyles?.styles.some(style => style.id === preset.id) ? [preset] : [] };
   } },
   ...templates.map(template => ({ type: 'component-ref' as const, key: template.id, name: template.name, glyph: template.glyph, description: template.description, domains: template.accepts, template: true, templateDefinition: template, make: (context: MakeContext) => makeTemplate(template, context) })),
-  { type: 'state-tile', key: 'overview-state-tile', name: 'Status overview', glyph: 'activity', asks: 'status', make({ document, sourceId, name }) {
+  { type: 'room-overview-tile', key: 'overview-state-tile', name: 'Status overview', glyph: 'activity', asks: 'status', make({ document, sourceId, name }) {
     const source = overviewTileSources(document).find(item => item.id === sourceId);
     if (!source) throw new Error('Choose a Home Status source.');
     return { node: authoredOverviewTile({ ...base('tile', name ?? 'Status Overview'), type: 'room-overview-tile',
       props: { sourceId: source.id, states: [], fallback: { icon: symbol('circle'), fill: { type: 'standard' } },
         announcement: 'none' } }), sources: [] };
   } },
-  { type: 'state-tile', key: 'camera-preview-tile', name: 'Camera preview', glyph: 'activity', asks: 'camera-preview', make({ document, cameraTargetKey }) {
+  { type: 'camera-tile', key: 'camera-preview-tile', name: 'Camera preview', glyph: 'activity', asks: 'camera-preview', make({ document, cameraTargetKey }) {
     const target = cameraTileTargets(document).find(item => item.key === cameraTargetKey);
     if (!target) throw new Error('Choose a camera and its viewer.');
     return { sources: [], node: authoredCameraTile({ ...base('tile', target.title), type: 'camera-tile',
@@ -186,10 +166,8 @@ const entries: readonly Entry[] = [
   } },
   { type: 'primary-button', name: 'Button', glyph: 'rectangle-horizontal', make: () => ({ sources: [], node: { ...base('button', 'New button'), type: 'primary-button', props: {}, action: { type: 'back' } } }) },
   { type: 'text', name: 'Text', glyph: 'type', make: () => ({ sources: [], node: { ...base('text', 'New text'), type: 'text', props: { value: literal('New text'), style: 'body', unavailableText: 'Unavailable' } } }) },
-  { type: 'inline-alert', name: 'Inline Alert', glyph: 'triangle-alert', asks: 'inline-alert', make({ document, sourceId }) {
-    if (sourceId === undefined || !climateSourcesFor(document, acceptsClimateNotice).some(source => source.id === sourceId))
-      throw new Error('Choose an Away Status source first.');
-    return { sources: [], node: newClimateNotice(base('alert', 'Away Mode'), sourceId) };
+  { type: 'inline-alert', name: 'Inline Alert', glyph: 'triangle-alert', make() {
+    return { sources: [], node: { ...base('alert', 'Alert'), type: 'inline-alert', props: { severity: 'info', message: literal('') } } };
   } },
   { type: 'settings-link', name: 'Settings link', glyph: 'settings', make: ({ document }) => ({ sources: [], node: { ...base('link', 'New link'), type: 'settings-link', icon: symbol('gearshape'),
     props: { subtitle: '', showsChevron: true }, action: { type: 'push', pageId: firstOtherPage(document), arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } } }) },
@@ -207,13 +185,13 @@ const entries: readonly Entry[] = [
     const value = source ? { type: 'read' as const, from: { type: 'source' as const, sourceId: source.id, path: ['state'] }, as: 'string' as const, missing: 'unavailable' as const } : literal('Value');
     return { sources: created, node: { ...base('readout', name ?? 'New Readout'), type: 'status-pill', icon: symbol('gauge'), props: { value, detail: literal(''), tone: 'neutral', unavailableText: 'Unavailable' } } as CompositionNode };
   } },
-  // A robot's map: it asks "Map of" first, and takes its robot from the document's own vacuum sources.
+  // A robot's map: it asks "Map of" first, and takes its robot from the document's own model sources.
   { type: 'vacuum-control', key: 'map', name: 'Map', glyph: 'map', asks: 'robot', make: () => { throw new Error('Choose a robot first.'); } },
 ];
 /** The catalog: every entry with its key (the node type unless it says otherwise). */
 export const tileTypes: readonly TileType[] = entries.map(entry => ({ ...entry, key: entry.key ?? entry.type }));
 
-/** The map of a robot: the primitive's starting values, over the document's vacuum source. */
+/** The map of a robot: the primitive's starting values, over the document's model source. */
 export function makeMap(sourceId: string, title: string): Made {
   const node = { ...base('map', `${title} map`), type: 'vacuum-control', props: { sourceId, primitive: { kind: 'map', overlay: 'rooms', height: 300, runtimeHeight: 400, label: `${title} map`, loadingText: 'Loading', unavailableText: 'Unavailable', locate: true } } } as CompositionNode;
   return { node, sources: [] };
@@ -232,14 +210,12 @@ export function robotsOf(document: CompositionDocument): { sourceId: string; tit
  * What a tile can do, asked when one is added ("What should this tile do?"). An action tile is one action, switching its entity on
  * or off; a toggle drawn as a tile runs one service on and another off; a navigation tile opens a page.
  */
-export const tileChoices: readonly { type: 'app-launch-tile' | 'bound-control' | 'navigation-tile' | 'state-tile' | 'room-state-tile' | 'overview-state-tile' | 'camera-preview-tile'; name: string; detail: string }[] = [
+export const tileChoices: readonly { type: 'bound-control' | 'navigation-tile' | 'state-tile' | 'overview-state-tile' | 'camera-preview-tile'; name: string; detail: string }[] = [
   { type: 'bound-control', name: 'Run On and Off Services', detail: 'Calls one service when it turns on and another when it turns off.' },
   { type: 'navigation-tile', name: 'Open a Page', detail: 'Goes to another page.' },
   { type: 'state-tile', name: 'Show a Device’s State', detail: 'Follows a door, lock, sensor or robot through its states. Can have buttons.' },
-  { type: 'room-state-tile', name: 'Show a Room Face', detail: 'Shows an entity with room colors and editable state labels. Can open a page and have a separate Power button.' },
-  { type: 'overview-state-tile', name: 'Show a Status Overview', detail: 'Shows combined state, with optional navigation and Power.' },
+  { type: 'overview-state-tile', name: 'Show a Status Overview', detail: 'Shows combined state, with optional navigation.' },
   { type: 'camera-preview-tile', name: 'Show a Camera Preview', detail: 'Shows a camera and opens its existing viewer.' },
-  { type: 'app-launch-tile', name: 'Launch an App', detail: 'Uses a Media Remote model to launch one of its apps.' },
 ];
 /** The catalog types the one "Tile" entry of the Add picker stands for. */
 export const tileKinds: readonly string[] = tileChoices.map(item => item.type);
@@ -268,9 +244,9 @@ export const tileType = (key: string, document?: CompositionDocument): TileType 
 };
 
 /** What an entity's domain adds when it is chosen in the Entities segment: the fitting bound tile. */
-export function typeForEntity(entityId: string, holds: (type: string) => boolean = () => true): TileType {
+export function typeForEntity(entityId: string, holds: (type: string) => boolean = () => true, deviceClass?: string): TileType {
   const domain = entityId.split('.')[0];
-  const template = quickAddTemplate(domain);
+  const template = quickAddTemplate(domain, deviceClass);
   if (template && holds('component-ref')) return tileType(template.id)!;
   // A state tile is chosen on purpose ("Show a Device’s State"), never the default for a domain.
   return tileTypes.find(item => !item.template && item.type !== 'state-tile' && item.domains?.includes(domain) && holds(item.type)) ?? tileTypes.find(item => item.type === 'row')!;
@@ -280,9 +256,9 @@ export function typeForEntity(entityId: string, holds: (type: string) => boolean
  * Builds a node for an entity. Domains without a power tile get a Row titled with the entity's name (an entity-free tile the
  * person can wire from properties); the id of the entity is kept out of the title.
  */
-export function makeForEntity(document: CompositionDocument, entityId: string, name?: string, holds?: (type: string) => boolean): Made {
-  const type = typeForEntity(entityId, holds);
-  return type.make({ document, entityId, name: name || undefined });
+export function makeForEntity(document: CompositionDocument, entityId: string, name?: string, holds?: (type: string) => boolean, deviceClass?: string): Made {
+  const type = typeForEntity(entityId, holds, deviceClass);
+  return type.make({ document, entityId, name: name || undefined, deviceClass });
 }
 export function catalogEntry(template: MakerTemplate): TileType { return tileTypes.find(type => type.key === template.id) ?? { key: template.id, type: 'component-ref', name: template.name, glyph: template.glyph, domains: template.accepts, template: true, templateDefinition: template, description: template.description, make: context => makeTemplate(template, context) }; }
 export const templateEntry = catalogEntry;

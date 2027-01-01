@@ -93,7 +93,6 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
       const trackingAllowed = !gate || (read(gate.selectedEntityId)?.state === 'on'
         && (!gate.criticalEntityId || read(gate.criticalEntityId)?.state === gate.criticalOption)
         && (!gate.trackedEntityId || read(gate.trackedEntityId)?.state !== 'on'));
-      const homeAway = input.homeAway, reason = read(homeAway?.reasonEntityId)?.state;
       return done(source.model, phaseFor(loaded, entity), {
         entityId: input.entityId, state: entity?.state, isOn: entity?.state === 'on' || (entity?.entityId.startsWith('climate.') === true && live(entity) && entity.state !== 'off'),
         toggleEnabled: Boolean(loaded && lead && trackingAllowed),
@@ -103,10 +102,6 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         menuTarget: target, menuMode: selected?.state, menuFan: selected?.fanMode,
         menuModes: selected?.hvacModes, menuFans: selected?.fanModes,
         menuEnabled: loaded && !!selected && !['unknown', 'unavailable'].includes(selected.state) && trackingAllowed,
-        homeMode: homeAway ? climateStatus(read(homeAway.modeEntityId)?.state) : undefined,
-        homeReason: reason?.trim() && reason !== 'unknown' && reason !== 'unavailable' ? reason : undefined,
-        homeAway: homeAway ? selected?.awayModeActive ?? read(homeAway.fallbackEntityId)?.state === 'on' : undefined,
-        homeVacation: homeAway ? read(homeAway.vacationEntityId)?.state === 'on' : undefined,
         dialSetpoint: dialRange ? low : finiteNumber(dial?.temperature), dialHigh: dialRange ? high : undefined, dialReading: finiteNumber(dial?.currentTemperature),
         dialAction: dial ? titleCase(dialAction) : undefined, dialThermal: dial ? dialThermal : undefined,
         dialRange: dial ? dialRange : undefined, dialDimmed: dial ? !dialRange && dial.state === 'off' && dialThermal === 'idle' : undefined,

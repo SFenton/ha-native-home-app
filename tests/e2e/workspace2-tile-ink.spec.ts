@@ -5,23 +5,24 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CompositionStore } from '../../server/composition-store';
 import { INK_DEFAULT_CAPABILITY, legacyManifest } from '../../src/shared/composition/compiler';
 import { addStateTile, duplicateStyle, newStateTile } from '../../src/shared/composition/state-style-library';
-import { builtInStyle } from '../../src/shared/composition/state-styles';
+import { stylePreset } from '../../src/shared/composition/state-styles';
 import { isPhone, openWorkspace, previewRoot, seed, selectTile, snap } from './workspace2-helpers';
 
 /**
  * TC5, the tile ink (`sh.tile-ink@1`), in the inspector and the preview: a state tile's "Icon color" and "Button icon color" (an exact color, or a Light and a
  * Dark one) and a style state's "Words on fill". The tile beside it keeps the default grey icon and white buttons.
  */
-const fixture = JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: { pages: { id: string; components: unknown[] }[]; dataSources: unknown[] } };
+const fixture = JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: { pages: { id: string; components: unknown[] }[]; dataSources: unknown[]; stateStyles?: import('../../src/shared/composition/state-styles').StateStyleLibrary } };
 type J = Record<string, any>;
 const lit = (value: unknown): J => ({ type: 'literal', value });
 const symbol = (name: string): J => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const node = (id: string, title: string, type: string, rest: J): J => ({ id, title, type, layout: {}, ...rest });
 const start: J = { id: 'start', icon: symbol('play.fill'), label: 'Start', action: { type: 'call-service', domain: 'vacuum', service: 'start', feedback: 'policy', target: { entity_id: lit('vacuum.demo_robot') } } };
-const robot = (id: string, title: string): J => node(id, title, 'state-tile', { icon: symbol('fan'), binding: { entityId: 'vacuum.demo_robot', builtIn: 'robot' }, props: { discs: [start] } });
+const robot = (id: string, title: string): J => node(id, title, 'state-tile', { icon: symbol('fan'), binding: { entityId: 'vacuum.demo_robot', styleId: 'robot-vacuum' }, props: { discs: [start] } });
 const components = [node('robots', 'Robots', 'tile-grid', { props: { minimum: 'tile@1', maxColumns: 2, spacing: { type: 'token', name: 'm' }, equalRowHeights: true, shortRow: 'share', fold: 'page', minimumColumns: 2 },
   children: [robot('main-floor', 'Main Floor'), robot('upstairs', 'Upstairs')] })];
 const document = { ...fixture.document, pages: fixture.document.pages.map((page, at) => at === 0 ? { ...page, components } : page),
+  stateStyles: { type: 'state-styles@1', styles: [...(fixture.document.stateStyles?.styles ?? []), stylePreset('robot-vacuum')!] },
   dataSources: [...fixture.document.dataSources, { id: 'robot', kind: 'ha-entity', entityId: lit('vacuum.demo_robot') }] };
 const house = (state: string) => ({ mode: 'live', houseConfig: { schema: 2, hash: 'a'.repeat(64), config: {} }, states: [{ entityId: 'vacuum.demo_robot', name: 'Robot', state }] });
 
@@ -47,7 +48,7 @@ for (const legacy of [true, false]) {
     const initial = await CompositionStore.open(directory);
     const first = initial.getDraft();
     const tile = { ...newStateTile('cover.demo_blinds', 'Demo Blinds', 'blind', undefined)!, id: 'ink-default-blinds' };
-    const authored = addStateTile(first.document, first.document.pages[0].id, tile);
+    const authored = addStateTile({ ...first.document, stateStyles: { type: 'state-styles@1', styles: [stylePreset('blind')!] } }, first.document.pages[0].id, tile);
     authored.pages[0].components.push({
       id: 'confirm-blinds', title: 'Confirm Blinds', type: 'primary-button', layout: {}, props: {},
       action: {
@@ -95,7 +96,7 @@ for (const legacy of [true, false]) {
     await page.getByRole('button', { name: 'Project', exact: true }).click();
     await page.getByRole('menuitem', { name: 'State Styles' }).or(page.getByRole('button', { name: 'State Styles' })).first().click();
     const panel = page.getByLabel('Properties');
-    await panel.getByRole('button', { name: /^Blind/ }).click();
+    await panel.getByRole('region', { name: 'Document Styles' }).getByRole('button', { name: /^Blind/ }).click();
     await expect(panel.getByTestId('style-tile').locator('.sh-tile-glyph')).toHaveCSS('color', expectedColor);
     await expect(panel.locator('.w2-style-frame')).toHaveAttribute('data-ink', expectedInk);
     await panel.getByRole('button', { name: 'State Styles', exact: true }).click();
@@ -209,9 +210,9 @@ test('Icon color: an unavailable tile ignores it and draws the grey icon at half
 });
 
 test('Words on fill: a state with a fill chooses white or soft white, and a state without one cannot', async ({ page, request }) => {
-  const home = fixture.document as unknown as { pages: { id: string }[] };
-  const copy = duplicateStyle(undefined, builtInStyle('garage-door')!, 'Garage look');
-  const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id, builtIn: 'garage-door' as const } };
+  const home = fixture.document as unknown as { pages: { id: string }[]; stateStyles?: import('../../src/shared/composition/state-styles').StateStyleLibrary };
+  const copy = duplicateStyle(home.stateStyles, stylePreset('garage-door')!, 'Garage look');
+  const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id } };
   await seed(request, { ...(addStateTile(home as never, home.pages[0].id, garage as never) as object), stateStyles: copy.library });
   await page.route('**/api/native-home', route => route.fulfill({ json: { mode: 'live', houseConfig: { schema: 2, hash: 'a'.repeat(64), config: {} },
     states: [{ entityId: 'cover.demo_garage', name: 'Demo Garage', state: 'closed', deviceClass: 'garage' }] } }));

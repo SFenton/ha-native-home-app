@@ -102,7 +102,7 @@ it('finds named transitive readers, not service intent names or literal words th
   expect(readers.has('power.toggle')).toBe(false);
   expect(readers.has('sensor.demo_not_a_read')).toBe(false);
   expect(readers.has('person.demo_sam')).toBe(false);
-  const unusedModel: CompositionDocument['dataSources'][number] = { id: 'unused-model', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'switch.demo_not_read' } } };
+  const unusedModel: CompositionDocument['dataSources'][number] = { id: 'unused-model', kind: 'ha-entity', entityId: { type: 'literal', value: 'switch.demo_not_read' } };
   expect(entityReaders({ ...edited, dataSources: [...edited.dataSources, unusedModel] }).has('switch.demo_not_read')).toBe(false);
   expect(readers.get('switch.demo_light_1')).not.toContain('Power switch');
 });
@@ -233,17 +233,17 @@ it.each(['private flow parameter', 'entity source', 'model input'] as const)('in
   } else {
     edited.dataSources.push(kind === 'entity source'
       ? { id: 'dependent', kind: 'ha-entity', entityId: entityIdRead('level-reader') }
-      : { id: 'dependent', kind: 'model', model: 'power-toggle@1', inputs: { entityId: entityIdRead('level-reader') } });
+      : { id: 'dependent', kind: 'ha-entity', entityId: entityIdRead('level-reader') });
   }
   compileCompositionDocument(edited);
   const owner = kind === 'private flow parameter' ? ['componentLibrary', 0] : ['dataSources', 2];
   const location = kind === 'private flow parameter' ? [...owner, 'flows', 0, 'inputs', 'parameters', 0, 'value']
-    : kind === 'entity source' ? [...owner, 'entityId'] : [...owner, 'inputs', 'entityId'];
+    : [...owner, 'entityId'];
   expect(documentDependencies(edited).edges.filter(edge => edge.target.type === 'source' && edge.target.id === 'level-reader')).toMatchObject([{
     path: [...location, 'from', 'sourceId'], reader: { path: owner }, kind: 'read',
   }]);
   expect(sourceUses(edited).get('level-reader')).toBe(1);
-  expect(entityReaders(edited).get('sensor.demo_level_reader')).toEqual(new Set([kind === 'private flow parameter' ? 'Saved flow' : kind === 'entity source' ? 'Entity' : 'Power switch']));
+  expect(entityReaders(edited).get('sensor.demo_level_reader')).toEqual(new Set([kind === 'private flow parameter' ? 'Saved flow' : 'Entity']));
   const before = { ...edited, pages: [{ ...edited.pages[0], components: [textReader('level-reader')] }] };
   expect(pruneEntitySources(before, edited).dataSources).toEqual(edited.dataSources);
 });
@@ -254,7 +254,7 @@ it('agrees with compiler-required dependencies across every surface and source k
   edited.dataSources = ids.map(entitySource);
   edited.dataSources.push(
     { id: 'dependent-entity', kind: 'ha-entity', entityId: entityIdRead('entity-input') },
-    { id: 'dependent-model', kind: 'model', model: 'power-toggle@1', inputs: { entityId: entityIdRead('model-input') } },
+    { id: 'dependent-model', kind: 'ha-entity', entityId: entityIdRead('model-input') },
     parameterFlow('dependent-flow', 'flow-input'),
   );
   edited.pages[0].components = [textReader('page')];

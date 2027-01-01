@@ -68,14 +68,12 @@ describe('composition authoring model', () => {
     expect(() => removeCompositionItem(document, ['pages'], 1)).toThrow('/document/navigation/tabs/0/pageId');
     document.navigation.initialTabId = 'tab-detail'; document.navigation.initialPageId = 'detail';
     expect(() => removeCompositionItem(document, ['navigation', 'tabs'], 0)).toThrow('initialTabId');
-    document.dataSources.push({ id: 'source', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'switch.demo_item' } } });
+    document.dataSources.push({ id: 'source', kind: 'ha-entity', entityId: { type: 'literal', value: 'switch.demo_item' } });
     document.pages[0].components.push({
-      id: 'action', title: 'Action', type: 'action-tile', icon: document.pages[0].icon, layout: { span: 1 },
-      binding: { sourceId: 'source', projection: 'power-tile@1' },
-      props: { family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
-      action: { type: 'domain', sourceId: 'source', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } },
+      id: 'action', title: 'Action', type: 'text', layout: { span: 1 },
+      props: { value: { type: 'read', from: { type: 'source', sourceId: 'source', path: ['state'] }, as: 'string', missing: 'unavailable' }, style: 'body', unavailableText: 'Unavailable' },
     });
-    expect(() => removeCompositionItem(document, ['dataSources'], 0)).toThrow('binding/sourceId');
+    expect(() => removeCompositionItem(document, ['dataSources'], 0)).toThrow('sourceId');
     expect(document.pages).toHaveLength(2);
     expect(document.dataSources).toHaveLength(1);
   });

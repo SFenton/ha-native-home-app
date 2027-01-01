@@ -7,7 +7,7 @@ import {
   saveAsNewStyle, setOverride, stateTiles, usedBy, usedByText,
 } from '../src/shared/composition/state-style-library';
 import {
-  arcAllowed, builtInStyles, colourAllowed, stateColours, defaultStateLook, indicatorOptions, NO_ARC_WITH_ACTION, resolveTileStyle, ruleFor, stateStyleSchema, suggestBuiltInStyle,
+  arcAllowed, stylePresets, colourAllowed, stateColours, defaultStateLook, indicatorOptions, NO_ARC_WITH_ACTION, resolveTileStyle, ruleFor, stateStyleSchema, suggestStylePreset,
   type StateStyleLibrary,
 } from '../src/shared/composition/state-styles';
 
@@ -16,33 +16,29 @@ const accepted = (name: string) => JSON.parse(readFileSync(path.join(corpus, `ac
 const document = () => accepted('authored-vacuum').document;
 
 describe('built-in styles as data', () => {
-  it('equals the fixture the app tests against', () => {
-    const fixture = JSON.parse(readFileSync(path.join(corpus, 'state-styles/built-in.json'), 'utf8'));
-    expect(fixture).toEqual({ format: 1, styles: JSON.parse(JSON.stringify(builtInStyles)) });
-  });
-  it('lists the eight styles in the library order and validates each against the schema', () => {
-    expect(builtInStyles.map(style => style.id)).toEqual(['garage-door', 'lock', 'blind', 'robot', 'detector', 'notice', 'switch']);
-    for (const style of builtInStyles) expect(stateStyleSchema.safeParse(style).success, style.id).toBe(true);
+  it('lists the ten presets in the library order and validates each against the schema', () => {
+    expect(stylePresets.map(style => style.id)).toEqual(['garage-door', 'lock', 'blind', 'robot-vacuum', 'robot-mower', 'switch-plain', 'boolean-plain', 'binary-detector', 'binary-notice', 'binary-connectivity']);
+    for (const style of stylePresets) expect(stateStyleSchema.safeParse(style).success, style.id).toBe(true);
   });
   it('ends every style with a fallback that copies its unknown rule', () => {
-    for (const style of builtInStyles) {
+    for (const style of stylePresets) {
       const unknown = style.rules.find(rule => rule.class === 'unknown')!;
       const { states: _states, ...expected } = unknown;
       expect(style.fallback, style.id).toEqual(expected);
     }
   });
   it('classes unavailable and unknown as the unknown class in every style', () => {
-    for (const style of builtInStyles) {
+    for (const style of stylePresets) {
       for (const state of ['unavailable', 'unknown']) expect(ruleFor(style, state).class, `${style.id} ${state}`).toBe('unknown');
     }
   });
   it('carries the three warning defaults', () => {
-    const warning = (id: string, state: string) => ruleFor(builtInStyles.find(style => style.id === id)!, state).class;
-    expect([warning('lock', 'open'), warning('robot', 'paused')]).toEqual(['warning', 'warning']);
+    const warning = (id: string, state: string) => ruleFor(stylePresets.find(style => style.id === id)!, state).class;
+    expect([warning('lock', 'open'), warning('robot-vacuum', 'paused')]).toEqual(['warning', 'warning']);
   });
   it('compiles as a library with no rejection', () => {
     const value = document();
-    value.stateStyles = { type: 'state-styles@1', styles: builtInStyles.map(style => ({ ...structuredClone(style), id: `copy-${style.id}` })) };
+    value.stateStyles = { type: 'state-styles@1', styles: [...value.stateStyles.styles, ...stylePresets.map(style => ({ ...structuredClone(style), id: `copy-${style.id}` }))] };
     expect(compileCompositionDocument(value).capabilities).toContain('sh.state-style@1');
   });
 });
@@ -59,13 +55,14 @@ describe('default classes', () => {
   });
   it('classes lock opening as lit in-progress, with unlocking, in the defaults and the built-in lock', () => {
     expect(defaultStateLook('lock', 'opening')).toEqual({ class: 'in-progress', active: true, classified: true });
-    const lock = builtInStyles.find(style => style.id === 'lock')!;
+    const lock = stylePresets.find(style => style.id === 'lock')!;
     expect(ruleFor(lock, 'opening')).toMatchObject({ class: 'in-progress', active: true });
     expect(ruleFor(lock, 'opening')).toBe(ruleFor(lock, 'unlocking'));
   });
   it('defaults every state of every built-in style to the class and lit face the style gives it', () => {
-    const deviceClass: Record<string, string> = { detector: 'smoke', notice: 'battery' };
-    for (const style of builtInStyles) {
+    const deviceClass: Record<string, string> = { 'binary-detector': 'smoke', 'binary-notice': 'battery', 'binary-connectivity': 'connectivity' };
+    for (const style of stylePresets) {
+      if (style.id === 'robot-mower') continue;
       for (const rule of style.rules) for (const state of rule.states) {
         const look = defaultStateLook(style.domain, state, deviceClass[style.id]);
         expect({ class: look.class, active: look.active, classified: look.classified }, `${style.id} ${state}`).toEqual({ class: rule.class, active: rule.active, classified: true });
@@ -91,12 +88,12 @@ describe('default classes', () => {
     expect(defaultStateLook('binary_sensor', 'on', 'motion')).toMatchObject({ class: 'resting', active: true });
   });
   it('suggests a built-in style by domain and device class', () => {
-    expect(suggestBuiltInStyle('binary_sensor.demo_x', 'smoke')).toBe('detector');
-    expect(suggestBuiltInStyle('binary_sensor.demo_x', 'connectivity')).toBe('notice');
-    expect(suggestBuiltInStyle('cover.demo_x', 'garage')).toBe('garage-door');
-    expect(suggestBuiltInStyle('cover.demo_x', 'blind')).toBe('blind');
-    expect(suggestBuiltInStyle('vacuum.demo_x')).toBe('robot');
-    expect(suggestBuiltInStyle('sensor.demo_x')).toBeUndefined();
+    expect(suggestStylePreset({ entityId: 'binary_sensor.demo_x', deviceClass: 'smoke' })).toBe('binary-detector');
+    expect(suggestStylePreset({ entityId: 'binary_sensor.demo_x', deviceClass: 'connectivity' })).toBe('binary-connectivity');
+    expect(suggestStylePreset({ entityId: 'cover.demo_x', deviceClass: 'garage' })).toBe('garage-door');
+    expect(suggestStylePreset({ entityId: 'cover.demo_x', deviceClass: 'blind' })).toBe('blind');
+    expect(suggestStylePreset({ entityId: 'vacuum.demo_x' })).toBe('robot-vacuum');
+    expect(suggestStylePreset({ entityId: 'sensor.demo_x' })).toBeUndefined();
   });
 });
 
@@ -158,9 +155,8 @@ describe('the colour layer is cosmetic', () => {
 });
 
 describe('the style library', () => {
-  it('lists the built-ins read-only and counts the tiles a saved style is used by', () => {
+  it('lists only the authored styles and counts the tiles that use each', () => {
     const entries = libraryEntries(document());
-    expect(entries.slice(0, 7).every(entry => entry.builtIn)).toBe(true);
     expect(entries.at(-1)).toMatchObject({ builtIn: false, usedBy: 1 });
     expect(usedByText(1)).toBe('Used by 1 tile');
     expect(usedByText(3)).toBe('Used by 3 tiles');
@@ -172,21 +168,21 @@ describe('the style library', () => {
     expect(usedBy(value, 'tidy-vacuum')).toBe(1);
     expect(deleteBlock(value, 'tidy-vacuum')).toMatch(/Used by 1 tile/);
     expect(() => deleteStyle(value, 'tidy-vacuum')).toThrow(/Used by 1 tile/);
-    expect(deleteBlock(value, 'robot')).toMatch(/read-only/);
+    expect(deleteBlock(value, 'robot-vacuum')).toBeUndefined();
     value.pages[2].components = [];
     expect(deleteBlock(value, 'tidy-vacuum')).toBeUndefined();
-    expect(deleteStyle(value, 'tidy-vacuum').styles).toEqual([]);
+    expect(deleteStyle(value, 'tidy-vacuum').styles.map(style => style.id)).toEqual(['switch-plain']);
   });
   it('duplicates a built-in into a saved style that remembers its base, then renames it', () => {
-    const { library, id } = duplicateStyle(undefined, builtInStyles.find(style => style.id === 'robot')!);
-    expect(library.styles[0]).toMatchObject({ id, name: 'Robot copy', base: 'robot', domain: 'vacuum' });
+    const { library, id } = duplicateStyle(undefined, stylePresets.find(style => style.id === 'robot-vacuum')!);
+    expect(library.styles[0]).toMatchObject({ id, name: 'Robot vacuum copy', domain: 'vacuum' });
     expect(renameStyle(library, id, 'Mine').styles[0].name).toBe('Mine');
     const again = duplicateStyle(library, library.styles[0]);
     expect(again.library.styles).toHaveLength(2);
-    expect(again.library.styles[1].base).toBe('robot');
+    expect(again.library.styles[1].domain).toBe('vacuum');
   });
   it('sets and resets overrides one layer at a time, keeping the link to the style', () => {
-    let binding = stateTiles(document())[0].binding;
+    let binding = stateTiles(document()).find(tile => tile.binding.styleId === 'tidy-vacuum')!.binding;
     binding = setOverride(binding, 'docked', 'text', 'Parked');
     binding = setOverride(binding, 'docked', 'colour', 'lit');
     expect(overriddenLayers(binding, 'docked')).toEqual(['text', 'colour']);
@@ -198,22 +194,22 @@ describe('the style library', () => {
   });
   it('saves a tile\'s style plus its overrides as a new style and points the tile at it', () => {
     const value = document();
-    const result = saveAsNewStyle(value, stateTiles(value)[0].binding, 'Evening vacuum')!;
-    expect(result.library.styles).toHaveLength(2);
+    const result = saveAsNewStyle(value, stateTiles(value).find(tile => tile.binding.styleId === 'tidy-vacuum')!.binding, 'Evening vacuum')!;
+    expect(result.library.styles).toHaveLength(3);
     expect(result.binding.overrides).toBeUndefined();
-    expect(result.binding.styleId).toBe(result.library.styles[1].id);
-    const saved = result.library.styles[1];
+    expect(result.binding.styleId).toBe(result.library.styles.at(-1)!.id);
+    const saved = result.library.styles.at(-1)!;
     expect(ruleFor(saved, 'cleaning')).toMatchObject({ text: 'Vacuuming', indicator: 'pulse' });
     // Cleaning and mowing share a rule; overriding one splits it off.
-    const split = saveAsNewStyle({ stateStyles: undefined }, { entityId: 'vacuum.demo_robot', builtIn: 'robot', overrides: [{ state: 'mowing', text: 'Cutting' }] }, 'Split')!;
-    const style = split.library.styles[0];
+    const split = saveAsNewStyle({ stateStyles: { type: 'state-styles@1', styles: [{ ...stylePresets.find(style => style.id === 'robot-vacuum')!, rules: [{ states: ['cleaning', 'mowing'], class: 'resting', active: true }] }] } }, { entityId: 'vacuum.demo_robot', styleId: 'robot-vacuum', overrides: [{ state: 'mowing', text: 'Cutting' }] }, 'Split')!;
+    const style = split.library.styles.at(-1)!;
     expect(ruleFor(style, 'mowing')).toMatchObject({ text: 'Cutting', states: ['mowing'] });
     expect((ruleFor(style, 'cleaning') as { states: string[] }).states).toEqual(['cleaning']);
   });
   it('resolves a tile\'s style, falling back to its built-in style', () => {
     const library = document().stateStyles as StateStyleLibrary;
-    expect(resolveTileStyle({ entityId: 'vacuum.demo_a', styleId: 'tidy-vacuum', builtIn: 'robot' }, library)?.id).toBe('tidy-vacuum');
-    expect(resolveTileStyle({ entityId: 'vacuum.demo_a', styleId: 'gone', builtIn: 'robot' }, library)?.id).toBe('robot');
+    expect(resolveTileStyle({ entityId: 'vacuum.demo_a', styleId: 'tidy-vacuum' }, library)?.id).toBe('tidy-vacuum');
+    expect(resolveTileStyle({ entityId: 'vacuum.demo_a', styleId: 'gone' }, library)).toBeUndefined();
     expect(resolveTileStyle({ entityId: 'vacuum.demo_a', styleId: 'gone' }, library)).toBeUndefined();
   });
 });
@@ -237,17 +233,18 @@ describe('filling a state map from an entity', () => {
 describe('adding a state tile', () => {
   it('suggests the built-in style by domain and device class and compiles', () => {
     const tile = newStateTile('cover.demo_garage', 'Garage', 'garage', undefined)!;
-    expect(tile).toMatchObject({ type: 'state-tile', title: 'Garage', binding: { entityId: 'cover.demo_garage', builtIn: 'garage-door' } });
-    expect(newStateTile('cover.demo_blind', 'Blind', undefined, undefined)!.binding.builtIn).toBe('blind');
-    expect(newStateTile('binary_sensor.demo_battery', 'Battery', 'battery', undefined)!.binding.builtIn).toBe('notice');
+    expect(tile).toMatchObject({ type: 'state-tile', title: 'Garage', binding: { entityId: 'cover.demo_garage', styleId: 'garage-door' } });
+    expect(newStateTile('cover.demo_blind', 'Blind', undefined, undefined)!.binding.styleId).toBe('blind');
+    expect(newStateTile('binary_sensor.demo_battery', 'Battery', 'battery', undefined)!.binding.styleId).toBe('binary-notice');
     const next = addStateTile(document(), document().pages[0].id, tile);
     expect(next.pages[0].components.at(-1)).toBe(tile);
     expect(stateTiles(next)).toContain(tile);
+    next.stateStyles = { type: 'state-styles@1', styles: [...(next.stateStyles?.styles ?? []), stylePresets.find(style => style.id === 'garage-door')!] };
     expect(() => compileCompositionDocument(next)).not.toThrow();
   });
   it('falls back to a saved style of the domain, else makes no tile', () => {
     expect(newStateTile('sensor.demo_level', 'Level', undefined, undefined)).toBeUndefined();
-    const library: StateStyleLibrary = { type: 'state-styles@1', styles: [{ ...builtInStyles[0], id: 'player', name: 'Player', domain: 'media_player' }] };
+    const library: StateStyleLibrary = { type: 'state-styles@1', styles: [{ ...stylePresets[0], id: 'player', name: 'Player', domain: 'media_player' }] };
     expect(newStateTile('media_player.demo', 'Demo', undefined, library)!.binding).toEqual({ entityId: 'media_player.demo', styleId: 'player' });
   });
   it('leaves the document alone for an unknown page', () => {

@@ -15,7 +15,7 @@ const slider = (id: string, follow?: FollowPolicy): CompositionNode => ({
   action: { type: 'call-service', domain: 'switch', service: 'turn_on' },
 });
 const tile = (id: string): CompositionNode => ({
-  id, title: id, type: 'state-tile', layout: { span: 1 }, binding: { entityId: 'switch.demo', builtIn: 'switch' },
+  id, title: id, type: 'state-tile', layout: { span: 1 }, binding: { entityId: 'switch.demo', styleId: 'switch-plain' },
   props: { swipe: { axis: 'horizontal', range, commit: 'release', value: { type: 'literal', value: 50 }, action: { type: 'call-service', domain: 'switch', service: 'turn_on' } } },
 });
 const document = (components: CompositionNode[]): CompositionDocument => ({ dataSources: [], pages: [{ components }] } as unknown as CompositionDocument);

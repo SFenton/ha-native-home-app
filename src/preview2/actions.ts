@@ -107,11 +107,11 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput, dela
     }
     case 'domain': {
       const source = input.document.dataSources.find(item => item.id === action.sourceId);
-      if (source?.kind !== 'model' || source.model !== 'power-toggle@1') return {};
-      const operand = source && 'inputs' in source && source.inputs && 'entityId' in source.inputs ? source.inputs.entityId : undefined;
-      const found = operand ? evaluateOperand(operand as Parameters<typeof evaluateOperand>[0], env) : undefined;
-      if (found?.status !== 'value' || typeof found.value !== 'string') return {};
-      const call: ResolvedCall = { domain: found.value.split('.')[0], service: 'toggle', entityIds: [found.value], data: {} };
+      if (source?.kind !== 'model' || source.model !== 'bedroom-provider@1' || source.inputs.kind !== 'bed-side') return {};
+      const found = env.read(source.id, ['entityId']);
+      if (found.status !== 'value' || typeof found.value !== 'string') return {};
+      const current = env.read(source.id, ['isOn']);
+      const call: ResolvedCall = { domain: found.value.split('.')[0], service: current.status === 'value' && current.value === true ? 'turn_off' : 'turn_on', entityIds: [found.value], data: {} };
       const next = delay ? undefined : applyCall(input.house, input.overlay, call);
       return { simulated: summary(call, input), call, overlay: next === input.overlay ? undefined : next };
     }

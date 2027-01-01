@@ -50,7 +50,7 @@ const families: { family: string; type: string; id?: string; /** The field edite
   /** The field made invalid, below the node and its value: found by blanking each text unless named. */ invalid?: { at: EditorPath; value: unknown } }[] = [
   { family: 'layout', type: 'section', id: 'hc-home-cameras', edit: ['props', 'header'], invalid: { at: ['title'], value: '' } },
   { family: 'layout (rooms)', type: 'room-section', id: 'hc-home-guests-visible' },
-  { family: 'tiles', type: 'action-tile', id: 'hc-home-guest-0' },
+  { family: 'tiles', type: 'navigation-tile', id: 'hc-home-guest-0' },
   { family: 'tiles (navigation)', type: 'navigation-tile', id: 'hc-open-rooms' },
   { family: 'tiles (lights)', type: 'state-tile', id: 'hc-lights-demo-room-1-item-0' },
   { family: 'content rows', type: 'row', id: 'hc-lights-demo-room-1-summary', edit: ['props', 'secondary', 'value'], invalid: { at: ['props', 'loadingText'], value: '' } },

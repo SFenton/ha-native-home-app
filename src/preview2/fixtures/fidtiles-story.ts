@@ -29,9 +29,6 @@ const homeStatus = (id: string, inputs: Record<string, unknown>) => ({
   id, kind: 'model', model: 'home-status@1', labels,
   inputs: { format: 'room', ...inputs, entityIds: (inputs.entityIds as string[]).map(literal) },
 });
-const lightSource = (id: string, entityId: string, members: string[] = []) => ({
-  id, kind: 'model', model: 'home-light@1', inputs: { entityId: literal(entityId), ...(members.length ? { memberEntityIds: members.map(literal) } : {}) },
-});
 const entitySource = (id: string, entityId: string) => ({ id, kind: 'ha-entity', entityId: literal(entityId) });
 const appearance = (icon: string) => ({ icon: symbol(icon), fill: standard });
 const overview = (id: string, title: string, sourceId: string, icon: string) => ({
@@ -184,7 +181,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
     room('fid-st-partial', ['light.demo_fid_kitchen', 'light.demo_fid_hall']),
     homeStatus('fid-st-range', { projection: 'entity', entityIds: ['input_text.demo_fid_range'] }), homeStatus('fid-st-missing', { projection: 'entity', entityIds: ['input_text.demo_fid_range_gone'] }),
     entitySource('fid-temp-a', 'sensor.demo_fid_temp_a'), entitySource('fid-temp-gone', 'sensor.demo_fid_temp_gone'),
-    lightSource('fid-light-dim', 'light.demo_fid_dimmer'), lightSource('fid-light-plain', 'light.demo_fid_plain'), lightSource('fid-light-off', 'light.demo_fid_office'), lightSource('fid-light-dead', 'light.demo_fid_dead'),
+    entitySource('fid-light-dim', 'light.demo_fid_dimmer'), entitySource('fid-light-plain', 'light.demo_fid_plain'), entitySource('fid-light-off', 'light.demo_fid_office'), entitySource('fid-light-dead', 'light.demo_fid_dead'),
     entitySource('fid-vent-open-source', 'cover.demo_fid_vent_open'), entitySource('fid-vent-closed-source', 'cover.demo_fid_vent_closed'),
     entitySource('fid-window-source', 'binary_sensor.demo_fid_window'), entitySource('fid-window-off-source', 'binary_sensor.demo_fid_window_off'), entitySource('fid-window-gone-source', 'binary_sensor.demo_fid_window_gone'),
     entitySource('fid-lamp-source', 'light.demo_fid_dimmer'),

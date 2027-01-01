@@ -1,21 +1,13 @@
-Room Thermostats
-Navigation tile · Climate › Advanced Controls
+Demo Guests 1
+Navigation tile · Home › Guests
 Title
 Subtitle
 Icon
-Thermometer
+Power
 Width
 Automatic
 Half
 Full
-Color
-Neutral
-Lights
-Groceries
-Chore resident 1
-Chore resident 2
-Chore unassigned
-Chore home
 Badge
 None
 Selected
@@ -29,7 +21,7 @@ Trailing Side
 Only a page’s top-level sections take a side.
 Behavior
 When tapped
-Opens Advanced Controls
+Opens Home
 Only show when
 Always
 Advanced
@@ -41,24 +33,16 @@ Subtitle value: Fixed
 Only show when: Always.
 
 [advanced]
-Room Thermostats
-Navigation tile · Climate › Advanced Controls
+Demo Guests 1
+Navigation tile · Home › Guests
 Title
 Subtitle
 Icon
-Thermometer
+Power
 Width
 Automatic
 Half
 Full
-Color
-Neutral
-Lights
-Groceries
-Chore resident 1
-Chore resident 2
-Chore unassigned
-Chore home
 Badge
 None
 Selected
@@ -72,7 +56,7 @@ Trailing Side
 Only a page’s top-level sections take a side.
 Behavior
 When tapped
-Opens Advanced Controls
+Opens Home
 Only show when
 Always
 Advanced
@@ -90,7 +74,7 @@ More
 Close
 Subtitle value: Fixed
 Only show when: Always.
-hc-open-rooms
+hc-home-guest-0
 Copy ID
 Add Title from
 Add Room visibility

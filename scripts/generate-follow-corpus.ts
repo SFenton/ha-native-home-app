@@ -9,7 +9,7 @@ const call = { type: 'call-service', domain: 'switch', service: 'turn_on', data:
 const range = { min: 0, max: 100, step: 1 };
 const policy = (targets = ['child'], mode = 'scale', display = 'mean') => ({ targets, mode, display });
 const tile = (id: string, follow?: unknown): any => ({
-  id, title: id, type: 'state-tile', layout: { span: 1 }, icon: symbol, binding: { entityId: `switch.demo_${id}`, builtIn: 'switch' },
+  id, title: id, type: 'state-tile', layout: { span: 1 }, icon: symbol, binding: { entityId: `switch.demo_${id}`, styleId: 'switch-plain' },
   props: { swipe: { axis: 'horizontal', range, commit: 'release', value: { type: 'literal', value: 50 }, action: call, label: 'value', format: '{value}%', ...(follow === undefined ? {} : { follow }) } },
 });
 const slider = (id: string, follow?: unknown, kind = 'slider'): any => ({

@@ -68,11 +68,11 @@ describe('action model', () => {
 
 describe('entity binding', () => {
   it('creates or reuses a data source for the entity and rewrites the tile in one document', () => {
-    const tile = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'action-tile')!;
-    const first = bindEntity(doc, tile.path, 'switch.demo_new_plug');
-    expect(boundEntity(first, tile.path)).toBe('switch.demo_new_plug');
+    const tile = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'state-tile' && entry.node.binding.entityId)!;
+    const first = bindEntity(doc, tile.path, 'light.demo_new_plug');
+    expect(boundEntity(first, tile.path)).toBe('light.demo_new_plug');
     expect(compositionErrors(first)).toEqual([]);
-    const again = bindEntity(first, tile.path, 'switch.demo_new_plug');
+    const again = bindEntity(first, tile.path, 'light.demo_new_plug');
     expect(again.dataSources.length).toBe(first.dataSources.length);
   });
   it('rebinds a light tile to another light with a copy of its own model, and reuses that copy the next time', () => {
@@ -104,10 +104,10 @@ describe('entity binding', () => {
 });
 
 describe('the entity picker offers only entities the node can read', () => {
-  const entries = [...buildDocumentIndex(doc).entries.values()].filter(entry => entry.node && nodeSourceId(doc, entry.path) && sourceChoices(doc, entry.path).acceptsEntity);
+  const entries = [...buildDocumentIndex(doc).entries.values()].filter(entry => entry.node && (nodeSourceId(doc, entry.path) || (entry.node.type === 'state-tile' && entry.node.binding.entityId)) && sourceChoices(doc, entry.path).acceptsEntity);
   it('limits a power-toggle tile to switches and input booleans, and a light tile to lights, switches and input booleans', () => {
-    const tile = entries.find(entry => entry.node?.type === 'action-tile')!;
-    expect(acceptedDomains(doc, tile.path)).toEqual(['switch', 'input_boolean']);
+    const tile = entries.find(entry => entry.node?.type === 'state-tile' && entry.node.binding.entityId?.startsWith('light.'))!;
+    expect(acceptedDomains(doc, tile.path)).toEqual(['light']);
     expect(acceptedDomains(doc, [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.id === 'hc-lights-demo-room-1-item-0')!.path)).toEqual(['light']);
   });
   it('leaves the draft valid for every entity of every accepted domain, on every node the picker serves', () => {
@@ -137,9 +137,9 @@ describe('the entity picker offers only entities the node can read', () => {
     expect(compositionErrors(bindSource(two, tile.path, 'camera-two'))).toEqual([]);
   });
   it('would have refused the light the picker used to offer a power-toggle tile', () => {
-    const tile = entries.find(entry => entry.node?.type === 'action-tile')!;
-    expect(acceptedDomains(doc, tile.path)).not.toContain('light');
-    expect(compositionErrors(bindEntity(doc, tile.path, 'light.demo_probe_entity')).length).toBeGreaterThan(0);
+    const tile = entries.find(entry => entry.node?.type === 'state-tile' && entry.node.binding.entityId?.startsWith('light.'))!;
+    expect(acceptedDomains(doc, tile.path)).not.toContain('switch');
+    expect(compositionErrors(bindEntity(doc, tile.path, 'switch.demo_probe_entity')).length).toBeGreaterThan(0);
   });
 });
 

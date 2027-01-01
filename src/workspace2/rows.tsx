@@ -77,10 +77,6 @@ function editableSingleChoice(path: EditorPath, name: string, resolved: SchemaFi
 function entryRequired(document: CompositionDocument, path: EditorPath, name: string, required: boolean): boolean {
   if (required) return true;
   if (path.at(-1) === 'props' && providerFormPropRequired(valueAt(document, path.slice(0, -1)), name)) return true;
-  if (path.at(-1) === 'props' && (name === 'family' || name === 'actionOrder')) {
-    const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
-    if (node?.type === 'action-tile' && node.binding.projection === 'power-tile@1') return true;
-  }
   if (path.at(-1) === 'binding' && (name === 'entityId' || name === 'sourceId')) {
     const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
     if (node?.type === 'state-tile') return name === (isStateTileFaceBinding(node.binding) ? 'sourceId' : 'entityId');
@@ -99,11 +95,6 @@ export function gatherFixed(document: CompositionDocument, path: EditorPath, out
   const schema = selectedVariant(schemaAt(document, path), value);
   for (const [name, child] of Object.entries(schema.properties ?? {})) {
     const resolved = resolveField(child);
-    if (name === 'projection' && path.at(-1) === 'binding' &&
-        valueAt(document, [...path.slice(0, -1), 'type']) === 'action-tile') {
-      out.push(name);
-      continue;
-    }
     if (resolved.const !== undefined || resolved.enum?.length === 1) {
       if (resolved.const === 'tile-face@1' && !Object.hasOwn(value, name)) continue;
       if (!editableSingleChoice(path, name, resolved)) out.push(name);

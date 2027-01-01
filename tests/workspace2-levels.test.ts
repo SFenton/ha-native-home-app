@@ -28,7 +28,7 @@ describe('levelRows', () => {
     expect(levelRows(home, index, guests).map(row => [row.title, row.context])).toEqual([['Guests', 'Tile grid · 2 tiles']]);
     const tiles = levelRows(home, index, grid);
     expect(tiles.map(row => row.title)).toEqual(['Demo Guests 1', 'Demo Guests 2']);
-    expect(tiles.every(row => !row.container && row.count === 0 && row.context === 'Action tile')).toBe(true);
+    expect(tiles.every(row => !row.container && row.count === 0 && row.context === 'Navigation tile')).toBe(true);
     expect(tiles[0].icon).toBeTruthy();
   });
 
@@ -62,7 +62,7 @@ describe('the words', () => {
     expect(countWords('section', 3)).toBe('3 items');
     expect(countWords('status-rail', 0)).toBe('No chips');
     expect(rowContext('tile-grid', 9, true, false)).toBe('Tile grid · 9 tiles');
-    expect(rowContext('action-tile', 0, false, true)).toBe('Action tile · Shown by a rule');
+    expect(rowContext('state-tile', 0, false, true)).toBe('State tile · Shown by a rule');
   });
 
   it('titles a level: "This Page" or "This Sheet" at the root, else the container\'s name', () => {

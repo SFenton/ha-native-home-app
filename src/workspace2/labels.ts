@@ -7,8 +7,6 @@
  * Deviation from the spec: this lives in `src/workspace2/` rather than `src/shared/composition/` (the lane owns only the former).
  */
 
-import { builtInStyles } from '../shared/composition/state-styles';
-
 /** The four groups of the properties body, in order. */
 export type FieldGroup = 'what' | 'look' | 'states' | 'behaviour' | 'advanced';
 export const groupOrder: readonly FieldGroup[] = ['what', 'look', 'states', 'behaviour', 'advanced'];
@@ -67,24 +65,19 @@ const authored: Record<string, FieldLabel> = {
   'status-chip.props.states': entry('State Appearances', { group: 'look', order: 4 }),
   'status-chip.props.fallback': entry('Fallback Appearance', { group: 'look', order: 3 }),
   'status-chip.props.announcement': behaviour('Announce Changes', 5),
-  'inline-alert.binding.sourceId': entry('Away Status', { order: 4 }),
-  'inline-alert.binding.projection': entry('Projection', { hidden: true }),
-  'inline-alert.props.notice.useEffectiveMode': entry('Mode source', { hidden: true }),
-  'inline-alert.props.notice.isWarning': entry('Warning appearance', { hidden: true }),
-  'inline-alert.props.notice.awayText': entry('Away', { hidden: true }),
-  'inline-alert.props.notice.vacationText': entry('Vacation', { hidden: true }),
-  'inline-alert.props.notice.unknownText': entry('Unknown mode', { hidden: true }),
-  'inline-alert.props.notice.unavailableModeText': entry('Unavailable mode', { hidden: true }),
-  'inline-alert.props.notice.reasonFallback': entry('Missing reason', { hidden: true }),
+  'inline-alert.props.severity': entry('Severity', { order: 2 }),
+  'inline-alert.props.message': entry('Message', { order: 3 }),
+  'inline-alert.props.actionLabel': entry('Action label', { order: 4 }),
   '*.layout.span': entry('Width', { group: 'look', order: 1 }),
   // Which side of the hinge a section sits on while the Duo is partly folded (`sh.fold-sides@1`): the inspector draws the rows itself (`layout/FoldSides.tsx`).
   '*.layout.foldSide': entry('Partly Folded', { group: 'look', order: 2, hidden: true }), 'page.layout.foldSides': entry('Partly Folded', { group: 'look', order: 2, hidden: true }),
-  '*.props.family': entry('Color', { group: 'look', order: 2, options: { neutral: 'Neutral', lights: 'Lights' } }),
   '*.action': behaviour('When tapped', 1), '*.onAction': behaviour('When turned on', 1), '*.offAction': behaviour('When turned off', 2), '*.visibleWhen': behaviour('Only show when', 2), '*.enabledWhen': behaviour('Only enabled when', 2.5),
   '*.badge': entry('Badge', { group: 'look', order: 8 }),
   'local-tabs.props.automatic': entry('Opens on', { group: 'what', order: 30 }), 'local-tabs.props.fallbackTabId': entry('If that tab is hidden', { group: 'what', order: 31 }),
   'state-tile.action': behaviour('Opens', 3, { caption: 'Where a tap on the tile goes. The style still decides what the tile itself does.' }), 'state-tile.props.subtitle': entry('Subtitle', { order: 2 }), 'state-tile.props.progress': entry('Progress', { hidden: true }),
+  'state-tile.props.artwork': entry('Artwork', { group: 'look', order: 5 }),
   'room-overview-tile.props.words': entry('State Words', { hidden: true }), 'room-overview-tile.props.words.count': entry('Count Word', { hidden: true }), 'room-overview-tile.props.words.level': entry('Level Word', { hidden: true }),
+  'room-device-control.props.family': entry('Family', { hidden: true }),
   'state-tile.props.swipe': entry('Swipe to Adjust', { hidden: true }), 'state-tile.props.swipe.detent': entry('Snap Points', { hidden: true }), 'state-tile.props.swipe.haptic': entry('Haptic', { hidden: true }), 'state-tile.props.swipe.band': entry('Band', { hidden: true }),
   'state-tile.props.swipe.rest': entry('At rest', { hidden: true }), 'state-tile.props.swipe.zeroWord': entry('Zero word', { hidden: true }),
   'state-tile.props.swipe.commit': entry('Sends', { hidden: true }), 'state-tile.props.swipe.onDragChange': entry('While Dragging', { hidden: true }), 'state-tile.props.swipe.onRelease': entry('When Released', { hidden: true }),
@@ -284,29 +277,10 @@ const authored: Record<string, FieldLabel> = {
   'chrome-group.vertical': advanced('Stacked', { options: { 'shared@1': 'One capsule', 'separate@1': 'Separate circles' } }),
   'chrome-item.priority': advanced('Priority', { options: { required: 'Required', normal: 'Normal', low: 'Low' } }),
   'chrome-item.quickLinksAction': behaviour('Quick Links', 1), 'chrome-item.profileAction': behaviour('Profile', 2),
-  'action-tile.binding.projection': entry('Projection', { hidden: true }),
-  'action-tile.props.appFace.key': entry('App', { hidden: true }),
-  'action-tile.props.appFace.artwork': entry('Artwork', { group: 'look', options: { none: 'Icon Only', provider: 'From Media Remote' } }),
-  'action-tile.props.appFace.whiteBackground': entry('White Artwork Background', { group: 'look' }),
-  'action-tile.props.appFace.activeText': entry('When Playing', { group: 'what' }),
-  'action-tile.feedback.loadingText': entry('While Loading', { group: 'what' }),
-  'action-tile.feedback.errorText': entry('When Launch Fails', { group: 'what' }),
   // A state tile (`sh.state-style@1`): its style and its per-state overrides are the States group, not generated rows.
   'state-tile.binding.sourceId': entry('Face from', { order: 1 }), 'state-tile.binding.projection': entry('Projection', { hidden: true }),
-  'state-tile.binding.styleId': entry('Saved style', { hidden: true }), 'state-tile.binding.builtIn': entry('Built-in style', { hidden: true }),
+  'state-tile.binding.styleId': entry('Saved style', { hidden: true }),
   'state-tile.binding.overrides': entry('Overrides', { hidden: true }),
-  'state-tile.props.roomFace.kind': entry('Room appearance', { group: 'look', order: 2 }),
-  'state-tile.props.roomFace.subtitleSourceIds': entry('Subtitle from', { group: 'what', order: 4 }),
-  'state-tile.props.roomFace.action': behaviour('Opens', 3),
-  'state-tile.props.roomFace.power': behaviour('Power', 4),
-  'state-tile.props.overviewFace.states': entry('State Appearances', { group: 'states', order: 1 }),
-  'state-tile.props.overviewFace.fallback.icon': entry('Fallback Icon', { group: 'look', order: 2 }),
-  'state-tile.props.overviewFace.fallback.fill': entry('Fallback Fill', { group: 'look', order: 3 }),
-  'state-tile.props.overviewFace.announcement': behaviour('Announce Changes', 5),
-  'state-tile.props.overviewFace.action': behaviour('Opens', 3),
-  'state-tile.props.overviewFace.powerSourceId': behaviour('Power Source', 4),
-  'state-tile.props.words.count': entry('Count Text', { hidden: true }),
-  'state-tile.props.words.level': entry('Level Text', { hidden: true }),
   // The List (studio-ux2, L-data): one inspector for `row-collection` and the app's own `collection`.
   'row-collection.props.providerId': entry('Rows from', { group: 'what', order: 1 }), 'collection.props.providerId': entry('Rows from', { group: 'what', order: 1 }),
   'row-collection.props.rowAction': behaviour('Row tapped', 0.5), 'row-collection.props.refreshable': behaviour('Pull to refresh', 1.5),

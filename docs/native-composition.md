@@ -333,7 +333,7 @@ source and asset references use selectors. Components can move between pages,
 modals and grids; self/descendant parenting is rejected. Moving to a surface
 resets its span to the only supported value, 1.
 
-Text, tile-grid, navigation-tile and action-tile variants expose their supported
+Text, tile-grid, navigation-tile and state-tile variants expose their supported
 Properties, native spacing/dimension policies, actions, confirmations, bindings,
 symbol names and unavailable text. Sheets expose full height or canonical
 content fitting following the root/top page, local navigation and close policies.
@@ -488,8 +488,8 @@ Compiler diagnostics stay visible; invalid local intermediates cannot be saved.
 Optional fields have explicit Include controls; removing one omits it rather
 than writing `null`. Navigation tiles expose standard/anchored-bottom layout,
 0–2 title lines, standard or bounded RGB fill, body hints, and navigation-path
-or no selection. These opt into `sh.tile-presentation@1`; solid RGB faces require
-the neutral family and retain the canonical native white/filled ink.
+or no selection. These opt into `sh.tile-presentation@1`; solid RGB faces retain
+the canonical native white/filled ink. The `family` field is retired.
 An empty navigation subtitle (literal or read) renders without a subtitle line
 or its spacing; nonempty text is preserved.
 
@@ -512,10 +512,11 @@ This slice supports up to five native tabs, grouped chrome, column pages
 full-height local-stack sheets, sheets that open beside their list when there is
 room (`adaptive`), full-screen sheets (which cannot also be adaptive), routes
 with aliases, keywords, Siri suggestions and viewer rules,
-text/grids/navigation/power tiles, typed HA-entity,
+text/grids/navigation/state tiles, generic inline alerts, typed HA-entity,
 power/alarm/lock/garage/camera models, inventory and todo summaries, configured vacuum controls,
-and same-publisher PNG/JPEG backdrops. Power toggles are
-limited to `switch` and `input_boolean`. Content-image assets/nodes, forms,
+and same-publisher PNG/JPEG backdrops. Authored state styles declare their entity
+domain; the shipped presets are copied into the document on selection. Content-image
+assets can also be tile artwork. Forms,
 arbitrary styling/fonts, other service
 models and external asset URLs are
 not supported. Navigation that is not supported yet: route arguments, assigning a
@@ -648,10 +649,9 @@ Rules the corpus pins down:
   The source must target one `climate` entity without an effective-Away target switch. Both readers filter by live `hvac_modes`
   and `fan_modes`; an empty supported Fan menu is hidden. Native still owns eligibility and the typed `set_hvac_mode` and
   `set_fan_mode` service calls in the Climate domain; the Studio only simulates them. The new capability is `sh.bound-climate-menus@1`.
-  A generic `inline-alert` can bind `{ "projection": "climate-away@1", "sourceId": <climate@1 source> }` with `homeAway` inputs.
-  `props.notice` uses the legacy notice’s mode policy, tone and copy. Both forms use the same provider-owned Away, vacation,
-  unknown and unavailable rules, with no command slot. The new capability is `sh.inline-alert-climate-away@1`.
-  Both are pending for publication until the matching Native reader ships; legacy Hub and Notice wires still compile.
+  Away notices are authored on a generic `inline-alert`: use Studio logic and an explicit state condition
+  (`visibleWhen`) for the Away rule, choose severity, and author title/message independently. The removed
+  Climate notice projection and command-free legacy notice wire are not accepted.
 - **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
   body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
   The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
@@ -700,7 +700,13 @@ Rules the corpus pins down:
 - **Home nodes** (status chip, room tile, weather panel, climate control) accept `present` actions with `ifPresented: "reject"` only.
 - **State styles** (`sh.state-style@1`, `src/shared/composition/state-styles.ts`). A document may carry
   `stateStyles: { type: "state-styles@1", styles: [...] }` (at most 32) and a page may carry `state-tile` nodes. The capability is
-  required when either is present. See [State styles](#state-styles-shstate-style1) below.
+  required when either is present. A tile names a document style and an entity of its declared domain; the
+  editor offers ten explicit presets but never emits a built-in wire id. `props.artwork` is an asset
+  (`assetId` with role `content-image`) or an entity picture (`sourceId` naming an HA entity source).
+  A missing picture keeps the styled tile. `sh.inline-alert@1` covers `inline-alert`: `props.severity`
+  (`info`, `warning`, `error`), `props.message` (a literal or read), optional action and `props.actionLabel`
+  required whenever an action is present. Inline alerts accept generic navigation/service actions; a domain
+  action is refused at `/action/type`. See [State styles](#state-styles-shstate-style1) below.
 - **Data Flow** (`sh.pipeline@1`, `sh.pipeline-operands@1`, `src/shared/composition/pipeline/`). A data source `model: "pipeline@1"` asks
   Home Assistant for data, runs a closed pure list of steps on the answer and gives rows, a record or one value. See
   [Data Flow](#data-flow-shpipeline1) below. It is a publishing warning, not a gate, until the app can read it. It is shipped, operands included (native-ingest c1a42b32): see
@@ -849,7 +855,7 @@ are identical in both repositories.
 
 ```json
 "stateStyles": { "type": "state-styles@1", "styles": [{
-  "id": "tidy-vacuum", "name": "Tidy vacuum", "base": "robot", "domain": "vacuum",
+  "id": "tidy-vacuum", "name": "Tidy vacuum", "domain": "vacuum",
   "rules": [
     { "states": ["cleaning"], "class": "resting", "active": true, "icon": "fan", "text": "Tidying", "indicator": "breathe" },
     { "states": ["unavailable", "unknown"], "class": "unknown", "active": false }
@@ -864,7 +870,7 @@ A tile applies a style by id:
 ```json
 { "id": "robot-tile", "title": "Vacuum", "type": "state-tile", "layout": { "span": 1 }, "icon": { "type": "sf-symbol", "name": "fan",
   "rendering": "canonical", "unavailable": "fallback" }, "props": {},
-  "binding": { "entityId": "vacuum.demo_robot", "styleId": "tidy-vacuum", "builtIn": "robot",
+  "binding": { "entityId": "vacuum.demo_robot", "styleId": "tidy-vacuum",
                "overrides": [{ "state": "cleaning", "text": "Vacuuming", "indicator": "pulse" }] } }
 ```
 
@@ -883,17 +889,15 @@ A tile applies a style by id:
 - **Request**: client timings in whole seconds, `onTimeout` (`error` or `revert`), `pendingWords` by service, `errorWords`, and an
   optional Home Assistant `script` with its `errorTimer` (a `script.*` and a `timer.*`, named together). The Studio installs
   neither; it checks they exist and warns when one is missing.
-- **Tile binding**: a literal `entityId`; `styleId` (the library style) and `builtIn` (the tile's own built-in style) - at least
-  one; `overrides` per state, one layer or more each, a state once. The entity is in the domain of the style it ends up with.
-- **Fallbacks, never rejections**: a `styleId` the library does not define is accepted and the app uses `builtIn`; a device
-  without the capability keeps the built-in style; a state no rule names resolves to `fallback`.
+- **Tile binding**: a literal `entityId` and a required authored `styleId`; `overrides` per state, one layer or more each, a state once.
+  The entity is in the domain of the style, and a missing style is rejected. Studio copies presets into the document on Add.
 - **An unavailable or unknown entity** takes the style's first rule of the `unknown` class, whatever the authored `fallback` says.
   A style with none gets one made for it, as the app does: the node's own icon, the words "Unavailable", unlit, and an untappable
   copy of the style's first action. The preview (`ruleFor`, `unknownRuleFor`) draws the same.
-- **Built-in styles** (`garage-door`, `lock`, `blind`, `robot`, `detector`, `notice`, `switch`) are data in
-  `state-styles.ts` and in `contract/corpus/state-styles/built-in.json`. The app decodes that file and tests it equal to its own
-  `StateStyle.builtIn`; the Studio tests it equal to `builtInStyles`. Robot draws `house` while docked and `robotic.vacuum` in every other
-  state, including unavailable, unknown and the fallback. Regenerate with `scripts/generate-state-style-corpus.ts`.
+- **Presets** are Studio-only data in `state-style-presets.ts`. They are copied to a document, never stored as wire identities:
+  `garage-door`, `lock`, `blind`, `robot-vacuum`, `robot-mower`, `switch-plain`, `boolean-plain`, `binary-detector`,
+  `binary-notice` and `binary-connectivity`. A style's domain is singular; an action is not inferred from a base name.
+  Robot draws `house` while docked and `robotic.vacuum` in every other state, including unavailable, unknown and fallback.
 
 #### Tile grounds (`sh.tile-ground@1`)
 
@@ -930,7 +934,7 @@ state, so any `state-tile` can now be a door, a lock or anything else with autho
 (that id has shipped, so it cannot change meaning); it shipped with the app (native-ingest c1a42b32), so it is in `contract/corpus/capabilities.json`. A document needs it when any rule, the fallback, or `hiddenWords` uses what it adds; it still needs `sh.state-style@1`.
 
 ```json
-{ "id": "garage-look", "name": "Garage look", "base": "garage-door", "domain": "cover", "hiddenWords": "Hidden",
+{ "id": "garage-look", "name": "Garage look", "domain": "cover", "hiddenWords": "Hidden",
   "rules": [
     { "states": ["open"], "class": "resting", "active": true, "fill": { "type": "solid-rgb", "red": 67, "green": 160, "blue": 71 } },
     { "states": ["unavailable", "unknown"], "class": "unknown", "active": false, "text": "Unavailable", "fill": { "type": "solid-rgb", "red": 84, "green": 110, "blue": 122 } }
@@ -952,21 +956,9 @@ state, so any `state-tile` can now be a door, a lock or anything else with autho
 - The Studio's inspector edits both: a Fill row on each state of a saved style (the color field) and Hidden words on the style. The simulator
   draws the fill; it has no redacted mode, so hidden words are not drawn.
 
-**Authoring.** The 1.0 Styles section is gone with the 1.0 workspace, and the 2.0 editor for state styles has not landed. What
-exists now: the contract and the corpus above (a style library, per-state rules, per-tile overrides), validation, and the 2.0
-preview, which resolves a state the way the app does (`ruleFor`, `unknownRuleFor`) and draws a state tile. A state tile's style
-and overrides are therefore edited only as raw rows under Advanced. Not ported to 2.0 yet:
-
-1. The style library editor: built-ins listed read-only, Duplicate, Rename, Delete (blocked while a tile uses the style), the
-   ordered state-map rules (class, icon, text, indicator and colour menus, "Colour follows the class", the arc only for a state
-   with no action, the iOS 17 fallbacks), Save as New Style, the "used by" line, and the request-phase settings with a warning
-   when a script or timer does not exist.
-2. An entity picker that fills a state map from live states and translated names, flagging states seen only in history. Its
-   server routes stay (below); nothing in 2.0 calls them.
-3. The side-by-side style preview at iPhone, Duo and iPad tile widths, with the arc in the disc's place and the dimmed
-   VoiceOver value.
-4. The per-tile override editor (icon, text, indicator and colour layers, each with reset).
-5. An Add picker entry that creates a state tile with the built-in style its device class suggests.
+**Authoring.** The Styles section edits authored styles, duplicates and renames them, and blocks deletion while a tile uses one.
+The inspector edits the ordered state map, action, request, and per-tile override layers. The Add picker copies a compatible
+preset to the library, or offers saved styles of the entity's domain. The preview resolves states through `ruleFor` and `unknownRuleFor`.
 
 The picker reads Home Assistant through three read-only endpoints (`GET /native/api/ha/entities?domain=`,
 `/native/api/ha/entity-states?entityId=`, `/native/api/ha/exists?id=`) in `server/ha-entities.ts`: the entity list, a domain's states
@@ -1555,7 +1547,7 @@ shipped id's cases are `accept/` files or plain `reject/` files; so is a case th
 | `enabledWhen { condition, whenUnknown }` | bound control, `primary-button`, `row` with an action, `state-tile` | `sh.enabled-when@1` | `whenUnknown` is `enabled`, `disabled` or `keep` (missing: `missing_required`); a row without an action: `invalid_combination` at `/enabledWhen`; `keep` repeats the last answer |
 | `activeWhen`, `filledWhen`, `errorWhen` | `state-tile` | `sh.tile-look@1` | conditions over the document's sources (`invalid_reference` for a missing one); error beats lit; a request in flight or an unknown tile ignores them |
 | `bound-color { value, fallback }` | chip fill and glyph, navigation tile fill, room card `stateColors[].fill` | `sh.rules@1` | `fallback` required (a glyph fallback is exact); value must be text (`binding_type` at `<path>/value`); the text goes through the tier 1 parser and the app's clamp (`color.ts`); text that is not a color draws the fallback |
-| `conditional` fill | `navigation-tile.presentation.fill`, `room-card.stateColors[].fill` | `sh.rules@1` | cases hold literal fills, never clamped; a non-neutral navigation tile with a custom fill: `invalid_combination` at `/props/family` |
+| `conditional` fill | `navigation-tile.presentation.fill`, `room-card.stateColors[].fill` | `sh.rules@1` | cases hold literal fills, never clamped; the retired navigation `family` field is `unknown_field` |
 | `bound-symbol { value, fallback }` | status appearance icon only | `sh.rules@1` | value text is a symbol name the app draws, else the fallback; elsewhere `unknown_variant` |
 | `fallback` on `expr` and `read` text | text slots | `sh.rules@1` | 1 to 16384 characters; drawn only when the value is unavailable, not while loading (loading keeps what was shown) |
 | Badge `none` or `value` | status chip, navigation tile, state tile, overview tile, navigation tab, header button (drawn: `sh.badge-nodes@1`, see Profile Icon and badges) | `sh.badges@1` | value kind is string or number (`binding_type` at `/badge/value`); None, empty text and 0 draw nothing; the shipped header button `none` needs no new capability |
@@ -1886,13 +1878,12 @@ first, then `scripts/generate-layout-corpus.ts`.
 | direct `domain` action with `intent: "power.toggle"` | `state-tile` disc only | `sh.bedside-power-disc@1` | `sourceId` names a `bedroom-provider@1` with `kind: "bed-side"`; `feedback` and `confirmation.type` must both be `policy`. The attached provider supplies the Power face and intent. On is immediate; Off uses the provider's destructive confirmation. A refusal restores live Power and briefly shows "Didn't Respond" on the submitting tile. The tile body still follows its separately authored action. |
 | exact binding `{ "sourceId": "<bed-side model source>", "projection": "tile-face@1" }` | `state-tile.binding` alternative | `sh.bedside-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "bed-side"`. Wake, other or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`; entity/style fields mixed with the projection are `unknown_field`, and an unknown projection is `unknown_variant` at `binding/projection`. The provider owns family, fill and availability. The authored title, icon, subtitle, presentation, body navigation and typed Power parts remain independent. Studio marks the face as native-only instead of reconstructing signed level, power, availability or Hot Flash policy from fixture entities. |
 | exact binding `{ "sourceId": "<wake-light model source>", "projection": "wake-tile-face@1" }`, `props.providerFeedback { label, unavailableText }` and a navigation `action` | `state-tile` alternative | `sh.wake-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "wake-light"`; Bed, draft, entity or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`. Feedback uses the legacy nonblank 240-character limits and is required only here. The authored title, sunrise icon, existing modal/page action policy and optional `layout.span` stay generic Studio fields. No subtitle, progress, discs, swipe, badge, enabled/read/look override or tile ink fields are accepted (`unknown_field`). Studio previews only the authored face and navigation marker, never runtime Wake words. The legacy `wake-tile`, raw-state room-card/chip and importer remain unchanged. |
-| exact binding `{ "sourceId": "<entity source>", "projection": "room-state@1" }` with `props.roomFace` | `state-tile` alternative | `sh.room-tile-face@1` (pending) | `roomFace` carries the existing Room Card settings, including state words, subtitle sources, optional navigation and an independently bound typed Power action. Native compiles it to the same room face and action targets. Studio's **Add → Tile → Show a Room Face** starts with a passive face; **Convert to State Tile** retains an existing card's sources and layout. This projection rejects style overrides, generic swipe and extra tile discs; legacy cards, chips and imports remain compatible. |
+| retired room face projection | `state-tile` | none | The room-face binding and `roomFace` are no longer published. Standalone room cards, chips, sections and navigation grids remain; compose an ordinary state tile with an authored style and generic navigation instead. |
 | `state-tile` with `props.bodyDiscId`, `props.discs[].holdsProgress` or `props.personalization` | ordinary state tile | `sh.tile-body@1` | See [Tile bodies](#tile-bodies-shtile-body1). Not accepted on projected faces. |
 | `state-tile` with `props.glyphPlacement` | ordinary state tile | `sh.tile-layout-options@2` | `glyphPlacement` is `disc` (the default) or `leading`. This generic field is not accepted on projected faces. Studio's **Light Tile** and **Switch / Power Tile** templates compose ordinary state tiles with a leading glyph and an action disc. |
 | `state-tile.props.swipe.rest`, `zeroWord`, `zeroAction`, `enabledWhen` | ordinary state tile | `sh.tile-swipe-options@2` | Rest is `none` (the default) or `grabber`; a grabber requires a band. `zeroWord` replaces the bubble and live subtitle at minimum; `zeroAction` sends a call without `control` at minimum and rejects an additional confirmation. `enabledWhen` uses `sh.enabled-when@1`. |
 | `room-overview-tile` state and fallback `appearance.glyph` | room overview or projected status overview | `sh.overview-glyph-tint@1` | Authored glyph colors are used while available; unavailable rooms retain the muted neutral glyph. |
-| exact binding `{ "sourceId": "<Home Status model source>", "projection": "status-overview@1" }`, `props.overviewFace`, and optional `props.words` | `state-tile` alternative | `sh.overview-tile-face@1` (pending) | **Add → Tile → Show a Status Overview** starts from a `home-status@1` source without a tap action, or **Convert to State Tile** keeps an existing Overview's copy and destinations. `overviewFace` owns the state appearances, fallback appearance, announcements, and optional ruled navigation `action`. It can add a separate `powerSourceId` only if navigation is present and the `home-light@1` aggregate and members exactly match the room lights status source. Unavailable Power does not disable navigation. Native uses the same renderer and typed command as the legacy `room-overview-tile`; Studio Preview simulates the changes only in its overlay. |
-| exact binding `{ "sourceId": "<Media Remote model source>", "projection": "app-launch@1" }`, `props.appFace` and `feedback` | `action-tile` alternative | `sh.app-launch-tile@1` (pending), `sh.tiles@1` | **Add → Tile → Launch an App** chooses a `media-remote@1` source and either picks from its document catalog or enters an exact reader-installed title. **Convert to Action Tile** retains a legacy app tile's layout, visibility, icon, artwork and feedback. `appFace` carries `key`, `artwork` (`none` or `provider`), `whiteBackground` and spoken `activeText`; `feedback` carries `loadingText` and `errorText`. Raw actions, badges and Power fields are not allowed. Native preflights the exact key, then uses the same app tile and provider command as the legacy wire. Preview shows the fallback icon and known catalog state only; it neither fetches provider artwork nor launches apps. |
+| retired overview and app launch projections | `state-tile` / `action-tile` | none | The projected overview, app launch and standalone `action-tile` are retired. The standalone `room-overview-tile` remains without `powerSourceId`. Compose generic state/navigation tiles and use a document style or an authored generic action instead. |
 | status pill `tone` as a rule | `status-pill` | `sh.rules@1` | the cases hold tones (`neutral`, `success`, `warning`, `error`); an unknown tone is `unknown_variant` at `/props/tone` |
 
 **Storage rule.** Areas are stored in the shipped shape (`tabs[i].children`) whenever they fit it; `blocks` is written only when they do not
@@ -1963,7 +1954,7 @@ Four pending ids. Each is declared only by a document that uses it, so a documen
 | `sh.shell-profile@1` | an optional `profile { look?, badge? }` on the `shell-header` item | `look` is `photo` (the default: the person's picture over the initials), `initials` or `symbol` (`unknown_variant` at `/profile/look`); `badge` is a badge (below); an empty block still needs the id; absent, the app draws what it draws today, the initials disc (the preview too; only `look: symbol` draws the person symbol) |
 | `sh.avatar@1` | the `avatar` node, "Profile Icon" in the Studio | `props.person` is `{type: "viewer"}` or `{type: "person", entityId}` where the id is `person.*` (`invalid_value` at `/props/person/entityId`, `limit_exceeded` over 255 characters); `size` is `row` (36 pt) or `large` (84 pt); `look` is `photo` or `initials` (a node has no `symbol`: `unknown_variant`); `fill` is `standard` (the action blue, 0 0.40 0.80) or a `solid-rgb` that keeps white initials at 4.5 to 1 (`invalid_value` at `/props/fill`; a pair is `unknown_variant`); an optional navigation `action` makes it a button, which needs a non-blank `title` (`missing_required` at `/title`); `title` may be blank, which says there is none and hides the disc from VoiceOver |
 | `sh.badge-spoken@1` | an optional `spoken` operand on a value badge | the words VoiceOver says after the element's name; must be text (`binding_type` at `/badge/spoken`); `none` takes none (`unknown_field`); empty or unavailable says the drawn text |
-| `sh.badge-nodes@1` | a `badge` on `action-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button` | the field's presence needs the id on the added kinds (even `none`); on a `button` only a badge that is not `none` does (the shipped `none` needs no id). A badge on a kind of this id, a Profile badge or a header button holds a text of at most four characters (counted as Unicode scalars, `[...text].length`; Swift `unicodeScalars.count`): a literal, or any literal a `choose` can give (`limit_exceeded` at `/badge/value`) |
+| `sh.badge-nodes@1` | a `badge` on `settings-link` and `avatar`, and a drawn badge on a header `button` | the field's presence needs the id on the added kinds (even `none`); on a `button` only a badge that is not `none` does (the shipped `none` needs no id). A badge on a kind of this id, a Profile badge or a header button holds a text of at most four characters (counted as Unicode scalars, `[...text].length`; Swift `unicodeScalars.count`): a literal, or any literal a `choose` can give (`limit_exceeded` at `/badge/value`) |
 
 **One look.** A red capsule (0xD93025; white bold text is 4.77 to 1) in the top trailing corner, drawn when its value is a number other than 0 or a text that is not empty; `none`, 0, empty and unavailable draw nothing, and while loading it keeps its last text. The
 Studio's Preview draws the capsule at the positions of the proposal (a tab, a tile and a chip: its shipped rules; a header button, the Profile disc and the Profile Icon: its centre on the 45 degree point of the circle, 18 pt tall, 24 by 18 for "9+") and never draws a photo: the
