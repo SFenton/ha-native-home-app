@@ -38,6 +38,11 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const failing = useIsSelected(store, `node:${node.id}`) && mode === 'edit' && Boolean(props.failureText);
   const hintId = useId();
   const send = (call: CallService | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
+  const sendAsync = async (call: CallService | undefined, control?: Json): Promise<boolean> => {
+    if (mode !== 'use' || !enabled || !call) return false;
+    if (dispatch) return new Promise<boolean>(resolve => dispatch(call, control, scope, undefined, resolve));
+    return (await run(call, control, scope)) !== false;
+  };
   const number = props.value ? finiteNumber(textOrValue(evaluateOperand(props.value, env))) : undefined;
   const range = props.range ?? { min: 0, max: 100, step: 5 };
   const links = useContinuousFollow();
@@ -94,9 +99,12 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
         {hint && <span id={hintId} hidden>{hint}</span>}
       </>);
     }
-    case 'button': return frame(props.holdRepeat ? <HoldButton label={node.title} config={props.holdRepeat} disabled={!enabled} fire={() => send(node.action)}/> : <button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
-    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => send(node.action, value)}/> : <span/>);
-    case 'time-picker': case 'date-picker': return frame(<ClockInput kind={props.kind === 'time-picker' ? 'time' : 'date'} value={props.value ? textOrValue(evaluateOperand(props.value, env)) : undefined} disabled={!enabled} send={value => send(node.action, value)}/>);
+    case 'button': return frame(props.holdRepeat ? <HoldButton label={node.title} config={props.holdRepeat} disabled={!enabled} fire={() => sendAsync(node.action)}/> : <button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
+    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => sendAsync(node.action, value)}/> : <span/>);
+    case 'time-picker': case 'date-picker': {
+      const limit = (key: 'min' | 'max') => props.limits?.[key] ? scalarText(textOrValue(evaluateOperand(props.limits[key]!, env)) ?? null) : undefined;
+      return frame(<ClockInput kind={props.kind === 'time-picker' ? 'time' : 'date'} value={props.value ? textOrValue(evaluateOperand(props.value, env)) : undefined} disabled={!enabled} min={limit('min')} max={limit('max')} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 600} send={value => sendAsync(node.action, value)}/>);
+    }
     case 'color-picker': return frame(props.color ? <ColorPicker config={props.color} disabled={!enabled} activeMode={props.color.activeMode ? scalarText(textOrValue(evaluateOperand(props.color.activeMode, env)) ?? null) : undefined} values={Object.fromEntries(props.color.channels.flatMap(channel => { const read = channel.mode === 'kelvin' ? evaluateOperand(channel.value, env) : readStructured(channel.value, env); return read.status === 'value' ? [[channel.mode, read.value]] : []; }))} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 250} send={(mode, value) => send(props.color?.channels.find(channel => channel.mode === mode)?.action, value)}/> : <span/>);
     case 'stepper': {
       const step = props.range?.step ?? 1, min = props.range?.min ?? -Infinity, max = props.range?.max ?? Infinity, now = number ?? 0;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ColorPicker } from '../src/preview2/controls/BoundInputs';
+import { ClockInput, ColorPicker, TextSubmit } from '../src/preview2/controls/BoundInputs';
 import type { LegacyBoundControlNode } from '../src/shared/composition/schema';
 import { boundControlAllows } from '../src/shared/composition/bound-control';
 import { scheduleUsesModes } from '../src/shared/composition/schedule-editor';
@@ -17,6 +17,22 @@ const color = (modes: ('rgb' | 'hs' | 'kelvin')[] = ['rgb', 'hs', 'kelvin']) => 
 }) as NonNullable<LegacyBoundControlNode['props']['color']>;
 
 describe('W09 controls and inspectors', () => {
+  it('keeps failed text, guards IME and settles bounded clocks', async () => {
+    const send = vi.fn().mockResolvedValue(false);
+    const view = render(<TextSubmit config={{ submitLabel: 'Send', maxLength: 100 }} disabled={false} send={send}/>);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Keep' } });
+    fireEvent.compositionStart(screen.getByRole('textbox'));
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(screen.getByRole('textbox'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send' })); });
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Keep');
+    view.unmount();
+    vi.useFakeTimers(); const clock = vi.fn();
+    render(<ClockInput kind="time" min="09:00" max="08:00" disabled={false} send={clock}/>);
+    expect((screen.getByLabelText('Time') as HTMLInputElement).disabled).toBe(true);
+    vi.useRealTimers();
+  });
   it('supports wheel keyboard, numeric channels, Kelvin and swatches with settle', () => {
     vi.useFakeTimers(); const send = vi.fn();
     render(<ColorPicker config={color()} disabled={false} send={send} quietMs={250}/>);
@@ -58,5 +74,24 @@ describe('W09 controls and inspectors', () => {
     render(<RowsProvider value={{ document: bound, onChange: change, onError: vi.fn() }}><BoundInputFields path={['props']}/></RowsProvider>);
     fireEvent.click(screen.getByRole('switch', { name: 'Hold repeat' }));
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ holdRepeat: { initialDelayMs: 400, repeatIntervalMs: 200 } }) }));
+  });
+  it('edits color source/path/action and atomically removes HA fields when switching to JSON', async () => {
+    const change = vi.fn();
+    const colorDocument = { props: { kind: 'color-picker', unavailableText: 'Unavailable', color: color(['rgb']) } } as unknown as CompositionDocument;
+    const view = render(<RowsProvider value={{ document: colorDocument, onChange: change, onError: vi.fn() }}><BoundInputFields path={['props']}/></RowsProvider>);
+    fireEvent.change(screen.getByRole('textbox', { name: 'rgb source' }), { target: { value: 'lamp' } });
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ color: expect.objectContaining({ channels: [expect.objectContaining({ value: expect.objectContaining({ sourceId: 'lamp' }) })] }) }) }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'rgb service' }), { target: { value: 'light.turn_on' } });
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ color: expect.objectContaining({ channels: [expect.objectContaining({ action: expect.objectContaining({ domain: 'light', service: 'turn_on' }) })] }) }) }));
+    view.unmount();
+    const document = { props: { storage: 'ha-schedule', scheduleId: 'old', scheduleEntityId: 'schedule.demo', labels: {}, defaults: { label: 'Entry', days: ['monday'] } } } as unknown as CompositionDocument;
+    render(<RowsProvider value={{ document, onChange: change, onError: vi.fn() }}><ScheduleEditorFields path={['props']}/></RowsProvider>);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Storage' }));
+    const option = await screen.findByRole('option', { name: 'JSON' });
+    await act(async () => { fireEvent.pointerDown(option); fireEvent.pointerUp(option); fireEvent.mouseDown(option); fireEvent.mouseUp(option); fireEvent.click(option); });
+    const next = change.mock.lastCall?.[0] as { props: Record<string, unknown> };
+    expect(next.props.storage).toBe('json');
+    expect(next.props).not.toHaveProperty('scheduleId');
+    expect(next.props).not.toHaveProperty('scheduleEntityId');
   });
 });

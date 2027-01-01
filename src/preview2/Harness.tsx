@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompositionDocument } from '../shared/composition/schema';
 import { demoHouse } from './demo-house';
 import { asksStory } from './fixtures/asks-story';
@@ -37,6 +37,7 @@ export default function Harness() {
   const [selection, setSelection] = useState<SelectionKey | undefined>((query.get('select') ?? undefined) as SelectionKey | undefined);
   const [overlay, setOverlay] = useState<Overlay>(emptyOverlay);
   const [log, setLog] = useState<string[]>([]);
+  const uploads = useRef(new Map<string, number>());
   const first = query.get('surface')?.split(':');
   const [surface, setSurface] = useState<PreviewSurface | undefined>(first ? { kind: first[0] as 'page' | 'modal', id: first.slice(1).join(':') } : undefined);
   const devices = query.get('fixture') === 'devices';
@@ -91,7 +92,7 @@ export default function Harness() {
   const bezel = query.get('bezel') !== '0';
   return <div style={{ display: 'grid', gridTemplateColumns: query.get('panel') === '0' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 280px', height: '100vh', background: '#e9eaee', font: '13px system-ui' }}>
     <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host"><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
-      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined}
+      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined}
       deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={wgflow || wgchartflow ? wgflowRecords : undefined}/></div>
     {query.get('panel') !== '0' && <aside style={{ padding: 12, overflow: 'auto' }}>
       <button onClick={() => setMode(mode === 'edit' ? 'use' : 'edit')}>Mode: {mode}</button>

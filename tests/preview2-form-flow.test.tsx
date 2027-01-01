@@ -24,6 +24,28 @@ const modalStory = () => {
 };
 
 describe('form-flow preview', () => {
+  it('renders typed repeating row controls and honors row visibility and enablement', () => {
+    const story = formflowStory(), page = structuredClone(story.document.pages[2]);
+    const node = page.components[0] as Extract<CompositionNode, { type: 'form' }>;
+    if (!('flow' in node.props) || !node.props.flow || !('steps' in node.props.flow)) throw new Error('expected flow');
+    const flow = node.props.flow;
+    flow.draft = [{ key: 'rows', kind: 'records', maxItems: 3, fields: [{ key: 'show', kind: 'boolean' }, { key: 'amount', kind: 'number' }, { key: 'day', kind: 'date' }, { key: 'time', kind: 'time' }, { key: 'choice', kind: 'choice', options: [{ value: 'one', label: 'One' }] }, { key: 'days', kind: 'weekdays' }] }];
+    const condition = { type: 'compare' as const, op: 'eq' as const, left: { type: 'item' as const, path: ['show'] }, right: { type: 'literal' as const, value: true } };
+    flow.steps = [{ id: 'rows', groups: [{ id: 'main', fields: [{ key: 'rows', label: 'Rows', control: 'repeating-group', repeat: { itemTitle: 'Row {n}', addLabel: 'Add Row', removeLabel: 'Remove', fields: [{ key: 'show', label: 'Show', control: 'toggle' }, { key: 'amount', label: 'Amount', control: 'number', visibleWhen: condition }, { key: 'day', label: 'Day', control: 'date' }, { key: 'time', label: 'Time', control: 'time', enabledWhen: condition }, { key: 'choice', label: 'Choice', control: 'choice' }, { key: 'days', label: 'Days', control: 'weekday-select' }] } }] }], primary: { label: { type: 'literal', value: 'Save' }, do: [{ type: 'submit' }] } }];
+    const document = { ...story.document, navigation: { ...story.document.navigation, tabs: [], initialPageId: page.id, initialTabId: null }, pages: [page], modals: [] } as CompositionDocument;
+    render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: page.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false} house={story.house} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Row' }));
+    expect(screen.queryByRole('spinbutton', { name: 'Amount' })).toBeNull();
+    expect(screen.getByLabelText('Day').getAttribute('type')).toBe('date');
+    expect(screen.getByLabelText('Time').getAttribute('type')).toBe('time');
+    expect((screen.getByLabelText('Time') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole('combobox', { name: 'Choice' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show' }));
+    expect(screen.getByRole('spinbutton', { name: 'Amount' })).toBeTruthy();
+    expect((screen.getByLabelText('Time') as HTMLInputElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'monday' }));
+    expect(screen.getByRole('button', { name: 'monday' }).getAttribute('aria-pressed')).toBe('true');
+  });
   it('shows per-file upload failures and retries only failed files', async () => {
     const story = formflowStory(), page = structuredClone(story.document.pages[2]);
     const node = page.components[0] as Extract<CompositionNode, { type: 'form' }>;

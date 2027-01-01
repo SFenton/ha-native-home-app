@@ -65,6 +65,7 @@ export interface FlowSession {
   retryAttachment(field: string, id: string): Promise<void>;
   attachmentFiles(field: string): { id: string; filename: string; state: 'pending' | 'running' | 'succeeded' | 'failed' }[];
   choiceOptions(key: string): { value: string; label: string }[];
+  rowFieldState(key: string, rowId: string, subKey: string): { visible: boolean; enabled: boolean };
   canGoBack(): boolean;
   presetSelected(fieldId: string, presetIndex: number): boolean;
   exit(options?: { confirmed?: boolean }): ExitDecision;
@@ -174,11 +175,19 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       error = 'This choice is no longer available. Choose again.';
     }
   };
-  const rowField = (key: string, row: Json, field: NonNullable<FormFlowField['repeat']>['fields'][number], index: number): boolean => {
+  const rowField = (key: string, row: Json, field: NonNullable<FormFlowField['repeat']>['fields'][number], index: number, predicate: 'visibleWhen' | 'enabledWhen' = 'visibleWhen'): boolean => {
     const values = isRecord(row) && isRecord(row.values) ? row.values : {};
     const projected = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, drafts.get(key)?.fields?.find(item => item.key === name)?.kind === 'weekdays' ? Array.isArray(value) ? value.length : 0 : value]));
     const env = typeof base === 'function' ? base() : base;
-    return field.visibleWhen ? evaluatePredicate(field.visibleWhen, { ...env, item: projected, index }) === 'yes' : true;
+    return field[predicate] ? evaluatePredicate(field[predicate]!, { ...env, item: projected, index }) === 'yes' : true;
+  };
+  const rowValues = (key: string, row: Json, index: number): Json => {
+    if (!isRecord(row) || !isRecord(row.values)) return row;
+    const field = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields)).find(field => field.key === key && field.control === 'repeating-group');
+    return Object.fromEntries(Object.entries(row.values).filter(([name]) => {
+      const sub = field?.repeat?.fields.find(item => item.key === name);
+      return !sub || rowField(key, row, sub, index);
+    }));
   };
   const reconcile = () => {
     for (const key of pending) {
@@ -335,9 +344,9 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       } else if ('key' in entry && entry.draft !== undefined) {
         const raw = draft[entry.draft], definition = drafts.get(entry.draft);
         if (raw === undefined) continue;
-        if (entry.pluck && Array.isArray(raw)) data[entry.key] = raw.flatMap(row => isRecord(row) && isRecord(row.values) && own(row.values, entry.pluck!) ? [row.values[entry.pluck!]] : []);
+        if (entry.pluck && Array.isArray(raw)) data[entry.key] = raw.flatMap((row, index) => { const values = rowValues(entry.draft!, row, index); return isRecord(values) && own(values, entry.pluck!) ? [values[entry.pluck!]] : []; });
         else if (entry.as === 'csv' && Array.isArray(raw)) { if (raw.some(item => typeof item === 'string' && item.includes(','))) return new Error('csv'); data[entry.key] = raw.join(','); }
-        else if (definition?.kind === 'records' && Array.isArray(raw)) data[entry.key] = raw.map(row => isRecord(row) && isRecord(row.values) ? row.values : row);
+        else if (definition?.kind === 'records' && Array.isArray(raw)) data[entry.key] = raw.map((row, index) => rowValues(entry.draft!, row, index));
         else data[entry.key] = raw;
       } else if ('key' in entry && entry.uploads !== undefined) {
         const field = attachmentFields.find(field => field.id === entry.uploads);
@@ -652,6 +661,11 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     },
     reconcile,
     choiceOptions(key) { return choices.get(key)?.options ?? drafts.get(key)?.options ?? []; },
+    rowFieldState(key, rowId, subKey) {
+      const field = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields)).find(field => field.key === key && field.control === 'repeating-group')?.repeat?.fields.find(field => field.key === subKey);
+      const rows = draft[key], index = Array.isArray(rows) ? rows.findIndex(row => isRecord(row) && row.id === rowId) : -1;
+      return { visible: field && index >= 0 && Array.isArray(rows) ? rowField(key, rows[index], field, index) : true, enabled: field && index >= 0 && Array.isArray(rows) ? rowField(key, rows[index], field, index, 'enabledWhen') : true };
+    },
     addRow(key) { const definition = drafts.get(key); if (!definition || definition.kind !== 'records') return; const rows = Array.isArray(draft[key]) ? draft[key] as Json[] : []; if (rows.length >= (definition.maxItems ?? 0)) return; const id = `r${(rowNumbers.get(key) ?? 0) + 1}`; rowNumbers.set(key, (rowNumbers.get(key) ?? 0) + 1); draft[key] = [...rows, { id, values: {} }]; touched.add(key); changed(); },
     removeRow(key, rowId) { const rows = draft[key]; if (!Array.isArray(rows) || rows.length <= (drafts.get(key)?.minItems ?? 0)) return; draft[key] = rows.filter(row => !isRecord(row) || row.id !== rowId); touched.add(key); changed(); },
     moveRow(key, rowId, toIndex) { const rows = draft[key]; if (!Array.isArray(rows) || drafts.get(key)?.kind !== 'records') return; const index = rows.findIndex(row => isRecord(row) && row.id === rowId); if (index < 0) return; const next = [...rows]; const [row] = next.splice(index, 1); next.splice(Math.max(0, Math.min(next.length, toIndex)), 0, row); draft[key] = next; touched.add(key); changed(); },

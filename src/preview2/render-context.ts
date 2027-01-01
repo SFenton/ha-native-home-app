@@ -40,7 +40,7 @@ export interface RenderContext {
   /** The current value of a local field: the overlay's write, else its initial value. */
   local(stateId: string): LocalValue | undefined;
   /** Runs an action in Use mode; a no-op in Edit. `control` is the new value of the control that sent it; `scope` is the cell of a repeat the action is in; `sender` is the leading column of a split, so a push from it cuts the trailing column first. */
-  run(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string): void;
+  run(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string): void | Promise<unknown>;
   dispatch?(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void, sender?: string): void;
   declare?(site: string, entity: string, value: string, revertMs: number): void;
   deviceDelay?: number;

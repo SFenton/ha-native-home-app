@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { checkScheduleEditor, scheduleEditorPropsSchema, SCHEDULE_EDITOR_CAPABILITY } from '../src/shared/composition/schedule-editor';
-import { buildScheduleDays, detectScheduleConflicts, extractScheduleRules, formatScheduleDays, formatScheduleSummary, formatScheduleTime, isFieldVisible, newScheduleRule, parseHassSchedule, scheduleUpdatePayload } from '../src/shared/composition/schedule-rules';
+import { buildJsonSchedule, buildScheduleDays, copyScheduleDays, detectScheduleConflicts, extractScheduleRules, formatScheduleDays, formatScheduleSummary, formatScheduleTime, isFieldVisible, jsonScheduleRules, newScheduleRule, parseHassSchedule, parseJsonSchedule, scheduleUpdatePayload } from '../src/shared/composition/schedule-rules';
 import { scheduleDocument, scheduleFields, scheduleProps } from './support/schedule-editor';
 
 describe('schedule editor', () => {
@@ -41,6 +41,19 @@ describe('schedule editor', () => {
 });
 
 describe('generic schedule rules', () => {
+  it('unifies point time, rejects invalid JSON times and preserves nested unknown values', () => {
+    const props = { ...scheduleProps(), storage: 'json' as const, timeMode: 'point' as const, defaults: { label: 'Entry', days: ['monday' as const], time: '07:00' } };
+    const first = newScheduleRule(props, 'first');
+    expect(first.time).toBe('07:00');
+    const parsed = parseJsonSchedule({ version: 1, extra: { keep: true }, entries: [{ id: 'second', days: ['monday'], time: '09:00', extra: [1, 2], values: { nested: { keep: 1 } } }] });
+    const second = jsonScheduleRules(parsed.document)[0];
+    expect(second.start).toBe('09:00');
+    expect(detectScheduleConflicts([first, { ...second, time: '07:00', start: '09:00' }], props)).toHaveLength(1);
+    expect(parseJsonSchedule({ version: 1, entries: [{ id: 'bad', days: ['monday'], time: 'bad' }] }).readOnly).toBe(true);
+    expect(buildJsonSchedule([second], props, parsed.document)).toMatchObject({ extra: { keep: true }, entries: [{ extra: [1, 2], values: { nested: { keep: 1 } } }] });
+    const copied = copyScheduleDays([first, second], [first], ['tuesday'], 'replace', () => 'copy');
+    expect(copied.some(rule => rule.id === 'first' && rule.days.includes('monday'))).toBe(true);
+  });
   it('splits overnight rules, preserves other days and applies hidden values', () => {
     const props = scheduleProps(scheduleFields());
     const rule = { ...newScheduleRule(props, 'rule'), start: '21:30', end: '08:00', days: ['monday'] as const };

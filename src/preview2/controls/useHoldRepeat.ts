@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-export function useHoldRepeat(config: { initialDelayMs: number; repeatIntervalMs: number } | undefined, fire: () => void | Promise<unknown>, disabled: boolean) {
+export function useHoldRepeat(config: { initialDelayMs: number; repeatIntervalMs: number } | undefined, fire: () => void | boolean | Promise<unknown>, disabled: boolean) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), active = useRef(false), busy = useRef(false), count = useRef(0);
   const stop = () => { active.current = false; if (timer.current !== undefined) clearTimeout(timer.current); timer.current = undefined; };
   useEffect(() => () => stop(), []);
@@ -7,7 +7,7 @@ export function useHoldRepeat(config: { initialDelayMs: number; repeatIntervalMs
   const tick = () => {
     if (!active.current || busy.current || count.current >= 200) return;
     busy.current = true; count.current++;
-    Promise.resolve().then(fire).catch(stop).finally(() => { busy.current = false; if (active.current && count.current < 200 && config) timer.current = setTimeout(tick, config.repeatIntervalMs); });
+    Promise.resolve().then(fire).then(result => { if (result === false) stop(); }).catch(stop).finally(() => { busy.current = false; if (active.current && count.current < 200 && config) timer.current = setTimeout(tick, config.repeatIntervalMs); });
   };
   return { start() { if (!config || disabled || active.current) return; active.current = true; count.current = 0; timer.current = setTimeout(tick, config.initialDelayMs); }, stop,
     release() { const held = count.current > 0; stop(); if (!held && !disabled) void Promise.resolve().then(fire).catch(() => {}); } };

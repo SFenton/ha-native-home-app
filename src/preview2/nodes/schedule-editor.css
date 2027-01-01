@@ -2,7 +2,8 @@
 .se-list,.se-editor{color:var(--ink,#f5f5f7);font:14px/1.35 system-ui,sans-serif;width:100%;box-sizing:border-box}
 .se-list button,.se-editor button{font-family:inherit;cursor:pointer}
 .se-list button:disabled,.se-editor button:disabled{opacity:.45;cursor:default}
-.se-list{display:grid;gap:8px}
+.se-list{display:grid;gap:8px;position:relative}
+.se-list section>header{display:flex;justify-content:space-between;align-items:center;padding:8px 4px}
 .se-activity{display:flex;align-items:center;gap:12px;text-align:left;border:0;border-radius:16px;background:var(--module,rgba(255,255,255,.09));color:inherit;padding:13px 14px;min-height:72px;width:100%}
 .se-activity.se-active{background:rgba(10,132,255,.18);box-shadow:inset 0 0 0 1px rgba(10,132,255,.45)}
 .se-activity-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;color:#0a84ff}
@@ -11,7 +12,7 @@
 .se-activity-copy>span,.se-activity-copy small{color:var(--ink-2,#a4a4aa);font-size:12px}
 .se-activity-copy small{font-size:11px}
 .se-message{margin:8px 0;text-align:center;color:var(--ink-2,#a4a4aa)}
-.se-editor{display:grid;gap:8px}
+.se-editor{display:grid;gap:8px;position:relative}
 .se-editor header{display:flex;align-items:center;justify-content:space-between;padding:4px 0 12px;gap:8px}
 .se-editor header button{border:0;background:none;color:#0a84ff;padding:4px}
 .se-editor header strong{font-size:15px}
@@ -49,5 +50,6 @@
 .se-error{color:var(--danger,#ff453a);margin:0;font-size:12px}
 .se-confirm{border-radius:12px;padding:10px;background:var(--module,rgba(255,255,255,.12));text-align:center}
 .se-confirm button{margin:4px;border:0;border-radius:8px;padding:6px 12px}
+.se-confirm[role=dialog]{position:absolute;z-index:20;top:48px;left:8px;right:8px;background:var(--module,#252528);box-shadow:0 8px 28px #0008}
 .se-hidden{display:none}
 }

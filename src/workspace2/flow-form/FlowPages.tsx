@@ -16,6 +16,7 @@ import DraftList from './DraftList';
 import StepPage from './StepPage';
 import OperationPage from './OperationPage';
 import { FormFlowScopeProvider } from './scope';
+import { TextInput } from '../editors/controls';
 
 const newOperation = (flow: FormFlow): FormFlowOperation => {
   let number = (flow.operations?.length ?? 0) + 1, id = `operation${number}`;
@@ -42,7 +43,7 @@ export default function FlowPages({ draft, nodePath }: { draft: Draft; nodePath:
       <div className="w2-editor-section" data-testid="form-flow-pages">
         <DraftList flow={flow} onChange={setFlow} onError={rows.onError}/>
         <section className="w2-group" aria-label="Initial Values"><h3 className="w2-group-title">Initial Values</h3>
-          {flow.draft.map(item => { const initial = flow.initialValues?.[item.key]; return <div className="w2-picker-row" key={item.key}><span className="w2-row-label">{item.key}</span><input aria-label={`Initial value ${item.key}`} value={initial?.type === 'literal' ? String(initial.value ?? '') : ''} onChange={event => setFlow({ ...flow, initialValues: { ...flow.initialValues, [item.key]: { type: 'literal', value: event.target.value } } })}/></div>; })}
+          {flow.draft.map(item => { const initial = flow.initialValues?.[item.key]; return <div key={item.key}>{initial && initial.type !== 'source' ? <ValueField label={`Initial value ${item.key}`} path={[...flowPath, 'initialValues', item.key]} kind="text" itemName={item.key}/> : <button type="button" onClick={() => setFlow({ ...flow, initialValues: { ...flow.initialValues, [item.key]: { type: 'literal', value: '' } } })}>Add initial operand {item.key}</button>}<TextInput label={`Initial source ${item.key}`} value={initial?.type === 'source' ? initial.sourceId : ''} onCommit={sourceId => setFlow({ ...flow, initialValues: { ...flow.initialValues, [item.key]: { type: 'source', sourceId, path: initial?.type === 'source' ? initial.path : ['attributes', 'value'] } } })}/>{initial?.type === 'source' && <TextInput label={`Initial path ${item.key}`} value={initial.path.join('.')} onCommit={path => setFlow({ ...flow, initialValues: { ...flow.initialValues, [item.key]: { ...initial, path: path.split('.').filter(Boolean) } } })}/>}</div>; })}
         </section>
         <section className="w2-group" aria-label="Steps">
           <h3 className="w2-group-title">Steps</h3>
