@@ -103,7 +103,7 @@ export type PipelineStep = z.infer<typeof stepSchema>;
 const facet = z.union([operand, z.array(operand).min(1).max(16)]);
 const domainFacet = z.union([operand, z.array(operand).min(1).max(8)]);
 const selector = object({ domain: domainFacet.optional(), areaId: facet.optional(), labelId: facet.optional(), includeHidden: z.boolean().optional(), includeDisabled: z.boolean().optional(), limit: integer(1,200).optional() });
-const paging = object({ cursorField: z.string().min(1).max(64), nextCursor: segments(1), hasMore: segments(1).optional(), identity: segments(1).optional(), maximumItems: integer(1,200).optional(), maxPages: integer(1,25).optional() });
+const paging = object({ cursorField: z.string().min(1).max(64), nextCursor: segments(1), hasMore: segments(1).optional(), identity: segments(1).optional(), maximumItems: integer(1,500).optional(), maxPages: integer(1,25).optional() });
 const target = object({
   entity_id: operand.optional(), device_id: operand.optional(), area_id: operand.optional(), floor_id: operand.optional(), label_id: operand.optional(),
 });
@@ -151,7 +151,7 @@ export const outputSchema = z.discriminatedUnion('kind', [
   object({ kind: z.literal('record') }),
   object({ kind: z.literal('scalar') }),
   // `sh.repeat@1`: the final list, every item an object typed by `schema`, for a `repeat` node to draw.
-  object({ kind: z.literal('records'), max: integer(1, 200) }),
+  object({ kind: z.literal('records'), max: integer(1, 500) }),
 ]);
 export type PipelineOutput = z.infer<typeof outputSchema>;
 

@@ -12,6 +12,7 @@ import { expressionPort, expressionScope, inputType, outputPort, portType } from
 import { graphSourceSchema, typingSteps } from './capabilities';
 import { canvasAnnotationSchema } from '../studio-logic/schemas';
 import type { GraphDestination, GraphDiagnostic, GraphEdge, GraphNode, GraphScope, GraphSourceLocation, LiftResult, LogicAnchor, LogicGraph, OpaqueRegion, PortType } from './types';
+import { repeatChildRole } from '../repeat-collection';
 
 export interface LiftOptions {
   readonly anchor?: LogicAnchor;
@@ -46,9 +47,10 @@ export function lift(ast: Json, options: LiftOptions = {}): LiftResult {
       if (record(owner) && owner.type === 'repeat') {
         const relative = path.slice(depth);
         if (relative[0] !== 'children') continue;
-        const id = `repeat:${base}`, placeholder = relative[1] !== '0';
-        const selected = placeholder ? `${id}:placeholder` : id;
-        ensureScope({ id: selected, kind: placeholder ? 'placeholder' : 'repeat', parentId: inherited });
+        const props = record(owner.props) ? owner.props : {};
+        const role = repeatChildRole({ placeholder: props.placeholder, sections: record(props.sections) && props.sections.header === true ? { header: true } : undefined }, Number(relative[1]));
+        const id = `repeat:${base}`, selected = role === 'placeholder' || role === 'header' ? `${id}:${role}` : id;
+        ensureScope({ id: selected, kind: role === 'header' ? 'section' : role === 'placeholder' ? 'placeholder' : 'repeat', parentId: inherited });
         return selected;
       }
     }

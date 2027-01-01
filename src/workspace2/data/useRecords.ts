@@ -1,7 +1,7 @@
 import type { PipelineInputs } from '../../shared/composition/pipeline';
 import type { Json } from '../../shared/types';
 import type { RecordsAnswer } from '../../preview2/flow-records';
-import { needsServer } from './liveRun';
+import { needsServer, refreshFlow } from './liveRun';
 import { useFlowData } from './useFlowData';
 import { usePagedRecords } from './liveRun';
 import { useContext } from 'react';
@@ -63,7 +63,7 @@ export function useRecords(sourceId: string, inputs: PipelineInputs): RecordsAns
   const page = usePagedRecords(key, inputs, mode, { presentArgs: context?.env.presentArgs, localState: context?.env.localState });
   const { result, run } = data;
   if (inputs.request.type === 'service-response' && inputs.request.paging && mode === 'use') {
-    if (page.pages) return { state: page.records.length ? 'ready' : 'empty', records: page.records, next: page.next, loadMore: page.loadMore, truncated: page.truncated, page: page.pages, auto: page.auto, stale: Boolean(page.error) };
+    if (page.pages) return { state: page.records.length ? 'ready' : 'empty', records: page.records, next: page.next, loadMore: page.loadMore, truncated: page.truncated, page: page.pages, auto: page.auto, stale: Boolean(page.error), refresh: () => refreshFlow(key), refreshing: page.refreshing, sourceCount: page.records.length };
     if (page.error) return { state: 'error', records: [] };
     if (run.running || !run.answer) return { state: 'loading', records: [], next: page.next, loadMore: page.loadMore };
   }
@@ -73,5 +73,5 @@ export function useRecords(sourceId: string, inputs: PipelineInputs): RecordsAns
   const output = result.output as Json;
   if (!Array.isArray(output)) return { state: 'unavailable', records: [] };
   if (output.length === 0) return { state: 'empty', records: [] };
-  return { state: 'ready', records: output, stale: run.error !== undefined && run.answer !== undefined };
+  return { state: 'ready', records: output, stale: run.error !== undefined && run.answer !== undefined, refresh: () => refreshFlow(key), refreshing: run.running, sourceCount: output.length };
 }

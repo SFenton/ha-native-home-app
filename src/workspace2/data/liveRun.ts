@@ -33,6 +33,14 @@ export interface LiveRun { answer?: LiveAnswer; error?: string; running: boolean
 interface Entry { state: LiveRun & { requestKey?: string }; listeners: Set<() => void>; lastKey?: string; timer?: ReturnType<typeof setTimeout>; sequence: number; controller?: AbortController; pending?: Promise<void>; finish?: () => void; consumers: number; last?: number }
 interface PagingEntry { state: PageState; listeners: Set<() => void>; key?: string; identity?: string; authored?: string; timer?: ReturnType<typeof setTimeout>; busy?: boolean; generation: number; consumers: number; controller?: AbortController; pending?: Promise<void>; finish?: () => void; refreshing?: boolean; mode?: 'edit' | 'use'; last?: number }
 const pages = new Map<string, PagingEntry>();
+const refreshers = new Map<string, () => Promise<void>>();
+const baseRows = new Map<string, readonly Json[]>();
+export function rememberRows(sourceId: string, rows: readonly Json[]) { baseRows.set(sourceId, rows); }
+export function rememberedRows(sourceId: string): readonly Json[] { return baseRows.get(sourceId) ?? []; }
+const publishes = new Set<(sourceId: string, rows: readonly Json[], change: 'replace' | 'append', complete: boolean) => void>();
+export function subscribeSourcePublishes(listener: (sourceId: string, rows: readonly Json[], change: 'replace' | 'append', complete: boolean) => void) { publishes.add(listener); return () => { publishes.delete(listener); }; }
+export function refreshFlow(sourceId: string): Promise<void> { return refreshers.get(sourceId)?.() ?? Promise.resolve(); }
+const published = (sourceId: string, rows: readonly Json[], change: 'replace' | 'append', complete: boolean) => { for (const listener of publishes) listener(sourceId, rows, change, complete); };
 const pageOf = (flowId: string): PagingEntry => { let entry = pages.get(flowId); if (!entry) { entry = { state: emptyPage(), listeners: new Set(), generation: 0, consumers: 0 }; pages.set(flowId, entry); } return entry; };
 const publishPage = (entry: PagingEntry, state: PageState) => { entry.state = state; entry.listeners.forEach(listener => listener()); };
 const cancelPage = (entry: PagingEntry) => {
@@ -58,7 +66,7 @@ const release = (entry: Entry) => {
   entry.state = { running: false };
 };
 /** Forgets every run (tests). */
-export function resetLiveRuns(): void { for (const entry of entries.values()) cancel(entry); entries.clear(); tries.clear(); tryListeners.forEach(listener => listener()); resetPages(); }
+export function resetLiveRuns(): void { for (const entry of entries.values()) cancel(entry); entries.clear(); tries.clear(); tryListeners.forEach(listener => listener()); resetPages(); refreshers.clear(); }
 
 const tries = new Map<string, Record<string, Json>>();
 const tryListeners = new Set<() => void>();
@@ -171,7 +179,7 @@ function sourceDependencies(inputs: PipelineInputs, sources?: CompositionDocumen
   return sources.filter(source => ids.has(source.id));
 }
 
-export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'edit' | 'use' = 'edit', context?: Pick<FlowContext, 'localState' | 'presentArgs'>): PageState & { loadMore: () => void } {
+export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'edit' | 'use' = 'edit', context?: Pick<FlowContext, 'localState' | 'presentArgs'>): PageState & { loadMore: () => void; refreshing?: boolean } {
   const { house, flowRequest = request, flowServices = loadServices, sources } = useWorkspaceData();
   const render = useContext(RenderCtx);
   const enabled = inputs.request.type === 'service-response' && Boolean(inputs.request.paging);
@@ -204,7 +212,8 @@ export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'e
       const result = evaluatePipeline(effective, answer.response, frame);
       if (result.status !== 'ok' || !Array.isArray(result.output)) throw new Error('The page did not return records.');
       entry.last = Date.now();
-      publishPage(entry, mergePage(cursor === undefined ? emptyPage() : entry.state, inputs, answer.response, result.output));
+      const next = mergePage(cursor === undefined ? emptyPage() : entry.state, inputs, answer.response, result.output);
+      publishPage(entry, next); published(flowId, next.records, cursor === undefined ? 'replace' : 'append', !next.next);
     }).catch(() => { if (generation === entry.generation) publishPage(entry, { ...entry.state, next: cursor === undefined ? undefined : 'error', error: cursor === undefined ? 'The page could not be loaded.' : undefined }); }).finally(() => {
       if (generation === entry.generation) {
         entry.busy = false; entry.controller = undefined; entry.refreshing = false;
@@ -247,7 +256,12 @@ export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'e
     });
     return () => { closed = true; release?.(); };
   }, [inputs, flowServices, mode, entry, fetchPage, enabled]);
-  return { ...state, loadMore: () => { if (!entry.refreshing && entry.state.cursor !== undefined) void fetchPage(entry.state.cursor); } };
+  useEffect(() => {
+    if (!enabled) return;
+    refreshers.set(flowId, () => entry.pending ?? fetchPage() ?? Promise.resolve());
+    return () => { if (refreshers.get(flowId)) refreshers.delete(flowId); };
+  }, [enabled, flowId, entry, fetchPage]);
+  return { ...state, refreshing: entry.refreshing, loadMore: () => { if (!entry.refreshing && entry.state.cursor !== undefined) void fetchPage(entry.state.cursor); } };
 }
 
 function schedule(flowId: string, key: string, requestKey: string, inputs: PipelineInputs, viewer: FlowContext['viewer'], context?: Pick<FlowContext, 'localState' | 'presentArgs'>, delay = RUN_DEBOUNCE_MS, sources?: CompositionDocument['dataSources'], read?: FlowContext['read']): Promise<void> | undefined {
@@ -265,7 +279,7 @@ function schedule(flowId: string, key: string, requestKey: string, inputs: Pipel
     const values = tryContext(inputs, tryValues(flowId));
     const frame = { clock: studioClock(), viewer, localState: { ...values.localState, ...context?.localState }, presentArgs: { ...values.presentArgs, ...context?.presentArgs }, read };
     request<LiveAnswer & { source: 'live'; output: Json }>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs: resolvedServiceInputs(inputs, frame), clock: frame.clock, ...(viewer ? { viewer } : {}), localState: frame.localState, presentArgs: frame.presentArgs, sources: sourceDependencies(inputs, sources) }) })
-      .then(answer => { if (entry.sequence === sequence) { entry.last = Date.now(); publish(entry, { answer: { response: answer.response, at: answer.at, items: answer.items, trimmed: answer.trimmed }, requestKey, running: false }); } })
+      .then(answer => { if (entry.sequence === sequence) { entry.last = Date.now(); publish(entry, { answer: { response: answer.response, at: answer.at, items: answer.items, trimmed: answer.trimmed }, requestKey, running: false }); const output = evaluatePipeline(inputs, answer.response, { clock: studioClock(), viewer, localState: context?.localState, presentArgs: context?.presentArgs, read }); if (output.status === 'ok' && Array.isArray(output.output)) published(flowId, output.output, 'replace', true); } })
       .catch((error: unknown) => {
         if (entry.sequence !== sequence) return;
         publish(entry, { ...entry.state, error: error instanceof ApiError ? error.message : "The Studio couldn't reach its server.", running: false });
@@ -320,6 +334,16 @@ export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, c
     previous.current = { key: requestKeyOf(inputs), present, local };
     schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer, context, delay, render?.sources ?? sources, read);
   }, [flowId, key, eligible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!eligible || !inputs) return;
+    refreshers.set(flowId, () => {
+      const entry = entryOf(flowId);
+      if (entry.pending) return entry.pending;
+      entry.lastKey = undefined;
+      return schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer, context, 0, render?.sources ?? sources, read) ?? Promise.resolve();
+    });
+    return () => { refreshers.delete(flowId); };
+  }, [eligible, flowId, key, requestKey, inputs, viewer, context, sources, render?.sources]);
   const entry = entryOf(flowId);
   const state = useSyncExternalStore(listener => { entry.listeners.add(listener); return () => { entry.listeners.delete(listener); }; }, () => entry.state);
   useEffect(() => {
@@ -341,7 +365,7 @@ export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, c
     return () => { closed = true; release?.(); };
   }, [inputs, eligible, flowId, key, requestKey, viewer, mode, context?.loadedPages]);
   if (!eligible) return idle;
-  return { answer: state.requestKey === requestKey ? state.answer : undefined, error: state.error, running: state.running };
+  return { answer: state.answer, error: state.error, running: state.running };
 }
 
 /** Foreground interval: never overlaps and only starts once the service is proven read-only. */

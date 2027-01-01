@@ -56,7 +56,7 @@ function entity(facts: TypeFacts & Pick<PipelineFacts, 'entities'>, value: strin
 // MARK: The flow
 
 /** Compiles one pipeline source. `at` is the source's pointer, such as `/document/dataSources/3`. */
-export function checkPipelineSource(source: PipelineSource, at: string, accountingObserver?: BudgetAccountingObserver): PipelineFacts {
+export function checkPipelineSource(source: PipelineSource, at: string, accountingObserver?: BudgetAccountingObserver, collection = false): PipelineFacts {
   const inputs = source.inputs, base = join(at, 'inputs');
   const facts = { ...newFacts(), entities: [] as PipelineFacts['entities'] };
   const issue = (code: CompositionIssue['code'], pointer: string) => facts.issues.push({ code, pointer });
@@ -106,6 +106,7 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
   const shapeCheck = (shape: Shape, pointer: string) => { const found = shapeProblem(shape, pointer); if (found) issue(found.code, found.pointer); };
   if (request.type === 'service-response') {
     if (request.paging) {
+      if (request.paging.maximumItems && request.paging.maximumItems > (collection && inputs.output.kind === 'records' ? 500 : 200)) issue('limit_exceeded',join(join(requestAt,'paging'),'maximumItems'));
       facts.edge.add('pipeline-cursor');
       if (!['records','rows'].includes(inputs.output.kind)) issue('invalid_combination',join(requestAt,'paging'));
       if (inputs.output.kind === 'records' && !request.paging.identity) issue('missing_required',join(join(requestAt,'paging'),'identity'));
@@ -209,7 +210,7 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
   const outputAt = join(base, 'output');
   const rowScope = (item: Shape): TypeScope => ({ item, params: kinds, allowRead: false, allowViewer: false });
   const output = inputs.output;
-  if ((output.kind === 'rows' || output.kind === 'records') && output.max > 100 && !(request.type === 'service-response' && request.paging)) issue('limit_exceeded',join(outputAt,'max'));
+  if ((output.kind === 'rows' || output.kind === 'records') && output.max > (collection && output.kind === 'records' ? 500 : request.type === 'service-response' && request.paging ? 200 : 100)) issue('limit_exceeded',join(outputAt,'max'));
   if (clean) {
     const core = withoutNull(final), present = kindsOf(core);
     if (output.kind === 'rows') {

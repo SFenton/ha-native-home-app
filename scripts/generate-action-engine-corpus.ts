@@ -193,7 +193,7 @@ for (const name of cases) {
     entry.subject.observePrompts = true;
     entry.events = [{ start: true }, { settle: 'first', expect: { toast: true } }, { undo: true, expect: { prompts: ['unlock'], sent: ['first'] } }, { confirm: name === 'undo-confirm-accept', expect: { sent: name === 'undo-confirm-accept' ? ['first', 'unlock'] : ['first'] } }];
     if (name === 'undo-confirm-accept') entry.events.push({ settle: 'unlock' });
-    entry.expected = { state: 'succeeded', sent: name === 'undo-confirm-accept' ? ['first', 'unlock'] : ['first'], toast: true, prompts: ['unlock'] };
+    entry.expected = { state: 'succeeded', sent: name === 'undo-confirm-accept' ? ['first', 'unlock'] : ['first'], toast: true, prompts: ['unlock'], ...(name === 'undo-confirm-reject' ? { failure: "Couldn't undo." } : {}) };
   }
   if (name === 'optimistic-attribute-retained') {
     const target = { type: 'ha-entity', sourceId: fixtureEntity, path: ['attributes', 'brightness'] };

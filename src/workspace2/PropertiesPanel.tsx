@@ -66,6 +66,11 @@ import { useWorkspaceData } from './pickers/WorkspaceData';
 import { DataActionsProvider } from './data/dataActions';
 import { FixedTextsNote, isList, ShowStateRow } from './data/ListStates';
 import { repeatScopeOf, RepeatScopeProvider } from './data/repeatScope';
+import { LayoutRows } from './repeat-collection/LayoutRows';
+import { SectionRows } from './repeat-collection/SectionRows';
+import { ControlRows } from './repeat-collection/ControlRows';
+import { SwipeRows } from './repeat-collection/SwipeRows';
+import { CheckRows } from './repeat-collection/CheckRows';
 import { flowById, usedCount } from './data/flow';
 import { AreaInspector, OverlayPosition, TabBarGroup, TabsList } from './layout/LayoutEditors';
 import { ButtonsGroup, ProgressRow, WidthRow } from './layout/TileParts';
@@ -329,7 +334,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (nodeType === 'room-overview-tile' ? { what: own('props/words', <StateWordsFold path={path}/>) } : tileGrid ? {
         look: !tileGrid.binding && own('props/groups', <GroupsRow path={path}/>),
         what: !template && !tileGrid.children.length && !tileGrid.props.groups && tileGrid.props.minimumColumns === undefined && <NavigationGridSourceRow grid={tileGrid} path={path}/>,
-      } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
+      } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { what: <LayoutRows path={path}/>, behaviour: <><SectionRows path={path}/><ControlRows path={path}/><SwipeRows path={path}/><CheckRows path={path}/></>, states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
     {isMap && <><MapOrientation path={path}/><MapButtons path={path}/></>}
     <ChildPosition path={path}/>
   </>;

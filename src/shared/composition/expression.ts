@@ -106,7 +106,8 @@ type OperandLeaf =
   | { type: 'param'; name: string }
   | { type: 'clock'; part: typeof clockParts[number] }
   /** The 0-based position of the item a step or a repeat is looking at (`sh.repeat@1`). */
-  | { type: 'index' };
+  | { type: 'index' }
+  | { type: 'section'; field: 'key' | 'count' | 'index' };
 export type Operand = OperandLeaf
   | { type:'text'; op:typeof textOperations[number]; of:Operand; search?:Operand; with?:Operand; separator?:Operand; start?:Operand; end?:Operand }
   | { type:'collection'; op:typeof collectionOperations[number]; of?:Operand; select?:Operand; where?:Predicate; path?:string[]; index?:Operand; separator?:Operand; lists?:Operand[]; value?:Operand }
@@ -225,6 +226,7 @@ export const formFlowOperandBase: z.ZodType<FormFlowOperand> = z.lazy(() => z.di
   object({ type: z.literal('clock'), part: z.enum(clockParts) }),
   object({ type: z.literal('date'), op: z.enum(dateOperations), from: formFlowOperandBase, to: formFlowOperandBase }),
   object({ type: z.literal('index') }),
+  object({ type: z.literal('section'), field: z.enum(['key', 'count', 'index']) }),
   object({ type: z.literal('step'), part: z.enum(['number', 'count', 'id']) }),
   object({
     type: z.literal('choose'), cases: z.array(object({ when: formFlowPredicateBase, then: formFlowOperandBase })).min(1).max(MAX_RULE_CASES), otherwise: formFlowOperandBase,
@@ -292,7 +294,7 @@ export type CallConfirmation = z.infer<typeof confirmationSchema>;
  * template has no record, so `item` is refused there and `index` stays. `lenient` is the schema's own pass, which leaves the decision to the compiler's
  * walk (it knows where a node sits); an absent scope refuses both.
  */
-export type ItemScope = { shape: Shape; placeholder?: boolean } | 'lenient';
+export type ItemScope = { shape: Shape; placeholder?: boolean; section?: boolean } | 'lenient';
 
 /** What a walk over an authored expression found, beyond the issues. */
 export interface ExpressionFacts {
@@ -581,6 +583,7 @@ class Checker implements ExpressionFacts {
         if (this.flow === true || this.inLambda) { /* a Data Flow's own scope */ }
         else if (this.flow === 'form') this.add('invalid_combination', pointer);
         else if (this.scope === 'lenient') this.needs.add('repeat');
+        else if (this.scope?.section) this.add('invalid_combination', pointer);
         else if (this.scope) {
           this.needs.add('repeat');
           if (this.scope.placeholder || !shapeAt(this.scope.shape, value.path)) this.add(this.scope.placeholder ? 'invalid_combination' : 'invalid_reference', this.scope.placeholder ? pointer : at('path'));
@@ -589,7 +592,11 @@ class Checker implements ExpressionFacts {
         break;
       case 'index':
         this.needs.add('repeat');
-        if (this.flow === 'form' || (!this.flow && !this.scope && !this.inLambda)) this.add('invalid_combination', pointer);
+        if (this.flow === 'form' || (!this.flow && !this.scope && !this.inLambda) || this.scope && this.scope !== 'lenient' && this.scope.section) this.add('invalid_combination', pointer);
+        break;
+      case 'section':
+        this.needs.add('repeat-collection');
+        if (this.flow || this.scope !== 'lenient' && !this.scope?.section) this.add('invalid_combination', pointer);
         break;
       case 'param':
         this.needs.add('pipeline-operands');
@@ -934,6 +941,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
         if (this.flow === true || this.inLambda) { /* a Data Flow's own scope */ }
         else if (this.flow === 'form') this.add('invalid_combination', pointer);
         else if (this.scope === 'lenient') this.needs.add('repeat');
+        else if (this.scope?.section) this.add('invalid_combination', pointer);
         else if (this.scope) {
           this.needs.add('repeat');
           if (this.scope.placeholder || !shapeAt(this.scope.shape, value.path)) this.add(this.scope.placeholder ? 'invalid_combination' : 'invalid_reference', this.scope.placeholder ? pointer : at('path'));
@@ -942,7 +950,11 @@ const PlainChecker = class Checker implements ExpressionFacts {
         break;
       case 'index':
         this.needs.add('repeat');
-        if (this.flow === 'form' || (!this.flow && !this.scope && !this.inLambda)) this.add('invalid_combination', pointer);
+        if (this.flow === 'form' || (!this.flow && !this.scope && !this.inLambda) || this.scope && this.scope !== 'lenient' && this.scope.section) this.add('invalid_combination', pointer);
+        break;
+      case 'section':
+        this.needs.add('repeat-collection');
+        if (this.flow || this.scope !== 'lenient' && !this.scope?.section) this.add('invalid_combination', pointer);
         break;
       case 'param':
         this.needs.add('pipeline-operands');
@@ -1099,6 +1111,7 @@ export function operandKind(value: FormFlowOperand): 'string' | 'number' | 'bool
     case 'viewer': return value.field === 'isAdmin' ? 'boolean' : 'string';
     case 'format': case 'clock': case 'raw-state': case 'last-changed': return 'string';
     case 'math': case 'date': case 'list-count': case 'count': case 'index': return 'number';
+    case 'section': return value.field === 'key' ? undefined : 'number';
     case 'step': return value.part === 'id' ? 'string' : 'number';
     case 'list-includes': return 'boolean';
     case 'object': case 'list': return 'structure';

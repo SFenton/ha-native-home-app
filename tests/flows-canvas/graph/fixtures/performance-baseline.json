@@ -1054,7 +1054,7 @@
     "reject/repeat-placeholder-without-a-child.json": "98f375b94f1f3bcedaa2802bbc38954b4f6721eccce6b0c01b65fd01ccc1ec30",
     "reject/repeat-second-child-without-a-placeholder.json": "613ea284f0c9f8a1f06e18ef17525506608e6a209cc06ef45eb7b05893c16741",
     "reject/repeat-no-child.json": "48cb9ecd302f5dbd24c598d87ed229fa9b68ef96a26441fcb9c2eb1eb348683e",
-    "reject/repeat-three-children.json": "bf61e87fee4cb05e27f9ad8d30825d379d7bfc178f2d10bc51aca218d4acb678",
+    "reject/repeat-three-children.json": "dd7d341cd86811711ef71ed81dd57eff7eb5dea6a4bbf1e429d2d8af80a7fd68",
     "reject/repeat-limit-over-hundred.json": "a633dc79a29e2615f833c2957b99b186b040c0e1e493784d513727df4621199f",
     "reject/repeat-limit-zero.json": "c41b296b873cee90ec5f215d122ae0207fae47b9bbf3a89ccba4fff3392886d1",
     "reject/repeat-limit-fraction.json": "b7c591e8b86ada990a8b8e0568fc020f4a870e68267f418cad8b0f58d3ec0c83",

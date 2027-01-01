@@ -16,7 +16,7 @@ type Observed = { state: string; sent?: string[]; pending?: boolean; failed?: bo
 export interface ActionEvaluationCase {
   format: number; name: string;
   subject: { kind: string; steps: SequenceAction['steps']; undo?: SequenceAction['undo']; sequences?: Record<string, Sequence>; calls?: Call[]; site?: string; form?: FormFlow; refresh?: 'hang'; initial?: { local?: Record<string, Json>; live?: { id: string; path: string[]; value: Json }[]; rows?: Json[] }; read?: Read; observeLocal?: boolean; observeLocals?: string[]; observePrompts?: boolean; observePending?: boolean; observeFailed?: boolean; observeSending?: boolean; observeProjected?: boolean; observeResults?: boolean; observeRequests?: boolean };
-  events: ({ start?: boolean; sequence?: string; call?: string | Dispatch; settle?: string; response?: Json; unwrap?: boolean; error?: 'not-sent' | 'timeout' | 'transport' | 'rejected'; tick?: number; live?: { id: string; path: string[]; value: Json }; publish?: { source: string; rows: Json[] }; choose?: string; confirm?: boolean; undo?: boolean; revision?: number; local?: { id: string; value: Json }; openForm?: boolean; closeForm?: boolean; press?: string; set?: { key: string; value: Json }; expect?: Partial<Observed> })[];
+  events: ({ start?: boolean; sequence?: string; call?: string | Dispatch; settle?: string; response?: Json; unwrap?: boolean; error?: 'not-sent' | 'timeout' | 'transport' | 'rejected'; tick?: number; live?: { id: string; path: string[]; value: Json }; publish?: { source: string; rows: Json[]; change?: 'replace' | 'append'; complete?: boolean }; choose?: string; confirm?: boolean; undo?: boolean; revision?: number; local?: { id: string; value: Json }; openForm?: boolean; closeForm?: boolean; press?: string; set?: { key: string; value: Json }; expect?: Partial<Observed> })[];
   expected: Observed;
 }
 
@@ -29,7 +29,7 @@ export async function runActionEvaluation(entry: ActionEvaluationCase): Promise<
   const liveKey = (id: string, path: string[]) => `${id}/${path.join('/')}`;
   for (const value of entry.subject.initial?.live ?? []) live.set(liveKey(value.id, value.path), value.value);
   const later = (ms: number, fn: () => void) => { const item = { at: now + ms, fn }; timers.add(item); return () => timers.delete(item); };
-  const store = new GenericOptimisticStore({ now: () => now, later, local: id => { const val = local.get(id); return typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean' ? { type: typeof val, value: val } as import('../src/shared/composition/shell').LocalValue : undefined; }, setLocal: (id, value) => local.set(id, value.value) });
+  const store = new GenericOptimisticStore({ now: () => now, later, rows: () => entry.subject.initial?.rows ?? [{ id: 'one', text: 'old' }], local: id => { const val = local.get(id); return typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean' ? { type: typeof val, value: val } as import('../src/shared/composition/shell').LocalValue : undefined; }, setLocal: (id, value) => local.set(id, value.value) });
   const read = (source: string, path: string[]): ReturnType<Environment['read']> => { const val = live.get(liveKey(source, path)); return val === undefined ? { status: 'unavailable' } : { status: 'value', value: val }; };
   let confirmed: boolean | undefined, chosen: string | undefined;
   const confirmations: ((value: boolean) => void)[] = [], choices: ((value: string | undefined) => void)[] = [];
@@ -92,7 +92,7 @@ export async function runActionEvaluation(entry: ActionEvaluationCase): Promise<
       now = end;
     }
     if (event.live) { live.set(liveKey(event.live.id, event.live.path), event.live.value); store.live({ type: 'entity', id: event.live.id, path: event.live.path }, event.live.value); }
-    if (event.publish) { records = event.publish.rows; store.sourcePublished(event.publish.source, records); }
+    if (event.publish) { records = event.publish.rows; store.sourcePublished(event.publish.source, records, event.publish.change, event.publish.complete); }
     if (event.choose) { chosen = event.choose; for (const resolve of choices.splice(0)) resolve(chosen); }
     if (event.confirm !== undefined) { confirmed = event.confirm; for (const resolve of confirmations.splice(0)) resolve(confirmed); }
     if (event.revision !== undefined) revision = event.revision;
