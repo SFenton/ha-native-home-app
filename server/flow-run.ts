@@ -5,6 +5,7 @@ import { entityRows, entityRowsFor, evaluatePipeline, pipelineInputsSchema, reso
 import { HubRequestError, type LiveEntityHub } from './ha-live';
 import { HttpError } from './store';
 import { REFUSED_DOMAINS } from '../src/shared/composition/form-flow-services';
+import { validZone } from '../src/shared/composition/zoned-time';
 export { REFUSED_DOMAINS } from '../src/shared/composition/form-flow-services';
 
 /**
@@ -107,9 +108,13 @@ export class FlowRunner {
   private async runOne(inputs: PipelineInputs, clock: FlowContext['clock'] | undefined, viewer: FlowContext['viewer'], localState?: FlowContext['localState'], presentArgs?: FlowContext['presentArgs'], cursor?: string | number): Promise<FlowRunAnswer> {
     const date = this.now();
     const context: FlowContext = { clock: clock ?? { now: new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19), utcOffsetMinutes: -date.getTimezoneOffset(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, viewer, localState, presentArgs };
-    if (inputs.clock?.zone === 'home' && this.hub) {
-      const home = await this.hub.homeTimeZone();
-      if (home) context.clock = { ...context.clock, timeZone: home };
+    if (inputs.clock?.zone === 'home') {
+      const unavailable = () => fail(503, 'unavailable', "Home Assistant's home time zone is unavailable.");
+      if (!this.hub) throw unavailable();
+      let home: string | undefined;
+      try { home = await this.hub.homeTimeZone(); } catch { throw unavailable(); }
+      if (!home || !validZone(home)) throw unavailable();
+      context.clock = { ...context.clock, timeZone: home };
     }
     const fetched = await this.fetch(inputs, context, cursor);
     const { value: response, cut } = cutLists(fetched, FLOW_RUN_LIMITS.listItems);

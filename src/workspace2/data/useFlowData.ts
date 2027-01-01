@@ -10,11 +10,11 @@ import { flowData, useSample, type FlowData, type Sample } from './samples';
 export function studioClock(date: Date = new Date()): FlowContext['clock'] { return wallClock(date); }
 
 /** What a flow draws now (its data, where it came from, and what the steps made), with the sample kept for it and whether values are hidden. */
-export function useFlowData(flowId: string, inputs: PipelineInputs, session?: { key: string; presentArgs?: FlowContext['presentArgs']; localState?: FlowContext['localState']; disabled?: boolean }): FlowData & { sample?: Sample; hide: boolean; run: LiveRun } {
+export function useFlowData(flowId: string, inputs: PipelineInputs, session?: { key: string; presentArgs?: FlowContext['presentArgs']; localState?: FlowContext['localState']; disabled?: boolean; loadedPages?: number }): FlowData & { sample?: Sample; hide: boolean; run: LiveRun } {
   const { house } = useWorkspaceData();
   const { sample, hide } = useSample(flowId);
   useSyncExternalStore(subscribeTryValues, () => JSON.stringify(tryValues(flowId)));
-  const states = house?.states, run = useLiveRun(session?.key ?? flowId, inputs, { presentArgs: session?.presentArgs, localState: session?.localState, disabled: session?.disabled });
+  const states = house?.states, run = useLiveRun(session?.key ?? flowId, inputs, { presentArgs: session?.presentArgs, localState: session?.localState, disabled: session?.disabled, loadedPages: session?.loadedPages });
   // The minute is the clock's grain: a flow that reads Today or Now follows it without re-running on every render.
   const minute = Math.floor(Date.now() / 60_000);
   const values = JSON.stringify(tryValues(flowId));

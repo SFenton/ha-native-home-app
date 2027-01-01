@@ -15,6 +15,17 @@ describe('planAction', () => {
   it('passes navigation through for the reducer', () => {
     expect(planAction({ type: 'back' }, input())).toEqual({ nav: { type: 'back' } });
   });
+  it('freezes a present argument once before a confirmation, never from a later row', () => {
+    const document = { ...input().document, modals: [{ id: 'detail', parameters: { recordId: { type: 'string' } } }] } as ActionInput['document'];
+    const action = { type: 'present', modalId: 'detail', arguments: { recordId: { type: 'item', path: ['id'] } }, ifPresented: 'replace',
+      confirmation: { type: 'additional', title: 'Open?', confirmLabel: 'Open', cancelLabel: 'Cancel' } } as CompositionAction;
+    const first = planAction(action, input({ document, scope: { item: { id: 'A' }, index: 0 } }));
+    expect(first.nav).toMatchObject({ modalId: 'detail', frozen: { recordId: 'A' }, ifPresented: 'replace' });
+    expect(first.confirm).toMatchObject({ title: 'Open?' });
+    const later = planAction(action, input({ document, scope: { item: { id: 'B' }, index: 0 }, confirmed: true }));
+    expect(later.nav).toMatchObject({ frozen: { recordId: 'B' } });
+    expect(first.nav).toMatchObject({ frozen: { recordId: 'A' } });
+  });
 
   it('plans a simulated call-service with its overlay and summary', () => {
     expect(planAction(call('turn_on'), input())).toEqual({ simulated: 'Kitchen: turn on', call: { domain: 'light', service: 'turn_on', entityIds: ['light.demo_kitchen'], data: {} }, overlay: { entities: { 'light.demo_kitchen': { state: 'on' } }, local: {} } });

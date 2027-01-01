@@ -25,8 +25,8 @@ export function useRecords(sourceId: string, inputs: PipelineInputs): RecordsAns
   const scoped = scopedSources(sourceId);
   const key = scoped && context?.presentationId !== undefined ? `${sourceId}:${context.presentationId}:${context.frameIndex ?? 0}` : sourceId;
   const paged = mode === 'use' && inputs.request.type === 'service-response' && Boolean(inputs.request.paging);
-  const data = useFlowData(sourceId, inputs, { key, presentArgs: context?.env.presentArgs, localState: context?.env.localState, disabled: paged });
-  const page = usePagedRecords(key, inputs, mode);
+  const data = useFlowData(sourceId, inputs, { key, presentArgs: context?.env.presentArgs, localState: context?.env.localState, disabled: paged, loadedPages: context?.loadedPages });
+  const page = usePagedRecords(key, inputs, mode, { presentArgs: context?.env.presentArgs, localState: context?.env.localState });
   const { result, run } = data;
   if (inputs.request.type === 'service-response' && inputs.request.paging && mode === 'use') {
     if (page.pages) return { state: page.records.length ? 'ready' : 'empty', records: page.records, next: page.next, loadMore: page.loadMore, truncated: page.truncated, page: page.pages, auto: page.auto };

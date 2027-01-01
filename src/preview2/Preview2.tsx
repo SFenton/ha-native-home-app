@@ -27,6 +27,7 @@ import { markTitle, useUseMarker } from './use-marker';
 import { useRepeatMark } from './repeat-marker';
 import { PreviewInkContext, type PreviewInk } from './ink';
 import { markPerson } from './grid-groups';
+import { splitGeometry } from './split';
 import './preview2.css';
 import './duo-rig.css';
 import './text-size.css';
@@ -155,19 +156,19 @@ export default function Preview2(props: Preview2Props) {
     if (!sameSurface(before, after)) from.onSurfaceChange(after);
   }, []);
   // Use mode: an action that asks first waits for the person's answer to the alert.
-  const [pending, setPending] = useState<{ action?: CompositionActionSlot; control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; alert: AlertSpec; then?: () => void; onComplete?: (ok: boolean) => void }>();
+  const [pending, setPending] = useState<{ action?: CompositionActionSlot; nav?: NavAction; control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; sender?: string; alert: AlertSpec; then?: () => void; onComplete?: (ok: boolean) => void }>();
   const execute = useCallback((action: CompositionActionSlot, control: Json | undefined, confirmed: boolean, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string, onComplete?: (ok: boolean) => void) => {
     const now = latest.current;
     if (now.mode !== 'use') { onComplete?.(true); return; }
     const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
     const echo = onComplete ? now.deviceEcho : undefined;
     const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope, presentArgs: activeArguments(now.document, now.nav) }, delay > 0 || Boolean(echo));
-    if (plan.confirm) { setPending({ action, control, controlValues, scope, alert: plan.confirm, onComplete }); return; }
+    if (plan.confirm) { setPending({ action, nav: plan.nav, control, controlValues, scope, sender, alert: plan.confirm, onComplete }); return; }
     markPerson();
     lay(plan);
     if (plan.call) deliverCall(plan.call);
     if (plan.simulated) now.onSimulatedCall?.(plan.simulated);
-    if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender));
+    if (plan.nav) commit(reduceNavigation(now.document, latest.current.nav, plan.nav, sender, Boolean(splitGeometry(now.window))));
     if (plan.call && (delay || echo)) {
       const call = plan.call;
       const apply = (value: Json | undefined) => {
@@ -201,10 +202,17 @@ export default function Preview2(props: Preview2Props) {
     } else onComplete?.(true);
   }, [commit, lay]);
   /** Navigation that Edit keeps live: Back in the sheet's bar and rail steps out of a level. Everything else in Edit selects. */
-  const navigate = useCallback((action: NavAction) => commit(reduceNavigation(latest.current.document, latest.current.nav, action)), [commit]);
+  const navigate = useCallback((action: NavAction) => commit(reduceNavigation(latest.current.document, latest.current.nav, action, undefined, Boolean(splitGeometry(latest.current.window)))), [commit]);
   const run = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string) => execute(action, control, false, scope, controlValues, sender), [execute]);
   const dispatch = useCallback((action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void) => execute(action, control, false, scope, controlValues, undefined, onComplete), [execute]);
-  const answer = (confirmed: boolean) => { const held = pending; setPending(undefined); if (held) { if (confirmed) { if (held.then) held.then(); else if (held.action) execute(held.action, held.control, true, held.scope, held.controlValues, undefined, held.onComplete); } else held.onComplete?.(false); } };
+  const answer = (confirmed: boolean) => {
+    const held = pending; setPending(undefined);
+    if (!held) return;
+    if (!confirmed) { held.onComplete?.(false); return; }
+    if (held.then) held.then();
+    else if (held.nav) { const now = latest.current; commit(reduceNavigation(now.document, latest.current.nav, held.nav, held.sender, Boolean(splitGeometry(now.window)))); held.onComplete?.(true); }
+    else if (held.action) execute(held.action, held.control, true, held.scope, held.controlValues, held.sender, held.onComplete);
+  };
   const ask = useCallback((alert: AlertSpec, then: () => void) => { if (latest.current.mode === 'use') setPending({ alert, then }); }, []);
   const note = useCallback((summary: string) => latest.current.onSimulatedCall?.(summary), []);
   useEffect(() => { if (props.mode !== 'use') setPending(undefined); }, [props.mode]);

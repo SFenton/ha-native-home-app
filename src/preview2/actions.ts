@@ -80,7 +80,13 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput, dela
       args[name] = answer.value;
     }
     for (const [name,parameter] of Object.entries(target?.parameters ?? {})) if (!parameter.optional && parameter.default === undefined && !Object.hasOwn(args,name)) return {simulated:`Argument ${name} is unavailable`};
-    return {nav:{...action,frozen:args}};
+    const nav = { ...action, frozen: args };
+    if (!input.confirmed && 'confirmation' in action && action.confirmation && typeof action.confirmation === 'object') {
+      const confirmation = action.confirmation as { type: string; title?: string; message?: string; confirmLabel?: string; cancelLabel?: string; destructive?: boolean; when?: Parameters<typeof asksFirst>[0] };
+      const confirm = alertOf(confirmation);
+      if (confirm && asksFirst(confirmation.when, env)) return { nav, confirm };
+    }
+    return { nav };
   }
   // An action that asks first plans only the alert; a `policy` confirmation is the app's own decision and shows none. A `when` that does not hold
   // holds the question back; one that cannot be answered asks (`sh.confirm-when@1`).

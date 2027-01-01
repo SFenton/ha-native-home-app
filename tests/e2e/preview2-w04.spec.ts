@@ -1,31 +1,91 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { openLibrary, openWorkspace, previewRoot, seed } from './workspace2-helpers';
 
 const evidence = process.env.STUDIO_EVIDENCE_DIR ?? join(process.cwd(), 'test-results', 'w04');
+const old = ['w04-390x844.png', 'w04-1440x900.png', 'w04-interaction.webm'];
 test.use({ video: 'on' });
-for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`W04 record presentation ${size.width}x${size.height}`, async ({ page }) => {
-    await mkdir(evidence, { recursive: true });
-    await page.setViewportSize(size);
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.goto('/?preview2=1&panel=0&bezel=0&fixture=w04&mode=use');
-    const host = page.getByTestId('preview2-host');
-    await expect(host).toBeVisible();
-    await expect(page.getByText('Alpha', { exact: true })).toBeVisible();
-    await host.screenshot({ path: join(evidence, `w04-${size.width}x${size.height}.png`) });
-    if (size.width === 390) {
-      await page.getByRole('button', { name: 'Open A' }).click();
-      await expect(page.getByRole('dialog')).toContainText('A');
-      await page.getByRole('button', { name: 'Close' }).click();
-      await expect(page.getByRole('button', { name: 'Open B' })).toBeVisible();
-    }
+
+test('W04 phone record passing and cursor recovery', async ({ page }) => {
+  await mkdir(evidence, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/?preview2=1&panel=0&bezel=0&fixture=w04&mode=use');
+  const host = page.getByTestId('preview2-host');
+  await expect(host).toBeVisible();
+  await expect(page.getByText('Monday, November 2 at 9:30 AM')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Record A/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load More' })).toBeAttached();
+  await page.getByRole('button', { name: /^Record A/ }).click();
+  const detail = page.getByRole('dialog', { name: 'Record detail' });
+  await expect(detail.getByText('Frozen argument: A')).toBeVisible();
+  await expect(detail.getByText('Scoped entity: Live A')).toBeVisible();
+  await expect(detail.getByText('Scoped flow: A')).toBeVisible();
+  await page.screenshot({ path: join(evidence, 'studio-w04-phone-390x844.png'), animations: 'disabled' });
+  await detail.getByRole('button', { name: 'Replace with Record B' }).click();
+  await expect(detail.getByText('Frozen argument: B')).toBeVisible();
+  await expect(detail.getByText('Scoped entity: Live B')).toBeVisible();
+  await expect(detail.getByText('Scoped flow: B')).toBeVisible();
+  await detail.getByRole('button', { name: 'Close' }).click();
+  const search = page.getByRole('textbox', { name: 'Search records' });
+  await search.fill('Record B');
+  await expect(page.getByRole('button', { name: /^Record B/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Record A/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Load More' })).toHaveCount(0);
+  await search.fill('');
+  await expect(page.getByRole('button', { name: /^Record A/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Load More' }).click();
+  await expect(page.getByRole('button', { name: 'Loading…' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Record A/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('button', { name: /^Record U/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load More' })).toBeVisible();
+  await page.getByRole('button', { name: 'Load More' }).click();
+  await expect(page.getByRole('button', { name: /^Record AO/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load More' })).toHaveCount(0);
+  await page.close();
+  const video = page.video();
+  if (video) await video.saveAs(join(evidence, 'studio-w04-interaction.webm'));
+});
+
+test('W04 desktop Studio inspectors beside Preview2', async ({ page, request }) => {
+  await mkdir(evidence, { recursive: true });
+  await page.goto('/?preview2=1&panel=0&bezel=0&fixture=w04&mode=use');
+  const document = await page.evaluate(async () => {
+    const url = '/src/preview2/fixtures/w04-story.ts';
+    const module = await import(url);
+    return module.w04Story().document;
   });
-}
-test.afterEach(async ({ page }, info) => {
-  if (info.title.includes('390x844')) {
-    await page.close();
-    const video = page.video();
-    if (video) await video.saveAs(join(evidence, 'w04-interaction.webm'));
-  }
+  await seed(request, document);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openWorkspace(page);
+  await openLibrary(page, 'Flows');
+  const panel = page.getByTestId('flows-panel');
+  const group = panel.getByRole('button', { name: /^Flows, \d+$/ });
+  if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+  await panel.getByRole('button', { name: /^Demo Library, data flow/ }).click();
+  const inspector = page.getByLabel('Properties');
+  await expect(inspector.getByRole('heading', { name: 'Demo Library' })).toBeVisible();
+  await expect(inspector.getByRole('region', { name: 'Parameters' })).toBeVisible();
+  await expect(inspector.getByRole('region', { name: 'Request' })).toBeVisible();
+  await inspector.getByText('Paging', { exact: true }).click();
+  await expect(inspector.getByRole('textbox', { name: 'Cursor field' })).toHaveValue('cursor');
+  await expect(previewRoot(page)).toBeVisible();
+  await page.screenshot({ path: join(evidence, 'studio-w04-desktop-1440x900.png'), animations: 'disabled' });
+  const row = page.locator('[data-sel="node:w04-cell"]').first();
+  await row.click();
+  await inspector.getByRole('button', { name: /When tapped/ }).click();
+  await expect(inspector.getByText('Pass to this sheet', { exact: true })).toBeVisible();
+  await page.screenshot({ path: join(evidence, 'studio-w04-action-editor.png'), animations: 'disabled' });
+  await openLibrary(page, 'Sheets');
+  await page.getByRole('treeitem', { name: /Record detail/ }).click();
+  await page.getByRole('button', { name: 'More for Record detail', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sheet Settings' }).click();
+  await expect(inspector.getByRole('region', { name: 'Parameters' })).toBeVisible();
+  await expect(inspector.getByRole('textbox', { name: 'Label' }).first()).toHaveValue('Record ID');
+  await page.screenshot({ path: join(evidence, 'studio-w04-sheet-parameters.png'), animations: 'disabled' });
+  for (const file of old) await rm(join(evidence, file), { force: true });
 });

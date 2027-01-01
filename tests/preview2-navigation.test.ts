@@ -125,7 +125,7 @@ describe('preview 2 navigation', () => {
     const initial = initialNav(doc);
     const open = reduceNavigation(doc, initial, present(host.id));
     const pushed = reduceNavigation(doc, open, push(mid.id));
-    expect(pushed.sheets).toEqual([{ id: 1, modalId: host.id, pages: [mid.id], arguments: {} }]);
+    expect(pushed.sheets).toEqual([{ id: 1, modalId: host.id, pages: [mid.id], arguments: {}, frameArguments: [{}] }]);
     expect(currentSurface(doc, pushed)).toEqual({ kind: 'modal', id: mid.id, sheetId: host.id });
     expect(reduceNavigation(doc, pushed, push(host.id)).sheets[0].pages).toEqual([]);
     expect(reduceNavigation(doc, open, push(host.id))).toBe(open);
@@ -133,7 +133,7 @@ describe('preview 2 navigation', () => {
     expect(sameSurface({ kind: 'modal', id: mid.id, sheetId: host.id }, { kind: 'modal', id: mid.id, sheetId: 'other' })).toBe(false);
     // Show action navigates down multi-hop modal chains and returns cleanly to the root sheet.
     const toLeaf = navigateTo(doc, pushed, { kind: 'modal', id: leaf.id, sheetId: host.id });
-    expect(toLeaf.sheets).toEqual([{ id: 1, modalId: host.id, pages: [mid.id, leaf.id], arguments: {} }]);
+    expect(toLeaf.sheets).toEqual([{ id: 1, modalId: host.id, pages: [mid.id, leaf.id], arguments: {}, frameArguments: [{}, {}] }]);
     const backToRoot = navigateTo(doc, toLeaf, { kind: 'modal', id: host.id, sheetId: host.id });
     expect(backToRoot.sheets).toEqual([{ id: 1, modalId: host.id, pages: [], arguments: {} }]);
     expect(currentSurface(doc, backToRoot)).toEqual({ kind: 'modal', id: host.id });
@@ -148,7 +148,7 @@ describe('preview 2 navigation', () => {
         node: { id: 'open-modal-btn', type: 'primary-button', title: 'Open', layout: { span: 1 }, props: {}, action: push('page-home') },
       }],
     } as CompositionDocument;
-    expect(navigateTo(refDoc, initialNav(refDoc), { kind: 'modal', id: mid.id, sheetId: refHost.id }).sheets).toEqual([{ id: 1, modalId: refHost.id, pages: [mid.id], arguments: {} }]);
+    expect(navigateTo(refDoc, initialNav(refDoc), { kind: 'modal', id: mid.id, sheetId: refHost.id }).sheets).toEqual([{ id: 1, modalId: refHost.id, pages: [mid.id], arguments: {}, frameArguments: [{}] }]);
   });
 });
 

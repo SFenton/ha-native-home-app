@@ -5,15 +5,15 @@ import { foregroundInterval } from '../src/workspace2/data/liveRun';
 import type { PipelineInputs } from '../src/shared/composition/pipeline';
 
 const inputs: PipelineInputs = { title: 'Records', parameters: [], request: { type: 'service-response', domain: 'demo', service: 'search', timeoutSeconds: 10, responseShape: { kind: 'any' }, paging: { cursorField: 'cursor', nextCursor: ['next'], hasMore: ['more'], identity: ['id'], maximumItems: 4, maxPages: 3 } }, steps: [], output: { kind: 'records', max: 200 }, schema: { kind: 'any' } };
-const registry: RegistrySnapshot = { revision: 1, areas: [], labels: [], entities: [{ entityId: 'light.a', areaId: 'room', labels: ['device'] }, { entityId: 'light.b', hidden: true }, { entityId: 'light.c', disabled: true }] };
+const registry: RegistrySnapshot = { revision: 1, areas: [], labels: [], entities: [{ entityId: 'light.demo_a', areaId: 'room', labels: ['device'] }, { entityId: 'light.demo_b', hidden: true }, { entityId: 'light.demo_c', disabled: true }] };
 afterEach(() => vi.useRealTimers());
 
 describe('W04 runtime', () => {
   it('ANDs facets, unions labels, excludes hidden/disabled, and caps in scalar order', () => {
-    expect(selectRegistry({ domain: ['light'], areaId: ['room'], labelId: ['device'] }, registry, ['light.b', 'light.a', 'light.c', 'light.z'])).toEqual({ ids: ['light.a'], truncated: false });
-    expect(selectRegistry({ domain: ['light'], limit: 1 }, registry, ['light.z', 'light.a'])).toEqual({ ids: ['light.a'], truncated: true });
-    expect(selectRegistry({ domain: [] }, registry, ['light.a'])).toEqual({ ids: [], truncated: false });
-    expect(selectRegistry({ domain: ['light'], includeHidden: true, includeDisabled: true }, registry, ['light.b', 'light.c'])).toEqual({ ids: ['light.b', 'light.c'], truncated: false });
+    expect(selectRegistry({ domain: ['light'], areaId: ['room'], labelId: ['device'] }, registry, ['light.demo_b', 'light.demo_a', 'light.demo_c', 'light.demo_z'])).toEqual({ ids: ['light.demo_a'], truncated: false });
+    expect(selectRegistry({ domain: ['light'], limit: 1 }, registry, ['light.demo_z', 'light.demo_a'])).toEqual({ ids: ['light.demo_a'], truncated: true });
+    expect(selectRegistry({ domain: [] }, registry, ['light.demo_a'])).toEqual({ ids: [], truncated: false });
+    expect(selectRegistry({ domain: ['light'], includeHidden: true, includeDisabled: true }, registry, ['light.demo_b', 'light.demo_c'])).toEqual({ ids: ['light.demo_b', 'light.demo_c'], truncated: false });
   });
   it('appends, updates identities in place, resets, and refuses repeated cursors', () => {
     const first = mergePage(emptyPage(), inputs, { next: 'a', more: true }, [{ id: '1', title: 'one' }]);
@@ -35,5 +35,18 @@ describe('W04 runtime', () => {
     vi.advanceTimersByTime(60_000); expect(run).toHaveBeenCalledTimes(1);
     visible = true; listeners.forEach(fn => fn()); expect(run).toHaveBeenCalledTimes(2);
     stop(); vi.advanceTimersByTime(60_000); expect(run).toHaveBeenCalledTimes(2);
+  });
+  it('sleeps only after the current interval settles and skips ticks with multiple loaded pages', async () => {
+    vi.useFakeTimers();
+    let finish: () => void = () => {}, allowed = true;
+    const run = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    const stop = foregroundInterval(run, 15, { now: () => Date.now(), visible: () => true, listen: () => () => {}, schedule: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); } }, () => allowed);
+    vi.advanceTimersByTime(15_000); expect(run).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000); expect(run).toHaveBeenCalledTimes(1);
+    finish(); await Promise.resolve();
+    vi.advanceTimersByTime(14_999); expect(run).toHaveBeenCalledTimes(1);
+    allowed = false; vi.advanceTimersByTime(1); expect(run).toHaveBeenCalledTimes(1);
+    allowed = true; vi.advanceTimersByTime(15_000); expect(run).toHaveBeenCalledTimes(2);
+    finish(); await Promise.resolve(); stop();
   });
 });

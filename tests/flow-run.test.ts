@@ -89,6 +89,15 @@ describe('FlowRunner', () => {
   const run = (runner: FlowRunner, inputs: unknown, extra: Record<string, unknown> = {}) => runner.run({ inputs, ...extra });
   const failure = async (promise: Promise<unknown>) => { try { await promise; } catch (error) { return error as HttpError & { details: { code: string } }; } throw new Error('expected a refusal'); };
 
+  it('refuses a missing or invalid home zone instead of silently using the device zone', async () => {
+    const { hub } = fakeHub({ answer: command => command.type === 'get_config' ? { success: true, result: { time_zone: 'bad/zone' } } : { success: true, result: {} } });
+    const inputs = { ...flow({ type: 'none', value: { type: 'literal', value: 'value' } }, [], { kind: 'scalar' }), clock: { zone: 'home' } };
+    const invalid = await failure(new FlowRunner(hub).run({ inputs }));
+    expect(invalid.status).toBe(503); expect(invalid.details.code).toBe('unavailable');
+    const missing = await failure(new FlowRunner(undefined).run({ inputs }));
+    expect(missing.status).toBe(503); expect(missing.details.code).toBe('unavailable');
+  });
+
   it('runs a to-do service and gives its rows, on the hub\'s one connection', async () => {
     const { hub, calls, sockets } = fakeHub();
     const answer = await run(new FlowRunner(hub, [TOKEN]), flow(todoRequest, pick));

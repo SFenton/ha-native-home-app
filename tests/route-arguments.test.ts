@@ -98,12 +98,40 @@ describe('W04 record passing', () => {
   it('keeps an adaptive column under either policy and isolates a pushed modal frame', () => {
     const doc = document(), id = doc.modals[0].id, second = doc.modals[1].id;
     doc.modals[0].presentation.adaptive = true;
-    const state = reduceNavigation(doc, initialNav(doc), action(id, 'a'));
+    const state = reduceNavigation(doc, initialNav(doc), action(id, 'a'), undefined, true);
     const pushed = reduceNavigation(doc, state, { type: 'push', pageId: second, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' });
     expect(activeArguments(doc, pushed)).toEqual({ recordId: 'default' });
-    const popped = reduceNavigation(doc, pushed, action(id, 'a', 'reject'));
+    const popped = reduceNavigation(doc, pushed, action(id, 'a', 'reject'), undefined, true);
     expect(popped.sheets[0].pages).toEqual([]);
     expect(activeArguments(doc, popped)).toEqual({ recordId: 'a' });
-    expect(reduceNavigation(doc, state, action(id, 'b', 'reject')).sheets[0].id).not.toBe(state.sheets[0].id);
+    expect(reduceNavigation(doc, state, action(id, 'b', 'reject'), undefined, true).sheets[0].id).not.toBe(state.sheets[0].id);
+  });
+  it('uses sheet policy on compact geometry even for adaptive modals', () => {
+    const doc = document(), id = doc.modals[0].id, second = doc.modals[1].id;
+    doc.modals[0].presentation.adaptive = true; doc.modals[1].presentation.adaptive = true;
+    const state = reduceNavigation(doc, initialNav(doc), action(id, 'a'));
+    expect(reduceNavigation(doc, state, action(id, 'b', 'reject'))).toBe(state);
+    expect(reduceNavigation(doc, state, action(second, 'b', 'reject'))).toBe(state);
+    const replaced = reduceNavigation(doc, state, action(second, 'b'));
+    expect(replaced.sheets).toHaveLength(1);
+    expect(replaced.sheets[0].modalId).toBe(second);
+  });
+  it('clears popped frame arguments and writes an empty pushed modal frame', () => {
+    const doc = document(), host = doc.modals[0].id, second = doc.modals[1].id;
+    doc.modals.push({ ...structuredClone(doc.modals[1]), id: 'modal-third', parameters: { recordId: { type: 'string', optional: true } } }, { ...structuredClone(doc.modals[1]), id: 'modal-empty', parameters: undefined });
+    const start = reduceNavigation(doc, initialNav(doc), action(host, 'a'));
+    const push = (id: string) => ({ type: 'push' as const, pageId: id, arguments: {}, origin: 'sender' as const, duplicate: 'reuse-nearest' as const });
+    const one = reduceNavigation(doc, start, push(second));
+    expect(one.sheets[0].frameArguments).toEqual([{ recordId: 'default' }]);
+    const back = reduceNavigation(doc, one, { type: 'back' });
+    expect(back.sheets[0].frameArguments).toBeUndefined();
+    const third = reduceNavigation(doc, back, push('modal-third'));
+    expect(third.sheets[0].frameArguments).toEqual([{}]);
+    expect(activeArguments(doc, third)).toEqual({});
+    const empty = reduceNavigation(doc, back, push('modal-empty'));
+    expect(empty.sheets[0].frameArguments).toEqual([{}]);
+    expect(activeArguments(doc, empty)).toEqual({});
+    const popped = reduceNavigation(doc, one, action(host, 'a'));
+    expect(popped.sheets[0].frameArguments).toBeUndefined();
   });
 });

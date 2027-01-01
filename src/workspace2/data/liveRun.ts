@@ -27,22 +27,32 @@ export interface LiveAnswer { response: Json; at: string; items?: number; trimme
 /** What the page knows about a flow's live run. `answer` is the last good one for the current request. */
 export interface LiveRun { answer?: LiveAnswer; error?: string; running: boolean }
 
-interface Entry { state: LiveRun & { requestKey?: string }; listeners: Set<() => void>; lastKey?: string; timer?: ReturnType<typeof setTimeout>; sequence: number }
-interface PagingEntry { state: PageState; listeners: Set<() => void>; key?: string; busy?: boolean; generation: number; consumers: number }
+interface Entry { state: LiveRun & { requestKey?: string }; listeners: Set<() => void>; lastKey?: string; timer?: ReturnType<typeof setTimeout>; sequence: number; controller?: AbortController; pending?: Promise<void>; finish?: () => void; consumers: number }
+interface PagingEntry { state: PageState; listeners: Set<() => void>; key?: string; busy?: boolean; generation: number; consumers: number; controller?: AbortController }
 const pages = new Map<string, PagingEntry>();
 const pageOf = (flowId: string): PagingEntry => { let entry = pages.get(flowId); if (!entry) { entry = { state: emptyPage(), listeners: new Set(), generation: 0, consumers: 0 }; pages.set(flowId, entry); } return entry; };
 const publishPage = (entry: PagingEntry, state: PageState) => { entry.state = state; entry.listeners.forEach(listener => listener()); };
-export function resetPages() { for (const entry of pages.values()) entry.generation++; pages.clear(); }
+const cancelPage = (entry: PagingEntry) => { entry.generation++; entry.controller?.abort(); entry.controller = undefined; entry.busy = false; entry.key = undefined; };
+export function resetPages() { for (const entry of pages.values()) cancelPage(entry); pages.clear(); }
 const entries = new Map<string, Entry>();
 const idle: LiveRun = { running: false };
 const entryOf = (flowId: string): Entry => {
   let entry = entries.get(flowId);
-  if (!entry) { entry = { state: { running: false }, listeners: new Set(), sequence: 0 }; entries.set(flowId, entry); }
+  if (!entry) { entry = { state: { running: false }, listeners: new Set(), sequence: 0, consumers: 0 }; entries.set(flowId, entry); }
   return entry;
 };
 const publish = (entry: Entry, state: Entry['state']) => { entry.state = state; entry.listeners.forEach(listener => listener()); };
+const cancel = (entry: Entry) => {
+  clearTimeout(entry.timer); entry.timer = undefined; entry.sequence++; entry.controller?.abort(); entry.controller = undefined;
+  entry.lastKey = undefined; entry.finish?.(); entry.finish = undefined; entry.pending = undefined;
+  if (entry.state.running) publish(entry, { ...entry.state, running: false });
+};
+const release = (entry: Entry) => {
+  cancel(entry);
+  entry.state = { running: false };
+};
 /** Forgets every run (tests). */
-export function resetLiveRuns(): void { for (const entry of entries.values()) clearTimeout(entry.timer); entries.clear(); tries.clear(); tryListeners.forEach(listener => listener()); resetPages(); }
+export function resetLiveRuns(): void { for (const entry of entries.values()) cancel(entry); entries.clear(); tries.clear(); tryListeners.forEach(listener => listener()); resetPages(); }
 
 const tries = new Map<string, Record<string, Json>>();
 const tryListeners = new Set<() => void>();
@@ -109,60 +119,73 @@ export function loadRegistry(force = false): Promise<RegistrySnapshot> {
 /** What the server's answer depends on: the request and the inputs it reads. Editing a step does not change it. */
 export const requestKeyOf = (inputs: PipelineInputs): string => JSON.stringify([inputs.request, inputs.parameters]);
 
-export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'edit' | 'use' = 'edit'): PageState & { loadMore: () => void } {
+export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'edit' | 'use' = 'edit', context?: Pick<FlowContext, 'localState' | 'presentArgs'>): PageState & { loadMore: () => void } {
   const { house } = useWorkspaceData();
   const values = useSyncExternalStore(subscribeTryValues, () => JSON.stringify(tryValues(flowId)));
   const entry = pageOf(flowId);
-  const key = `${requestKeyOf(inputs)}|${values}`;
+  const present = JSON.stringify(context?.presentArgs ?? {}), local = JSON.stringify(context?.localState ?? {});
+  const key = `${requestKeyOf(inputs)}|${values}|${present}|${local}`;
   const state = useSyncExternalStore(listener => { entry.listeners.add(listener); return () => { entry.listeners.delete(listener); }; }, () => entry.state);
   const viewer = house?.viewer;
   useEffect(() => {
     entry.consumers++;
-    return () => { entry.consumers--; if (!entry.consumers) { entry.generation++; entry.busy = false; entry.key = undefined; } };
-  }, [entry]);
+    return () => { entry.consumers--; if (!entry.consumers) { cancelPage(entry); entry.state = emptyPage(); } };
+  }, [entry, flowId]);
   const fetchPage = useCallback((cursor?: string | number) => {
     if (entry.busy) return;
     entry.busy = true;
     const generation = ++entry.generation;
+    const controller = new AbortController(); entry.controller = controller;
     if (cursor !== undefined) publishPage(entry, { ...entry.state, next: 'loading' });
-    const context = { clock: studioClock(), viewer, ...tryContext(inputs, tryValues(flowId)) };
-    request<LiveAnswer>('/native/api/ha/flow-run', { method: 'POST', body: JSON.stringify({ inputs, clock: context.clock, viewer, ...tryContext(inputs, tryValues(flowId)), ...(cursor !== undefined ? { cursor } : {}) }) }).then(answer => {
+    const values = tryContext(inputs, tryValues(flowId));
+    const frame = { clock: studioClock(), viewer, localState: { ...values.localState, ...context?.localState }, presentArgs: { ...values.presentArgs, ...context?.presentArgs } };
+    request<LiveAnswer>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs, clock: frame.clock, viewer, localState: frame.localState, presentArgs: frame.presentArgs, ...(cursor !== undefined ? { cursor } : {}) }) }).then(answer => {
       if (generation !== entry.generation) return;
-      const result = evaluatePipeline(inputs, answer.response, context);
+      const result = evaluatePipeline(inputs, answer.response, frame);
       if (result.status !== 'ok' || !Array.isArray(result.output)) throw new Error('The page did not return records.');
       publishPage(entry, mergePage(cursor === undefined ? emptyPage() : entry.state, inputs, answer.response, result.output));
-    }).catch(() => { if (generation === entry.generation) publishPage(entry, { ...entry.state, next: cursor === undefined ? undefined : 'error', error: cursor === undefined ? 'The page could not be loaded.' : undefined }); }).finally(() => { if (generation === entry.generation) entry.busy = false; });
-  }, [entry, inputs, viewer, flowId]);
+    }).catch(() => { if (generation === entry.generation) publishPage(entry, { ...entry.state, next: cursor === undefined ? undefined : 'error', error: cursor === undefined ? 'The page could not be loaded.' : undefined }); }).finally(() => { if (generation === entry.generation) { entry.busy = false; entry.controller = undefined; } });
+  }, [entry, inputs, viewer, flowId, present, local]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (entry.key === key) return;
-    entry.key = key; entry.generation++; entry.busy = false; publishPage(entry, emptyPage());
+    cancelPage(entry); entry.key = key; publishPage(entry, emptyPage());
     if (mode === 'use') fetchPage();
   }, [entry, key, fetchPage, mode]);
   return { ...state, loadMore: () => { if (entry.state.cursor !== undefined) fetchPage(entry.state.cursor); } };
 }
 
-function schedule(flowId: string, key: string, requestKey: string, inputs: PipelineInputs, viewer: FlowContext['viewer'], context?: Pick<FlowContext, 'localState' | 'presentArgs'>, delay = RUN_DEBOUNCE_MS) {
+function schedule(flowId: string, key: string, requestKey: string, inputs: PipelineInputs, viewer: FlowContext['viewer'], context?: Pick<FlowContext, 'localState' | 'presentArgs'>, delay = RUN_DEBOUNCE_MS): Promise<void> | undefined {
   const entry = entryOf(flowId);
-  if (entry.lastKey === key) return;
+  if (entry.lastKey === key) return entry.pending;
   entry.lastKey = key;
   clearTimeout(entry.timer);
+  entry.controller?.abort(); entry.finish?.();
   const sequence = ++entry.sequence;
+  const pending = new Promise<void>(resolve => { entry.finish = resolve; }); entry.pending = pending;
   publish(entry, { ...entry.state, running: true });
   entry.timer = setTimeout(() => {
-    request<LiveAnswer & { source: 'live'; output: Json }>('/native/api/ha/flow-run', { method: 'POST', body: JSON.stringify({ inputs, clock: studioClock(), ...(viewer ? { viewer } : {}), ...tryContext(inputs, tryValues(flowId)), ...context }) })
+    entry.timer = undefined;
+    const controller = new AbortController(); entry.controller = controller;
+    const values = tryContext(inputs, tryValues(flowId));
+    request<LiveAnswer & { source: 'live'; output: Json }>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs, clock: studioClock(), ...(viewer ? { viewer } : {}), localState: { ...values.localState, ...context?.localState }, presentArgs: { ...values.presentArgs, ...context?.presentArgs } }) })
       .then(answer => { if (entry.sequence === sequence) publish(entry, { answer: { response: answer.response, at: answer.at, items: answer.items, trimmed: answer.trimmed }, requestKey, running: false }); })
       .catch((error: unknown) => {
         if (entry.sequence !== sequence) return;
         publish(entry, { ...entry.state, error: error instanceof ApiError ? error.message : "The Studio couldn't reach its server.", running: false });
+      })
+      .finally(() => {
+        if (entry.sequence !== sequence) return;
+        entry.controller = undefined; entry.finish?.(); entry.finish = undefined; entry.pending = undefined;
       });
   }, delay);
+  return pending;
 }
 
 /**
  * The live run of a flow. Quiet (no answer, not running) when Home Assistant is not connected or the flow needs no server, so Paste a Sample
  * and demo data stay as they were.
  */
-export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, context?: Pick<FlowContext, 'localState' | 'presentArgs'> & { disabled?: boolean }): LiveRun {
+export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, context?: Pick<FlowContext, 'localState' | 'presentArgs'> & { disabled?: boolean; loadedPages?: number }): LiveRun {
   const { house, connected, live } = useWorkspaceData();
   const mode = useContext(RenderCtx)?.mode;
   const values = useSyncExternalStore(subscribeTryValues, () => JSON.stringify(tryValues(flowId)));
@@ -184,7 +207,11 @@ export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, c
   const key = `${requestKey}|${signature}`;
   const viewer = house?.viewer;
   useEffect(() => {
-    if (!eligible || !inputs) { const entry = entries.get(flowId); if (entry) { clearTimeout(entry.timer); entry.lastKey = undefined; entry.sequence++; } return; }
+    const entry = entryOf(flowId); entry.consumers++;
+    return () => { entry.consumers--; if (!entry.consumers) release(entry); };
+  }, [flowId]);
+  useEffect(() => {
+    if (!eligible || !inputs) { const entry = entries.get(flowId); if (entry) cancel(entry); return; }
     const old = previous.current;
     const changedLocally = old && old.key === requestKeyOf(inputs) && old.present === present && old['local'] !== local;
     const delay = mode !== 'use' ? RUN_DEBOUNCE_MS : changedLocally ? Math.max(0, ...inputs.parameters.filter(parameter => parameter.value.type === 'read' && parameter.value.from.type === 'local-state').map(parameter => parameter.debounceMs ?? 250)) : 0;
@@ -201,33 +228,41 @@ export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, c
       if (closed || !services || inputs.request.type !== 'service-response') return;
       const service = services.find(row => row.domain === serviceRequest.domain && row.service === serviceRequest.service);
       if (service?.readOnly !== true || REFUSED_DOMAINS.has(serviceRequest.domain)) return;
-      release = foregroundInterval(() => { const entry = entryOf(flowId); if (entry.state.running) return; entry.lastKey = undefined; schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer); }, inputs.refresh?.intervalSeconds ?? 60);
+      release = foregroundInterval(() => { const entry = entryOf(flowId); if (entry.state.running) return entry.pending; entry.lastKey = undefined; return schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer, context, 0); }, inputs.refresh?.intervalSeconds ?? 60, undefined, () => (context?.loadedPages ?? 1) <= 1);
     });
     return () => { closed = true; release?.(); };
-  }, [inputs, eligible, flowId, key, requestKey, viewer, mode]);
+  }, [inputs, eligible, flowId, key, requestKey, viewer, mode, context?.loadedPages]);
   if (!eligible) return idle;
   return { answer: state.requestKey === requestKey ? state.answer : undefined, error: state.error, running: state.running };
 }
 
 /** Foreground interval: never overlaps and only starts once the service is proven read-only. */
-export function foregroundInterval(run: () => void, seconds: number, host: { now: () => number; visible: () => boolean; listen: (callback: () => void) => () => void; schedule: (callback: () => void, ms: number) => () => void } = {
+export function foregroundInterval(run: () => void | Promise<unknown>, seconds: number, host: { now: () => number; visible: () => boolean; listen: (callback: () => void) => () => void; schedule: (callback: () => void, ms: number) => () => void } = {
   now: () => Date.now(), visible: () => typeof document === 'undefined' || document.visibilityState === 'visible',
   listen: callback => { document.addEventListener('visibilitychange', callback); return () => document.removeEventListener('visibilitychange', callback); },
   schedule: (callback, ms) => { const id = setTimeout(callback, ms); return () => clearTimeout(id); },
-}) {
-  let cancel: (() => void) | undefined, last = host.now(), active = host.visible(), closed = false;
+}, allowed: () => boolean = () => true) {
+  let cancel: (() => void) | undefined, last = host.now(), active = host.visible(), closed = false, running = false;
+  const settle = () => { running = false; last = host.now(); schedule(); };
+  const invoke = () => {
+    if (closed || !active || running) return;
+    if (!allowed()) { last = host.now(); schedule(); return; }
+    last = host.now(); running = true;
+    const result = run();
+    if (result && typeof result.then === 'function') void result.then(settle, settle); else settle();
+  };
   const schedule = () => {
     cancel?.();
-    if (closed || !active) return;
+    if (closed || !active || running) return;
     const remaining = Math.max(0, Math.max(15, seconds) * 1000 - (host.now() - last));
-    cancel = host.schedule(() => { if (closed || !active) return; last = host.now(); run(); schedule(); }, remaining);
+    cancel = host.schedule(invoke, remaining);
   };
   const visibility = () => {
     const visible = host.visible();
     if (visible === active) return;
     active = visible; cancel?.();
-    if (visible && host.now() - last >= Math.max(15, seconds) * 1000) { last = host.now(); run(); }
-    if (visible) schedule();
+    if (visible && host.now() - last >= Math.max(15, seconds) * 1000) invoke();
+    else if (visible) schedule();
   };
   const release = host.listen(visibility);
   schedule();

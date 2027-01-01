@@ -70,12 +70,13 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
   const toggle = () => setFlyoutOpen(open => !open);
   useEffect(() => { if (vertical) setFlyoutOpen(false); }, [vertical]);
   const fold = useMemo(() => windowFold(win), [win]);
-  const ctx = useMemo(() => {
-    const base = { ...parent, fold };
-    return vertical ? { ...base, verticalBar: true } : topTabs ? { ...base, topTabs: true } : hasTabs ? { ...base, menu: { open: flyoutOpen, toggle } } : base;
-  }, [parent, fold, vertical, topTabs, hasTabs, flyoutOpen]);
-  const pageId = basePageId(document, nav);
   const stack = tabStack(document, nav);
+  const loadedPages = nav.sheets.length ? nav.sheets.at(-1)!.pages.length + 1 : stack.length;
+  const ctx = useMemo(() => {
+    const base = { ...parent, fold, loadedPages };
+    return vertical ? { ...base, verticalBar: true } : topTabs ? { ...base, topTabs: true } : hasTabs ? { ...base, menu: { open: flyoutOpen, toggle } } : base;
+  }, [parent, fold, loadedPages, vertical, topTabs, hasTabs, flyoutOpen]);
+  const pageId = basePageId(document, nav);
   const [transition, setTransition] = useState<Transition>({ shown: pageId });
   const next = beginTransition(transition, pageId, nav.motion, ctx.mode === 'use');
   if (next !== transition) setTransition(next);
