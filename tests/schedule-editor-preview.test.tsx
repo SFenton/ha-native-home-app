@@ -52,7 +52,8 @@ describe('schedule editor preview', () => {
     fireEvent.change(screen.getByLabelText('End'), { target: { value: '20:00' } });
     expect(screen.queryByRole('button', { name: 'Speed' })).toBeNull();
     const modeTrigger = screen.getByRole('button', { name: 'Mode' });
-    expect(modeTrigger.classList.contains('sh-dv-menu')).toBe(true);
+    expect(modeTrigger.classList.contains('sh-dv-pulldown')).toBe(true);
+    expect(modeTrigger.closest('.se-row')?.classList.contains('se-row-pill')).toBe(true);
     expect(modeTrigger.getAttribute('aria-haspopup')).toBe('menu');
     pick('Mode', 'Manual');
     expect(screen.getByRole('button', { name: 'High' })).toBeTruthy();

@@ -85,8 +85,8 @@ function Field({ field, rule, change }: { field: ScheduleEditorField; rule: Gene
     <button key={index} type="button" aria-pressed={value === option.value} onClick={() => change(field.key, option.value)}>{option.icon && <Glyph symbol={option.icon}/>}<span>{option.label}</span></button>)}</div></div>;
   if (field.kind === 'choice') {
     const current = field.options.find(item => item.value === value);
-    return <div className="se-row"><span>{field.label}</span>
-      <PullDownMenu title={field.label} className="sh-dv-menu" disabled={field.options.length === 0} selected={current !== undefined ? String(current.value) : undefined}
+    return <div className="se-row se-row-pill"><span>{field.label}</span>
+      <PullDownMenu title={field.label} className="sh-dv-pulldown" disabled={field.options.length === 0} selected={current !== undefined ? String(current.value) : undefined}
         options={field.options.map(option => ({ value: String(option.value), label: option.label }))}
         onSelect={next => { const option = field.options.find(item => String(item.value) === next); if (option) change(field.key, option.value); }}>
         <span className="sh-dv-menu-value">{current?.label ?? field.label}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu></div>;
