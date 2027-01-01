@@ -42,6 +42,22 @@ describe('schedule editor preview', () => {
     expect(dispatch).toHaveBeenCalledTimes(2);
     expect(dispatch.mock.calls[1][1]).toMatchObject({ version: 1, entries: [] });
   });
+  it('waits for dispatch when source convergence arrives first and refreshes idle live rules', async () => {
+    const props = { ...scheduleProps(), storage: 'json' as const, timeMode: 'point' as const, json: { value: { type: 'source' as const, sourceId: 'schedule', path: ['attributes', 'value'] }, saveAction: { type: 'call-service' as const, domain: 'input_text', service: 'set_value', data: { type: 'object' as const, fields: { value: { type: 'control' as const } } } } }, defaults: { label: 'Entry', days: ['monday' as const], time: '07:00' } };
+    let source: Json = { version: 1, entries: [] }; const dispatch = vi.fn(), store = createSelectionStore();
+    const context = () => ({ mode: 'use', env: { read: () => ({ status: 'value', value: source }) }, house: { states: new Map() }, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run: vi.fn(), dispatch, store, previous: new Map() } as never);
+    const node = { id: 'schedule', title: 'Schedule', type: 'schedule-editor' as const, layout: {}, props };
+    const view = render(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    source = { version: 1, entries: [{ id: 'live', label: 'Live', days: ['monday'], time: '08:00' }] };
+    view.rerender(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    expect(screen.getByRole('button', { name: 'Live' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('schedule-editor.add')); fireEvent.click(screen.getByTestId('schedule-editor.save'));
+    const call = dispatch.mock.calls[0]; source = call[1] as Json;
+    view.rerender(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    await act(async () => { call[4](true); });
+    expect(screen.queryByText('Saving…')).toBeNull();
+  });
   it('groups JSON point entries by weekday and opens an explicit Copy to Days picker', () => {
     const props = { ...scheduleProps(), storage: 'json' as const, timeMode: 'point' as const, grouping: 'weekday' as const, copyToDays: { label: 'Copy to Days', existing: 'keep' as const }, json: { value: { type: 'source' as const, sourceId: 'schedule-source', path: ['attributes', 'schedule'] }, saveAction: { type: 'call-service' as const, domain: 'input_text', service: 'set_value', data: { type: 'object' as const, fields: { value: { type: 'control' as const } } } } }, defaults: { label: 'Entry', days: ['monday' as const], time: '07:00' } };
     const document = scheduleDocument(props); document.dataSources.push({ id: 'schedule-source', kind: 'ha-entity', entityId: { type: 'literal', value: 'sensor.demo_schedule' } });

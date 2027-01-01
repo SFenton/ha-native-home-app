@@ -50,6 +50,6 @@
 .se-error{color:var(--danger,#ff453a);margin:0;font-size:12px}
 .se-confirm{border-radius:12px;padding:10px;background:var(--module,rgba(255,255,255,.12));text-align:center}
 .se-confirm button{margin:4px;border:0;border-radius:8px;padding:6px 12px}
-.se-confirm[role=dialog]{position:absolute;z-index:20;top:48px;left:8px;right:8px;background:var(--module,#252528);box-shadow:0 8px 28px #0008}
+.se-confirm[role=dialog]{position:absolute;z-index:20;top:48px;left:8px;right:8px;background:#252528;box-shadow:0 8px 28px #0008}
 .se-hidden{display:none}
 }

@@ -53,6 +53,13 @@ describe('generic schedule rules', () => {
     expect(buildJsonSchedule([second], props, parsed.document)).toMatchObject({ extra: { keep: true }, entries: [{ extra: [1, 2], values: { nested: { keep: 1 } } }] });
     const copied = copyScheduleDays([first, second], [first], ['tuesday'], 'replace', () => 'copy');
     expect(copied.some(rule => rule.id === 'first' && rule.days.includes('monday'))).toBe(true);
+    for (const entry of [{ id: '', days: ['monday'], time: '07:00' }, { id: 'x', days: [], time: '07:00' }, { id: 'x', days: ['monday'] }, { id: 'x', days: ['monday'], time: '07:00', label: 2 }, { id: 'x', days: ['monday'], time: '07:00', enabled: 'yes' }]) expect(parseJsonSchedule({ version: 1, entries: [entry] }, 'point').readOnly).toBe(true);
+    expect(parseJsonSchedule({ version: 1, entries: [{ id: 'x', days: ['monday'], start: '07:00' }] }, 'range').readOnly).toBe(true);
+    expect(parseJsonSchedule({ version: 1, entries: [{ id: 'x', days: ['monday'], time: '07:00' }, { id: 'x', days: ['tuesday'], time: '08:00' }] }, 'point').readOnly).toBe(true);
+    const original = { ...first, values: { nested: { keep: 1 } }, extras: { nested: { keep: 2 } } };
+    const clone = copyScheduleDays([original], [original], ['tuesday'], 'keep', () => 'clone')[1];
+    (clone.values.nested as { keep: number }).keep = 9; (clone.extras!.nested as { keep: number }).keep = 9;
+    expect(original.values.nested).toEqual({ keep: 1 }); expect(original.extras.nested).toEqual({ keep: 2 });
   });
   it('splits overnight rules, preserves other days and applies hidden values', () => {
     const props = scheduleProps(scheduleFields());

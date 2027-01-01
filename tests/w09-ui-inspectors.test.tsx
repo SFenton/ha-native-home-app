@@ -9,6 +9,7 @@ import ScheduleEditorFields from '../src/workspace2/editors/ScheduleEditorFields
 import BoundInputFields from '../src/workspace2/editors/BoundInputFields';
 import { RowsProvider } from '../src/workspace2/rowsContext';
 import type { CompositionDocument } from '../src/shared/composition/schema';
+import { editRowControls } from '../src/workspace2/flow-form/FieldPage';
 
 afterEach(cleanup);
 const color = (modes: ('rgb' | 'hs' | 'kelvin')[] = ['rgb', 'hs', 'kelvin']) => ({
@@ -32,6 +33,18 @@ describe('W09 controls and inspectors', () => {
     render(<ClockInput kind="time" min="09:00" max="08:00" disabled={false} send={clock}/>);
     expect((screen.getByLabelText('Time') as HTMLInputElement).disabled).toBe(true);
     vi.useRealTimers();
+  });
+  it('syncs idle text and never dispatches an unchanged out-of-range clock on blur', () => {
+    const send = vi.fn(), props = { submitLabel: 'Send', maxLength: 100 };
+    const view = render(<TextSubmit config={props} value="old" disabled={false} send={send}/>);
+    view.rerender(<TextSubmit config={props} value="new" disabled={false} send={send}/>);
+    fireEvent.focus(screen.getByRole('textbox'));
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('new');
+    view.unmount();
+    const clock = vi.fn();
+    render(<ClockInput kind="time" value="06:00" min="07:00" max="20:00" disabled={false} send={clock}/>);
+    fireEvent.blur(screen.getByLabelText('Time'));
+    expect(clock).not.toHaveBeenCalled();
   });
   it('supports wheel keyboard, numeric channels, Kelvin and swatches with settle', () => {
     vi.useFakeTimers(); const send = vi.fn();
@@ -93,5 +106,10 @@ describe('W09 controls and inspectors', () => {
     expect(next.props.storage).toBe('json');
     expect(next.props).not.toHaveProperty('scheduleId');
     expect(next.props).not.toHaveProperty('scheduleEntityId');
+  });
+  it('preserves row conditions while editing key, label and control', () => {
+    const visibleWhen = { type: 'compare' as const, op: 'eq' as const, left: { type: 'item' as const, path: ['show'] }, right: { type: 'literal' as const, value: true } };
+    const fields = editRowControls([{ key: 'old', label: 'Old', control: 'text', visibleWhen, enabledWhen: visibleWhen }], 'new:New:number');
+    expect(fields[0]).toMatchObject({ key: 'new', label: 'New', control: 'number', visibleWhen, enabledWhen: visibleWhen });
   });
 });

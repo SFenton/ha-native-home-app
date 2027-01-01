@@ -189,6 +189,11 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       return !sub || rowField(key, row, sub, index);
     }));
   };
+  const rowEditable = (key: string) => {
+    if (closed || blockingBusy()) return false;
+    const field = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields)).find(field => field.key === key && field.control === 'repeating-group');
+    return !field?.enabledWhen || condition(field.enabledWhen);
+  };
   const reconcile = () => {
     for (const key of pending) {
       const read = flow.initialValues?.[key]; if (!read || read.type !== 'source') continue;
@@ -666,11 +671,11 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       const rows = draft[key], index = Array.isArray(rows) ? rows.findIndex(row => isRecord(row) && row.id === rowId) : -1;
       return { visible: field && index >= 0 && Array.isArray(rows) ? rowField(key, rows[index], field, index) : true, enabled: field && index >= 0 && Array.isArray(rows) ? rowField(key, rows[index], field, index, 'enabledWhen') : true };
     },
-    addRow(key) { const definition = drafts.get(key); if (!definition || definition.kind !== 'records') return; const rows = Array.isArray(draft[key]) ? draft[key] as Json[] : []; if (rows.length >= (definition.maxItems ?? 0)) return; const id = `r${(rowNumbers.get(key) ?? 0) + 1}`; rowNumbers.set(key, (rowNumbers.get(key) ?? 0) + 1); draft[key] = [...rows, { id, values: {} }]; touched.add(key); changed(); },
-    removeRow(key, rowId) { const rows = draft[key]; if (!Array.isArray(rows) || rows.length <= (drafts.get(key)?.minItems ?? 0)) return; draft[key] = rows.filter(row => !isRecord(row) || row.id !== rowId); touched.add(key); changed(); },
-    moveRow(key, rowId, toIndex) { const rows = draft[key]; if (!Array.isArray(rows) || drafts.get(key)?.kind !== 'records') return; const index = rows.findIndex(row => isRecord(row) && row.id === rowId); if (index < 0) return; const next = [...rows]; const [row] = next.splice(index, 1); next.splice(Math.max(0, Math.min(next.length, toIndex)), 0, row); draft[key] = next; touched.add(key); changed(); },
-    setRow(key, rowId, subKey, value) { const rows = draft[key]; if (!Array.isArray(rows)) return; draft[key] = rows.map(row => isRecord(row) && row.id === rowId && isRecord(row.values) ? { ...row, values: { ...row.values, [subKey]: value } } : row); touched.add(key); changed(); },
-    clearRow(key, rowId, subKey) { const rows = draft[key]; if (!Array.isArray(rows)) return; draft[key] = rows.map(row => { if (!isRecord(row) || row.id !== rowId || !isRecord(row.values)) return row; const values = { ...row.values }; delete values[subKey]; return { ...row, values }; }); touched.add(key); changed(); },
+    addRow(key) { if (!rowEditable(key)) return; const definition = drafts.get(key); if (!definition || definition.kind !== 'records') return; const rows = Array.isArray(draft[key]) ? draft[key] as Json[] : []; if (rows.length >= (definition.maxItems ?? 0)) return; const id = `r${(rowNumbers.get(key) ?? 0) + 1}`; rowNumbers.set(key, (rowNumbers.get(key) ?? 0) + 1); draft[key] = [...rows, { id, values: {} }]; touched.add(key); changed(); },
+    removeRow(key, rowId) { if (!rowEditable(key)) return; const rows = draft[key]; if (!Array.isArray(rows) || rows.length <= (drafts.get(key)?.minItems ?? 0)) return; draft[key] = rows.filter(row => !isRecord(row) || row.id !== rowId); touched.add(key); changed(); },
+    moveRow(key, rowId, toIndex) { if (!rowEditable(key)) return; const rows = draft[key]; if (!Array.isArray(rows) || drafts.get(key)?.kind !== 'records') return; const index = rows.findIndex(row => isRecord(row) && row.id === rowId); if (index < 0) return; const next = [...rows]; const [row] = next.splice(index, 1); next.splice(Math.max(0, Math.min(next.length, toIndex)), 0, row); draft[key] = next; touched.add(key); changed(); },
+    setRow(key, rowId, subKey, value) { if (!rowEditable(key)) return; const rows = draft[key]; if (!Array.isArray(rows)) return; draft[key] = rows.map(row => isRecord(row) && row.id === rowId && isRecord(row.values) ? { ...row, values: { ...row.values, [subKey]: value } } : row); touched.add(key); changed(); },
+    clearRow(key, rowId, subKey) { if (!rowEditable(key)) return; const rows = draft[key]; if (!Array.isArray(rows)) return; draft[key] = rows.map(row => { if (!isRecord(row) || row.id !== rowId || !isRecord(row.values)) return row; const values = { ...row.values }; delete values[subKey]; return { ...row, values }; }); touched.add(key); changed(); },
     async addAttachment(key, file) {
       const field = attachmentFields.find(field => field.id === key), config = field?.attachments; if (!config) return 'Unknown attachment field.';
       if (file.data.byteLength > config.maxFileBytes) return 'This file is too large.';

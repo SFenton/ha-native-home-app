@@ -86,12 +86,22 @@ export default function Harness() {
       setDocument(next);
     });
   }, [query, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow]);
-  const house = useMemo(() => document ? follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow]);
+  const house = useMemo(() => {
+    const base = document ? follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined;
+    if (!base || !document || query.get('schedule') !== 'grouped') return base;
+    const node = document.pages[2]?.components.find(node => node.type === 'schedule-editor');
+    if (node?.type !== 'schedule-editor' || !node.props.json) return base;
+    const source = document.dataSources.find(source => source.id === node.props.json!.value.sourceId);
+    if (source?.kind !== 'ha-entity' || source.entityId.type !== 'literal' || typeof source.entityId.value !== 'string') return base;
+    const id = source.entityId.value, states = new Map(base.states);
+    states.set(id, { entityId: id, name: 'Schedule', state: 'on', attributes: { schedule: { version: 1, entries: [{ id: 'morning', label: 'Morning', days: ['monday', 'tuesday'], time: '07:00' }, { id: 'later', label: 'Later', days: ['monday'], time: '09:00' }] } } });
+    return { ...base, states };
+  }, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, query]);
   if (!document || !house) return <p>Loading the fixture…</p>;
   const shown = surface ?? { kind: 'page' as const, id: document.navigation.initialPageId };
   const bezel = query.get('bezel') !== '0';
   return <div style={{ display: 'grid', gridTemplateColumns: query.get('panel') === '0' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 280px', height: '100vh', background: '#e9eaee', font: '13px system-ui' }}>
-    <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host"><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
+    <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host" data-capture={query.get('capture') === '1' ? '' : undefined}><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
       selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined}
       deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={wgflow || wgchartflow ? wgflowRecords : undefined}/></div>
     {query.get('panel') !== '0' && <aside style={{ padding: 12, overflow: 'auto' }}>

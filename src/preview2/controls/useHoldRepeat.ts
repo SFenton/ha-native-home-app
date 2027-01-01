@@ -4,6 +4,11 @@ export function useHoldRepeat(config: { initialDelayMs: number; repeatIntervalMs
   const stop = () => { active.current = false; if (timer.current !== undefined) clearTimeout(timer.current); timer.current = undefined; };
   useEffect(() => () => stop(), []);
   useEffect(() => { if (disabled) stop(); }, [disabled]);
+  useEffect(() => {
+    const visibility = () => { if (document.hidden) stop(); };
+    document.addEventListener('visibilitychange', visibility); window.addEventListener('pagehide', stop);
+    return () => { document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pagehide', stop); };
+  }, []);
   const tick = () => {
     if (!active.current || busy.current || count.current >= 200) return;
     busy.current = true; count.current++;

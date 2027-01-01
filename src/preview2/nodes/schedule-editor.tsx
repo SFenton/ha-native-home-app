@@ -121,24 +121,28 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [copy, setCopy] = useState<{ source: GenericScheduleRule[]; targets: ScheduleWeekday[] }>();
-  const pending = useRef<{ document: ReturnType<typeof buildJsonSchedule>; next: GenericScheduleRule[]; timer?: ReturnType<typeof setTimeout> } | undefined>(undefined);
+  const pending = useRef<{ document: ReturnType<typeof buildJsonSchedule>; next: GenericScheduleRule[]; timer?: ReturnType<typeof setTimeout>; dispatched: boolean; converged: boolean } | undefined>(undefined);
   const props = node.props, key = props.scheduleId ?? node.id;
   const jsonRead = props.json ? readStructured(props.json.value, env) : undefined;
   const jsonBaseline = useRef<string | undefined>(undefined);
   if (jsonRead?.status === 'value' && jsonBaseline.current === undefined) jsonBaseline.current = JSON.stringify(jsonRead.value);
-  const parsedJson = props.json && jsonRead?.status === 'value' ? parseJsonSchedule(jsonRead.value) : undefined;
+  const parsedJson = props.json && jsonRead?.status === 'value' ? parseJsonSchedule(jsonRead.value, props.timeMode ?? 'range') : undefined;
   useEffect(() => {
     if (!pending.current || !parsedJson || parsedJson.readOnly) return;
     if (JSON.stringify(parsedJson.document) !== JSON.stringify(pending.current.document)) return;
-    if (pending.current.timer) clearTimeout(pending.current.timer);
-    jsonBaseline.current = JSON.stringify(jsonRead?.status === 'value' ? jsonRead.value : null);
-    held.set(key, pending.current.next); held.set(`${key}:json`, []);
-    pending.current = undefined; setSaving(false); setEditing(undefined); setError(undefined); setVersion(value => value + 1);
+    pending.current.converged = true; finishPending();
   }, [jsonRead?.status, jsonRead?.status === 'value' ? JSON.stringify(jsonRead.value) : '', parsedJson]);
   useEffect(() => () => { if (pending.current?.timer) clearTimeout(pending.current.timer); }, []);
   let stores = memory.get(store);
   if (!stores) { stores = new Map(); memory.set(store, stores); }
   const held = stores;
+  function finishPending() {
+    if (!pending.current?.dispatched || !pending.current.converged) return;
+    if (pending.current.timer) clearTimeout(pending.current.timer);
+    jsonBaseline.current = JSON.stringify(jsonRead?.status === 'value' ? jsonRead.value : null);
+    held.set(key, pending.current.next); held.set(`${key}:json`, []);
+    pending.current = undefined; setSaving(false); setEditing(undefined); setError(undefined); setVersion(value => value + 1);
+  }
   const fixtureSchedule = fixture(entity, props);
   const signature = fixtureSchedule ? JSON.stringify(fixtureSchedule) : '';
   const signatureKey = `${key}:fixture`;
@@ -148,6 +152,12 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
   }
   if (!held.has(key)) held.set(key, []);
   if (parsedJson && !parsedJson.readOnly && !held.has(`${key}:json`)) { held.set(key, jsonScheduleRules(parsedJson.document)); held.set(`${key}:json`, []); }
+  useEffect(() => {
+    if (!parsedJson || parsedJson.readOnly || editing || pending.current || jsonRead?.status !== 'value') return;
+    const signature = JSON.stringify(jsonRead.value);
+    if (jsonBaseline.current === signature && held.has(`${key}:json`)) return;
+    jsonBaseline.current = signature; held.set(key, jsonScheduleRules(parsedJson.document)); held.set(`${key}:json`, []); setVersion(value => value + 1);
+  }, [jsonRead?.status, jsonRead?.status === 'value' ? JSON.stringify(jsonRead.value) : '', editing, key]);
   const rules = held.get(key)!;
   const commit = (next: GenericScheduleRule[]) => {
     if (rules.length === 0 && next.length > 0 && blocker?.state !== 'on' && enabled?.state !== 'on' && props.enabledEntityId) simulate(props.enabledEntityId, 'turn_on');
@@ -175,7 +185,7 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
       if (saving || readonly) return;
       if (jsonRead?.status !== 'value' || JSON.stringify(jsonRead.value) !== jsonBaseline.current) { setError(props.labels.staleError ?? 'This schedule changed. Review it and try again.'); return; }
       const document = buildJsonSchedule(next, props, parsedJson?.document);
-      pending.current = { document, next }; setSaving(true); setError(undefined);
+      pending.current = { document, next, dispatched: false, converged: false }; setSaving(true); setError(undefined);
       pending.current.timer = setTimeout(() => { if (!pending.current) return; pending.current = undefined; setSaving(false); setError('Could not save the schedule.'); if (parsedJson) held.set(key, jsonScheduleRules(parsedJson.document)); }, 15_000);
       if (mode === 'use') {
         const value = props.json.format === 'string' ? JSON.stringify(document) : document as never;
@@ -184,7 +194,7 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
           else await run(props.json.saveAction, value);
         } catch { if (pending.current?.timer) clearTimeout(pending.current.timer); pending.current = undefined; setSaving(false); setError('Could not save the schedule.'); if (parsedJson) held.set(key, jsonScheduleRules(parsedJson.document)); return; }
       }
-      held.set(key, next); setVersion(value => value + 1);
+      if (pending.current) { pending.current.dispatched = true; finishPending(); }
       return;
     }
     const payload = scheduleUpdatePayload(liveSchedule ?? fixtureSchedule ?? { id: key, days: {} }, next, props);
@@ -203,7 +213,7 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
     }
     commit(next); setEditing(undefined); setConfirm(false); setError(undefined);
   };
-  const open = (rule: GenericScheduleRule) => { if (mode === 'use') { setEditing({ ...rule, days: [...rule.days], values: { ...rule.values } }); setConfirm(false); } };
+  const open = (rule: GenericScheduleRule) => { if (mode === 'use') { if (jsonRead?.status === 'value') jsonBaseline.current = JSON.stringify(jsonRead.value); setEditing({ ...rule, days: [...rule.days], values: { ...rule.values } }); setConfirm(false); } };
   const visible = props.fields.filter(field => editing && isFieldVisible(field, editing.values));
   const errors = editing ? problems(editing, rules, props) : [];
   const change = (field: string, value: string | number | boolean) => setEditing(old => old ? { ...old, values: { ...old.values, [field]: value } } : old);
