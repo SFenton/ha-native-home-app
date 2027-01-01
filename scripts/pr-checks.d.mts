@@ -9,6 +9,7 @@ export interface PrCheckPlan {
   runE2eChanged: boolean;
   runE2eFull: boolean;
   runContainer: boolean;
+  runStorybook: boolean;
   vitestRelated: string[];
   e2eSpecs: string[];
 }
