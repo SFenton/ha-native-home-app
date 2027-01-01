@@ -2124,6 +2124,16 @@
     "reject/ink-rules-dividers.json": "37b380210aaaaa6ae3295cd730a413e238edad10f21eab40e80a156da23b67b2",
     "reject/ink-rules-disc-too-large.json": "b2fda4647cc6cb972f0808e1412d318d8ffefdbdf58f0c9875fab641f0419fc3",
     "reject/ink-rules-undeclared.json": "8ae06a46d6866dea55b8eef14c4aa551aa7b86b7cb0267942aa0ca659b5fe7e4",
+    "accept/http-request-valid.json": "2a1f184fa246565dcb08be7716e08653830cd470058d257613e9082728c56513",
+    "accept/http-remote-image-valid.json": "51673b33b72d1a29c8b056d5194d974a412d21af4bc8055d65f9116533906063",
+    "accept/http-form-valid.json": "48025c2e915c00b83f47a60f177b65d4ff21a781eaca8a9066e96ee769c6c614",
+    "reject/http-request-missing-params.json": "e919d377edaf36996cfde7dfa3f8e6a93bc04a3aae3e449ffbf22430bbc893ad",
+    "reject/http-request-invalid-id.json": "b6bbb2213e68f4368782ffddfde79088ea5a49d8ad8268d80df5d12ed3822a85",
+    "reject/http-request-url.json": "3c18990aec6626d373a10815a99c375bc4325b0ce860127597ee7277fb844a6d",
+    "reject/http-request-refresh.json": "61de539be37c82e471b911ff9d1f04332ae3236e7d5cbed137dedefe7a30c624",
+    "reject/http-request-hidden-action.json": "aa8293109cc5887bfe99f495c675d3b32ba10d788fec48a9285e631362837ab9",
+    "reject/http-form-xor.json": "ac7e5ec490d679c27c4b21609fda86ec6f523fa7d7102775acbcc4cce4a1f1bc",
+    "reject/http-form-upload.json": "20f9e9cd81d7d413973d0fe9e599f1444274ac547c7bcb6f93e91200ff9024cf",
     "large-flow": "00f0722da9ddef2e47835b5417ce7a4376784a3085aa214f6ae4e24d088f5313",
     "large-flow-edited": "6ecb627136617a1d435bdf9f4d5a73064846d68332e98de6afd4a711d8e62cd7"
   }

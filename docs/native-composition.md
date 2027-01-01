@@ -29,6 +29,47 @@ durable-cache budgets agree with Studio. Schema-1 document limits are unchanged;
 older readers reject larger publications and retain last-good content until
 upgraded.
 
+## HTTP requests and remote images
+
+`sh.http-request@1` names broker-owned requests from Data Flows, tap actions and
+Form Flow operations. `sh.remote-image@1` adds the `remote-image` node; it
+always accompanies `sh.http-request@1`. References are strict objects
+`{ "type": "http-request", "requestId": "demo-items", "params": {} }`.
+IDs are literal lowercase identifiers; saved components may bind parameters
+or replace a whole reference, never its ID or type. Data Flow requests are GET
+only, with a 1–30 second timeout and a response shape. Tap actions optionally
+carry `body`, confirmation, `feedback: "policy"` and refresh IDs of pipeline
+sources. Form operations select `service` or `http`, never both; HTTP timeouts
+are 1–30 seconds, `body` and `upload: true` are exclusive, and uploads must be
+reachable from a photo capture. `remote-image` takes `image`, `aspect`
+(`1:1`, `4:3`, `3:2`, `16:9`, `card`), `fit` (`cover`, `contain`), `corner`
+(`none`, `card`), a placeholder symbol and accessibility. `card` uses a
+1 / 0.78 aspect ratio and 22-pixel/point corners. Hidden images cannot have
+actions. The Studio preview simulates actions and never performs live writes.
+
+Home Assistant's `fenton_home` 1.5.0+ owns Connections & Requests. Studio's
+JSON-only `/native/api/http/*` endpoints list, save and delete connections and
+requests, set write-only secrets, and test requests. The broker owns origins,
+authentication, headers, paths, methods, body templates and limits; none enter
+published JSON, exports or samples. Header values are write-only and secrets
+are never read back. Origin, auth or private-network changes clear secrets
+and un-resent custom headers. Non-GET requests default to administrator access
+and disabled writes; test writes require explicit confirmation. The response
+shape and samples are local preview data, never published. The `http_proxy`
+endpoint uses bearer authentication, never signed URLs; client uploads always
+use POST, independently of upstream POST/PUT.
+
+Threat model: administrators are trusted, but published layouts are readable
+by signed-in users, so request IDs and parameters are not secrets. The broker
+enforces publication membership, RBAC, SSRF and redirect policy; Studio rejects
+URL-like strings in HTTP `params` and `body` and refuses leaked secret/header
+fields in broker responses. Studio sends `Cache-Control: no-store`, validates
+responses strictly and never relays raw broker errors. Home Assistant vault
+storage is owner-only, not encrypted, and included in HA backups; avoid
+websocket debug logging while entering secrets. Parameters are not bound to a
+particular layout, so any authorized user may invoke a published request with
+valid parameters. No retries occur on write timeouts: a result is unknown.
+
 ## Integrated runtime boundary
 
 Studio's read-only `GET /api/native-home` snapshot optionally carries top-level

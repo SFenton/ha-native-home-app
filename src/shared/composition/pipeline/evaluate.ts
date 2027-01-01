@@ -69,6 +69,16 @@ export function resolveServiceCall(inputs: PipelineInputs, context: FlowContext,
   } catch (error) { if (error instanceof OverBudget) return undefined; throw error; }
 }
 
+/** Resolves typed request parameters without exposing any broker transport configuration. */
+export function resolveHttpParams(inputs: PipelineInputs, context: FlowContext, budget = PIPELINE_BUDGET): Record<string, Json> | undefined {
+  if (inputs.request.type !== 'http-request') return undefined;
+  const meter = new Meter(budget);
+  try {
+    const scope: Scope = { params: evaluateParameters(inputs, context, meter) };
+    return Object.fromEntries(Object.entries(inputs.request.params).map(([key, value]) => [key, evaluateOperand(value, scope, context, meter)]).filter(([, value]) => value !== null));
+  } catch (error) { if (error instanceof OverBudget) return undefined; throw error; }
+}
+
 // MARK: Steps
 
 /** The kind of ordering a `sort` key uses, as a comparable: missing or wrongly typed values have none and sort last. */

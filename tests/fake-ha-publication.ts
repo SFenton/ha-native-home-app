@@ -18,6 +18,7 @@ export interface FakeHaOptions {
   unknownCommand?: boolean;
   /** Answers every command as `unauthorized`. */
   denyCommands?: boolean;
+  broker?: (message: Record<string, unknown>) => unknown;
   /** The `config` part answered to `fenton_home/house_config`; the other schema-2 sections are filled with empty objects. */
   houseConfig?: Record<string, unknown>;
   /** Core config for the read-only Studio time zone projection. */
@@ -100,6 +101,12 @@ export async function fakeHomeAssistant(options: FakeHaOptions) {
       messages.push(message);
       const id = message.id;
       if (message.type === 'auth') { send({ type: message.access_token === options.token ? 'auth_ok' : 'auth_invalid' }); return; }
+      if (String(message.type).startsWith('fenton_home/') && /^fenton_home\/(?:connections|requests|request)\//.test(String(message.type))) {
+        const result = options.broker?.(message);
+        if (result instanceof Error) fail(id, result.message, 'private broker details');
+        else send({ id, type: 'result', success: true, result });
+        return;
+      }
       if (message.type === 'subscribe_entities') {
         subscribeCount += 1;
         send({ id, type: 'result', success: true, result: null });

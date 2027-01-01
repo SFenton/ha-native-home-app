@@ -8,6 +8,7 @@ import { PIPELINE_LIMITS, type PipelineInputs, type PipelineOperand, type Pipeli
 import { requestShape, subscriptionDomains } from './sources';
 import { checkSegments, newFacts, typeOperand, typeSteps, type TypeFacts, type TypeScope } from './typing';
 import type { BudgetAccountingObserver } from '../expression';
+import { HTTP_REQUEST_CAPABILITY } from '../http-request';
 
 /**
  * The compiler rules of `sh.pipeline@1` that need only the flow itself: every reference inside it, the acyclic parameters, each step's typing,
@@ -112,6 +113,11 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
     if (request.data) typeOperand(request.data, requestScope, join(requestAt, 'data'), local, undefined, 1, accountingObserver);
     absorb(local);
     shapeCheck(request.responseShape, join(requestAt, 'responseShape'));
+  } else if (request.type === 'http-request') {
+    const local = newFacts();
+    for (const [key, operand] of Object.entries(request.params)) typeOperand(operand, requestScope, join(join(requestAt, 'params'), key), local, undefined, 1, accountingObserver);
+    absorb(local);
+    shapeCheck(request.responseShape, join(requestAt, 'responseShape'));
   } else if (request.type === 'entity-attribute') {
     entity(facts, request.entityId.value, join(requestAt, 'entityId'));
     checkSegments(request.path, join(requestAt, 'path'), facts);
@@ -146,7 +152,7 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
   else {
     if (new Set(refresh.on).size !== refresh.on.length) issue('invalid_combination', join(refreshAt, 'on'));
     const watches = refresh.on.includes('entity-change');
-    if (request.type === 'service-response') {
+    if (request.type === 'service-response' || request.type === 'http-request') {
       if (watches && !refresh.entityIds) issue('invalid_combination', join(refreshAt, 'on'));
       if (!watches && refresh.entityIds) issue('invalid_combination', join(refreshAt, 'entityIds'));
     } else if (refresh.entityIds) issue('invalid_combination', join(refreshAt, 'entityIds'));
@@ -219,7 +225,7 @@ export function checkPipelineSource(source: PipelineSource, at: string, accounti
   for (const ref of facts.paramRefs) if (!kinds.has(ref.name)) issue('invalid_reference', ref.pointer);
   if (inputs.steps.length > PIPELINE_LIMITS.steps) issue('limit_exceeded', join(base, 'steps'));
 
-  const capabilities = [PIPELINE_CAPABILITY, ...(facts.newOperands ? [PIPELINE_OPERANDS_CAPABILITY] : []), ...(facts.wordsCase ? [TEXT_CASE_WORDS_CAPABILITY] : []), ...(facts.usesRules ? [RULES_CAPABILITY] : []),
+  const capabilities = [PIPELINE_CAPABILITY, ...(request.type === 'http-request' ? [HTTP_REQUEST_CAPABILITY] : []), ...(facts.newOperands ? [PIPELINE_OPERANDS_CAPABILITY] : []), ...(facts.wordsCase ? [TEXT_CASE_WORDS_CAPABILITY] : []), ...(facts.usesRules ? [RULES_CAPABILITY] : []),
     ...(output.kind === 'records' || facts.usesRepeat ? [REPEAT_CAPABILITY] : []), ...(facts.flowExtras ? [FLOW_EXTRAS_CAPABILITY] : []),
     ...(inputs.steps.some(step => step.op === 'average') ? [FLOW_AVERAGE_CAPABILITY] : []),
     ...[...facts.edge].sort().map(name => `sh.${name}@1`)];

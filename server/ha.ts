@@ -18,6 +18,8 @@ export function pictureType(body: Uint8Array): string | undefined {
   if (at(0xff, 0xd8, 0xff)) return 'image/jpeg';
   if (at(0x47, 0x49, 0x46, 0x38) && (body[4] === 0x37 || body[4] === 0x39) && body[5] === 0x61) return 'image/gif';
   if (at(0x52, 0x49, 0x46, 0x46) && body[8] === 0x57 && body[9] === 0x45 && body[10] === 0x42 && body[11] === 0x50) return 'image/webp';
+  if (body.length >= 12 && body[4] === 0x66 && body[5] === 0x74 && body[6] === 0x79 && body[7] === 0x70 &&
+    (['heic', 'heix', 'hevc', 'mif1', 'msf1'].some(brand => String.fromCharCode(...body.slice(8, 12)) === brand))) return 'image/heic';
   return undefined;
 }
 
@@ -29,6 +31,7 @@ export class HomeAssistantClient {
   private connected = false;
   /** Publishes to the `fenton_home` integration with this client's credentials; the token never leaves the server. */
   readonly publication: HaPublicationClient;
+  get brokerTransport() { return { base: this.base, token: this.token, websocketUrl: this.websocketUrl }; }
   constructor(private readonly config: ServerConfig) {
     const direct = Boolean(config.haUrl && config.haToken);
     this.base = direct ? config.haUrl : (config.supervisorToken ? 'http://supervisor/core' : undefined);

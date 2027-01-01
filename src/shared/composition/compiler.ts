@@ -60,6 +60,8 @@ import { SHEET_SUBTITLE_CAPABILITY } from './sheet-subtitle';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 import { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
 import { checkScheduleEditor, SCHEDULE_EDITOR_CAPABILITY } from './schedule-editor';
+import { HTTP_REQUEST_CAPABILITY, REMOTE_IMAGE_CAPABILITY, httpBindingTarget } from './http-request';
+import { httpDocumentIssues } from './http-request-compile';
 export { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
 
 const referenceCache = new WeakMap<object, CompositionDependencies>();
@@ -193,7 +195,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', 'sh.text-ticker-wrap@1', videoCameraSourceCapability,
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
   WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
-  FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY,
+  FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, HTTP_REQUEST_CAPABILITY, REMOTE_IMAGE_CAPABILITY,
   CONTINUOUS_COMMIT_CAPABILITY, CONTINUOUS_FOLLOW_CAPABILITY,
   ...pendingCompositionCapabilities,
 ];
@@ -545,7 +547,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     throw new CompositionValidationError(error.issues.map(issue => ({ ...issue, pointer: `/document${issue.pointer}` })));
   }
   const issues: CompositionIssue[] = [];
+  const http = httpDocumentIssues(document);
+  issues.push(...http.issues);
   const capabilities = new Set<string>(['sh.composition@1', 'sh.shell@1', 'sh.backdrop@1', 'sh.chrome@1', 'sh.page@1', 'sh.symbols@1', ...((options.tileInkDefault ?? tileInkDefault) ? [INK_DEFAULT_CAPABILITY] : [])]);
+  http.capabilities.forEach(capability => capabilities.add(capability));
   const add = (code: CompositionIssue['code'], path: string, capability?: string) => {
     issues.push({ code, pointer: path, ...(capability ? { capability } : {}) });
   };
@@ -932,6 +937,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       return;
     }
     if (value.type === 'call-service') { useCall(value, path, false); return; }
+    if (value.type === 'http-request') {
+      for (const [key, operand] of Object.entries(value.params)) useOperand(operand, `${path}/params/${key}`);
+      if (value.body) useOperand(value.body, `${path}/body`);
+      value.refresh?.forEach((id, index) => { if (collected.source(id, `${path}/refresh/${index}`) && !refreshSourceIds.has(id)) add('invalid_reference', `${path}/refresh/${index}`); });
+      if (value.confirmation?.type === 'additional' && value.confirmation.when) { require('confirm-when'); usePredicate(value.confirmation.when, `${path}/confirmation/when`); }
+      return;
+    }
     if (value.type === 'domain') {
       require('power-toggle'); require('bindings');
       if ('icon' in value && value.icon !== undefined) require('room-power-icon');
@@ -1076,6 +1088,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       const target = binding.nodeId !== undefined ? findNode(entry.node, binding.nodeId) : ownedSources(entry).find(source => source.id === binding.sourceId);
       const targetAt = binding.nodeId !== undefined ? `${at}/nodeId` : `${at}/sourceId`;
       if (!target) { add('invalid_reference', targetAt); return; }
+      if (httpBindingTarget(target, binding.field)) { add('binding_type', `${at}/field`); return; }
       if (param?.kind === 'value') {
         // A `value` fills any field of a body node, present or not, as long as the object that holds it is there. Not a node's id, type or child lists,
         // which the expansion owns, and not a field of a source, which only an entity id may fill.
@@ -1679,6 +1692,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         }
         case 'info-box':
           require('info-box'); binding(item.props.message, 'string', `${p}/props/message`); break;
+        case 'remote-image':
+          for (const [key, operand] of Object.entries(item.props.image.params)) useOperand(operand, `${p}/props/image/params/${key}`);
+          if (item.a11y.element === 'image') binding(item.a11y.label, 'string', `${p}/a11y/label`);
+          if (item.action) action(item.action, `${p}/action`);
+          break;
         case 'inline-alert':
           require('bindings'); require('climate-source'); require('symbols');
           capabilities.add(CLIMATE_AWAY_CAPABILITY);

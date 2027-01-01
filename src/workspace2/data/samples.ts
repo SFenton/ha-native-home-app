@@ -133,7 +133,7 @@ export function flowData(inputs: PipelineInputs, held: { states?: ReadonlyMap<st
   if (response === undefined) {
     const today = held.context.clock.now.slice(0, 10);
     if (request.type === 'ha-subscription') { source = 'demo'; response = demoLive(request, today); }
-    else if (request.type === 'service-response' || request.type === 'entity-attribute') { source = 'demo'; response = demoFromShape(request.responseShape, today); }
+    else if (request.type === 'service-response' || request.type === 'http-request' || request.type === 'entity-attribute') { source = 'demo'; response = demoFromShape(request.responseShape, today); }
   }
   if (response === undefined) return { source: 'none' };
   const result = evaluatePipeline(inputs, response, held.context);

@@ -13,6 +13,7 @@ import ConditionField from '../expr/ConditionField';
 import { SAMPLE_LIMIT } from '../data/samples';
 import { FormFlowScopeProvider } from './scope';
 import { clearFlowSample, flowSampleVariants, keepFlowSample } from './sampleVariants';
+import { HttpRequestPicker } from '../connections/HttpRequestPicker';
 
 const SampleEditor = ({ nodeId, operationId }: { nodeId: string; operationId: string }) => {
   const [variants, setVariants] = useState(() => flowSampleVariants(nodeId, operationId));
@@ -50,11 +51,13 @@ export default function OperationPage({ draft, flow, nodeId, path }: {
     ? (value as Record<string | number, unknown>)[key as string | number] : undefined, document) as FormFlow['operations'] extends readonly (infer T)[] | undefined ? T : never;
   if (!operation) return null;
   const set = (next: typeof operation) => draft.set(replaceAt(draft.get(), path, next));
-  const [domain = '', service = ''] = operation.service.split('.');
+  const [domain = '', service = ''] = (operation.service ?? '').split('.');
   return <FormFlowScopeProvider flow={flow} nodeId={nodeId}>
     <div className="w2-editor-section" data-testid="form-flow-operation-page">
-      <ServiceField domain={domain} service={service} onPick={(nextDomain, nextService) =>
-        set({ ...operation, service: `${nextDomain}.${nextService}` })}/>
+      {operation.http ? <><HttpRequestPicker value={operation.http.requestId} onChange={requestId => set({ ...operation, http: { ...operation.http!, requestId } })}/>
+        <button type="button" onClick={() => set({ ...operation, http: undefined, service: 'studio.preview_operation' })}>Use a Service</button></> : <>
+        <ServiceField domain={domain} service={service} onPick={(nextDomain, nextService) => set({ ...operation, service: `${nextDomain}.${nextService}` })}/>
+        <button type="button" onClick={() => set({ ...operation, service: undefined, target: undefined, http: { type: 'http-request', requestId: 'demo-items' } })}>Use an HTTP Request</button></>}
       <div className="w2-picker-row"><span className="w2-row-label">Kind</span>
         <SelectMenu label="Operation kind" value={operation.kind} options={[{ value: 'response', label: 'Response' }, { value: 'fire', label: 'Fire' }]}
           onChange={kind => set({ ...operation, kind: kind as typeof operation.kind })}/></div>
@@ -63,7 +66,7 @@ export default function OperationPage({ draft, flow, nodeId, path }: {
           onChange={mode => set({ ...operation, mode: mode as typeof operation.mode })}/></div>
       <div className="w2-picker-row"><span className="w2-row-label">Timeout</span>
         <TextInput label="Timeout seconds" number value={String(operation.timeoutSeconds)} onCommit={raw => {
-          const timeoutSeconds = Math.min(60, Math.max(1, Number(raw) || 1)); set({ ...operation, timeoutSeconds });
+          const timeoutSeconds = Math.min(operation.http ? 30 : 60, Math.max(1, Number(raw) || 1)); set({ ...operation, timeoutSeconds });
         }}/></div>
       <Switch label="Blocks Submit" checked={Boolean(operation.blocksSubmit)} onChange={blocksSubmit => set({ ...operation, blocksSubmit })}/>
       <ConditionField label="Run When" path={[...path, 'when']} place="show" itemName={operation.id}/>

@@ -17040,6 +17040,84 @@
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
+    },
+    {
+      "file": "accept/http-request-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-request-valid"
+    },
+    {
+      "file": "accept/http-remote-image-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-remote-image-valid"
+    },
+    {
+      "file": "accept/http-form-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-form-valid"
+    },
+    {
+      "file": "reject/http-request-missing-params.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-missing-params",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/1/props/image/params"
+      }
+    },
+    {
+      "file": "reject/http-request-invalid-id.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-invalid-id",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/1/props/image/requestId"
+      }
+    },
+    {
+      "file": "reject/http-request-url.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-url",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/1/props/image/params"
+      }
+    },
+    {
+      "file": "reject/http-request-refresh.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-refresh",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/2/action/refresh/0"
+      }
+    },
+    {
+      "file": "reject/http-request-hidden-action.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-hidden-action",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/a11y/element"
+      }
+    },
+    {
+      "file": "reject/http-form-xor.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-xor",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http"
+      }
+    },
+    {
+      "file": "reject/http-form-upload.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-upload",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http/upload"
+      }
     }
   ]
 }

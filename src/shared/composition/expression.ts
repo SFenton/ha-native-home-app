@@ -226,7 +226,7 @@ export const formFlowPredicateBase: z.ZodType<FormFlowPredicate> = z.lazy(() => 
 export const operandBase = formFlowOperandBase as z.ZodType<Operand>;
 export const predicateBase = formFlowPredicateBase as z.ZodType<Predicate>;
 const objectOperand = object({ type: z.literal('object'), fields: z.record(z.string(), operandBase) });
-const confirmationSchema = z.discriminatedUnion('type', [
+export const confirmationSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('policy') }),
   object({
     type: z.literal('additional'), style: z.enum(['alert', 'dialog']), title: text(240),

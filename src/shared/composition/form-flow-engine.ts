@@ -12,6 +12,7 @@ export class FlowCallError extends Error {
 
 export interface FlowHost {
   call(op: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): Promise<Json>;
+  http?(op: { id: string; requestId: string; params: Json; body?: Json; upload?: true; timeoutMs: number; response: boolean }): Promise<Json>;
   now(): Date;
   timeZone: string;
   uuid(): string;
@@ -331,9 +332,11 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
               abandoned.set(id, { generation, reject: rejectAbandoned });
             });
             return await Promise.race([
-              host.call({
+              operation.http && host.http ? host.http({ id: operation.id, requestId: operation.http.requestId, params: data,
+                ...(operation.http.body ? { body: evaluate(operation.http.body, input) } : {}), ...(operation.http.upload ? { upload: true } : {}),
+                timeoutMs: operation.timeoutSeconds * 1000, response: operation.kind === 'response' }) : host.call({
                 id: operation.id,
-                service: operation.service, ...(callInput.target === undefined ? {} : { target: callInput.target }),
+                service: operation.service ?? operation.http!.requestId, ...(callInput.target === undefined ? {} : { target: callInput.target }),
                 data, timeoutMs: operation.timeoutSeconds * 1000, response: operation.kind === 'response',
               }),
               new Promise<never>((_resolve, reject) => {
@@ -347,7 +350,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
             if (abandoned.get(id)?.generation === generation) abandoned.delete(id);
           }
         };
-        pendingCalls.push({ id, service: operation.service, ...(callInput.target === undefined ? {} : { target: callInput.target }), data });
+        pendingCalls.push({ id, service: operation.service ?? operation.http!.requestId, ...(callInput.target === undefined ? {} : { target: callInput.target }), data });
         changed();
         let response: Json;
         try { response = await timed(); }

@@ -6,6 +6,8 @@ import {
   type ExpressionFacts, type FormFlowOperand, type FormFlowPredicate,
 } from './expression';
 import { text } from './slots';
+import { formFlowHttp } from './http-request';
+import { HTTP_REQUEST_CAPABILITY } from './http-request';
 
 const object = z.strictObject;
 const id = identifierSchema;
@@ -82,7 +84,8 @@ export type FormFlowDataEntry = z.infer<typeof dataEntrySchema>;
 export const operationSchema = object({
   id,
   kind: z.enum(['response', 'fire']),
-  service: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
+  service: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/).optional(),
+  http: formFlowHttp.optional(),
   target: formFlowOperandBase.optional(),
   data: z.array(dataEntrySchema).max(FORM_FLOW_LIMITS.data),
   timeoutSeconds: integer(1, 60),
@@ -102,6 +105,12 @@ export const operationSchema = object({
     when: formFlowPredicateBase.optional(), text: formFlowOperandBase, severity: z.enum(['info', 'warning', 'error']),
   })).min(1).max(FORM_FLOW_LIMITS.status).optional(),
   exitWhileBusy: z.enum(['cancel', 'confirm']).optional(),
+}).superRefine((operation, context) => {
+  const issue = (path: string) => context.addIssue({ code: 'custom', path: [path], message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
+  if ((operation.service !== undefined) === (operation.http !== undefined)) issue(operation.service === undefined ? 'service' : 'http');
+  if (operation.http && operation.target !== undefined) issue('target');
+  if (operation.http?.body !== undefined && operation.http.upload) issue('body');
+  if (operation.http && operation.timeoutSeconds > 30) issue('timeoutSeconds');
 });
 export type FormFlowOperation = z.infer<typeof operationSchema>;
 
@@ -198,6 +207,7 @@ export const formFlowSchema = object({
 export type FormFlow = z.infer<typeof formFlowSchema>;
 
 export interface FormFlowCheckOptions {
+  capability?(id: string): void;
   sourceIds?: ReadonlySet<string>;
   refreshSourceIds?: ReadonlySet<string>;
   providerIds?: ReadonlySet<string>;
@@ -269,6 +279,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
   const captureOps = new Set<string>();
   for (const step of flow.steps) for (const group of step.groups) for (const field of group.fields)
     if (field.camera?.type === 'photo') field.camera.onCapture.forEach(action => { if (action.type === 'run') captureOps.add(action.operation); });
+  for (const id of captureOps) for (const next of ops.get(id)?.entry.then ?? []) captureOps.add(next);
 
   const inspectPredicate = (predicate: FormFlowPredicate, found: string, initial = false) => {
     if (predicate.type === 'touched') {
@@ -343,6 +354,9 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
 
   operations.forEach((operation, index) => {
     const base = at(pointer, 'operations', index);
+    if (operation.http) options.capability?.(HTTP_REQUEST_CAPABILITY);
+    if (operation.http?.upload && !captureOps.has(operation.id)) add('invalid_combination', at(base, 'http', 'upload'));
+    if (operation.http?.body) checkOperandAt(operation.http.body, at(base, 'http', 'body'), captureOps.has(operation.id) ? 'capture' : 'flow');
     if (operation.target) checkOperandAt(operation.target, at(base, 'target'));
     if (operation.busyText) checkOperandAt(operation.busyText, at(base, 'busyText'));
     if (operation.when) checkPredicateAt(operation.when, at(base, 'when'));
@@ -463,14 +477,24 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
           if (!field.camera) add('missing_required', at(fieldPath, 'camera'));
           else if (field.camera.type === 'photo') {
             const runs = field.camera.onCapture.filter(action => action.type === 'run');
-            const carriesInput = runs.some(action => ops.get(action.operation)?.entry.data.some(entry => {
-              if (!('value' in entry)) return false;
-              let found = false;
-              const readsInput = (operand: FormFlowOperand) => { if (operand.type === 'read' && operand.from.type === 'input') found = true; };
-              walkOperand(entry.value, '', readsInput);
-              if (entry.when) walkPredicate(entry.when, '', () => {}, readsInput);
-              return found;
-            }));
+            const carriesInput = runs.some(action => {
+              const pending = [action.operation], seen = new Set<string>();
+              while (pending.length) {
+                const id = pending.pop()!; if (seen.has(id)) continue; seen.add(id);
+                const operation = ops.get(id)?.entry;
+                if (operation?.http?.upload) return true;
+                if (operation?.data.some(entry => {
+                  if (!('value' in entry)) return false;
+                  let found = false;
+                  const readsInput = (operand: FormFlowOperand) => { if (operand.type === 'read' && operand.from.type === 'input') found = true; };
+                  walkOperand(entry.value, '', readsInput);
+                  if (entry.when) walkPredicate(entry.when, '', () => {}, readsInput);
+                  return found;
+                })) return true;
+                pending.push(...operation?.then ?? []);
+              }
+              return false;
+            });
             if (!runs.length || !carriesInput) add('invalid_value', at(fieldPath, 'camera', 'onCapture'));
           }
         } else if (field.camera !== undefined) add('invalid_combination', at(fieldPath, 'camera'));
@@ -561,6 +585,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
 /** Capability ids a flow needs in addition to the existing operand, condition and navigation closure. */
 export function formFlowCapabilities(flow: FormFlow): string[] {
   const capabilities = new Set<string>([FORM_FLOW_CAPABILITY]);
+  if (flow.operations?.some(operation => operation.http)) capabilities.add(HTTP_REQUEST_CAPABILITY);
   const fields = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields));
   if (fields.some(field => field.control === 'camera')) capabilities.add(FORM_CAMERA_CAPABILITY);
   const predicateTypes = new Set(['state', 'numeric', 'viewer', 'viewer-person', 'all', 'any', 'not', 'compare', 'in', 'exists', 'touched', 'operation']);

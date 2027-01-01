@@ -47,6 +47,13 @@ export function createPreviewFlowHost(options: PreviewFlowHostOptions): PreviewF
     now: () => currentEnv().clock ? new Date(currentEnv().clock!.now) : new Date(),
     timeZone: zone,
     uuid: randomUuid,
+    async http(op) {
+      const sample = cannedFor(op.id).find(item => item.name === variant) ?? cannedFor(op.id)[0];
+      if (sample) { await wait(options.delayMs ?? 400); return sample.json; }
+      options.onSimulated?.(op.requestId);
+      await wait(options.delayMs ?? 400);
+      return {};
+    },
     async call(op) {
       const samples = cannedFor(op.id);
       const sample = samples.find(item => item.name === variant) ?? samples.find(item => item.name === 'Default') ?? samples[0];

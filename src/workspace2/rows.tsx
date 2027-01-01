@@ -23,7 +23,7 @@ export { schemaAt };
 /** The words for the variants a type picker offers. */
 export const variantWords: Record<string, string> = {
   inherit: 'Same as app', replace: 'Custom', stack: 'Off', 'navigation-columns': 'On',
-  'call-service': 'Call a Service', push: 'Open Page', present: 'Open Sheet', 'select-tab': 'Switch Tab', back: 'Back', dismiss: 'Close Sheet',
+  'call-service': 'Call a Service', 'http-request': 'HTTP Request', push: 'Open Page', present: 'Open Sheet', 'select-tab': 'Switch Tab', back: 'Back', dismiss: 'Close Sheet',
   'set-local': 'Set Local State', 'dismiss-then-push': 'Close Sheet, Open Page', domain: 'Turn On or Off',
   full: 'Full', fitted: 'Fitted', all: 'All of', any: 'Any of', not: 'Not', state: 'An entity is', numeric: 'A number', viewer: 'The person using the app', 'viewer-person': 'The person is',
   literal: 'Fixed value', read: 'From an entity', control: 'From this control',

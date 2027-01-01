@@ -4,12 +4,13 @@ import { fieldVariants, resolveField, variantName, type SchemaField } from '../.
 import { sourceEntity } from '../add/sources';
 
 /** The chips of the action editor, in the spec's order. */
-export const actionKindOrder = ['call-service', 'push', 'present', 'select-tab', 'back', 'dismiss', 'set-local', 'domain'] as const;
+export const actionKindOrder = ['call-service', 'http-request', 'push', 'present', 'select-tab', 'back', 'dismiss', 'set-local', 'domain'] as const;
 export type ActionKind = typeof actionKindOrder[number] | 'dismiss-then-push' | 'none';
 
 /** The words on a kind's chip. */
 export const kindWords: Record<ActionKind, string> = {
   'call-service': 'Call a Service', push: 'Open Page', present: 'Open Sheet', 'select-tab': 'Switch Tab', back: 'Back', dismiss: 'Close Sheet', 'set-local': 'Set Local State',
+  'http-request': 'HTTP Request',
   domain: 'Turn On or Off', 'dismiss-then-push': 'Close Sheet, Open Page', none: 'Nothing',
 };
 
@@ -33,6 +34,7 @@ export const kindOf = (action: Json | undefined): ActionKind => action && typeof
 export function defaultAction(kind: ActionKind, document: CompositionDocument, boundSourceId?: string): CompositionAction | undefined {
   switch (kind) {
     case 'call-service': return { type: 'call-service', domain: 'light', service: 'turn_on' };
+    case 'http-request': return { type: 'http-request', requestId: 'demo-items', params: {} };
     case 'push': return { type: 'push', pageId: document.pages[1]?.id ?? document.pages[0].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' };
     case 'present': return { type: 'present', modalId: document.modals[0]?.id ?? '', arguments: {}, ifPresented: 'reject' };
     case 'select-tab': return { type: 'select-tab', tabId: document.navigation.tabs[0]?.id ?? '' };

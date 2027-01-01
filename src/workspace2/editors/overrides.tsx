@@ -23,6 +23,8 @@ import { isOverviewPowerPair } from '../../shared/composition/overview-tile-edit
 import type { CompositionNode, RepeatNode, RepeatPaging } from '../../shared/composition/schema';
 import { FormFlowFallbackRow, FormFlowRow } from '../flow-form/FormFlowRow';
 import { FollowControlsRows } from './FollowControlsRows';
+import { HttpRequestPicker } from '../connections/HttpRequestPicker';
+import { HttpOperands } from '../connections/HttpValues';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
 const domainsFor: Record<string, readonly string[]> = { 'action-tile': ['switch', 'input_boolean'], 'camera-tile': ['camera'], 'weather-panel': ['weather'] };
@@ -138,6 +140,10 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
       'props.flow': ({ path: at, label }) => <FormFlowRow nodePath={path} fieldPath={at} label="Form Flow"/>,
       'props.fallback': ({ path: at, label }) => <FormFlowFallbackRow nodePath={path} fieldPath={at} label={label}/>,
     } : {}),
+    ...(node?.type === 'remote-image' ? { 'props.image': ({ path: at, value }) => <><HttpRequestPicker value={String((value as { requestId?: string })?.requestId ?? '')}
+      onChange={requestId => onChange(replaceAt(document, at, { type: 'http-request', requestId, params: (value as { params?: unknown })?.params ?? {} }))}/>
+      <HttpOperands label="Parameters (operand JSON)" value={(value as { params?: Record<string, import('../../shared/composition/schema').Operand> })?.params ?? {}}
+        onChange={params => onChange(replaceAt(document, at, { type: 'http-request', requestId: (value as { requestId?: string })?.requestId ?? '', params }))}/></> } : {}),
     ...(stack ? {
       'props.actionScope': ({ label }: { label: string }) => !stack.action ? null : <SelectField
         label={label} value={stack.props.actionScope ?? ''} options={[{ value: '', label: 'Whole stack' }, { value: 'background', label: 'Passive space' }]}
