@@ -6,6 +6,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import type { CallService } from '../src/shared/composition/schema';
 import { value } from '../src/preview2/evaluate';
 import { useHouseStates } from '../src/preview2/useHouseStates';
+import { applyCall, resolveCall } from '../src/preview2/projections';
 import fixture from '../src/preview2/fixtures/home-domains.json';
 
 vi.mock('../src/api', () => ({ request: vi.fn() }));
@@ -50,7 +51,7 @@ describe('useHouseStates', () => {
     const { result } = renderHook(() => useHouseStates(document, { refreshSeconds: 1 }));
     await waitFor(() => expect(result.current.status).toBe('ready'));
     let changed = false;
-    act(() => { changed = result.current.simulateCall(turnOn); });
+    act(() => { const call = resolveCall(turnOn, result.current.environment); const next = call && applyCall(result.current.house, result.current.overlay, call); changed = !!next && next !== result.current.overlay; if (next) result.current.setOverlay(next); });
     expect(changed).toBe(true);
     expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(true));
     expect(result.current.house.states!.get(toggle)!.state).toBe('off');
@@ -59,7 +60,7 @@ describe('useHouseStates', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(vi.mocked(request).mock.calls.length).toBeGreaterThan(reads);
     expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(true));
-    act(() => { changed = result.current.simulateCall(turnOn); });
+    act(() => { const call = resolveCall(turnOn, result.current.environment); const next = call && applyCall(result.current.house, result.current.overlay, call); changed = !!next && next !== result.current.overlay; if (next) result.current.setOverlay(next); });
     expect(changed).toBe(false);
     act(() => result.current.resetOverlay());
     expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(false));

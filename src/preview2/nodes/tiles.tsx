@@ -128,7 +128,7 @@ function NativeStateTileNode({ node }: { node: IconStateTile }) {
 }
 
 function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding: StateTileStyleBinding } }) {
-  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, dispatch, surface = 'page', textScale } = useRender();
+  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, dispatch, optimistic, declare, surface = 'page', textScale } = useRender();
   const binding = node.binding;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   const badge = useBadge(node.badge, `${node.id}/badge`);
@@ -137,27 +137,12 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const authoredLine = node.props.subtitle && subtitle.state === 'ready' ? subtitle.text : subtitle.text || undefined;
   const entity = shownEntity(house, overlay, binding.entityId);
   const style = resolveTileStyle(binding, stateStyles);
-  // In Use a tap or a swipe commit that declares a power-state intent — the style's `request.pendingStates` (a tap) or the
-  // call's `optimistic` entry (a swipe) — plays the in-progress look: while the declared state differs from the house's live
-  // state (the overlay's no-op rule: a declaration equal to the live state keeps no pending value) the tile is in-progress,
-  // held a second at least (the flap guard) and cleared when the house confirms or after the style's `settleTimeoutSeconds`
-  // (45 default). A brightness-only commit that declares no power change never spins the disc.
-  const liveState = house.states?.get(binding.entityId)?.state;
-  const settleMs = (style?.request?.settleTimeoutSeconds ?? 45) * 1000;
-  const [pending, setPending] = useState<{ value: string; startedAt: number } | null>(null);
-  const [pendingTick, setPendingTick] = useState(0);
-  const inFlight = pending !== null && (pending.value !== liveState || Date.now() - pending.startedAt < 1000);
-  useEffect(() => {
-    if (!pending) return;
-    const timers = [window.setTimeout(() => setPendingTick(t => t + 1), 1000), window.setTimeout(() => { setPending(null); setPendingTick(t => t + 1); }, settleMs)];
-    return () => { for (const timer of timers) window.clearTimeout(timer); };
-  }, [pending, settleMs]);
-  void pendingTick;
+  const inFlight = optimistic?.isPending(node.id, true) ?? false;
   const frame = useRef<HTMLDivElement>(null);
   const width = useElementWidth(frame);
   const forced = mode === 'edit' && statePreview?.nodeId === node.id ? statePreview : undefined;
   const state = forced ? forced.state : entity?.state;
-  const request = forced ? { inFlight: forced.phase === 'sending', failed: forced.phase === 'failed' } : { inFlight };
+  const request = forced ? { inFlight: forced.phase === 'sending', failed: forced.phase === 'failed' } : { inFlight, failed: optimistic?.isFailed(node.id) ?? false };
   // The tile's own look conditions (`sh.tile-look@1`) override the style's class for their face.
   const look = style ? previewTile(style, state, binding.overrides ?? [], request, node.icon?.name ?? '', tileFaces(node, env)) : undefined;
   const unavailable = !look || look.stateClass === 'unknown';
@@ -175,13 +160,13 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   // The rule's action, whatever the request phase: it names the disc's glyph and words, so a power transition keeps the disc
   // mounted (the arc crossfades over its glyph) instead of unmounting it. `action` is the tappable copy, gone while a request
   // is in flight or failed.
-  const ruleAction = !style || !look || look.stateClass === 'unknown' ? undefined : ruleFor(style, state ?? 'unavailable').action;
+  const ruleAction = !style || !look || look.stateClass === 'unknown' ? undefined : ruleFor(style, request.inFlight ? house.states?.get(binding.entityId)?.state ?? state ?? 'unavailable' : state ?? 'unavailable').action;
   const action = ruleAction && !request.inFlight && !request.failed ? ruleAction : undefined;
   const play = () => {
     const start = () => {
       const declared = style?.request?.pendingStates?.[action?.service ?? ''];
-      if (declared && declared !== liveState) setPending({ value: declared, startedAt: Date.now() });
-      if (action?.service && style) run({ type: 'call-service', domain: style.domain, service: action.service, target: { entity_id: { type: 'literal', value: binding.entityId } } });
+      if (declared) declare?.(node.id, binding.entityId, declared, (style?.request?.settleTimeoutSeconds ?? 45) * 1000);
+      if (action?.service && style) run({ type: 'call-service', domain: style.domain, service: action.service, target: { entity_id: { type: 'literal', value: binding.entityId } } }, undefined, undefined, undefined, node.id);
       else note?.(`${node.title}: ${action?.verb ?? ''}`.trim());
     };
     const confirmation = action?.confirmation;
@@ -201,16 +186,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const continuous = useContinuousCommit({ site: node.id, live: effectiveLive, suppressed: () => followMode, config: { policy: swipe?.commit ?? 'release', ...(swipe?.range ?? { min: 0, max: 100, step: 1 }), detent: swipe?.detent, holdMs: holdMsFor(swipe?.action), hasZeroAction: Boolean(swipe?.zeroAction), hasAction: Boolean(swipe?.action), hasDragCall: hasContinuousCall(swipe?.onDragChange) }, slots: swipe,
     execute: (value, use, _values, done) => {
       const call = use === 'zero' ? swipe?.zeroAction : swipe?.action;
-      // The call's `optimistic` entry that names the tile's own entity declares the power-state intent: pending while it
-      // differs from the house's live state (the overlay's no-op rule). A declaration for another entity, or one that equals
-      // the live state, keeps the disc quiet.
-      let declared: string | undefined;
-      if (call) for (const entry of call.optimistic ?? []) {
-        const read = env.read(entry.sourceId, ['entityId']);
-        if (read.status === 'value' && read.value === binding.entityId) { declared = entry.value; break; }
-      }
-      if (declared && declared !== liveState) setPending({ value: declared, startedAt: Date.now() });
-      if (call && dispatch) dispatch(call, value, undefined, undefined, done);
+      if (call && dispatch) dispatch(call, value, undefined, undefined, done, node.id);
       else { if (call) run(call, value); done?.(true); }
     } });
   const lastSwipeEnabled = useRef<boolean | undefined>(undefined);
@@ -303,7 +279,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     const tappable = node.props.bodyDiscId !== undefined ? bodyRuns : Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
     const flat = !node.action && !tappable && !discs.length && !leading && !showsGrabber;
     return <Face icon={!node.icon || (carried && fit !== 'below') ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
-    style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!tappable ? undefined : bodyDisc ? () => run(bodyDisc.action) : play}
+    style={Object.keys(faceStyle).length ? faceStyle : undefined} action={node.action} press={!tappable ? undefined : bodyDisc ? () => run(bodyDisc.action, undefined, undefined, undefined, `${node.id}#${bodyDisc.id}`) : play}
     badge={badge} enabled={enabled} unavailable={unavailable} split={partial} bandClip={bandClip} bandInk={true} chevron={node.action ? <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/> : undefined}
     grabber={showsGrabber ? { track, level: share ?? 0, dragging, restInk: groundInk?.primary, restSolidInk: onGroundInk(ground, 'sheet')?.primary, bandInk: bandGroundInk, bandSolidInk, band, showsArc } : undefined}
     ornaments={(band || (!spec && progress !== null && usable && !error)) ? <span className={`sh-tile-band${spec ? ' sh-swipe-band' : ' sh-tile-progress'}`} data-testid={spec ? 'swipe-band' : 'tile-band'} aria-hidden={spec ? 'true' : undefined}
@@ -346,7 +322,7 @@ function TileDisc({ disc, tile, enabled, face = 'rest', on: tileOn, inflight = f
   const words = useOperand(typeof disc.label === 'string' ? { type: 'literal', value: disc.label } : disc.label, '', `${tile.id}/disc/${disc.id}/label`).text;
   const holds = ruleHolds(disc, env), on = isEnabled(disc.enabledWhen, env) && enabled;
   const label = disc.namesTile ? `${words} ${tile.title}`.trim() : words;
-  return <Pressable action={disc.action} enabled={on && !held} label={label} className="sh-tile-disc" style={holds ? undefined : { opacity: .45 }} data-face={face} data-on={tileOn ? '' : undefined} data-inflight={inflight ? '' : undefined}><Glyph symbol={symbol} size={18}/>{inflight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</Pressable>;
+  return <Pressable action={disc.action} sender={`${tile.id}#${disc.id}`} enabled={on && !held} label={label} className="sh-tile-disc" style={holds ? undefined : { opacity: .45 }} data-face={face} data-on={tileOn ? '' : undefined} data-inflight={inflight ? '' : undefined}><Glyph symbol={symbol} size={18}/>{inflight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</Pressable>;
 }
 /** The fill from the tile's leading edge to a fraction (`sh.tile-parts@1`): a lighter band, a `progressbar` only while it has a number. */
 function TileProgress({ operand }: { operand: NodeOf<'state-tile'>['props']['progress'] }) {

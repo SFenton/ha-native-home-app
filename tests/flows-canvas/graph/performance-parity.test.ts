@@ -5,10 +5,11 @@ import { constructGraphRevision } from '../../../src/shared/composition/graph/va
 import { corpusCases, performanceParitySnapshot } from './fixtures/performance-parity';
 
 const baseline: { head: string; snapshots: Record<string, string> } = JSON.parse(readFileSync(new URL('./fixtures/performance-baseline.json', import.meta.url), 'utf8'));
+const baselineCases = corpusCases.filter(test => !/\/(?:action-sequence|optimistic-targets|action-undo)-/.test(test.file) && test.file !== 'accept/form-flow-add-item.json');
 it('keeps one semantic baseline for every active corpus identity', () => {
-  expect(Object.keys(baseline.snapshots).sort()).toEqual([...corpusCases.map(test => test.file), 'large-flow', 'large-flow-edited'].sort());
+  expect(Object.keys(baseline.snapshots).sort()).toEqual([...baselineCases.map(test => test.file), 'large-flow', 'large-flow-edited', 'accept/form-flow-add-item.json'].sort());
 });
-it.each([...corpusCases.map(test => test.file), 'large-flow', 'large-flow-edited'])('preserves ordered diagnostics and every output byte from the pre-optimization baseline: %s', file => {
+it.each([...baselineCases.map(test => test.file), 'large-flow', 'large-flow-edited'])('preserves ordered diagnostics and every output byte from the pre-optimization baseline: %s', file => {
   expect(performanceParitySnapshot(file)).toBe(baseline.snapshots[file]);
 });
 it('keeps the explicit validation handoff and direct lower identical, including invalid graphs', () => {

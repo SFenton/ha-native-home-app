@@ -47,7 +47,7 @@ describe('the two WG-S2 ids', () => {
   it('are declared by none of the documents that use none of the new fields', () => {
     for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(corpus, folder)).filter(file => file.endsWith('.json'))) {
       const body = readFileSync(path.join(corpus, folder, name), 'utf8');
-      if (/repeat|flow-extras|owned-flow|records-/.test(name) || /"type":"repeat"|"type":"index"|"kind":"records"|"op":"(min|max|running-sum|annotate)"|"style":"(hour|weekday)"|"op":"progress"|"flows":/.test(body)) continue;
+      if (/repeat|flow-extras|owned-flow|records(?:-|\.json)/.test(name) || /"type":"repeat"|"type":"index"|"kind":"records"|"op":"(min|max|running-sum|annotate)"|"style":"(hour|weekday)"|"op":"progress"|"flows":/.test(body)) continue;
       expect(JSON.parse(body).capabilities ?? [], name).not.toEqual(expect.arrayContaining(ids.slice(0, 1)));
     }
   });

@@ -3,6 +3,7 @@ import { identifierSchema as id } from '../validation';
 import { callServiceSchema, predicateSchema } from './expression';
 import { localValueSchema } from './shell';
 import type { CallService } from './schema';
+import { revertMs } from './action-schema';
 
 export const CONTINUOUS_COMMIT_CAPABILITY = 'sh.continuous-commit@1';
 export const COMMIT_INTERVAL = { min: 100, max: 2000 } as const;
@@ -92,8 +93,7 @@ const onDetent = (v: number, c: Config) => c.detent == null || atBound(v, c.min,
  */
 const dwellMs = (p: CommitPolicy): number | null => (typeof p === 'string' ? null : p.mode === 'live' ? p.intervalMs : p.quietMs);
 export function holdMsFor(call?: CallService): number {
-  const seconds = call?.optimistic?.[0]?.revertAfterSeconds;
-  return seconds !== undefined ? seconds * 1000 : HOLD_MS;
+  return call?.optimistic?.map(revertMs).find(value => value !== undefined) ?? HOLD_MS;
 }
 export function confirms(s: State, live: number, hold: number, step: number): boolean {
   const exact = step / 2;

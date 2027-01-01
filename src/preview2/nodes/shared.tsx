@@ -145,8 +145,9 @@ export const isTrue = (result: ReadResult) => result.status === 'value' && resul
  * A control that runs an action in Use and is inert in Edit (the selection layer takes the click there). With no action it
  * is a plain block, which also keeps read-only tiles out of the tab order.
  */
-export function Pressable({ action, control, className, style, children, label, describedBy, enabled = true, elementRef, ...rest }: {
+export function Pressable({ action, control, className, style, children, label, describedBy, sender, enabled = true, elementRef, ...rest }: {
   action?: CompositionActionSlot; control?: Json; className: string; style?: CSSProperties; children: ReactNode; label?: string;
+  sender?: string;
   elementRef?: Ref<HTMLElement>;
   /** The id of an element that describes the control: a screen-reader hint, as the app's `accessibilityHint`. */
   describedBy?: string;
@@ -156,7 +157,7 @@ export function Pressable({ action, control, className, style, children, label, 
   const { mode, run } = useRender();
   if (!action) return <div ref={elementRef as Ref<HTMLDivElement>} {...rest} className={className} style={style} aria-describedby={describedBy} data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true}>{children}</div>;
   return <button ref={elementRef as Ref<HTMLButtonElement>} {...rest} type="button" className={className} style={style} aria-label={label} aria-describedby={describedBy} disabled={!enabled} data-disabled={enabled ? undefined : ''}
-    onClick={() => { if (mode === 'use' && enabled) run(action, control); }}>{children}</button>;
+    onClick={() => { if (mode === 'use' && enabled) run(action, control, undefined, undefined, sender); }}>{children}</button>;
 }
 
 /** Colour families of the tile finish (`kit.css` `--fam-*`). */

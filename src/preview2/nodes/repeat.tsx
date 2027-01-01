@@ -26,8 +26,8 @@ function Cell({ child, item, index, copy, decorative }: { child: Child; item: Js
     ...base, env: { ...base.env, item, index }, scope: { item, index }, previous: new Map<string, boolean>(), kept: new Map<string, unknown>(),
     run: (action: Parameters<typeof base.run>[0], control?: Json, scope?: Parameters<typeof base.run>[2], controlValues?: Record<string, Json>, sender?: string) => base.run(action, control, scope ?? { item, index }, controlValues, sender),
     ...(base.dispatch ? {
-      dispatch: (action: Parameters<NonNullable<typeof base.dispatch>>[0], control?: Json, scope?: Parameters<NonNullable<typeof base.dispatch>>[2], controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void) =>
-        base.dispatch!(action, control, scope ?? { item, index }, controlValues, onComplete),
+      dispatch: (action: Parameters<NonNullable<typeof base.dispatch>>[0], control?: Json, scope?: Parameters<NonNullable<typeof base.dispatch>>[2], controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void, sender?: string) =>
+        base.dispatch!(action, control, scope ?? { item, index }, controlValues, onComplete, sender),
     } : {}),
   }), [base, item, index]);
   return <RenderCtx.Provider value={scoped}><CopyContext.Provider value={copy}>
@@ -147,7 +147,9 @@ function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsA
 
 /** The flow a repeat reads, run by the host: a component of its own so the host's hook runs for the same flow on every render. */
 function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId: string; inputs: PipelineInputs; use: (id: string, inputs: PipelineInputs) => RecordsAnswer }) {
-  return <RepeatBody node={node} answer={use(sourceId, inputs)}/>;
+  const { optimistic } = useRender(), answer = use(sourceId, inputs);
+  const records = optimistic?.project(sourceId, answer.records) ?? answer.records;
+  return <RepeatBody node={node} answer={records === answer.records ? answer : { ...answer, state: records.length ? 'ready' : answer.state, records }}/>;
 }
 
 /**

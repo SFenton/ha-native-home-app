@@ -22,6 +22,7 @@ export function inferFragment(value: GraphJSON, hint: FragmentKind = 'auto'): Fr
   if (value.kind === 'model' && value.model === 'pipeline@1') return 'flow';
   if (typeof value.type === 'string') {
     if (value.type === 'call-service') return 'call';
+    if (value.type === 'sequence' && Array.isArray(value.steps)) return 'slot';
     if (value.type === 'literal' && !Object.hasOwn(value, 'value')) return 'document';
     if (value.type === 'state' && !Object.hasOwn(value, 'sourceId')) return 'document';
     if (value.type === 'map' && !Object.hasOwn(value, 'of')) return 'document';
@@ -113,6 +114,10 @@ export function grammarChildren(value: GraphJSON, hint: FragmentKind = 'auto'): 
       take('/data', 'operand');
       if (record(value.target)) Object.keys(value.target).forEach(key => take(join('', 'target', key), 'operand'));
       take('/confirmation/when', 'condition');
+      take('/when', 'condition'); take('/okWhen', 'condition'); take('/failWhen', 'condition'); take('/failureText', 'operand');
+      if (Array.isArray(value.assign)) value.assign.forEach((_, i) => { take(join('', 'assign', i, 'value'), 'operand'); take(join('', 'assign', i, 'when'), 'condition'); });
+      if (Array.isArray(value.onSuccess)) value.onSuccess.forEach((_, i) => take(join('', 'onSuccess', i), 'slot'));
+      if (record(value.onError) && Array.isArray(value.onError.steps)) value.onError.steps.forEach((_, i) => take(join('', 'onError', 'steps', i), 'slot'));
     } else if (kind === 'flow-inputs') {
       if (Array.isArray(value.parameters)) value.parameters.forEach((_, i) => take(join('', 'parameters', i, 'value'), 'operand'));
       take('/request', 'request');
@@ -135,6 +140,21 @@ export function grammarChildren(value: GraphJSON, hint: FragmentKind = 'auto'): 
       if (record(value.row)) Object.keys(value.row).forEach(key => take(join('', 'row', key), 'operand'));
     } else if (kind === 'logic-entry') take('/body', value.kind === 'condition' ? 'condition' : 'operand');
     else if (kind === 'slot') {
+      if (value.type === 'sequence') {
+        if (Array.isArray(value.steps)) value.steps.forEach((_, i) => take(join('', 'steps', i), 'slot'));
+        if (Array.isArray(value.steps)) value.steps.forEach((step, i) => { if (record(step) && step.type === 'set-local' && record(step.value) && !['string', 'number', 'boolean'].includes(String(step.value.type))) take(join('', 'steps', i, 'value'), 'operand'); });
+        take('/failureText', 'operand'); take('/undo/message', 'operand');
+        if (record(value.undo) && record(value.undo.action) && Array.isArray(value.undo.action.steps)) value.undo.action.steps.forEach((_, i) => take(join('', 'undo', 'action', 'steps', i), 'slot'));
+      }
+      if (['call-service', 'set-local', 'capture', 'refresh', 'show', 'confirm', 'choose-sheet', 'navigate'].includes(String(value.type))) {
+        if (value.type === 'call-service') return grammarChildren(value, 'call');
+        take('/when', 'condition'); take('/message', 'operand');
+        if (value.type === 'capture') take('/value', 'operand');
+        if (value.type === 'show' && Array.isArray(value.optimistic)) value.optimistic.forEach((entry, i) => { if (record(entry) && record(entry.value)) take(join('', 'optimistic', i, 'value'), 'operand'); });
+        if (value.type === 'choose-sheet' && Array.isArray(value.options)) value.options.forEach((option, i) => {
+          if (record(option) && Array.isArray(option.steps)) option.steps.forEach((_, j) => take(join('', 'options', i, 'steps', j), 'slot'));
+        });
+      }
       if (value.type === 'expr' || value.type === 'bound-symbol') take('/value', 'operand');
       if (value.type === 'conditional' && Array.isArray(value.cases)) {
         value.cases.forEach((branch, i) => {

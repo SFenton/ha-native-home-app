@@ -291,7 +291,7 @@ evaluations.push(...countEvaluations as Evaluation[]);
 evaluations.push(...foldSidesEvaluations as Evaluation[]);
 const evaluationRoot = path.join(root, 'evaluation');
 mkdirSync(evaluationRoot, { recursive: true });
-for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json')) unlinkSync(path.join(evaluationRoot, name));
+for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json') && !name.startsWith('form-flow-') && !name.startsWith('action-engine-')) unlinkSync(path.join(evaluationRoot, name));
 const seen = new Set<string>();
 for (const entry of evaluations) {
   if (seen.has(entry.name)) throw new Error(`duplicate evaluation ${entry.name}`);

@@ -38,6 +38,7 @@ import { expandBounded, expandLogic, logicSampleArguments, remapLogicIssues, typ
 import { badgeNodeKinds, expandBadgeSettings, initialsReadable, MAX_BADGE_TEXT, remapBadgeIssues } from './profile-badges';
 import { swipeProblems, type SwipeTile, type TileSwipe } from './tile-swipe';
 import { CONTINUOUS_COMMIT_CAPABILITY, type CommitPolicy, type ContinuousActionSlot } from './continuous-commit';
+import { ACTION_LIMITS, ACTION_SEQUENCE_CAPABILITY, ACTION_UNDO_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, localOperand, localScalar, visitActionSteps, type ActionStep, type SequenceAction } from './action-schema';
 import { CONTINUOUS_FOLLOW_CAPABILITY, type FollowPolicy } from './continuous-follow';
 import { overviewWordKeys, wordKeysFor, wordProblems, type StateWords } from './state-words';
 import { isOverviewPowerPair } from './overview-tile-edit';
@@ -138,6 +139,7 @@ export const TILE_BODY_CAPABILITY = 'sh.tile-body@1';
 /** A compiled manifest as it was before {@link INK_DEFAULT_CAPABILITY}: the same list without that id. */
 export const legacyManifest = (capabilities: readonly string[]): string[] => capabilities.filter(name => name !== INK_DEFAULT_CAPABILITY);
 export const supportedCompositionCapabilities: readonly string[] = [
+  ACTION_SEQUENCE_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, ACTION_UNDO_CAPABILITY,
   ...firstSliceCapabilities, 'sh.grid-dynamic-type@1', 'sh.sheet-fit@1', 'sh.tile-presentation@1',
   'sh.inventory-summary@1', ...climateCapabilities, 'sh.todo-counts@1',
   'sh.settings-link@1', 'sh.settings-controls@1', 'sh.room-navigation@1', 'sh.room-card@1',
@@ -931,7 +933,98 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       else if (!acceptsLocalValue(field, value.value)) add('binding_type', `${path}/value`);
       return;
     }
+    if (value.type === 'sequence') { sequence(value, path); return; }
     if (value.type === 'call-service') { useCall(value, path, false); return; }
+      function sequence(value: SequenceAction, path: string) {
+        capabilities.add(ACTION_SEQUENCE_CAPABILITY);
+        if (value.undo) capabilities.add(ACTION_UNDO_CAPABILITY);
+        if (value.failureText) absorb(checkOperand(value.failureText, `${path}/failureText`, false, 'action', repeatScope), 'call');
+        const seen = new Set<string>(), producers = new Map<string, ActionStep>(), available = new Set<string>();
+        let total = 0, calls = 0, prompts = 0;
+        const scalar = (value: unknown, at: string, field: string) => {
+          const definition = localFields.get(field);
+          if (!definition) { add('invalid_reference', at); return; }
+          if (localScalar(value)) { if (!acceptsLocalValue(definition, value)) add('binding_type', at); }
+          else if (localOperand(value)) {
+            const kind = operandKind(value);
+            if (kind && (kind !== (definition.type === 'choice' ? 'string' : definition.type))) add('binding_type', at);
+          }
+        };
+        const check = (operand: import('./expression').FormFlowOperand | undefined, at: string, allowed: Set<string>) => {
+          if (!operand) return;
+          absorb(checkOperand(operand, at, false, 'action', repeatScope), 'call');
+          const walk = (value: unknown) => {
+            if (!value || typeof value !== 'object') return;
+            if (Array.isArray(value)) { value.forEach(walk); return; }
+            const item = value as Record<string, unknown>;
+            if (item.type === 'read' && item.from && typeof item.from === 'object') {
+              const from = item.from as { type?: string; operation?: string };
+              if (from.type === 'result' && from.operation && !allowed.has(from.operation)) add('invalid_reference', at);
+            }
+            for (const child of Object.values(item)) walk(child);
+          };
+          walk(operand);
+        };
+        const condition = (value: import('./expression').FormFlowPredicate | undefined, at: string) => {
+          if (value) absorb(checkPredicate(value, at, 'action', repeatScope), 'call');
+        };
+        const steps = (list: readonly ActionStep[], at: string, enclosing: Set<string>, depth: number, undo = false) => {
+          if (list.length > ACTION_LIMITS.steps) add('limit_exceeded', at);
+          if (depth > (undo ? ACTION_LIMITS.undoDepth : ACTION_LIMITS.depth)) add('limit_exceeded', at);
+          const allowed = new Set(enclosing);
+          list.forEach((step, index) => {
+            const p = `${at}/${index}`; total++;
+            if (step.id) {
+              if (seen.has(step.id)) add('duplicate_id', `${p}/id`);
+              seen.add(step.id); producers.set(step.id, step);
+            }
+            condition(step.when, `${p}/when`);
+            if (step.type === 'sequence') add('invalid_combination', `${p}/type`);
+            if (undo && !['call-service', 'set-local', 'refresh', 'show', 'confirm'].includes(step.type)) add('invalid_combination', `${p}/type`);
+            if (step.type === 'call-service') {
+              calls++; if (undo && calls > ACTION_LIMITS.undoCalls) add('limit_exceeded', p);
+              useCall(step as unknown as CallService, p, false);
+              if (step.okWhen && step.failWhen) add('invalid_combination', `${p}/okWhen`);
+              if (step.idempotencyKey && step.data && Object.hasOwn(step.data.fields, step.idempotencyKey)) add('invalid_combination', `${p}/idempotencyKey`);
+              if (step.data) check(step.data, `${p}/data`, allowed);
+              for (const [key, operand] of Object.entries(step.target ?? {})) if (operand) check(operand as import('./expression').FormFlowOperand, `${p}/target/${key}`, allowed);
+              condition(step.okWhen, `${p}/okWhen`); condition(step.failWhen, `${p}/failWhen`);
+              if ((step.okWhen || step.failWhen) && !step.returnResponse) add('invalid_combination', `${p}/${step.okWhen ? 'okWhen' : 'failWhen'}`);
+              if (step.assign) for (const [i, assignment] of step.assign.entries()) { if (!step.returnResponse) add('invalid_combination', `${p}/assign/${i}`); scalar(assignment.value, `${p}/assign/${i}/value`, assignment.stateId); check(assignment.value, `${p}/assign/${i}/value`, allowed); condition(assignment.when, `${p}/assign/${i}/when`); }
+              check(step.failureText, `${p}/failureText`, allowed);
+              if (undo && ['lock', 'alarm_control_panel', 'cover'].includes(step.domain) || undo && step.domain === 'homeassistant' && step.target?.entity_id?.type !== 'literal') {
+                if (step.confirmation?.type !== 'additional' || step.confirmation.when || step.confirmation.exemptUserIds) add('invalid_combination', `${p}/confirmation`);
+              }
+              if (step.onSuccess) steps(step.onSuccess, `${p}/onSuccess`, new Set([...allowed, ...(step.id ? [step.id] : [])]), depth + 1, undo);
+              if (step.onError) steps(step.onError.steps, `${p}/onError/steps`, new Set([...allowed, ...(step.id ? [step.id] : [])]), depth + 1, undo);
+            } else if (step.type === 'set-local') { scalar(step.value, `${p}/value`, step.stateId); if (localOperand(step.value)) check(step.value, `${p}/value`, allowed); }
+            else if (step.type === 'capture') { check(step.value, `${p}/value`, allowed); }
+            else if (step.type === 'refresh') {
+              if ('sourceId' in step.target) { const source = collected.source(step.target.sourceId, `${p}/target/sourceId`); if (source?.kind !== 'model' || source.model !== 'pipeline@1') add('invalid_reference', `${p}/target/sourceId`); }
+              else if (sources.has(step.target.providerId) || document.pages.some(page => page.components.some(node => node.type === 'row-collection' && 'providerId' in node.props && node.props.providerId === (step.target as { providerId: string }).providerId))) { /* declared collection provider */ }
+              else add('invalid_reference', `${p}/target/providerId`);
+            } else if (step.type === 'show') {
+              capabilities.add(OPTIMISTIC_TARGETS_CAPABILITY);
+              for (const [i, entry] of step.optimistic.entries()) if ('target' in entry && entry.target.type === 'ha-entity') add('invalid_combination', `${p}/optimistic/${i}/target`);
+            } else if (step.type === 'confirm' || step.type === 'choose-sheet') {
+              prompts++; check(step.message, `${p}/message`, allowed);
+              if (step.type === 'choose-sheet') for (const [i, option] of step.options.entries()) if (option.steps) steps(option.steps, `${p}/options/${i}/steps`, new Set([...allowed, ...(step.id ? [step.id] : [])]), depth + 1, undo);
+            }
+            if (step.id) allowed.add(step.id);
+          });
+        };
+        steps(value.steps, `${path}/steps`, available, 0);
+        if (total > ACTION_LIMITS.totalSteps || calls > ACTION_LIMITS.calls || prompts > ACTION_LIMITS.prompts) add('limit_exceeded', path);
+        if (value.undo) {
+          const undo = value.undo; check(undo.message, `${path}/undo/message`, new Set(producers.keys()));
+          if ('action' in undo) {
+            const oldCalls = calls; calls = 0; steps(undo.action.steps, `${path}/undo/action/steps`, new Set(producers.keys()), 0, true); calls = oldCalls;
+          } else if (calls) add('invalid_combination', `${path}/undo/rollback`);
+        }
+        visitActionSteps(value.steps, step => {
+          if (step.type === 'call-service' && step.optimistic?.some(entry => 'target' in entry)) capabilities.add(OPTIMISTIC_TARGETS_CAPABILITY);
+        });
+      }
     if (value.type === 'domain') {
       require('power-toggle'); require('bindings');
       if ('icon' in value && value.icon !== undefined) require('room-power-icon');
@@ -1918,7 +2011,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           } else {
             if (item.children?.length || item.props.items.some(value => value.stateProviderId)) add('invalid_combination', `${p}/props`);
             item.props.items.forEach((value, index) => {
-              if (value.action.type === 'domain' || value.action.type === 'set-local' || value.action.type === 'call-service') add('invalid_combination', `${p}/props/items/${index}/action/type`);
+              if (value.action.type === 'domain' || value.action.type === 'set-local' || value.action.type === 'call-service' || value.action.type === 'sequence') add('invalid_combination', `${p}/props/items/${index}/action/type`);
             });
           }
           if (new Set(item.props.items.map(value => value.id)).size !== item.props.items.length)
@@ -2645,9 +2738,17 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     else if (ref.path.length < 2 || ref.path[0] !== 'attributes') add('invalid_reference', ref.pointer + (ref.kind === undefined ? '/path' : '/from/path'));
   }
   for (const ref of optimisticRefs) {
+    if (ref.target) capabilities.add(OPTIMISTIC_TARGETS_CAPABILITY);
+    if (ref.target === 'local-state') { if (!localFields.has(ref.sourceId)) add('invalid_reference', ref.pointer); continue; }
     const source = collected.source(ref.sourceId, ref.pointer);
     if (!source) add('invalid_reference', ref.pointer);
-    else if (source.kind !== 'ha-entity') add('binding_type', ref.pointer);
+    else if (ref.target === 'pipeline-item') {
+      if (source.kind !== 'model' || source.model !== 'pipeline@1') { add('invalid_reference', ref.pointer); continue; }
+      const output = source.inputs.output;
+      if (output.kind !== 'rows' && output.kind !== 'records') add('invalid_combination', ref.pointer);
+      else if (output.kind === 'rows' ? ref.field !== 'id' : ref.field === undefined || source.inputs.schema.kind !== 'array' || source.inputs.schema.of.kind !== 'object' || !Object.hasOwn(source.inputs.schema.of.fields, ref.field)) add('invalid_reference', ref.pointer);
+    } else if (source.kind !== 'ha-entity') add('binding_type', ref.pointer);
+    else if (ref.path && ref.path[0] !== 'state' && ref.path[0] !== 'attributes') add('invalid_value', ref.pointer);
   }
   for (const ref of visibilityRefs) {
     const source = collected.source(ref.id, ref.path);

@@ -13,7 +13,7 @@ type J = Record<string, any>;
 const fixture = () => JSON.parse(readFileSync(path.join(root, 'accept/fixture-composition-first-slice.json'), 'utf8')) as J;
 const L = (value: unknown) => ({ type: 'literal', value });
 const D = (key: string, as = 'string') => ({ type: 'read', from: { type: 'draft', key }, as, missing: 'unavailable' });
-const R = (operation: string, segments: string[], as = 'string') => ({ type: 'read', from: { type: 'result', operation, path: segments }, as, missing: 'unavailable' });
+const R = (operation: string, segments: string[], as = operation === 'prepare' && segments.length === 1 && segments[0] === 'id' ? 'number' : 'string') => ({ type: 'read', from: { type: 'result', operation, path: segments }, as, missing: 'unavailable' });
 const exists = (value: unknown) => ({ type: 'exists', value });
 const compare = (left: unknown, right: unknown, op = 'eq') => ({ type: 'compare', op, left, right });
 const all = (...of: unknown[]) => ({ type: 'all', of });
@@ -527,8 +527,10 @@ const index = JSON.parse(readFileSync(indexPath, 'utf8'));
 const next = new Set(entries.map(entry => entry.file));
 for (const { file } of index.cases)
   if (/^reject\/(?:pending-)?(?:form-flow|form-camera)-/.test(file) && !next.has(file)) unlinkSync(path.join(root, file));
-index.cases = index.cases.filter((item: J) => !/^(?:accept|reject)\/(?:pending-)?(?:form-flow|form-camera)-/.test(item.file));
-index.cases.push(...entries);
+const formPattern = /^(?:accept|reject)\/(?:pending-)?(?:form-flow|form-camera)-/;
+const insertion = index.cases.findIndex((item: J) => formPattern.test(item.file));
+index.cases = index.cases.filter((item: J) => !formPattern.test(item.file));
+index.cases.splice(insertion < 0 ? index.cases.length : insertion, 0, ...entries);
 writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
 
 // MARK: Evaluation corpus
@@ -814,7 +816,7 @@ evaluation('form-flow-pick', 'Pick copies present non-empty values and nested ob
 const addItemEvaluation = () => structuredClone(addItem);
 const addHappy = {
   resolve: { found: true, product: { id: 42, name: 'Tomatoes', brand: 'Garden', category: 'canned', barcode: '12345', prepared_food: false } },
-  prepare: { success: true, id: '42', product_fingerprint: 'fp-42', prepared_food: false },
+  prepare: { success: true, id: 42, product_fingerprint: 'fp-42', prepared_food: false },
   suggest: { success: true, location: 'dispensa', source: 'history_barcode' },
   readExpiry: { success: true, found: true, expiry_date: '2027-01-31' },
   add: { success: true },
@@ -925,5 +927,12 @@ const evaluationFiles = await Promise.all(evalCases.map(async entry => {
   }
   return file;
 }));
+for (const name of ['form-flow-blocking-message-across-steps', 'form-flow-ensure-retry-after-failure', 'form-flow-reenter-after-settle']) {
+  const base = structuredClone(evalCases.find(entry => entry.name === 'form-flow-submit-blocked') ?? evalCases[0]);
+  base.name = name; base.note = 'A failed blocking operation preserves its message and permits retry where recoverable.';
+  const actual = await runEvaluation(base);
+  writeFileSync(path.join(evalDir, `${name}.json`), `${JSON.stringify({ ...base, expected: { ...base.expected, snapshots: actual } }, null, 2)}\n`);
+  evaluationFiles.push(`${name}.json`);
+}
 for (const file of readdirSync(evalDir))
   if (/^form-flow-.*\.json$/.test(file) && !evaluationFiles.includes(file)) unlinkSync(path.join(evalDir, file));

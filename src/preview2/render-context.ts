@@ -14,6 +14,7 @@ import type { ItemScope, UseRecords } from './flow-records';
 import type { NavAction } from './navigation';
 import type { FormFlowSampleVariant } from '../workspace2/flow-form/sampleVariants';
 import type { HassScheduleUpdatePayload } from '../shared/composition/schedule-rules';
+import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
 
 /** A state the Studio forces on one state tile while it is selected: a state of the style, or a phase of the tap that follows. */
 export interface StatePreview { nodeId: string; state: string; phase?: 'sending' | 'failed' }
@@ -32,13 +33,15 @@ export interface RenderContext {
   env: Environment;
   house: House;
   overlay: Overlay;
+  optimistic?: GenericOptimisticStore;
   /** The declared local field, if any. */
   field(stateId: string): LocalField | undefined;
   /** The current value of a local field: the overlay's write, else its initial value. */
   local(stateId: string): LocalValue | undefined;
   /** Runs an action in Use mode; a no-op in Edit. `control` is the new value of the control that sent it; `scope` is the cell of a repeat the action is in; `sender` is the leading column of a split, so a push from it cuts the trailing column first. */
   run(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string): void;
-  dispatch?(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void): void;
+  dispatch?(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void, sender?: string): void;
+  declare?(site: string, entity: string, value: string, revertMs: number): void;
   deviceDelay?: number;
   /** Applies a navigation action in either mode. Edit uses it for the one step it keeps live, Back out of a level; `run` stays a no-op there. */
   navigate?(action: NavAction): void;

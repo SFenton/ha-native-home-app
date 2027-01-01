@@ -3,7 +3,7 @@ import { request } from '../api';
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
 import type { LocalValue } from '../shared/composition/shell';
 import type { NativeSnapshot } from '../shared/native-state';
-import { createEnvironment, emptyOverlay, applyCall, applyLocal, houseFrom, resolveCall, type House, type Overlay } from './projections';
+import { createEnvironment, emptyOverlay, applyLocal, houseFrom, type House, type Overlay } from './projections';
 import { LiveHouse } from './live-house';
 import { connectLiveStates, type OpenStream } from './live-stream';
 import type { Environment } from './evaluate';
@@ -17,8 +17,6 @@ export interface HouseStates {
   error?: string;
   /** The evaluation environment over the document's sources, the house and the overlay. */
   environment: Environment;
-  /** Simulates a `call-service` action in the overlay. Returns whether the preview simulated anything. */
-  simulateCall(call: CallService, control?: Parameters<typeof createEnvironment>[3]): boolean;
   /** Simulates a `set-local` action. */
   setLocal(stateId: string, value: LocalValue): void;
   /** Replaces the overlay with one the preview computed (a simulated tap in Use). */
@@ -95,17 +93,8 @@ export function useHouseStates(document: Pick<CompositionDocument, 'dataSources'
   }, [enabled, connectedOnce, live, openStream]);
 
   const environment = useMemo(() => createEnvironment(document ?? { dataSources: [] }, house, overlay), [document, house, overlay]);
-  const simulateCall = useCallback<HouseStates['simulateCall']>((call, control) => {
-    const resolved = resolveCall(call, createEnvironment(document ?? { dataSources: [] }, live.house, latest.current.overlay, control));
-    if (!resolved) return false;
-    const next = applyCall(live.house, latest.current.overlay, resolved);
-    if (next === latest.current.overlay) return false;
-    latest.current = { ...latest.current, overlay: next };
-    setOverlay(next);
-    return true;
-  }, [document, live]);
   const setLocal = useCallback((stateId: string, value: LocalValue) => setOverlay(current => applyLocal(current, stateId, value)), []);
   const resetOverlay = useCallback(() => setOverlay(emptyOverlay), []);
   const refresh = useCallback(() => setTick(value => value + 1), []);
-  return { house, overlay, status, error, environment, simulateCall, setLocal, setOverlay, resetOverlay, refresh, live, streaming };
+  return { house, overlay, status, error, environment, setLocal, setOverlay, resetOverlay, refresh, live, streaming };
 }

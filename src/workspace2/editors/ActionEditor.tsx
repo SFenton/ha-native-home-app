@@ -30,6 +30,7 @@ import { DraftField } from '../logic-fields/AddressedField';
 import { linkResult } from '../navigation/chromeRules';
 import { goesToChoices, goesToTitle, goesToValue, parseGoesTo, showTarget } from './goesTo';
 import { useFinishEditor, useSurfaceActions } from './surfaceActions';
+import { ActionSteps } from './ActionSteps';
 
 // MARK: Value rows
 
@@ -250,6 +251,7 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSi
       onClick={() => { if (item === kind) return; const next = defaultAction(item, doc, boundSourceId ?? (item === 'domain' ? bedSources[0]?.id : undefined)); if (continuous && item === 'set-local') { const field = doc.localState?.find(field => field.type === 'number'); set({ type: 'set-local', stateId: field?.id ?? '', value: localValue(field ?? { id: '', type: 'number', initial: 0 }) }); } else set(next); }}>{kindWords[item]}</button>)}</div>
     {releaseDrag && <p className="w2-caption">Choose While Dragging or When Paused to call a service while dragging.</p>}
     {kind === 'call-service' && action && <CallBody draft={draft} path={path} itemName={itemName}/>}
+    {kind === 'sequence' && action && <ActionSteps draft={draft} path={path}/>}
     {(kind === 'push' || kind === 'present') && action && <>
       <ChoiceField label="Goes to" choices={goesToChoices(doc, path, goesToValue(doc, action)).map(choice => ({ id: choice.id, label: choice.label, group: choice.group }))} value={goesToValue(doc, action)} onPick={pickGoesTo}
         creates={[...(onCreatePage ? [{ label: 'New Page…', run: (done: (id: string) => void) => adopt(onCreatePage, 'pages')(id => done(`page:${id}`)) }] : []), ...(onCreateSheet ? [{ label: 'New Sheet…', run: (done: (id: string) => void) => adopt(onCreateSheet, 'modals')(id => done(`modal:${id}`)) }] : [])]}/>

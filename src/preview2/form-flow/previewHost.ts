@@ -5,6 +5,7 @@ import { FlowCallError, type FlowHost } from '../../shared/composition/form-flow
 import type { Json } from '../../shared/types';
 import type { ServiceRow } from '../../workspace2/pickers/services';
 import { flowSampleVariants, type FormFlowSampleVariant } from '../../workspace2/flow-form/sampleVariants';
+import { extractServicePayload } from '../../shared/composition/service-payload';
 
 export interface PreviewFlowHost extends FlowHost {
   setVariant(name: string): void;
@@ -62,8 +63,7 @@ export function createPreviewFlowHost(options: PreviewFlowHostOptions): PreviewF
           body: JSON.stringify({ service: op.service, ...(op.target === undefined ? {} : { target: op.target }), data: op.data }),
         });
         if (!response.ok) throw new FlowCallError('transport');
-        const answer = await response.json() as { response?: Json };
-        return answer.response ?? null;
+        return extractServicePayload(await response.json() as Json);
       }
       options.onSimulated?.(op.service);
       await wait(options.delayMs ?? 400);
