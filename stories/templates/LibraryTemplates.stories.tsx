@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Studio } from '../support/Studio';
-import { mode, ready, see, select } from '../support/steps';
+import { mode, press, ready, see, select } from '../support/steps';
 import { placedDocument, templatesDocument } from '../support/documents';
 
 /** The templates the Studio ships, and one a person saved. */
@@ -36,4 +36,17 @@ export const SavedTemplate: Story = {
 export const SecuritySystem: Story = {
   parameters: { covers: ['catalog:tpl-security-system'], studio: { document: () => placedDocument('tpl-security-system') } },
   play: async () => { await ready(); await select('node:placed'); },
+};
+
+const armAway = async () => { await ready(); await mode('Use'); await press(/^Away/, '[data-preview-root]'); await see('[data-preview-root] .sh-text-title2', 'Armed Away'); };
+/** Arming it: the card changes at the tap. */
+export const SecuritySystemArmed: Story = {
+  parameters: { studio: { document: () => placedDocument('tpl-security-system') } },
+  play: armAway,
+};
+
+/** Disarming asks first. */
+export const SecuritySystemDisarm: Story = {
+  parameters: { studio: { document: () => placedDocument('tpl-security-system') } },
+  play: async () => { await armAway(); await press(/^Disarm/, '[data-preview-root]'); await see('[data-testid=sim-alert]'); },
 };
