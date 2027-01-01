@@ -38,17 +38,3 @@ export const Bed: Story = {
   parameters: { covers: ['dial:bed'], studio: { document: () => dialDocument('bed') } },
   play: async () => { await ready(); await select('node:placed'); },
 };
-
-/** Start From: Humidifier Mist. */
-export const HumidifierMist: Story = {
-  name: 'Humidifier Mist',
-  parameters: { covers: ['dial:humidifier-mist'], studio: { document: () => dialDocument('humidifier-mist'), house: dialHouse } },
-  play: async () => { await ready(); await select('node:placed'); },
-};
-
-/** Start From: Humidifier Target. */
-export const HumidifierTarget: Story = {
-  name: 'Humidifier Target',
-  parameters: { covers: ['dial:humidifier-target'], studio: { document: () => dialDocument('humidifier-target'), house: dialHouse } },
-  play: async () => { await ready(); await select('node:placed'); },
-};

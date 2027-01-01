@@ -6,21 +6,21 @@ import { overviewTileSources } from '../../src/shared/composition/overview-tile-
 import { cameraTileTargets } from '../../src/shared/composition/camera-tile-edit';
 import { cameraStreamSources } from '../../src/shared/composition/video-edit';
 import { appLaunchCatalog, appLaunchSources } from '../../src/shared/composition/app-launch-tile-edit';
-import { bedSideTargetDial, humidifierNumberDial, newClimateSource, newDialControl, newThermostat, type DialNodeShape, type DialStart } from '../../src/shared/composition/dial-control-edit';
+import { bedSideTargetDial, newClimateSource, newDialControl, newThermostat, type DialNodeShape, type DialStart } from '../../src/shared/composition/dial-control-edit';
 import { mapctlStory, type MapctlScenario } from '../../src/preview2/fixtures/mapctl-story';
 import { flowOf } from '../../src/preview2/fixtures/wgflow-story';
-import { humidifiersOf, makeMap, robotsOf, tileType, type Made, type MakeContext } from '../../src/workspace2/add/catalog';
+import { makeMap, robotsOf, tileType, type Made, type MakeContext } from '../../src/workspace2/add/catalog';
 import { endOf, insertMade } from '../../src/workspace2/add/insert';
 import { houseFrom } from '../../src/preview2/projections';
 import home from '../../src/preview2/fixtures/home-domains.json';
 import devices from '../../src/preview2/fixtures/device-controls.json';
 import gallery from '../../src/preview2/fixtures/logic-gallery.json';
-import humidifier from '../../contract/corpus/accept/component-example-humidifier-sheet.json';
 import lamps from '../../tests/fixtures/templates-lamps-set.json';
 import repeated from '../../tests/fixtures/templates-repeats.json';
 
 type Loose = Record<string, any>;
-const humidifierSource = (humidifier.document.dataSources as Loose[]).find(source => source.model === 'humidifier@1');
+/** A chooser with its own list of options. */
+export const sceneHouse = () => houseFrom({ states: [{ entityId: 'input_select.demo_scene', name: 'Scene', state: 'Movie', options: ['Day', 'Movie', 'Dinner', 'Night'], attributes: { options: ['Day', 'Movie', 'Dinner', 'Night'] } }] });
 const copyOf = (fixture: { document: unknown }) => structuredClone(fixture.document) as CompositionDocument;
 
 /** Home, Security, Climate and Camera: what most stories open. */
@@ -111,7 +111,7 @@ export function placedDocument(key: string): CompositionDocument {
   }
   const type = tileType(key);
   if (!type) throw new Error(`The catalog has no "${key}"`);
-  let document = key === 'app-launch-tile' ? devicesDocument() : homeDocument();
+  const document = key === 'app-launch-tile' ? devicesDocument() : homeDocument();
   const context: MakeContext = { document };
   switch (type.asks) {
     case 'app-launch-tile': {
@@ -122,14 +122,11 @@ export function placedDocument(key: string): CompositionDocument {
     case 'camera-preview': context.cameraTargetKey = cameraTileTargets(document)[0].key; break;
     case 'video': Object.assign(context, { sourceId: cameraStreamSources(document)[0].id, name: 'Demo Camera' }); break;
     case 'status': Object.assign(context, { sourceId: overviewTileSources(document)[0].id, name: 'Lights' }); break;
-    case 'inline-alert': {
-      if (!climateSourcesFor(document, acceptsClimateNotice).length && !humidifiersOf(document).length) document = devicesDocument();
-      Object.assign(context, { document, sourceId: (climateSourcesFor(document, acceptsClimateNotice)[0] ?? humidifiersOf(document)[0]).id });
-      break;
-    }
+    case 'inline-alert': context.sourceId = climateSourcesFor(document, acceptsClimateNotice)[0].id; break;
     default:
       if (key === 'room-state-tile') Object.assign(context, { entityId: 'light.demo_kitchen', name: 'Kitchen' });
       else if (key === 'readout' || key === 'row') Object.assign(context, { entityId: 'sensor.demo_temperature', name: 'Temperature' });
+      else if (key === 'dropdown') Object.assign(context, { entityId: 'input_select.demo_scene', name: 'Scene' });
       else if (type.domains?.length) Object.assign(context, { entityId: `${type.domains[0]}.demo_kitchen`, name: 'Kitchen' });
   }
   return alone(document, type.make(context), key === 'status-chip');
@@ -145,16 +142,12 @@ export function dialDocument(start: DialStart): CompositionDocument {
     case 'blank': case 'one': case 'range': return made(newDialControl(start, base));
     case 'thermostat': return made(newThermostat(base, 'dial-climate'), newClimateSource('dial-climate', 'climate.demo_hall') as unknown as Made['sources'][number]);
     case 'bed': return made(bedSideTargetDial(newDialControl('one', base) as unknown as DialNodeShape, 'dial-bed'), add('dial-bed', 'bedroom-provider@1', { providerId: 'demo-bed', kind: 'bed-side' }));
-    case 'humidifier-mist': case 'humidifier-target':
-      return made(humidifierNumberDial(base, humidifierSource!.id, start === 'humidifier-mist' ? 'mist' : 'target-humidity'), structuredClone(humidifierSource) as Made['sources'][number]);
   }
 }
 
-/** The thermostat and humidifier the presets read, on and working. */
+/** The thermostat the preset reads, on and working. */
 export const dialHouse = () => houseFrom({ states: [
   { entityId: 'climate.demo_hall', name: 'Demo Hall', state: 'heat', temperature: 70, currentTemperature: 68, hvacAction: 'heating', hvacModes: ['off', 'heat', 'cool'], unit: '°F' },
-  ...Object.entries({ powerEntityId: 'on', modeEntityId: 'Target Humidity', mistLevelEntityId: '4', targetHumidityEntityId: '50', currentHumidityEntityId: '44', currentTemperatureEntityId: '70', tankRemovedEntityId: 'off', waterLowEntityId: 'off', humidifyingEntityId: 'on' })
-    .map(([input, state]) => ({ entityId: humidifierSource!.inputs[input] as string, name: 'Demo Humidifier', state })),
 ] });
 
 /** `document` opened on one page, with no tabs over it. */
@@ -172,3 +165,26 @@ export function askDocument(): CompositionDocument {
   tile.action = { ...tile.action, confirmation: { type: 'additional', style: 'alert', title: 'Switch the guest room?', message: 'Someone may be asleep.', confirmLabel: 'Switch', cancelLabel: 'Cancel', destructive: false } };
   return document as CompositionDocument;
 }
+
+/** A weekly schedule with one of each kind of field an activity can have. */
+export function scheduleDocument(): CompositionDocument {
+  const document = homeDocument();
+  const made = tileType('schedule-editor')!.make({ document });
+  const node = made.node as Extract<CompositionNode, { type: 'schedule-editor' }>;
+  return alone(document, { ...made, node: { ...node, props: {
+    ...node.props, scheduleId: 'demo_heating', scheduleEntityId: 'schedule.demo_heating',
+    fields: [
+      { key: 'mode', kind: 'choice', label: 'Mode', options: [{ value: 'auto', label: 'Automatic' }, { value: 'heat', label: 'Heat' }, { value: 'cool', label: 'Cool' }], defaultValue: 'heat' },
+      { key: 'fan', kind: 'choice', style: 'grid', label: 'Fan', options: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High' }], defaultValue: 'low' },
+      { key: 'target', kind: 'number', style: 'dial', label: 'Target', min: 50, max: 80, step: 1, unit: '°', color: '#ff9500', defaultValue: 68 },
+      { key: 'delay', kind: 'number', style: 'stepper', label: 'Delay', min: 0, max: 60, step: 5, unit: ' min', defaultValue: 0 },
+      { key: 'quiet', kind: 'boolean', label: 'Quiet', defaultValue: false },
+    ],
+    summary: [{ template: '{mode:label} to {target}°' }],
+  } } });
+}
+const activity = (id: string, label: string, days: string[], start: string, end: string, target: number) => ({ id, label, days, start, end, mode: 'heat', fan: 'low', target, delay: 0, quiet: false });
+/** Two activities, the first of them running. */
+export const scheduleHouse = () => houseFrom({ states: [{ entityId: 'schedule.demo_heating', name: 'Demo Heating', state: 'on', attributes: { rule_id: 'morning', activities: [
+  activity('morning', 'Morning', ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], '06:30', '09:00', 70), activity('evening', 'Evening', ['saturday', 'sunday'], '17:00', '22:30', 68),
+] } }] });

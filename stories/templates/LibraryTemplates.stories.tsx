@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Studio } from '../support/Studio';
-import { mode, ready, select } from '../support/steps';
+import { mode, ready, see, select } from '../support/steps';
 import { placedDocument, templatesDocument } from '../support/documents';
 
-/** The light templates the Studio ships, and one a person saved. */
+/** The templates the Studio ships, and one a person saved. */
 const meta = { title: 'Templates/Library templates', component: Studio } satisfies Meta<typeof Studio>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -30,4 +30,10 @@ export const LightTileInUse: Story = {
 export const SavedTemplate: Story = {
   parameters: { studio: { document: templatesDocument } },
   play: async () => { await ready(); await select('node:demo-place-a'); },
+};
+
+/** The Ready-Made security card: a state over four buttons, all ordinary parts. */
+export const SecuritySystem: Story = {
+  parameters: { covers: ['catalog:tpl-security-system'], studio: { document: () => placedDocument('tpl-security-system') } },
+  play: async () => { await ready(); await select('node:placed'); },
 };
