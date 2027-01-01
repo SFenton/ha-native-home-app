@@ -41,6 +41,10 @@ describe('Data', () => {
     expect(uses.get('home-weather')).toBeGreaterThan(0);
     expect(sourceName(document.dataSources.find(source => source.id === 'home-weather')!)).toBe('Weather');
   });
+  it('names a Data Flow by its title', () => {
+    const flow = { id: 'demo-lit', kind: 'model', model: 'pipeline@1', inputs: { title: 'Lights On', parameters: [], request: { type: 'none', value: { type: 'literal', value: 1 } }, steps: [], output: { kind: 'scalar' }, schema: { kind: 'number' } } } as const;
+    expect(sourceName(flow as never)).toBe('Lights On');
+  });
 
   it('keeps HA read only and editable models collapsed without Studio ids', () => {
     render(<Dialog dialog="data" document={sample('unused')}/>);
@@ -66,7 +70,7 @@ describe('Data', () => {
     const { unmount } = render(<Dialog dialog="data"/>);
     expect(screen.queryByRole('button', { name: 'Remove Unused' })).toBeNull();
     unmount();
-    render(<Dialog dialog="data" document={{ ...base, dataSources: [] }}/>);
+    render(<Dialog dialog="data" document={{ ...base, dataSources: [], pages: base.pages.map(page => ({ ...page, components: [] })), modals: [] }}/>);
     expect(screen.getByText('No entities in use yet.')).toBeTruthy();
   });
 

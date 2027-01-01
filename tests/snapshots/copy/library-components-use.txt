@@ -32,6 +32,9 @@ Gauge
 Dial
 Dial Control
 Arc
+Ready-Made
+1
+Security System
 
 [names]
 Close

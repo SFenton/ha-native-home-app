@@ -79,8 +79,6 @@ Advanced
 ID
 Title from
 None
-Alarm
-None
 Room visibility
 None
 Presentation
@@ -95,6 +93,5 @@ Only show when: Always.
 hc-open-rooms
 Copy ID
 Add Title from
-Add Alarm
 Add Room visibility
 Add Presentation

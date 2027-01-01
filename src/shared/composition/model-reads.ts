@@ -61,7 +61,7 @@ export function modelReadFields(source: Source): Record<string, Kind> | undefine
   if (source.kind !== 'model') return undefined;
   switch (source.model) {
     case 'power-toggle@1': return { stateText: 'string', isOn: 'boolean', phase: 'string', isError: 'boolean' };
-    case 'bathroom-fan@1': case 'grill@1': case 'humidifier@1':
+    case 'bathroom-fan@1': case 'grill@1':
       return { stateText: 'string', phase: 'string' };
     case 'inventory-summary@1': case 'todo-counts@1': return { stateText: 'string', phase: 'string' };
     case 'home-status@1': return { stateText: 'string', phase: 'string', state: 'string', isActive: 'boolean', count: 'number', total: 'number', unavailableCount: 'number' };
@@ -81,7 +81,6 @@ export function modelReadFields(source: Source): Record<string, Kind> | undefine
     case 'vacuum@1': return { stateText: 'string', batteryText: 'string', phase: 'string' };
     case 'household-away-status@1': return { mode: 'string', state: 'string', phase: 'string' };
     case 'camera-stream@1': return { stateText: 'string', phase: 'string' };
-    case 'alarm-mode@1': case 'security-door@1': return { phase: 'string' };
     case 'app-state@1': return appStateFields[source.inputs.topic];
     default: return undefined;
   }

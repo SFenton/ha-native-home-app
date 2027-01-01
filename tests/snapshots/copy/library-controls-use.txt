@@ -2,8 +2,9 @@ Controls
 Switch to Edit to add controls.
 Switch to Edit
 Controls
-5
+6
 Toggle
+Dropdown
 Command
 Choice
 Button

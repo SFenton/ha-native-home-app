@@ -1,7 +1,4 @@
 import type { CompositionDocument } from '../shared/composition/schema';
-import { formatDuration } from '../shared/composition/duration-format';
-import { roundHalfAwayFromZero } from '../shared/composition/pipeline/text';
-import type { RoomDeviceControl } from '../shared/composition/room-devices';
 import type { NativeState } from '../shared/native-state';
 import type { Json } from '../shared/types';
 import { finiteNumber } from './evaluate';
@@ -15,10 +12,6 @@ import type { Projection } from './projections';
  */
 
 type Source = CompositionDocument['dataSources'][number];
-type HumidifierInfoField = NonNullable<RoomDeviceControl['props']['info']>;
-type HumidifierInfoTone = 'neutral' | 'ok' | 'active' | 'warning' | 'danger';
-type HumidifierInfoReadout = { text: string; tone: HumidifierInfoTone };
-export type HumidifierInfoReadings = Record<HumidifierInfoField, HumidifierInfoReadout | null>;
 /** Reads one entity as the preview shows it. */
 export type EntityRead = (entityId: string | undefined) => NativeState | undefined;
 
@@ -117,70 +110,6 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         dialSetpoint: dialRange ? low : finiteNumber(dial?.temperature), dialHigh: dialRange ? high : undefined, dialReading: finiteNumber(dial?.currentTemperature),
         dialAction: dial ? titleCase(dialAction) : undefined, dialThermal: dial ? dialThermal : undefined,
         dialRange: dial ? dialRange : undefined, dialDimmed: dial ? !dialRange && dial.state === 'off' && dialThermal === 'idle' : undefined,
-      });
-    }
-    case 'humidifier@1': {
-      const input = source.inputs;
-      const power = read(input.powerEntityId), mode = read(input.modeEntityId);
-      const mist = read(input.mistLevelEntityId), target = read(input.targetHumidityEntityId);
-      const currentHumidity = numericState(read(input.currentHumidityEntityId));
-      const tank = read(input.tankRemovedEntityId), water = read(input.waterLowEntityId);
-      const tankRemoved = tank?.state === 'on', waterLow = water?.state === 'on';
-      const available = live(power), powerOn = available && power!.state === 'on';
-      const blocked = !available || tankRemoved || waterLow;
-      const modeText = live(mode) ? mode!.state : 'Manual';
-      const sleep = modeText === 'Sleep';
-      const savedMist = numericState(mist), savedTarget = numericState(target);
-      const targetHumidityValid = savedTarget !== undefined && savedTarget >= 40 && savedTarget <= 80;
-      const displayedMist = savedMist === undefined ? 5 : Math.min(9, Math.max(1, Math.round(savedMist)));
-      const displayedTarget = targetHumidityValid ? Math.round(savedTarget) : 50;
-      const fault = tankRemoved ? 'tank' : waterLow ? 'water' : undefined;
-      const output = read(input.humidifyingEntityId), humidifying = output?.state === 'on';
-      const temperature = read(input.currentTemperatureEntityId), currentTemperature = numericState(temperature);
-      const display = read(input.displayEntityId), warm = read(input.warmLevelEntityId);
-      const scheduleMaster = read(input.scheduleEnabledEntityId);
-      const warmLevel = numericState(warm), timerSeconds = numericState(read(input.timerRemainingEntityId));
-      const timer = read(input.timerMinutesEntityId);
-      const timerMinutes = numericState(timer);
-      const warmSetting = /^[+-]?\d+$/.test(warm?.state ?? '') ? warmLevel ?? 0 : 0;
-      const mistSetting = /^[+-]?\d+$/.test(mist?.state ?? '') ? savedMist : undefined;
-      const humidityText = currentHumidity === undefined ? 'Unavailable' : `${roundHalfAwayFromZero(currentHumidity)}%`;
-      const stateText = !available ? 'Unavailable' : !powerOn ? 'Off' : fault === 'tank' ? 'Tank Removed'
-        : fault === 'water' ? 'Water Low' : `${humidifying ? 'Humidifying' : 'On'} • ${humidityText}`;
-      // Info readouts follow their own input availability, not the power switch's phase.
-      const reading = (text: string | undefined, tone: HumidifierInfoTone = 'neutral'): HumidifierInfoReadout | null =>
-        text === undefined ? null : { text, tone };
-      const info = {
-        output: !available || ![output, tank, water].every(live) ? null
-          : fault === 'tank' ? reading('Tank Removed', 'danger') : fault === 'water' ? reading('Water Low', 'warning')
-            : humidifying ? reading('Humidifying', 'active') : powerOn ? reading('Idle', 'ok') : reading('Off'),
-        water: live(water) ? fault ? reading('Low', 'warning') : reading('OK', 'ok') : null,
-        tank: live(tank) ? tankRemoved ? reading('Removed', 'danger') : reading('Installed', 'ok') : null,
-        mode: live(mode) && ['Manual', 'Target Humidity', 'Sleep'].includes(modeText)
-          ? reading(modeText === 'Target Humidity' ? 'Auto Humidity' : modeText) : null,
-        display: live(display) ? reading(display?.state === 'on' ? 'On' : 'Off') : null,
-        warm: warmLevel === undefined ? null : reading(['Off', 'Low', 'Medium', 'High'][warmSetting] ?? `Level ${warmSetting}`),
-        humidity: currentHumidity === undefined ? null : reading(humidityText),
-        temperature: currentTemperature === undefined ? null : reading(`${roundHalfAwayFromZero(currentTemperature)}${temperature?.unit ?? '°'}`),
-        mist: !available || savedMist === undefined ? null
-          : reading(powerOn ? mistSetting === undefined ? 'Unavailable' : `Level ${mistSetting}` : `Saved ${mistSetting ?? 5}`),
-        timer: timerSeconds === undefined ? null : reading(timerSeconds <= 0 ? 'Off' : formatDuration('compact', 'seconds', timerSeconds)),
-      } satisfies HumidifierInfoReadings;
-      return done(source.model, phaseFor(loaded, power), {
-        stateText, powerOn, mode: modeText, fault, info,
-        displayOn: live(display) ? display!.state === 'on' : undefined,
-        schedulingOn: live(scheduleMaster) ? scheduleMaster?.state === 'on' : undefined,
-        timerMinutes: timerMinutes === undefined ? 0 : Math.min(720, Math.max(0, Math.round(timerMinutes))),
-        timerAvailable: live(timer),
-        mistLevel: live(mist) ? powerOn ? displayedMist : 0 : undefined,
-        currentMistLevel: powerOn && !blocked && live(mist) ? savedMist : undefined,
-        targetHumidity: live(target) ? displayedTarget : undefined,
-        currentHumidity, humidityText,
-        canSetMist: !blocked && !sleep && live(mist),
-        canSetTarget: !blocked && modeText === 'Target Humidity' && live(target),
-        targetHumidityValid,
-        canTogglePower: available && (powerOn || fault === undefined),
-        canToggleDisplay: available && powerOn && !sleep && fault === undefined && live(display),
       });
     }
     case 'custom-lights@1': {

@@ -23,7 +23,7 @@ import { AddressedField } from '../logic-fields/AddressedField';
 import { useLogicFields } from '../logic-fields/LogicFields';
 import {
   addStopper, authoredThermostat, betweenChoices, recallThermostat, rememberThermostat, thermostatFor, rebindThermostat, betweenOf, callFormOf, callForms, dialStarts, fromThermostat, removeStopper, restart,
-  stoppersOf, withBetween, withCallForm, isThermostatDial, thermostatSourceId, thermostatView, withThermostatView, bedSideTargetDial, humidifierNumberDial, isBedSideDial, isHumidifierNumberDial,
+  stoppersOf, withBetween, withCallForm, isThermostatDial, thermostatSourceId, thermostatView, withThermostatView, bedSideTargetDial, isBedSideDial,
   type BetweenChoice, type CallForm, type DialNodeShape, type DialStart,
 } from '../../shared/composition/dial-control-edit';
 
@@ -115,7 +115,7 @@ function StartFrom({ path, current }: { path: EditorPath; current: DialStart }) 
   const [asking, setAsking] = useState<DialStart>();
   const node = () => valueAt(document, path) as unknown as DialNodeShape;
   const pick = (to: string) => {
-    if (to === 'bed' || to === 'humidifier-mist' || to === 'humidifier-target') {
+    if (to === 'bed') {
       setAsking(to);
       return;
     }
@@ -145,22 +145,13 @@ function StartFrom({ path, current }: { path: EditorPath; current: DialStart }) 
   };
   const bedSources = document.dataSources.filter(source => source.kind === 'model'
     && source.model === 'bedroom-provider@1' && source.inputs.kind === 'bed-side');
-  const humidifier = asking === 'humidifier-mist' ? 'mist' : asking === 'humidifier-target' ? 'target-humidity' : undefined;
   return <Group title="Start From">
     <Row><span className="w2-row-label">Preset</span><SelectMenu label="Preset" value={asking ?? current} options={dialStarts} onChange={pick}/></Row>
     {asking === 'thermostat' && <Row><EntityField label="Choose a Thermostat" restrict={['climate']} onPick={row => choose(row.entityId)}/></Row>}
     {asking === 'bed' && <SourceField label="Choose a Bed" acceptsEntity={false} models={bedSources}
       onPickEntity={() => {}} onPickSource={chooseBed}/>}
-    {humidifier && <SourceField label="Choose a Humidifier" acceptsEntity={false} models={humidifierSources(document)}
-      onPickEntity={() => {}} onPickSource={sourceId => {
-        setAsking(undefined);
-        onChange(replaceAt(document, path, humidifierNumberDial(node(), sourceId, humidifier)));
-      }}/>}
   </Group>;
 }
-
-const humidifierSources = (document: CompositionDocument) =>
-  document.dataSources.filter(source => source.kind === 'model' && source.model === 'humidifier@1');
 
 // MARK: One stopper
 
@@ -240,7 +231,6 @@ export function DialControlInspector({ path, own }: { path: EditorPath; /** In a
   const node = valueAt(document, path) as unknown as DialNodeShape | undefined;
   if (!node) return null;
   if (isBedSideDial(node)) return <BedSideDialInspector path={path} node={node} own={own}/>;
-  if (isHumidifierNumberDial(node)) return <HumidifierDialInspector path={path} node={node} own={own}/>;
   const props = node.props as Obj;
   const thermostat = thermostatSourceId(node);
   const at = (...rel: (string | number)[]): EditorPath => [...path, ...rel];
@@ -353,52 +343,6 @@ function BedSideDialInspector({ path, node, own }: { path: EditorPath; node: Dia
     </Group>
     <Group title="Accessibility">
       <Leaf node={path} path={at('a11y', 'label')} label="Spoken Name"/>
-    </Group>
-  </OwnContext.Provider>;
-}
-
-function HumidifierDialInspector({ path, node, own }: { path: EditorPath; node: DialNodeShape; own?: OwnRow }) {
-  const { document, onChange } = useRows();
-  const binding = node.binding as Obj;
-  const props = node.props as Obj;
-  const labels = props.labels as Obj;
-  const command = binding.command === 'mist' ? 'mist' : 'target-humidity';
-  const source = document.dataSources.find(item => item.id === binding.sourceId);
-  const at = (...rel: (string | number)[]): EditorPath => [...path, ...rel];
-  const mine = (...rel: (string | number)[]) => (row: ReactNode) => <Mine path={at(...rel)}>{row}</Mine>;
-  const copy = (key: string, label: string, optional = false) => mine('props', 'labels', key)(
-    <Row><TextField label={label} value={typeof labels[key] === 'string' ? labels[key] as string : ''} onChange={text => {
-      if (optional && !text) {
-        const { [key]: _gone, ...rest } = labels; void _gone;
-        onChange(replaceAt(document, at('props', 'labels'), rest));
-      } else onChange(replaceAt(document, at('props', 'labels', key), text));
-    }}/></Row>
-  );
-  return <OwnContext.Provider value={own ? { own, depth: path.length } : undefined}>
-    <Group title="Humidifier">
-      <SourceField label="Humidifier" current={source} acceptsEntity={false} models={humidifierSources(document)}
-        onPickEntity={() => {}} onPickSource={sourceId => onChange(replaceAt(document, at('binding', 'sourceId'), sourceId))}/>
-      <Row><span className="w2-row-label">Projection</span><span className="w2-summary">humidifier-number@1</span></Row>
-      <Row><span className="w2-row-label">Command</span><span className="w2-summary">{command === 'mist' ? 'Mist' : 'Target Humidity'}</span></Row>
-    </Group>
-    <Group title="Copy">
-      {copy('action', 'Action')}
-      {copy('loading', 'Loading')}
-      {copy('unavailable', 'Unavailable')}
-      {copy('failed', 'Failed')}
-      {command === 'mist' ? <>{copy('off', 'Off')}{copy('sleep', 'Sleep')}</>
-        : <>{copy('invalidTarget', 'Invalid Target')}{copy('highTarget', 'High Target')}</>}
-      {props.faultFeedback !== 'shared' && <>{copy('tankFault', 'Tank Fault')}{copy('waterFault', 'Water Fault')}</>}
-      {copy('footnote', 'Footnote', true)}
-    </Group>
-    <Group title="Presentation">
-      <Row><span className="w2-row-label">Feedback</span><span className="w2-summary">{props.faultFeedback === 'shared' ? 'Shared Notice' : 'This Dial'}</span></Row>
-      {command === 'target-humidity' && <ChoiceRow label="Heading" value={props.presentation ? 'section-heading' : 'none'}
-        options={[{ value: 'none', label: 'None' }, { value: 'section-heading', label: 'Section Heading' }]}
-        onChange={value => {
-          const { presentation: _removed, ...rest } = props;
-          onChange(replaceAt(document, at('props'), value === 'section-heading' ? { ...rest, presentation: { type: value } } : rest));
-        }}/>}
     </Group>
   </OwnContext.Provider>;
 }

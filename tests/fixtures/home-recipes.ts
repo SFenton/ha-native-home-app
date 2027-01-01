@@ -30,8 +30,7 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   ]);
   for (const [suffix, projection, target] of [
     ['lights', 'lights', 'light.demo_study'],
-    ['climate', 'climate', 'sensor.demo_temperature'],
-    ['contacts', 'contacts', 'binary_sensor.demo_window'],
+    ['entity', 'entity', 'sensor.demo_temperature'],
   ] as const) {
     const source: Source = { ...clone(status), inputs: {
       ...clone(status.inputs), projection, format: 'room', entityIds: [{ type: 'literal', value: target }],
@@ -50,7 +49,6 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   ]);
   add('light-tile', detail.components);
   add('room-overview-tile', grid.children, [
-    'rooms: contact member kind/count metadata and detail routing',
     'lights: room-group power disc attachment for lights overview cards',
   ]);
   add('status-chip', rail.children, [

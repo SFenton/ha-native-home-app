@@ -1,4 +1,5 @@
 import type { Json } from '../../shared/types';
+import InkField, { type InkSide, type InkValue } from '../pickers/InkField';
 import ColorPairField, { type ColorPairValue } from '../pickers/ColorPairField';
 import { IconField } from '../pickers/PickerField';
 import { GlyphByName } from '../../preview2/nodes/shared';
@@ -12,10 +13,10 @@ const pairBackground = (pair: SolidPair) => `linear-gradient(135deg, ${hexOf(pai
 /** A pair in words: "Orange in light mode, Purple in dark mode". */
 export const pairName = (pair: SolidPair) => `${colorName(hexOf(pair.light))} in light mode, ${colorName(hexOf(pair.dark))} in dark mode`;
 
-/** The looks a value can be: an icon, a glyph color, a fill color, or a readout's tone (one of six words). */
-export type LookKind = 'icon' | 'glyph' | 'fill' | 'tone';
+/** The looks a value can be: an icon, a glyph color, a fill color, an ink (a color with an opacity), or a readout's tone (one of six words). */
+export type LookKind = 'icon' | 'glyph' | 'fill' | 'ink' | 'tone';
 /** Whether a look is a color. */
-export const isColorLook = (look: LookKind) => look === 'glyph' || look === 'fill';
+export const isColorLook = (look: LookKind) => look === 'glyph' || look === 'fill' || look === 'ink';
 const isSystemSecondary = (value: Json | undefined): boolean =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
   && value.type === 'system-ink' && value.role === 'secondary';
@@ -39,6 +40,7 @@ export default function LookControl({ look, value, onChange, label, path }: { lo
         onClick={() => onChange({ type: 'solid-rgb', red: 0, green: 0, blue: 0 })}>Use a Custom Color</button>
     </div>;
   }
+  if (look === 'ink') return <InkField label={label} path={path} allowPair value={(value ?? { type: 'solid-rgb', red: 0, green: 0, blue: 0 }) as unknown as InkValue} onChange={(next, live) => onChange(next as unknown as Json, live)}/>;
   return <ColorPairField label={label} path={path} value={(value ?? { type: 'standard' }) as unknown as ColorPairValue} allowStandard={look === 'fill'} allowPair
     onChange={(next, live) => onChange(next as unknown as Json, live)}/>;
 }

@@ -45,6 +45,34 @@ describe('ha-entity', () => {
   });
 });
 
+describe('a Data Flow of one answer', () => {
+  const light = (id: string) => ({ type: 'literal' as const, value: `light.demo_${id}` });
+  const lit = { id: 'lit', op: 'filter', where: { type: 'compare', op: 'eq', left: { type: 'item', path: ['state'] }, right: { type: 'literal', value: 'on' } } };
+  const flow = (id: string, steps: unknown[], kind: string, request: unknown = { type: 'entities', entityIds: [light('a'), light('b')], attributes: [] }) =>
+    ({ id, kind: 'model', model: 'pipeline@1', inputs: { title: id, parameters: [], request, steps, output: { kind }, schema: { kind: 'any' } } });
+  const doc = { dataSources: [
+    flow('count', [lit, { id: 'n', op: 'count' }], 'scalar'), flow('first', [lit, { id: 'one', op: 'first' }], 'record'),
+    flow('asks', [], 'record', { type: 'service-response', domain: 'todo', service: 'get_items', timeoutSeconds: 10, responseShape: { kind: 'any' } }),
+  ] } as never;
+
+  it('reads the value or a field of the record, and follows the house and a simulated change', () => {
+    const states = [entity('light.demo_a', 'off'), entity('light.demo_b', 'on')];
+    const e = createEnvironment(doc, house(...states));
+    expect(e.read('count', ['value'])).toEqual(value(1));
+    expect(e.read('first', ['entityId'])).toEqual(value('light.demo_b'));
+    expect(e.read('first', ['nothing'])).toEqual(unavailable);
+    const turned = createEnvironment(doc, house(...states), { ...emptyOverlay, entities: { 'light.demo_a': { state: 'on' } } });
+    expect(turned.read('count', ['value'])).toEqual(value(2));
+  });
+  it('is unavailable when the flow gave nothing or must ask a server, and loading before the house has answered', () => {
+    const e = createEnvironment(doc, house(entity('light.demo_a', 'off')));
+    expect(e.read('count', ['value'])).toEqual(value(0));
+    expect(e.read('first', ['entityId'])).toEqual(unavailable);
+    expect(e.read('asks', ['total'])).toEqual(unavailable);
+    expect(createEnvironment(doc, {}).read('count', ['value'])).toEqual(loading);
+  });
+});
+
 describe('power-toggle', () => {
   const id = 'hc-guest-0', entityId = 'input_boolean.demo_entity_122';
   it('projects on, off, unavailable and loading', () => {
@@ -75,57 +103,37 @@ describe('home-status', () => {
     expect(project('hc-status-lights', house())).toMatchObject({ phase: 'unavailable' });
     expect(project('hc-status-lights', {})).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading', state: 'loading' } });
   });
-  it('words a contact item, a contact summary and an entity projection', () => {
-    const contact = 'binary_sensor.demo_entity_77';
-    expect(project('hc-reading-binary-sensor-demo-entity-77', house(entity(contact, 'on'))).fields.stateText).toBe('Open');
-    expect(project('hc-reading-binary-sensor-demo-entity-77', house(entity(contact, 'off'))).fields.stateText).toBe('Closed');
-    expect(project('hc-status-contacts', house(entity(contact, 'on'), entity('binary_sensor.demo_entity_78', 'off'), entity('binary_sensor.demo_entity_289', 'off'))).fields)
-      .toMatchObject({ stateText: '1 Open', state: 'open-home', isActive: true });
-    expect(project('hc-status-contacts', house(entity(contact, 'off'), entity('binary_sensor.demo_entity_78', 'off'), entity('binary_sensor.demo_entity_289', 'off'))).fields)
-      .toMatchObject({ stateText: 'All Closed', state: 'idle' });
+  it('gives an entity projection its state as it is', () => {
     expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'on'))).fields).toMatchObject({ stateText: 'on', state: 'on', family: 'neutral' });
     expect(project('hc-status-security', house(entity('alarm_control_panel.demo_entity_125', 'armed_home'))).fields).toMatchObject({ stateText: 'armed_home', state: 'armed_home' });
   });
-  it('words a climate range', () => {
-    expect(project('hc-status-climate', house(entity('input_text.demo_entity_127', '68-72'))).fields.stateText).toBe('68-72');
-  });
-  it.each(['room', 'detail'] as const)('falls back through climate %s helper, unitless sensors and the configured member count', format => {
-    const base = structuredClone(source('hc-status-climate'));
-    if (base.kind !== 'model' || base.model !== 'home-status@1') throw new Error('Expected the climate source');
-    const low = 'sensor.demo_low', high = 'sensor.demo_high', vent = 'cover.demo_vent', helper = 'input_text.demo_range';
-    const configured = {
-      ...base,
-      inputs: { ...base.inputs, format, entityIds: [low, high, vent].map(value => ({ type: 'literal' as const, value })),
-        rangeEntityId: { type: 'literal' as const, value: helper } },
-    };
-    const run = (states: NativeState[], h = house(...states)) => projectSource(configured, h, emptyOverlay, literalOf);
-    const readings = [entity(low, '69.87'), entity(high, '74.56'), entity(vent, '100')];
-    expect(run([entity(helper, '65.18°F - 70.94°F'), ...readings]).fields).toMatchObject({
-      stateText: '65.1°F - 70.9°F', state: 'idle', phase: 'ready',
-    });
-    expect(run([entity(helper, 'unknown'), ...readings]).fields).toMatchObject({
-      stateText: '69.8 - 74.5', state: 'idle', phase: 'ready',
-    });
-    expect(run([entity(helper, 'unknown'), entity(low, '69.87'), entity(high, 'unavailable'), entity(vent, '100')]).fields.stateText).toBe('69.8');
-    expect(run([entity(helper, 'unknown')]).fields).toMatchObject({
-      stateText: '3 sensors', state: 'idle', phase: 'ready', total: 3, unavailableCount: 3,
-    });
-  });
-  it('keeps climate loading, empty, item and summary unavailable behaviour', () => {
-    const base = structuredClone(source('hc-status-climate'));
-    if (base.kind !== 'model' || base.model !== 'home-status@1') throw new Error('Expected the climate source');
-    const sensor = 'sensor.demo_only';
-    const configured = (format: 'room' | 'item' | 'summary', ids: string[] = [sensor]) => ({
-      ...base, labels: { ...base.labels, unavailable: 'Offline' },
-      inputs: { ...base.inputs, format, entityIds: ids.map(value => ({ type: 'literal' as const, value })), rangeEntityId: undefined },
-    });
-    expect(projectSource(configured('room'), {}, emptyOverlay, literalOf)).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading' } });
-    expect(projectSource(configured('room', []), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'ready', fields: { state: 'empty', stateText: 'No configured sensors' } });
-    for (const format of ['item', 'summary'] as const) {
-      expect(projectSource(configured(format), house(), emptyOverlay, literalOf)).toMatchObject({
-        phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Offline' },
-      });
+  it('says the text of a range helper as Home Assistant wrote it, and has no reading without one', () => {
+    const helper = 'input_text.demo_entity_127';
+    expect(project('hc-status-climate', house(entity(helper, '68.0°F - 72.9°F')))).toMatchObject({ phase: 'ready', fields: { stateText: '68.0°F - 72.9°F', family: 'neutral', isActive: false } });
+    expect(project('hc-climate-demo-room-1-source', house(entity('input_text.demo_entity_272', '70.1°F'))).fields).toMatchObject({ stateText: '70.1°F', format: 'room' });
+    for (const states of [house(), house(entity(helper, 'unknown')), house(entity(helper, 'unavailable'))]) {
+      expect(project('hc-status-climate', states)).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Unavailable' } });
     }
+  });
+  it('takes the words "Unknown" and "Unavailable" a helper holds as its text, as the app does', () => {
+    for (const text of ['Unknown', 'Unavailable', 'UNKNOWN']) {
+      expect(project('hc-status-climate', house(entity('input_text.demo_entity_127', text)))).toMatchObject({ phase: 'ready', fields: { state: text, stateText: text } });
+    }
+  });
+  it('keeps loading and empty words, and an authored unavailable word, for every format', () => {
+    const base = structuredClone(source('hc-status-climate'));
+    if (base.kind !== 'model' || base.model !== 'home-status@1') throw new Error('Expected the range source');
+    for (const format of ['room', 'item', 'summary'] as const) {
+      const configured = (ids: string[]) => ({ ...base, labels: { ...base.labels, unavailable: 'Offline' },
+        inputs: { ...base.inputs, format, entityIds: ids.map(value => ({ type: 'literal' as const, value })) } });
+      expect(projectSource(configured(['sensor.demo_only']), {}, emptyOverlay, literalOf)).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading' } });
+      expect(projectSource(configured([]), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'ready', fields: { state: 'empty', stateText: 'No configured sensors' } });
+      expect(projectSource(configured(['sensor.demo_only']), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Offline' } });
+    }
+  });
+  it('counts the members that have no reading', () => {
+    const some = house(entity(lights[0], 'on'), entity(lights[1], 'unavailable'));
+    expect(project('hc-status-lights', some).fields).toMatchObject({ stateText: '1 On', count: 1, total: 6, unavailableCount: 5 });
   });
 });
 
@@ -138,23 +146,6 @@ describe('home-light', () => {
     expect(project(id, house(entity('light.demo_entity_307', 'off'), entity('light.demo_entity_309', 'on'))).fields.isOn).toBe(true);
     expect(project(id, house())).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', isOn: false } });
     expect(project(id, {})).toMatchObject({ phase: 'loading' });
-  });
-});
-
-describe('alarm-mode and security-door', () => {
-  it('projects the alarm state and activity', () => {
-    const panel = 'alarm_control_panel.demo_entity_125';
-    expect(project('source-security-panel', house(entity(panel, 'disarmed')))).toMatchObject({ phase: 'ready', fields: { state: 'disarmed', isActive: false } });
-    expect(project('source-security-panel', house(entity(panel, 'armed_away'))).fields).toMatchObject({ state: 'armed_away', isActive: true });
-    expect(project('source-security-panel', house(entity(panel, 'unknown')))).toMatchObject({ phase: 'unavailable' });
-    expect(project('source-security-panel', {})).toMatchObject({ phase: 'loading' });
-  });
-  it('projects a lock and a garage door', () => {
-    expect(project('hc-door-1', house(entity('lock.demo_entity_406', 'locked')))).toMatchObject({ phase: 'ready', fields: { kind: 'lock', state: 'locked', isActive: false, isError: false } });
-    expect(project('hc-door-1', house(entity('lock.demo_entity_406', 'jammed'))).fields).toMatchObject({ isActive: true, isError: true });
-    expect(project('hc-door-2', house(entity('cover.demo_entity_393', 'closed'))).fields).toMatchObject({ kind: 'garage', isActive: false });
-    expect(project('hc-door-2', house(entity('cover.demo_entity_393', 'open'))).fields).toMatchObject({ kind: 'garage', isActive: true });
-    expect(project('hc-door-2', house())).toMatchObject({ phase: 'unavailable' });
   });
 });
 

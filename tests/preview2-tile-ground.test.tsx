@@ -554,4 +554,23 @@ describe('Preview2 tile ground', () => {
     expect(hasFlat('tc-ground-disabled')).toBe(false);
     expect(hasFlat('tc-ground-off')).toBe(false);
   });
+
+  it('follows the color an entity holds, clamped so white words read, and falls back to the exact ground', () => {
+    const { document, house } = tilecontractStory();
+    const page = document.pages.find(item => item.id === 'page-tc-ground')!;
+    document.dataSources.push({ id: 'tint', kind: 'ha-entity', entityId: { type: 'literal', value: 'input_text.demo_tint' } });
+    const ground = page.components.flatMap(node => 'children' in node ? node.children : [node]).find(node => node?.id === 'tc-ground-pair') as unknown as { offFill: unknown };
+    ground.offFill = { type: 'bound-color', value: { type: 'read', from: { type: 'source', sourceId: 'tint', path: ['state'] }, as: 'string', missing: 'unavailable' }, fallback: { type: 'solid-rgb', red: 1, green: 2, blue: 3 } };
+    const shown = (state: string) => {
+      const states = new Map(house.states); states.set('input_text.demo_tint', { entityId: 'input_text.demo_tint', state } as never);
+      const view = render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: page.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+        window={previewWindows[0]} bezel={false} house={{ ...house, states }} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+      const styled = view.container.querySelector<HTMLElement>('[data-sel="node:tc-ground-pair"] [style*="--off-fill"]')!;
+      const out = [styled.style.getPropertyValue('--off-fill'), styled.style.getPropertyValue('--rest-ink')]; cleanup(); return out;
+    };
+    const [fill, ink] = shown('rgba(255, 215, 0, 1)');
+    expect(fill).toMatch(/^rgb\(\d+ \d+ 0\)$/);
+    expect(ink).toBe('#FFFFFF');
+    expect(shown('Unknown')[0]).toBe('rgb(1 2 3)');
+  });
 });

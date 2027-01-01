@@ -109,18 +109,6 @@ its tree uses, in sorted order.
 | `primary-button` | title, optional icon, action, explicit empty props | `UKPrimaryButton`; local/navigation actions only |
 | `row-collection` | providerId and loading/empty/unavailable/error/stale copy | injected `ServerUIRowCollection`, at most 100 unique read-only rows; no paging, filtering, row actions or virtualization |
 
-The existing `row-collection` wire may instead be provider-projected with
-`props: { "providerId": <humidifier@1 source>, "projection": "humidifier-activities@1", ... }`.
-The exact `humidifier@1` device source owns activity availability and row identity; the author keeps the ordinary
-loading, empty, unavailable, error and stale copy plus the optional `emptyMessage`. A projection demands
-`sh.row-humidifier-activities@1` alongside `sh.row-collection@1` and the existing `sh.humidifier@1` demand.
-That capability is Studio-known and Native-pending. A projected list rejects `rowAction` and `refreshable` as
-`invalid_combination` even when the latter is `false`, and names only a declared Humidifier model
-(`invalid_reference` for missing, `binding_type` for another source). Plain row collections and `collection` keep
-their existing wire. Studio's preview is passive: without explicit Show state data it draws the authored unavailable
-state, never an invented successful empty list. This freezes a staged candidate only; mounted geometry, design
-comparison and the matching Native reader still determine whether the presentation can ship.
-
 `row` and `primary-button` reject domain actions. A domain-specific busy/failure
 and confirmation adapter is required before such commands can be exposed there;
 the existing action tile keeps its existing power semantics.
@@ -275,7 +263,7 @@ source and asset references use selectors. Components can move between pages,
 modals and grids; self/descendant parenting is rejected. Moving to a surface
 resets its span to the only supported value, 1.
 
-Text, tile-grid, navigation-tile, action-tile, alarm-panel and door-tile variants expose their supported
+Text, tile-grid, navigation-tile and action-tile variants expose their supported
 Properties, native spacing/dimension policies, actions, confirmations, bindings,
 symbol names and unavailable text. Sheets expose full height or canonical
 content fitting following the root/top page, local navigation and close policies.
@@ -296,9 +284,10 @@ the native renderer owns the moving atmosphere layers. A target without the
 capability refuses the publication rather than drawing a substitute.
 Fixed native policy constants are visible but read-only.
 
-`modals[].presentation.subtitle` is an optional text slot for the sheet root
+`modals[].presentation.subtitle` is an optional text slot for the sheet
 (`sh.sheet-subtitle@1`). It accepts a literal, a typed string read, or a string
-expression. Pushed levels have no copy of the subtitle; Back resolves it
+expression. A modal pushed inside another sheet (`sh.sheet-modal-push@1`) shows its own;
+pushed pages and levels have none. Back resolves the root's
 against the current state without drawing or remembering unseen updates.
 The sheet keeps the same binding's last shown text while loading, and `whenUnavailable: "keep"`
 keeps its last answer rather than its fallback. Changing or removing the
@@ -576,63 +565,7 @@ Rules the corpus pins down:
   It displays a signed level on a neutral ring with a thermal handle and a current-temperature caption when available.
   It uses its authored scope copy; Studio previews the choices without issuing a bed command.
   The app's bedroom controller decides which edits and choices are allowed.
-- **Humidifier atoms** keep their `humidifier@1` source and `room-device-control` wire. The preview projects the source's
-  individual entities into the same numeric dial face used by authored controls: modal mist 0–9, compact relative humidity
-  40–80% in 5% steps, with the canonical reading marker and comfort/high bands. Edit mode is inert; Use follows power,
-  mode, fault and per-entity availability, and the preview sends no Home Assistant action. Native revalidates the same typed
-  source at release and sends one domain intent. Info readouts use the entities required by each field: a missing power
-  state does not hide a working humidity or temperature sensor. The atom supplies the loading and unavailable copy.
-  The ordinary `status-pill` host also has one closed provider projection:
-  `{ "projection": "humidifier-info@1", "sourceId": <humidifier@1 source>,
-  "info": "output" | "water" | "tank" | "mode" | "display" | "warm" | "humidity" | "temperature" | "mist" | "timer" }`.
-  It keeps the existing node base and required icon, while projected props are exactly
-  `{ "labels": { "loading", "unavailable", "tankFault"?, "waterFault"? }, "faultFeedback"?: "shared" }`.
-  Both fault labels are required unless `faultFeedback` is `shared`; no action, generic value/detail/tone slot or
-  legacy room-device field crosses this boundary. The projection derives `sh.status-pill-humidifier-info@1` together
-  with `sh.status-pill@1`, `sh.bindings@1` and `sh.humidifier@1`; shared feedback additionally derives the existing
-  `sh.humidifier-fault-notice@1`. It remains pending. Preview dispatches the new wire to the same Humidifier device-cell
-  readout and shared source projection as the old `room-device-control` atom, never to generic pill geometry or an action.
-  A passive `humidifier-fault-notice` uses the same `binding.sourceId`; it has no options, action, control details or
-  presentation, and draws the existing projection's tank-before-water fault from `props.labels.tankFault` and
-  `props.labels.waterFault`. Both labels remain required on the notice and on legacy atoms. Only an existing Humidifier
-  atom may opt into `props.faultFeedback: "shared"`; then its unused fault pair may be omitted. That opt-in suppresses
-  only the shared fault copy, never loading, genuine unavailability, Target warnings or local refusal feedback. The notice
-  and the suppressor each declare `sh.humidifier-fault-notice@1`; it is pending until native targets ship that capability.
-  The compiler never searches for a mounted notice, invents ownership, reads raw fault sensors or adds a write.
-  The `inline-alert` alternative uses `{ "projection": "humidifier-fault@1", "sourceId": <humidifier@1 source> }`
-  with `props: { "labels": { "tankFault", "waterFault" } }`, a required icon and the standard identity and layout.
-  Both messages must be nonempty. No action, visibility predicate, tone or room-device control details are accepted.
-  The new `sh.inline-alert-humidifier-fault@1` capability is pending. The alert itself does not require the legacy notice
-  capability; controls opting into shared fault feedback still require it. Both wires render the same passive warning.
-  A generic `dial-control` can bind the same typed source with
-  `{ "projection": "humidifier-number@1", "sourceId": <humidifier source>, "command": "mist" | "target-humidity" }`.
-  This closed projection owns no service, entity address, range, stopper, reading, ink, size, accessibility override or gate:
-  both commands reuse the legacy Humidifier dial's source policy, fixed face, copy, availability and disablement. Its props carry
-  action/loading/unavailable/failed copy, Mist off/sleep copy or Target invalid/high-target copy, the existing per-dial
-  `tankFault`/`waterFault` pair unless `faultFeedback: "shared"` opts out, and optional nonempty footnote copy. Only a Target
-  command may carry `presentation: { "type": "section-heading" }`. In the Dial Inspector, **Start From** offers **Humidifier Mist**
-  and **Humidifier Target**. Both ask for an existing Humidifier model; Target also offers the optional section heading.
-  Studio dispatches Bed and Humidifier projections explicitly, keeps the legacy atoms on their old wire, and lets Preview
-  edits stay local without dispatching a service. The projection derives
-  `sh.dial-humidifier-number@1` only when mounted, alongside `sh.dial-control@1`, `sh.bindings@1` and `sh.humidifier@1`, plus
-  the existing presentation/shared-notice opt-ins when named. It remains pending; no production migration is allowed until native ships it.
-  A generic `bound-control` has a closed boolean projection for Humidifier Power, Display and Scheduling:
-  `{ "projection": "humidifier-boolean@1", "sourceId": <humidifier source>, "command": "power" | "display" | "scheduling" }`.
-  The node keeps only `id`, `title`, `layout`, `type`, its switch `icon` and
-  `props: { "kind": "toggle", "labels": ... }`. All commands require loading, unavailable and failed copy, plus the
-  tank/water fault pair unless `faultFeedback: "shared"` delegates that pair to an existing same-source notice.
-  Power alone may opt into `presentation: { "type": "capsule" }`; a capsule has no authored icon and requires `on` and
-  `off` as its next-action copy. Switches require an authored SF Symbol; `on` and `off` are refused there. A capsule on
-  Display or Scheduling is invalid, and no raw action, predicate, visibility gate, `family`, option, value, range or row
-  face can cross the closed boundary. The provider remains the sole source of state, readiness and typed dispatch.
-  The Toggle Inspector applies Power switch, Power capsule, Display or Scheduling presets only after the author chooses an
-  existing `humidifier@1` model. Preview edits are local, with zero service dispatch. The Scheduling preview shows the master
-  switch state but stays read-only because the entity snapshot does not contain loaded activity rules. Native requires loaded,
-  nonempty activities, an available schedule master and no active vacation before changing the master. This does not edit activities.
-  The projection derives `sh.bound-humidifier-boolean@1` only when mounted, alongside
-  `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; presentation and shared-fault capabilities are opt-in.
-  Scheduling also requires `sh.humidifier-scheduling@1` and `sh.bound-humidifier-scheduling@1` so that readers
-  supporting only Power and Display reject it. The legacy Scheduling wire remains supported.
+- **Climate presentations.**
   For a Climate switch, `bound-control` kind `toggle` also accepts `{ "projection": "climate-toggle@1", "sourceId": <climate@1 source> }`.
   The source must target a `switch` or `input_boolean`. The node takes a standard icon and optional visibility, and its props
   take `hint`, `loadingText`, `unavailableText` and `errorText`. No control value, gate, face or raw command fields are accepted:
@@ -649,24 +582,6 @@ Rules the corpus pins down:
   `props.notice` uses the legacy notice’s mode policy, tone and copy. Both forms use the same provider-owned Away, vacation,
   unknown and unavailable rules, with no command slot. The new capability is `sh.inline-alert-climate-away@1`.
   Both are pending for publication until the matching Native reader ships; legacy Hub and Notice wires still compile.
-  A generic `bound-control` Choice can render the existing Mode, Mist Presets or Warm Mist segmented section with
-  `{ "projection": "humidifier-choice@1", "sourceId": <humidifier source>, "command": "mode" | "presets" | "warm" }`.
-  Author one to nine distinct ordered `{ value, label }` options: `Manual`, `Target Humidity` or `Sleep` for Mode;
-  `"1"`–`"9"` for Mist Presets; `"0"`–`"3"` for Warm Mist. Loading, unavailable and failed labels are required, with
-  an optional footnote and a tank/water fault pair unless `faultFeedback: "shared"` delegates it to the same-source notice.
-  The Choice Inspector's **Start From** presets apply only after the author picks an existing `humidifier@1` model.
-  They expose labels, order and typed values, not actions, predicates, icons or alternate faces. Preview is passive;
-  Native's retained provider still owns selection, Sleep and fault gating, optimistic feedback, and command dispatch.
-  Existing `room-device-control` Choices remain readable. The mounted projection adds `sh.bound-humidifier-choice@1`
-  alongside `sh.bound-control@1`, `sh.bindings@1` and `sh.humidifier@1`; it remains pending until Native ships it.
-  The same Humidifier source may feed a generic `row-collection` through
-  `{ "projection": "humidifier-activities@1", "providerId": <humidifier source> }`. The node has no authored row
-  action or refresh policy; loading, empty, unavailable, error and stale copy remain authored, as does the optional
-  `emptyMessage`. The Rows from picker in Studio offers **Humidifier Activities** for compatible model sources only,
-  writes provider and projection in one change, and removes stale row-action/refresh fields. Choosing a Data Flow,
-  built-in list or new flow removes the projection. Preview can force an ordinary list state but otherwise reports
-  unavailability rather than manufacturing activity data or making an HA request. The mounted projection derives
-  `sh.row-humidifier-activities@1`; that requirement is not a presentation approval.
 - **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
   body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
   The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
@@ -817,37 +732,25 @@ bounded RGB channels and status copy are generated structured inspector fields,
 not expressions or raw-JSON-only controls. Source variants retain `kind: model`;
 the fixed `model` policy identifies the selected adapter.
 
-### Alarm panels and door controls
+### Security System (a template, not a node kind)
 
-`alarm-panel` adds `sh.alarm-panel@1` and binds `props.sourceId` to an
-`alarm-mode@1` source. The generated inspector exposes the ordered `modes`
-(state, label, hint, SF symbol, RGB fill), `states` and `fallback` appearances,
-subtitle, since prefix/separator, loading/unavailable/hidden/error/pending copy,
-triggered wash and confirmation copy. States/modes cannot repeat. Native policy
-maps the four supported modes to explicit services; it is not editable. Disarm
-always asks using a native alert, and Cancel always sends nothing.
+The library's **Security System** (Components, Ready-Made) places a card that shows
+an alarm panel's state over a row of four buttons. Drag it onto a page, a section
+or a modal, then choose the entity. `src/shared/composition/security-system-template.ts`
+is its data: a `componentLibrary` entry with one `entity` parameter, built from a
+`stack`, `symbol`, `text` and `tile-grid`. Neither the contract, the compiler nor
+the app knows what it controls.
 
-An alarm panel is a primitive: compose it in a normal page or standalone modal,
-or push its page from Quick Links into the current modal's local stack. The
-renderer does not select a whole feature controller by page ID.
+- **Buttons**: each is a `stack` with a tap. Add, copy, reorder or remove them in
+  the template like any node in a grid, or change one placed card alone.
+- **Actions**: each tap is a `call-service` with its own service, target, optimistic
+  state and `confirmation`. It runs only from a settled state, never the current one.
+- **Looks**: each `fill`, `border`, `ink` and `tint` is a rule over the state
+  (`sh.ink-rules@1`), so the button that matches the state lights up. The badge is a
+  symbol on a disc (`sh.symbol-disc@1`).
 
-`door-tile` binds `props.sourceId` and `props.kind` to a `security-door@1`
-source (`sh.security-door@1`). Inputs are a literal `entityId` and `kind: lock`
-(`lock.*`) or `kind: garage` (`cover.*`). The inspector exposes state copy,
-symbols, fills, active/error appearance, failure/sending copy and action labels.
-Both body and disc use the same canonical command. Locks use explicit lock/unlock;
-garages use the existing open/close/reverse controller and its feedback, lockout
-and timeout rules, not a generic cover Stop or power-toggle adapter.
-
-Immutable commands revalidate the target and live state at execution.
-Publication cannot remove or retarget a pending source or control; feedback
-timeout/live acknowledgement does not end the actual network lifetime.
-`src/shared/composition/security-example.ts` shows the synthetic local-push and
-standalone-sheet recipes. `tests/fixtures/security-nodes.json` is the same
-synthetic wire fixture used by native Core and hosted tests.
-
-These are atomic security controls, **not** a complete Security-page recipe.
-Camera, contacts/status rail, split sections and conditional guest-presence
+These are building blocks, **not** a complete page recipe.
+Camera, status rail, split sections and conditional guest-presence
 composition still require the owning camera/shell interfaces. No unsupported
 surface is replaced with a successful placeholder.
 
@@ -900,7 +803,7 @@ A tile applies a style by id:
 - **An unavailable or unknown entity** takes the style's first rule of the `unknown` class, whatever the authored `fallback` says.
   A style with none gets one made for it, as the app does: the node's own icon, the words "Unavailable", unlit, and an untappable
   copy of the style's first action. The preview (`ruleFor`, `unknownRuleFor`) draws the same.
-- **Built-in styles** (`garage-door`, `lock`, `blind`, `alarm`, `robot`, `detector`, `notice`, `switch`) are data in
+- **Built-in styles** (`garage-door`, `lock`, `blind`, `robot`, `detector`, `notice`, `switch`) are data in
   `state-styles.ts` and in `contract/corpus/state-styles/built-in.json`. The app decodes that file and tests it equal to its own
   `StateStyle.builtIn`; the Studio tests it equal to `builtInStyles`. Robot draws `house` while docked and `robotic.vacuum` in every other
   state, including unavailable, unknown and the fallback. Regenerate with `scripts/generate-state-style-corpus.ts`.
@@ -908,7 +811,8 @@ A tile applies a style by id:
 #### Tile grounds (`sh.tile-ground@1`)
 
 `state-tile` optionally accepts `offFill` and `disabledFill`, each an exact `solid-rgb` or
-`solid-appearance` pair. The off ground covers off tiles and the remainder past a swipe or
+`solid-appearance` pair, a `conditional` of those, or a `bound-color` that follows an entity's color
+(both `sh.rules@1`; a bound color is clamped like a chip's fill, so white words read on it). The off ground covers off tiles and the remainder past a swipe or
 progress band. The disabled ground covers disabled and unavailable tiles; when absent it
 uses `offFill`, then the standard neutral ground. The fields are forbidden on projected
 faces. The capability is emitted only when either field is present, including in unused
@@ -934,7 +838,7 @@ already moved the entity. The corpus generator is `scripts/generate-tile-body-co
 
 #### Fills and hidden words (`sh.state-style-fills@1`)
 
-A style may give each state its own solid fill and the words a redacted screen shows. This is what the retired `door-tile` set on every
+A style may give each state its own solid fill and the words a redacted screen shows. A fill is set state by
 state, so any `state-tile` can now be a door, a lock or anything else with authored colours. It is a **new** id beside `sh.state-style@1`
 (that id has shipped, so it cannot change meaning); it shipped with the app (native-ingest c1a42b32), so it is in `contract/corpus/capabilities.json`. A document needs it when any rule, the fallback, or `hiddenWords` uses what it adds; it still needs `sh.state-style@1`.
 
@@ -960,28 +864,6 @@ state, so any `state-tile` can now be a door, a lock or anything else with autho
   unknown rule's fill and icon, and its words are `hiddenWords` when the style has them, else the unknown rule's words.
 - The Studio's inspector edits both: a Fill row on each state of a saved style (the color field) and Hidden words on the style. The simulator
   draws the fill; it has no redacted mode, so hidden words are not drawn.
-
-**From a door tile.** `src/shared/composition/door-to-state-tile.ts` converts a `door-tile` to a `state-tile` (`convertDoorTile` for one,
-`convertDoorTiles` for a document). The style starts as a copy of the built-in `lock` or `garage-door`, so the actions, request timings and
-classes are the door's own, and the door's authored fields are written over it:
-
-| Door field | State style |
-| --- | --- |
-| `states[]` `appearance.text`, `appearance.icon`, `appearance.fill`, `active` | one rule per state: `text`, `icon`, `fill`, `active` |
-| `states[]` `error: true` | that rule's class is `error` |
-| a built-in state the door does not list | the door's `fallback` look, unlit |
-| `fallback.icon`, `fallback.fill` | the unknown rule (`unavailable`, `unknown`) and the fallback; `fallback.text` is the fallback's words |
-| `unavailableText` | the unknown rule's words |
-| `hiddenText` | `hiddenWords` |
-| `errorText` | `request.errorWords` |
-| `sendingOpenText`, `sendingCloseText` (garage) | `request.pendingWords` for `open_cover`, `close_cover` |
-| `openLabel`, `closeLabel`, `reverseLabel` | the action verbs; `reverseLabel` is the verb of `opening` and `closing` |
-| `loadingText` | `props.subtitle`: an `expr` that is the words while the `security-door@1` source's `phase` read equals `loading`, else blank |
-
-Not mapped, and reported in `unmapped`: `sendingOpenText` and `sendingCloseText` on a lock (it never showed them); the stop command's words,
-which keep the built-in "Stopping..." (the door had no field); a state no built-in rule names (it becomes a rule with no action). The door's
-`security-door@1` source stays in `dataSources`, because the subtitle reads its `phase`. A non-blank subtitle takes the place of the state's
-words, as the simulator draws it; the app must do the same for the first load to read as the door did.
 
 **Authoring.** The 1.0 Styles section is gone with the 1.0 workspace, and the 2.0 editor for state styles has not landed. What
 exists now: the contract and the corpus above (a style library, per-state rules, per-tile overrides), validation, and the 2.0
@@ -1061,7 +943,7 @@ omit the presentation and its capability. The Studio preview remains the existin
 structural form placeholder and does not fake provider data, focus, keyboard or
 Return behavior.
 
-### Form flows (`sh.form-flow@1`, `sh.barcode-scanner@1`, and `sh.photo-capture@1`, shipped)
+### Form flows (`sh.form-flow@1` and `sh.form-camera@1`, shipped)
 
 A modal form may be provider-backed or flow-backed. `form.props.flow` is the
 flow variant; `providerId` and `presentation` are invalid with it. Its strict
@@ -1072,7 +954,7 @@ layout is embedded in Studio or the publication.
 |---|---|
 | Draft | 1–32 scalar keys (`text`, `number`, `boolean`, `date`, `choice`), optional initial value, text length, number bounds and choice options |
 | Steps | 1–8 steps, each with 1–8 groups and 1–12 fields; each primary or secondary action list ends in exactly one `next`, `goto`, or `submit` |
-| Fields | text, multiline, number, toggle, choice, date, time, percent, segmented, date presets, button, note, barcode scanner and photo capture; duplicate draft bindings are allowed only with distinct field ids |
+| Fields | text, multiline, number, toggle, choice, date, time, percent, segmented, date presets, button, note and camera; duplicate draft bindings are allowed only with distinct field ids |
 | Actions | `set`, `run`, `cancel`, `next`, `goto`, `back`, `submit`; set values may clear, use an operand, or use today plus a calendar offset |
 | Operations | 0–16 calls to `domain.service`, `fire` or `response`, with a required 1–60 second timeout, blocking or background mode, data, optional target, assigns, `then`, status, reuse, idempotency key and failure copy |
 | Submit and exit | One blocking submit operation, optional ensure/requires/refresh rules, confirm or dismiss completion, and cancel/confirm behavior while busy and with draft changes |
@@ -1089,9 +971,9 @@ expressions.
 | step | `id`, `title?`, `instructions?` (≤ 3 operands), `groups` (1–8), `primary` step action, `secondary?` step action, `onEnter?` (≤ 4 actions) |
 | step action | `label` operand, `do` (1–6 actions, ending in exactly one `next`, `goto` or `submit`), `enabledWhen?` |
 | group | `id`, `title?`, `footer?`, `visibleWhen?`, `fields` (1–12) |
-| field | `id?` (required without `key`), `key?` (required for input controls), `label`, `control`, `placeholder?`, `required?`, `visibleWhen?`, `enabledWhen?`, `value?` (note), `presets?` (1–8 `{label, add: {days 0–3650} or {months 1–120}}`, date presets), `also?` (≤ 2 actions, date presets), `do?` (1–6 actions, button), `role?` (`default`, `destructive`; button), `scanner?`, `capture?` |
-| `scanner` | `symbologies` (1–8 of `ean-13`, `ean-8`, `upc-e`, `upc-a`, `code-128`, `code-39`, `qr`, `data-matrix`), `cooldownMs` (250–5000), `armedWhen?`, `onValue` (≤ 6 actions); required on and only on a barcode scanner |
-| `capture` | `maxSide` (640–2048), `quality` (0.3–0.95), `shutterLabel` (text ≤ 40), `onCapture` (1–6 actions, running an operation that reads `input`); photo capture binds no key |
+| field | `id?` (required without `key`), `key?` (required for input controls), `label`, `control`, `placeholder?`, `required?`, `visibleWhen?`, `enabledWhen?`, `value?` (note), `presets?` (1–8 `{label, add: {days 0–3650} or {months 1–120}}`, date presets), `also?` (≤ 2 actions, date presets), `do?` (1–6 actions, button), `role?` (`default`, `destructive`; button), `camera?` (required on and only on a camera field) |
+| `camera`, `type: "detect"` | `formats` (1–16 ids), `cooldownMs` (250–5000), `activityText?` (text ≤ 80, shown over the feed while looking), `armedWhen?`, `onValue` (≤ 6 actions). The value read goes into the field's text `key`. A format id is the reader platform's own, passed through unchanged: on iOS an `AVMetadataObject.ObjectType` such as `org.iso.QRCode`, `org.gs1.EAN-13` or `org.iso.Code128`. A device skips ids it does not know, and shows the camera as unavailable when it knows none |
+| `camera`, `type: "photo"` | `maxSide` (640–2048), `quality` (0.3–0.95), `shutterLabel` (text ≤ 40), `onCapture` (1–6 actions, running an operation that reads `input`); binds no key |
 | action | `{set, key, value}`, `{run, operation}`, `{cancel, operation}`, `{next}`, `{goto, step}`, `{back}`, `{submit}`; a set value is `{clear}`, `{operand, value}` or `{today, add?}` with `days` ±3650 or `months` ±120 |
 | operation | `id`, `kind` (`response`, `fire`), `service` (`domain.service`), `target?`, `data` (≤ 32 entries: `{key, value, when?}` or `{pick, from: {operation, path}}`), `timeoutSeconds` (1–60), `mode` (`blocking`, `background`), `busyText?`, `when?`, `reuse?` (`same-input`), `idempotencyKey?`, `failWhen?`, `failureText`, `blocksSubmit?`, `assign?` (response only; ≤ 16 `{key, value, policy: always or untouched, when?}`), `then?` (≤ 4 ids), `status?` (1–4 `{when?, text, severity}`), `exitWhileBusy?` (`cancel`, `confirm`) |
 | `submit` | `operation` (a blocking operation), `ensure?` (≤ 4 ids), `requires?` with `requiresText`, `done` `{mode: confirm or dismiss, title, message?}`, `refresh?` (≤ 8 `{providerId}` collections or `{sourceId}` Data Flows) |
@@ -1101,7 +983,7 @@ expressions.
 |---|---|---|
 | Draft read | `{"type":"read","from":{"type":"draft","key":"name"},…}` | The draft value; a date or choice reads as text, a cleared key is unavailable |
 | Result read | `{"type":"read","from":{"type":"result","operation":"resolve","path":["product","name"]},…}` | The operation's last successful response at `path`; unavailable while idle, running, failed or skipped |
-| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by `capture.onCapture`, in an entry's `value` or `when`: a JPEG data URL |
+| Input read | `{"type":"read","from":{"type":"input"},…}` | Only in the data of an operation run by a photo camera's `onCapture`, in an entry's `value` or `when`: a JPEG data URL |
 | Step | `{"type":"step","part":"number"\|"count"\|"id"}` | The 1-based current step, the step count or the step id |
 | Touched predicate | `{"type":"touched","key":"location"}` | The user edited the key since open or its last `set clear` |
 | Operation predicate | `{"type":"operation","id":"prepare","is":["running","failed"]}` | The operation is in one of `idle`, `running`, `succeeded`, `failed`, `skipped` |
@@ -1131,12 +1013,12 @@ eight refresh targets, four ensure operations and 128 operand nodes across an
 operation's target, conditions and data.
 
 `sh.form-flow@1` covers all actions, operands, predicates, flow copy and the
-button, note and date-preset controls. `sh.barcode-scanner@1` is added for a
-barcode field; `sh.photo-capture@1` is added for photo capture. Conditions and
+button, note and date-preset controls. `sh.form-camera@1` is added for a camera
+field, whose `label` is what VoiceOver reads for the feed. Conditions and
 ordinary operands retain their existing capability ids. `sh.form-presentation@1`
 is rejected on a flow because the flow owns each step's header.
 
-Studio's shipped target lists all three ids. It keeps the flow, strips any
+Studio's shipped target lists both ids. It keeps the flow, strips any
 Studio-only `fallback`, and publishes the flow capabilities directly. An
 explicitly injected legacy target that lacks `sh.form-flow@1` still serves an
 authored provider `fallback`; lowering removes both `flow` and `fallback`, while
@@ -1199,8 +1081,8 @@ while those uses remain. Operation samples are local Studio samples under
 `form-flow:<nodeId>:<operationId>`, including named variants, and never enter the
 document, export or publication.
 
-The preview uses the same flow session with simulated scanner and capture
-controls. It creates the session inside the effect so React StrictMode keeps a
+The preview uses the same flow session with a simulated camera
+card. It creates the session inside the effect so React StrictMode keeps a
 live session, reads changing preview environment values by reference, and closes
 the previous session when it is replaced. A presented flow owns the sheet's
 leading Close/Back and trailing submit or Done control, including the exit guard.
@@ -1218,28 +1100,7 @@ the existing response/call limits, and never introduces a second allow-list.
 Service availability and a missing submit idempotency key remain authoring
 warnings.
 
-### Alarm navigation (`sh.alarm-mode@1`)
-
-Add a source (the target is literal-only and must be `alarm_control_panel.*`):
-
-```json
-{
-  "id": "panel-source",
-  "kind": "model",
-  "model": "alarm-mode@1",
-  "inputs": {
-    "entityId": { "type": "literal", "value": "alarm_control_panel.demo_panel" }
-  }
-}
-```
-
-An ordinary `navigation-tile` can add `props.alarm`. Its body `action` remains
-an ordinary push/present/select-tab/dismiss-then-push navigation action. It must
-use `family: neutral`, `selected: none`, and a literal empty `subtitle`, because
-the binding supplies the state line. This also requires the existing
-`sh.tile-presentation@1`. If `props.presentation` is included, its `fill` must be
-`{ "type": "standard" }`; the alarm appearance owns the fill, avoiding ignored
-competing RGB values. Layout, title lines and body hint remain editable there.
+### Symbols this device lacks
 
 Every wire symbol is `{ "type": "sf-symbol", "name", "rendering": "canonical", "unavailable": "fallback" }`. `unavailable` says
 what the app does when the device has no such symbol: it draws a fallback symbol (`questionmark.circle`) and never rejects the
@@ -1253,78 +1114,6 @@ The app's rejection classes, copied word for word from the native repo's `.agent
   - A launch fact (window geometry, the viewer, an open interaction) defers the candidate and retries.
 
 `unavailable` belongs to the device or runtime gap.
-
-Example `props.alarm`:
-
-```json
-{
-  "sourceId": "panel-source",
-  "projection": "alarm-navigation@1",
-  "states": [
-    {
-      "state": "disarmed",
-      "appearance": {
-        "icon": { "type": "sf-symbol", "name": "shield.slash", "rendering": "canonical", "unavailable": "fallback" },
-        "fill": { "type": "solid-rgb", "red": 67, "green": 160, "blue": 71 },
-        "text": "Disarmed"
-      }
-    },
-    {
-      "state": "armed_home",
-      "appearance": {
-        "icon": { "type": "sf-symbol", "name": "shield.lefthalf.filled", "rendering": "canonical", "unavailable": "fallback" },
-        "fill": { "type": "solid-rgb", "red": 30, "green": 136, "blue": 229 },
-        "text": "Armed Home"
-      }
-    }
-  ],
-  "fallback": {
-    "icon": { "type": "sf-symbol", "name": "shield", "rendering": "canonical", "unavailable": "fallback" },
-    "fill": { "type": "solid-rgb", "red": 84, "green": 110, "blue": 122 },
-    "text": "Security System"
-  },
-  "loadingText": "Loading",
-  "unavailableText": "Unavailable",
-  "errorText": "Didn't Respond",
-  "hiddenText": "Hidden"
-}
-```
-
-`states` accepts 0 through 10 unique entries from `disarmed`, `armed_home`,
-`armed_away`, `armed_night`, `armed_vacation`, `armed_custom_bypass`, `triggered`,
-`arming`, `pending`, `disarming`. Each appearance requires `icon`, `fill` and
-nonblank `text` (240 UTF-16 units maximum); RGB channels are integers 0 through
-255. Unmapped live states use `fallback`; missing/unknown/unavailable values
-use the authored unavailable copy. All four status strings are required,
-nonblank, and bounded to 240 UTF-16 units. Native preparation verifies every
-authored SF Symbol, including unreachable mappings.
-
-The canonical `AlarmModeActions(entityId:)` alone chooses Arm Home versus Disarm,
-its services, disc symbols, tracked feedback and mandatory Disarm confirmation.
-These safety semantics and existing provider confirmation copy cannot be
-overridden. The native adapter reserves an immutable provider spec before the
-question, revalidates it when answered, and pins it until the actual network
-task ends (not merely until an optimistic overlay clears). Cancel sends nothing.
-Live state changing Disarm to Arm Home invalidates the question explicitly.
-Publication cannot replace a source or remove/alter its alarm tile while its
-confirmation or call is pending. Rejected calls retain canonical failure
-feedback and the authored error state line; no optimistic alarm success is
-fabricated. The provider keeps Disarm ready during `arming`/`pending`; the disc
-also shows in-flight feedback for an outstanding network call.
-
-The body stays navigational and enabled even when the disc is unavailable or
-busy. Without a caller, or under the existing screenshot privacy context, no
-disc is drawn. Redaction uses the tile's ordinary `icon`, fallback fill and
-`hiddenText`, suppressing mode-specific symbols and failures. This adapts the
-production `UKQuickLinks` tile, not a feature/page/entity-name dispatcher, and
-keeps its canonical accessibility controls. The relevant existing native design
-authority is Apple HIG [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
-(separate targets, progress feedback) and [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
-(provider question, explicit confirmation and Cancel).
-
-Alarm source reads expose only `path: ["phase"]`, `as: "string"`: `loading`,
-`ready`, `inFlight`, or `unavailable`. They are not general service actions or
-power sources; binding a power tile/action to one rejects.
 
 ### Inventory summary (`sh.inventory-summary@1`)
 
@@ -1517,7 +1306,7 @@ receives state only: native service commands, presence, registration and Live
 Activities are disabled. The preview receipt identifies `live-read-only` and
 connection freshness. Successful command and transition comparisons still use
 fixture callers, not the live house. Model choices in the structured source
-inspector use their distinct `model` names, including `alarm-mode@1` and
+inspector use their distinct `model` names, such as
 `inventory-summary@1`.
 
 Use isolated temporary data through the tests:
@@ -1572,7 +1361,9 @@ Swift evaluator is later work and must pass `contract/corpus/pipelines`.
   parameter, `viewer` only in a parameter or the request, `item` only in a step or a row.
 - **Output**: `rows` (`row` with `id`, `title`, optional `subtitle` and `value` operands over each final item, `max` 1 to 100), `record` (the
   final value is one object, read by field name) or `scalar` (read at `["value"]`). `schema` is the authored shape of the final value: the compiler
-  proves the steps produce it, and nodes' `read`s are checked against it. A list cannot be read (no index); a `row-collection` or a
+  proves the steps produce it, and nodes' `read`s are checked against it. Any text, rule or color that takes a value can read a record or scalar flow, so a tile can
+  say what a flow counted; it follows the flow's data, is loading until the first answer and unavailable when the flow gave nothing. The Studio preview runs such a
+  flow over the house it draws; one that asks a service or a live list draws as unavailable there. A list cannot be read (no index); a `row-collection` or a
   `collection` with the `rows` template shows a rows flow through its `providerId`, which must name a rows flow when it names a flow.
 - **Limits**: 32 flows per document; operand depth 8 and 64 nodes; conditions 32 nodes and depth 6; shapes depth 6, 64 fields, 8 enum values.
 - **Evaluation** is pure and total, and the step budget is 100,000 units (a step costs 1 plus its items; every operand and condition node
@@ -1684,7 +1475,7 @@ shipped id's cases are `accept/` files or plain `reject/` files; so is a case th
 | `conditional` action | any action slot of a row, button, tile, header button, `rowAction` | `sh.action-rules@1` | 1 to 16 cases, `otherwise` an action or `none`, one level only; every case is checked like a plain action; a power action stays off a row or button, also inside a case |
 | `confirmation.when` | `additional` confirmation of a service call or power action | `sh.confirm-when@1` | the question is asked unless the answer is `no`, so an unknown answer asks; `policy` takes no `when` (`unknown_field`) |
 | `fallbackTabId` | `local-tabs` props | `sh.tab-fallback@1` | must name a tab of the container (`invalid_reference`); used when the stored choice names no tab |
-| `rowAction`, `refreshable`, `emptyMessage` | `row-collection` props | `sh.list-parts@1` | `refreshable` needs a flow with `inputs.refresh.on` including `manual` (`invalid_combination` at `/props/refreshable`); `collection` has none of the three; a `humidifier-activities@1` projection rejects authored `rowAction` and `refreshable`, including `false` |
+| `rowAction`, `refreshable`, `emptyMessage` | `row-collection` props | `sh.list-parts@1` | `refreshable` needs a flow with `inputs.refresh.on` including `manual` (`invalid_combination` at `/props/refreshable`); `collection` has none of the three |
 | `formats[name] = { date: { style } }` | `format` operand | `sh.pipeline-operands@1` | six closed styles (`short-date`, `long-date`, `weekday-date`, `time`, `date-time`, `relative`); the argument must be text (`binding_type`); never a pattern string |
 | `formats[name] = { number: { maximumFractionDigits, minimumFractionDigits } }` | `format` operand | `sh.pipeline-operands@1` when `minimumFractionDigits` is there | 0 to 6, the minimum not above the maximum (`invalid_combination` at `/number/minimumFractionDigits`); zeros are trimmed down to the minimum, so 72 with 1 and 1 is "72.0"; a result that rounds to zero has no sign |
 | `formats[name] = { text: { case: "title" } }` | `format` operand | `sh.pipeline-operands@1` | the argument must be text (`binding_type`); only `_` separates words, an ASCII first letter of a word is upper-cased, the rest stays, words join with one space |
@@ -1735,13 +1526,13 @@ order. Evaluation answers are hand-written in `scripts/neoperands-corpus.ts` fro
 
 | Style | Example | Rule (the shipped code it reproduces) |
 |---|---|---|
-| `compact` | `30m`, `1h`, `1h 30m` | minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1 (`HumidifierController.formatMinutes`, `formatSeconds`); under 60 minutes `Nm`, else `Nh` or `Nh Mm` |
+| `compact` | `30m`, `1h`, `1h 30m` | minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1; under 60 minutes `Nm`, else `Nh` or `Nh Mm` |
 | `clock` | `05:00`, `01:00:00` | whole seconds rounded down, never below `00:00`; hours only from one hour; two digits each (`BathroomFanController.formatRemaining`) |
 | `minutes-seconds` | `4:30`, `75:00` | seconds rounded **up**, never below `0:00`; minutes are unbounded (`BedFormat.countdown`) |
 | `span` | `1 hour`, `3 days`, `3 weeks`, `2 months` | the size of the number, its sign ignored: under a day in hours, under 21 days in days, under 60 days in weeks, else months of 30 days; the amount is rounded (a tie away from zero), at least 1; plural unless 1 (`TodoItem.dueLabel`). A sign is a rule's business: "Due in {span}" and "{span} overdue" are two `format` strings under a `choose` |
 
-**Departures from the shipped alarm panel.** `short-date` draws the year when it is not the clock's year ("Oct 14, 2025"); the panel never does. The panel also hides a
-time more than 60 seconds in the future, which an author writes as `compare after` against the clock's `now`.
+**Dates.** `short-date` draws the year when it is not the clock's year ("Oct 14, 2025"). It does not hide a
+time in the future, which an author writes as `compare after` against the clock's `now`.
 
 **Data.** The Studio's live proxy carries `lastChanged` on a state (`NativeState.lastChanged`): Home Assistant's `last_changed` from the REST snapshot or `lc` from the entity
 stream, as `YYYY-MM-DDTHH:MM:SS.sssZ`. The demo house gives every entity `2026-11-15T21:30:00.000Z`. `last_updated` is deliberately not carried: it moves on every attribute change.
@@ -1765,7 +1556,7 @@ are optional: a document that uses neither needs nothing new.
   Mode and `dark` in Dark Mode. It is allowed wherever a slot takes an exact colour: a glyph and a fill slot (`status-chip`; the fill of a `room-overview-tile`,
   which takes no glyph; a `navigation-tile` presentation; a toggle row's `glyph`), a `room-card` state colour, every case and `otherwise` of a `conditional` of such a slot, the fallback of a
   `bound-color`, and a state style's `fill` (rule and fallback, which also need `sh.state-style-fills@1`). It is not allowed on a symbol, in a text value or where the
-  contract takes a bare `solid-rgb` object (the alarm, door and navigation item fills). **There is no named-family token**: the Studio stays the author of both colours, so
+  contract takes a bare `solid-rgb` object (the navigation item fills). **There is no named-family token**: the Studio stays the author of both colours, so
   the cleaning glyph is `{ light: 0x9C6DC3, dark: 0xC88CFA }` as values. The two colours may be equal. **Id: new, `sh.solid-appearance@1`**, declared by any document that
   holds a pair (the compiler finds it anywhere in the document, skipping what a `literal` holds). Widening a slot's variants changes the first issue of two existing refusals, which stay plain rejects re-pinned to the new issue: `bound-color-glyph-standard-fallback` (was `missing_required` at `.../glyph/fallback/blue`, now `unknown_variant` at `.../glyph/fallback/type`) and `state-style-fills-fill-standard` (was `missing_required` at `.../rules/1/fill/blue`, now `unknown_variant` at `.../rules/1/fill/type`). Native moves its decoder to the new issue when it takes this id.
 - **Preview.** A pair is drawn as `light-dark(rgb(...), rgb(...))`, which follows the `color-scheme` of the element it paints. The preview is dark, so it draws the
@@ -1884,9 +1675,12 @@ arc, repeat and backdrop parts are later lanes. A document that uses none of the
   up to `maxScale` times its size; `maxScale` needs `relativeTo`), `rendering` (`multicolor`, which draws the symbol's own colours, or `monochrome`, which takes a `tint` ink; a tint on a multicolor symbol is `invalid_combination`), `trim` (`leading`: the app measures the symbol's ink once for its name and
   size and removes the space at its leading edge, so it lines up with the text under it; `none` is the default) and `rotate` (an operand, a number of degrees clockwise; not a number is `binding_type`). `a11y` is required: `{ element: "hidden" }` or `{ element: "image", label }`.
   A symbol the device cannot draw uses the existing `unavailable` fallback and degrades that one node.
+  - **A disc (`sh.symbol-disc@1`).** `props.disc` is `{ size, fill }`: a circle of `size` points (8 to 160) behind the symbol, centred on it and scaled with it, filled with an ink or a rule.
+- **Colours that follow state (`sh.ink-rules@1`).** A text's `ink`, a shape's `fill`, a symbol's `tint` and `disc.fill`, and a stack's `surface.fill` and `surface.border.ink` take an ink or `{ type: "conditional", cases: [{ when, then }], otherwise }`
+  of inks, the first case that holds winning. It also declares `sh.rules@1`. A rule never gives another rule, and the lines between a stack's children keep one ink. Cases: `ink-rules-*`, written by `scripts/generate-ink-rules-corpus.ts`.
 - **`sh.choice-icons@1`: a symbol and a hint on a choice's option.** An option of a local-state `choice` field is `{ id, label, symbol?, hint? }`. On a `segmented-choice` control a segment draws its symbol, the label is what VoiceOver says and the hint is what it says after. A segment is all symbols or all words (`invalid_combination` at the option without one);
   the other control kinds refuse a field that has symbols or hints (`invalid_combination` at the control's `stateId`), and a segmented control still holds at most four options.
-- **Refusals** use the existing codes; each case in `contract/corpus` records its first issue by hand. The families are `text-style-`, `rgba-`, `stack-`, `shape-`, `symbol-part-` and `choice-icons-`, 188 publication cases and 17 stack evaluation cases, written by `scripts/wgstyle-corpus.ts`.
+- **Refusals** use the existing codes; each case in `contract/corpus` records its first issue by hand. The families are `text-style-`, `rgba-`, `stack-`, `shape-`, `symbol-part-` and `choice-icons-`, 187 publication cases and 17 stack evaluation cases, written by `scripts/wgstyle-corpus.ts`.
 - **Preview.** A styled text draws its weight, same-width digits, scaled size (its points times the simulated text size, capped), ink, line limit, alignment, an ellipsis, or a ticker (it stops under Reduce Motion). A stack is a flex row or column; groups are flex columns or rows; its measuring uses `layoutStack`
   with natural widths read from the drawn children and the simulator's large text for the accessibility size. The preview draws the nearest glyph of its own set for a symbol (multicolor in the action colour, monochrome in the ink) and does not trim; the app uses its own measured glyphs. A shape is a capsule, rectangle or circle.
 - **Editors.** Add offers **Stack**, **Symbol** and **Shape** (Layout and Content, no kit: each starts as the smallest useful part). A text's inspector gains Font, Color, Most lines, Alignment and When it does not fit; a stack's gains Direction, Spacing, Padding, Align across, Distribution, Surface, Lines between, the tap, Accessibility and
@@ -2010,7 +1804,7 @@ first, then `scripts/generate-layout-corpus.ts`.
 | `state-tile` with `props.glyphPlacement` | ordinary state tile | `sh.tile-layout-options@2` | `glyphPlacement` is `disc` (the default) or `leading`. This generic field is not accepted on projected faces. Studio's **Light Tile** and **Power Light Tile** templates compose ordinary state tiles with a leading glyph and an action disc. |
 | `state-tile.props.swipe.rest`, `zeroWord`, `zeroAction`, `enabledWhen` | ordinary state tile | `sh.tile-swipe-options@2` | Rest is `none` (the default) or `grabber`; a grabber requires a band. `zeroWord` replaces the bubble and live subtitle at minimum; `zeroAction` sends a call without `control` at minimum and rejects an additional confirmation. `enabledWhen` uses `sh.enabled-when@1`. |
 | `room-overview-tile` state and fallback `appearance.glyph` | room overview or projected status overview | `sh.overview-glyph-tint@1` | Authored glyph colors are used while available; unavailable rooms retain the muted neutral glyph. |
-| exact binding `{ "sourceId": "<Home Status model source>", "projection": "status-overview@1" }`, `props.overviewFace`, and optional `props.words` | `state-tile` alternative | `sh.overview-tile-face@1` (pending) | **Add → Tile → Show a Status Overview** starts from a `home-status@1` source without a tap action, or **Convert to State Tile** keeps an existing Overview's copy and destinations. `overviewFace` owns the state appearances, fallback appearance, announcements, optional suppression of quiet contact text, and optional ruled navigation `action`. It can add a separate `powerSourceId` only if navigation is present and the `home-light@1` aggregate and members exactly match the room lights status source. Unavailable Power does not disable navigation. Native uses the same renderer and typed command as the legacy `room-overview-tile`; Studio Preview simulates the changes only in its overlay. |
+| exact binding `{ "sourceId": "<Home Status model source>", "projection": "status-overview@1" }`, `props.overviewFace`, and optional `props.words` | `state-tile` alternative | `sh.overview-tile-face@1` (pending) | **Add → Tile → Show a Status Overview** starts from a `home-status@1` source without a tap action, or **Convert to State Tile** keeps an existing Overview's copy and destinations. `overviewFace` owns the state appearances, fallback appearance, announcements, and optional ruled navigation `action`. It can add a separate `powerSourceId` only if navigation is present and the `home-light@1` aggregate and members exactly match the room lights status source. Unavailable Power does not disable navigation. Native uses the same renderer and typed command as the legacy `room-overview-tile`; Studio Preview simulates the changes only in its overlay. |
 | exact binding `{ "sourceId": "<Media Remote model source>", "projection": "app-launch@1" }`, `props.appFace` and `feedback` | `action-tile` alternative | `sh.app-launch-tile@1` (pending), `sh.tiles@1` | **Add → Tile → Launch an App** chooses a `media-remote@1` source and either picks from its document catalog or enters an exact reader-installed title. **Convert to Action Tile** retains a legacy app tile's layout, visibility, icon, artwork and feedback. `appFace` carries `key`, `artwork` (`none` or `provider`), `whiteBackground` and spoken `activeText`; `feedback` carries `loadingText` and `errorText`. Raw actions, badges and Power fields are not allowed. Native preflights the exact key, then uses the same app tile and provider command as the legacy wire. Preview shows the fallback icon and known catalog state only; it neither fetches provider artwork nor launches apps. |
 | status pill `tone` as a rule | `status-pill` | `sh.rules@1` | the cases hold tones (`neutral`, `success`, `warning`, `error`); an unknown tone is `unknown_variant` at `/props/tone` |
 
@@ -2024,10 +1818,11 @@ Studio light templates keep a leading glyph separate from the trailing Power
 disc. Compact tiles can share a row when both fit. Custom Lights keeps its
 existing navigation face.
 
-For Climate room and detail overviews, Preview shows the range helper or the
-available numeric sensor range, without inventing a unit. If no reading
-remains, it shows the configured sensor count and includes the missing count
-for assistive technology. Item and summary formats keep their own fallback.
+A temperature range is an `entity` source over the Home Assistant helper that
+holds its text. A sensor reading is a `state-tile` whose subtitle gives the state
+one decimal place and the sensor's own unit, and whose `offFill` can follow a color helper. When some of a lights
+source's members have no reading, Preview says how many for assistive
+technology, as the app does.
 
 **Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.
 
@@ -2081,7 +1876,7 @@ Four pending ids. Each is declared only by a document that uses it, so a documen
 | `sh.shell-profile@1` | an optional `profile { look?, badge? }` on the `shell-header` item | `look` is `photo` (the default: the person's picture over the initials), `initials` or `symbol` (`unknown_variant` at `/profile/look`); `badge` is a badge (below); an empty block still needs the id; absent, the app draws what it draws today, the initials disc (the preview too; only `look: symbol` draws the person symbol) |
 | `sh.avatar@1` | the `avatar` node, "Profile Icon" in the Studio | `props.person` is `{type: "viewer"}` or `{type: "person", entityId}` where the id is `person.*` (`invalid_value` at `/props/person/entityId`, `limit_exceeded` over 255 characters); `size` is `row` (36 pt) or `large` (84 pt); `look` is `photo` or `initials` (a node has no `symbol`: `unknown_variant`); `fill` is `standard` (the action blue, 0 0.40 0.80) or a `solid-rgb` that keeps white initials at 4.5 to 1 (`invalid_value` at `/props/fill`; a pair is `unknown_variant`); an optional navigation `action` makes it a button, which needs a non-blank `title` (`missing_required` at `/title`); `title` may be blank, which says there is none and hides the disc from VoiceOver |
 | `sh.badge-spoken@1` | an optional `spoken` operand on a value badge | the words VoiceOver says after the element's name; must be text (`binding_type` at `/badge/spoken`); `none` takes none (`unknown_field`); empty or unavailable says the drawn text |
-| `sh.badge-nodes@1` | a `badge` on `action-tile`, `door-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button` | the field's presence needs the id on the added kinds (even `none`); on a `button` only a badge that is not `none` does (the shipped `none` needs no id). A badge on a kind of this id, a Profile badge or a header button holds a text of at most four characters (counted as Unicode scalars, `[...text].length`; Swift `unicodeScalars.count`): a literal, or any literal a `choose` can give (`limit_exceeded` at `/badge/value`) |
+| `sh.badge-nodes@1` | a `badge` on `action-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn badge on a header `button` | the field's presence needs the id on the added kinds (even `none`); on a `button` only a badge that is not `none` does (the shipped `none` needs no id). A badge on a kind of this id, a Profile badge or a header button holds a text of at most four characters (counted as Unicode scalars, `[...text].length`; Swift `unicodeScalars.count`): a literal, or any literal a `choose` can give (`limit_exceeded` at `/badge/value`) |
 
 **One look.** A red capsule (0xD93025; white bold text is 4.77 to 1) in the top trailing corner, drawn when its value is a number other than 0 or a text that is not empty; `none`, 0, empty and unavailable draw nothing, and while loading it keeps its last text. The
 Studio's Preview draws the capsule at the positions of the proposal (a tab, a tile and a chip: its shipped rules; a header button, the Profile disc and the Profile Icon: its centre on the 45 degree point of the circle, 18 pt tall, 24 by 18 for "9+") and never draws a photo: the

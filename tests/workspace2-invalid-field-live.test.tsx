@@ -57,11 +57,9 @@ const families: { family: string; type: string; id?: string; /** The field edite
   // The reported bug: Add Hint puts an empty hint on the link, which the compiler refuses until it is filled.
   { family: 'content (settings link)', type: 'settings-link', invalid: { at: ['props', 'hint'], value: '' } },
   { family: 'panels', type: 'weather-panel', id: 'hc-weather-summary' },
-  { family: 'security', type: 'alarm-panel', id: 'hc-alarm-local-panel' },
-  { family: 'security (doors)', type: 'door-tile', id: 'hc-door-1-tile' },
   { family: 'cameras', type: 'camera-tile', id: 'hc-camera-0-tile' },
   { family: 'climate', type: 'climate-control', id: 'hc-climate-room-demo-room-1-dial' },
-  { family: 'rooms', type: 'room-overview-tile', id: 'hc-climate-demo-room-1-item-0' },
+  { family: 'rooms', type: 'room-overview-tile', id: 'hc-climate-demo-room-1-tile' },
 ];
 
 describe.each(families)('$family: a $type', ({ type, id, edit = ['title'], invalid: named }) => {

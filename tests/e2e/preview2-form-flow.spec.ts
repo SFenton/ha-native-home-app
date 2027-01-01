@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 test('walks the form-flow story on iPhone, Duo and iPad', async ({ page }, info) => {
   for (const [window, file] of [['iPhone', 'iphone'], ['Duo open, upright', 'duo'], ['iPad upright', 'ipad']] as const) {
     await page.goto(`/?preview2=1&fixture=formflow&mode=use&surface=page:page-echo&panel=0&window=${encodeURIComponent(window)}`);
-    await expect(page.getByTestId('scan.simulate')).toBeVisible();
-    await page.getByTestId('scan.simulate').click();
+    await expect(page.getByTestId('formCamera.simulate')).toBeVisible();
+    await page.getByTestId('formCamera.simulate').click();
     await expect(page.getByTestId('formflow.busy')).toContainText('Looking Up Product');
     await expect(page.getByTestId('formflow.busy')).toHaveCount(0, { timeout: 5_000 });
     await page.getByTestId('formflow.primary').click();
@@ -25,7 +25,7 @@ test('walks the form-flow story on iPhone, Duo and iPad', async ({ page }, info)
 test('the barcode-used variant blocks Add with its server message', async ({ page }) => {
   await page.goto('/?preview2=1&fixture=formflow&mode=use&surface=page:page-echo&panel=0&window=iPhone');
   await page.getByLabel('Form flow response variant').selectOption('Barcode used');
-  await page.getByTestId('scan.simulate').click();
+  await page.getByTestId('formCamera.simulate').click();
   await expect(page.getByTestId('formflow.busy')).toHaveCount(0, { timeout: 5_000 });
   await page.getByTestId('formflow.primary').click();
   await page.getByTestId('formflow.primary').click();

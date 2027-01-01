@@ -19,9 +19,6 @@
   .sh-dc-readout span { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .sh-dc-caption { display: inline-flex; align-items: center; gap: 4px; }
   .sh-dc-compact .sh-dc-readout strong { font-size: 48px; }
-  .sh-dc-readout[data-numeral-emphasis=prominent] { container-type: inline-size; }
-  .sh-dc-readout[data-numeral-emphasis=prominent] strong { font-size: min(76px, 32cqi); font-variant-numeric: tabular-nums; }
-  .sh-dc-readout[data-numeral-emphasis=prominent] sup { font-size: .32em; }
   /* A handle's target is 64 pt at every size, centred on the knob. */
   .sh-dc-handle { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; margin-top: calc(-32px + 8px); border-radius: 50%; touch-action: none; outline: none; }
   .sh-dc[data-use] .sh-dc-handle { cursor: grab; }

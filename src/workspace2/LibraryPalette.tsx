@@ -20,7 +20,7 @@ export const FIND_REPEATS = 'Find Repeated Pieces';
 
 /**
  * The Components and Controls palettes: two columns of 64 px cells. A click adds after the selection, or at the end of the page; a drag onto
- * the simulator adds at the drop cue. A type that needs an entity opens the Add picker on its Entities segment instead, and cannot be dragged.
+ * the simulator adds at the drop cue. A type that needs an entity asks for it in the Add picker, after the click or the drop.
  * In Use the cells stay where they are at 40% opacity, `aria-disabled` and described by a notice with a Switch to Edit button.
  */
 export default function LibraryPalette({ ws, kind, library }: { ws: Workspace2; kind: PaletteKind; library?: Library }) {
@@ -42,16 +42,16 @@ export default function LibraryPalette({ ws, kind, library }: { ws: Workspace2; 
   const savedOpen = library?.groupOpen('saved', true) ?? true, builtOpen = library?.groupOpen('built-in', true) ?? true;
   // The button leaves focus on the first cell once Edit has drawn.
   useEffect(() => { if (focusFirst.current && ws.mode === 'edit') { focusFirst.current = false; gridRef.current?.querySelector<HTMLElement>('.w2-palette-grid button')?.focus(); } }, [ws.mode, shown.length]);
-  const down = (type: string, needsEntity: boolean) => (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const down = (type: string) => (event: ReactPointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
-    if (!drag || disabled || needsEntity || event.button !== 0 || event.pointerType === 'touch') return;
+    if (!drag || disabled || event.button !== 0 || event.pointerType === 'touch') return;
     const cell = event.currentTarget, start = { x: event.clientX, y: event.clientY };
     let started = false;
     const moved = (e: PointerEvent) => {
       if (!started) {
         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < SLOP) return;
         started = true; dragged.current = true;
-        drag.begin({ key: 'node:__new__', carry: type, mode: 'mouse', point: start, locate: drag.locateNew(type), ghostOf: cell });
+        drag.begin({ key: 'node:__new__', carry: type, mode: 'mouse', point: start, locate: drag.locateNew(tileType(type)?.type ?? type), ghostOf: cell });
       }
       drag.move(e.clientX, e.clientY);
     };
@@ -62,7 +62,7 @@ export default function LibraryPalette({ ws, kind, library }: { ws: Workspace2; 
   const typeGrid = (list: typeof shown, title = kind === 'controls' ? 'Controls' : 'Components') => (
     <ul className="w2-palette-grid" aria-label={title}>
         {list.map(type => <li key={type.key}><button type="button" className="w2-palette-cell" data-type={type.key} aria-disabled={disabled || undefined} aria-describedby={disabled ? noticeId : undefined}
-          onPointerDown={down(type.key, Boolean(type.domains || type.asks))}
+          onPointerDown={down(type.key)}
           onClick={event => { if (disabled) return; if (dragged.current) { dragged.current = false; return; } add?.addType(type.key, event.currentTarget); }}>
           <Icon name={lucide[type.glyph] ?? 'grid'} size={20}/><span>{type.name}</span></button></li>)}
       </ul>

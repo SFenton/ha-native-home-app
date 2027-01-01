@@ -15,6 +15,7 @@ const issueHints: Record<CompositionIssue['code'], string> = {
   limit_exceeded: 'Reduce this value or collection to the supported limit.',
   duplicate_id: 'IDs must be unique within their definition category.',
   invalid_reference: 'Choose an existing destination, tab, source or asset.',
+  unknown_reference: 'Choose a declared field.',
   binding_type: 'The read type or power-model binding does not match its consumer.',
   invalid_combination: 'Check policy compatibility: initial tab/page agreement, root shell menu, modal toolbar, span and power-model pairing.',
   capability_manifest_mismatch: 'The capability manifest must exactly match the compiled document.',

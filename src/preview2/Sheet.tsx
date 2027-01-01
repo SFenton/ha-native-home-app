@@ -65,6 +65,8 @@ export function SheetView({ modal, frame, page, pushedKind, closeAlways, alone, 
   const [animate] = useState(ctx.mode === 'use');
   const { presentation } = modal;
   const surface = page ?? modal;
+  // A sheet's content carries its own subtitle, whether it is the root or pushed inside another sheet (`sh.sheet-modal-push@1`).
+  const ownSubtitle = page ? 'presentation' in page ? page.presentation.subtitle : undefined : presentation.subtitle;
   const subtitleIdentity = JSON.stringify(presentation.subtitle ?? null);
   const previousIdentity = useRef(subtitleIdentity);
   const [subtitleMemory] = useState(() => new Map<string, unknown>());
@@ -72,7 +74,7 @@ export function SheetView({ modal, frame, page, pushedKind, closeAlways, alone, 
     subtitleMemory.clear();
     previousIdentity.current = subtitleIdentity;
   }
-  const subtitle = useOperand(page ? undefined : presentation.subtitle, '', 'subtitle', subtitleMemory).text;
+  const subtitle = useOperand(ownSubtitle, '', `subtitle:${surface.id}`, subtitleMemory).text;
   const atmosphere = page ? undefined : weatherAtmosphere(modal.layout.ground, ctx.sources, ctx.house, ctx.overlay);
   const backTitle = backTo ? `Back to ${backTo}` : 'Back';
   return <div className="sh-sheet-layer" data-top={top ? '' : undefined} inert={!top || undefined} data-placement={frame.placement}
@@ -90,7 +92,7 @@ export function SheetView({ modal, frame, page, pushedKind, closeAlways, alone, 
           : page && (back ?? !alone) && !rail && <button type="button" className="sh-circle" aria-label="Back" title={backTitle} data-passthrough="" onClick={onBack}><ChevronLeft size={22}/></button>}</div>
         <div className="sh-sheet-heading">
           <h2 className="sh-sheet-title">{surface.title}</h2>
-          {!page && subtitle && <p className="sh-sheet-subtitle">{subtitle}</p>}
+          {subtitle && <p className="sh-sheet-subtitle">{subtitle}</p>}
         </div>
         <div className="sh-bar-side sh-trailing">{flowChrome
           ? flowChrome.action && <button type="button" className="sh-flow-confirm sh-primary-button" data-testid={flowChrome.action.testId}

@@ -9,7 +9,7 @@ import { useDraftDocument, type Draft } from '../editors/draft';
 import RulePage, { duplicateRule } from './RulePage';
 import { LookSummary, lookName, type LookKind } from './LookControl';
 import { ResultLine } from './ResultLine';
-import { inputsOf, moveItem, operandName, sentence, type NameContext } from './condition';
+import { inputsOf, lineName, moveItem, operandName, sentence, type NameContext } from './condition';
 import { MAX_RULES, mixedKinds, rulesOf, ruleStatus, toSlot, type Kind, type RulesDraft } from './value';
 import { parseLine } from './tokens';
 import { MoreMenu } from './ui';
@@ -24,14 +24,14 @@ export function ThenSummary({ kind, look, then, ctx }: { kind: Kind; look?: Look
   if (kind !== 'text') return <LookSummary look={look ?? 'fill'} value={then as Json}/>;
   const parts = then ? parseLine(then as Operand) : undefined;
   if (!parts) return <span>{words.customValue}</span>;
-  const text = parts.map(part => 'text' in part ? part.text : operandName(part.token.operand, ctx)).join('');
+  const text = lineName(parts, ctx);
   return <span className="w2-expr-looksum">{text || '(empty)'}</span>;
 }
 /** The one-line words of a rule's Then, for an accessible name. */
 export function thenName(kind: Kind, look: LookKind | undefined, then: Operand | Json | undefined, ctx: NameContext): string {
   if (kind !== 'text') return lookName(look ?? 'fill', then as Json);
   const parts = then ? parseLine(then as Operand) : undefined;
-  return parts ? parts.map(part => 'text' in part ? part.text : operandName(part.token.operand, ctx)).join('') : words.customValue;
+  return parts ? lineName(parts, ctx) : words.customValue;
 }
 
 /**

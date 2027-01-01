@@ -24,7 +24,7 @@ export interface HouseImportResult {
 }
 
 const identifier = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
-const roomKinds = new Set(['air', 'appliance', 'climate', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
+const roomKinds = new Set(['air', 'appliance', 'fan', 'grill', 'laundry',
   'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']);
 const literal = (value: string) => ({ type: 'literal', value });
 const isRecord = (value: unknown): value is J => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -395,7 +395,6 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
         stateLabels: Object.entries(isRecord(card.stateLabels) ? card.stateLabels : {}).map(([state, label]) => ({ state, label })),
       };
       if (sheetId) props.action = { type: 'present', modalId: sheetId, arguments: {}, ifPresented: 'reject' };
-      if (card.climateActionTone) props.climateActionTone = true;
       const stateColors = Object.entries(isRecord(card.stateColors) ? card.stateColors : {}).filter(([, color]) => isRecord(color));
       if (stateColors.length > 0) props.stateColors = stateColors.map(([state, color]) => ({ state, fill: solidRgb(color as J) }));
       return [{

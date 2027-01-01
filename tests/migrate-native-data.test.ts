@@ -8,6 +8,8 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { roomLightsModal } from '../src/shared/composition/room-lights';
 import { installLightTemplates } from '../src/shared/composition/light-templates';
 import corpus from '../contract/corpus/accept/device-bedroom-config.json';
+import photoCorpus from '../contract/corpus/accept/form-camera-photo.json';
+import detectCorpus from '../contract/corpus/accept/form-camera-detect.json';
 import oldFields from './fixtures/bedroom-config-old-fields.json';
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -35,6 +37,51 @@ describe('migrateComposition', () => {
     expect(migrateComposition(corpus.document).changes).toEqual([]);
     expect(migrateComposition(null)).toEqual({ document: null, changes: [] });
     expect(migrateComposition({ dataSources: [null, { model: 'bedroom-config@1', inputs: { beds: 'x', environment: [] } }] }).changes).toEqual([]);
+  });
+
+  it('removes the copy no room device control says any more, on pages and in saved components', () => {
+    const node = (labels: object) => ({ id: 'fan', type: 'room-device-control', props: { control: 'fan-power', labels: { on: 'On', ...labels } } });
+    const other = { id: 'other', type: 'text', props: { labels: { sleep: 'Kept' } } };
+    const input = (labels: object) => ({ pages: [{ id: 'page', components: [node(labels), other] }], componentLibrary: [{ id: 'saved', node: node(labels) }] });
+    const old = { sleep: 'Sleep', tankFault: 'Tank', waterFault: 'Water', invalidTarget: 'Target', highTarget: 'High' };
+    const { document, changes } = migrateComposition(input(old));
+    expect(document).toEqual(input({}));
+    expect(changes).toEqual(['/pages/0/components/0', '/componentLibrary/0/node'].flatMap(at => Object.keys(old).map(label => `remove ${at}/props/labels/${label}`)));
+  });
+
+  it('removes the contact settings of status tiles and Home status sources, and nothing beside them', () => {
+    const tile = (extra: object) => ({ id: 'tile', type: 'status-tile', props: { appearance: 'standard', ...extra } });
+    const input = (tileExtra: object, inputsExtra: object) => ({
+      dataSources: [{ id: 'home', model: 'home-status@1', inputs: { projection: 'lights', ...inputsExtra } }, { id: 'other', model: 'entity@1', inputs: { awayEntityIds: [] } }],
+      pages: [{ id: 'page', components: [tile(tileExtra)] }], componentLibrary: [{ id: 'saved', node: tile(tileExtra) }],
+    });
+    const { document, changes } = migrateComposition(input({ hidesContactSubtitle: false }, { awayEntityIds: [], alarmEntityId: { type: 'literal', value: 'alarm.demo' } }));
+    expect(document).toEqual(input({}, {}));
+    expect(changes).toEqual(['remove /dataSources/0/inputs/awayEntityIds', 'remove /dataSources/0/inputs/alarmEntityId',
+      'remove /pages/0/components/0/props/hidesContactSubtitle', 'remove /componentLibrary/0/node/props/hidesContactSubtitle']);
+    expect(migrateComposition(document).changes).toEqual([]);
+  });
+
+  it('rewrites the removed scanner and photo fields as camera fields the compiler accepts', () => {
+    const at = '/pages/2/components/0/props/flow/steps/0/groups/0/fields';
+    const convert = (corpus: { document: unknown }, type: string, old: (settings: object) => object) => {
+      const stored = structuredClone(corpus.document) as any;
+      const fields = stored.pages[2].components[0].props.flow.steps[0].groups[0].fields;
+      const index = fields.findIndex((field: any) => field.camera?.type === type);
+      const { label: _label, control: _control, camera: { type: _type, formats: _formats, activityText: _text, ...settings }, ...kept } = fields[index];
+      fields[index] = { ...kept, label: 'Old', ...old(settings) };
+      expect(() => compileCompositionDocument(stored)).toThrow();
+      const { document, changes } = migrateComposition(stored) as { document: any; changes: string[] };
+      expect(changes).toEqual([`rewrite ${at}/${index} to a camera field`]);
+      expect(compileCompositionDocument(document).capabilities).toContain('sh.form-camera@1');
+      expect(migrateComposition(document).changes).toEqual([]);
+      return { field: document.pages[2].components[0].props.flow.steps[0].groups[0].fields[index], kept, settings };
+    };
+    const code = convert(detectCorpus, 'detect', settings => ({ control: 'barcode-scanner', scanner: { symbologies: ['ean-13', 'ean-8', 'upc-e', 'upc-a', 'code-128'], ...settings } }));
+    expect(code.field).toEqual({ ...code.kept, label: 'Live barcode camera feed', control: 'camera', camera: {
+      type: 'detect', formats: ['org.gs1.EAN-13', 'org.gs1.EAN-8', 'org.gs1.UPC-E', 'org.iso.Code128'], activityText: 'Looking for a Barcode', ...code.settings } });
+    const photo = convert(photoCorpus, 'photo', settings => ({ control: 'photo-capture', capture: settings }));
+    expect(photo.field).toEqual({ ...photo.kept, label: 'Live expiration date camera feed', control: 'camera', camera: { type: 'photo', ...photo.settings } });
   });
 
   it('upgrades only state-tile density and swipe rest, and removes template density values and bindings', () => {

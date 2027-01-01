@@ -120,7 +120,7 @@
   .sh-section-footer { color: var(--ink-3); font-size: 13px; }
   .sh-section-body { display: flex; flex-direction: column; gap: var(--gap, 12px); }
   .sh-section-module-list .sh-section-body { gap: 0; border-radius: 26px; background: var(--module); overflow: hidden; }
-  .sh-section-module-list .sh-node + .sh-node > .sh-row { border-top: .5px solid var(--sep); }
+  .sh-section-module-list .sh-node + .sh-node > :is(.sh-row, .sh-dropdown) { border-top: .5px solid var(--sep); }
   .sh-rail { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 9px 16px; margin: -7px -16px; }
   .sh-rail .sh-node { flex: none; }
   .sh-paged-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -213,11 +213,13 @@
   .sh-text-footnote { font-size: 13px; color: var(--ink-2); } .sh-text-section-title { font: 700 22px/1.2 -apple-system, system-ui, sans-serif; }
   .sh-text[data-state=loading], [data-state=loading] { opacity: .5; }
   .sh-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; background: var(--module); border-radius: 22px; text-align: left; }
-  .sh-section-module-list .sh-row { border-radius: 0; background: none; }
+  .sh-section-module-list :is(.sh-row, .sh-dropdown) { border-radius: 0; background: none; }
   .sh-row-glyph { color: var(--action); display: inline-flex; } .sh-row-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sh-row-primary { flex: 1; font-size: 17px; } .sh-row-copy .sh-row-primary { flex: none; } .sh-row-secondary { font-size: 13px; color: var(--ink-3); } .sh-row-value { color: var(--ink-2); }
   .sh-row > svg:last-child { color: var(--ink-3); }
-  .sh-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 25px; background: var(--fill-action); font-weight: 600; width: 100%; }
+  .sh-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border: 0; border-radius: 25px; background: var(--fill-action); color: #fff; font-size: 16px; font-weight: 600; width: 100%; }
+  .sh-pill-row { display: flex; justify-content: center; width: 100%; }
+  .sh-pill-row > .sh-primary-button { width: auto; max-width: 100%; }
   .sh-account { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 20px; } .sh-avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--fill-action); display: inline-flex; align-items: center; justify-content: center; font: 600 24px/1 var(--sh-font); }
   .sh-control { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: 22px; background: var(--module); } .sh-control[data-state=unavailable] { opacity: .6; }
   /* The row's parts (`sh.bound-row-parts@1`): the glyph takes its tint, and the metrics are the app's row styles (`UKRowStyle`): module 52 (60 with a subtitle) and a 24 point glyph column, form 44 and 28. */
@@ -245,7 +247,7 @@
   .sh-slider-track::-moz-range-track { height: 5px; border-radius: 999px; background: rgba(120, 120, 128, .32); }
   .sh-slider-track::-moz-range-progress { height: 5px; border-radius: 999px; background: var(--action); }
   .sh-slider-track::-moz-range-thumb { width: 34px; height: 22px; border: 0; border-radius: 11px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
-  .sh-select, .sh-field { padding: 6px 10px; border-radius: 8px; background: rgba(118, 118, 128, .24); min-width: 120px; }
+  .sh-field { padding: 6px 10px; border-radius: 8px; background: rgba(118, 118, 128, .24); min-width: 120px; }
   .sh-mini-button { padding: 6px 14px; border-radius: 16px; background: var(--fill-action); font-weight: 600; font-size: 15px; }
 
   /* Tab bar */
@@ -274,7 +276,7 @@
   .sh-sheet[data-atmosphere=wind] { background: linear-gradient(in srgb, rgb(14% 40% 46%), rgb(5% 16% 20%)); }
   .sh-sheet[data-atmosphere=exceptional] { background: linear-gradient(in srgb, rgb(45% 25% 12%), rgb(17% 9% 5%)); }
   .sh-sheet[data-atmosphere=neutral] { background: linear-gradient(in srgb, rgb(22% 30% 42%), rgb(8% 11% 18%)); }
-  /* A state tile with a fill keeps its white ink on a light sheet (a lowered door tile): the sheet's ink rule would blacken it; on a clipped band, white ink stays inside the clipped band copy so the light remainder keeps dark ink. */
+  /* A state tile with a fill keeps its white ink on a light sheet: the sheet's ink rule would blacken it; on a clipped band, white ink stays inside the clipped band copy so the light remainder keeps dark ink. */
   .sh-sheet .sh-state-tile[class*=sh-fill-ink-]:not([data-band-clip=true]) .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-]:not([data-band-clip=true]) .sh-tile-glyph,
   .sh-sheet .sh-state-tile[class*=sh-fill-ink-][data-band-clip=true] .sh-tile-band-ink .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-][data-band-clip=true] .sh-tile-band-ink .sh-tile-glyph { color: #fff; }
   .sh-sheet-layer[data-placement=bottom] { justify-content: center; } .sh-sheet-layer[data-placement=bottom] .sh-sheet { width: var(--sheet-w, 100%); }
@@ -299,7 +301,7 @@
   .sh-sheet .sh-circle { background: rgba(118, 118, 128, .24); border: 0; box-shadow: none; backdrop-filter: none; color: var(--ink); }
   .sh-flow-cancel { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--action); font: 500 17px/1.2 var(--sh-font); }
   .sh-sheet .sh-scroll { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; padding-top: 4px; mask-image: none; -webkit-mask-image: none; }
-  .sh-sheet .sh-text, .sh-sheet .sh-tile, .sh-sheet .sh-chip, .sh-sheet .sh-row, .sh-sheet .sh-control { color: var(--ink); }
+  .sh-sheet .sh-text, .sh-sheet .sh-tile, .sh-sheet .sh-chip, .sh-sheet .sh-row, .sh-sheet .sh-control, .sh-sheet .sh-dropdown { color: var(--ink); }
   .sh-sheet .sh-section-header { color: var(--ink); }
 
   /* The app's Reduce Motion cross-fades a push, a pop and a sheet in 0.2 s. The Studio's own reduced-motion rule switches every
@@ -427,18 +429,9 @@
   .sh-tabbar[data-phase=showing] { animation: sh-bar-in .3s var(--ease-sheet) both; }
   @media (prefers-reduced-motion: reduce) { .sh-flyout, .sh-flyout-scrim { transition: none; animation: none !important; } }
 
-  /* Panels, security, rooms, cameras and records (nodes/panels). Tokens only; sheets re-map --module, --ink and --tile-bg. */
+  /* Panels, rooms, cameras and records (nodes/panels). Tokens only; sheets re-map --module, --ink and --tile-bg. */
   .sh-state-message { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 32px; text-align: center; }
   .sh-state-glyph { color: var(--ink-3); display: inline-flex; margin-bottom: 4px; } .sh-state-title { font: 700 22px/1.2 var(--sh-font); } .sh-state-text { color: var(--ink-2); font-size: 17px; }
-  .sh-alarm { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 16px 12px 12px; border-radius: 26px; background: var(--module); color: var(--ink); overflow: hidden; }
-  .sh-alarm[data-triggered]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--wash); opacity: .42; pointer-events: none; }
-  .sh-alarm-head { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 0 4px; }
-  .sh-alarm-badge { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #636366; color: #fff; } .sh-alarm-badge[data-dim] svg { opacity: .5; }
-  .sh-alarm-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .sh-alarm-copy strong { font: 700 22px/1.2 var(--sh-font); } .sh-alarm-copy span { font-size: 15px; color: var(--ink-2); }
-  .sh-alarm-modes { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; grid-auto-rows: 1fr; }
-  .sh-alarm-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 8px 4px; border-radius: 16px; background: rgba(118, 118, 128, .24); font-size: 13px; font-weight: 600; text-align: center; }
-  .sh-alarm-mode[data-dim] svg { opacity: .5; }
-  .sh-alarm-mode[data-chosen] { background: linear-gradient(180deg, rgba(255, 255, 255, .16), transparent 46%, rgba(0, 0, 0, .1)), var(--fill); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); color: #fff; }
   .sh-tile[data-error] .sh-tile-line { color: var(--danger); }
   .sh-wx { color: #fff; } .sh-wx-card, .sh-wx-highlights { padding: 16px; border-radius: 26px; background: var(--module); } .sh-wx-card { display: flex; flex-direction: column; gap: 12px; }
   .sh-wx hr { border: 0; height: 1px; margin: 0; background: rgba(255, 255, 255, .14); }
@@ -465,13 +458,6 @@
   .sh-wx-high { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 104px; padding: 14px; border-radius: 22px; background: var(--module); } .sh-wx-high-name { font-size: 13px; font-weight: 600; color: rgba(235, 235, 245, .6); } .sh-wx-high i { width: 56%; height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .18); }
   .sh-room-grid .sh-tile { min-height: 150px; } .sh-anchored { justify-content: space-between; } .sh-two-lines { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .sh-device { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 22px; background: var(--module); } .sh-device-title { font-size: 17px; font-weight: 600; } .sh-device-footnote { font-size: 13px; color: var(--ink-3); }
-  .sh-device-section-heading { margin: 0; padding-top: 0; }
-  .sh-device-dial-support { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; text-align: center; }
-  .sh-device-dial-support strong { font-size: 15px; line-height: 1.25; }
-  .sh-device-dial-support span { color: var(--ink-2); font-size: 13px; line-height: 1.3; }
-  .sh-device-power { align-items: center; }
-  .sh-device-power-capsule { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: min(140px, 100%); min-height: 44px; max-width: 100%; padding: 8px 20px; border: 0; border-radius: 999px; background: rgba(118, 118, 128, .24); color: var(--ink); font: inherit; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-  .sh-device-power-capsule:disabled { opacity: .5; }
   .sh-device .sh-segments { display: flex; } .sh-device .sh-segments > [role=radio] { flex: 1; min-height: 32px; display: grid; place-items: center; padding: 0 8px; font-size: 13px; font-weight: 500; } .sh-weekdays { gap: 0; }
   .sh-device .sh-primary-button { min-height: 44px; } .sh-switch[role=switch][aria-checked=false] { display: block; }
   .sh-bed-target { display: grid; gap: 12px; } .sh-bed-scope { gap: 10px; } .sh-bed-scope h2, .sh-bed-scope p { margin: 0; }
@@ -482,7 +468,7 @@
   .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: grid; place-items: center; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .sh-dial-value { font: 200 44px/1 -apple-system, "SF Pro Display", system-ui, sans-serif; } .sh-dial-title { font-size: 13px; color: var(--ink-3); }
   .sh-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(118, 118, 128, .24); font-weight: 600; width: 100%; }
-  .sh-primary-button.sh-destructive { background: var(--danger); color: #000; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
+  .sh-primary-button.sh-destructive { background: #D93025; color: #fff; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
   .sh-cam-viewer { display: flex; flex-direction: column; gap: 12px; }
   .sh-cam-poster { position: relative; aspect-ratio: 4 / 3; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #2a3342, #151a23); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
   .sh-cam-mark { position: absolute; inset: 0; margin: auto; opacity: .3; color: #fff; }
@@ -521,10 +507,13 @@
   .sh-flow-status-warning { color: var(--warn); } .sh-flow-status-error { color: var(--danger); } .sh-flow-status-info { color: var(--ink-2); }
   .sh-flow-busy { min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--ink-2); text-align: center; }
   .sh-spinner { width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, .18); border-top-color: var(--action); border-radius: 50%; animation: sh-spin .8s linear infinite; }
-  .sh-flow-camera { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: rgba(0, 0, 0, .42); }
-  .sh-flow-camera-label { color: var(--ink-2); font-size: 13px; } .sh-flow-camera input { min-height: 40px; padding: 8px 10px; border-radius: 10px; background: rgba(118, 118, 128, .2); }
-  .sh-flow-camera button, .sh-flow-presets button, .sh-flow-action-row { min-height: 44px; padding: 8px 12px; border-radius: 14px; background: rgba(118, 118, 128, .24); color: var(--action); text-align: center; font-weight: 600; }
-  .sh-flow-camera[data-armed] .sh-flow-camera-label { color: var(--ok); }
+  .sh-flow-camera { display: flex; flex-direction: column; align-items: center; }
+  .sh-flow-camera-card { position: relative; width: 100%; max-width: 400px; aspect-ratio: 4 / 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; border-radius: 26px; background: #000; color: rgba(255, 255, 255, .8); }
+  .sh-flow-camera-card input { width: 100%; max-width: 220px; min-height: 40px; padding: 8px 10px; border-radius: 10px; background: rgba(118, 118, 128, .4); color: #fff; text-align: center; }
+  .sh-flow-camera-card button { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--action); color: #fff; font-weight: 600; } .sh-flow-camera-card button:disabled { opacity: .4; }
+  .sh-flow-camera-pill { position: absolute; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 999px; background: rgba(60, 60, 60, .8); color: #fff; font: 600 15px/1.25 var(--sh-font); } .sh-flow-camera-pill .sh-spinner { flex: none; width: 20px; height: 20px; border-width: 2.5px; border-top-color: #fff; }
+  .sh-flow-camera > button { min-height: 44px; padding: 8px 12px; color: var(--action); font-weight: 600; } .sh-flow-camera > button:disabled { opacity: .4; }
+  .sh-flow-presets button, .sh-flow-action-row { min-height: 44px; padding: 8px 12px; border-radius: 14px; background: rgba(118, 118, 128, .24); color: var(--action); text-align: center; font-weight: 600; }
   .sh-flow-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px; }
   .sh-flow-note, .sh-section-footer { padding: 8px; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
   .sh-flow-destructive { color: var(--danger); } .sh-flow-footer { margin-top: auto; padding: 4px 0; } .sh-flow-footer button { width: 100%; }

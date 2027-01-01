@@ -125,6 +125,8 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
       const index = buildDocumentIndex(document);
       for (const entry of index.entries.values()) {
         if (entry.kind !== 'node' || !entry.node || seen.has(entry.node.type)) continue;
+        // The room card with a visibility rule, so its words are part of the copy.
+        if (entry.node.type === 'room-card' && !entry.node.props.visibility) continue;
         seen.add(entry.node.type);
         const ws = Project.workspace(document, { kind: 'node', key: entry.key, path: entry.path });
         const { container, unmount } = render(<PropertiesPanel ws={ws} onClose={() => {}} onOpenProject={() => {}} onError={() => {}}/>);
@@ -373,7 +375,7 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
 describe('deeper icon fields', () => {
   it('read "Icon" in every node kind that nests one, never a free "Name" field', async () => {
     const { readFileSync } = await import('node:fs');
-    for (const name of ['status-chip', 'alarm-panel', 'door-tile', 'room-overview-tile']) {
+    for (const name of ['status-chip', 'room-overview-tile']) {
       const lines = readFileSync(`tests/snapshots/copy/properties-${name}.txt`, 'utf8').split('\n');
       expect(lines, name).toContain('Icon');
       expect(lines, name).not.toContain('Name');

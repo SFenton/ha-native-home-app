@@ -4,7 +4,8 @@ import { isEnabled, ruleHolds, tileFaces, tileProgress } from '../../shared/comp
 import { onGroundInk, solidColor } from '../../shared/composition/fill-css';
 import { useElementWidth } from '../useElementWidth';
 import { useMinimumReport } from '../grid-groups';
-import { discTileWidths, overviewTileWidths, stateTileWidths } from './tile-minimum';
+import { TILE_CHEVRON, TILE_PADDING } from '../grid';
+import { discTileWidths, overviewTileWidths, plainStateTileMinimum, stateTileWidths } from './tile-minimum';
 import { tileFit } from './vacuum';
 import { shownEntity, viewerResident } from '../projections';
 import { useRender } from '../render-context';
@@ -15,7 +16,7 @@ import { APP_LAUNCH_PROJECTION } from '../../shared/composition/remote';
 import { CAMERA_PREVIEW_PROJECTION } from '../../shared/composition/camera';
 import { previewTile } from '../../shared/composition/state-style-preview';
 import { families, familyLook, roomBackground, roomFace, type FamilyName } from '../room-face';
-import { cardState, contactTileSubtitle, pluralCount, ventSubtitle, withUnit } from '../room-overview';
+import { cardState, withUnit } from '../room-overview';
 import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
@@ -30,23 +31,16 @@ import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
 import { Badge, isTrue, familyStyle, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
 
-/** The state ids an alarm tile reads as having no value yet or none at all (`EntityState.isUnavailable`). */
-const alarmGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
+/** The state ids a room card reads as having no value yet or none at all (`EntityState.isUnavailable`). */
+const isGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
 /**
  * `navigation-tile`: opens a page or sheet. With an action it draws the app's trailing chevron, centred (`UKGlassTileView`); no action is the skeleton.
- * With `props.alarm` it draws the alarm's own look, the Security System tile: the icon, colour and words of the alarm's state, the fallback for a state
- * the document does not list, and its loading or unavailable words (`UKServerUIPage` `.navigationTile`). A solid fill is the coloured face: white ink, filled glyph.
  */
 export function NavigationTileNode({ node }: { node: NodeOf<'navigation-tile'> }) {
-  const alarm = node.props.alarm;
   const subtitle = useOperand(node.props.subtitle, '', `${node.id}/subtitle`);
-  const own = rgb(useFill(node.props.presentation?.fill, 'fill', `${node.id}/fill`));
-  const alarmState = useSourceRead(alarm?.sourceId, ['state']);
-  const look = alarm ? alarm.states.find(item => alarmState.status === 'value' && item.state === alarmState.value)?.appearance ?? alarm.fallback : undefined;
-  const fill = look ? rgb(look.fill) : own;
-  const line = !alarm ? subtitle.text : alarmState.status === 'loading' ? alarm.loadingText : alarmState.status !== 'value' || alarmGone(alarmState.value) ? alarm.unavailableText : look!.text;
+  const fill = rgb(useFill(node.props.presentation?.fill, 'fill', `${node.id}/fill`));
   const badge = useBadge(node.badge, `${node.id}/badge`);
-  return <Face icon={look?.icon ?? node.icon} title={node.title} line={line} action={node.action} badge={badge}
+  return <Face icon={node.icon} title={node.title} line={subtitle.text} action={node.action} badge={badge}
     className={`${node.props.presentation?.layout === 'anchored-bottom' ? 'sh-anchored' : ''} ${fill ? 'sh-colored' : ''}`.trim()}
     style={{ ...familyStyle(node.props.family), ...(fill ? { '--fill': fill } : {}) } as CSSProperties} lit={Boolean(fill)}>
     {node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>}
@@ -134,11 +128,13 @@ function NativeStateTileNode({ node }: { node: IconStateTile }) {
 }
 
 function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding: StateTileStyleBinding } }) {
-  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, dispatch, surface = 'page' } = useRender();
+  const { house, overlay, stateStyles, mode, statePreview, ask, note, env, run, dispatch, surface = 'page', textScale } = useRender();
   const binding = node.binding;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   const badge = useBadge(node.badge, `${node.id}/badge`);
   const subtitle = useOperand(node.props.subtitle, '', `${node.id}/subtitle`);
+  // An authored line that has an answer is the tile's line, and a blank answer draws none; the style's words stand in only for no answer (`UKServerUIStateTileParts.apply`).
+  const authoredLine = node.props.subtitle && subtitle.state === 'ready' ? subtitle.text : subtitle.text || undefined;
   const entity = shownEntity(house, overlay, binding.entityId);
   const style = resolveTileStyle(binding, stateStyles);
   // In Use a tap or a swipe commit that declares a power-state intent — the style's `request.pendingStates` (a tap) or the
@@ -168,13 +164,14 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const usable = enabled && !unavailable;
   const error = look?.stateClass === 'error';
   const warning = usable && !error && look?.stateClass === 'warning';
-  const ground = error || warning ? undefined : !usable ? node.disabledFill ?? node.offFill : node.offFill;
+  const offFill = useFill(node.offFill, 'fill', `${node.id}/offFill`), disabledFill = useFill(node.disabledFill, 'fill', `${node.id}/disabledFill`);
+  const ground = error || warning ? undefined : !usable ? disabledFill ?? offFill : offFill;
   const groundInk = onGroundInk(ground, surface);
   const groundTokens = groundInk ? {
     '--rest-ink': groundInk.primary, '--rest-line': groundInk.secondary, '--rest-glyph': groundInk.glyph,
     '--rest-disc-bg': groundInk.restDiscBg, '--rest-disc-glyph': groundInk.restDiscGlyph, '--rest-disc-on-glyph': groundInk.restDiscOnGlyph,
   } : {};
-  const groundStyle = { ...(!error && !warning && node.offFill ? { '--off-fill': solidColor(node.offFill) } : {}), ...(!error && !warning && node.disabledFill ? { '--disabled-fill': solidColor(node.disabledFill) } : {}), ...groundTokens } as CSSProperties;
+  const groundStyle = { ...(!error && !warning && offFill ? { '--off-fill': solidColor(offFill) } : {}), ...(!error && !warning && disabledFill ? { '--disabled-fill': solidColor(disabledFill) } : {}), ...groundTokens } as CSSProperties;
   // The rule's action, whatever the request phase: it names the disc's glyph and words, so a power transition keeps the disc
   // mounted (the arc crossfades over its glyph) instead of unmounting it. `action` is the tappable copy, gone while a request
   // is in flight or failed.
@@ -264,8 +261,11 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const count = discs.length + (leading ? 1 : 0);
   // A tile that runs its button carries no glyph of its own while the button trails the text (`TileActionPlacement.carriesGlyph`).
   const carried = Boolean(bodyDisc && node.props.glyphPlacement !== 'leading');
+  // A tile without buttons asks for its title and every word its style can say (`UKServerUIStateTileViews`, `stateCandidates`); one with buttons is measured by `nodeMinimumWidth`.
+  useMinimumReport(count ? 0 : plainStateTileMinimum(node.title, [...(style?.rules ?? []).flatMap(rule => rule.text ?? []), authoredLine ?? '', 'Unavailable'], Boolean(node.action), textScale));
   const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon || carried, Boolean(node.action))) : 'natural';
-  const reserve = count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
+  // Without buttons only the chevron and the tile's padding are kept clear (`GlassTileFace.chevronReserve`).
+  const reserve = !count && node.action ? TILE_CHEVRON + TILE_PADDING : count * 44 + Math.max(0, count - 1) * 8 + (node.action ? 28 : 0) + 22;
   const progress = tileProgress(node.props.progress, env);
   const track = swipeTrackMetrics({ fit, inlineDiscCount: count, showsChevron: Boolean(node.action) });
   const showsGrabber = Boolean(spec?.enabled && swipe?.rest === 'grabber' && swipe.band !== false && !error);
@@ -299,7 +299,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
       ...(bandInk ? { '--band-ink': bandInk } : {}), ...(bandLine ? { '--band-line': bandLine } : {}), ...(warmLit ? { '--band-glyph': '#D97A00' } : {}),
       ...(showsArc ? { '--arc-ink': arcInBand ? 'var(--band-ink, var(--neutral-ink, var(--ink)))' : 'var(--rest-ink, var(--neutral-ink, var(--ink)))' } : {}),
     } as CSSProperties;
-    const line = shown !== undefined && swipe && swipe.band !== false && (dragging || overriding) && enabled && !unavailable && !error ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : look ? subtitle.text || look.text : subtitle.text || 'Unavailable';
+    const line = shown !== undefined && swipe && swipe.band !== false && (dragging || overriding) && enabled && !unavailable && !error ? bubbleText('state', shown, swipe.format, swipe.zeroWord, swipe.range.min) : authoredLine ?? look?.text ?? 'Unavailable';
     const tappable = node.props.bodyDiscId !== undefined ? bodyRuns : Boolean(!node.action && look && action && action.tappable !== false && look.acceptsTaps);
     const flat = !node.action && !tappable && !discs.length && !leading && !showsGrabber;
     return <Face icon={!node.icon || (carried && fit !== 'below') ? undefined : (look ? { name: node.props.glyphPlacement === 'leading' ? look.leadingIcon : look.icon } : node.icon)} title={node.title} line={line} lit={active || authoredFill}
@@ -310,6 +310,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
       {...(!spec && share !== null ? { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': share, 'aria-label': 'Progress' } : {})}/> : undefined}
     className={`sh-state-tile${look ? ` sh-class-${look.colour.class}${look.indicator === 'arc-spinner' && !showsArc ? '' : ` sh-effect-${look.indicator}`}${warmLit ? ' sh-filled' : ''}${authoredFill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}${ground ? ' sh-custom-ground' : ''}${band ? ' sh-has-band' : ''}${flat ? ' sh-flat' : ''}${error ? ' sh-ground-error' : ''}${warning ? ' sh-ground-warning' : ''}`.trim()}>
     {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
+    {line === '' && look?.text ? <span className="sh-visually-hidden" data-testid="state-spoken">{`, ${look.text}`}</span> : null}
     {showsArc ? <span className="sh-state-arc" data-testid="state-arc" data-region={arcInBand ? 'band' : 'rest'} aria-hidden="true"/> : null}
   </Face>;
   };
@@ -357,7 +358,7 @@ function TileProgress({ operand }: { operand: NodeOf<'state-tile'>['props']['pro
 /**
  * How a room card or chip is coloured (`RoomTileFace.resolve`, `RoomFormat.background`, `TileFaceStyle.resolve`): the kind's colour family on the
  * glyph, and the family's face while the entity is active (`activeStates`, else `RoomFormat.isActive`): the lights family is the warm lit tile,
- * any other family its fill with white ink. A `stateColors` entry or the climate action tone paints the fill instead.
+ * any other family its fill with white ink. A `stateColors` entry paints the fill instead.
  */
 function useRoomLook(props: NodeOf<'room-card'>['props'], bindingSourceId: string, icon: string): { style: CSSProperties; lit: boolean; className: string; entity: NativeState | undefined } {
   const entityId = useSourceRead(bindingSourceId, ['entityId']);
@@ -377,15 +378,11 @@ function useSourceEntities(sourceIds: readonly string[]): (NativeState | undefin
 }
 /**
  * The state line of a room card (`UKServerUIRooms.bind`): the sources' states with their units joined by " • ", else the card's state when it
- * asks for it (`RoomFormat.cardState`, a vent's `ClimateLogic.ventSubtitle` while it has no label for the state). A contact card with no action,
- * no power, no sources and no state asks for none, but still says Unavailable or Unknown (`RoomFormat.contactTileSubtitle`).
+ * asks for it (`RoomFormat.cardState`).
  */
 export function roomCardLine(props: NodeOf<'room-card'>['props'], entity: NativeState | undefined, sources: readonly (NativeState | undefined)[]): string {
   if (sources.length) return sources.map(withUnit).join(' • ');
-  if (props.showState) {
-    return props.kind === 'vent' && !props.stateLabels.some(item => item.state === entity?.state) ? ventSubtitle(entity) : cardState(props.stateLabels, entity);
-  }
-  return props.kind === 'contact' && !props.action && !props.power ? contactTileSubtitle(entity) : '';
+  return props.showState ? cardState(props.stateLabels, entity) : '';
 }
 /** `room-card`: a room with its glyph and its state line, in its kind's colour family. */
 export function RoomCardNode({ node }: { node: NodeOf<'room-card'> }) {
@@ -396,7 +393,7 @@ export function RoomCardNode({ node }: { node: NodeOf<'room-card'> }) {
   const isOn = useSourceRead(power?.sourceId, ['isOn']);
   const phase = useSourceRead(power?.sourceId, ['phase']);
   const powerReady = phase.status === 'value' && phase.value === 'ready';
-  const unavailable = !look.entity || alarmGone(look.entity.state);
+  const unavailable = !look.entity || isGone(look.entity.state);
   const enabled = !unavailable && !node.props.disabledStates.includes(look.entity?.state ?? '');
   const frame = useRef<HTMLDivElement>(null);
   const width = useElementWidth(frame);
@@ -450,12 +447,9 @@ export function StatusChipNode({ node }: { node: NodeOf<'status-chip'> }) {
     <Badge badge={badge}/>
   </Pressable>;
 }
-/** The states a contact overview reads as "the contact sensors are fine to show quietly" (`UKServerUIPage` `hiddenSubtitle`). */
-const quietContactStates = ['idle', 'open-home', 'open-away', 'open-armed'];
 /**
- * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names (lights, climate, vents,
- * contacts), lit while the source is active or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
- * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face. A contact overview may hide its line (`hidesContactSubtitle`).
+ * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names, lit while the source is active or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
+ * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face.
  */
 export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-tile'> }) {
   const { run, sources, textScale } = useRender();
@@ -469,30 +463,30 @@ export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-til
   const { appearance, text, override } = useAppearance(node.id, node.props);
   const badge = useBadge(node.badge, `${node.id}/badge`);
   const familyName = useSourceRead(node.props.sourceId, ['family']);
-  const active = useSourceRead(node.props.sourceId, ['isActive']), state = useSourceRead(node.props.sourceId, ['state']), phase = useSourceRead(node.props.sourceId, ['phase']);
+  const active = useSourceRead(node.props.sourceId, ['isActive']), phase = useSourceRead(node.props.sourceId, ['phase']);
   const facts = { projection: useSourceRead(node.props.sourceId, ['projection']), format: useSourceRead(node.props.sourceId, ['format']), count: useSourceRead(node.props.sourceId, ['count']), total: useSourceRead(node.props.sourceId, ['total']),
     unavailableCount: useSourceRead(node.props.sourceId, ['unavailableCount']) };
   const hasAggregate = isTrue(useSourceRead(node.props.sourceId, ['hasAggregate']));
   const said = (read: { status: string; value?: unknown }) => read.status === 'value' ? read.value : undefined;
   const words = override ?? overviewLine(node.props.words, { projection: said(facts.projection), format: said(facts.format), count: said(facts.count), total: said(facts.total), phase: said(phase), hasAggregate }, text);
-  const missing = said(facts.unavailableCount), format = said(facts.format);
+  const missing = said(facts.unavailableCount);
   const unavailableWord = node.props.words?.unavailable ?? (status?.kind === 'model' && status.model === 'home-status@1' ? status.labels.unavailable : 'Unavailable');
-  const missingNote = said(facts.projection) === 'climate' && (format === 'room' || format === 'detail') && typeof missing === 'number' && missing > 0
-    ? format === 'room' && unavailableWord === 'Unavailable' ? `${pluralCount(missing, 'sensor')} unavailable` : `${missing} ${unavailableWord}` : undefined;
+  // Members that cannot be read are said, not shown (`ServerUIHomeStatus.projectState`, `spoken`).
+  const missingNote = said(phase) === 'ready' && typeof missing === 'number' && missing > 0
+    ? `${missing} ${unavailableWord}` : undefined;
   const name = (familyName.status === 'value' && typeof familyName.value === 'string' && familyName.value in families ? familyName.value : 'neutral') as FamilyName;
   const unavailable = phase.status === 'value' && phase.value === 'unavailable';
   const fill = unavailable ? undefined : rgb(appearance.fill), glyph = unavailable ? undefined : rgb(appearance.glyph);
   const lit = !unavailable && (isTrue(active) || Boolean(fill));
   const look = familyLook(name, lit && !fill);
-  const hidden = node.props.hidesContactSubtitle && name === 'contact' && state.status === 'value' && quietContactStates.includes(String(state.value));
   const paint = fill ?? look.fill;
   const withPower = Boolean(node.action && node.props.powerSourceId);
   // An Automatic width (`layout.span` unset) is sized by the words the tile shows, and they stay on one line (`UKGlassTileView.isContentAware`).
   const automatic = node.layout.span === undefined;
-  const widths = overviewTileWidths(node.title, hidden ? '' : words, { chevron: Boolean(node.action), power: withPower, textScale });
+  const widths = overviewTileWidths(node.title, words, { chevron: Boolean(node.action), power: withPower, textScale });
   useMinimumReport(widths.minimum);
   const chevron = node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>;
-  const face = <Face icon={appearance.icon} title={node.title} line={hidden ? '' : words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
+  const face = <Face icon={appearance.icon} title={node.title} line={words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
     className={`${fill ? 'sh-colored' : look.className} ${automatic ? 'sh-one-line' : ''}`.trim()}
     style={{ ...(!unavailable ? { '--glyph': glyph ?? look.glyph } : {}), ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
     {missingNote && <span className="sh-visually-hidden" data-testid="overview-missing-spoken">{`, ${missingNote}`}</span>}

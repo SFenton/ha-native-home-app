@@ -261,7 +261,6 @@ describe('safe native control projections', () => {
     ['climate.fixture', { target_temp_step: 0 }],
     ['number.fixture', { step: 0 }],
     ['input_number.fixture', { max: '10' }],
-    ['humidifier.fixture', { min_humidity: -1 }],
     ['select.fixture', { options: Array(101).fill('over-limit') }],
     ['fan.fixture', { oscillating: 'false' }],
     ['cover.fixture', { current_tilt_position: 101 }],

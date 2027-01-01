@@ -1,4 +1,5 @@
-import type { CompositionNode } from '../shared/composition/schema';
+import type { CompositionNode, StackProps } from '../shared/composition/schema';
+import { followChildren } from '../shared/composition/components';
 import { createId as uid } from '../shared/ids';
 import { copySubtree } from './editors/provenance';
 
@@ -21,7 +22,11 @@ export function cloneNode(node: CompositionNode): CompositionNode {
   const copy = copySubtree(node) as CompositionNode & Record<string, unknown>;
   const fresh = (item: Record<string, unknown>) => {
     if (typeof item.id === 'string' && typeof item.type === 'string' && 'layout' in item) item.id = uid('native');
-    for (const key of ['children']) if (Array.isArray(item[key])) (item[key] as Record<string, unknown>[]).forEach(fresh);
+    if (Array.isArray(item.children)) {
+      const children = item.children as (Record<string, unknown> & { id: string })[], before = children.map(({ id }) => ({ id }));
+      children.forEach(fresh);
+      if (item.type === 'stack') Object.assign(item.props as StackProps, followChildren(item.props as StackProps, before, children));
+    }
     if (Array.isArray(item.tabs)) (item.tabs as { children?: Record<string, unknown>[] }[]).forEach(tab => tab.children?.forEach(fresh));
   };
   fresh(copy);
@@ -33,7 +38,7 @@ export const typeNames: Record<string, string> = {
   'action-tile': 'Action tile', 'navigation-tile': 'Navigation tile', 'status-chip': 'Status chip', 'status-rail': 'Status rail', section: 'Section',
   'tile-grid': 'Tile grid', row: 'Row', 'primary-button': 'Button', text: 'Text', 'camera-tile': 'Camera tile', 'climate-control': 'Climate',
   'weather-panel': 'Weather', stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'room-card': 'Room card', 'settings-link': 'Settings link', 'account-header': 'Account header', 'local-tabs': 'Tabs', overlay: 'Overlay',
-  dial: 'Dial', 'arc-track': 'Arc', 'dial-control': 'Dial Control', 'inline-alert': 'Inline Alert',
+  dial: 'Dial', 'arc-track': 'Arc', 'dial-control': 'Dial Control', 'inline-alert': 'Inline Alert', 'schedule-editor': 'Schedule editor',
 };
 const plainType = (type: string) => type.replace(/-/g, ' ').replace(/^\w/, letter => letter.toUpperCase());
 

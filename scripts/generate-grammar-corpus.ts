@@ -96,6 +96,15 @@ accept('grammar-bound-choice-visible-when', 'Choices for one device: a mode sele
   envelope.document.dataSources.push(
     { id: 'demo-mode', kind: 'ha-entity', entityId: lit('select.demo_mode') }, { id: 'demo-program', kind: 'ha-entity', entityId: lit('select.demo_program') });
 } });
+accept('grammar-state-tile-reading-with-unit', 'A sensor tile whose subtitle cuts the state to one decimal place and adds the sensor\'s own unit, and says Unknown or Unavailable instead of a number.',
+  [node('reading', 'state-tile', { icon: symbol('thermometer.medium'), binding: { entityId: 'sensor.demo_bath_temperature', styleId: 'sensor-reading' }, props: { glyphPlacement: 'leading', subtitle: { type: 'expr', value: {
+    type: 'map', of: { type: 'raw-state', sourceId: 'temp' }, cases: [{ equals: 'unknown', then: lit('Unknown') }, { equals: 'unavailable', then: lit('Unavailable') }],
+    otherwise: { type: 'format', pattern: '{n}{unit}', args: { n: { type: 'math', op: 'truncate', args: [read('temp', ['state'], 'number'), lit(1)] }, unit: read('temp', ['attributes', 'unit_of_measurement']) },
+      formats: { n: { number: { maximumFractionDigits: 1, minimumFractionDigits: 1 } } } },
+  } } } })], { tweak: envelope => {
+    envelope.document.stateStyles = { type: 'state-styles@1', styles: [{ id: 'sensor-reading', name: 'Sensor Reading', domain: 'sensor',
+      rules: [{ states: ['unavailable', 'unknown'], active: false, class: 'unknown', icon: 'thermometer.medium' }], fallback: { active: false, class: 'resting', icon: 'thermometer.medium' } }] };
+  } });
 accept('grammar-bound-button', 'A bound button with a confirmation and no control value.',
   [control('b', { kind: 'button' }, { action: call('toggle', { confirmation: { type: 'additional', style: 'dialog', title: 'Toggle the fan?', confirmLabel: 'Toggle', cancelLabel: 'Cancel', destructive: false } }) })]);
 accept('grammar-visible-when-node', 'A node shown by a combined predicate (state, viewer, viewer-person, numeric, not) with an explicit unknown policy.',

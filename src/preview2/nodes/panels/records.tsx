@@ -3,7 +3,6 @@ import { Children } from '../Children';
 import { Glyph, Pressable, useOperand, type NodeOf } from '../shared';
 import { useRender } from '../../render-context';
 import { TodoSections, todoSource } from './todo-sections';
-import { HUMIDIFIER_ACTIVITIES_PROJECTION } from '../../../shared/composition/humidifier-activities';
 import { isFlowFormProps, providerFormPropsOf, type ProviderFormProps } from '../../../shared/composition/schema';
 import FlowFormPreview from '../../form-flow/FlowFormPreview';
 
@@ -25,17 +24,16 @@ function TappableRow({ action }: { action: NodeOf<'row-collection'>['props']['ro
  * Error or Unavailable. Rows stay under "Out of Date" and "Couldn't Update", as the app keeps them.
  */
 export function RowCollectionNode({ node }: { node: NodeOf<'row-collection'> }) {
-  const { projection, rowAction, refreshable, emptyMessage, loadingText, emptyText, staleText, errorText, unavailableText } = node.props;
+  const { rowAction, refreshable, emptyMessage, loadingText, emptyText, staleText, errorText, unavailableText } = node.props;
   const { mode, statePreview } = useRender();
   const message = useOperand(emptyMessage, '', `${node.id}/emptyMessage`);
   const selectedState = mode === 'edit' && statePreview?.nodeId === node.id ? statePreview.state : undefined;
-  const projected = projection === HUMIDIFIER_ACTIVITIES_PROJECTION;
   const forced = selectedState !== 'rows' ? selectedState : undefined;
   const rows = <div className="sh-section-body">{[0, 1, 2].map(i => rowAction ? <TappableRow key={i} action={rowAction}/> : <SkeletonRow key={i}/>)}</div>;
   // The empty state: the title, then the message under it, which VoiceOver reads after the title.
   if (forced === 'empty') return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-state="empty">
     <div className="sh-list-state" role="status"><strong className="sh-list-state-title">{emptyText}</strong>{message.text && <p className="sh-list-empty-message" data-testid="list-empty-message">{message.text}</p>}</div></div>;
-  if (forced === 'loading' || forced === 'error' || forced === 'unavailable' || projected && forced === undefined) return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-state={forced ?? 'unavailable'} data-projection={projected ? projection : undefined}>
+  if (forced === 'loading' || forced === 'error' || forced === 'unavailable') return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-state={forced}>
     <div className="sh-list-state" role="status"><strong className="sh-list-state-title">{forced === 'loading' ? loadingText : forced === 'error' ? errorText : unavailableText}</strong>{forced === 'error' && <span className="sh-secondary-button">Try Again</span>}</div></div>;
   return <div className="sh-collection sh-section-module-list" role="group" aria-label={node.title} data-refreshable={refreshable ? '' : undefined} data-state={forced}>
     {rows}
@@ -68,7 +66,7 @@ function FieldControl({ control, label }: { control: ProviderFormProps['fields']
     case 'toggle': return <span className="sh-switch" role="switch" aria-checked={false} aria-label={label}><span/></span>;
     case 'segmented': case 'weekdays': case 'options': return <span className="sh-segments" aria-hidden="true"><span>&nbsp;</span><span>&nbsp;</span><span>&nbsp;</span></span>;
     case 'multiline': return <span className="sh-field-box sh-field-tall" aria-hidden="true"/>;
-    case 'attachment': case 'scan-camera': return <span className="sh-field-box sh-field-attach" aria-hidden="true"/>;
+    case 'attachment': return <span className="sh-field-box sh-field-attach" aria-hidden="true"/>;
     default: return <span className="sh-field-box" aria-hidden="true"/>;
   }
 }

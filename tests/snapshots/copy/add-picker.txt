@@ -4,6 +4,8 @@ Cancel
 Tiles
 Entities
 Tile
+Schedule editor
+Security System
 Tabs
 Overlay
 Stack
@@ -24,6 +26,7 @@ Button
 Text
 Inline Alert
 Settings link
+Dropdown
 Command
 Choice
 Readout

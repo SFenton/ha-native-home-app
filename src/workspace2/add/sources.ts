@@ -1,9 +1,9 @@
 import type { CompositionDocument } from '../../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
-import { holdsEntity, humidifiersOf } from './catalog';
+import { holdsEntity } from './catalog';
 import type { ComponentEntry } from '../../shared/composition/schema';
 import { defaultOf } from '../params';
-import { acceptsClimateMenus, acceptsClimateNotice, CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
+import { acceptsClimateMenus, acceptsClimateNotice, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
 import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
 import { overviewTileSources } from '../../shared/composition/overview-tile-edit';
 import { overviewWordKeys, wordProblems } from '../../shared/composition/state-words';
@@ -41,7 +41,7 @@ export function nodeSourceId(document: CompositionDocument, path: EditorPath): s
   return typeof id === 'string' && id ? id : undefined;
 }
 
-/** A model source that reads one entity through a literal `entityId` input (a power switch, a light, a camera, a door, an alarm). */
+/** A model source that reads one entity through a literal `entityId` input (a power switch, a light, a camera). */
 const entityModel = (source: Source | undefined) => source?.kind === 'model' && sourceEntity(source) !== undefined ? source : undefined;
 
 /**
@@ -126,13 +126,10 @@ export function sourceChoices(document: CompositionDocument, path: EditorPath): 
     return { acceptsEntity: false, models: overviewTileSources(document, props.overviewFace?.powerSourceId)
       .filter(source => !props.words || !wordProblems(props.words, overviewWordKeys(source.inputs.projection)).length) };
   }
-  if (node?.type === 'inline-alert' && node.binding?.projection === CLIMATE_AWAY_PROJECTION)
+  if (node?.type === 'inline-alert')
     return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateNotice) };
   if (node?.type === 'bound-control' && node.binding?.projection === CLIMATE_MENUS_PROJECTION)
     return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateMenus) };
-  if (node?.type === 'inline-alert' || (node?.type === 'room-device-control' && node.props?.control === 'humidifier-fault-notice')) {
-    return { acceptsEntity: false, models: humidifiersOf(document) };
-  }
   if (bedFace || wakeFace) return {
     acceptsEntity: false,
     models: document.dataSources.filter(source => source.kind === 'model' && source.model === 'bedroom-provider@1'
@@ -161,8 +158,6 @@ export const modelDomains = (source: Source): readonly string[] | undefined => {
     case 'power-toggle@1': return ['switch', 'input_boolean'];
     case 'home-light@1': return ['light', 'switch', 'input_boolean'];
     case 'camera-stream@1': return ['camera'];
-    case 'alarm-mode@1': return ['alarm_control_panel'];
-    case 'security-door@1': return [source.inputs.kind === 'lock' ? 'lock' : 'cover'];
     case 'household-away-status@1': return ['sensor'];
     default: return undefined;
   }

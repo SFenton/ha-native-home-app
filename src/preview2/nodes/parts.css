@@ -37,11 +37,14 @@
   .sh-stack-body[data-axis=vertical] > .sh-stack-group[data-grow] > .sh-node:is([data-type=text], [data-type=stack]),
   .sh-stack-body[data-axis=vertical] > .sh-stack-group[data-spread] > .sh-node[data-type=repeat] { flex: 1 1 auto; }
   .sh-stack-group > .sh-node { min-width: 0; }
+  /* A tile and a tile grid have no width of their own: in a column they take the stack's width, as the app gives them (`UKStackMeasuring.stackFillsWidth`). */
+  .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid]) { align-self: stretch; }
   .sh-stack-divider { flex: none; align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-divider { align-self: stretch; }
   .sh-shape { display: block; flex: none; }
   .sh-symbol { display: inline-flex; flex: none; align-items: center; justify-content: center; }
   .sh-symbol svg { width: 100%; height: 100%; }
+  .sh-symbol-disc { display: grid; place-items: center; flex: none; aspect-ratio: 1; border-radius: 50%; }
   .sh-symbol[data-rendering=multicolor] { color: var(--action); }
   .sh-symbol[data-rendering=monochrome] { color: var(--ink); }
 }

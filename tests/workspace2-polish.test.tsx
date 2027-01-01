@@ -19,7 +19,7 @@ vi.mock('../src/api', () => ({ apiUrl: (path: string) => path, request: vi.fn(as
 afterEach(cleanup);
 const home = homeDomains.document as unknown as CompositionDocument;
 
-/** The contact room card the Studio spec's Rule 1 is drawn on, in the properties surface. */
+/** The room card the Studio spec's Rule 1 is drawn on, in the properties surface. */
 function roomCard() {
   const key = [...buildDocumentIndex(home).entries.values()].find(entry => entry.node?.id === 'hc-open-contact-0')!;
   const ws = Project.workspace(home, { kind: 'node', key: key.key, path: key.path });
@@ -56,7 +56,7 @@ describe('Rule 1: the properties rows', () => {
     expect(summarize(home, 'states', ['on', 'open'])).toBe('2 states');
     expect(summarize(home, 'states', ['on'])).toBe('1 state');
     expect(summarize(home, 'stateLabels', [])).toBe('None');
-    expect(summarize(home, 'colorSourceId', undefined)).toBe('None');
+    expect(summarize(home, 'alarmSourceId', undefined)).toBe('None');
     expect(summarize(home, 'action', undefined)).toBe('Nothing');
   });
 

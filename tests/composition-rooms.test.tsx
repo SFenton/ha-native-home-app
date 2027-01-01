@@ -237,20 +237,16 @@ it('previews authored room words and separate body and Power targets, and honors
   expect(screen.queryByRole('button', { name: 'Turn Off Demo device' })).toBeNull();
 });
 
-it('permits canonical room chips in rails without accepting arbitrary cards or unknown auxiliary sources', () => {
+it('permits canonical room chips in rails without accepting arbitrary cards', () => {
   const document = fixture();
   const section = document.pages[0].components[0];
   if (section.type !== 'room-section' || section.children[1].type !== 'room-chip') throw new Error('fixture');
   const chip = section.children[1];
-  chip.props.chipSources = { homeAwaySourceId: 'source-state', awaySourceIds: ['source-visible'], pluralContacts: true };
   const rail: Extract<CompositionNode, { type: 'status-rail' }> = {
     id: 'rail', type: 'status-rail', title: 'Overview', layout: { span: 1 }, props: {}, children: [chip],
   };
   section.children.splice(1, 1, rail);
   expect(compileCompositionDocument(document).capabilities).toContain('sh.status-rail@1');
-  chip.props.chipSources.homeAwaySourceId = 'absent-source';
-  expect(() => compileCompositionDocument(document)).toThrow();
-  chip.props.chipSources.homeAwaySourceId = 'source-state';
   rail.children[0] = { ...chip, type: 'room-card' };
   expect(() => compileCompositionDocument(document)).toThrow();
 });

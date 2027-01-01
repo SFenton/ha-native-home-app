@@ -1,7 +1,7 @@
 import { useId, type CSSProperties } from 'react';
-import { Check, ChevronsUpDown, Minus, Plus } from 'lucide-react';
+import { Check, Minus, Plus } from 'lucide-react';
 import {
-  isClimateMenusControlNode, isClimateToggleControlNode, isHumidifierBooleanControlNode, isHumidifierChoiceControlNode, isHumidifierTimerControlNode, type CallService, type HumidifierBooleanControlNode,
+  isClimateMenusControlNode, isClimateToggleControlNode, type CallService,
   type LegacyBoundControlNode,
 } from '../../shared/composition/schema';
 import type { Json } from '../../shared/types';
@@ -9,10 +9,8 @@ import { evaluateOperand, evaluatePredicate, finiteNumber, formatNumber, scalarT
 import { optionsFromList } from '../../shared/composition/bound-control';
 import { useIsSelected } from '../selection-store';
 import { useRender } from '../render-context';
-import { PullDownMenu } from './PullDownMenu';
-import { Switch, UseButton, useDevice, useSharedPreview } from './device-shared';
+import { DropdownRow } from './PullDownMenu';
 import { Glyph, GlyphByName, rgb, useEnabled, useFill, useOperand, type NodeOf } from './shared';
-import { DeviceChoice, HumidifierTimer } from './panels/rooms';
 import { ClimateMenusRow, ClimateToggleRow } from './climate';
 import { hasContinuousCall, useContinuousCommit } from '../continuous';
 import { holdMsFor } from '../../shared/composition/continuous-commit';
@@ -20,58 +18,10 @@ import { useRef } from 'react';
 import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
 
-function HumidifierBooleanToggleNode({ node }: { node: HumidifierBooleanControlNode }) {
-  const { binding, props } = node, command = binding.command;
-  const device = useDevice(binding.sourceId);
-  const livePower = device.flag('powerOn');
-  const [powerOn, setPowerOn] = useSharedPreview(`humidifier:${binding.sourceId}:power`, livePower);
-  const liveDisplay = device.get<boolean>('displayOn') === true;
-  const [displayOn, setDisplayOn] = useSharedPreview(`humidifier:${binding.sourceId}:display`, liveDisplay);
-  const fault = device.text('fault');
-  const sharedFault = props.faultFeedback === 'shared';
-  const faultMessage = fault === 'tank' ? props.labels.tankFault
-    : fault === 'water' ? props.labels.waterFault : undefined;
-  const status = device.phase === 'loading' ? props.labels.loading
-    : device.phase === 'unavailable' ? props.labels.unavailable
-      : undefined;
-  const message = status ?? (!sharedFault ? faultMessage : undefined);
-  const powerCapsule = command === 'power' && props.presentation?.type === 'capsule';
-  if (command === 'display' && device.phase === 'ready' && !powerOn) return null;
-  if (powerCapsule) {
-    const label = status ?? (powerOn ? props.labels.off : props.labels.on)!;
-    const enabled = device.phase === 'ready' && (powerOn || fault === undefined);
-    return <div className="sh-device sh-device-power" data-projection={binding.projection} data-command={command}>
-      <UseButton className="sh-device-power-capsule" label={label} disabled={!enabled} onPress={() => setPowerOn(!powerOn)}>
-        <Glyph symbol={{ name: 'power' }} size={18}/><span>{label}</span>
-      </UseButton>
-      {message && <p className="sh-device-footnote" role="status">{message}</p>}
-    </div>;
-  }
-  // The entity snapshot has the master state, but not the loaded activity rules that authorize a toggle.
-  const scheduling = command === 'scheduling';
-  const on = scheduling ? device.flag('schedulingOn') : command === 'power' ? powerOn : displayOn;
-  const enabled = !scheduling && device.phase === 'ready' && (command === 'power'
-    ? powerOn || fault === undefined
-    : powerOn && device.text('mode') !== 'Sleep' && fault === undefined && device.get<boolean>('displayOn') !== undefined);
-  const unavailable = command !== 'power' && device.phase === 'ready' && !enabled ? props.labels.unavailable : undefined;
-  const change = command === 'power' ? setPowerOn : command === 'display' ? setDisplayOn : undefined;
-  const line = message ?? unavailable;
-  return <div className="sh-control sh-control-row" data-projection={binding.projection} data-command={command}
-    role="group" aria-label={node.title} data-disabled={enabled ? undefined : ''}>
-    {node.icon && <span className="sh-row-glyph"><Glyph symbol={node.icon} size={20}/></span>}
-    <span className="sh-row-primary">{node.title}</span>
-    <Switch on={on} label={node.title} disabled={!enabled} onChange={change}/>
-    {line && <span className="sh-row-value">{line}</span>}
-  </div>;
-}
-
 /** `bound-control`: a toggle, stepper, slider, choice or button bound to a call-service action. */
 export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
   if (isClimateToggleControlNode(node)) return <ClimateToggleRow title={node.title} sourceId={node.binding.sourceId} icon={node.icon.name} props={node.props}/>;
   if (isClimateMenusControlNode(node)) return <ClimateMenusRow title={node.title} sourceId={node.binding.sourceId} icon={node.icon.name} props={node.props}/>;
-  if (isHumidifierBooleanControlNode(node)) return <HumidifierBooleanToggleNode node={node}/>;
-  if (isHumidifierChoiceControlNode(node)) return <DeviceChoice node={node}/>;
-  if (isHumidifierTimerControlNode(node)) return <HumidifierTimer node={node}/>;
   return <GenericBoundControlNode node={node}/>;
 }
 
@@ -171,6 +121,33 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
       const list = from ? env.read(from.from.sourceId, from.from.path) : undefined;
       const read = from && list?.status === 'value' ? optionsFromList(list.value, from.labels) : undefined;
       const current = from && read ? evaluateOperand(from.current, env) : undefined;
+      const count = from && read ? read.length : (props.options ?? []).length;
+      const asDropdown = props.face === 'dropdown' || (props.face !== 'segmented' && count > 4);
+      if (asDropdown) {
+        const items = from && read
+          ? read.map(option => ({ value: option.value, label: option.label }))
+          : (props.options ?? []).map(option => ({ value: option.id, label: option.label }));
+        const selected = from && read
+          ? (current?.status === 'value' ? scalarText(current.value) : undefined)
+          : (props.options ?? []).find(option => evaluatePredicate(option.selectedWhen, env) === 'yes')?.id;
+        const selectedItem = items.find(option => option.value === selected);
+        const valueUnavailable = from && read ? current?.status !== 'value' : selectedItem === undefined && (props.options ?? []).some(option => evaluatePredicate(option.selectedWhen, env) === 'unknown');
+        return <DropdownRow title={node.title} subtitle={subtitle || undefined}
+          glyph={node.icon ? <Glyph symbol={node.icon} size={20}/> : undefined}
+          value={selectedItem?.label ?? (valueUnavailable ? props.unavailableText : '–')}
+          valueUnavailable={valueUnavailable || !selectedItem}
+          options={items} selected={selectedItem?.value}
+          onSelect={next => {
+            if (from && read) send(from.action, next);
+            else {
+              const chosen = (props.options ?? []).find(option => option.id === next);
+              if (chosen) send(chosen.action, chosen.id);
+            }
+          }}
+          disabled={!enabled} unavailable={unavailable} hint={hint} caption={caption}
+          dataKind="choice" dataOptions={read ? 'read' : 'authored'}
+          style={tint ? { '--glyph': tint } as CSSProperties : undefined}/>;
+      }
       return frame(<span className="sh-segments" role="radiogroup" aria-label={node.title} data-options={read ? 'read' : 'authored'}>
         {from && read ? read.map(option => <button key={option.value} type="button" role="radio" aria-checked={current?.status === 'value' && scalarText(current.value) === option.value}
           onClick={() => send(from.action, option.value)}>{option.label}</button>)
@@ -208,9 +185,10 @@ export function LocalControlNode({ node }: { node: NodeOf<'local-control'> }) {
       <button type="button" aria-label={`Increase ${node.title}`} disabled={now + def.step > def.maximum} onClick={() => write({ type: 'number', value: now + def.step })}><Plus size={16}/></button>
     </span>;
   } else if (def.type === 'choice' && node.props.kind !== 'segmented-choice') {
-    const current = def.options.find(option => option.id === text);
-    control = <PullDownMenu title={node.title} className="sh-select sh-dv-pulldown" selected={current?.id} options={def.options.map(option => ({ value: option.id, label: option.label }))}
-      onSelect={next => write({ type: 'string', value: next })}><span>{current?.label ?? text}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu>;
+    const selected = def.options.find(option => option.id === text);
+    return <DropdownRow title={node.title} value={selected?.label ?? text} selected={selected?.id}
+      options={def.options.map(option => ({ value: option.id, label: option.label }))}
+      onSelect={next => write({ type: 'string', value: next })} dataKind={node.props.kind}/>;
   } else if (def.type === 'choice') {
     control = <span className="sh-segments" role="radiogroup" aria-label={node.title}>
       {def.options.map(option => option.symbol

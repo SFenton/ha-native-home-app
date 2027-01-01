@@ -7,7 +7,7 @@ import { settingsKinds } from './settings';
 import { identifierSchema } from '../validation';
 import { localFieldSchema, localValueSchema } from './shell';
 import { CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, climateMenusSchema, climateNoticeSchema, climatePropsSchema, climateSourceSchema } from './climate';
-import { HUMIDIFIER_FAULT_PROJECTION, humidifierFaultBindingSchema, humidifierFaultLabelsSchema, roomDeviceControlSchema, roomDeviceSourceSchema } from './room-devices';
+import { roomDeviceControlSchema, roomDeviceSourceSchema } from './room-devices';
 import { bedroomPropsSchema, bedroomSourceSchema, bedroomTileSchemas } from './bedroom';
 import { APP_LAUNCH_PROJECTION, appFaceSchema, remoteControlSchema, remoteFeedbackSchema, remoteSourceSchema } from './remote';
 import { vacuumControlSchema, vacuumDescriptorSchema, type VacuumControl } from './vacuum';
@@ -24,23 +24,11 @@ import { gridGroupsSchema } from './grid-groups';
 import { avatarLooks, avatarPersonSchema, avatarSizes, badgeSchema, shellProfileSchema } from './profile-badges';
 import {
   bedSideDialControlA11ySchema, bedSideDialControlBindingSchema, bedSideDialControlPropsSchema, dialControlPropsSchema, dialControlStopperSchema,
-  humidifierDialControlBindingSchema, humidifierDialControlProblems, humidifierDialControlPropsSchema,
 } from './dial-control';
-import {
-  humidifierBooleanBindingSchema, humidifierBooleanProblems, humidifierBooleanPropsSchema,
-} from './humidifier-boolean';
-import {
-  HUMIDIFIER_CHOICE_PROJECTION, humidifierChoiceBindingSchema, humidifierChoiceOptionSchema, humidifierChoicePropsSchema,
-  humidifierChoiceValues,
-} from './humidifier-choice';
-import { HUMIDIFIER_TIMER_PROJECTION, humidifierTimerBindingSchema, humidifierTimerPropsSchema } from './humidifier-timer';
 import { foldSideSchema, foldSidesSchema, type FoldSide } from './fold-sides';
 import { logicUseBindingsSchema } from './studio-logic/schemas';
-import { HUMIDIFIER_ACTIVITIES_PROJECTION } from './humidifier-activities';
-import {
-  HUMIDIFIER_INFO_PROJECTION, humidifierInfoBindingSchema, humidifierInfoProblems, humidifierInfoPropsSchema,
-} from './humidifier-info';
 import { formFlowSchema, type FormFlow } from './form-flow';
+import { scheduleEditorPropsSchema } from './schedule-editor';
 
 export { badgeSchema };
 
@@ -149,79 +137,27 @@ const toolbar = z.discriminatedUnion('type', [
 /** A node's `layout`: its width, and (on a page's top-level components only, `sh.fold-sides@1`) the side of the hinge it sits on while the Duo is partly folded. */
 const nodeLayout = object({ span: integer(1, 4).optional(), foldSide: foldSideSchema.optional() });
 const node = { id, title, layout: nodeLayout, ...visibilityFields };
+const scheduleEditor = object({ ...node, type: z.literal('schedule-editor'), props: scheduleEditorPropsSchema });
+export type ScheduleEditorNode = z.infer<typeof scheduleEditor>;
 const infoBox = object({ ...node, type: z.literal('info-box'),
   props: object({ message: textValue(2000, true), tone: z.enum(['neutral', 'success']), unavailableText: label }) });
 const climateControlCopy = { hint: text(2000, true), loadingText: title, unavailableText: title, errorText: title };
-export const humidifierFaultInlineAlertSchema = object({ id, title, layout: nodeLayout, type: z.literal('inline-alert'), icon: symbol,
-  binding: humidifierFaultBindingSchema, props: object({ labels: humidifierFaultLabelsSchema }) });
-export const climateAwayInlineAlertSchema = object({
+/** An alert drawn from a climate model's Away notice (`sh.inline-alert-climate-away@1`). */
+const inlineAlert = object({
   ...node, type: z.literal('inline-alert'), icon: symbol,
   binding: object({ projection: z.literal(CLIMATE_AWAY_PROJECTION), sourceId: id }),
   props: object({ ...climateControlCopy, notice: climateNoticeSchema }),
 });
-const inlineAlert = object({
-  ...node, type: z.literal('inline-alert'), icon: symbol,
-  binding: object({ projection: z.enum([HUMIDIFIER_FAULT_PROJECTION, CLIMATE_AWAY_PROJECTION]), sourceId: id }),
-  props: object({
-    labels: humidifierFaultLabelsSchema.optional(), notice: climateNoticeSchema.optional(),
-    hint: climateControlCopy.hint.optional(), loadingText: title.optional(), unavailableText: title.optional(), errorText: title.optional(),
-  }),
-}).superRefine((alert, context) => {
-  const schema = alert.binding.projection === CLIMATE_AWAY_PROJECTION ? climateAwayInlineAlertSchema : humidifierFaultInlineAlertSchema;
-  const parsed = schema.safeParse(alert);
-  if (!parsed.success) for (const issue of parsed.error.issues) context.addIssue({ ...issue });
-});
-export type ClimateAwayInlineAlertNode = z.infer<typeof climateAwayInlineAlertSchema>;
-export type HumidifierFaultInlineAlertNode = z.infer<typeof humidifierFaultInlineAlertSchema>;
-export type InlineAlertNode = ClimateAwayInlineAlertNode | HumidifierFaultInlineAlertNode;
-export const isClimateAwayInlineAlert = (alert: InlineAlertNode): alert is ClimateAwayInlineAlertNode =>
-  alert.binding.projection === CLIMATE_AWAY_PROJECTION;
+export type InlineAlertNode = z.infer<typeof inlineAlert>;
 /** The six tones of a readout (`status-pill`): the stored words; the Studio says Neutral, Good, Active, Warning, Problem and Unavailable. */
 export const readoutTones = ['neutral', 'ok', 'active', 'warning', 'danger', 'unavailable'] as const;
 const readoutTone = z.enum(readoutTones);
-const legacyStatusPillPropsSchema = object({ value: textValue(2000, true), detail: textValue(2000, true),
+const statusPillPropsSchema = object({ value: textValue(2000, true), detail: textValue(2000, true),
     /** One tone, or one chosen by rule (`sh.rules@1`): the first case that holds, each case a literal tone, else `otherwise`. */
     tone: z.union([readoutTone, conditional(readoutTone)]), unavailableText: label });
-const legacyStatusPill = object({ ...node, type: z.literal('status-pill'), icon: symbol,
-  props: legacyStatusPillPropsSchema });
-export const humidifierInfoStatusPillNodeSchema = object({
-  ...node, type: z.literal('status-pill'), icon: symbol,
-  binding: humidifierInfoBindingSchema,
-  props: humidifierInfoPropsSchema,
-}).superRefine(({ props }, context) => {
-  for (const problem of humidifierInfoProblems(props)) {
-    context.addIssue({ code: 'custom', path: problem.at.split('/').slice(1), message: problem.code,
-      params: { shCode: problem.code } });
-  }
-});
-const mixedStatusPillBinding = object({
-  projection: z.string().pipe(z.literal(HUMIDIFIER_INFO_PROJECTION)).optional(),
-  sourceId: id.optional(),
-  info: humidifierInfoBindingSchema.shape.info.optional(),
-});
-const mixedStatusPillProps = legacyStatusPillPropsSchema.partial().extend({
-  labels: humidifierInfoPropsSchema.shape.labels.optional(),
-  faultFeedback: humidifierInfoPropsSchema.shape.faultFeedback.optional(),
-});
-const statusPill = object({
-  ...node, type: z.literal('status-pill'), icon: symbol.optional(),
-  binding: mixedStatusPillBinding.optional(),
-  props: mixedStatusPillProps,
-}).superRefine((pill, context) => {
-  const projected = pill.binding !== undefined
-    || pill.props.labels !== undefined
-    || pill.props.faultFeedback !== undefined;
-  const parsed = (projected ? humidifierInfoStatusPillNodeSchema : legacyStatusPill).safeParse(pill);
-  if (parsed.success) return;
-  for (const issue of parsed.error.issues) context.addIssue({ ...issue });
-});
-export type LegacyStatusPillNode = z.infer<typeof legacyStatusPill>;
-export type HumidifierInfoStatusPillNode = z.infer<typeof humidifierInfoStatusPillNodeSchema>;
-export type StatusPillNode = LegacyStatusPillNode | HumidifierInfoStatusPillNode;
-export const isHumidifierInfoStatusPillNode = (
-  node: StatusPillNode,
-): node is HumidifierInfoStatusPillNode =>
-  'binding' in node && node.binding.projection === HUMIDIFIER_INFO_PROJECTION;
+const statusPill = object({ ...node, type: z.literal('status-pill'), icon: symbol,
+  props: statusPillPropsSchema });
+export type StatusPillNode = z.infer<typeof statusPill>;
 const pagedRowProps = object({ perPage: integer(1, 8), pageLabel: label, showsIndicator: z.boolean() });
 const climateNode = object({ ...node, type: z.literal('climate-control'), props: climatePropsSchema, action: homeNavigationAction.optional() });
 const bedroomControl = object({ ...node, type: z.literal('bedroom-control'),
@@ -295,6 +231,8 @@ const inkAppearance = object({
  * without opacity, or one for each appearance. Slots that exist without it keep taking `solid-rgb` and `solid-appearance` of `solid-rgb` only.
  */
 export const inkSchema = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance]);
+/** An ink, or one chosen by rule (`sh.ink-rules@1`): the first case that holds, else `otherwise`. A text, a shape, a symbol, and a stack's fill and border take it. */
+const ruledInk = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance, conditional(inkSchema)]);
 /** How a text is sized and set (`sh.text-style@1`): its weight, whether digits are monospaced, and a point size that scales with Dynamic Type. */
 const fontSchema = object({
   weight: z.enum(['ultra-light', 'thin', 'light', 'regular', 'medium', 'semibold', 'bold', 'heavy', 'black']).optional(),
@@ -310,7 +248,7 @@ const textNode = object({
     /** Weight, digits and scaled size over the style (`sh.text-style@1`). */
     font: fontSchema.optional(),
     /** The colour of the words (`sh.text-style@1`). Absent: the style's own ink. */
-    ink: inkSchema.optional(),
+    ink: ruledInk.optional(),
     /** The most lines, 0 for as many as it needs (`sh.text-style@1`). Absent: as many as it needs. */
     lines: integer(0, 12).optional(),
     align: z.enum(['start', 'center', 'end']).optional(),
@@ -318,62 +256,19 @@ const textNode = object({
     overflow: z.enum([...textOverflowModes, 'ticker-wrap']).optional(),
   }),
 });
-const alarmAppearance = object({ icon: symbol, fill: solidFill, text: title });
-const alarmState = z.enum(['disarmed', 'armed_home', 'armed_away', 'armed_night', 'armed_vacation',
-  'armed_custom_bypass', 'triggered', 'arming', 'pending', 'disarming']);
-const alarmPanel = object({
-  ...node, type: z.literal('alarm-panel'),
-  props: object({
-    sourceId: id,
-    modes: z.array(object({
-      state: z.enum(['disarmed', 'armed_home', 'armed_away', 'armed_night']),
-      label, hint: title, icon: symbol, fill: solidFill,
-    })).min(1).max(4),
-    states: z.array(object({ state: alarmState, appearance: alarmAppearance })).max(10),
-    fallback: alarmAppearance, subtitle: title, sincePrefix: text(80, true), separator: text(80, true),
-    loadingText: title, unavailableText: title, hiddenText: title, errorText: title, pendingText: title,
-    confirmation: object({ title, message: text(2000), confirmLabel: title, cancelLabel: z.literal('Cancel') }),
-    triggeredWash: solidFill,
-  }),
-});
-const doorTile = object({
-  ...node, type: z.literal('door-tile'),
-  props: object({
-    sourceId: id, kind: z.enum(['lock', 'garage']),
-    states: z.array(object({
-      state: z.enum(['locked', 'unlocked', 'locking', 'unlocking', 'open', 'jammed', 'closed', 'opening', 'closing']),
-      appearance: alarmAppearance, active: z.boolean(), error: z.boolean(),
-    })).max(9),
-    fallback: alarmAppearance, loadingText: title, unavailableText: title, hiddenText: title, errorText: title,
-    sendingOpenText: title, sendingCloseText: title, openLabel: label, closeLabel: label, reverseLabel: label,
-  }),
-  ...badgeField,
-});
-const alarmNavigation = object({
-  sourceId: id, projection: z.literal('alarm-navigation@1'),
-  states: z.array(object({
-    state: z.enum(['disarmed', 'armed_home', 'armed_away', 'armed_night', 'armed_vacation',
-      'armed_custom_bypass', 'triggered', 'arming', 'pending', 'disarming']),
-    appearance: alarmAppearance,
-  })).max(10),
-  fallback: alarmAppearance, loadingText: title, unavailableText: title, errorText: title, hiddenText: title,
-});
 const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).max(32) });
 /** A title that follows the viewer: the named resident reads `ownTitle`, everyone else `otherTitle`. A viewer who is not known reads the node's own title. */
 const personalizationSchema = object({ residentId: id, ownTitle: title, otherTitle: title });
 const roomCardProps = object({
-  kind: z.enum(['air', 'appliance', 'climate', 'contact', 'fan', 'grill', 'humidifier', 'laundry',
+  kind: z.enum(['air', 'appliance', 'fan', 'grill', 'laundry',
     'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']),
   showState: z.boolean(), subtitleSourceIds: z.array(id).max(16),
   activeStates: z.array(text(160)).max(32), disabledStates: z.array(text(160)).max(32),
   stateLabels: z.array(object({ state: text(160), label: title })).max(64),
   visibility: roomVisibility.optional(), action: navigationAction.optional(), power: roomPowerAction.optional(),
   alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
-  chipSources: object({ colorSourceId: id.optional(), alarmSourceId: id.optional(), homeAwaySourceId: id.optional(),
-    awaySourceIds: z.array(id).max(16), pluralContacts: z.boolean() }).optional(),
   personalization: personalizationSchema.optional(),
   stateColors: z.array(object({ state: text(160), fill: solidSlot })).max(32).optional(),
-  climateActionTone: z.boolean().optional(),
 });
 const roomCard = object({
   ...node, type: z.literal('room-card'), icon: symbol,
@@ -396,7 +291,6 @@ const navigationTile = object({
   props: object({
     family: z.enum(['neutral', 'lights', 'groceries', 'chore-resident-1', 'chore-resident-2', 'chore-unassigned', 'chore-home']),
     selected: z.enum(['navigation-path', 'none']), titleProviderId: id.optional(), subtitle: textValue(2000, true),
-    alarm: alarmNavigation.optional(),
     roomVisibility: roomVisibility.optional(),
     presentation: object({
       layout: z.enum(['standard', 'anchored-bottom']), titleLines: integer(0, 2),
@@ -459,7 +353,7 @@ const statusFaceProps = {
   states: z.array(object({ state: text(80), appearance: statusAppearance, text: title.optional() })).max(32),
   fallback: statusAppearance, announcement: z.enum(['none', 'value-change']),
 };
-const overviewFaceProps = { ...statusFaceProps, hidesContactSubtitle: z.boolean(), powerSourceId: id.optional() };
+const overviewFaceProps = { ...statusFaceProps, powerSourceId: id.optional() };
 /**
  * A tile whose look comes from a state style (`sh.state-style@1`): the entity, the library style it applies by id, its own
  * built-in style (used when the style id is unknown or the device lacks the capability) and per-layer overrides.
@@ -495,10 +389,10 @@ const stateTile = object({
   glyphTint: solidLook.optional(),
   /** The same slot for the symbols of the tile's buttons on a dark face (`sh.tile-ink@1`). Absent: white. A filled face keeps its black 18% button with a white symbol. */
   discGlyphTint: solidLook.optional(),
-  /** Off and unreached ground (`sh.tile-ground@1`). */
-  offFill: solidLook.optional(),
+  /** Off and unreached ground (`sh.tile-ground@1`): exact, or following a rule or an entity's color (`sh.rules@1`). */
+  offFill: solidSlot.optional(),
   /** Disabled/unavailable ground; absent uses offFill, then the standard ground (`sh.tile-ground@1`). */
-  disabledFill: solidLook.optional(),
+  disabledFill: solidSlot.optional(),
   /**
    * How the tile sits in a taller grid cell (`sh.tile-ink@1`): `fill` (the default, and what a tile does today) stretches it to the cell; `natural` keeps its own height,
    * top-aligned, while the row stays as tall as its tallest cell (a grid with `equalRowHeights`).
@@ -600,9 +494,9 @@ const boundControlPropsSchema = object({
     action: callServiceSchema,
   }).optional(),
   unavailableText: title,
-  // The row's own parts (`sh.bound-row-parts@1`) and its check face (`sh.check-face@1`), each optional and needed only when present.
+  // The row's own parts (`sh.bound-row-parts@1`), its toggle check face (`sh.check-face@1`), and choice presentation (`dropdown` | `segmented`).
   subtitle: textValue(2000, true).optional(), hint: text(240).optional(), metrics: z.enum(['form', 'module']).optional(), failureText: title.optional(),
-  glyph: solidSlot.optional(), face: z.enum(['switch', 'check']).optional(), checkTint: z.enum(['action', 'success']).optional(),
+  glyph: solidSlot.optional(), face: z.enum(['switch', 'check', 'dropdown', 'segmented']).optional(), checkTint: z.enum(['action', 'success']).optional(),
 });
 const boundControl = object({
   ...node, type: z.literal('bound-control'), icon: symbol.optional(),
@@ -626,95 +520,26 @@ export const climateMenusControlNodeSchema = object({
   props: object({ kind: z.literal('choice'), ...climateControlCopy, menus: climateMenusSchema }),
 });
 export type ClimateMenusControlNode = z.infer<typeof climateMenusControlNodeSchema>;
-export const humidifierBooleanControlNodeSchema = object({
-  id: node.id, title: node.title, layout: node.layout, type: z.literal('bound-control'),
-  icon: z.unknown().optional(),
-  binding: humidifierBooleanBindingSchema,
-  props: humidifierBooleanPropsSchema,
-}).superRefine(({ binding, props, icon }, context) => {
-  for (const problem of humidifierBooleanProblems(binding.command, props, icon)) {
-    context.addIssue({ code: 'custom', path: problem.at.split('/').slice(1), message: problem.code,
-      params: { shCode: problem.code } });
-  }
-  if (!props.presentation && icon !== undefined) {
-    const parsed = symbol.safeParse(icon);
-    if (!parsed.success) for (const issue of parsed.error.issues)
-      context.addIssue({ ...issue, path: ['icon', ...issue.path] });
-  }
-});
-export type HumidifierBooleanControlNode = Omit<z.infer<typeof humidifierBooleanControlNodeSchema>, 'icon'> & { icon?: z.infer<typeof symbol> };
-export const humidifierChoiceControlNodeSchema = object({
-  id: node.id, title: node.title, layout: node.layout, type: z.literal('bound-control'),
-  binding: humidifierChoiceBindingSchema, props: humidifierChoicePropsSchema,
-}).superRefine(({ binding, props }, context) => {
-  const add = (path: (string | number)[], code: 'missing_required' | 'invalid_combination') =>
-    context.addIssue({ code: 'custom', path, message: code, params: { shCode: code } });
-  const allowed: readonly string[] = humidifierChoiceValues[binding.command];
-  const seen = new Set<string>();
-  props.options.forEach((option, index) => {
-    if (!allowed.includes(option.value) || seen.has(option.value))
-      add(['props', 'options', index, 'value'], 'invalid_combination');
-    seen.add(option.value);
-  });
-  if (props.faultFeedback !== 'shared') {
-    for (const key of ['tankFault', 'waterFault'] as const)
-      if (props.labels[key] === undefined) add(['props', 'labels', key], 'missing_required');
-  }
-});
-export type HumidifierChoiceControlNode = z.infer<typeof humidifierChoiceControlNodeSchema>;
-export const humidifierTimerControlNodeSchema = object({
-  id: node.id, title: node.title, layout: node.layout, type: z.literal('bound-control'),
-  binding: humidifierTimerBindingSchema, props: humidifierTimerPropsSchema,
-}).superRefine(({ props }, context) => {
-  if (props.faultFeedback === 'shared') return;
-  for (const key of ['tankFault', 'waterFault'] as const) {
-    if (props.labels[key] === undefined) context.addIssue({
-      code: 'custom', path: ['props', 'labels', key], message: 'missing_required', params: { shCode: 'missing_required' },
-    });
-  }
-});
-export type HumidifierTimerControlNode = z.infer<typeof humidifierTimerControlNodeSchema>;
 export type LegacyBoundControlNode = z.infer<typeof boundControl>;
 export type BoundControlNode =
   | LegacyBoundControlNode
   | ClimateToggleControlNode
-  | ClimateMenusControlNode
-  | HumidifierBooleanControlNode
-  | HumidifierChoiceControlNode
-  | HumidifierTimerControlNode;
+  | ClimateMenusControlNode;
 export const isClimateToggleControlNode = (node: BoundControlNode): node is ClimateToggleControlNode =>
   'binding' in node && node.binding.projection === CLIMATE_TOGGLE_PROJECTION;
 export const isClimateMenusControlNode = (node: BoundControlNode): node is ClimateMenusControlNode =>
   'binding' in node && node.binding.projection === CLIMATE_MENUS_PROJECTION;
-export const isHumidifierBooleanControlNode = (
-  node: BoundControlNode,
-): node is HumidifierBooleanControlNode =>
-  'binding' in node && node.binding.projection === 'humidifier-boolean@1';
-export const isHumidifierChoiceControlNode = (node: BoundControlNode): node is HumidifierChoiceControlNode =>
-  'binding' in node && node.binding.projection === HUMIDIFIER_CHOICE_PROJECTION;
-export const isHumidifierTimerControlNode = (node: BoundControlNode): node is HumidifierTimerControlNode =>
-  'binding' in node && node.binding.projection === HUMIDIFIER_TIMER_PROJECTION;
 const mixedBoundControlBinding = object({
-  projection: z.string().pipe(z.enum([CLIMATE_TOGGLE_PROJECTION, CLIMATE_MENUS_PROJECTION, 'humidifier-boolean@1', HUMIDIFIER_CHOICE_PROJECTION, HUMIDIFIER_TIMER_PROJECTION])).optional(),
+  projection: z.string().pipe(z.enum([CLIMATE_TOGGLE_PROJECTION, CLIMATE_MENUS_PROJECTION])).optional(),
   sourceId: id.optional(),
-  command: z.string().optional(),
 }).superRefine((binding, context) => {
   const issue = (key: string) => context.addIssue({
     code: 'custom', path: [key], message: 'missing_required', params: { shCode: 'missing_required' },
   });
   if (binding.projection === undefined) issue('projection');
   if (binding.sourceId === undefined) issue('sourceId');
-  if (binding.command === undefined && binding.projection !== CLIMATE_TOGGLE_PROJECTION && binding.projection !== CLIMATE_MENUS_PROJECTION) issue('command');
-});
-const mixedBoundControlOption = object({
-  value: humidifierChoiceOptionSchema.shape.value.optional(),
-  ...boundControlOption.partial({ id: true, selectedWhen: true, action: true }).shape,
 });
 const mixedBoundControlProps = boundControlPropsSchema.partial({ unavailableText: true }).extend({
-  options: z.array(mixedBoundControlOption).max(12).optional(),
-  labels: humidifierBooleanPropsSchema.shape.labels.extend({ footnote: text(2000, true).optional() }).optional(),
-  presentation: humidifierBooleanPropsSchema.shape.presentation.optional(),
-  faultFeedback: humidifierBooleanPropsSchema.shape.faultFeedback.optional(),
   hint: climateToggleProps.shape.hint.optional(),
   loadingText: climateToggleProps.shape.loadingText.optional(),
   errorText: climateToggleProps.shape.errorText.optional(),
@@ -735,10 +560,7 @@ const boundControlNode = object({
     || (!control.binding && control.props.menus !== undefined);
   const projected = control.binding !== undefined
     || projectedClimate
-    || projectedMenus
-    || control.props.labels !== undefined
-    || control.props.presentation !== undefined
-    || control.props.faultFeedback !== undefined;
+    || projectedMenus;
   if (!projected) {
     const ordinary = boundControl.safeParse(control);
     if (!ordinary.success) for (const issue of ordinary.error.issues) {
@@ -748,10 +570,7 @@ const boundControlNode = object({
     }
     return;
   }
-  const schema = projectedClimate ? climateToggleControlNodeSchema : projectedMenus ? climateMenusControlNodeSchema
-    : control.binding?.projection === HUMIDIFIER_TIMER_PROJECTION || (!control.binding && control.props.kind === 'stepper') ? humidifierTimerControlNodeSchema
-      : control.binding?.projection === HUMIDIFIER_CHOICE_PROJECTION || (!control.binding && control.props.kind === 'choice') ? humidifierChoiceControlNodeSchema
-        : humidifierBooleanControlNodeSchema;
+  const schema = projectedMenus ? climateMenusControlNodeSchema : climateToggleControlNodeSchema;
   const parsed = schema.safeParse(control);
   if (parsed.success) return;
   for (const issue of parsed.error.issues) context.addIssue({ ...issue });
@@ -763,16 +582,8 @@ const rowCollection = object({
   ...node, type: z.literal('row-collection'),
   props: object({
     providerId: id, loadingText: title, emptyText: title, unavailableText: title, errorText: title, staleText: title,
-    projection: z.literal(HUMIDIFIER_ACTIVITIES_PROJECTION).optional(),
     // The list's own parts (`sh.list-parts@1`), each optional and required only when present: a tap on a row, pull to refresh, and a line under the empty title.
     rowAction: ruledAction.optional(), refreshable: z.boolean().optional(), emptyMessage: textValue(2000, true).optional(),
-  }).superRefine((props, context) => {
-    if (props.projection !== HUMIDIFIER_ACTIVITIES_PROJECTION) return;
-    for (const field of ['rowAction', 'refreshable'] as const) {
-      if (Object.hasOwn(props, field)) context.addIssue({
-        code: 'custom', path: [field], message: 'invalid_combination', params: { shCode: 'invalid_combination' },
-      });
-    }
   }),
 });
 const collection = object({
@@ -788,7 +599,7 @@ const collection = object({
 });
 export const providerFormProps = object({ providerId: id, saveLabel: label, selectionOnly: z.boolean(),
   fields: z.array(object({ key: id, label, control: z.enum([
-    'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'scan-camera', 'schedule-date-time',
+    'text', 'multiline', 'number', 'toggle', 'choice', 'date', 'time', 'weekdays', 'attachment', 'options', 'percent', 'segmented', 'schedule-date-time',
   ]) })).min(1).max(32),
   /** Native-owned presentation of provider-authored form copy (`sh.form-presentation@1`); an omitted object preserves the existing renderer. */
   presentation: object({
@@ -907,12 +718,7 @@ const formProps = object({
       return;
     }
     if (typeof top === 'string' && OUTER_CHECKED.has(top) && Reflect.get(props, top) !== undefined) return;
-    const field = issue.path[0] === 'fields' && typeof issue.path[1] === 'number'
-      && Array.isArray(props.fields) ? props.fields[issue.path[1]] : undefined;
-    const control = field !== null && typeof field === 'object' ? Reflect.get(field, 'control') : undefined;
-    if (issue.path.at(-1) === 'control' && (control === 'barcode-scanner' || control === 'photo-capture')) {
-      context.addIssue({ code: 'custom', path: issue.path, message: 'invalid_combination', params: { shCode: 'invalid_combination' } });
-    } else replayProviderIssue(context, issue, props);
+    replayProviderIssue(context, issue, props);
   });
 }, {
   // A document without `flow` must report every provider-form diagnostic it did before flows existed, even when an outer
@@ -992,7 +798,7 @@ const lineSchema = object({ ink: inkSchema, width: z.number().min(0.5).max(4) })
  */
 const stackSurface = z.discriminatedUnion('type', [
   object({ type: z.literal('module'), density: z.enum(['thin', 'dense']) }),
-  object({ type: z.literal('fill'), fill: inkSchema, border: lineSchema.optional(), radius: surfaceRadius.optional() }),
+  object({ type: z.literal('fill'), fill: ruledInk, border: object({ ...lineSchema.shape, ink: ruledInk }).optional(), radius: surfaceRadius.optional() }),
 ]);
 /**
  * One group of a stack's children (`sh.stack@1`): the children it holds, by id, laid out along the stack's other axis. `grow` makes the group take the
@@ -1037,7 +843,7 @@ export type FontProps = z.infer<typeof fontSchema>;
 /** A plain shape: a capsule, a rectangle or a circle of one colour (`sh.stack@1`). It is decoration: assistive technologies skip it. */
 const shapeNode = object({
   ...node, type: z.literal('shape'),
-  props: object({ form: z.enum(['capsule', 'rect', 'circle']), width: z.number().min(1).max(1024), height: z.number().min(1).max(1024), fill: inkSchema }),
+  props: object({ form: z.enum(['capsule', 'rect', 'circle']), width: z.number().min(1).max(1024), height: z.number().min(1).max(1024), fill: ruledInk }),
 });
 /**
  * One symbol drawn on its own (`sh.symbol-part@1`): a symbol, or one chosen by a rule or an entity's text, with a size that scales with Dynamic Type, a
@@ -1048,7 +854,9 @@ const symbolPart = object({
   props: object({
     name: symbolSlot,
     size: object({ points: z.number().min(8).max(160), relativeTo: z.enum(textSizeStyles).optional(), maxScale: z.number().min(1).max(4).optional() }),
-    rendering: z.enum(['multicolor', 'monochrome']), tint: inkSchema.optional(), trim: z.enum(['none', 'leading']).optional(),
+    rendering: z.enum(['multicolor', 'monochrome']), tint: ruledInk.optional(), trim: z.enum(['none', 'leading']).optional(),
+    /** A circle behind the symbol, centred on it and scaled with it (`sh.symbol-disc@1`). */
+    disc: object({ size: z.number().min(8).max(160), fill: ruledInk }).optional(),
     /** A number of degrees (clockwise) the symbol is turned by; anything else draws it upright. */
     rotate: operandSchema.optional(),
   }),
@@ -1228,7 +1036,7 @@ const dialNode = object({
     labels: object({ ink: inkSchema, items: z.array(object({ at: z.number().min(0).max(1), text: text(8), needsValue: z.boolean().optional() })).min(1).max(12) }).optional(),
     flag: object({ at: z.number().min(0).max(1), ink: inkSchema }).optional(),
     /** Text drawn in the middle, a line each, from the top: the same props as a `text`. */
-    center: z.array(textNode.shape.props.extend({ overflow: z.enum(textOverflowModes).optional() })).min(1).max(3).optional(),
+    center: z.array(textNode.shape.props.extend({ ink: inkSchema.optional(), overflow: z.enum(textOverflowModes).optional() })).min(1).max(3).optional(),
     /**
      * Where the block of lines in the middle stands (`sh.dial-text-place@1`): its centre is `share` of the dial's height down (absent: the ring's `centerY`), plus
      * `offset` points (absent: 0; plain points, not scaled with the text size). A dial that states neither draws as `sh.dial@1` does. At least one is stated.
@@ -1264,28 +1072,13 @@ const bedSideDialControlNodeSchema = object({
   props: bedSideDialControlPropsSchema,
   a11y: bedSideDialControlA11ySchema,
 });
-export const humidifierDialControlNodeSchema = object({
-  id: node.id, title: node.title, layout: node.layout, type: z.literal('dial-control'),
-  binding: humidifierDialControlBindingSchema,
-  props: humidifierDialControlPropsSchema,
-}).superRefine(({ binding, props }, context) => {
-  for (const problem of humidifierDialControlProblems(binding.command, props)) {
-    context.addIssue({ code: 'custom', path: problem.at.split('/').slice(1), message: problem.code,
-      params: { shCode: problem.code } });
-  }
-});
 export type DialControlNode =
   | z.infer<typeof legacyDialControlNodeSchema>
-  | z.infer<typeof bedSideDialControlNodeSchema>
-  | z.infer<typeof humidifierDialControlNodeSchema>;
+  | z.infer<typeof bedSideDialControlNodeSchema>;
 export const isBedSideDialControlNode = (
   node: DialControlNode,
 ): node is z.infer<typeof bedSideDialControlNodeSchema> =>
   'binding' in node && node.binding.projection === 'bed-side-target@1';
-export const isHumidifierDialControlNode = (
-  node: DialControlNode,
-): node is z.infer<typeof humidifierDialControlNodeSchema> =>
-  'binding' in node && node.binding.projection === 'humidifier-number@1';
 const mixedDialControlStopper = legacyDialControlStopper.extend({
   value: legacyDialControlStopper.shape.value.optional(),
   ink: legacyDialControlStopper.shape.ink.optional(),
@@ -1293,21 +1086,16 @@ const mixedDialControlStopper = legacyDialControlStopper.extend({
 const mixedDialControlProps = legacyDialControlProps.partial().extend({
   stoppers: z.array(mixedDialControlStopper).min(1).max(2).optional(),
   scope: bedSideDialControlPropsSchema.shape.scope.optional(),
-  labels: humidifierDialControlPropsSchema.shape.labels.optional(),
-  faultFeedback: humidifierDialControlPropsSchema.shape.faultFeedback.optional(),
-  presentation: humidifierDialControlPropsSchema.shape.presentation.optional(),
 });
 const mixedDialControlBinding = object({
-  projection: z.string().pipe(z.enum(['bed-side-target@1', 'humidifier-number@1'])).optional(),
+  projection: z.string().pipe(z.literal('bed-side-target@1')).optional(),
   sourceId: id.optional(),
-  command: humidifierDialControlBindingSchema.shape.command.optional(),
 }).superRefine((binding, context) => {
-  const issue = (key: string, code: 'missing_required' | 'unknown_field') => context.addIssue({
-    code: 'custom', path: [key], message: code, params: { shCode: code },
+  const issue = (key: string) => context.addIssue({
+    code: 'custom', path: [key], message: 'missing_required', params: { shCode: 'missing_required' },
   });
-  if (binding.projection === undefined) issue('projection', 'missing_required');
-  if (binding.projection !== 'humidifier-number@1' && binding.sourceId === undefined) issue('sourceId', 'missing_required');
-  if (binding.projection === 'bed-side-target@1' && binding.command !== undefined) issue('command', 'unknown_field');
+  if (binding.projection === undefined) issue('projection');
+  if (binding.sourceId === undefined) issue('sourceId');
 });
 const dialControlRuntimeSchema = object({
   ...node, type: z.literal('dial-control'),
@@ -1321,8 +1109,7 @@ const dialControlRuntimeSchema = object({
   const issue = (path: PropertyKey[], code: 'missing_required' | 'unknown_field' | 'invalid_value' | 'unknown_variant' | 'invalid_combination') =>
     context.addIssue({ code: 'custom', path, message: code, params: { shCode: code } });
   if (dial.binding === undefined) {
-    for (const key of ['scope', 'labels', 'faultFeedback', 'presentation'] as const)
-      if (dial.props[key] !== undefined) issue(['props', key], 'unknown_field');
+    if (dial.props.scope !== undefined) issue(['props', 'scope'], 'unknown_field');
     if (dial.props.range === undefined) issue(['props', 'range'], 'missing_required');
     if (dial.props.size === undefined) issue(['props', 'size'], 'missing_required');
     if (dial.props.stoppers === undefined) issue(['props', 'stoppers'], 'missing_required');
@@ -1338,15 +1125,8 @@ const dialControlRuntimeSchema = object({
   }
   for (const key of ['onDragChange', 'onRelease'] as const) if (dial[key] !== undefined) issue([key], 'unknown_field');
   if (dial.props.commit !== undefined) issue(['props', 'commit'], 'unknown_field');
-  if (dial.binding.projection === 'humidifier-number@1') {
-    const projected = humidifierDialControlNodeSchema.safeParse(dial);
-    if (!projected.success) for (const problem of projected.error.issues) context.addIssue({ ...problem });
-    return;
-  }
   if (dial.binding.projection !== 'bed-side-target@1') return;
   for (const key of ['range', 'temperatureCommand', 'between', 'reading', 'bands', 'ticks', 'center', 'dimmedWhen', 'mirrors'] as const)
-    if (dial.props[key] !== undefined) issue(['props', key], 'unknown_field');
-  for (const key of ['labels', 'faultFeedback', 'presentation'] as const)
     if (dial.props[key] !== undefined) issue(['props', key], 'unknown_field');
   if (dial.props.size === undefined) issue(['props', 'size'], 'missing_required');
   if (dial.props.stoppers === undefined) issue(['props', 'stoppers'], 'missing_required');
@@ -1397,9 +1177,9 @@ export type ArcTrackNode = z.infer<typeof arcTrackNode>;
 export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' | 'titles' | 'icons-and-titles' };
 /** One area of a tab container (`sh.tab-blocks@1`): children drawn once for `tabs` (every tab, or the listed ones), in order with the other areas. */
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
-export type CompositionNode = ComponentRefNode | VideoNode | z.infer<typeof settingsControl> | z.infer<typeof customLightControl> | z.infer<typeof sprinklerControl>
+export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | z.infer<typeof settingsControl> | z.infer<typeof customLightControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof alarmPanel> | z.infer<typeof doorTile> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   binding?: z.infer<typeof navigationGridBinding>; props: z.infer<typeof gridProps>; children: CompositionNode[];
 } | {
@@ -1432,11 +1212,11 @@ export type CompositionNode = ComponentRefNode | VideoNode | z.infer<typeof sett
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   customLightControl, sprinklerControl, videoNode,
-  textNode, navigationTile, actionTile, stateTile, statusChip, roomOverviewTile, weatherPanel, alarmPanel, doorTile, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema, cameraTile, cameraVideo, cameraControls, cameraViewer,
+  textNode, navigationTile, actionTile, stateTile, statusChip, roomOverviewTile, weatherPanel, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema, cameraTile, cameraVideo, cameraControls, cameraViewer,
   object({ ...node, type: z.literal('tile-grid'), binding: navigationGridBinding.optional(), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
   pinnedActions.extend({ children: z.array(compositionNodeSchema).max(1).optional() }),
-  infoBox, inlineAlert, statusPill,
+  infoBox, inlineAlert, statusPill, scheduleEditor,
   object({ ...node, type: z.literal('paged-row'), props: pagedRowProps, children: z.array(compositionNodeSchema).max(100) }),
   object({ ...node, type: z.literal('section'), props: sectionProps, children: z.array(compositionNodeSchema).max(100) }),
   object({ ...node, type: z.literal('local-tabs'), props: object({ stateId: id, transition: z.literal('canonical-swap@1'), resetOnPresentation: z.boolean().optional(), pinned: z.boolean().optional(),
@@ -1604,17 +1384,10 @@ const source = z.discriminatedUnion('kind', [
     object({
       id, kind: z.literal('model'), model: z.literal('home-status@1'),
       inputs: object({
-        projection: z.enum(['lights', 'climate', 'contacts', 'entity']),
+        projection: z.enum(['lights', 'entity']),
         format: z.enum(['summary', 'room', 'item', 'detail']),
         entityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(128),
         rangeEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        alarmEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        awayEntityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(16),
-        colorEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        members: z.array(object({
-          entityId: object({ type: z.literal('literal'), value: text(160) }), title,
-          contactCount: integer(1, 128), contactKind: z.enum(['door', 'window']),
-        })).max(128).optional(),
       }),
       labels: object({
         idle: title, active: title, countSuffix: text(80, true),
@@ -1641,10 +1414,6 @@ const source = z.discriminatedUnion('kind', [
     object({ id, kind: z.literal('model'), model: z.literal('profile-account@1') }),
     object({ id, kind: z.literal('model'), model: z.literal('camera-stream@1'), inputs: cameraInputs, labels: cameraLabels }),
     object({ id, kind: z.literal('model'), model: z.literal('power-toggle@1'), inputs: object({ entityId: value(160, false) }) }),
-    object({ id, kind: z.literal('model'), model: z.literal('alarm-mode@1'),
-      inputs: object({ entityId: object({ type: z.literal('literal'), value: text(160) }) }) }),
-    object({ id, kind: z.literal('model'), model: z.literal('security-door@1'),
-      inputs: object({ entityId: object({ type: z.literal('literal'), value: text(160) }), kind: z.enum(['lock', 'garage']) }) }),
     object({ id, kind: z.literal('model'), model: z.literal('sprinkler-state@1'),
       inputs: object({
         title, lowBatteryPercent: z.number().min(0).max(100),

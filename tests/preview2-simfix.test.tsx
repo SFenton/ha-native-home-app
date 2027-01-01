@@ -214,7 +214,6 @@ describe('H8 room cards', () => {
     expect(roomFamily('vent', 'wind')).toBe('vents');
     expect(roomFamily('light', 'lightbulb')).toBe('lights');
     expect(roomFamily('light', 'mdi:heat-wave')).toBe('power');
-    expect(roomFamily('humidifier', 'x')).toBe('water');
     expect(roomFamily('laundry', 'x')).toBe('cleaning');
     expect(roomFamily('grill', 'x')).toBe('cooking');
   });
@@ -235,22 +234,17 @@ describe('H8 room cards', () => {
     expect(roomFace('vent', 'wind', undefined, ['open']).active).toBe(false);
   });
 
-  it('follows the rules of each kind: a sensor on an air card is a reading, a thermostat changes family with its action', () => {
+  it('follows the rules of each kind: a sensor on an air card is a reading', () => {
     expect(roomFace('air', 'x', entity('sensor.demo_level', '12'), []).active).toBe(false);
     expect(roomFace('air', 'x', entity('fan.demo_fan', 'auto'), []).active).toBe(true);
-    expect(roomFace('climate', 'x', entity('climate.demo_t', 'heat', { hvacAction: 'heating' }), [])).toEqual({ family: 'heating', active: true });
-    expect(roomFace('climate', 'x', entity('climate.demo_t', 'cool', { hvacAction: 'idle' }), [])).toEqual({ family: 'cooling', active: false });
-    expect(roomFace('climate', 'x', entity('climate.demo_t', 'heat', { hvacAction: 'idle' }), []).family).toBe('heating');
     expect(roomFace('vacuum', 'x', entity('vacuum.demo_r', 'cleaning'), []).active).toBe(true);
     expect(roomFace('light', 'x', entity('light.demo_l', 'off'), []).active).toBe(false);
   });
 
-  it('paints a state colour, or the climate action tone, over the family fill', () => {
+  it('paints a state colour over the family fill, and nothing without one', () => {
     const red = { type: 'solid-rgb', red: 200, green: 10, blue: 20 };
     expect(roomBackground({ stateColors: [{ state: 'open', fill: red }] }, entity('cover.demo_v', 'open'))).toBe('rgb(200 10 20)');
     expect(roomBackground({ stateColors: [{ state: 'open', fill: red }] }, entity('cover.demo_v', 'closed'))).toBeUndefined();
-    expect(roomBackground({ climateActionTone: true }, entity('climate.demo_t', 'heat', { hvacAction: 'heating' }))).toBe('rgb(136 64 26 / .6)');
-    expect(roomBackground({ climateActionTone: true }, entity('climate.demo_t', 'off'))).toBeUndefined();
     expect(roomBackground({}, entity('climate.demo_t', 'heat', { hvacAction: 'heating' }))).toBeUndefined();
   });
 

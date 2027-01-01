@@ -15,11 +15,8 @@ None
 Kind
 Air
 Appliance
-Climate
-Contact
 Fan
 Grill
-Humidifier
 Laundry
 Light
 Media
@@ -31,8 +28,6 @@ Show state
 Words by state
 None
 Colors by state
-None
-Tint by mode
 None
 Partly Folded
 Automatic
@@ -52,7 +47,6 @@ More
 Close
 State Tile
 Add Colors by state
-Add Tint by mode
 Add When tapped
 Only show when: binary_sensor.demo_entity_77 is On or Open.
 
@@ -74,11 +68,8 @@ None
 Kind
 Air
 Appliance
-Climate
-Contact
 Fan
 Grill
-Humidifier
 Laundry
 Light
 Media
@@ -90,8 +81,6 @@ Show state
 Words by state
 None
 Colors by state
-None
-Tint by mode
 None
 Partly Folded
 Automatic
@@ -116,8 +105,6 @@ Power
 None
 Alternate
 None
-Chip sources
-None
 Personalization
 None
 Set by the app: how it is drawn, the unavailable look, what data it reads.
@@ -127,12 +114,10 @@ More
 Close
 State Tile
 Add Colors by state
-Add Tint by mode
 Add When tapped
 Only show when: binary_sensor.demo_entity_77 is On or Open.
 hc-open-contact-0
 Copy ID
 Add Power
 Add Alternate
-Add Chip sources
 Add Personalization

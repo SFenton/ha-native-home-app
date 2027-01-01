@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 /**
  * The simulator draws the production tiles (lane `fidtiles`, task `sim-fidelity`, items 1, 2, 3, 6, 7 and 10b): a room overview tile lit by
  * its family while its rooms are active, with the words the app computes; a room card with its state; a light tile with its band, percent and
- * disc; a Custom Lights tile that asks the grid for the width it needs; the Security System tile in its alarm colour. It runs on the invented
+ * disc; a Custom Lights tile that asks the grid for the width it needs. It runs on the invented
  * `fidtiles` story, whose house has lights on in some rooms, at the iPhone, the Duo and the iPad, in light and dark.
  * `FID_PHASE=before` only takes the screenshots (to compare an older build); `STUDIO_EVIDENCE_DIR` says where they go.
  */
@@ -77,7 +77,7 @@ for (const view of viewports) for (const scheme of schemes) {
     }
   });
 
-  test(`items 3 and 6: a room page draws light tiles with band, percent and disc, and its vent and contact cards with their state (${view.name}, ${scheme})`, async ({ page }) => {
+  test(`items 3 and 6: a room page draws light tiles with band, percent and disc, and its vent cards with their state and its quiet tiles with none (${view.name}, ${scheme})`, async ({ page }) => {
     await open(page, view, scheme, 'page:page-fid-room');
     await shot(page, 'item6-room-page', scheme, view);
     if (!checks) return;
@@ -89,11 +89,12 @@ for (const view of viewports) for (const scheme of schemes) {
     await expect(tile(page, 'fid-room-plain').locator('.sh-tile-disc')).toHaveCount(1);
     await expect(tile(page, 'fid-room-off').locator('.sh-tile-body .sh-tile-line')).toHaveText('Off');
     await expect(tile(page, 'fid-room-dead').locator('.sh-tile-body .sh-tile-line')).toHaveText('Unavailable');
-    await expect(tile(page, 'fid-vent-open').locator('.sh-tile-line')).toHaveText('Open · 60%');
+    await expect(tile(page, 'fid-vent-open').locator('.sh-tile-line')).toHaveText('Open');
     await expect(tile(page, 'fid-vent-closed').locator('.sh-tile-line')).toHaveText('Closed');
-    await expect(tile(page, 'fid-contact-plain').locator('.sh-tile-line')).toHaveCount(0);
-    await expect(tile(page, 'fid-contact-state').locator('.sh-tile-line')).toHaveText('Open');
-    await expect(tile(page, 'fid-contact-closed').locator('.sh-tile-line')).toHaveText('Closed');
+    await expect(tile(page, 'fid-quiet-on').locator('.sh-tile-line')).toHaveCount(0);
+    expect(await tile(page, 'fid-quiet-on').ariaSnapshot()).toMatch(/Window ?, Open/);
+    await expect(tile(page, 'fid-quiet-off').locator('.sh-tile-line')).toHaveCount(0);
+    await expect(tile(page, 'fid-quiet-gone').locator('.sh-tile-line')).toHaveText('Unavailable');
   });
 
   test(`automatic generic light tiles fit side by side at 364 points (${view.name}, ${scheme})`, async ({ page }) => {
@@ -130,34 +131,26 @@ for (const view of viewports) for (const scheme of schemes) {
     expect(Math.abs(topEdges[0] - topEdges[1])).toBeLessThan(1);
   });
 
-  test(`item 7: contact and climate tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
+  test(`item 7: partial, range and sensor tiles carry their family and words (${view.name}, ${scheme})`, async ({ page }) => {
     await open(page, view, scheme, 'page:page-fid-overview');
     await shot(page, 'item7-overviews', scheme, view);
     if (!checks) return;
-    const climate = face(page, 'fid-ov-missing');
-    await expect(climate.locator('.sh-tile-line')).toHaveText('2 sensors');
-    await expect(climate.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
-    await expect(climate.getByRole('button')).toHaveCount(0);
-    const spoken = await climate.ariaSnapshot();
-    expect(spoken).toContain('Climate with no readings');
-    expect(spoken.match(/2 sensors unavailable/g)).toHaveLength(1);
-    await expect(face(page, 'fid-ov-contact').locator('.sh-tile-line')).toHaveCount(0);
-    await expect(face(page, 'fid-ov-contact-shown').locator('.sh-tile-line')).toHaveText('Window Open');
-    await expect(face(page, 'fid-ov-range').locator('.sh-tile-line')).toHaveText('70.0°F - 72.9°F');
-    await expect(face(page, 'fid-ov-sensors').locator('.sh-tile-line')).toHaveText('70.2°F - 72.1°F');
-    await expect(face(page, 'fid-ov-contact')).toHaveClass(/sh-lit-filled/);
+    const missing = face(page, 'fid-ov-missing');
+    await expect(missing.locator('.sh-tile-line')).toHaveText('Unavailable');
+    await expect(missing.getByRole('button')).toHaveCount(0);
+    const spoken = await missing.ariaSnapshot();
+    expect(spoken).toContain('Range with no reading');
+    expect(spoken.match(/Unavailable/g)).toHaveLength(1);
+    const partial = face(page, 'fid-ov-partial');
+    await expect(partial.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
+    await expect(partial.getByRole('button')).toHaveCount(0);
+    expect((await partial.ariaSnapshot()).match(/1 Unavailable/g)).toHaveLength(1);
+    await expect(partial.locator('.sh-tile-line')).toHaveText('1 On');
+    await expect(face(page, 'fid-ov-range').locator('.sh-tile-line')).toHaveText('70.0°F - 73.0°F');
+    await expect(face(page, 'fid-ov-sensor').locator('.sh-tile-line')).toHaveText('70.2°F');
+    await expect(face(page, 'fid-ov-sensor-gone').locator('.sh-tile-line')).toHaveText('Unavailable');
+    await expect(partial).toHaveClass(/sh-lit-warm/);
     await expect(face(page, 'fid-ov-range')).not.toHaveClass(/sh-lit/);
   });
 
-  test(`item 10b: the Security System tile draws its alarm colour, icon and words (${view.name}, ${scheme})`, async ({ page }) => {
-    await open(page, view, scheme, 'page:page-fid-quick');
-    await shot(page, 'item10b-quick-links', scheme, view);
-    if (!checks) return;
-    const security = face(page, 'fid-quick-security');
-    await expect(security.locator('.sh-tile-line')).toHaveText('Armed Away');
-    expect(await security.evaluate(element => element.style.getPropertyValue('--fill'))).toBe('rgb(229 57 53)');
-    await expect(security).toHaveClass(/sh-lit/);
-    expect(await security.locator('.sh-tile-glyph').evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
-    await expect(face(page, 'fid-quick-chores')).not.toHaveClass(/sh-lit/);
-  });
 }

@@ -46,7 +46,8 @@ const SERVICES = new Set(["turn_on", "turn_off", "toggle", "add_item", "remove_i
   "volume_up", "volume_down", "volume_set", "send_command", "set_percentage", "mobile_app", "set_value", "open_cover", "close_cover", "lock", "unlock", "press", "select_option", "set_temperature", "set_hvac_mode"]);
 /** Exact `domain.object` pairs that are not house ids: an SF Symbol name, named services, and the service a test asks for to prove the
  * error text. A pair, never a bare object id, so the same word under another domain (an NVIDIA Shield is a real media player) still fails. */
-const ALLOWED_PAIRS = new Set(["lock.shield", "script.refresh", "conversation.process", "todo.nope", "cover.set_cover_position"]);
+const ALLOWED_PAIRS = new Set(["lock.shield", "script.refresh", "conversation.process", "todo.nope", "cover.set_cover_position",
+  "alarm_control_panel.alarm_arm_home", "alarm_control_panel.alarm_arm_away", "alarm_control_panel.alarm_arm_night"]);
 const ALLOWED_WORDS = ["test", "example", "fixture", "sample", "placeholder", "demo"];
 
 const ENTITY = new RegExp(

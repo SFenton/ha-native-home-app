@@ -66,7 +66,7 @@ test('converts, authors and publishes a two-step flow while simulating a scan', 
   await properties.locator('.w2-data-step-button').filter({ hasText: /main/ }).click();
   await properties.locator('.w2-data-step-button').filter({ hasText: /^1Barcode/ }).click();
   await page.getByLabel('Control').click();
-  await page.getByRole('option', { name: 'barcode-scanner' }).click();
+  await page.getByRole('option', { name: 'camera' }).click();
   await properties.getByRole('button', { name: 'Add Action' }).click();
   await page.getByRole('menuitem', { name: 'Go to Next Step' }).click();
   await back(page, 'main');
@@ -78,8 +78,8 @@ test('converts, authors and publishes a two-step flow while simulating a scan', 
 
   const preview = previewRoot(page);
   await page.getByRole('button', { name: 'Use', exact: true }).click();
-  await expect(preview.getByTestId('scan.simulate')).toBeVisible();
-  await preview.getByTestId('scan.simulate').click();
+  await expect(preview.getByTestId('formCamera.simulate')).toBeVisible();
+  await preview.getByTestId('formCamera.simulate').click();
   await expect(preview.getByText('Step 2 of 2')).toHaveCount(0);
   await expect(preview.getByTestId('formflow.back')).toBeVisible({ timeout: 5_000 });
 

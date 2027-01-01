@@ -1,7 +1,7 @@
 export type CompositionIssue = {
   code: 'unsupported_schema' | 'unknown_field' | 'unknown_variant' | 'missing_required' | 'invalid_value'
     | 'duplicate_key' | 'limit_exceeded' | 'duplicate_id' | 'invalid_reference' | 'binding_type'
-    | 'invalid_combination' | 'capability_manifest_mismatch' | 'unsupported_capability' | 'asset_integrity';
+    | 'invalid_combination' | 'unknown_reference' | 'capability_manifest_mismatch' | 'unsupported_capability' | 'asset_integrity';
   pointer: string;
   capability?: string;
 };

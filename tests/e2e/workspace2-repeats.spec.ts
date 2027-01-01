@@ -227,9 +227,9 @@ test('Single Tiles lists a tile that appears twice, apart from Groups, and a row
   const tiles = level(page).getByTestId('repeats-tiles');
   await expect(level(page).getByRole('region', { name: 'Single Tiles' })).toBeVisible();
   await expect(level(page).getByRole('region', { name: 'Groups' })).toBeVisible();
-  const door = tiles.getByRole('button', { name: /^Door tile.*2 places$/ });
-  await expect(door).toBeVisible();
+  const card = tiles.getByRole('button', { name: /^Room card.*2 places$/ }).first();
+  await expect(card).toBeVisible();
   await snap(page, `${isPhone(page) ? 'phone' : 'desktop'}-repeats-single-tiles`);
-  await door.click();
+  await card.click();
   await expect(proposal(page)).toBeVisible();
 });

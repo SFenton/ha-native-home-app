@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument, INK_DEFAULT_CAPABILITY } from '../src/shared/composition/compiler';
 import { evaluateOperand, type Environment } from '../src/shared/composition/evaluator';
 import {
-  DIAL_CAPTION_CONTEXT_CAPABILITY, DIAL_HUMIDIFIER_NUMBER_CAPABILITY, DIAL_SYSTEM_INK_CAPABILITY, tokenProblem,
+  DIAL_CAPTION_CONTEXT_CAPABILITY, DIAL_SYSTEM_INK_CAPABILITY, tokenProblem,
 } from '../src/shared/composition/dial-control';
 import { layoutDial } from '../src/shared/composition/dial-math';
 import { CompositionValidationError } from '../src/shared/composition/json';
@@ -49,10 +49,6 @@ const issue = (components: J[]) => {
   try { compile(components); } catch (error) { if (error instanceof CompositionValidationError) return error.issues[0]; throw error; }
   return undefined;
 };
-const issues = (components: J[], tweak?: (document: J) => void) => {
-  try { compile(components, tweak); } catch (error) { if (error instanceof CompositionValidationError) return error.issues; throw error; }
-  return [];
-};
 const at = (rest: string) => `/document/pages/2/components/0${rest}`;
 const ids = ['sh.dial-control@1', 'sh.dial-text-place@1'];
 const systemInk = { type: 'system-ink', role: 'secondary' };
@@ -76,34 +72,6 @@ const bedIssue = (dial: J, source: string | false = 'bed-side') => {
   catch (error) { if (error instanceof CompositionValidationError) return error.issues[0]; throw error; }
   return undefined;
 };
-const humidifierLabels = {
-  action: 'Adjust humidity', loading: 'Reading humidifier', unavailable: 'Humidifier unavailable', failed: 'Could not set humidity',
-  off: 'Off', sleep: 'Sleep', invalidTarget: 'Invalid target', highTarget: 'High target',
-  tankFault: 'Tank removed', waterFault: 'Water low', footnote: 'Use for this room only',
-};
-const { invalidTarget: _mistInvalidTarget, highTarget: _mistHighTarget, ...mistLabels } = humidifierLabels;
-void _mistInvalidTarget; void _mistHighTarget;
-const { off: _targetOff, sleep: _targetSleep, ...targetLabels } = humidifierLabels;
-void _targetOff; void _targetSleep;
-const humidifierDial = (command: 'mist' | 'target-humidity', rest: J = {}, props: J = {}): J => plain(node('humidity', 'dial-control', {
-  binding: { projection: 'humidifier-number@1', sourceId: 'humidifier-source', command },
-  props: { labels: structuredClone(command === 'mist' ? mistLabels : targetLabels), ...props },
-  ...rest,
-}));
-const withHumidifierSource = (document: J) => document.dataSources.push({
-  id: 'humidifier-source', kind: 'model', model: 'humidifier@1',
-  inputs: {
-    id: 'humidifier-demo', title: 'Humidifier', applyProfileScriptService: 'demo_apply', setLevelScriptService: 'demo_set',
-    scheduleId: 'demo_schedule', scheduleEntityId: 'schedule.demo', scheduleEnabledEntityId: 'input_boolean.demo_enabled',
-    currentHumidityEntityId: 'sensor.demo_humidity', currentTemperatureEntityId: 'sensor.demo_temperature',
-    displayEntityId: 'switch.demo_display', humidifyingEntityId: 'binary_sensor.demo_humidifying',
-    mistLevelEntityId: 'number.demo_mist', modeEntityId: 'select.demo_mode', powerEntityId: 'switch.demo_power',
-    tankRemovedEntityId: 'binary_sensor.demo_tank', targetHumidityEntityId: 'number.demo_target',
-    timerMinutesEntityId: 'number.demo_timer_minutes', timerRemainingEntityId: 'sensor.demo_timer_remaining',
-    vacationModeEntityId: 'input_boolean.demo_vacation', warmLevelEntityId: 'number.demo_warm',
-    waterLowEntityId: 'binary_sensor.demo_water',
-  },
-});
 
 describe('the two dial ids', () => {
   it('adds the Bed-side target projection without requiring the legacy bedroom target', () => {
@@ -142,109 +110,6 @@ describe('the two dial ids', () => {
     expect(bedIssue(bedSideDial({ a11y: { label: { type: 'read', from: { type: 'source', sourceId: 'bed-source', path: ['stateText'] }, as: 'string', missing: 'unavailable' } } })))
       .toMatchObject({ code: 'unknown_variant', pointer: at('/a11y/label/type') });
   });
-  it('adds one Humidifier number projection for Mist and Target Humidity, with only its existing opt-ins', () => {
-    for (const command of ['mist', 'target-humidity'] as const) {
-      const dial = humidifierDial(command);
-      expect(compositionNodeSchema.parse(dial)).toEqual(dial);
-      const capabilities = compile([dial], withHumidifierSource);
-      expect(capabilities).toEqual(expect.arrayContaining([
-        'sh.bindings@1', 'sh.dial-control@1', 'sh.humidifier@1', DIAL_HUMIDIFIER_NUMBER_CAPABILITY,
-      ]));
-      expect(capabilities).not.toContain('sh.room-device-presentation@1');
-      expect(capabilities).not.toContain('sh.humidifier-fault-notice@1');
-    }
-    const target = humidifierDial('target-humidity', {}, {
-      faultFeedback: 'shared',
-      presentation: { type: 'section-heading' },
-      labels: { ...targetLabels, tankFault: undefined, waterFault: undefined },
-    });
-    expect(compile([target], withHumidifierSource)).toEqual(expect.arrayContaining([
-      DIAL_HUMIDIFIER_NUMBER_CAPABILITY, 'sh.room-device-presentation@1', 'sh.humidifier-fault-notice@1',
-    ]));
-    expect(compile([dialControl()])).not.toContain(DIAL_HUMIDIFIER_NUMBER_CAPABILITY);
-  });
-  it('requires projection, source and Humidifier command fields with closed variants', () => {
-    for (const [field, value, code] of [
-      ['projection', undefined, 'missing_required'],
-      ['sourceId', undefined, 'missing_required'],
-      ['command', undefined, 'missing_required'],
-      ['projection', 'other-number@1', 'unknown_variant'],
-      ['command', 'temperature', 'unknown_variant'],
-      ['projection', 1, 'invalid_value'],
-      ['command', 1, 'invalid_value'],
-    ] as const) {
-      const dial = humidifierDial('target-humidity');
-      if (value === undefined) delete dial.binding[field];
-      else dial.binding[field] = value;
-      expect(issues([dial], withHumidifierSource)).toEqual([{ code, pointer: at(`/binding/${field}`) }]);
-    }
-    expect(issues([humidifierDial('mist', { binding: null })], withHumidifierSource))
-      .toEqual([{ code: 'invalid_value', pointer: at('/binding') }]);
-  });
-  it('resolves only a humidifier model at the projection source path', () => {
-    expect(issues([humidifierDial('mist')])).toContainEqual({
-      code: 'invalid_reference', pointer: at('/binding/sourceId'),
-    });
-    expect(issues([humidifierDial('mist')], document => document.dataSources.push({
-      id: 'humidifier-source', kind: 'ha-entity', entityId: { type: 'literal', value: 'number.demo' },
-    }))).toContainEqual({ code: 'binding_type', pointer: at('/binding/sourceId') });
-  });
-  it('requires the consumed copy, preserves legacy fault-copy rules and rejects wrong presentation', () => {
-    for (const field of ['action', 'loading', 'unavailable', 'failed', 'off', 'sleep', 'tankFault', 'waterFault']) {
-      const dial = humidifierDial('mist');
-      delete dial.props.labels[field];
-      expect(issues([dial], withHumidifierSource)).toContainEqual({
-        code: 'missing_required', pointer: at(`/props/labels/${field}`),
-      });
-    }
-    for (const field of ['invalidTarget', 'highTarget']) {
-      const dial = humidifierDial('target-humidity');
-      delete dial.props.labels[field];
-      expect(issues([dial], withHumidifierSource)).toContainEqual({
-        code: 'missing_required', pointer: at(`/props/labels/${field}`),
-      });
-    }
-    expect(issues([humidifierDial('mist', {}, {
-      labels: { ...mistLabels, invalidTarget: 'Not used for Mist' },
-    })], withHumidifierSource)).toContainEqual({
-      code: 'unknown_field', pointer: at('/props/labels/invalidTarget'),
-    });
-    expect(issues([humidifierDial('target-humidity', {}, {
-      labels: { ...targetLabels, sleep: 'Not used for Target' },
-    })], withHumidifierSource)).toContainEqual({
-      code: 'unknown_field', pointer: at('/props/labels/sleep'),
-    });
-    expect(issues([humidifierDial('mist', {}, {
-      faultFeedback: 'shared', labels: { ...mistLabels, tankFault: undefined, waterFault: undefined },
-    })], withHumidifierSource)).toEqual([]);
-    const blankFootnote = humidifierDial('mist', {}, { labels: { ...humidifierLabels, footnote: '   ' } });
-    expect(issues([blankFootnote], withHumidifierSource)).toContainEqual({
-      code: 'invalid_value', pointer: at('/props/labels/footnote'),
-    });
-    expect(issues([humidifierDial('mist', {}, { presentation: { type: 'section-heading' } })], withHumidifierSource))
-      .toContainEqual({ code: 'invalid_combination', pointer: at('/props/presentation/type') });
-    expect(issues([humidifierDial('target-humidity', {}, { presentation: { type: 'capsule' } })], withHumidifierSource))
-      .toContainEqual({ code: 'invalid_combination', pointer: at('/props/presentation/type') });
-  });
-  it.each([
-    ['node icon', { icon: { type: 'sf-symbol', name: 'drop' } }, '/icon'],
-    ['node a11y', { a11y: { label: lit('Humidity') } }, '/a11y'],
-    ['action', { action: call({ value: control('value') }) }, '/action'],
-    ['malformed action', { action: 'invalid' }, '/action'],
-    ['enabled gate', { enabledWhen: { condition: { type: 'viewer', isAdmin: true }, whenUnknown: 'disabled' } }, '/enabledWhen'],
-    ['visibility gate', { visibleWhen: { type: 'viewer', isAdmin: true } }, '/visibleWhen'],
-    ['binding entity', { binding: { projection: 'humidifier-number@1', sourceId: 'humidifier-source', command: 'mist', entityId: 'number.demo' } }, '/binding/entityId'],
-    ['family', { props: { labels: structuredClone(humidifierLabels), family: 'water' } }, '/props/family'],
-    ['range', { props: { labels: structuredClone(humidifierLabels), range: { min: 0, max: 9, step: 1 } } }, '/props/range'],
-    ['malformed range', { props: { labels: structuredClone(mistLabels), range: 'invalid' } }, '/props/range'],
-    ['size', { props: { labels: structuredClone(humidifierLabels), size: 'compact' } }, '/props/size'],
-    ['stoppers', { props: { labels: structuredClone(humidifierLabels), stoppers: [] } }, '/props/stoppers'],
-    ['reading', { props: { labels: structuredClone(humidifierLabels), reading: { value: lit(4), ink: solid(1, 2, 3) } } }, '/props/reading'],
-  ])('refuses Humidifier override %s as an unknown field', (_name, rest, pointer) => {
-    const base = humidifierDial('mist');
-    const dial = { ...base, ...rest, props: 'props' in rest ? rest.props : base.props };
-    expect(issues([dial], withHumidifierSource)).toContainEqual({ code: 'unknown_field', pointer: at(pointer) });
-  });
   it('requires a formatted caption capability without changing the original stopper caption', () => {
     const center = { value: { shows: 'low', fractionDigits: 1, unit: '°C' } };
     expect(compile([dialControl({ center: { ...center, caption: 'stoppers' } })])).not.toContain(DIAL_CAPTION_CONTEXT_CAPABILITY);
@@ -258,7 +123,7 @@ describe('the two dial ids', () => {
   it('ships the parity dial controls without enabling dial text placement', () => {
     const shipped = JSON.parse(readFileSync(path.join(corpus, 'capabilities.json'), 'utf8'));
     expect(shipped).toEqual(expect.arrayContaining([
-      'sh.dial-bed-side-target@1', 'sh.dial-caption-context@1', 'sh.dial-control@1', 'sh.dial-humidifier-number@1',
+      'sh.dial-bed-side-target@1', 'sh.dial-caption-context@1', 'sh.dial-control@1',
       'sh.dial-system-ink@1', 'sh.dial-temperature-command@1',
     ]));
     expect(shipped).not.toContain('sh.dial-text-place@1');

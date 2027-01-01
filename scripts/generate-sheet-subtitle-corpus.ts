@@ -11,27 +11,12 @@ const studioRoot = path.resolve(import.meta.dirname, '../contract/corpus');
 const roots = [studioRoot, ...(process.env.NATIVE_CORPUS ? [path.resolve(process.env.NATIVE_CORPUS)] : [])];
 const valid = JSON.parse(readFileSync(path.join(studioRoot, 'accept/fixture-composition-first-slice.json'), 'utf8'));
 valid.document.dataSources.push({
-  id: 'room-bedroom-1-humidifier-unit1-source',
-  kind: 'model',
-  model: 'humidifier@1',
-  inputs: {
-    id: 'bedroom-1-unit1', title: 'Bedroom 1 Humidifier',
-    powerEntityId: 'switch.demo_power_1', modeEntityId: 'select.demo_mode_1',
-    mistLevelEntityId: 'number.demo_level_1', targetHumidityEntityId: 'number.demo_humidity_1',
-    currentHumidityEntityId: 'sensor.demo_humidity_1', currentTemperatureEntityId: 'sensor.demo_temperature_1',
-    tankRemovedEntityId: 'binary_sensor.demo_binary_sensor_7', waterLowEntityId: 'binary_sensor.demo_binary_sensor_8',
-    humidifyingEntityId: 'binary_sensor.demo_binary_sensor_6', warmLevelEntityId: 'number.demo_level_2',
-    timerMinutesEntityId: 'number.demo_timer_1', timerRemainingEntityId: 'sensor.demo_timer_1',
-    displayEntityId: 'switch.demo_switch_1', scheduleEnabledEntityId: 'input_boolean.demo_bedroom_1_schedule_1',
-    scheduleEntityId: 'schedule.demo_bedroom_1_1', scheduleId: 'demo_bedroom_1_humidifier',
-    vacationModeEntityId: 'input_boolean.demo_mode_3',
-    setLevelScriptService: 'demo_bedroom_1_humidifier_set_level',
-    applyProfileScriptService: 'demo_bedroom_1_humidifier_apply_profile',
-  },
+  id: 'grill', kind: 'model', model: 'grill@1',
+  inputs: { title: 'Grill', roomTitle: 'Patio', stateEntityId: 'sensor.demo_grill', details: [{ title: 'Probe', entityId: 'sensor.demo_grill_probe', icon: 'thermometer.medium' }] },
 });
 valid.document.modals[0].presentation.subtitle = {
   type: 'read',
-  from: { type: 'source', sourceId: 'room-bedroom-1-humidifier-unit1-source', path: ['stateText'] },
+  from: { type: 'source', sourceId: 'grill', path: ['stateText'] },
   as: 'string', missing: 'unavailable', fallback: 'Unavailable',
 };
 valid.capabilities = compileCompositionDocument(valid.document, {

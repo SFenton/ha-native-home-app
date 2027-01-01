@@ -50,7 +50,7 @@ const exprText = (operand: J): J[] => [text('t', { type: 'expr', value: operand 
 const appState = (topic: string): J => ({ id: `app-${topic}`, kind: 'model', model: 'app-state@1', inputs: { topic } });
 const homeStatus: J = {
   id: 'lights', kind: 'model', model: 'home-status@1',
-  inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')], awayEntityIds: [] },
+  inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
   labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' },
 };
 const sources: J[] = [
@@ -81,8 +81,10 @@ accept('pending-conditions-model-read-operand', 'An operand can read a model sou
   [node('go', 'primary-button', { props: {}, action: { type: 'call-service', domain: 'x', service: 'y', data: { type: 'object', fields: { v: read('lights', ['isActive'], 'boolean') } } } })]);
 accept('pending-conditions-model-read-predicate', 'A condition can read a model source: shown while a home status is active.', ['conditions'],
   when({ type: 'state', sourceId: 'lights', path: ['state'], in: ['active'] }));
-const roomDevice = JSON.parse(readFileSync(path.join(root, 'accept/family-humidifier-scheduling.json'), 'utf8'))
-  .document.dataSources.find((source: J) => source.model === 'humidifier@1');
+const roomDevice = {
+  id: 'grill', kind: 'model', model: 'grill@1',
+  inputs: { title: 'Grill', roomTitle: 'Patio', stateEntityId: 'sensor.demo_grill', details: [{ title: 'Probe', entityId: 'sensor.demo_grill_probe', icon: 'thermometer.medium' }] },
+};
 const withRoomDevice = (envelope: J) => envelope.document.dataSources.push(roomDevice);
 accept('pending-conditions-room-device-reads', 'A room-device condition reads phase directly and stateText through a typed operand.', ['conditions', 'room-device-expressions'],
   when({ type: 'all', of: [
@@ -130,12 +132,6 @@ reject('rules-choose-mixed-kinds', 'The branches of a rule give one kind: text a
 reject('rules-expr-structure', 'An authored string is text, a number or a boolean, never a list or an object.', ['rules'], exprText({ type: 'list', items: [lit(1)] }));
 accept('pending-rules-conditional-navigation-fill', 'A navigation tile fill that follows a condition: a case is an exact fill, never clamped.', ['rules', 'conditions'],
   [{ ...node('tile', 'navigation-tile', { props: { family: 'neutral', selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)) } } }), icon: symbol('house'), action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }]);
-reject('rules-conditional-alarm-fill', 'An alarm appearance is a keyed state table and stays literal: a conditional fill is refused there.', ['rules', 'conditions'],
-  [{ ...node('tile', 'navigation-tile', { props: { family: 'neutral', selected: 'none', subtitle: lit(''), alarm: { sourceId: 'alarm', projection: 'alarm-navigation@1',
-    states: [{ state: 'armed_home', appearance: { icon: symbol('lock'), fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)), text: 'Home' } }],
-    fallback: { icon: symbol('lock'), fill: rgb(1, 2, 3), text: 'x' }, loadingText: 'a', unavailableText: 'b', errorText: 'c', hiddenText: 'd' } } }), icon: symbol('house'),
-    action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }],
-  envelope => { envelope.document.dataSources.push({ id: 'alarm', kind: 'model', model: 'alarm-mode@1', inputs: { entityId: lit('alarm_control_panel.demo_home') } }); });
 reject('rules-conditional-no-otherwise', 'A conditional look has an otherwise.', ['rules', 'conditions'],
   [chip({ icon: symbol('lightbulb.fill'), fill: { type: 'conditional', cases: [{ when: hot, then: rgb(1, 2, 3) }] } })]);
 reject('rules-conditional-bad-case-look', 'A conditional fill case holds a literal fill: a read is refused.', ['rules', 'conditions'],

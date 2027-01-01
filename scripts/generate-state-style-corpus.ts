@@ -198,7 +198,7 @@ needsFills('subtitle-from-phase', 'A state-tile with the loading words as an exp
       when: { type: 'compare', op: 'eq', right: { type: 'literal', value: 'loading' },
         left: { type: 'read', from: { type: 'source', sourceId: 'demo-garage-door', path: ['phase'] }, as: 'string', missing: 'unavailable' } },
       then: { type: 'literal', value: 'Loading' } }] } } } })],
-  tweak: envelope => { envelope.document.dataSources.push({ id: 'demo-garage-door', kind: 'model', model: 'security-door@1', inputs: { entityId: { type: 'literal', value: 'cover.demo_garage' }, kind: 'garage' } }); },
+  tweak: envelope => { envelope.document.dataSources.push({ id: 'demo-garage-door', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'switch.demo_garage' } } }); },
 });
 needsFills('fill-channel-over-255', 'A channel is 0 to 255.', { stateStyles: library(withFill(1, rgb(256, 0, 0))) }, 'reject');
 needsFills('fill-channel-negative', 'A channel is never negative.', { stateStyles: library(withFill(1, rgb(0, -1, 0))) }, 'reject');

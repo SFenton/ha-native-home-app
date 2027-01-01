@@ -1,4 +1,4 @@
-import { COMPONENT_ENTRY_LIMITS, type ComponentEntry, type ComponentStringKind, type ComponentRefNode, type CompositionDocument, type CompositionNode } from './schema';
+import { COMPONENT_ENTRY_LIMITS, type ComponentEntry, type ComponentStringKind, type ComponentRefNode, type CompositionDocument, type CompositionNode, type StackProps } from './schema';
 import { omitFoldSide } from './fold-sides';
 import type { FollowPolicy } from './continuous-follow';
 
@@ -39,13 +39,24 @@ export function childLists(node: CompositionNode): ChildList[] {
   return holder.children ? [{ path: ['children'], nodes: holder.children }] : [];
 }
 
-/** `node` with each child run through `visit` (every tab's and every area's children too); the same object when it has no children. */
+/** A stack's `props` with the ids that name its children (its groups, and what a collapse measures) following the children from `before` to `after`. */
+export function followChildren(props: StackProps, before: readonly { id: string }[], after: readonly { id: string }[]): StackProps {
+  if ((!props.groups && !props.collapse) || before.every((child, index) => child.id === after[index].id)) return props;
+  const ids = new Map(before.map((child, index) => [child.id, after[index].id]));
+  const renamed = (list: string[]) => list.map(id => ids.get(id) ?? id);
+  const grouped = <T extends Pick<StackProps, 'groups'>>(holder: T): T => holder.groups ? { ...holder, groups: holder.groups.map(group => ({ ...group, children: renamed(group.children) })) } : holder;
+  const { collapse } = props;
+  return { ...grouped(props), ...(collapse ? { collapse: { ...grouped(collapse), ...(collapse.fits ? { fits: renamed(collapse.fits) } : {}) } } : {}) };
+}
+
+/** `node` with each child run through `visit` (every tab's and every area's children too), and a stack's own names for them kept; the same object when it has no children. */
 export function mapChildren(node: CompositionNode, visit: (child: CompositionNode) => CompositionNode): CompositionNode {
   const holder = node as unknown as { children?: CompositionNode[]; tabs?: { children: CompositionNode[] }[]; blocks?: { children: CompositionNode[] }[] };
   if (node.type === 'local-tabs') return { ...node, tabs: holder.tabs!.map(tab => ({ ...tab, children: tab.children.map(visit) })),
     ...(holder.blocks ? { blocks: holder.blocks.map(block => ({ ...block, children: block.children.map(visit) })) } : {}) } as CompositionNode;
-  if (holder.children) return { ...node, children: holder.children.map(visit) } as CompositionNode;
-  return node;
+  if (!holder.children) return node;
+  const children = holder.children.map(visit);
+  return { ...node, children, ...(node.type === 'stack' ? { props: followChildren(node.props, holder.children, children) } : {}) } as CompositionNode;
 }
 
 /** How many nodes a body holds, itself included. */

@@ -46,6 +46,16 @@ export function requestShape(request: PipelineRequest): Shape {
 /** What the app holds about one entity. */
 export interface HeldEntity { state: string; attributes: { [key: string]: Json } }
 /**
+ * The answer of a request that needs no server, from what is held: `null` for `none`, the rows of `entities`, or an entity's attribute. `undefined` for a
+ * service or a live list, and for an attribute that is not held.
+ */
+export function heldResponse(request: PipelineRequest, held: (entityId: string) => HeldEntity | undefined): Json | undefined {
+  if (request.type === 'none') return null;
+  if (request.type === 'entities') return entityRows(request, held);
+  if (request.type !== 'entity-attribute') return undefined;
+  return request.path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, held(request.entityId.value)?.attributes);
+}
+/**
  * The answer of an `entities` request: one row per listed entity in the order listed, `{entityId, state, ...attributes}`. An entity the app does not
  * hold gives state "unavailable"; an attribute it lacks is `null`. A name that is `entityId` or `state` is the compiler's to refuse.
  */

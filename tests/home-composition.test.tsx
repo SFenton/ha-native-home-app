@@ -61,16 +61,16 @@ describe('Home primitives and exact closure', () => {
     }, '/document/dataSources/1/inputs/weatherEntityId/value');
   });
 
-  it('accounts for all 13 surfaces and refuses incomplete parent recipes', () => {
+  it('accounts for all 12 surfaces and refuses incomplete parent recipes', () => {
     const recipes = homeRecipes(document());
-    expect(recipes).toHaveLength(13);
-    expect(new Set(recipes.map(recipe => recipe.surfaceId)).size).toBe(13);
+    expect(recipes).toHaveLength(12);
+    expect(new Set(recipes.map(recipe => recipe.surfaceId)).size).toBe(12);
     for (const recipe of recipes) {
       if (recipe.publicationReady) expect(requireCompleteHomeRecipe(recipe)).toBe(recipe);
       else expect(() => requireCompleteHomeRecipe(recipe)).toThrow('Capability gap');
     }
-    const overview = recipes.find(recipe => recipe.surfaceId === 'room-overview-contacts')!;
-    expect(overview.dataSources[0]).toMatchObject({ model: 'home-status@1', inputs: { projection: 'contacts' } });
+    const overview = recipes.find(recipe => recipe.surfaceId === 'room-overview-entity')!;
+    expect(overview.dataSources[0]).toMatchObject({ model: 'home-status@1', inputs: { projection: 'entity' } });
   });
 });
 

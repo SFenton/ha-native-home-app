@@ -35,7 +35,7 @@ const clampSpans = (spans: readonly number[], columns: number) => spans.map(span
 // MARK: - Content-aware spans (`UKGridSolver`, "owner, 2026-11-01, content-aware span")
 
 /** The width of the page padding a tile adds on each side (`HassTokens.Spacing.m`). */
-const TILE_PADDING = 12;
+export const TILE_PADDING = 12;
 /** The glyph column of a row tile, with its gap to the text (`GlassTileFace.rowGlyphWidth` and `Spacing.m`). */
 export const TILE_GLYPH_COLUMN = 42;
 /** The chevron's reserve on a navigation tile (`GlassTileFace.chevronReserve`). */
@@ -45,9 +45,9 @@ export const TILE_TEXT_FLOOR = 96;
 /** The trailing strip of `count` 44 point discs, 12 apart, and the 8 point gap to the text (`TileActionButtonStyle.stripWidth` and `gap`, `Spacing.s`). */
 export const tileStrip = (count: number): number => count > 0 ? count * 44 + (count - 1) * 12 + 8 : 0;
 
-/** `TileMinimumWidth.width(text:glyphColumn:chevron:strip:)`: the least width of a tile that shows its text on one line beside its controls. */
+/** `TileMinimumWidth.width(text:glyphColumn:chevron:strip:)`: the least width of a tile that shows its text on one line beside its controls. The floor holds buttons beside the text; a tile without buttons asks only for its words. */
 export function tileMinimumWidth(text: number, glyphColumn: number, chevron: number, strip: number): number {
-  return 2 * TILE_PADDING + glyphColumn + Math.max(text, TILE_TEXT_FLOOR) + chevron + strip;
+  return 2 * TILE_PADDING + glyphColumn + (strip > 0 ? Math.max(text, TILE_TEXT_FLOOR) : text) + chevron + strip;
 }
 
 /**

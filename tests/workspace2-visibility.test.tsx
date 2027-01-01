@@ -172,10 +172,10 @@ describe('state-based show rules in the inspector', () => {
     const start = writeStateVisibility(documentFor(), path, undefined);
     start.dataSources.push(
       { id: 'lights-status', kind: 'model', model: 'home-status@1',
-        inputs: { projection: 'lights', format: 'summary', entityIds: [{ type: 'literal', value: 'light.demo_status' }], awayEntityIds: [] },
+        inputs: { projection: 'lights', format: 'summary', entityIds: [{ type: 'literal', value: 'light.demo_status' }] },
         labels: { idle: 'Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } },
-      { id: 'contacts-status', kind: 'model', model: 'home-status@1',
-        inputs: { projection: 'contacts', format: 'summary', entityIds: [{ type: 'literal', value: 'binary_sensor.demo_occupancy' }], awayEntityIds: [] },
+      { id: 'entity-status', kind: 'model', model: 'home-status@1',
+        inputs: { projection: 'entity', format: 'summary', entityIds: [{ type: 'literal', value: 'binary_sensor.demo_occupancy' }] },
         labels: { idle: 'Closed', active: 'Open', countSuffix: '', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } },
     );
     const { seen } = await mount(start, false);
@@ -193,15 +193,15 @@ describe('state-based show rules in the inspector', () => {
     expect(() => compileCompositionDocument(seen.draft!.get())).not.toThrow();
     const created = seen.draft!.get();
     fireEvent.click(screen.getByRole('button', { name: 'Source' }));
-    fireEvent.click(screen.getByRole('option', { name: /^Home status.*contacts$/ }));
-    expect(visibility(seen.draft!.get())).toEqual({ sourceId: 'contacts-status', states: ['active'] });
+    fireEvent.click(screen.getByRole('option', { name: /^Home status.*entity$/ }));
+    expect(visibility(seen.draft!.get())).toEqual({ sourceId: 'entity-status', states: ['active'] });
     undoDraft();
     expect(seen.draft!.get()).toBe(created);
     redoDraft();
     expect(() => compileCompositionDocument(seen.draft!.get())).not.toThrow();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(seen.changes).toBe(1);
-    expect(visibility(seen.document)).toEqual({ sourceId: 'contacts-status', states: ['active'] });
+    expect(visibility(seen.document)).toEqual({ sourceId: 'entity-status', states: ['active'] });
     expect(request.mock.calls.some(([url]) => url.includes('entity-states'))).toBe(false);
     expect(seen.errors).toEqual([]);
   });

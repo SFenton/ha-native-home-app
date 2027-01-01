@@ -1,6 +1,7 @@
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { expandRef } from '../../shared/composition/components';
 import type { FontProps, StackProps } from '../../shared/composition/schema';
+import { resolveLook } from '../../shared/composition/evaluator';
 import { inkColor } from '../../shared/composition/ink-css';
 import { layoutStack, spacePoints, type StackLayout, type StackMeasure } from '../../shared/composition/stack-layout';
 import { ComponentLibraryContext } from '../component-library';
@@ -11,6 +12,12 @@ import { useRender } from '../render-context';
 import { Children } from './Children';
 import { GlyphByName, Pressable, useOperand, useSymbol, type NodeOf } from './shared';
 import './parts.css';
+
+/** The CSS colour of an ink now: its own, or the one its rule picks (`sh.ink-rules@1`). */
+function useInk() {
+  const { env } = useRender();
+  return (slot: { type: string } | undefined) => slot && inkColor(resolveLook(slot, env));
+}
 
 // MARK: Text style (`sh.text-style@1`)
 
@@ -23,9 +30,9 @@ const isTicker = (overflow: NodeOf<'text'>['props']['overflow']) => overflow ===
  * The CSS of a text's font, ink, lines, alignment and overflow. A scaled size is its points times the simulated text size, up to its cap, which is how a
  * system font scales relative to a style (the preview scales every style by the same factor).
  */
-export function textStyleCss(props: NodeOf<'text'>['props']): CSSProperties {
+export function textStyleCss(props: NodeOf<'text'>['props'], colour: string | undefined): CSSProperties {
   const style: Record<string, string | number> = {};
-  const { font, ink, lines, align } = props;
+  const { font, lines, align } = props;
   if (font?.weight) style.fontWeight = weights[font.weight];
   if (font?.digits === 'monospaced') style.fontVariantNumeric = 'tabular-nums';
   if (font?.scale) {
@@ -33,7 +40,6 @@ export function textStyleCss(props: NodeOf<'text'>['props']): CSSProperties {
     style.fontSize = font.scale.maxPoints ? `min(${font.scale.maxPoints}px, ${scaled})` : scaled;
     style.lineHeight = 1.05;
   }
-  const colour = inkColor(ink);
   if (colour) style.color = colour;
   if (align) style.textAlign = align;
   if (lines !== undefined && lines > 0 && !isTicker(props.overflow)) {
@@ -67,12 +73,12 @@ export function StyledText({ node }: { node: NodeOf<'text'> }) {
   const { largeText } = useRender();
   const value = useOperand(node.props.value, node.props.unavailableText, `${node.id}/value`);
   const { overflow, style } = node.props;
-  const adaptive = overflow === 'ticker-wrap';
+  const adaptive = overflow === 'ticker-wrap', colour = useInk()(node.props.ink);
   const slides = isTicker(overflow) && !(adaptive && largeText);
   const heading = style === 'section-title';
   return <p className={`sh-text sh-text-${node.props.style}`} data-state={value.state} data-overflow={overflow} data-lines={node.props.lines}
     role={heading ? 'heading' : undefined} aria-level={heading ? 3 : undefined}
-    style={textStyleCss(node.props)}>{slides ? <Ticker text={value.text} wrapWhenStill={adaptive}/> : value.text}</p>;
+    style={textStyleCss(node.props, colour)}>{slides ? <Ticker text={value.text} wrapWhenStill={adaptive}/> : value.text}</p>;
 }
 
 // MARK: Stack and shape (`sh.stack@1`)
@@ -169,13 +175,13 @@ export function StackNode({ node }: { node: NodeOf<'stack'> }) {
       parts.push(<Children key={child.id} nodes={[child]} leading={leading}/>);
     });
   }
-  const pad = props.padding;
+  const pad = props.padding, inkNow = useInk();
   const surface = props.surface;
   const style: CSSProperties = {
     ...(pad ? { padding: `${spacePoints(pad.top)}px ${spacePoints(pad.trailing)}px ${spacePoints(pad.bottom)}px ${spacePoints(pad.leading)}px` } : {}),
     ...(surface?.type === 'fill' ? {
-      background: inkColor(surface.fill), borderRadius: radiusOf(surface.radius),
-      boxShadow: surface.border ? `inset 0 0 0 ${surface.border.width}px ${inkColor(surface.border.ink)}` : undefined,
+      background: inkNow(surface.fill), borderRadius: radiusOf(surface.radius),
+      boxShadow: surface.border ? `inset 0 0 0 ${surface.border.width}px ${inkNow(surface.border.ink)}` : undefined,
     } : {}),
   };
   const inner = <div ref={body} className="sh-stack-body" data-axis={arrangement.axis} data-collapsed={arrangement.collapsed ? arrangement.reason : undefined}
@@ -198,16 +204,16 @@ export function StackNode({ node }: { node: NodeOf<'stack'> }) {
 
 /** `shape` (`sh.stack@1`): a capsule, a rectangle or a circle of one colour. Decoration: assistive technologies skip it. */
 export function ShapeNode({ node }: { node: NodeOf<'shape'> }) {
-  const { form, width, height, fill } = node.props;
+  const { form, width, height, fill } = node.props, inkNow = useInk();
   return <span className="sh-shape" data-form={form} aria-hidden="true"
-    style={{ width, height, background: inkColor(fill), borderRadius: form === 'circle' ? '50%' : form === 'capsule' ? Math.min(width, height) / 2 : 0 }}/>;
+    style={{ width, height, background: inkNow(fill), borderRadius: form === 'circle' ? '50%' : form === 'capsule' ? Math.min(width, height) / 2 : 0 }}/>;
 }
 
 // MARK: Symbol part (`sh.symbol-part@1`)
 
 /** `symbol` (`sh.symbol-part@1`): a symbol chosen by state, drawn at a Dynamic Type size, turned by an operand. The preview draws the nearest glyph of its own set. */
 export function SymbolPartNode({ node }: { node: NodeOf<'symbol'> }) {
-  const { name, size, rendering, tint, trim, rotate } = node.props;
+  const { name, size, rendering, tint, trim, rotate, disc } = node.props, inkNow = useInk();
   const symbol = useSymbol(name, `${node.id}/name`);
   const turn = useOperand(rotate, '', `${node.id}/rotate`);
   const degrees = rotate && turn.text !== '' && Number.isFinite(Number(turn.text)) ? Number(turn.text) : 0;
@@ -215,9 +221,9 @@ export function SymbolPartNode({ node }: { node: NodeOf<'symbol'> }) {
   const length = size.relativeTo ? (size.maxScale ? `min(${size.points * size.maxScale}px, ${scaled})` : scaled) : `${size.points}px`;
   const image = node.a11y.element === 'image';
   const label = useOperand(node.a11y.element === 'image' ? node.a11y.label : undefined, '', `${node.id}/label`);
-  const colour = tint ? inkColor(tint) : undefined;
-  return <span className="sh-symbol" data-rendering={rendering} data-trim={trim ?? 'none'} data-symbol={symbol.name} role={image ? 'img' : undefined} aria-label={image ? label.text : undefined} aria-hidden={image ? undefined : true}
-    style={{ width: length, height: length, color: colour, transform: degrees ? `rotate(${degrees}deg)` : undefined }}>
+  const glyph = <span className="sh-symbol" data-rendering={rendering} data-trim={trim ?? 'none'} data-symbol={symbol.name} role={image ? 'img' : undefined} aria-label={image ? label.text : undefined} aria-hidden={image ? undefined : true}
+    style={{ width: length, height: length, color: inkNow(tint), transform: degrees ? `rotate(${degrees}deg)` : undefined }}>
     <GlyphByName name={symbol.name} size={24}/>
   </span>;
+  return disc ? <span className="sh-symbol-disc" style={{ width: `calc(${length} * ${disc.size / size.points})`, background: inkNow(disc.fill) }}>{glyph}</span> : glyph;
 }

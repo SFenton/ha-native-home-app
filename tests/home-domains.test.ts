@@ -15,18 +15,14 @@ describe('Home domain production recipes', () => {
     expect(new Set(weather)).toEqual(new Set(['summary', 'hero', 'briefing', 'hourly', 'daily', 'highlights']));
     expect(result.document.modals.filter(x => x.id.startsWith('hc-overview-'))).toHaveLength(5);
     expect(locations.some(({ node }) => node.type === 'camera-viewer')).toBe(true);
-    expect(locations.some(({ node }) => node.type === 'alarm-panel')).toBe(true);
+    expect(locations.filter(({ node }) => node.type === 'stack' && node.action?.type === 'conditional' && node.action.cases.some(item => item.then.type === 'call-service' && item.then.domain === 'alarm_control_panel')))
+      .toHaveLength(12);
     const tabs = locations.find(({ node }) => node.type === 'local-tabs')?.node;
     expect(tabs?.type === 'local-tabs' && tabs.tabs.map(tab => tab.id)).toEqual(['rooms', 'automation', 'tracking']);
     expect(locations.filter(({ node }) => node.type === 'climate-control' && node.props.kind === 'options')).toHaveLength(2);
   });
 
-  it('rejects off-scope contact metadata and non-readable visibility sources', () => {
-    const { document } = compile();
-    const contact = document.dataSources.find(source => source.kind === 'model' && source.model === 'home-status@1' && source.inputs.members?.length);
-    if (contact?.kind !== 'model' || contact.model !== 'home-status@1') throw new Error('Missing contact recipe');
-    contact.inputs.members![0].entityId.value = 'binary_sensor.demo_not_a_member';
-    expect(() => compileCompositionDocument(document)).toThrow();
+  it('rejects non-readable visibility sources and a second entity on an item status', () => {
     const other = compile().document;
     const index = other.dataSources.findIndex(source => source.id === 'hc-guests-status');
     other.dataSources[index] = { id: 'hc-guests-status', kind: 'model', model: 'power-toggle@1',

@@ -9,7 +9,7 @@
  * refuses them); every refusal records the Studio's first issue here by hand in `expect`, and the generator fails when the compiler disagrees.
  *
  * The evaluation answers are worked out by hand from the production code the ids reproduce, never computed by the modules under test: the alarm panel's
- * "Since 9:30 PM" (`UKServerUISecurityViews.swift:40-48`), the humidifier's `30m` and `1h 30m` (`HumidifierController.formatMinutes`, `formatSeconds`), the
+ * "Since 9:30 PM" (`UKServerUISecurityViews.swift:40-48`), a timer's `30m` and `1h 30m`, the
  * fan's `05:00` and `01:00:00` (`BathroomFanController.formatRemaining`), the bed's `4:30` (`BedFormat.countdown`), a chore's "3 days" (`TodoItem.dueLabel`)
  * and the room overview's one-decimal temperature (`RoomOverview.truncatedOneDecimal`, `(v*10).rounded(.towardZero)/10`).
  */
@@ -93,7 +93,7 @@ reject('countdown-seconds-between-without-to', 'Both moments are required.', ['c
 accept('pending-duration-format-styles', 'Every style in one sentence: the compact, clock, minutes-seconds and span drawings.', ['duration-format'],
   exprText(fmt('{a} {b} {c} {d}', { a: read('temp', ['state'], 'number'), b: read('temp', ['state'], 'number'), c: read('temp', ['state'], 'number'), d: read('temp', ['state'], 'number') },
     { a: duration('compact', 'minutes'), b: duration('clock'), c: duration('minutes-seconds'), d: duration('span') })));
-accept('pending-duration-format-off-fallback', 'The humidifier\'s timer: 30m, 1h 30m, and "Off" when there is none (a compact duration of 0 has no text, so the fallback draws).', ['duration-format'],
+accept('pending-duration-format-off-fallback', 'A timer: 30m, 1h 30m, and "Off" when there is none (a compact duration of 0 has no text, so the fallback draws).', ['duration-format'],
   exprText(fmt('{m}', { m: read('temp', ['state'], 'number') }, { m: duration('compact', 'seconds') }), 'Off'));
 reject('duration-format-text-argument', 'A duration draws a number: a text argument is refused.', ['duration-format'], exprText(fmt('{m}', { m: lit('soon') }, { m: duration('clock') })), { code: 'binding_type', pointer: at('/props/value/value/formats/m') });
 reject('duration-format-unit-on-clock', 'Only a compact duration says its unit: the others are always seconds.', ['duration-format'], exprText(fmt('{m}', { m: lit(5) }, { m: duration('clock', 'minutes') })), { code: 'invalid_combination', pointer: at('/props/value/value/formats/m/duration/unit') });
@@ -168,7 +168,7 @@ condition('countdown-after-finish', 'Now, to the second, is not before a finish 
 // Duration format. Each case is a number of seconds (minutes where it says so) and the words production draws.
 const dur = (name: string, note: string, style: string, number: number | string, expected: string | null, unit?: string) =>
   operand(`duration-format-${name}`, note, fmt('{n}', { n: lit(number) }, { n: duration(style, unit) }), expected === null ? UNAVAILABLE : value(expected));
-dur('compact-seconds-zero', 'A compact duration of 0 has no text: the slot\'s fallback ("Off") draws (HumidifierController.formatSeconds).', 'compact', 0, null);
+dur('compact-seconds-zero', 'A compact duration of 0 has no text: the slot\'s fallback ("Off") draws.', 'compact', 0, null);
 dur('compact-seconds-negative', 'Less than 0 has no text.', 'compact', -5, null);
 dur('compact-seconds-one-second-is-a-minute', 'Seconds round up to whole minutes, at least 1: 1 second is 1m.', 'compact', 1, '1m');
 dur('compact-seconds-sixty', '60 seconds is 1m.', 'compact', 60, '1m');
@@ -225,7 +225,7 @@ operand('duration-format-null-is-unavailable', 'A null has no text.', fmt('{n}',
 operand('duration-format-in-a-sentence', 'The fan\'s line: "Off in 05:00".', fmt('Off in {n}', { n: lit(300) }, { n: duration('clock') }), value('Off in 05:00'));
 operand('duration-format-due-in', 'A chore\'s line: "Due in 3 days".', fmt('Due in {n}', { n: lit(259200) }, { n: duration('span') }), value('Due in 3 days'));
 operand('duration-format-loading', 'A number that is loading makes the line loading.', fmt('{n}', { n: read('timer', ['state'], 'number') }, { n: duration('clock') }), LOADING, reads({ 'timer/state': LOADING }));
-text('duration-format-off-fallback', 'The humidifier\'s "Off": a compact duration of 0 has no text, so the slot\'s fallback draws.', { type: 'expr', value: fmt('{m}', { m: lit(0) }, { m: duration('compact', 'seconds') }), fallback: 'Off' }, value('Off'));
+text('duration-format-off-fallback', '"Off": a compact duration of 0 has no text, so the slot\'s fallback draws.', { type: 'expr', value: fmt('{m}', { m: lit(0) }, { m: duration('compact', 'seconds') }), fallback: 'Off' }, value('Off'));
 text('duration-format-compact-with-fallback-set', 'A compact duration with text ignores the fallback: 1800 seconds is 30m.', { type: 'expr', value: fmt('{m}', { m: lit(1800) }, { m: duration('compact', 'seconds') }), fallback: 'Off' }, value('30m'));
 
 // Math truncate. Toward zero, by the place; the answer is a number, drawn by a number format.

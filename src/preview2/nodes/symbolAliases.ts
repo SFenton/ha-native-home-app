@@ -16,7 +16,7 @@ import { AirPurifier } from './drawn-symbols';
 export const symbolAliases: Record<string, LucideIcon> = {
   // The icon catalogue (`pickers/icons.ts`).
   'arrow.clockwise': RotateCw, 'arrow.up': ArrowUp, 'arrow.uturn.backward': Undo2, 'cloud.rain': CloudRain, dryer: WashingMachine, washer: WashingMachine,
-  'exclamationmark.triangle': TriangleAlert, fanblades: Fan, gamecontroller: Gamepad2, humidity: Droplets, key: Key, 'music.note': Music, pause: Pause,
+  'exclamationmark.triangle': TriangleAlert, fanblades: Fan, gamecontroller: Gamepad2, humidity: Droplets, 'humidity.fill': Droplets, key: Key, 'music.note': Music, pause: Pause,
   pawprint: PawPrint, photo: Image, 'poweroutlet.type.b': Plug, refrigerator: Refrigerator, shower: ShowerHead, 'speaker.wave.2': Volume2,
   'sprinkler.and.droplets': SprayCan, sprinkler: SprayCan, star: Star, 'switch.2': ToggleLeft, 'thermometer.snowflake': ThermometerSnowflake, 'thermometer.sun': ThermometerSun,
   // Symbols the documents and the existing drafts use.
@@ -36,7 +36,7 @@ export const symbolAliases: Record<string, LucideIcon> = {
   'cloud.fill': Cloud, 'cloud.fog.fill': CloudFog, 'cloud.hail.fill': CloudHail, 'cloud.bolt.fill': CloudLightning, 'cloud.bolt.rain.fill': CloudLightning,
   'cloud.moon.fill': CloudMoon, 'cloud.moon.rain.fill': CloudMoonRain, 'cloud.rain.fill': CloudRain, 'cloud.heavyrain.fill': CloudRainWind,
   'cloud.sleet.fill': CloudHail, 'cloud.snow.fill': CloudSnow, 'smoke.fill': CloudFog, snowflake: Snowflake, 'snowflake.circle.fill': Snowflake,
-  'sun.max.fill': Sun, 'sun.max.trianglebadge.exclamationmark.fill': Sun, 'thermometer.high': Thermometer, 'thermometer.sun.fill': ThermometerSun, wind: Wind,
+  'sun.max.fill': Sun, 'sun.max.trianglebadge.exclamationmark.fill': Sun, 'thermometer.high': Thermometer, 'thermometer.low': Thermometer, 'thermometer.sun.fill': ThermometerSun, wind: Wind,
   // The built-in state styles' glyphs (`state-styles.ts`): the garage door and blind verbs.
   'arrow.uturn.down': ArrowDownToLine, 'arrow.uturn.up': ArrowUpToLine, 'blinds.horizontal.closed': Blinds, 'blinds.horizontal.open': Blinds,
   // Plain names older drafts carried.

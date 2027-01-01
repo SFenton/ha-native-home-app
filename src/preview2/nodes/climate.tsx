@@ -1,10 +1,10 @@
 import { Check, ChevronRight, ChevronsUpDown, Circle, CircleCheck } from 'lucide-react';
 import type { ClimateProps } from '../../shared/composition/climate';
-import type { ClimateAwayInlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode } from '../../shared/composition/schema';
+import type { InlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode } from '../../shared/composition/schema';
 import { isEffectivelyAway } from '../device-state';
 import { useRender } from '../render-context';
 import { simulatedCall, Switch, UseButton, useDevice, usePreviewValue, useSimulate, type Device } from './device-shared';
-import { PullDownMenu } from './PullDownMenu';
+import { DropdownRow, PullDownMenu } from './PullDownMenu';
 import { Glyph, Pressable, type NodeOf } from './shared';
 
 type Props = ClimateProps;
@@ -82,7 +82,7 @@ export function ClimateMenusRow({ title, sourceId, icon, props }: {
 
 /** Shared legacy/projected Away status face; its binding cannot dispatch services. */
 export function ClimateAwayNotice({ sourceId, icon, props }: {
-  sourceId: string; icon: string; props: ClimateAwayInlineAlertNode['props'];
+  sourceId: string; icon: string; props: InlineAlertNode['props'];
 }) {
   const device = useDevice(sourceId), n = props.notice;
   const mode = device.text('homeMode'), pending = device.phase === 'loading';
@@ -125,11 +125,10 @@ export function ClimateControlNode({ node }: { node: NodeOf<'climate-control'> }
     case 'mode': case 'fan': case 'preset': {
       const live = props.kind === 'mode' ? device.text('state') : props.kind === 'fan' ? device.text('fan') : device.text('preset');
       const current = props.choices.find(item => item.value === (choice ?? live));
-      // The app draws a row: the title, and the current choice as a menu (`UKHubPicker` in a `UKRowView`), not a heading over buttons.
-      return <div className="sh-row sh-dv-row" data-state={unavailable ? 'unavailable' : undefined} title={props.hint || undefined}><span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span>{unavailable && <span className="sh-row-secondary">{unavailable}</span>}</span>
-        <PullDownMenu title={node.title} className="sh-dv-pulldown" disabled={Boolean(unavailable) || props.choices.length === 0} selected={current?.value} options={props.choices.map(item => ({ value: item.value, label: item.label }))}
-          onSelect={next => { setChoice(next); if (props.kind === 'mode') send(entityId, 'set_hvac_mode', { hvac_mode: next }); }}>
-          <span className="sh-row-value">{current?.label ?? '–'}</span><ChevronsUpDown size={14} aria-hidden="true"/></PullDownMenu></div>;
+      return <DropdownRow title={node.title} subtitle={unavailable} value={current?.label ?? '–'} valueUnavailable={!current}
+        options={props.choices.map(item => ({ value: item.value, label: item.label }))} selected={current?.value}
+        disabled={Boolean(unavailable)} unavailable={Boolean(unavailable)} hint={props.hint}
+        onSelect={next => { setChoice(next); if (props.kind === 'mode') send(entityId, 'set_hvac_mode', { hvac_mode: next }); }}/>;
     }
     case 'options': {
       const current = choice ?? device.text('state');

@@ -124,7 +124,7 @@ const home = homeDomains.document as unknown as CompositionDocument;
 const house = { states: new Map([
   ['lock.demo_front', { entityId: 'lock.demo_front', name: 'Front door', state: 'locked' }],
   ['binary_sensor.demo_motion', { entityId: 'binary_sensor.demo_motion', name: 'Motion', state: 'off' }],
-  ['humidifier.demo_device', { entityId: 'humidifier.demo_device', name: 'Mist', state: 'off' }],
+  ['siren.demo_device', { entityId: 'siren.demo_device', name: 'Siren', state: 'off' }],
   ['light.demo_entity_307', { entityId: 'light.demo_entity_307', name: 'Demo lamp', state: 'off' }],
 ]) } as never;
 
@@ -146,7 +146,7 @@ describe('Add picker: Show a Device’s State', () => {
     fireEvent.click(window.document.querySelector('[data-type="tile"]')!);
     fireEvent.click(await screen.findByText('Show a Status Overview'));
     const model = screen.getAllByRole('button', { name: /Home status · lights/ })[0];
-    expect(screen.queryByRole('button', { name: /Demo lamp|Mist|Front door/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Demo lamp|Siren|Front door/ })).toBeNull();
     fireEvent.click(model);
     const [{ made }] = chosen;
     expect(made.node).toMatchObject({ type: 'state-tile', binding: { projection: 'status-overview@1' } });
@@ -190,10 +190,10 @@ describe('Add picker: Show a Device’s State', () => {
     const chosen = mount();
     fireEvent.click(window.document.querySelector('[data-type="tile"]')!);
     fireEvent.click(await screen.findByText('Show a Room Face'));
-    fireEvent.click(await screen.findByRole('option', { name: /Mist/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Siren/ }));
     expect(chosen).toHaveLength(1);
     const { made } = chosen[0];
-    expect(made.node).toMatchObject({ type: 'state-tile', title: 'Mist',
+    expect(made.node).toMatchObject({ type: 'state-tile', title: 'Siren',
       binding: { projection: 'room-state@1', sourceId: made.sources[0].id }, props: { roomFace: { showState: true } } });
     expect(made.node).not.toHaveProperty('props.roomFace.power');
     expect(made.stateStyles).toBeUndefined();

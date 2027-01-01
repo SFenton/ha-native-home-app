@@ -29,7 +29,6 @@ Standard
 Announce changes
 None
 Value change
-Hide contact subtitle
 Partly Folded
 Automatic
 Across the Top

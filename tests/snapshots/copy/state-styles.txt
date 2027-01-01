@@ -4,12 +4,10 @@ Used by 1 tile
 New Style From an Entity…
 Built-In
 Garage door
-Used by 0 tiles
+Used by 2 tiles
 Lock
-Used by 0 tiles
+Used by 1 tile
 Blind
-Used by 0 tiles
-Alarm
 Used by 0 tiles
 Robot
 Used by 0 tiles

@@ -119,7 +119,7 @@ describe('the entity picker offers only entities the node can read', () => {
       kinds.add(`${entry.node!.type}:${domains.join(',')}`);
       for (const domain of domains) expect(compositionErrors(bindEntity(doc, entry.path, `${domain}.probe_entity`)), `${entry.node!.type} + ${domain}`).toEqual([]);
     }
-    expect(kinds.size).toBeGreaterThan(2);
+    expect(kinds.size).toBeGreaterThan(0);
   });
   it('swaps a camera tile for another camera source with its sheet, and offers no single entity for it', () => {
     const tile = [...buildDocumentIndex(doc).entries.values()].find(entry => entry.node?.type === 'camera-tile')!;

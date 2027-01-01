@@ -1,0 +1,112 @@
+Security System
+Stack · Security System
+Title
+Direction
+Row
+Column
+Width
+Automatic
+Half
+Full
+Spacing
+Points
+Align across
+None
+Distribution
+None
+Surface
+Module
+Remove
+Lines between
+None
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Behavior
+When tapped
+Nothing
+Only show when
+Always
+Collapse to a column
+None
+Accessibility
+None
+Advanced
+
+[names]
+More
+Close
+Add Align across
+Add Distribution
+Remove Surface
+Add Lines between
+Only show when: Always.
+Add Collapse to a column
+Add Accessibility
+
+[advanced]
+Security System
+Stack · Security System
+Title
+Direction
+Row
+Column
+Width
+Automatic
+Half
+Full
+Spacing
+Points
+Align across
+None
+Distribution
+None
+Surface
+Module
+Remove
+Lines between
+None
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Behavior
+When tapped
+Nothing
+Only show when
+Always
+Collapse to a column
+None
+Accessibility
+None
+Advanced
+ID
+Top
+Points
+Leading
+Points
+Bottom
+Points
+Trailing
+Points
+Groups
+None
+
+[names]
+More
+Close
+Add Align across
+Add Distribution
+Remove Surface
+Add Lines between
+Only show when: Always.
+Add Collapse to a column
+Add Accessibility
+hc-alarm-local-panel
+Copy ID
+Add Groups

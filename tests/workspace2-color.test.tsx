@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument } from '../src/shared/composition/schema';
-import { securityExample } from '../src/shared/composition/security-example';
 import { buildDocumentIndex } from '../src/preview2/model';
 import ColorField, { type ColorValue } from '../src/workspace2/pickers/ColorField';
 import { SAVED_COLORS_KEY, SAVED_COLORS_LIMIT, colorName, hexOf, reloadSavedColors, saveColor, solidOf } from '../src/workspace2/pickers/savedColors';
@@ -126,7 +125,7 @@ describe('pick 6A: the color panel copy', () => {
 });
 
 describe('pick 6A: every solid-rgb field draws the color field', () => {
-  const documents: [string, CompositionDocument][] = [['home-domains', homeDomains.document as unknown as CompositionDocument], ['security example', securityExample()]];
+  const documents: [string, CompositionDocument][] = [['home-domains', homeDomains.document as unknown as CompositionDocument]];
   for (const [name, document] of documents) {
     it(`draws a ColorField and no Red, Green or Blue row for the nodes of ${name} that hold a free color`, () => {
       const index = buildDocumentIndex(document);

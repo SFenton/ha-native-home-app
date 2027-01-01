@@ -1,6 +1,6 @@
 import type { Json } from '../types';
 import { evaluateOperand, evaluatePredicate, unavailable, type Environment } from './evaluator';
-import type { FormFlow, FormFlowAction, FormFlowDraftKey, FormFlowField, FormFlowOperation } from './form-flow';
+import type { FormFlow, FormFlowAction, FormFlowCamera, FormFlowDraftKey, FormFlowField, FormFlowOperation } from './form-flow';
 import type { FormFlowOperand, FormFlowPredicate } from './expression';
 
 export class FlowCallError extends Error {
@@ -44,7 +44,7 @@ export interface FlowSession {
   set(key: string, value: Json): void;
   clear(key: string): void;
   press(target: 'primary' | 'secondary' | string): Promise<void>;
-  scan(code: string): Promise<void>;
+  detect(value: string): Promise<void>;
   capture(dataUrl: string): Promise<void>;
   canGoBack(): boolean;
   presetSelected(fieldId: string, presetIndex: number): boolean;
@@ -121,7 +121,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   let error: string | null = null;
   let done = false;
   let closed = false;
-  let lastScanAt = -Number.POSITIVE_INFINITY;
+  let lastDetectedAt = -Number.POSITIVE_INFINITY;
 
   const operationState = (): Record<string, FlowOperationState> =>
     Object.fromEntries((flow.operations ?? []).map(operation => [operation.id, states[operation.id] ?? 'idle']));
@@ -503,8 +503,10 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     }
     return fields.filter(Boolean);
   };
-  const currentScanner = () => flow.steps[stepIndex].groups.flatMap(group => group.fields)
-    .find(field => field.control === 'barcode-scanner');
+  const currentCamera = <T extends FormFlowCamera['type']>(type: T) => {
+    const field = flow.steps[stepIndex].groups.flatMap(group => group.fields).find(item => item.camera?.type === type);
+    return field && { key: field.key, camera: field.camera as Extract<FormFlowCamera, { type: T }> };
+  };
   const fieldById = (id: string): FormFlowField | undefined => flow.steps[stepIndex].groups
     .flatMap(group => group.fields).find(field => (field.id ?? field.key) === id);
 
@@ -558,22 +560,21 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
         } else if (field?.do) await runActions(field.do, true);
       }
     },
-    async scan(code) {
-      const field = currentScanner();
-      if (closed || !field?.key || !field.scanner || present(draft[field.key])) return;
+    async detect(value) {
+      const field = currentCamera('detect');
+      if (closed || !field?.key || present(draft[field.key])) return;
       const now = host.now().getTime();
-      if (now - lastScanAt < field.scanner.cooldownMs) return;
-      if (field.scanner.armedWhen && !condition(field.scanner.armedWhen)) return;
-      lastScanAt = now;
-      assignDraft(field.key, code, true);
+      if (now - lastDetectedAt < field.camera.cooldownMs) return;
+      if (field.camera.armedWhen && !condition(field.camera.armedWhen)) return;
+      lastDetectedAt = now;
+      assignDraft(field.key, value, true);
       status = null; error = null; changed();
-      await runActions(field.scanner.onValue, true);
+      await runActions(field.camera.onValue, true);
     },
     async capture(dataUrl) {
-      const field = flow.steps[stepIndex].groups.flatMap(group => group.fields)
-        .find(item => item.control === 'photo-capture');
-      if (closed || !field?.capture) return;
-      await runActions(field.capture.onCapture, true, dataUrl);
+      const field = currentCamera('photo');
+      if (closed || !field) return;
+      await runActions(field.camera.onCapture, true, dataUrl);
     },
     canGoBack() { return history.length > 0; },
     presetSelected(fieldId, presetIndex) {

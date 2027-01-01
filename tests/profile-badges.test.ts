@@ -172,7 +172,7 @@ describe('the four ids over the whole corpus', () => {
     expect(declared('reject/pending-profile-badges-avatar-viewer.json')).toEqual(['sh.avatar@1']);
     expect(declared('reject/pending-profile-badges-spoken-tab.json')).toEqual(['sh.badge-spoken@1']);
     expect(declared('reject/pending-profile-badges-badge-chrome-button.json')).toEqual(['sh.badge-nodes@1']);
-    expect(declared('reject/pending-profile-badges-badge-door-tile.json')).toEqual(['sh.badge-nodes@1', 'sh.badge-spoken@1']);
+    expect(declared('reject/pending-profile-badges-badge-room-card.json')).toEqual(['sh.badge-nodes@1', 'sh.badge-spoken@1']);
     expect(declared('reject/pending-profile-badges-avatar-badge.json')).toEqual(NEW_IDS.filter(id => id !== 'sh.shell-profile@1'));
     expect(declared('accept/profile-badges-header-without-profile-needs-no-id.json')).toEqual([]);
     expect(declared('accept/profile-badges-badge-chrome-button-none-needs-no-id.json')).toEqual([]);

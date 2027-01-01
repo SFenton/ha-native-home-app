@@ -8,7 +8,7 @@ import { roundHalfAwayFromZero } from './pipeline/text';
  *
  * | Style | Example | Rule (native counterpart) |
  * |---|---|---|
- * | `compact` | `30m`, `1h`, `1h 30m` | `HumidifierController.formatMinutes`. Minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1 (`formatSeconds`). No text for 0 or less, so the slot's fallback ("Off") draws |
+ * | `compact` | `30m`, `1h`, `1h 30m` | Minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1 (`formatSeconds`). No text for 0 or less, so the slot's fallback ("Off") draws |
  * | `clock` | `05:00`, `01:00:00` | `BathroomFanController.formatRemaining`: whole seconds rounded down, never below `00:00`; hours only from one hour; two digits each, more when there are more |
  * | `minutes-seconds` | `4:30`, `75:00` | `BedFormat.countdown`: seconds rounded **up**, never below `0:00`; unbounded minutes |
  * | `span` | `1 hour`, `3 days`, `3 weeks`, `2 months` | `TodoItem.dueLabel`: the size of the number, sign ignored: under a day in hours, under 21 days in days, under 60 days in weeks, else months of 30 days; the amount is rounded (a tie away from zero), at least 1; plural unless 1 |
