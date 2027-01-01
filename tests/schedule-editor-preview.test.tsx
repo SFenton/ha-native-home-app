@@ -71,7 +71,7 @@ describe('schedule editor preview', () => {
   it.each(['schedule', 'days'] as const)('seeds from top-level fixture %s data', field => {
     const days = { sunday: [{ from: '21:30', to: '24:00', data: { rule_id: 'fixture', label: 'Fixture', rule_days: 'sunday', start_time: '21:30', end_time: '08:00' } }], monday: [{ from: '00:00', to: '08:00', data: { rule_id: 'fixture', label: 'Fixture', rule_days: 'sunday', start_time: '21:30', end_time: '08:00' } }], tuesday: [], wednesday: [], thursday: [], friday: [], saturday: [] };
     const value = field === 'schedule' ? { id: 'thermostat', name: 'Thermostat', icon: 'mdi:thermometer', ...days } : days;
-    mount({ house: { states: new Map([['schedule.thermostat', { entityId: 'schedule.thermostat', name: 'Thermostat', state: 'off', attributes: { [field]: value } }]]) } });
+    mount({ house: { states: new Map([['schedule.demo_thermostat', { entityId: 'schedule.demo_thermostat', name: 'Thermostat', state: 'off', attributes: { [field]: value } }]]) } });
     expect(screen.getByRole('button', { name: 'Fixture' }).textContent).toContain('Sun · 9:30 PM–8:00 AM');
   });
   it('uses top-level weekday fields for live list and update with preserved metadata', async () => {
@@ -87,12 +87,12 @@ describe('schedule editor preview', () => {
     expect(scheduleRequest.mock.calls[1][0]).not.toHaveProperty('days');
   });
   it('uses fixture activities and marks only a matching on entity active', () => {
-    mount({ house: { states: new Map([['schedule.thermostat', { entityId: 'schedule.thermostat', name: 'Thermostat', state: 'on', attributes: { rule_id: 'fixture', activities: [{ id: 'fixture', label: 'Fixture', days: ['sunday'], start: '21:30', end: '08:00' }] } }]]) } });
+    mount({ house: { states: new Map([['schedule.demo_thermostat', { entityId: 'schedule.demo_thermostat', name: 'Thermostat', state: 'on', attributes: { rule_id: 'fixture', activities: [{ id: 'fixture', label: 'Fixture', days: ['sunday'], start: '21:30', end: '08:00' }] } }]]) } });
     expect(screen.getByRole('button', { name: 'Fixture' }).textContent).toContain('Sun · 9:30 PM–8:00 AM');
     expect(screen.getByRole('button', { name: 'Fixture' }).textContent).toContain('Active now');
   });
   it.each(['days', 'rule_days'] as const)('seeds fixture activity %s as a comma-separated string', field => {
-    mount({ house: { states: new Map([['schedule.thermostat', { entityId: 'schedule.thermostat', name: 'Thermostat', state: 'off', attributes: { activities: [{ id: 'fixture', label: 'Fixture', [field]: ' saturday, sunday ', start: '21:30', end: '08:00' }] } }]]) } });
+    mount({ house: { states: new Map([['schedule.demo_thermostat', { entityId: 'schedule.demo_thermostat', name: 'Thermostat', state: 'off', attributes: { activities: [{ id: 'fixture', label: 'Fixture', [field]: ' saturday, sunday ', start: '21:30', end: '08:00' }] } }]]) } });
     expect(screen.getByRole('button', { name: 'Fixture' }).textContent).toContain('Weekends · 9:30 PM–8:00 AM');
   });
 });

@@ -3,7 +3,7 @@ import type { ScheduleEditorField, ScheduleEditorProps } from '../../src/shared/
 import { createCompositionDocument } from '../../src/shared/composition/workspace';
 
 export const scheduleProps = (fields: ScheduleEditorField[] = []): ScheduleEditorProps => ({
-  scheduleId: 'thermostat', scheduleEntityId: 'schedule.thermostat', enabledEntityId: 'input_boolean.thermostat', vacationEntityId: 'input_boolean.vacation',
+  scheduleId: 'thermostat', scheduleEntityId: 'schedule.demo_thermostat', enabledEntityId: 'input_boolean.demo_thermostat', vacationEntityId: 'input_boolean.demo_vacation',
   labels: { add: 'Add Scheduled Activity', empty: 'No scheduled activities', loading: 'Loading schedule', readOnly: 'This schedule is read-only', activeSuffix: 'Active now', newTitle: 'New Activity', editTitle: 'Edit Activity', deleteConfirm: 'Delete Activity', nameLabel: 'Name' },
   defaults: { label: 'Activity', days: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], start: '09:00', end: '17:00' }, fields, summary: [],
 });
