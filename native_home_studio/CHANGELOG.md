@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.10
+
+- Buttons in templates such as Security System now respond in Use mode.
+
 ## 0.8.9
 
 - Maintenance and internal changes.
