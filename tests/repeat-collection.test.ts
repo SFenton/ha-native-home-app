@@ -49,4 +49,11 @@ describe('repeat collection', () => {
       expect(runRepeatEvaluation(entry), name).toEqual(entry.expected);
     }
   });
+  it('reports active search and no-match without sections, but never sort-only', () => {
+    const props = { ...base, layout: 'list', key: ['id'], search: { stateId: 'search', placeholder: 'Search' }, sort: { stateId: 'sort', label: 'Sort' } } as RepeatProps;
+    const result = evaluateRepeatCollection(props, [], { read: () => ({ status: 'unavailable' }), localState: { search: 'query' } }, { phase: 'ready' });
+    expect(result.active).toBe(true); expect(result.noMatch).toBe(true);
+    const sort = evaluateRepeatCollection(props, [], { read: () => ({ status: 'unavailable' }), localState: { sort: 'name' } }, { phase: 'ready' });
+    expect(sort.active).toBe(false); expect(sort.noMatch).toBe(false);
+  });
 });

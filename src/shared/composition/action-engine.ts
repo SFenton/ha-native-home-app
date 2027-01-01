@@ -67,9 +67,17 @@ export class ActionEngine {
   private active = 0;
   private queue: (() => void)[] = [];
   private listeners = new Set<() => void>();
+  private pipelineKeys = new Map<string, string>();
   constructor(private host: ActionHost, private store?: GenericOptimisticStore) {}
   subscribe(fn: () => void) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   private changed() { for (const fn of this.listeners) fn(); this.host.notify?.(); }
+  private capturePipeline(owner: OptimisticOwner, value: unknown) {
+    if (Array.isArray(value)) { value.forEach(item => this.capturePipeline(owner, item)); return; }
+    if (!value || typeof value !== 'object') return;
+    const entry = value as { target?: { type?: string; sourceId?: string } };
+    if (entry.target?.type === 'pipeline-item' && entry.target.sourceId) this.pipelineKeys.set(`${owner.visualSite}\0${owner.controlKey}\0${owner.generation}\0${entry.target.sourceId}`, this.host.pipelineKey?.(entry.target.sourceId) ?? entry.target.sourceId);
+    for (const child of Object.values(value)) this.capturePipeline(owner, child);
+  }
   state(key: string): AttemptState { return this.states.get(key) ?? 'idle'; }
   failure(key: string) { return this.failureMessages.get(key); }
   isSending(key: string) { return this.inFlight.has(key); }
@@ -102,6 +110,7 @@ export class ActionEngine {
     this.generations.set(key, generation);
     this.states.set(key, 'running'); this.failureMessages.delete(key);
     const owner: OptimisticOwner = { visualSite, controlKey: key, generation };
+    this.capturePipeline(owner, call.optimistic);
     if (current) { this.store?.supersede(owner); this.store?.reject(ownerFor(current, key, visualSite)); }
     let resolve!: (outcome: ActionOutcome) => void, reject!: (cause: unknown) => void;
     const task = new Promise<ActionOutcome>((yes, no) => { resolve = yes; reject = no; });
@@ -182,7 +191,7 @@ export class ActionEngine {
       if (val !== undefined) this.store?.commit({ target: { type: 'local', id: entry.target.stateId }, owner, value: val }, this.host['local']?.(entry.target.stateId));
     } else if (entry.target.type === 'pipeline-item' && 'op' in entry) {
       const key = evaluated(entry.target.key.value); if (typeof key !== 'string' && typeof key !== 'number') return;
-      const target: OptimisticTarget = { type: 'pipeline', sourceId: this.host.pipelineKey?.(entry.target.sourceId) ?? entry.target.sourceId, field: entry.target.key.field, key };
+      const target: OptimisticTarget = { type: 'pipeline', sourceId: this.pipelineKeys.get(`${owner.visualSite}\0${owner.controlKey}\0${owner.generation}\0${entry.target.sourceId}`) ?? this.host.pipelineKey?.(entry.target.sourceId) ?? entry.target.sourceId, field: entry.target.key.field, key };
       const common = { target, owner, revertMs: revertMs(entry), clearOn: entry.clearOn ?? 'liveChange' as const, failsOnTimeout: entry.failsOnTimeout };
       if (entry.op === 'remove') this.store?.commit({ ...common, op: 'remove', value: null }, undefined);
       if (entry.op === 'insert') { const value = evaluated(entry.item); if (value !== undefined) this.store?.commit({ ...common, op: 'insert', at: entry.at, value }, undefined); }
@@ -212,9 +221,10 @@ export class ActionEngine {
     const stepOwner = (): OptimisticOwner => ({ visualSite, controlKey: key, generation });
     const shown: OptimisticOwner[] = [];
     const owners = [stepOwner()];
+    this.capturePipeline(stepOwner(), sequence.steps);
     const tracked = (steps: readonly ActionStep[], path = '', depth = 0) => steps.forEach((step, index) => {
       const id = step.id ?? `${depth}:${index}`, control = `${key}/${id}`;
-      if (step.type === 'call-service' || step.type === 'http-request') owners.push({ visualSite, controlKey: control, generation: (this.generations.get(control) ?? 0) + 1 });
+      if (step.type === 'call-service' || step.type === 'http-request') { const owner = { visualSite, controlKey: control, generation: (this.generations.get(control) ?? 0) + 1 }; owners.push(owner); this.capturePipeline(owner, step); }
       if (step.type === 'call-service') { if (step.onSuccess) tracked(step.onSuccess, path, depth + 1); if (step.onError) tracked(step.onError.steps, path, depth + 1); }
       if (step.type === 'choose-sheet') for (const option of step.options) if (option.steps) tracked(option.steps, path, depth + 1);
     });

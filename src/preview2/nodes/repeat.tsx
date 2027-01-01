@@ -14,6 +14,8 @@ import type { NodeOf } from './shared';
 import './repeat.css';
 import { RepeatCollection } from './repeat-collection';
 import { rememberRows } from '../../workspace2/data/liveRun';
+import { evaluateRepeatCollection } from '../../shared/composition/repeat-collection-evaluate';
+import { recordsSessionKey } from '../../workspace2/data/useRecords';
 
 /** The width from which a window counts as regular for paging (`paging.regular`): an iPad or a wide landscape window, not a phone. */
 const REGULAR_WIDTH = 600;
@@ -161,9 +163,11 @@ function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsA
 
 /** The flow a repeat reads, run by the host: a component of its own so the host's hook runs for the same flow on every render. */
 function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId: string; inputs: PipelineInputs; use: (id: string, inputs: PipelineInputs) => RecordsAnswer }) {
-  const { optimistic } = useRender(), answer = use(sourceId, inputs);
+  const context = useRender(), { optimistic } = context, answer = use(sourceId, inputs);
+  const session = recordsSessionKey(sourceId, inputs, context.sources, context.presentationId, context.frameIndex);
   useEffect(() => { rememberRows(sourceId, answer.records); }, [sourceId, answer.records]);
-  const records = optimistic?.project(sourceId, answer.records) ?? answer.records;
+  const records = optimistic?.project(session, answer.records) ?? answer.records;
+  const visibleCount = evaluateRepeatCollection(node.props, answer.records, context.env, { host: 'page' }).matchedCount;
   const previous = useRef<Json[]>([]), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), holding = useRef(false), [held, setHeld] = useState<Json[] | undefined>(undefined);
   useEffect(() => {
     if (records.length < previous.current.length && node.props.checkable && !holding.current) {
@@ -176,7 +180,7 @@ function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId
   }, [records, node.props.checkable]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const shown = held && records.length < held.length ? held : records;
-  const value = shown === answer.records ? answer : { ...answer, state: shown.length ? 'ready' : answer.state, records: shown };
+  const value = { ...answer, state: shown.length ? 'ready' : answer.state, records: shown, visibleCount };
   return node.props.layout ? <RepeatCollection node={node} answer={value}/> : <RepeatBody node={node} answer={value}/>;
 }
 

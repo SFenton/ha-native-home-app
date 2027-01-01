@@ -17,6 +17,9 @@ export function LayoutRows({ path }: { path: EditorPath }) {
     const props = { ...rest, ...(layout && (node.props.key || guessed) ? { key: node.props.key ?? [guessed!] } : {}), axis: layout === 'horizontal-carousel' ? 'horizontal' : layout ? 'vertical' : node.props.axis, ...(layout ? { layout } : {}), ...(layout === 'list' ? { list: { style: 'plain' } } : layout === 'grid' ? { grid: { minItemWidth: 160, maxColumns: 4 } } : layout === 'horizontal-carousel' ? { carousel: { minItemWidth: 160, maxItemWidth: 240, snap: 'page' } } : {}) };
     if (layout === 'grid') delete props.swipeActions;
     if (layout === 'horizontal-carousel') for (const key of ['sections', 'checkable', 'swipeActions', 'pullToRefresh', 'loadMore'] as const) delete props[key];
-    onChange(replaceAt(document, [...path, 'props'], clean(props) as unknown as import('../../shared/types').Json), 'repeat-layout');
+    if (!layout) for (const key of ['key', 'where', 'order', 'sections', 'search', 'filters', 'sort', 'noMatchText', 'resetLabel', 'swipeActions', 'checkable', 'pullToRefresh'] as const) delete props[key];
+    if (!layout && (props.limit ?? 0) > (props.loadMore ? 200 : 100)) props.limit = props.loadMore ? 200 : 100;
+    const children = !layout && node.props.sections?.header ? node.children.slice(0, node.props.placeholder ? 2 : 1) : node.children;
+    onChange(replaceAt(document, path, clean({ ...node, props, children }) as never), 'repeat-layout');
   }}/>;
 }

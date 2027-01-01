@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NodeOf } from '../shared';
 import type { RecordsAnswer } from '../../flow-records';
 import { useRender } from '../../render-context';
@@ -25,16 +25,25 @@ export function RepeatCollection({ node, answer }: { node: NodeOf<'repeat'>; ans
   const env = { ...context.env, localState: Object.fromEntries(Object.keys(initial).map(id => [id, context.local(id)?.value ?? null])) };
   const result = evaluateRepeatCollection(props, answer.records, env, { host: props.layout === 'horizontal-carousel' ? 'strip' : host, initial, phase: answer.state });
   const emptySearch = context.mode === 'edit' && context.statePreview?.nodeId === node.id && context.statePreview.state === 'empty-search';
+  const [removing, setRemoving] = useState<string | undefined>(undefined);
+  const activeRemoval = (key: string | undefined, failed: boolean) => { if (key) setRemoving(failed ? undefined : key); };
   useEffect(() => { const root = holder.current?.closest<HTMLElement>('.sh-scroll'); return root && props.pullToRefresh && answer.refresh ? pullRefresh(root, () => { void answer.refresh?.(); }) : undefined; }, [props.pullToRefresh, answer.refresh]);
   const template = children[0], header = children.find((_, index) => repeatChildRole(props, index) === 'header'), placeholder = children.find((_, index) => repeatChildRole(props, index) === 'placeholder');
-  const row = (entry: typeof result.rows[number]) => <div key={entry.key ?? `#${entry.baseIndex}`} className="sh-repeat-row" data-row-key={entry.key ?? `#${entry.baseIndex}`}><CollectionSwipe props={props} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`}><div className="sh-repeat-row-inner">{props.checkable && <CollectionCheck props={props} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`}/>}<CollectionCell child={template} row={entry.row} index={entry.index} copy={context.mode === 'edit' && entry.index > 0} rowKey={entry.key ?? `#${entry.baseIndex}`}/></div></CollectionSwipe></div>;
-  const contents = result.sections.length ? result.sections.map(section => <div key={String(section.key)} className="sh-repeat-group">{header ? <CollectionCell child={header} row={null} index={section.index} section={section}/> : <CollectionHeader section={section} props={props}/>}<div>{section.rows.map(row)}</div></div>) : result.rows.map(row);
+  const row = (entry: typeof result.rows[number]) => <div key={entry.key ?? `#${entry.baseIndex}`} className="sh-repeat-row" data-row-key={entry.key ?? `#${entry.baseIndex}`} data-removing={removing === entry.key ? '' : undefined}><CollectionSwipe props={entry.key ? props : { ...props, swipeActions: undefined }} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`}><div className="sh-repeat-row-inner">{props.checkable && <CollectionCheck props={props} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`} rowKey={entry.key} onRemoval={activeRemoval}/>}<CollectionCell child={template} row={entry.row} index={entry.index} copy={context.mode === 'edit' && entry.index > 0} rowKey={entry.key ?? `#${entry.baseIndex}`}/></div></CollectionSwipe></div>;
   const columns = props.grid ? collectionColumns(width, props.grid.minItemWidth, props.grid.minColumns, props.grid.maxColumns, spacePoints(props.spacing), context.textScale && context.textScale >= 1.4 ? 3 : 0) : 1;
+  const flat: React.ReactNode[] = [];
+  const add = (entries: typeof result.rows) => {
+    if (props.layout !== 'grid') { flat.push(...entries.map(row)); return; }
+    for (let at = 0; at < entries.length; at += columns) flat.push(<div key={entries[at].key ?? at} className="sh-repeat-grid-row" style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 'var(--repeat-gap,8px)' }}>{entries.slice(at, at + columns).map(row)}</div>);
+  };
+  if (result.sections.length) for (const section of result.sections) { flat.push(<div key={`header-${section.index}`} className="sh-repeat-group">{header ? <CollectionCell child={header} row={null} index={section.index} section={section}/> : <CollectionHeader section={section} props={props}/>}</div>); add(section.rows); }
+  else add(result.rows);
+  const contents = flat;
   return <div ref={holder} className="sh-repeat-collection" data-layout={props.layout} data-style={props.list?.style} data-separators={props.list?.separators} style={{ '--repeat-columns': columns, '--repeat-gap': `${spacePoints(props.spacing)}px`, '--repeat-aspect': props.grid?.itemAspectRatio } as React.CSSProperties}>
     <RepeatControlsBar props={props} refresh={answer.refresh}/>
-    {props.layout === 'horizontal-carousel' && props.carousel ? <CollectionStrip props={props}>{contents}</CollectionStrip> : <CollectionList grid={props.layout === 'grid'}>{contents}</CollectionList>}
+    {props.layout === 'horizontal-carousel' && props.carousel ? <CollectionStrip props={props}>{result.rows.map(row)}</CollectionStrip> : <CollectionList grid={props.layout === 'grid'} count={result.rows.length}>{contents}</CollectionList>}
     {(emptySearch || !result.rows.length) && (answer.state === 'loading' && placeholder ? Array.from({ length: props.placeholder?.count ?? 0 }, (_, index) => <CollectionCell key={index} child={placeholder} row={null} index={index}/>) : <div className="sh-list-state" role="status">{emptySearch || result.noMatch ? props.noMatchText : answer.state === 'loading' ? props.loadingText : answer.state === 'error' ? props.errorText : answer.state === 'unavailable' ? props.unavailableText : props.emptyText}</div>)}
-    <CollectionFooter answer={answer} props={props} questionKey={JSON.stringify([props.where, props.order, props.sort, env.localState])} visible={result.rows.length}/>
+    <CollectionFooter answer={answer} props={props} questionKey={JSON.stringify([props.where, props.order, props.sort, env.localState])} visible={answer.visibleCount ?? result.matchedCount} truncated={result.truncated}/>
     {result.truncated && props.truncatedText && <p className="sh-list-footnote">{props.truncatedText}</p>}
   </div>;
 }

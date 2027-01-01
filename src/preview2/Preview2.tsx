@@ -142,7 +142,7 @@ export default function Preview2(props: Preview2Props) {
   const [failure, setFailure] = useState<string>();
   const [choose, setChoose] = useState<{ step: Extract<ActionStep, { type: 'choose-sheet' }>; message?: string; resolve(value?: string): void }>();
   const executor = useRef<ReturnType<typeof createPreviewActionEngine> | undefined>(undefined);
-  const execution = useRef<{ control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; sender?: string }>({});
+  const execution = useRef<{ control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; sender?: string; presentationId?: number; frameIndex?: number }>({});
   const recordRows = useRef(new Map<string, readonly Json[]>());
   const refreshes = useRef(new Map<string, () => Promise<void>>());
   const declarations = useRef(new Map<string, number>());
@@ -174,7 +174,7 @@ export default function Preview2(props: Preview2Props) {
       liveEnvironment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { entities: {}, local: {} }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
       target: id => { const source = get().document.dataSources.find(item => item.id === id); return source?.kind === 'ha-entity' && source.entityId.type === 'literal' ? source.entityId.value : id.includes('.') ? id : undefined; },
       rows: id => recordRows.current.get(id) ?? rememberedRows(id),
-      pipelineKey: id => { const current = get(), source = current.document.dataSources.find(item => item.id === id), sheet = current.nav.sheets.find(item => item.modalId === (current.surface.kind === 'page' ? '' : current.surface.sheetId ?? current.surface.id)); return source?.kind === 'model' && source.model === 'pipeline@1' ? recordsSessionKey(id, source.inputs, current.document.dataSources, sheet?.id, sheet ? Math.max(0, sheet.pages.indexOf(current.surface.id)) : 0) : id; },
+      pipelineKey: id => { const current = get(), source = current.document.dataSources.find(item => item.id === id); return source?.kind === 'model' && source.model === 'pipeline@1' ? recordsSessionKey(id, source.inputs, current.document.dataSources, execution.current.presentationId, execution.current.frameIndex) : id; },
       refresh: target => { const id = target.sourceId ?? target.providerId; return id ? refreshes.current.get(id)?.() ?? refreshFlow(id) : Promise.resolve(); },
       field: id => get().document.localState?.find(field => field.id === id),
       local: id => localValue(get().document, get().overlay, id)?.value, setLocal: (id, value) => { const current = get(); if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') current.onOverlayChange({ ...current.overlay, local: { ...current.overlay.local, [id]: { type: typeof value, value } as import('../shared/composition/shell').LocalValue } }); },
@@ -190,7 +190,8 @@ export default function Preview2(props: Preview2Props) {
   const execute = useCallback((action: CompositionActionSlot, control: Json | undefined, confirmed: boolean, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string, onComplete?: (ok: boolean) => void) => {
     const now = latest.current;
     if (now.mode !== 'use') { onComplete?.(true); return; }
-    execution.current = { control, controlValues, scope, sender };
+    const sheet = now.nav.sheets.find(item => item.modalId === (now.surface.kind === 'page' ? '' : now.surface.sheetId ?? now.surface.id));
+    execution.current = { control, controlValues, scope, sender, presentationId: scope?.presentationId ?? sheet?.id, frameIndex: scope?.frameIndex ?? (sheet ? Math.max(0, sheet.pages.indexOf(now.surface.id)) : 0) };
     const environment = createEnvironment(now.document, now.live?.house ?? now.house ?? loadingHouse, now.overlay, control);
     if (controlValues) environment.controlValues = controlValues;
     if (scope) { environment.item = scope.item; environment.index = scope.index; }
@@ -198,7 +199,7 @@ export default function Preview2(props: Preview2Props) {
     if (leaf?.type === 'sequence' || leaf?.type === 'call-service' || leaf?.type === 'domain') {
       const runtime = ensureExecutor();
       if (leaf.type === 'sequence') {
-        void runtime.engine.sequence(leaf, { controlKey: sender ?? 'sequence', visualSite: sender ?? 'sequence', toast: setToast }).then(() => onComplete?.(true));
+        void runtime.engine.sequence(leaf, { controlKey: sender ?? 'sequence', visualSite: sender ?? 'sequence', toast: setToast }).then(outcome => onComplete?.(outcome.state === 'succeeded'));
         return;
       }
     }
@@ -295,6 +296,20 @@ export default function Preview2(props: Preview2Props) {
   // The clock `clock` and `date` operands read; it ticks once a second only while the document reads `now-second` (`sh.countdown@1`).
   const clock = usePreviewClock(useReadsSecondClock(document));
   const displayOverlay = useMemo(() => ({ ...overlay, optimistic: executor.current?.store }), [overlay, executor.current ? revision : 0]);
+  const displayHouse = useMemo(() => {
+    if (execution.current.control !== 0 || !executor.current?.store || !resolvedHouse.states) return resolvedHouse;
+    const states = new Map(resolvedHouse.states);
+    for (const [id, entity] of states) for (const layer of executor.current.store.entityLayers(id)) {
+      if (layer.target.type === 'entity' && layer.target.path.length === 1 && layer.target.path[0] === 'state' && typeof layer.value === 'string') states.set(id, { ...entity, state: layer.value });
+    }
+    return { ...resolvedHouse, states };
+  }, [resolvedHouse, displayOverlay, revision]);
+  const displayLive = useMemo(() => {
+    if (!live || displayHouse === resolvedHouse || !displayHouse.states) return live;
+    const facade = Object.create(live) as LiveHouse;
+    Object.defineProperty(facade, 'states', { value: displayHouse.states });
+    return facade;
+  }, [live, displayHouse, resolvedHouse]);
   useEffect(() => { if (toast?.site && executor.current?.store.isFailed(toast.site)) setToast(undefined); }, [toast, revision]);
   useEffect(() => {
     const store = executor.current?.store;
@@ -321,11 +336,11 @@ export default function Preview2(props: Preview2Props) {
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
-    mode, env, house: resolvedHouse, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
-    live: live ? { store: live, dataSources } : undefined, scheduleRequest: props.scheduleRequest,
+    mode, env, house: displayHouse, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
+    live: displayLive ? { store: displayLive, dataSources } : undefined, scheduleRequest: props.scheduleRequest,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),
-  }), [mode, env, resolvedHouse, displayOverlay, executor.current ? revision : 0, declare, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.scheduleRequest, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
+  }), [mode, env, displayHouse, displayOverlay, executor.current ? revision : 0, declare, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.scheduleRequest, props.appearance, props.textScale, props.records, props.formFlowSamples, displayLive, dataSources, document.dataSources]);
 
   // Selection lives in the store; a local tab that holds the selection or the reveal target must show it.
   const tabs = useMemo(() => {

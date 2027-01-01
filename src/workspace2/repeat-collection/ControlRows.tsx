@@ -5,6 +5,7 @@ import { useRows } from '../rows';
 import { Switch, TextInput } from '../editors/controls';
 import { SelectField } from '../../ui';
 import { clean } from './starters';
+import { flowById } from '../data/flow';
 
 export function ControlRows({ path }: { path: EditorPath }) {
   const { document, onChange } = useRows(), node = valueAt(document, path) as RepeatNode;
@@ -12,9 +13,18 @@ export function ControlRows({ path }: { path: EditorPath }) {
   const props = node.props, fields = document.localState ?? [];
   const options = fields.map(field => ({ value: field.id, label: field.id }));
   const set = (next: RepeatNode['props']) => onChange(replaceAt(document, [...path, 'props'], clean(next) as never), 'repeat-controls');
-  const state = (id: string, type: 'string' | 'boolean' | 'choice') => fields.some(field => field.id === id) ? id : id;
+  const state = (id: string) => { let next = id, index = 2; while (fields.some(field => field.id === next)) next = `${id}-${index++}`; return next; };
+  const createSearch = () => {
+    const id = state('search'), flow = flowById(document, props.providerId), shape = flow?.inputs.schema;
+    const item = shape?.kind === 'array' ? shape.of : undefined;
+    const field = item?.kind === 'object' ? ['title', 'name', 'label', 'id'].find(name => item.fields[name]?.shape.kind === 'string') : undefined;
+    const search = { ...props.search!, stateId: id };
+    const where = field ? { type: 'any' as const, of: [{ type: 'compare' as const, op: 'eq' as const, left: { type: 'text' as const, op: 'trim' as const, of: { type: 'read' as const, from: { type: 'local-state' as const, stateId: id }, as: 'string' as const, missing: 'unavailable' as const } }, right: { type: 'literal' as const, value: '' } }, { type: 'compare' as const, op: 'eq' as const, left: { type: 'text' as const, op: 'contains' as const, of: { type: 'text' as const, op: 'lower' as const, of: { type: 'item' as const, path: [field] } }, search: { type: 'text' as const, op: 'lower' as const, of: { type: 'read' as const, from: { type: 'local-state' as const, stateId: id }, as: 'string' as const, missing: 'unavailable' as const } } }, right: { type: 'literal' as const, value: true } }] } : undefined;
+    const next = { ...props, search, ...(where ? { where } : {}), noMatchText: props.noMatchText ?? 'No matches' };
+    onChange(replaceAt({ ...document, localState: [...fields, { id, type: 'string', initial: '', maxLength: 64 }] }, [...path, 'props'], clean(next) as never), 'repeat-search');
+  };
   return <><Switch label="Search" checked={Boolean(props.search)} onChange={on => set({ ...props, search: on ? { stateId: fields.find(field => field.type === 'string')?.id ?? 'search', placeholder: 'Search' } : undefined, noMatchText: on ? props.noMatchText ?? 'No matches' : props.noMatchText })}/>
-    {props.search && <><SelectField label="Search field" value={props.search.stateId} options={options} onChange={stateId => set({ ...props, search: { ...props.search!, stateId } })}/><TextInput label="Search placeholder" value={props.search.placeholder} onCommit={placeholder => set({ ...props, search: { ...props.search!, placeholder } })}/><button type="button" onClick={() => { const id = state('search', 'string'); onChange(replaceAt({ ...document, localState: [...fields.filter(field => field.id !== id), { id, type: 'string', initial: '', maxLength: 64 }] }, [...path, 'props'], { ...props, search: { ...props.search!, stateId: id }, noMatchText: props.noMatchText ?? 'No matches' } as never), 'repeat-search'); }}>Create a search field</button></>}
+    {props.search && <><SelectField label="Search field" value={props.search.stateId} options={options} onChange={stateId => set({ ...props, search: { ...props.search!, stateId } })}/><TextInput label="Search placeholder" value={props.search.placeholder} onCommit={placeholder => set({ ...props, search: { ...props.search!, placeholder } })}/><button type="button" onClick={createSearch}>Create a search field</button></>}
     <Switch label="Filters" checked={Boolean(props.filters)} onChange={on => set({ ...props, filters: on ? [{ stateId: fields.find(field => field.type === 'boolean' || field.type === 'choice')?.id ?? 'filter', label: 'Filter' }] : undefined, noMatchText: on ? props.noMatchText ?? 'No matches' : props.noMatchText })}/>
     {props.filters?.map((filter, index) => <SelectField key={index} label="Filter field" value={filter.stateId} options={options} onChange={stateId => set({ ...props, filters: props.filters!.map((entry, at) => at === index ? { ...entry, stateId } : entry) })}/>)}
     <Switch label="Sort" checked={Boolean(props.sort)} onChange={on => set({ ...props, sort: on ? { stateId: fields.find(field => field.type === 'choice')?.id ?? 'sort', label: 'Sort' } : undefined, noMatchText: on ? props.noMatchText ?? 'No matches' : props.noMatchText })}/>

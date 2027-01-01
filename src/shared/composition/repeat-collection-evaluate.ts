@@ -10,8 +10,8 @@ export interface CollectionRow { row: Json; key?: string; index: number; baseInd
 export interface CollectionSection { key: string | number | boolean | null; title: string; index: number; count: number; rows: CollectionRow[] }
 export interface CollectionEvaluation { rows: CollectionRow[]; sections: CollectionSection[]; matchedCount: number; truncated: boolean; active: boolean; noMatch: boolean }
 export const collectionLimit = (props: RepeatProps, host: 'page' | 'inline' | 'strip' = 'inline'): number => props.limit ?? (host === 'page' && props.loadMore ? 200 : 100);
-export function evaluateRepeatCollection(props: RepeatProps, records: readonly Json[], env: Environment, options: { host?: 'page' | 'inline' | 'strip'; local?: Readonly<Record<string, Json>>; initial?: Readonly<Record<string, Json>>; phase?: 'loading' | 'ready' | 'empty' | 'stale' | 'unavailable' | 'error' } = {}): CollectionEvaluation {
-  const local = options.local ?? env.localState ?? {}, initial = options.initial ?? {};
+export function evaluateRepeatCollection(props: RepeatProps, records: readonly Json[], env: Environment, options: { host?: 'page' | 'inline' | 'strip'; stateValues?: Readonly<Record<string, Json>>; initial?: Readonly<Record<string, Json>>; phase?: 'loading' | 'ready' | 'empty' | 'stale' | 'unavailable' | 'error' } = {}): CollectionEvaluation {
+  const local = options.stateValues ?? env.localState ?? {}, initial = options.initial ?? {};
   const clock = env.clock ?? { now: '2026-01-01T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC' };
   const value = (operand: import('./expression').Operand, row: Json, index: number, section?: Environment['section']): Json | undefined => {
     const found = evaluateOperand(operand, { ...env, item: row, index, section, localState: local });
@@ -43,6 +43,8 @@ export function evaluateRepeatCollection(props: RepeatProps, records: readonly J
   }
   const limit = collectionLimit(props, options.host);
   const rows = matched.slice(0, limit).map((entry, index) => ({ ...entry, index }));
+  const active = Boolean(props.search && typeof local[props.search.stateId] === 'string' && (local[props.search.stateId] as string).trim() || props.filters?.some(filter => local[filter.stateId] !== initial[filter.stateId]));
+  const noMatch = rows.length === 0 && active && (options.phase === 'ready' || options.phase === 'stale');
   const buckets = new Map<string, { key: string | number | boolean | null; rows: CollectionRow[] }>();
   const bucket = (key: string | number | boolean | null) => rowKey(key) ?? 'null';
   const groups = props.sections;
@@ -54,7 +56,7 @@ export function evaluateRepeatCollection(props: RepeatProps, records: readonly J
     if (!buckets.has(id)) buckets.set(id, { key: scalar, rows: [] });
     buckets.get(id)!.rows.push(entry);
   }
-  if (!groups) return { rows, sections: [], matchedCount: matched.length, truncated: matched.length > limit, active: false, noMatch: false };
+  if (!groups) return { rows, sections: [], matchedCount: matched.length, truncated: matched.length > limit, active, noMatch };
   if (groups.showEmpty) for (const entry of groups.values ?? []) if (!buckets.has(bucket(entry.key))) buckets.set(bucket(entry.key), { key: entry.key, rows: [] });
   let ordered = [...buckets.values()].filter(group => group.rows.length || groups.showEmpty);
   if (groups.order.type === 'key') {
@@ -71,6 +73,5 @@ export function evaluateRepeatCollection(props: RepeatProps, records: readonly J
     const rows = group.rows.map(entry => ({ ...entry, index: index++ }));
     return { ...scope, title: typeof title === 'string' ? title : groups.noneText ?? 'Other', rows };
   });
-  const active = Boolean(props.search && typeof local[props.search.stateId] === 'string' && (local[props.search.stateId] as string).trim() || props.filters?.some(filter => local[filter.stateId] !== initial[filter.stateId]));
-  return { rows: sections.flatMap(section => section.rows), sections, matchedCount: matched.length, truncated: matched.length > limit, active, noMatch: rows.length === 0 && active && (options.phase === 'ready' || options.phase === 'stale') };
+  return { rows: sections.flatMap(section => section.rows), sections, matchedCount: matched.length, truncated: matched.length > limit, active, noMatch };
 }
