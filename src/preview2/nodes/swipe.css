@@ -37,9 +37,9 @@
   .sh-swipe[data-swiping] .sh-dv-lighttile-band, .sh-swipe[data-swiping] .sh-tile-band,
   .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-body, .sh-swipe[data-swiping] .sh-state-tile[data-band-clip=true] .sh-tile-band-ink,
   .sh-swipe[data-swiping] .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-body, .sh-swipe[data-swiping] .sh-dv-lighttile[data-band-clip=true] .sh-dv-lighttile-band-ink { transition: none; }
-  .sh-grid[data-equal] > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
-  .sh-grid[data-equal] > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
-  .sh-grid[data-equal] > .sh-node > .sh-swipe > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
+  .sh-grid > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
+  .sh-grid > .sh-node > .sh-swipe > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
+  .sh-grid > .sh-node > .sh-swipe > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sh-preview2 .sh-swipe[data-swiping] { transform: none; }

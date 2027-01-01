@@ -342,7 +342,7 @@ describe('what a row does', () => {
     try {
       render(<SavedTemplateHarness initial={initial} applied={applied} onError={onError}/>);
       chooseRoute(route);
-      expect(() => chooseEntity('light.demo_selected', route === 'Ready-Made' ? 'Light' : '')).not.toThrow();
+      expect(() => chooseEntity('light.demo_selected', route === 'Ready-Made' ? 'Light Tile' : '')).not.toThrow();
       expect(onError).toHaveBeenCalledTimes(1);
       expect(onError).toHaveBeenCalledWith(message);
       expect(applied).not.toHaveBeenCalled();

@@ -694,10 +694,10 @@
 .sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-title { color: var(--band-ink, var(--neutral-ink, var(--rest-ink))); }
 .sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-line { color: var(--band-line, var(--neutral-line, var(--rest-line))); }
 .sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-glyph { color: var(--band-glyph, var(--band-ink, var(--glyph, var(--fam-neutral-glyph, var(--rest-glyph))))); }
-/* cellFit fill (the default): in a grid of equal rows a state tile stretches to its cell. */
-.sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
-.sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
-.sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
+/* cellFit fill (the default): state tiles stretch to their own row, even when different rows have different heights. */
+.sh-preview2 .sh-grid > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
+.sh-preview2 .sh-grid > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
+.sh-preview2 .sh-grid > .sh-node > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
 /* cellFit natural: the tile keeps its own height at the top of a taller cell (the row is still as tall as its tallest cell). */
 .sh-preview2 .sh-node:has(> .sh-cell-natural), .sh-preview2 .sh-node:has(> .sh-tile-parts[data-cell-fit=natural]) { align-self: start; }
 .sh-preview2 .sh-state-tile.sh-fill-ink-white { --band-line: #fff; }

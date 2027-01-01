@@ -227,10 +227,11 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const bodyDisc = discs.find(disc => disc.id === node.props.bodyDiscId);
   const bodyRuns = Boolean(bodyDisc && usable && ruleHolds(bodyDisc, env) && isEnabled(bodyDisc.enabledWhen, env) && !request.inFlight && !holds(bodyDisc));
   const leading = node.props.glyphPlacement === 'leading' && ruleAction && ruleAction.tappable !== false;
+  const styleDisc = Boolean(ruleAction && (leading || (spec && !discs.length && ruleAction.tappable !== false)));
   const natural = node.cellFit === 'natural';
-  const count = discs.length + (leading ? 1 : 0);
+  const count = discs.length + (styleDisc ? 1 : 0);
   // A tile that runs its button carries no glyph of its own while the button trails the text (`TileActionPlacement.carriesGlyph`).
-  const carried = Boolean(bodyDisc && node.props.glyphPlacement !== 'leading');
+  const carried = Boolean(!node.action && !leading && (bodyDisc || (styleDisc && !discs.length)));
   // A tile without buttons asks for its title and every word its style can say (`UKServerUIStateTileViews`, `stateCandidates`); one with buttons is measured by `nodeMinimumWidth`.
   useMinimumReport(count ? 0 : plainStateTileMinimum(node.title, [...(style?.rules ?? []).flatMap(rule => rule.text ?? []), authoredLine ?? '', 'Unavailable'], Boolean(node.action), textScale));
   const fit = count ? tileFit(width, stateTileWidths(node.title, count, !node.icon || carried, Boolean(node.action))) : 'natural';
@@ -260,7 +261,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     const bandLine = authoredFill ? (look?.fillInk === 'soft' ? 'rgba(255, 255, 255, .92)' : '#fff') : warmLit ? 'color-mix(in srgb, #1C1C1E 85%, transparent)' : undefined;
     const bandGroundInk = authoredFill ? onGroundInk(look!.fill, surface)?.primary : bandInk;
     const bandSolidInk = authoredFill ? onGroundInk(look!.fill, 'sheet')?.primary : bandInk;
-    const showsArc = Boolean(look?.showsArc && discs.length === 0 && !leading);
+    const showsArc = Boolean(look?.showsArc && discs.length === 0 && !styleDisc);
     const arcTrackW = showsGrabber ? Math.max(0, (width || 180) - track.leading - track.trailing) : (width || 180);
     const arcLogicalX = 27 - (showsGrabber ? track.leading : 0);
     const arcInBand = Boolean(showsArc && band && !error && (share === null || (share >= 1 && (!showsGrabber || arcLogicalX <= arcTrackW)) || (share > 0 && arcLogicalX >= 0 && arcLogicalX < arcTrackW * share)));
@@ -289,15 +290,15 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const share = spec ? bandShare(spec, shown) : progress;
   const partial = usable && !error && share !== null && share > 0 && share < 1;
   const actionFace = showsGrabber ? 'rest' : partial && hasFill ? 'lit' : usable && !error && !warning && share !== 0 && look?.fill ? 'filled' : usable && !error && !warning && filled ? 'lit' : 'rest';
-  const actionOn = usable && share !== 0 && Boolean(look?.active);
+  const actionOn = usable && share !== 0 && Boolean(style?.togglesDisc && look?.active);
   const face = faceFor(shown, dragging);
-  if (!discs.length && !leading && !node.action && !node.props.progress && !spec) return face;
+  if (!discs.length && !styleDisc && !node.action && !node.props.progress && !spec) return face;
   // The tile has parts: its buttons trail the text, then drop below it when the room is under the floor (`UKGlassTileView.fit(forWidth:)`).
   return <div ref={frame} className="sh-tile-parts" data-fit={fit} data-face={actionFace} data-cell-fit={natural ? 'natural' : undefined}
     style={{ ...groundStyle, '--reserve': `${fit === 'below' ? 14 : reserve}px`, ...(discTint ? { '--disc-glyph': discTint } : {}) } as CSSProperties}>
     {face}
-    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} on={actionOn} inflight={request.inFlight || holds(disc)} held={holds(disc)}/>)}</span>}
-    {leading && ruleAction && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={actionLabel} disabled={!usable} data-disabled={usable ? undefined : ''} data-inflight={request.inFlight ? '' : undefined} onClick={action && usable ? () => { mode === 'use' && play(); } : undefined}><Glyph symbol={{ name: ruleAction.icon }} size={18}/>{request.inFlight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</button></span>}
+    {discs.length > 0 && <span className="sh-tile-discs">{discs.map(disc => <TileDisc key={disc.id} disc={disc} tile={node} enabled={usable} face={actionFace} inflight={request.inFlight || holds(disc)} held={holds(disc)}/>)}</span>}
+    {styleDisc && ruleAction && <span className="sh-tile-discs"><button type="button" className="sh-tile-disc" data-face={actionFace} data-on={actionOn ? '' : undefined} aria-label={actionLabel} disabled={!usable} data-disabled={usable ? undefined : ''} data-inflight={request.inFlight ? '' : undefined} onClick={action && usable ? () => { mode === 'use' && play(); } : undefined}><Glyph symbol={{ name: ruleAction.icon }} size={18}/>{request.inFlight && <span className="sh-tile-disc-arc" data-testid="disc-arc" aria-hidden="true"/>}</button></span>}
   </div>;
   };
   // The finger maps across the drawn track when the face draws one (the grabber's inset track); a tile with no grabber draws its band

@@ -38,7 +38,9 @@ describe('Preview2 tile ground', () => {
     expect(face.style.getPropertyValue('--sh-track-bottom')).toBe('3px');
     expect(face.style.getPropertyValue('--sh-track-leading')).toBe('3px');
     expect(face.style.getPropertyValue('--sh-track-trailing')).toBe('64px');
-    expect(tile('tc-ground-blinds').querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--sh-track-trailing')).toBe('3px');
+    const blinds = tile('tc-ground-blinds');
+    expect(blinds.querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--sh-track-trailing')).toBe('64px');
+    expect(blinds.querySelector('.sh-tile-disc')).not.toBeNull();
     expect(tile('tc-ground-progress').querySelector<HTMLElement>('.sh-tile')!.hasAttribute('data-swipe-track')).toBe(false);
   });
   it('places and clamps the rest/drag pill, mirroring RTL without changing the track', () => {

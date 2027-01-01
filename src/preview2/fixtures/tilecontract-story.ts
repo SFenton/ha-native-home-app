@@ -96,6 +96,21 @@ const swipePage = () => page('page-tc-swipe', 'Swipe', [
   ] },
 ]);
 
+const swipeParityPage = () => {
+  const blinds = stateTile('tc-parity-blinds', 'Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', swipeOf(percent, {
+    value: read('tc-e-blinds', ['attributes', 'current_position']), action: service('cover', 'set_cover_position', 'cover.demo_tc_blinds', 'position'), label: 'position', format: '{value}%',
+  }), { styleId: 'blind' });
+  const light = lightTile('tc-parity-light', 'Lights', 'tc-src-lamp', { swipe: swipeOf(percent, {}) });
+  const fan = stateTile('tc-parity-fan', 'Fan', 'fan.demo_tc_fan', 'fan', swipeOf({ min: 0, max: 100, step: 10 }, {
+    value: read('tc-e-fan', ['attributes', 'percentage']), action: service('fan', 'set_percentage', 'fan.demo_tc_fan', 'percentage'), label: 'speed', format: '{value}%',
+  }));
+  return page('page-tc-swipe-parity', 'Swipe parity', [grid('tc-swipe-parity-grid', 'Swipe parity', [
+    { ...blinds, layout: { span: 1 }, props: { ...blinds.props, progress: read('tc-e-blinds', ['attributes', 'current_position']), discs: [{ id: 'open', icon: symbol('arrow.up'), label: 'Open', action: { type: 'call-service', domain: 'cover', service: 'open_cover', target: { entity_id: literal('cover.demo_tc_blinds') } } }] } },
+    { ...light, layout: { span: 1 }, props: { ...light.props, glyphPlacement: undefined } },
+    { ...fan, layout: { span: 1 } },
+  ], { maxColumns: 2 })]);
+};
+
 /** The fidelity story's document with the tile contract pages added, and the house they read. */
 /** The words page: the same lights twice, drawn with the app's words and with authored ones (`sh.state-words@1`). */
 const words = { on: 'Lit', off: 'All Dark', unavailable: 'No Signal', level: 'Glowing {value}%' };
@@ -178,7 +193,7 @@ export function tilecontractStory(): { document: CompositionDocument; house: Hou
   const story = fidtilesStory();
   const document = story.document as CompositionDocument & Record<string, unknown>;
   const ground = groundPage();
-  document.pages = [...document.pages, swipePage(), wordsPage(), inkPage(), groupsPage(), ground, bodyPage()] as CompositionDocument['pages'];
+  document.pages = [...document.pages, swipePage(), swipeParityPage(), wordsPage(), inkPage(), groupsPage(), ground, bodyPage()] as CompositionDocument['pages'];
   const sheetBase = structuredClone(document.modals.find(item => item.id === 'modal-demo')!) as unknown as Record<string, unknown>;
   document.modals = [...document.modals, { ...sheetBase, id: 'modal-tc-ground', title: 'Tile Ground', components: ground.components }] as CompositionDocument['modals'];
   document.dataSources = [...document.dataSources,
