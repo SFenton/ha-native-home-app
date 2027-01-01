@@ -104,6 +104,50 @@ describe('removed device-specific kinds are refused', () => {
   });
 });
 
+describe('the humidifier kinds are refused', () => {
+  const room = (props: J) => {
+    const document = corpus('family-bathroom-fan');
+    Object.assign(document.pages[0].components[0].props, props);
+    return document;
+  };
+  it('the source model', () => {
+    const { document, at } = withSource({ id: 'old', kind: 'model', model: 'humidifier@1', inputs: {} });
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: `${at}/model` });
+  });
+  it.each(['power', 'mist', 'mode', 'presets', 'target', 'warm', 'timer', 'display', 'info', 'scheduling', 'activities', 'fault-notice'])('the %s control', control => {
+    expect(issues(room({ control: `humidifier-${control}` }))).toContainEqual({ code: 'unknown_variant', pointer: '/document/pages/0/components/0/props/control' });
+  });
+  it.each([['info', 'humidity'], ['faultFeedback', 'shared'], ['presentation', { type: 'capsule' }]])('the %s setting of a room device control', (field, value) => {
+    expect(issues(room({ [field]: value }))).toContainEqual({ code: 'unknown_field', pointer: `/document/pages/0/components/0/props/${field}` });
+  });
+  it.each(['sleep', 'tankFault', 'waterFault', 'invalidTarget', 'highTarget'])('the %s label of a room device control', label => {
+    const document = corpus('family-bathroom-fan');
+    document.pages[0].components[0].props.labels[label] = 'Old';
+    expect(issues(document)).toContainEqual({ code: 'unknown_field', pointer: `/document/pages/0/components/0/props/labels/${label}` });
+  });
+  it.each(['room-card', 'room-chip'])('the kind of a %s', type => {
+    const document = corpus('family-room-chip');
+    const node = document.pages[0].components[0].children[1];
+    node.type = type; node.props.kind = 'humidifier';
+    expect(issues(document)).toContainEqual({ code: 'unknown_variant', pointer: '/document/pages/0/components/0/children/1/props/kind' });
+  });
+  it.each([
+    ['dial-control', 'humidifier-number@1'], ['bound-control', 'humidifier-boolean@1'], ['bound-control', 'humidifier-choice@1'], ['bound-control', 'humidifier-timer@1'],
+    ['status-pill', 'humidifier-info@1'], ['inline-alert', 'humidifier-fault@1'], ['row-collection', 'humidifier-activities@1'],
+  ])('the projection of a %s to %s', (type, projection) => {
+    const document = corpus('fixture-home-domains');
+    const list = type === 'row-collection';
+    document.pages[0].components = [{
+      id: 'old', title: 'Old', type, layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'drop', rendering: 'canonical', unavailable: 'fallback' },
+      ...(list ? {} : { binding: { projection, sourceId: 'old' } }), props: list ? { projection, providerId: 'old' } : { kind: 'toggle', labels: {} },
+    }];
+    expect(issues(document).length).toBeGreaterThan(0);
+  });
+  it('every capability', () => {
+    expect(supportedCompositionCapabilities.filter(id => /humidifier|room-device-presentation/.test(id))).toEqual([]);
+  });
+});
+
 describe('the security system kinds are refused', () => {
   const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
   const look = { icon: symbol('shield'), fill: { type: 'solid-rgb', red: 1, green: 2, blue: 3 }, text: 'Off' };

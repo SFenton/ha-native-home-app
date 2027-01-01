@@ -1,5 +1,4 @@
 import type { Json } from '../types';
-import type { HumidifierDialControlCommand } from './dial-control';
 import { DIAL_CONTROL_MAX_STEPS, DIAL_CONTROL_MAX_TICKS, snapToStep } from './dial-control-math';
 
 /**
@@ -17,12 +16,11 @@ const isObject = (value: unknown): value is Obj => value !== null && typeof valu
 
 /** The words of the Start From row, and what each starts. */
 type AuthoredDialStart = 'blank' | 'one' | 'range';
-export type DialStart = AuthoredDialStart | 'thermostat' | 'bed' | 'humidifier-mist' | 'humidifier-target';
+export type DialStart = AuthoredDialStart | 'thermostat' | 'bed';
 /** The order and words of the Start From menu. */
 export const dialStarts: readonly { value: DialStart; label: string }[] = [
   { value: 'blank', label: 'Blank' }, { value: 'one', label: 'One Value' }, { value: 'range', label: 'Range' },
   { value: 'thermostat', label: 'Thermostat' }, { value: 'bed', label: 'Bed' },
-  { value: 'humidifier-mist', label: 'Humidifier Mist' }, { value: 'humidifier-target', label: 'Humidifier Target' },
 ];
 /** The three words the rule between two stoppers shows as. */
 export type BetweenChoice = 'free' | 'stop' | 'apart';
@@ -90,8 +88,6 @@ export function newDialControl(start: AuthoredDialStart, base: DialBase, range: 
 export interface DialNodeShape { id: string; title: string; layout: Obj; type: 'dial-control'; props: Obj; binding?: Obj; action?: Obj; a11y: Obj; [key: string]: Json | undefined }
 export const isBedSideDial = (node: { binding?: unknown } | undefined): boolean =>
   isObject(node?.binding) && node.binding.projection === 'bed-side-target@1';
-export const isHumidifierNumberDial = (node: { binding?: unknown } | undefined): boolean =>
-  isObject(node?.binding) && node.binding.projection === 'humidifier-number@1';
 /** The stoppers of a dial control. */
 export const stoppersOf = (node: { props: Obj }): Obj[] => (Array.isArray(node.props.stoppers) ? node.props.stoppers.filter(isObject) : []);
 /** The id of each stopper. */
@@ -220,21 +216,6 @@ export function bedSideTargetDial(node: DialNodeShape, sourceId: string): Obj {
     a11y: { label: literal(typeof previousA11y === 'string' && previousA11y.trim() ? previousA11y : node.title) },
     ...(node.visibleWhen !== undefined ? { visibleWhen: node.visibleWhen } : {}),
     ...(node.whenUnknown !== undefined ? { whenUnknown: node.whenUnknown } : {}),
-  };
-}
-
-/** Starts a Humidifier dial with the selected model and only the copy its command consumes. */
-export function humidifierNumberDial({ id, title, layout }: DialBase, sourceId: string, command: HumidifierDialControlCommand): Obj {
-  const commandLabels: Obj = command === 'mist' ? { action: 'Mist Level', off: 'Off', sleep: 'Sleep' } : {
-    action: 'Target Humidity', invalidTarget: 'Choose a target before relying on Auto Humidity.',
-    highTarget: 'Targets above 60% can encourage condensation and mold.',
-  };
-  return {
-    id, title, layout, type: 'dial-control', binding: { projection: 'humidifier-number@1', sourceId, command },
-    props: { labels: {
-      ...commandLabels, loading: 'Loading', unavailable: 'Unavailable', failed: "Didn't Respond",
-      tankFault: 'Reinsert the water tank to restore controls.', waterFault: 'Refill the tank to restore output controls.',
-    } },
   };
 }
 

@@ -217,7 +217,9 @@
   .sh-row-glyph { color: var(--action); display: inline-flex; } .sh-row-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sh-row-primary { flex: 1; font-size: 17px; } .sh-row-copy .sh-row-primary { flex: none; } .sh-row-secondary { font-size: 13px; color: var(--ink-3); } .sh-row-value { color: var(--ink-2); }
   .sh-row > svg:last-child { color: var(--ink-3); }
-  .sh-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 25px; background: var(--fill-action); font-weight: 600; width: 100%; }
+  .sh-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border: 0; border-radius: 25px; background: var(--fill-action); color: #fff; font-size: 16px; font-weight: 600; width: 100%; }
+  .sh-pill-row { display: flex; justify-content: center; width: 100%; }
+  .sh-pill-row > .sh-primary-button { width: auto; max-width: 100%; }
   .sh-account { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 20px; } .sh-avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--fill-action); display: inline-flex; align-items: center; justify-content: center; font: 600 24px/1 var(--sh-font); }
   .sh-control { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: 22px; background: var(--module); } .sh-control[data-state=unavailable] { opacity: .6; }
   /* The row's parts (`sh.bound-row-parts@1`): the glyph takes its tint, and the metrics are the app's row styles (`UKRowStyle`): module 52 (60 with a subtitle) and a 24 point glyph column, form 44 and 28. */
@@ -456,13 +458,6 @@
   .sh-wx-high { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 104px; padding: 14px; border-radius: 22px; background: var(--module); } .sh-wx-high-name { font-size: 13px; font-weight: 600; color: rgba(235, 235, 245, .6); } .sh-wx-high i { width: 56%; height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .18); }
   .sh-room-grid .sh-tile { min-height: 150px; } .sh-anchored { justify-content: space-between; } .sh-two-lines { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .sh-device { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 22px; background: var(--module); } .sh-device-title { font-size: 17px; font-weight: 600; } .sh-device-footnote { font-size: 13px; color: var(--ink-3); }
-  .sh-device-section-heading { margin: 0; padding-top: 0; }
-  .sh-device-dial-support { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; text-align: center; }
-  .sh-device-dial-support strong { font-size: 15px; line-height: 1.25; }
-  .sh-device-dial-support span { color: var(--ink-2); font-size: 13px; line-height: 1.3; }
-  .sh-device-power { align-items: center; }
-  .sh-device-power-capsule { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: min(140px, 100%); min-height: 44px; max-width: 100%; padding: 8px 20px; border: 0; border-radius: 999px; background: rgba(118, 118, 128, .24); color: var(--ink); font: inherit; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-  .sh-device-power-capsule:disabled { opacity: .5; }
   .sh-device .sh-segments { display: flex; } .sh-device .sh-segments > [role=radio] { flex: 1; min-height: 32px; display: grid; place-items: center; padding: 0 8px; font-size: 13px; font-weight: 500; } .sh-weekdays { gap: 0; }
   .sh-device .sh-primary-button { min-height: 44px; } .sh-switch[role=switch][aria-checked=false] { display: block; }
   .sh-bed-target { display: grid; gap: 12px; } .sh-bed-scope { gap: 10px; } .sh-bed-scope h2, .sh-bed-scope p { margin: 0; }
@@ -473,7 +468,7 @@
   .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: grid; place-items: center; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .sh-dial-value { font: 200 44px/1 -apple-system, "SF Pro Display", system-ui, sans-serif; } .sh-dial-title { font-size: 13px; color: var(--ink-3); }
   .sh-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(118, 118, 128, .24); font-weight: 600; width: 100%; }
-  .sh-primary-button.sh-destructive { background: var(--danger); color: #000; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
+  .sh-primary-button.sh-destructive { background: #D93025; color: #fff; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
   .sh-cam-viewer { display: flex; flex-direction: column; gap: 12px; }
   .sh-cam-poster { position: relative; aspect-ratio: 4 / 3; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #2a3342, #151a23); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
   .sh-cam-mark { position: absolute; inset: 0; margin: auto; opacity: .3; color: #fff; }

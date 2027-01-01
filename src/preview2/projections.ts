@@ -1,5 +1,4 @@
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
-import { deviceModels } from '../shared/composition/room-devices';
 import { initialLocalValue, type LocalValue } from '../shared/composition/shell';
 import { isWeatherSource, weatherBriefingFields, weatherSummaryFields } from '../shared/composition/model-reads';
 import { heldEntity, type NativeCurrentUser, type NativeState } from '../shared/native-state';
@@ -259,8 +258,6 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
       if (source.kind === 'ha-entity') return readEntity(house, overlay, projection, path);
       if (projection.phase === 'loading' && path[0] !== 'phase'
         && !(source.model === 'home-weather@1' && ['forecastStatus', 'todayRangeText'].includes(path[0]))) return loading;
-      if (projection.phase === 'unavailable' && path.length === 1 && path[0] === 'stateText'
-        && deviceModels.some(model => model === source.model)) return unavailable;
       const field = path.length === 1 ? projection.fields[path[0]] : undefined;
       return field === undefined ? projection.phase === 'loading' ? loading : unavailable : value(field);
     },

@@ -169,6 +169,7 @@ export function wordsFor(document: CompositionDocument, issue: CompositionIssue,
   if (end === 'stopper' && issue.code === 'invalid_combination') return `${f ?? 'Stopper'}: Choose a stopper on a dial; swipe tiles and sliders do not take one.`;
   if (end === 'value' && (path.includes('onDragChange') || path.includes('onRelease')) && issue.code === 'invalid_combination') return `${f ?? 'Value'}: This local number cannot hold every value of the control. Change its bounds and step to match.`;
   switch (issue.code) {
+    case 'unknown_reference': return `${f ?? 'This field'} must name a declared field. Choose a field.`;
     case 'unsupported_schema': return 'This project is saved in a version the app does not read. Open Edit as JSON and set the current version.';
     case 'unknown_field': return `${f ?? 'A setting'} is not one the app knows. Remove it.`;
     case 'unknown_variant': return `${f ?? 'A choice'}${quoted(value)} is not one the app supports. Pick one of the listed choices.`;

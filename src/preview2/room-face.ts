@@ -16,7 +16,7 @@ export const families = {
 export type FamilyName = keyof typeof families;
 
 /** The kinds of room card (`roomCardProps.kind`). */
-export type RoomKind = 'air' | 'appliance' | 'fan' | 'grill' | 'humidifier' | 'laundry' | 'light' | 'media' | 'power' | 'vacuum' | 'vent' | 'wake-light';
+export type RoomKind = 'air' | 'appliance' | 'fan' | 'grill' | 'laundry' | 'light' | 'media' | 'power' | 'vacuum' | 'vent' | 'wake-light';
 
 /** The icon a light card uses for a heater, which belongs to the power family (`RoomTileFace.powerIcons`). */
 const powerIcons = new Set(['mdi:heat-wave']);
@@ -26,7 +26,6 @@ export function roomFamily(kind: RoomKind, icon: string): FamilyName {
     case 'light': case 'wake-light': return powerIcons.has(icon) ? 'power' : 'lights';
     case 'air': case 'fan': return 'air';
     case 'vent': return 'vents';
-    case 'humidifier': return 'water';
     case 'vacuum': case 'appliance': case 'laundry': return 'cleaning';
     case 'media': return 'media';
     case 'power': return 'power';

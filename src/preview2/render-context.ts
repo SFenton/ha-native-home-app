@@ -13,6 +13,7 @@ import type { WindowFold } from './fold';
 import type { ItemScope, UseRecords } from './flow-records';
 import type { NavAction } from './navigation';
 import type { FormFlowSampleVariant } from '../workspace2/flow-form/sampleVariants';
+import type { HassScheduleUpdatePayload } from '../shared/composition/schedule-rules';
 
 /** A state the Studio forces on one state tile while it is selected: a state of the style, or a phase of the tap that follows. */
 export interface StatePreview { nodeId: string; state: string; phase?: 'sending' | 'failed' }
@@ -83,6 +84,8 @@ export interface RenderContext {
    * browser to Home Assistant. Absent when the Studio is not connected to Home Assistant: a map then draws as a schematic.
    */
   mapPicture?(cameraEntityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
+  /** Explicit live schedule WebSocket callback. Absent in preview/mock mode; never a service call. */
+  scheduleRequest?(message: { type: 'schedule/list' } | HassScheduleUpdatePayload): Promise<unknown>;
   /** Whether the simulator's text size is one of the largest, where a tab bar becomes a menu of titles (`ModalTabBar`). */
   largeText?: boolean;
   /** The simulated text size, as a fraction of the app's default; a paged repeat counts its page by it. */

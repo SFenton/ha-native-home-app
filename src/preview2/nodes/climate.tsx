@@ -1,6 +1,6 @@
 import { Check, ChevronRight, ChevronsUpDown, Circle, CircleCheck } from 'lucide-react';
 import type { ClimateProps } from '../../shared/composition/climate';
-import type { ClimateAwayInlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode } from '../../shared/composition/schema';
+import type { InlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode } from '../../shared/composition/schema';
 import { isEffectivelyAway } from '../device-state';
 import { useRender } from '../render-context';
 import { simulatedCall, Switch, UseButton, useDevice, usePreviewValue, useSimulate, type Device } from './device-shared';
@@ -82,7 +82,7 @@ export function ClimateMenusRow({ title, sourceId, icon, props }: {
 
 /** Shared legacy/projected Away status face; its binding cannot dispatch services. */
 export function ClimateAwayNotice({ sourceId, icon, props }: {
-  sourceId: string; icon: string; props: ClimateAwayInlineAlertNode['props'];
+  sourceId: string; icon: string; props: InlineAlertNode['props'];
 }) {
   const device = useDevice(sourceId), n = props.notice;
   const mode = device.text('homeMode'), pending = device.phase === 'loading';

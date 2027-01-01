@@ -91,6 +91,7 @@ export interface Preview2Props {
   statePreview?: StatePreview;
   /** Reads a vacuum map camera's PNG for the live map (`RenderContext.mapPicture`); without it the map is a schematic. */
   mapPicture?: RenderContext['mapPicture'];
+  scheduleRequest?: RenderContext['scheduleRequest'];
 }
 
 const loadingHouse: House = {};
@@ -223,10 +224,10 @@ export default function Preview2(props: Preview2Props) {
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
     mode, env, house: resolvedHouse, overlay, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, sources: document.dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
-    live: live ? { store: live, dataSources } : undefined,
+    live: live ? { store: live, dataSources } : undefined, scheduleRequest: props.scheduleRequest,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),
-  }), [mode, env, resolvedHouse, overlay, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
+  }), [mode, env, resolvedHouse, overlay, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.scheduleRequest, props.appearance, props.textScale, props.records, props.formFlowSamples, live, dataSources, document.dataSources]);
 
   // Selection lives in the store; a local tab that holds the selection or the reveal target must show it.
   const tabs = useMemo(() => {

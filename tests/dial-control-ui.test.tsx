@@ -15,7 +15,6 @@ import type { Workspace2 } from '../src/workspace2/useWorkspace2';
 import { copyOf, voiceIssues } from './support/copy';
 import { Project } from './support/workspace2-surfaces';
 import firstSlice from './fixtures/composition-first-slice.json';
-import humidifierCorpus from '../contract/corpus/accept/dialctl-humidifier-number.json';
 
 type J = Record<string, any>;
 const slice = (firstSlice as unknown as { document: CompositionDocument }).document;
@@ -438,63 +437,6 @@ describe('the inspector', () => {
     for (const label of ['Lowest', 'Highest', 'Step', 'Size']) expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Add Stopper' })).toBeTruthy();
     expect(container.textContent).not.toMatch(/operand|predicate|handle id/i);
-  });
-  it('shows the bound Humidifier projection and consumed copy without authored range fields', () => {
-    const projected = {
-      id: 'dial', title: 'Target humidity', type: 'dial-control', layout: { span: 1 },
-      binding: { projection: 'humidifier-number@1', sourceId: 'humidifier-source', command: 'target-humidity' },
-      props: {
-        labels: {
-          action: 'Target Humidity', loading: 'Reading', unavailable: 'Unavailable', failed: 'Could not set',
-          invalidTarget: 'Invalid target', highTarget: 'High target', tankFault: 'Tank removed', waterFault: 'Water low',
-        },
-        presentation: { type: 'section-heading' },
-      },
-    };
-    const source = { id: 'humidifier-source', kind: 'model', model: 'humidifier@1', inputs: { title: 'Bedroom Humidifier' } };
-    const { node } = inspector(documentWith(projected, [source]));
-    for (const title of ['Humidifier', 'Copy', 'Presentation']) expect(screen.getByRole('region', { name: title })).toBeTruthy();
-    expect(screen.getByText('humidifier-number@1')).toBeTruthy();
-    expect(screen.getByText('Target Humidity', { selector: '.w2-summary' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Range' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Start From' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Invalid Target'), { target: { value: 'Choose a valid target' } });
-    expect(node().props.labels.invalidTarget).toBe('Choose a valid target');
-    expect(node().props).not.toHaveProperty('range');
-    expect(node()).not.toHaveProperty('action');
-  });
-  it.each([
-    ['Humidifier Mist', 'mist'],
-    ['Humidifier Target', 'target-humidity'],
-  ])('starts %s only after picking a Humidifier model', async (preset, command) => {
-    const source = humidifierCorpus.document.dataSources[0];
-    const start = dialNode('one');
-    const { node, seen } = inspector(documentWith(start, [source, newClimateSource('climate-other')]));
-    await choose('Preset', preset);
-    expect(node()).toEqual(start);
-    fireEvent.click(screen.getByRole('button', { name: 'Choose a Humidifier' }));
-    const models = await screen.findByRole('listbox', { name: 'Models' });
-    const choices = within(models).getAllByRole('option');
-    expect(choices.map(option => option.getAttribute('data-choice'))).toEqual([source.id]);
-    fireEvent.click(choices[0]);
-    expect(node()).toMatchObject({
-      ...base, type: 'dial-control', binding: { projection: 'humidifier-number@1', sourceId: source.id, command },
-    });
-    expect(node()).not.toHaveProperty('action');
-    expect(node()).not.toHaveProperty('a11y');
-    expect(node().props).not.toHaveProperty('range');
-    expect(screen.queryByRole('button', { name: /Only show when/ })).toBeNull();
-    if (command === 'target-humidity') {
-      const heading = screen.getByRole('combobox', { name: 'Heading' });
-      fireEvent.change(heading, { target: { value: 'section-heading' } });
-      expect(node().props.presentation).toEqual({ type: 'section-heading' });
-      expect(compileCompositionDocument(seen.document).capabilities).toContain('sh.room-device-presentation@1');
-      fireEvent.change(heading, { target: { value: 'none' } });
-      expect(node().props).not.toHaveProperty('presentation');
-    } else {
-      expect(screen.queryByRole('combobox', { name: 'Heading' })).toBeNull();
-    }
-    expect(compileCompositionDocument(seen.document).capabilities).toContain('sh.dial-humidifier-number@1');
   });
   it('Add Stopper makes two, and Between Stoppers appears with its three words', async () => {
     const { node } = inspector(documentWith(dialNode('one')));

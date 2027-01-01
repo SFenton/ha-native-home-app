@@ -81,9 +81,9 @@ describe('Sheet settings', () => {
     render(<Harness kind="modal" id="hc-weather-sheet" seen={next => { last = next; }}/>);
     fireEvent.click(screen.getByRole('button', { name: 'Add Navigation Subtitle' }));
     expect(screen.getByText(/The app shows this on iOS 26 or later/i)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Navigation Subtitle'), { target: { value: 'Humidifying • 44%' } });
+    fireEvent.change(screen.getByLabelText('Navigation Subtitle'), { target: { value: 'Running • 44%' } });
     expect(last.modals.find(modal => modal.id === 'hc-weather-sheet')?.presentation.subtitle).toEqual({
-      type: 'literal', value: 'Humidifying • 44%',
+      type: 'literal', value: 'Running • 44%',
     });
     expect(compileCompositionDocument(last).capabilities).toContain('sh.sheet-subtitle@1');
 

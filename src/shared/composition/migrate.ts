@@ -7,6 +7,8 @@ import { areasToNode, type TabsNode } from './layout-blocks';
 const removedBedroomBedFields = ['tonightScript', 'outsideScheduleScript'] as const;
 const removedBedroomEnvironmentFields = ['scheduleSetTopic', 'hotFlashBrokerScript', 'householdAwayScript'] as const;
 const removedHomeStatusFields = ['awayEntityIds', 'alarmEntityId'] as const;
+/** Copy that only the removed room-device kinds said; every `room-device-control` used to carry it. */
+const removedRoomDeviceLabels = ['sleep', 'tankFault', 'waterFault', 'invalidTarget', 'highTarget'] as const;
 
 /** The symbologies the removed scanner control named, as the platform's own ids. UPC-A is read as EAN-13. */
 const scannerFormats: Record<string, string> = {
@@ -112,6 +114,11 @@ export function migrateComposition(input: unknown): CompositionMigration {
       if (!record(value)) return;
       if (typeof value.type === 'string' && record(value.props) && Object.hasOwn(value.props, 'hidesContactSubtitle')) {
         delete value.props.hidesContactSubtitle; changes.push(`remove ${at}/props/hidesContactSubtitle`);
+      }
+      if (value.type === 'room-device-control' && record(value.props) && record(value.props.labels)) {
+        for (const label of removedRoomDeviceLabels) {
+          if (Object.hasOwn(value.props.labels, label)) { delete value.props.labels[label]; changes.push(`remove ${at}/props/labels/${label}`); }
+        }
       }
       if (tile(value) && record(value.props)) {
         if (Object.hasOwn(value.props, 'density')) { delete value.props.density; changes.push(`remove ${at}/props/density`); }

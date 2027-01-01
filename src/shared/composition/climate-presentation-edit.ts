@@ -1,5 +1,5 @@
 import { CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, type ClimateInputs, type ClimateSource } from './climate';
-import type { ClimateAwayInlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode, CompositionDocument, CompositionNode, LegacyBoundControlNode } from './schema';
+import type { InlineAlertNode, ClimateMenusControlNode, ClimateToggleControlNode, CompositionDocument, CompositionNode, LegacyBoundControlNode } from './schema';
 
 type LegacyClimateNode = Extract<CompositionNode, { type: 'climate-control' }>;
 type Identity = Pick<ClimateToggleControlNode, 'id' | 'title' | 'layout' | 'visibleWhen' | 'whenUnknown'>;
@@ -51,7 +51,7 @@ export function climateMenusFrom(node: LegacyBoundControlNode, sourceId: string)
     } } };
 }
 
-export function authoredClimateNotice(node: LegacyClimateNode): ClimateAwayInlineAlertNode {
+export function authoredClimateNotice(node: LegacyClimateNode): InlineAlertNode {
   if (node.props.kind !== 'notice' || node.action) throw new Error('Only a Climate notice can be converted to an Inline Alert.');
   const { sourceId, icon, notice, hint, loadingText, unavailableText, errorText } = node.props;
   return { ...identity(node), type: 'inline-alert', icon: symbol(icon),
@@ -59,7 +59,7 @@ export function authoredClimateNotice(node: LegacyClimateNode): ClimateAwayInlin
     props: { hint, loadingText, unavailableText, errorText, notice } };
 }
 
-export function newClimateNotice(base: Identity, sourceId: string): ClimateAwayInlineAlertNode {
+export function newClimateNotice(base: Identity, sourceId: string): InlineAlertNode {
   return { ...identity(base), type: 'inline-alert', icon: symbol('thermometer.medium'),
     binding: { projection: CLIMATE_AWAY_PROJECTION, sourceId },
     props: { ...defaultCopy, notice: {
