@@ -37,6 +37,7 @@ export interface ActionToastOffer { message: string; label: string; durationMs: 
 interface Attempt { generation: number; fingerprint: string; task: Promise<ActionOutcome> }
 interface CallOptions {
   controlKey?: string; visualSite?: string; policy?: DuplicatePolicy; queue?: boolean;
+  environment?: Environment; pipelineKeys?: Record<string, string>;
   started?(call: { id: string; service: string; target?: Json; data: Json; timeoutMs: number; response: boolean }): void;
   succeeded?(result: Json): void; failed?(result?: Json): void;
 }
@@ -71,12 +72,17 @@ export class ActionEngine {
   constructor(private host: ActionHost, private store?: GenericOptimisticStore) {}
   subscribe(fn: () => void) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   private changed() { for (const fn of this.listeners) fn(); this.host.notify?.(); }
-  private capturePipeline(owner: OptimisticOwner, value: unknown) {
-    if (Array.isArray(value)) { value.forEach(item => this.capturePipeline(owner, item)); return; }
+  private capturePipeline(owner: OptimisticOwner, value: unknown, captured?: Record<string, string>) {
+    if (Array.isArray(value)) { value.forEach(item => this.capturePipeline(owner, item, captured)); return; }
     if (!value || typeof value !== 'object') return;
     const entry = value as { target?: { type?: string; sourceId?: string } };
-    if (entry.target?.type === 'pipeline-item' && entry.target.sourceId) this.pipelineKeys.set(`${owner.visualSite}\0${owner.controlKey}\0${owner.generation}\0${entry.target.sourceId}`, this.host.pipelineKey?.(entry.target.sourceId) ?? entry.target.sourceId);
-    for (const child of Object.values(value)) this.capturePipeline(owner, child);
+    if (entry.target?.type === 'pipeline-item' && entry.target.sourceId) this.pipelineKeys.set(`${owner.visualSite}\0${owner.controlKey}\0${owner.generation}\0${entry.target.sourceId}`, captured?.[entry.target.sourceId] ?? this.host.pipelineKey?.(entry.target.sourceId) ?? entry.target.sourceId);
+    for (const child of Object.values(value)) this.capturePipeline(owner, child, captured);
+  }
+  private pipelineScope(value: unknown): Record<string, string> {
+    const found: Record<string, string> = {};
+    const walk = (item: unknown) => { if (!item || typeof item !== 'object') return; if (Array.isArray(item)) { item.forEach(walk); return; } const entry = item as { target?: { type?: string; sourceId?: string } }; if (entry.target?.type === 'pipeline-item' && entry.target.sourceId && !Object.hasOwn(found, entry.target.sourceId)) found[entry.target.sourceId] = this.host.pipelineKey?.(entry.target.sourceId) ?? entry.target.sourceId; Object.values(item).forEach(walk); };
+    walk(value); return found;
   }
   state(key: string): AttemptState { return this.states.get(key) ?? 'idle'; }
   failure(key: string) { return this.failureMessages.get(key); }
@@ -110,7 +116,7 @@ export class ActionEngine {
     this.generations.set(key, generation);
     this.states.set(key, 'running'); this.failureMessages.delete(key);
     const owner: OptimisticOwner = { visualSite, controlKey: key, generation };
-    this.capturePipeline(owner, call.optimistic);
+    this.capturePipeline(owner, call.optimistic, options.pipelineKeys);
     if (current) { this.store?.supersede(owner); this.store?.reject(ownerFor(current, key, visualSite)); }
     let resolve!: (outcome: ActionOutcome) => void, reject!: (cause: unknown) => void;
     const task = new Promise<ActionOutcome>((yes, no) => { resolve = yes; reject = no; });
@@ -136,7 +142,7 @@ export class ActionEngine {
     if (bytes(call.data) > ACTION_LIMITS.requestBytes) return settle('failed', undefined, 'Request is too large.');
     const data = this.input(call, fingerprint, key);
     if (bytes(data) > ACTION_LIMITS.requestBytes) return settle('failed', undefined, 'Request is too large.');
-    const env = this.host.environment?.() ?? baseEnvironment;
+    const env = options.environment ?? this.host.environment?.() ?? baseEnvironment;
     for (const entry of call.optimistic ?? []) this.commit(entry, owner, env);
     if (call.timeoutMs === undefined) {
       const window = Math.max(15_000, ...(call.optimistic ?? []).map(entry => revertMs(entry) ?? 0));
@@ -209,22 +215,24 @@ export class ActionEngine {
     if (outcome.state === 'succeeded') for (const sourceId of action.refresh ?? []) await this.host.refresh?.({ sourceId });
     return outcome;
   }
-  async sequence(sequence: SequenceAction, options: { controlKey?: string; visualSite?: string; toast?(offer: ActionToastOffer): void; results?: Record<string, Json>; states?: Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'> } = {}): Promise<ActionOutcome> {
+  async sequence(sequence: SequenceAction, options: { controlKey?: string; visualSite?: string; toast?(offer: ActionToastOffer): void; results?: Record<string, Json>; states?: Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'>; environment?: Environment; pipelineKeys?: Record<string, string> } = {}): Promise<ActionOutcome> {
     const key = options.controlKey ?? 'sequence', visualSite = options.visualSite ?? key;
     if (this.isSending(key)) return { state: 'ignored' };
     const generation = (this.generations.get(key) ?? 0) + 1; this.generations.set(key, generation); this.states.set(key, 'running');
     const revision = this.host.revision?.(), results: Record<string, Json> = { ...options.results }, states: Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'> = { ...options.states };
-    const environment = (live = false): Environment => ({ ...(live ? this.host.liveEnvironment?.() : this.host.environment?.()) ?? baseEnvironment, action: { results, states } });
+    const captured = options.environment ?? this.host.environment?.() ?? baseEnvironment, capturedLive = this.host.liveEnvironment?.() ?? baseEnvironment;
+    const pipelineKeys = options.pipelineKeys ?? this.pipelineScope(sequence.steps);
+    const environment = (live = false): Environment => ({ ...(live ? capturedLive : captured), action: { results, states } });
     const evaluate = (operand: Parameters<typeof evaluateOperand>[0], live = false) => { const result = evaluateOperand(operand, environment(live)); return result.status === 'value' ? result.value : undefined; };
     const predicate = (condition: Parameters<typeof evaluatePredicate>[0] | undefined) => condition === undefined || evaluatePredicate(condition, environment()) === 'yes';
     const text = (operand: Parameters<typeof evaluateOperand>[0] | undefined, fallback = '') => { const val = operand ? evaluate(operand) : undefined; return typeof val === 'string' ? val : fallback; };
     const stepOwner = (): OptimisticOwner => ({ visualSite, controlKey: key, generation });
     const shown: OptimisticOwner[] = [];
     const owners = [stepOwner()];
-    this.capturePipeline(stepOwner(), sequence.steps);
+    this.capturePipeline(stepOwner(), sequence.steps, pipelineKeys);
     const tracked = (steps: readonly ActionStep[], path = '', depth = 0) => steps.forEach((step, index) => {
       const id = step.id ?? `${depth}:${index}`, control = `${key}/${id}`;
-      if (step.type === 'call-service' || step.type === 'http-request') { const owner = { visualSite, controlKey: control, generation: (this.generations.get(control) ?? 0) + 1 }; owners.push(owner); this.capturePipeline(owner, step); }
+      if (step.type === 'call-service' || step.type === 'http-request') { const owner = { visualSite, controlKey: control, generation: (this.generations.get(control) ?? 0) + 1 }; owners.push(owner); this.capturePipeline(owner, step, pipelineKeys); }
       if (step.type === 'call-service') { if (step.onSuccess) tracked(step.onSuccess, path, depth + 1); if (step.onError) tracked(step.onError.steps, path, depth + 1); }
       if (step.type === 'choose-sheet') for (const option of step.options) if (option.steps) tracked(option.steps, path, depth + 1);
     });
@@ -255,7 +263,7 @@ export class ActionEngine {
           for (const [name, operand] of Object.entries(step.params)) { const val = evaluate(operand); if (val !== undefined) params[name] = val; }
           const body = step.body ? evaluate(step.body) : undefined;
           const child = `${key}/${id}`; const owner = { visualSite, controlKey: child, generation: (this.generations.get(child) ?? 0) + 1 }; owners.push(owner); if (sequence.undo && 'action' in sequence.undo) this.store?.retain([owner]);
-          const outcome = await this.call({ id, domain: 'http', service: step.requestId, http: { requestId: step.requestId, ...(body !== undefined ? { body } : {}) }, data: params, response: step.id !== undefined, timeoutMs: 30_000 }, { controlKey: child, visualSite, policy: 'replace' });
+          const outcome = await this.call({ id, domain: 'http', service: step.requestId, http: { requestId: step.requestId, ...(body !== undefined ? { body } : {}) }, data: params, response: step.id !== undefined, timeoutMs: 30_000 }, { controlKey: child, visualSite, policy: 'replace', environment: captured, pipelineKeys });
           if (outcome.state !== 'succeeded') return fail(step);
           if (outcome.result !== undefined) results[id] = outcome.result;
           for (const sourceId of step.refresh ?? []) await this.host.refresh?.({ sourceId });
@@ -281,7 +289,7 @@ export class ActionEngine {
             return true;
           } };
           const child = `${key}/${id}`; const owner = { visualSite, controlKey: child, generation: (this.generations.get(child) ?? 0) + 1 }; owners.push(owner); if (sequence.undo && 'action' in sequence.undo) this.store?.retain([owner]);
-          const outcome = await this.call(call, { controlKey: child, visualSite, policy: 'replace' });
+          const outcome = await this.call(call, { controlKey: child, visualSite, policy: 'replace', environment: captured, pipelineKeys });
           if (outcome.result !== undefined) results[id] = outcome.result;
           if (outcome.state === 'failed' && step.onError) {
             states[id] = 'failed';

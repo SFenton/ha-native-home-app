@@ -22,14 +22,17 @@ export function RepeatCollection({ node, answer }: { node: NodeOf<'repeat'>; ans
   const { props, children } = node, context = useRender(), holder = useRef<HTMLDivElement>(null), width = useElementWidth(holder);
   const host = holder.current?.parentElement?.classList.contains('sh-column') && holder.current.parentElement.querySelectorAll(':scope > [data-type="repeat"]').length === 1 ? 'page' : 'inline';
   const initial = Object.fromEntries((props.search ? [props.search.stateId] : []).concat((props.filters ?? []).map(filter => filter.stateId), props.sort ? [props.sort.stateId] : [], props.sort?.reverse ? [props.sort.reverse.stateId] : []).map(id => [id, context.field(id)?.initial ?? null]));
-  const env = { ...context.env, localState: Object.fromEntries(Object.keys(initial).map(id => [id, context.local(id)?.value ?? null])) };
+  const env = { ...context.env, localState: { ...initial, ...context.env.localState } };
   const result = evaluateRepeatCollection(props, answer.records, env, { host: props.layout === 'horizontal-carousel' ? 'strip' : host, initial, phase: answer.state });
   const emptySearch = context.mode === 'edit' && context.statePreview?.nodeId === node.id && context.statePreview.state === 'empty-search';
   const [removing, setRemoving] = useState<string | undefined>(undefined);
   const activeRemoval = (key: string | undefined, failed: boolean) => { if (key) setRemoving(failed ? undefined : key); };
+  useEffect(() => {
+    if (removing && (!answer.removedKeys?.includes(removing) || !result.rows.some(entry => entry.key === removing))) setRemoving(undefined);
+  }, [removing, answer.removedKeys, result.rows]);
   useEffect(() => { const root = holder.current?.closest<HTMLElement>('.sh-scroll'); return root && props.pullToRefresh && answer.refresh ? pullRefresh(root, () => { void answer.refresh?.(); }) : undefined; }, [props.pullToRefresh, answer.refresh]);
   const template = children[0], header = children.find((_, index) => repeatChildRole(props, index) === 'header'), placeholder = children.find((_, index) => repeatChildRole(props, index) === 'placeholder');
-  const row = (entry: typeof result.rows[number]) => <div key={entry.key ?? `#${entry.baseIndex}`} className="sh-repeat-row" data-row-key={entry.key ?? `#${entry.baseIndex}`} data-removing={removing === entry.key ? '' : undefined}><CollectionSwipe props={entry.key ? props : { ...props, swipeActions: undefined }} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`}><div className="sh-repeat-row-inner">{props.checkable && <CollectionCheck props={props} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`} rowKey={entry.key} onRemoval={activeRemoval}/>}<CollectionCell child={template} row={entry.row} index={entry.index} copy={context.mode === 'edit' && entry.index > 0} rowKey={entry.key ?? `#${entry.baseIndex}`}/></div></CollectionSwipe></div>;
+  const row = (entry: typeof result.rows[number]) => <div key={entry.key ?? `#${entry.baseIndex}`} className="sh-repeat-row" data-row-key={entry.key ?? `#${entry.baseIndex}`} data-removing={removing != null && entry.key != null && removing === entry.key ? '' : undefined}><CollectionSwipe props={entry.key ? props : { ...props, swipeActions: undefined }} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`}><div className="sh-repeat-row-inner">{props.checkable && <CollectionCheck props={props} row={entry.row} index={entry.index} sender={`${node.id}#${entry.key ?? `#${entry.baseIndex}`}`} rowKey={entry.key} onRemoval={activeRemoval}/>}<CollectionCell child={template} row={entry.row} index={entry.index} copy={context.mode === 'edit' && entry.index > 0} rowKey={entry.key ?? `#${entry.baseIndex}`}/></div></CollectionSwipe></div>;
   const columns = props.grid ? collectionColumns(width, props.grid.minItemWidth, props.grid.minColumns, props.grid.maxColumns, spacePoints(props.spacing), context.textScale && context.textScale >= 1.4 ? 3 : 0) : 1;
   const flat: React.ReactNode[] = [];
   const add = (entries: typeof result.rows) => {
@@ -40,10 +43,10 @@ export function RepeatCollection({ node, answer }: { node: NodeOf<'repeat'>; ans
   else add(result.rows);
   const contents = flat;
   return <div ref={holder} className="sh-repeat-collection" data-layout={props.layout} data-style={props.list?.style} data-separators={props.list?.separators} style={{ '--repeat-columns': columns, '--repeat-gap': `${spacePoints(props.spacing)}px`, '--repeat-aspect': props.grid?.itemAspectRatio } as React.CSSProperties}>
-    <RepeatControlsBar props={props} refresh={answer.refresh}/>
+    <RepeatControlsBar props={props} refresh={answer.refresh} refreshing={answer.refreshing}/>
     {props.layout === 'horizontal-carousel' && props.carousel ? <CollectionStrip props={props}>{result.rows.map(row)}</CollectionStrip> : <CollectionList grid={props.layout === 'grid'} count={result.rows.length}>{contents}</CollectionList>}
     {(emptySearch || !result.rows.length) && (answer.state === 'loading' && placeholder ? Array.from({ length: props.placeholder?.count ?? 0 }, (_, index) => <CollectionCell key={index} child={placeholder} row={null} index={index}/>) : <div className="sh-list-state" role="status">{emptySearch || result.noMatch ? props.noMatchText : answer.state === 'loading' ? props.loadingText : answer.state === 'error' ? props.errorText : answer.state === 'unavailable' ? props.unavailableText : props.emptyText}</div>)}
-    <CollectionFooter answer={answer} props={props} questionKey={JSON.stringify([props.where, props.order, props.sort, env.localState])} visible={answer.visibleCount ?? result.matchedCount} truncated={result.truncated}/>
-    {result.truncated && props.truncatedText && <p className="sh-list-footnote">{props.truncatedText}</p>}
+    <CollectionFooter answer={answer} props={props} questionKey={JSON.stringify([props.where, props.order, props.sort, env.localState])} visible={answer.visibleCount ?? result.matchedCount} truncated={result.truncated || (props.limit != null && result.rows.length >= props.limit && answer.next === 'ready')}/>
+    {(result.truncated || (props.limit != null && result.rows.length >= props.limit && answer.next === 'ready')) && props.truncatedText && <p className="sh-list-footnote">{props.truncatedText}</p>}
   </div>;
 }

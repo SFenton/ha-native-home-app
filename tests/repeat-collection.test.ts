@@ -8,6 +8,7 @@ import type { RepeatProps } from '../src/shared/composition/schema';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { runRepeatEvaluation } from '../scripts/repeat-collection-evaluation-runner';
+import { searchField, searchWhere } from '../src/workspace2/repeat-collection/ControlRows';
 
 const literal = (value: string) => ({ type: 'literal' as const, value });
 const item = (name: string) => ({ type: 'item' as const, path: [name] });
@@ -55,5 +56,12 @@ describe('repeat collection', () => {
     expect(result.active).toBe(true); expect(result.noMatch).toBe(true);
     const sort = evaluateRepeatCollection(props, [], { read: () => ({ status: 'unavailable' }), localState: { sort: 'name' } }, { phase: 'ready' });
     expect(sort.active).toBe(false); expect(sort.noMatch).toBe(false);
+  });
+  it('finds nonstandard string fields and preserves existing filters', () => {
+    const shape = { kind: 'array' as const, of: { kind: 'object' as const, fields: { score: { shape: { kind: 'number' as const } }, description: { shape: { kind: 'string' as const } } } } };
+    expect(searchField(shape)).toBe('description');
+    const existing = { type: 'exists' as const, value: item('score') };
+    const where = searchWhere({ ...base, where: existing } as RepeatProps, 'description', 'search');
+    expect(where).toMatchObject({ type: 'all', of: [existing, { type: 'any' }] });
   });
 });

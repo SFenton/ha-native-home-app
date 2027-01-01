@@ -5,6 +5,16 @@ import { extractServicePayload } from '../src/shared/composition/service-payload
 import type { Json } from '../src/shared/types';
 
 describe('action engine', () => {
+  it('captures sheet A scope for nested calls after sheet B dispatches', async () => {
+    let sheet = 'A', release!: (value: Json) => void;
+    const rows = [{ id: 'one' }], store = new GenericOptimisticStore({ now: () => 0, later: () => () => {}, rows: () => rows });
+    const engine = new ActionEngine({ call: input => input.id === 'wait' ? new Promise(resolve => { release = resolve; }) : Promise.resolve({}), pipelineKey: id => `${id}:${sheet}`, environment: () => ({ read: () => ({ status: 'unavailable' }), item: { id: 'one' } }) }, store);
+    const task = engine.sequence({ type: 'sequence', steps: [{ type: 'call-service', id: 'wait', domain: 'demo', service: 'wait' }, { type: 'call-service', id: 'remove', domain: 'demo', service: 'remove', optimistic: [{ target: { type: 'pipeline-item', sourceId: 'records', key: { field: 'id', value: { type: 'item', path: ['id'] } } }, op: 'remove', revertMs: 1000 }] }] });
+    sheet = 'B'; await engine.call({ id: 'other', domain: 'demo', service: 'other', data: {}, response: false });
+    release({}); await task;
+    expect(store.project('records:A', rows)).toEqual([]);
+    expect(store.project('records:B', rows)).toEqual(rows);
+  });
   it('unwraps only at the host boundary and preserves null envelopes', () => {
     expect(extractServicePayload({ context: {} })).toBeNull();
     expect(extractServicePayload({ context: {}, response: null })).toBeNull();

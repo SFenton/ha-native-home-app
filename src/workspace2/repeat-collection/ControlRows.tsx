@@ -6,6 +6,18 @@ import { Switch, TextInput } from '../editors/controls';
 import { SelectField } from '../../ui';
 import { clean } from './starters';
 import { flowById } from '../data/flow';
+import type { Shape } from '../../shared/composition/pipeline';
+
+export function searchWhere(props: RepeatNode['props'], field: string | undefined, id: string) {
+  if (!field) return props.where;
+  const predicate = { type: 'any' as const, of: [{ type: 'compare' as const, op: 'eq' as const, left: { type: 'text' as const, op: 'trim' as const, of: { type: 'read' as const, from: { type: 'local-state' as const, stateId: id }, as: 'string' as const, missing: 'unavailable' as const } }, right: { type: 'literal' as const, value: '' } }, { type: 'compare' as const, op: 'eq' as const, left: { type: 'text' as const, op: 'contains' as const, of: { type: 'text' as const, op: 'lower' as const, of: { type: 'item' as const, path: [field] } }, search: { type: 'text' as const, op: 'lower' as const, of: { type: 'read' as const, from: { type: 'local-state' as const, stateId: id }, as: 'string' as const, missing: 'unavailable' as const } } }, right: { type: 'literal' as const, value: true } }] };
+  return props.where ? { type: 'all' as const, of: [props.where, predicate] } : predicate;
+}
+export function searchField(shape: Shape | undefined): string | undefined {
+  const item = shape && typeof shape === 'object' && 'kind' in shape && shape.kind === 'array' ? shape.of : undefined;
+  const text = (shape: Shape | undefined): boolean => shape?.kind === 'string' || shape?.kind === 'union' && shape.of.some(member => member.kind === 'string');
+  return item && typeof item === 'object' && 'kind' in item && item.kind === 'object' ? ['title', 'name', 'label', 'id'].find(name => text(item.fields[name]?.shape)) ?? Object.keys(item.fields).find(name => text(item.fields[name]?.shape)) : undefined;
+}
 
 export function ControlRows({ path }: { path: EditorPath }) {
   const { document, onChange } = useRows(), node = valueAt(document, path) as RepeatNode;
@@ -16,10 +28,9 @@ export function ControlRows({ path }: { path: EditorPath }) {
   const state = (id: string) => { let next = id, index = 2; while (fields.some(field => field.id === next)) next = `${id}-${index++}`; return next; };
   const createSearch = () => {
     const id = state('search'), flow = flowById(document, props.providerId), shape = flow?.inputs.schema;
-    const item = shape?.kind === 'array' ? shape.of : undefined;
-    const field = item?.kind === 'object' ? ['title', 'name', 'label', 'id'].find(name => item.fields[name]?.shape.kind === 'string') : undefined;
+    const field = searchField(shape);
     const search = { ...props.search!, stateId: id };
-    const where = field ? { type: 'any' as const, of: [{ type: 'compare' as const, op: 'eq' as const, left: { type: 'text' as const, op: 'trim' as const, of: { type: 'read' as const, from: { type: 'local-state' as const, stateId: id }, as: 'string' as const, missing: 'unavailable' as const } }, right: { type: 'literal' as const, value: '' } }, { type: 'compare' as const, op: 'eq' as const, left: { type: 'text' as const, op: 'contains' as const, of: { type: 'text' as const, op: 'lower' as const, of: { type: 'item' as const, path: [field] } }, search: { type: 'text' as const, op: 'lower' as const, of: { type: 'read' as const, from: { type: 'local-state' as const, stateId: id }, as: 'string' as const, missing: 'unavailable' as const } } }, right: { type: 'literal' as const, value: true } }] } : undefined;
+    const where = searchWhere(props, field, id);
     const next = { ...props, search, ...(where ? { where } : {}), noMatchText: props.noMatchText ?? 'No matches' };
     onChange(replaceAt({ ...document, localState: [...fields, { id, type: 'string', initial: '', maxLength: 64 }] }, [...path, 'props'], clean(next) as never), 'repeat-search');
   };

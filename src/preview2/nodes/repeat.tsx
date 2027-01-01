@@ -16,6 +16,8 @@ import { RepeatCollection } from './repeat-collection';
 import { rememberRows } from '../../workspace2/data/liveRun';
 import { evaluateRepeatCollection } from '../../shared/composition/repeat-collection-evaluate';
 import { recordsSessionKey } from '../../workspace2/data/useRecords';
+import { rowKey } from '../../shared/composition/pipeline/paging';
+import { valueAt } from '../../shared/composition/evaluator';
 
 /** The width from which a window counts as regular for paging (`paging.regular`): an iPad or a wide landscape window, not a phone. */
 const REGULAR_WIDTH = 600;
@@ -167,20 +169,22 @@ function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId
   const session = recordsSessionKey(sourceId, inputs, context.sources, context.presentationId, context.frameIndex);
   useEffect(() => { rememberRows(sourceId, answer.records); }, [sourceId, answer.records]);
   const records = optimistic?.project(session, answer.records) ?? answer.records;
-  const visibleCount = evaluateRepeatCollection(node.props, answer.records, context.env, { host: 'page' }).matchedCount;
+  const localState = { ...Object.fromEntries((node.props.search ? [node.props.search.stateId] : []).concat((node.props.filters ?? []).map(filter => filter.stateId), node.props.sort ? [node.props.sort.stateId] : [], node.props.sort?.reverse ? [node.props.sort.reverse.stateId] : []).map(id => [id, context.field(id)?.initial ?? null])), ...context.env.localState };
+  const visibleCount = evaluateRepeatCollection(node.props, answer.records, { ...context.env, localState }, { host: 'page' }).matchedCount;
+  const removedKeys = node.props.key ? answer.records.flatMap(row => { const key = rowKey(valueAt(row, node.props.key!)); return key !== undefined && !records.some(held => rowKey(valueAt(held, node.props.key!)) === key) ? [key] : []; }) : [];
   const previous = useRef<Json[]>([]), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), holding = useRef(false), [held, setHeld] = useState<Json[] | undefined>(undefined);
+  if (records.length < previous.current.length && node.props.checkable && !holding.current && !held) holding.current = true;
   useEffect(() => {
-    if (records.length < previous.current.length && node.props.checkable && !holding.current) {
-      holding.current = true;
+    if (records.length < previous.current.length && node.props.checkable && holding.current && timer.current === undefined) {
       setHeld(previous.current); clearTimeout(timer.current);
-      timer.current = setTimeout(() => { holding.current = false; setHeld(undefined); }, 600);
+      timer.current = setTimeout(() => { holding.current = false; timer.current = undefined; previous.current = records; setHeld(undefined); }, 600);
     } else if (records.length >= previous.current.length) { holding.current = false; clearTimeout(timer.current); setHeld(undefined); }
     if (records.length >= previous.current.length) previous.current = records;
     return () => {};
   }, [records, node.props.checkable]);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const shown = held && records.length < held.length ? held : records;
-  const value = { ...answer, state: shown.length ? 'ready' : answer.state, records: shown, visibleCount };
+  const shown = holding.current && records.length < previous.current.length && node.props.checkable ? held ?? previous.current : records;
+  const value = { ...answer, state: shown.length ? 'ready' : answer.state, records: shown, visibleCount, removedKeys };
   return node.props.layout ? <RepeatCollection node={node} answer={value}/> : <RepeatBody node={node} answer={value}/>;
 }
 

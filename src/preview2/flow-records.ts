@@ -6,7 +6,7 @@ import type { Json } from '../shared/types';
 /** Where a records flow stands for a repeat: no answer yet, records, an empty list, an answer that cannot be read, or a failed run. */
 export type RecordsState = 'loading' | 'ready' | 'empty' | 'unavailable' | 'error';
 /** What a repeat draws from: the state and the records of the flow (`sh.repeat@1`); `stale` is a later failure that kept the last records. */
-export interface RecordsAnswer { state: RecordsState; records: Json[]; stale?: boolean; next?: 'ready'|'loading'|'error'; loadMore?: () => void; truncated?: boolean; page?: number; auto?: boolean; refresh?(): Promise<void>; refreshing?: boolean; sourceCount?: number; visibleCount?: number }
+export interface RecordsAnswer { state: RecordsState; records: Json[]; stale?: boolean; next?: 'ready'|'loading'|'error'; loadMore?: () => void; truncated?: boolean; page?: number; auto?: boolean; refresh?(): Promise<void>; refreshing?: boolean; sourceCount?: number; visibleCount?: number; removedKeys?: string[] }
 /**
  * Runs the flow of a source and gives its records. A hook, supplied by the host (the Studio runs the flow over sample, live or demo data); it is called
  * for the same flow on every render of one repeat. The preview never fetches, so with no host a repeat draws its placeholder.
