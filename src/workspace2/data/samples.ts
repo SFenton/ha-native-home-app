@@ -4,7 +4,6 @@ import {
   evaluatePipeline, heldResponse, inferShapeFromSamples, requestShape, type FlowContext, type PipelineInputs, type RunResult, type Shape,
 } from '../../shared/composition/pipeline';
 import { heldEntity, type NativeState } from '../../shared/native-state';
-import { localSample } from '../connections/api';
 
 /**
  * Samples (studio-pipes D4): the data a flow's editor and the simulator draw. They live beside the draft, in this browser, and are never part
@@ -137,14 +136,14 @@ export function flowData(inputs: PipelineInputs, held: { states?: ReadonlyMap<st
   const { request } = inputs;
   let response: Json | undefined, source: DataSource = 'none';
   if (request.type === 'entities' && !held.states?.size) { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
-  else {
+  else if (request.type !== 'http-request') {
     response = heldResponse(request, id => heldEntity(held.states?.get(id)));
     if (response !== undefined) source = 'live';
   }
   if (response === undefined && held.live !== undefined && !held.hide && (request.type === 'service-response' || request.type === 'ha-subscription')) { source = 'live'; response = held.live; }
   if (response === undefined && held.sample && !held.hide) { source = 'sample'; response = held.sample.json; }
   if (response === undefined && request.type === 'http-request' && !held.hide) {
-    const sample = localSample(request.requestId);
+    const sample = heldResponse(request, () => undefined);
     if (sample !== undefined) { source = 'sample'; response = sample; }
   }
   if (response === undefined && request.type === 'http-request' && held.live !== undefined && !held.hide) { source = 'live'; response = held.live; }

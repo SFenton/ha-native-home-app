@@ -157,6 +157,22 @@ function sourcesById(list: readonly Source[]): ReadonlyMap<string, Source> {
   return found;
 }
 
+/** Reads an object field or a list index; a dotted path is also accepted for preview data. */
+function flowPath(value: Json | undefined, path: readonly string[]): Json | undefined {
+  let at = value;
+  for (const segment of path) {
+    if (at && typeof at === 'object' && !Array.isArray(at) && Object.hasOwn(at, segment)) { at = at[segment]; continue; }
+    for (const key of segment.split('.')) {
+      if (Array.isArray(at)) {
+        if (!/^(0|[1-9]\d*)$/.test(key) || !Number.isSafeInteger(Number(key))) return undefined;
+        at = at[Number(key)];
+      } else if (at && typeof at === 'object' && Object.hasOwn(at, key)) at = at[key];
+      else return undefined;
+    }
+  }
+  return at;
+}
+
 /**
  * Resolves one source against the house. Returns `unavailable` fields for a model phase 1 does not resolve.
  * `entityOf` turns a `ha-entity`/`power-toggle` entity value (a literal or a read) into an entity id.
@@ -202,14 +218,14 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
 export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock): Environment {
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
-  /** The field of the one record a flow gives (a single value is read at `value`), run over the house. A flow that must ask a server has no answer here. */
+  /** The field of a flow's answer (a single value is read at `value`), from the house or a saved HTTP preview sample. */
   const readFlow = (inputs: PipelineInputs, path: string[]): ReadResult => {
-    if (!house.states) return loading;
+    if (!house.states && inputs.request.type !== 'http-request') return loading;
     const response = heldResponse(inputs.request, id => heldEntity(shownEntity(house, overlay, id)));
     if (response === undefined) return unavailable;
     const run = evaluatePipeline(inputs, response, { clock: clock ?? wallClock(), viewer: house.viewer, read: (id, at) => { const found = env.read(id, at); return found.status === 'value' ? found.value : undefined; } });
     if (run.status !== 'ok') return unavailable;
-    const found = path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, inputs.output.kind === 'scalar' ? { value: run.output } : run.output);
+    const found = flowPath(inputs.output.kind === 'scalar' ? { value: run.output } : run.output, path);
     return found === undefined || found === null ? unavailable : value(found);
   };
   const env: Environment = {
