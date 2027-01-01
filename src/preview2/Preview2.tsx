@@ -35,6 +35,8 @@ import { markTitle, useUseMarker } from './use-marker';
 import { useRepeatMark } from './repeat-marker';
 import { PreviewInkContext, type PreviewInk } from './ink';
 import { markPerson } from './grid-groups';
+import { refreshFlow, rememberedRows, subscribeSourcePublishes } from '../workspace2/data/liveRun';
+import { recordsSessionKey } from '../workspace2/data/useRecords';
 import { splitGeometry } from './split';
 import './preview2.css';
 import './duo-rig.css';
@@ -141,6 +143,8 @@ export default function Preview2(props: Preview2Props) {
   const [choose, setChoose] = useState<{ step: Extract<ActionStep, { type: 'choose-sheet' }>; message?: string; resolve(value?: string): void }>();
   const executor = useRef<ReturnType<typeof createPreviewActionEngine> | undefined>(undefined);
   const execution = useRef<{ control?: Json; controlValues?: Record<string, Json>; scope?: ItemScope; sender?: string }>({});
+  const recordRows = useRef(new Map<string, readonly Json[]>());
+  const refreshes = useRef(new Map<string, () => Promise<void>>());
   const declarations = useRef(new Map<string, number>());
   const [revision, setRevision] = useState(0);
   useEffect(() => { setRevision(value => value + 1); }, [document]);
@@ -169,6 +173,9 @@ export default function Preview2(props: Preview2Props) {
       environment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { ...get().overlay, optimistic: executor.current?.store }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } if (current.controlValues) env.controlValues = current.controlValues; return env; },
       liveEnvironment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { entities: {}, local: {} }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
       target: id => { const source = get().document.dataSources.find(item => item.id === id); return source?.kind === 'ha-entity' && source.entityId.type === 'literal' ? source.entityId.value : id.includes('.') ? id : undefined; },
+      rows: id => recordRows.current.get(id) ?? rememberedRows(id),
+      pipelineKey: id => { const current = get(), source = current.document.dataSources.find(item => item.id === id), sheet = current.nav.sheets.find(item => item.modalId === (current.surface.kind === 'page' ? '' : current.surface.sheetId ?? current.surface.id)); return source?.kind === 'model' && source.model === 'pipeline@1' ? recordsSessionKey(id, source.inputs, current.document.dataSources, sheet?.id, sheet ? Math.max(0, sheet.pages.indexOf(current.surface.id)) : 0) : id; },
+      refresh: target => { const id = target.sourceId ?? target.providerId; return id ? refreshes.current.get(id)?.() ?? refreshFlow(id) : Promise.resolve(); },
       field: id => get().document.localState?.find(field => field.id === id),
       local: id => localValue(get().document, get().overlay, id)?.value, setLocal: (id, value) => { const current = get(); if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') current.onOverlayChange({ ...current.overlay, local: { ...current.overlay.local, [id]: { type: typeof value, value } as import('../shared/composition/shell').LocalValue } }); },
       navigate: nav => { if (nav.type === 'back' || nav.type === 'dismiss') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); else if (nav.type === 'push' || nav.type === 'present' || nav.type === 'select-tab' || nav.type === 'dismiss-then-push') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); },
@@ -218,7 +225,7 @@ export default function Preview2(props: Preview2Props) {
         if (call.entityIds.length && !target.entity_id) target.entity_id = call.entityIds.length === 1 ? call.entityIds[0] : call.entityIds;
         const optimistic = authored?.optimistic?.filter(entry => 'target' in entry || delay > 0 || echo || plan.held?.some(held => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === held.entityId; }) || call.entityIds.some(id => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === id; }));
         const key = sender ?? `${call.domain}.${call.service}`;
-        void executor.current.engine.call({ id: `${call.domain}.${call.service}`, domain: call.domain, service: call.service, target: Object.keys(target).length ? target : undefined, data: call.data, response: false, timeoutMs: authored?.timeoutSeconds === undefined ? undefined : authored.timeoutSeconds * 1000, optimistic }, { controlKey: key, visualSite: key.split('#')[0], policy: control !== undefined ? 'latest' : 'ignore' });
+        void executor.current.engine.call({ id: `${call.domain}.${call.service}`, domain: call.domain, service: call.service, target: Object.keys(target).length ? target : undefined, data: call.data, response: false, timeoutMs: authored?.timeoutSeconds === undefined ? undefined : authored.timeoutSeconds * 1000, optimistic }, { controlKey: key, visualSite: key.includes('/check') || key.includes('/swipe/') ? key : key.split('#')[0], policy: control !== undefined ? 'latest' : 'ignore' });
       }
       deliverCall(call);
     } else lay(plan);
@@ -292,14 +299,22 @@ export default function Preview2(props: Preview2Props) {
   useEffect(() => {
     const store = executor.current?.store;
     if (!store || !house?.states) return;
-    for (const [id, entity] of house.states) for (const layer of store.entityLayers(id)) {
-      if (layer.target.type !== 'entity') continue;
-      const path = layer.target.path;
-      let value: Json | undefined = path.length === 1 && path[0] === 'state' ? entity.state : path[0] === 'attributes' && path[1] ? attributeOf(entity, path[1]) : undefined;
-      for (const segment of path.slice(2)) value = value && typeof value === 'object' && !Array.isArray(value) ? value[segment] : undefined;
-      if (value !== undefined) store.live(layer.target, value);
-    }
-  }, [house, revision]);
+    const publish = (ids: readonly string[] = [...house.states!.keys()]) => {
+      for (const id of ids) {
+        const entity = house.states?.get(id); if (!entity) continue;
+        for (const layer of store.entityLayers(id)) {
+          if (layer.target.type !== 'entity') continue;
+          const path = layer.target.path;
+          let value: Json | undefined = path.length === 1 && path[0] === 'state' ? entity.state : path[0] === 'attributes' && path[1] ? attributeOf(entity, path[1]) : undefined;
+          for (const segment of path.slice(2)) value = value && typeof value === 'object' && !Array.isArray(value) ? value[segment] : undefined;
+          if (value !== undefined) store.live(layer.target, value);
+        }
+      }
+    };
+    publish();
+    return live?.subscribe(publish);
+  }, [house, live, revision]);
+  useEffect(() => subscribeSourcePublishes((source, rows, change, complete) => { recordRows.current.set(source, rows); executor.current?.store.sourcePublished(source, rows, change, complete); }), []);
   const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
   const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock), [dataSources, resolvedHouse, displayOverlay, clock, captureVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const localState = document.localState;

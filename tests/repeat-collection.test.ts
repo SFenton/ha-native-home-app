@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { compileCompositionDocument } from '../src/shared/composition/compiler';
+import { evaluateRepeatCollection } from '../src/shared/composition/repeat-collection-evaluate';
+import { repeatChildRole } from '../src/shared/composition/repeat-collection';
+import { w08Story } from '../src/preview2/fixtures/w08-story';
+import { collectionColumns } from '../src/preview2/nodes/repeat-collection/grid';
+import type { RepeatProps } from '../src/shared/composition/schema';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { runRepeatEvaluation } from '../scripts/repeat-collection-evaluation-runner';
+
+const literal = (value: string) => ({ type: 'literal' as const, value });
+const item = (name: string) => ({ type: 'item' as const, path: [name] });
+const base = { providerId: 'records', axis: 'vertical', spacing: { type: 'token', name: 's' }, loadingText: 'Loading', emptyText: 'Empty', unavailableText: 'Unavailable', errorText: 'Error', staleText: 'Stale' } as const;
+describe('repeat collection', () => {
+  it('names the header independently of a placeholder', () => {
+    expect(repeatChildRole({ sections: { header: true } }, 1)).toBe('header');
+    expect(repeatChildRole({ placeholder: {}, sections: { header: true } }, 1)).toBe('placeholder');
+    expect(repeatChildRole({ placeholder: {}, sections: { header: true } }, 2)).toBe('header');
+  });
+  it('deduplicates NFC keys at the first position and keeps the latest value', () => {
+    const props = { ...base, layout: 'list', key: ['id'] } as RepeatProps;
+    const result = evaluateRepeatCollection(props, [{ id: 'e\u0301', title: 'old' }, { id: 'b' }, { id: 'é', title: 'new' }], { read: () => ({ status: 'unavailable' }) });
+    expect(result.rows.map(row => row.row)).toEqual([{ id: 'é', title: 'new' }, { id: 'b' }]);
+  });
+  it('groups and numbers empty declared sections', () => {
+    const props = { ...base, layout: 'list', key: ['id'], sections: { by: item('group'), order: { type: 'declared' }, values: [{ key: 'A', title: 'First' }, { key: 'B', title: 'Second' }], showEmpty: true } } as RepeatProps;
+    const result = evaluateRepeatCollection(props, [{ id: '1', group: 'B' }], { read: () => ({ status: 'unavailable' }) });
+    expect(result.sections.map(section => [section.title, section.count, section.index])).toEqual([['First', 0, 0], ['Second', 1, 1]]);
+  });
+  it('sorts missing values last in both directions', () => {
+    const rows = [{ id: '1', title: null }, { id: '2', title: 'A' }];
+    for (const direction of ['ascending', 'descending'] as const) {
+      const result = evaluateRepeatCollection({ ...base, layout: 'list', key: ['id'], order: [{ value: item('title'), kind: 'text', direction }] } as RepeatProps, rows, { read: () => ({ status: 'unavailable' }) });
+      expect(result.rows[0].row).toEqual({ id: '2', title: 'A' });
+    }
+  });
+  it('uses the shared grid formula', () => {
+    expect(collectionColumns(390, 160, 1, 4, 8)).toBe(2);
+    expect(collectionColumns(390, 160, 2, 4, 8, 3)).toBe(1);
+  });
+  it('compiles the isolated story and emits the capability', () => {
+    expect(compileCompositionDocument(w08Story().document).capabilities).toContain('sh.repeat-collection@1');
+  });
+  it('matches all collection evaluation cases', () => {
+    const directory = path.resolve(import.meta.dirname, '../contract/corpus/evaluation');
+    for (const name of readdirSync(directory).filter(name => name.startsWith('repeat-collection-'))) {
+      const entry = JSON.parse(readFileSync(path.join(directory, name), 'utf8'));
+      expect(runRepeatEvaluation(entry), name).toEqual(entry.expected);
+    }
+  });
+});

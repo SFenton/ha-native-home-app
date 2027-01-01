@@ -103,13 +103,13 @@ export function resolveHttpParams(inputs: PipelineInputs, context: FlowContext, 
 
 /** The kind of ordering a `sort` key uses, as a comparable: missing or wrongly typed values have none and sort last. */
 type Key = { text: string } | { number: number } | undefined;
-function sortKey(value: Json, kind: 'text' | 'number' | 'date', context: FlowContext): Key {
+export function sortKey(value: Json, kind: 'text' | 'number' | 'date', context: FlowContext): Key {
   if (kind === 'text') return typeof value === 'string' ? { text: value } : undefined;
   if (kind === 'number') return typeof value === 'number' ? { number: value } : undefined;
   const time = typeof value === 'string' ? resolved(value, context.clock) : undefined;
   return time !== undefined ? { number: time } : undefined;
 }
-function compareKeys(a: Key, b: Key): number {
+export function compareKeys(a: Key, b: Key): number {
   if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? 1 : -1;
   if ('text' in a) return compareText(a.text, (b as { text: string }).text);
   return a.number - (b as { number: number }).number;

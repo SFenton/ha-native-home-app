@@ -12,6 +12,8 @@ import { useElementWidth } from '../useElementWidth';
 import { Children } from './Children';
 import type { NodeOf } from './shared';
 import './repeat.css';
+import { RepeatCollection } from './repeat-collection';
+import { rememberRows } from '../../workspace2/data/liveRun';
 
 /** The width from which a window counts as regular for paging (`paging.regular`): an iPad or a wide landscape window, not a phone. */
 const REGULAR_WIDTH = 600;
@@ -160,8 +162,22 @@ function RepeatBody({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsA
 /** The flow a repeat reads, run by the host: a component of its own so the host's hook runs for the same flow on every render. */
 function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId: string; inputs: PipelineInputs; use: (id: string, inputs: PipelineInputs) => RecordsAnswer }) {
   const { optimistic } = useRender(), answer = use(sourceId, inputs);
+  useEffect(() => { rememberRows(sourceId, answer.records); }, [sourceId, answer.records]);
   const records = optimistic?.project(sourceId, answer.records) ?? answer.records;
-  return <RepeatBody node={node} answer={records === answer.records ? answer : { ...answer, state: records.length ? 'ready' : answer.state, records }}/>;
+  const previous = useRef<Json[]>([]), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), holding = useRef(false), [held, setHeld] = useState<Json[] | undefined>(undefined);
+  useEffect(() => {
+    if (records.length < previous.current.length && node.props.checkable && !holding.current) {
+      holding.current = true;
+      setHeld(previous.current); clearTimeout(timer.current);
+      timer.current = setTimeout(() => { holding.current = false; setHeld(undefined); }, 600);
+    } else if (records.length >= previous.current.length) { holding.current = false; clearTimeout(timer.current); setHeld(undefined); }
+    if (records.length >= previous.current.length) previous.current = records;
+    return () => {};
+  }, [records, node.props.checkable]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const shown = held && records.length < held.length ? held : records;
+  const value = shown === answer.records ? answer : { ...answer, state: shown.length ? 'ready' : answer.state, records: shown };
+  return node.props.layout ? <RepeatCollection node={node} answer={value}/> : <RepeatBody node={node} answer={value}/>;
 }
 
 /**
@@ -181,5 +197,5 @@ export function RepeatNode({ node }: { node: NodeOf<'repeat'> }) {
   const source = records?.sources.find((entry: CompositionDocument['dataSources'][number]) => entry.id === node.props.providerId);
   const inputs = source && source.kind === 'model' && source.model === 'pipeline@1' ? source.inputs as PipelineInputs : undefined;
   if (records && inputs) return <Fed node={node} sourceId={node.props.providerId} inputs={inputs} use={records.use}/>;
-  return <RepeatBody node={node} answer={{ state: 'loading', records: [] }}/>;
+  return node.props.layout ? <RepeatCollection node={node} answer={{ state: 'loading', records: [] }}/> : <RepeatBody node={node} answer={{ state: 'loading', records: [] }}/>;
 }

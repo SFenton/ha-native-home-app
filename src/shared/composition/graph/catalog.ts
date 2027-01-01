@@ -37,6 +37,7 @@ for (const [name, capability] of [['raw-state', 'raw-state'], ['last-changed', '
 add('operand.control', ['value'], document);
 add('operand.item', ['value'], ['flow-step', 'flow-output', 'repeat'], ['sh.pipeline-operands@1']);
 add('operand.index', ['value'], ['flow-step', 'flow-output', 'repeat', 'placeholder'], ['sh.repeat@1']);
+add('operand.section', ['value'], ['section'], ['sh.repeat-collection@1']);
 add('operand.param', ['value'], flow, ['sh.pipeline-operands@1']);
 add('operand.clock', ['today', 'now'], all, ['sh.pipeline-operands@1']);
 add('operand.clock', ['now-second'], document, ['sh.pipeline-operands@1', 'sh.countdown@1']);

@@ -62,7 +62,7 @@ export default function OutputSection({ inputs, edit, flowId }: { inputs: Pipeli
         <TextInput label="Up to" number value={String(inputs.output.max)} onCommit={text => { const max = Math.floor(Number(text)); if (Number.isFinite(max) && max >= 1 && max <= 100) edit(held => held.output.kind === 'rows' ? { ...held, output: { ...held.output, max } } : held); }}/></div>
     </>}
     {inputs.output.kind === 'records' && <div className="w2-picker-row"><span className="w2-row-label">Up to</span>
-      <TextInput label="Up to" number value={String(inputs.output.max)} onCommit={text => { const max = Math.floor(Number(text)); if (Number.isFinite(max) && max >= 1 && max <= 100) edit(held => held.output.kind === 'records' ? { ...held, output: { ...held.output, max } } : held); }}/></div>}
+      <TextInput label="Up to" number value={String(inputs.output.max)} onCommit={text => { const max = Math.floor(Number(text)); if (Number.isFinite(max) && max >= 1 && max <= 500) edit(held => held.output.kind === 'records' ? { ...held, output: { ...held.output, max } } : held); }}/></div>}
     {options.length === 0 && <p className="w2-caption">The steps do not give anything to use yet.</p>}
   </section>;
 }

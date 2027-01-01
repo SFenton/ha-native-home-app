@@ -97,8 +97,9 @@ function walkOperand(operand: PipelineOperand, scope: TypeScope, at: string, fac
   budget.nodes -= 1;
   accounting?.enter(at, depth, true, budget.nodes);
   const sub = (child: PipelineOperand, ...parts: (string | number)[]) => walkOperand(child, scope, parts.reduce<string>(join, at), facts, budget, depth + 1, accounting);
-  if ((operand as { type: string }).type === 'step') { report(facts, 'invalid_combination', at); return ANY; }
+  if (['step', 'section'].includes((operand as { type: string }).type)) { report(facts, 'invalid_combination', at); return ANY; }
   switch (operand.type) {
+    case 'section': report(facts, 'invalid_combination', at); return ANY;
     case 'literal': {
       const value = operand.value;
       const size = (candidate: unknown, level: number): boolean => typeof candidate === 'string' ? candidate.length <= 2000

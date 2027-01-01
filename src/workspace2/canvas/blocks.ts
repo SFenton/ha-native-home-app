@@ -10,7 +10,7 @@ import { indexGraph, type CanvasGraphIndex } from './graph-index';
 const words: Record<string, string> = {
   'boolean': 'Yes / No', 'entity-id': 'Entity ID', 'structured': 'Structured Value', 'source': 'Entity',
   'read': 'Attribute', 'raw-state': 'Raw State', 'last-changed': 'Last Changed', 'list-count': 'List Size', 'list-includes': 'List Contains',
-  'viewer': 'Viewer Value', 'control': 'Control Value', 'item': 'This Item', 'index': 'Item Position', 'param': 'Flow Setting',
+  'viewer': 'Viewer Value', 'control': 'Control Value', 'item': 'This Item', 'index': 'Item Position', 'section': 'Section Value', 'param': 'Flow Setting',
   'today': 'Today', 'now': 'Now', 'now-second': 'Now Each Second', 'days-between': 'Days Between', 'seconds-between': 'Seconds Between',
   'progress': 'Progress Between', 'map': 'Match Value', 'choose': 'If / Otherwise', 'list': 'Make List', 'object': 'Make Record',
   'count': 'How Many Checks', 'format': 'Format', 'state': 'Entity State', 'numeric': 'Entity Number',

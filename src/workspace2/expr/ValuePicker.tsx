@@ -147,7 +147,10 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
     if (repeat && !flow) {
       for (const info of itemFieldInfos({ item: repeat.item, params: [] })) if (!itemKind || itemKind === info.kind)
         out.push({ group: 'item', label: info.name, make: () => ({ document: draft.get(), operand: { type: 'item', path: [info.name] }, kind: info.kind, closed: info.values }) });
-      if (!itemKind || itemKind === 'number') out.push({ group: 'item', label: 'Position', make: () => ({ document: draft.get(), operand: { type: 'index' }, kind: 'number' }) });
+      if (repeat.section) {
+        if (!itemKind || itemKind === 'text') out.push({ group: 'item', label: 'Section key', make: () => ({ document: draft.get(), operand: { type: 'section', field: 'key' }, kind: 'text' }) });
+        if (!itemKind || itemKind === 'number') for (const field of ['count', 'index'] as const) out.push({ group: 'item', label: field === 'count' ? 'Section count' : 'Section position', make: () => ({ document: draft.get(), operand: { type: 'section', field }, kind: 'number' }) });
+      } else if (!itemKind || itemKind === 'number') out.push({ group: 'item', label: 'Position', make: () => ({ document: draft.get(), operand: { type: 'index' }, kind: 'number' }) });
     }
     // The clock to the second (`sh.countdown@1`): a flow runs on the minute clock, so only a page offers it.
     if (groups.includes('time')) out.push({ group: 'time', label: words.nowSecond, make: () => ({ document: draft.get(), operand: { type: 'clock', part: 'now-second' }, kind: 'date' }) });

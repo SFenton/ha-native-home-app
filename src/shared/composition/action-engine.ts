@@ -24,6 +24,7 @@ export interface ActionHost {
   now?(): number; later?(ms: number, callback: () => void): () => void; sleep?(ms: number): Promise<void>;
   uuid?(): string; revision?(): number; environment?(): Environment; liveEnvironment?(): Environment;
   refresh?(target: { sourceId?: string; providerId?: string }): Promise<void>;
+  pipelineKey?(sourceId: string): string;
   confirm?(step: Extract<ActionStep, { type: 'confirm' }>, message?: string): Promise<boolean>;
   choose?(step: Extract<ActionStep, { type: 'choose-sheet' }>, message?: string): Promise<string | undefined>;
   navigate?(action: Extract<ActionStep, { type: 'navigate' }>['action']): void;
@@ -181,7 +182,7 @@ export class ActionEngine {
       if (val !== undefined) this.store?.commit({ target: { type: 'local', id: entry.target.stateId }, owner, value: val }, this.host['local']?.(entry.target.stateId));
     } else if (entry.target.type === 'pipeline-item' && 'op' in entry) {
       const key = evaluated(entry.target.key.value); if (typeof key !== 'string' && typeof key !== 'number') return;
-      const target: OptimisticTarget = { type: 'pipeline', sourceId: entry.target.sourceId, field: entry.target.key.field, key };
+      const target: OptimisticTarget = { type: 'pipeline', sourceId: this.host.pipelineKey?.(entry.target.sourceId) ?? entry.target.sourceId, field: entry.target.key.field, key };
       const common = { target, owner, revertMs: revertMs(entry), clearOn: entry.clearOn ?? 'liveChange' as const, failsOnTimeout: entry.failsOnTimeout };
       if (entry.op === 'remove') this.store?.commit({ ...common, op: 'remove', value: null }, undefined);
       if (entry.op === 'insert') { const value = evaluated(entry.item); if (value !== undefined) this.store?.commit({ ...common, op: 'insert', at: entry.at, value }, undefined); }
@@ -210,6 +211,15 @@ export class ActionEngine {
     const text = (operand: Parameters<typeof evaluateOperand>[0] | undefined, fallback = '') => { const val = operand ? evaluate(operand) : undefined; return typeof val === 'string' ? val : fallback; };
     const stepOwner = (): OptimisticOwner => ({ visualSite, controlKey: key, generation });
     const shown: OptimisticOwner[] = [];
+    const owners = [stepOwner()];
+    const tracked = (steps: readonly ActionStep[], path = '', depth = 0) => steps.forEach((step, index) => {
+      const id = step.id ?? `${depth}:${index}`, control = `${key}/${id}`;
+      if (step.type === 'call-service' || step.type === 'http-request') owners.push({ visualSite, controlKey: control, generation: (this.generations.get(control) ?? 0) + 1 });
+      if (step.type === 'call-service') { if (step.onSuccess) tracked(step.onSuccess, path, depth + 1); if (step.onError) tracked(step.onError.steps, path, depth + 1); }
+      if (step.type === 'choose-sheet') for (const option of step.options) if (option.steps) tracked(option.steps, path, depth + 1);
+    });
+    tracked(sequence.steps);
+    if (sequence.undo && 'action' in sequence.undo) this.store?.retain(owners);
     const prompt = async (step: Extract<ActionStep, { type: 'confirm' }>, message?: string) => {
       const viewer = environment().viewer?.userId;
       if (viewer !== undefined && step.exemptUserIds?.includes(viewer)) return true;
@@ -234,7 +244,8 @@ export class ActionEngine {
           const params: Record<string, Json> = {};
           for (const [name, operand] of Object.entries(step.params)) { const val = evaluate(operand); if (val !== undefined) params[name] = val; }
           const body = step.body ? evaluate(step.body) : undefined;
-          const outcome = await this.call({ id, domain: 'http', service: step.requestId, http: { requestId: step.requestId, ...(body !== undefined ? { body } : {}) }, data: params, response: step.id !== undefined, timeoutMs: 30_000 }, { controlKey: `${key}/${id}`, visualSite, policy: 'replace' });
+          const child = `${key}/${id}`; const owner = { visualSite, controlKey: child, generation: (this.generations.get(child) ?? 0) + 1 }; owners.push(owner); if (sequence.undo && 'action' in sequence.undo) this.store?.retain([owner]);
+          const outcome = await this.call({ id, domain: 'http', service: step.requestId, http: { requestId: step.requestId, ...(body !== undefined ? { body } : {}) }, data: params, response: step.id !== undefined, timeoutMs: 30_000 }, { controlKey: child, visualSite, policy: 'replace' });
           if (outcome.state !== 'succeeded') return fail(step);
           if (outcome.result !== undefined) results[id] = outcome.result;
           for (const sourceId of step.refresh ?? []) await this.host.refresh?.({ sourceId });
@@ -259,7 +270,8 @@ export class ActionEngine {
             }
             return true;
           } };
-          const outcome = await this.call(call, { controlKey: `${key}/${id}`, visualSite, policy: 'replace' });
+          const child = `${key}/${id}`; const owner = { visualSite, controlKey: child, generation: (this.generations.get(child) ?? 0) + 1 }; owners.push(owner); if (sequence.undo && 'action' in sequence.undo) this.store?.retain([owner]);
+          const outcome = await this.call(call, { controlKey: child, visualSite, policy: 'replace' });
           if (outcome.result !== undefined) results[id] = outcome.result;
           if (outcome.state === 'failed' && step.onError) {
             states[id] = 'failed';
@@ -322,6 +334,10 @@ export class ActionEngine {
     try { status = await run(sequence.steps); }
     finally { if (this.inFlight.get(key) === marker) this.inFlight.delete(key); this.states.set(key, status.state === 'superseded' || status.state === 'ignored' ? 'idle' : status.state); this.changed(); }
     if (status.state === 'succeeded') for (const owner of shown) this.store?.accepted(owner);
+    if (status.state === 'failed' || status.state === 'cancelled') {
+      this.store?.releaseGroup(owners);
+      for (const owner of shown) if (status.state === 'failed') this.store?.reject(owner); else this.store?.rollback(owner);
+    }
     if (status.state === 'failed') this.host.failure?.(status.message ?? "Couldn't complete the action.");
     if (status.state === 'succeeded' && sequence.undo) {
       const spec = sequence.undo, message = text(spec.message);
@@ -331,14 +347,19 @@ export class ActionEngine {
         if (step.type === 'set-local') return localScalar(step.value) || evaluate(step.value) !== undefined;
         return true;
       });
-      if (message && message.length <= 80 && (!('action' in spec) || resolvable(spec.action.steps))) options.toast?.({ message, label: spec.label ?? 'Undo', durationMs: spec.durationMs ?? ACTION_LIMITS.undoMs.fallback, site: visualSite, run: async () => {
+      if (message && message.length <= 80 && (!('action' in spec) || resolvable(spec.action.steps))) {
+        if ('action' in spec) (this.host.later ?? later)((spec.durationMs ?? ACTION_LIMITS.undoMs.fallback) + 30_000, () => this.store?.releaseGroup(owners));
+        options.toast?.({ message, label: spec.label ?? 'Undo', durationMs: spec.durationMs ?? ACTION_LIMITS.undoMs.fallback, site: visualSite, run: async () => {
         if ('rollback' in spec) this.store?.rollback({ visualSite, controlKey: key, generation });
         else {
+          this.store?.beginUndo(owners);
           const undo = await this.sequence({ type: 'sequence', steps: spec.action.steps }, { controlKey: `${key}#undo`, visualSite, results, states });
-          if (undo.state === 'failed') this.host.failure?.("Couldn't undo.");
+          this.store?.endUndo(owners, undo.state === 'succeeded');
+          if (undo.state === 'failed' || undo.state === 'cancelled') this.host.failure?.("Couldn't undo.");
         }
-      } });
-    }
+        } });
+      } else this.store?.releaseGroup(owners);
+    } else if (status.state === 'succeeded') this.store?.releaseGroup(owners);
     return status;
   }
 }

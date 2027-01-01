@@ -6,6 +6,7 @@ import { surfaceWord } from './outline';
 import { componentUses } from '../shared/composition/components';
 import { levelStack, type NavSurface } from '../preview2/navigation';
 import { sheetForLevel } from './selection';
+import { repeatChildRole } from '../shared/composition/repeat-collection';
 
 /** The name of a saved component. */
 const componentName = (document: CompositionDocument, id: string | undefined) => document.componentLibrary?.find(entry => entry.id === id)?.name;
@@ -127,7 +128,9 @@ export function levelRows(document: CompositionDocument, index: DocumentIndex, l
     const container = childSlots(node).length > 0, count = container ? index.children(key).length : 0;
     const rule = 'visibleWhen' in node && Boolean(node.visibleWhen);
     const linked = entry.bodyPath !== undefined;
-    rows.push({ key, title: linked ? componentName(document, entry.component) ?? node.title : node.title, icon: (node as { icon?: { name: string } }).icon?.name, type: node.type, typeWord: typeName(node), container, count, rule, context: rowContext(node, count, container, rule),
+    const parent = index.get(level)?.node, role = parent?.type === 'repeat' ? repeatChildRole(parent.props, Number(entry.path.at(-1))) : undefined;
+    const title = role === 'cell' ? 'Cell' : role === 'placeholder' ? 'Placeholder' : role === 'header' ? 'Section header' : linked ? componentName(document, entry.component) ?? node.title : node.title;
+    rows.push({ key, title, icon: (node as { icon?: { name: string } }).icon?.name, type: node.type, typeWord: typeName(node), container, count, rule, context: rowContext(node, count, container, rule),
       ...(linked ? { linked, places: entry.component ? componentUses(document, entry.component).length : 0 } : {}) });
     if (overlay && index.get(level)?.node?.type === 'overlay') {
       const at = overlay.children.findIndex(child => child.id === node.id);

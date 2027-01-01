@@ -32,6 +32,7 @@ import { scheduleEditorPropsSchema } from './schedule-editor';
 import { sequenceActionSchema } from './action-schema';
 import { httpRequestAction, remoteImageA11y, remoteImageProps } from './http-request';
 import { presentActionSchema, presentParametersSchema } from './present-action';
+import { repeatCollectionProps } from './repeat-collection';
 
 export { badgeSchema };
 
@@ -892,7 +893,8 @@ const repeatPaging = object({
  */
 export const weatherRecordSetKinds = ['weather-briefing', 'weather-hourly'] as const;
 const repeatProps = object({
-  providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 200).optional(),
+  ...repeatCollectionProps,
+  providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 500).optional(),
   recordSet: z.enum(weatherRecordSetKinds).optional(),
   paging: repeatPaging.optional(), loadMore: object({ label:z.string().max(240).optional(),loadingLabel:z.string().max(240).optional(),retryLabel:z.string().max(240).optional(),trigger:z.enum(['button','near-end']) }).optional(), truncatedText:z.string().max(240).optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
   cellMinHeight: integer(1, 320).optional(), messageMinHeight: integer(1, 320).optional(),
@@ -1243,7 +1245,7 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   componentRef,
   object({ ...node, type: z.literal('stack'), props: stackProps, action: ruledAction.optional(), a11y: stackA11y.optional(), children: z.array(compositionNodeSchema).max(100) }),
   shapeNode, symbolPart, remoteImage,
-  object({ ...node, type: z.literal('repeat'), props: repeatProps, children: z.array(compositionNodeSchema).min(1).max(2) }),
+  object({ ...node, type: z.literal('repeat'), props: repeatProps, children: z.array(compositionNodeSchema).min(1).max(3) }),
   chartNode, gaugeNode,
   dialNode, arcTrackNode, avatarNode, dialControlNode,
 ])) as unknown as z.ZodType<CompositionNode>;
