@@ -6,6 +6,7 @@ import { flowData, useSample } from './samples';
 import { studioClock } from './useFlowData';
 import { useLiveRun } from './liveRun';
 import { useLogicFields } from '../logic-fields/LogicFields';
+import { useHttpCapture } from '../connections/api';
 
 /** What a step did to the data: how many items arrived, how many it left, and the first item. `undefined` while there is no data. */
 export interface StepOutcome { before: number | null; after: number | null; first?: Json }
@@ -24,7 +25,8 @@ export function useStepOutcome(flowId: string, inputs: PipelineInputs | undefine
   const { house } = useWorkspaceData();
   const suspended = useLogicFields()?.suspended;
   const { sample, hide } = useSample(flowId), run = useLiveRun(flowId, suspended ? undefined : inputs);
-  return useMemo(() => inputs ? stepOutcome(inputs, index, { states: house?.states, sample, hide, live: run.answer?.response, context: { clock: studioClock(), viewer: house?.viewer } }) : undefined, [inputs, index, house?.states, house?.viewer, sample, hide, run.answer]);
+  const capture = useHttpCapture(inputs?.request.type === 'http-request' ? inputs.request.requestId : undefined);
+  return useMemo(() => inputs ? stepOutcome(inputs, index, { states: house?.states, sample, hide, live: run.answer?.response, context: { clock: studioClock(), viewer: house?.viewer } }) : undefined, [inputs, index, house?.states, house?.viewer, sample, hide, run.answer, capture.sample]);
 }
 
 /** The words under a Filter: "Keeps 3 of 14 items." and, when a field is optional, "Items with no due date are left out." */

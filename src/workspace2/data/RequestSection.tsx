@@ -13,6 +13,7 @@ import { useRows } from '../rowsContext';
 import { useLogicFields } from '../logic-fields/LogicFields';
 import { HttpRequestPicker } from '../connections/HttpRequestPicker';
 import { HttpOperands } from '../connections/HttpValues';
+import { useHttpCapture } from '../connections/api';
 
 const forecastWords: Record<typeof forecastTypes[number], string> = { daily: 'Daily', hourly: 'Hourly', twice_daily: 'Twice Daily' };
 const feedWords = { 'todo-items': 'To-do Items', 'weather-forecast': 'Weather Forecast' } as const;
@@ -34,6 +35,7 @@ export default function RequestSection({ inputs, edit, flowId }: { inputs: Pipel
   const rows = useRows(), canvas = useLogicFields();
   const at = rows.document.dataSources.findIndex(source => source.id === flowId);
   const request = inputs.request, kind = requestKind(request), entity = entityOf(request);
+  const capture = useHttpCapture(request.type === 'http-request' ? request.requestId : undefined);
   const setKind = (next: RequestKind) => {
     const domain = next === 'service' || next === 'live-list' ? 'todo' : next === 'group' ? 'light' : 'sensor';
     edit(held => defaultInputs(next, held.title, { entityId: entities.find(row => row.domain === domain)?.entityId }));
@@ -55,6 +57,7 @@ export default function RequestSection({ inputs, edit, flowId }: { inputs: Pipel
     </>}
     {request.type === 'http-request' && <><HttpRequestPicker value={request.requestId} onChange={requestId => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, requestId } } : held)}/>
       <HttpOperands label="Parameters (operand JSON)" value={request.params} onChange={params => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, params } } : held)}/>
+      {capture.shape && <button type="button" onClick={() => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, responseShape: capture.shape! } } : held)}>Apply captured shape</button>}
       <div className="w2-picker-row"><span className="w2-row-label">Timeout (seconds)</span><TextInput label="Timeout seconds" number value={String(request.timeoutSeconds)} onCommit={value => edit(held => held.request.type === 'http-request' ? { ...held, request: { ...held.request, timeoutSeconds: Math.max(1, Math.min(30, Number(value) || 1)) } } : held)}/></div></>}
     {request.type === 'entity-attribute' && <>
       <EntityField label="Entity" entityId={entity} onPick={row => edit(held => held.request.type === 'entity-attribute' ? { ...held, request: { ...held.request, entityId: { type: 'literal', value: row.entityId } } } : held)}/>

@@ -22,9 +22,9 @@ const pair = z.strictObject({ name: z.string().min(1).max(128), value: z.string(
 const bodyTemplate = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('none') }), z.strictObject({ type: z.literal('json'), value: z.json() }),
   z.strictObject({ type: z.literal('form'), fields: z.array(pair).max(32) }),
-  z.strictObject({ type: z.literal('client-json'), maxBytes: z.number().int().min(1).max(262144) }),
+  z.strictObject({ type: z.literal('client-json'), maxBytes: z.number().int().min(1).max(262144).default(262144) }),
   z.strictObject({ type: z.literal('upload'), encoding: z.enum(['multipart', 'binary']), fileField: z.string().optional(), fields: z.array(pair).max(32).optional(),
-    contentTypes: z.array(z.string()).min(1).max(16), maxBytes: z.number().int().min(1).max(15728640) }),
+    contentTypes: z.array(z.string()).min(1).max(16), maxBytes: z.number().int().min(1).max(15728640).default(15728640) }),
 ]);
 const request = z.strictObject({ id, connectionId: id, name: z.string().min(1).max(80), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   params: z.array(param).max(16), pathTemplate: z.string().max(2048), queryTemplate: z.array(pair).max(32), headersTemplate: z.array(pair).max(16),

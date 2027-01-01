@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { httpRequestAction, httpRequestRef, httpBindingTarget } from '../src/shared/composition/http-request';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
-import { mapBrokerError } from '../server/http-connections';
+import { brokerRequest, mapBrokerError } from '../server/http-connections';
 import { pictureType } from '../server/ha';
 import { fakeHomeAssistant } from './fake-ha-publication';
 import { operationSchema } from '../src/shared/composition/form-flow';
@@ -53,6 +53,12 @@ describe('HTTP connector', () => {
     for (const [code, status] of Object.entries(table)) expect(mapBrokerError('test', code)).toMatchObject({ status, details: { reason: code } });
     expect(mapBrokerError('test', 'private raw value').status).toBe(503);
     expect(pictureType(Buffer.from([0xff, 0xd8, 0xff]))).toBe('image/jpeg');
+  });
+  it('normalizes omitted broker body limits and preserves explicit limits', () => {
+    expect(brokerRequest.parse({ ...request, bodyTemplate: { type: 'client-json' } }).bodyTemplate).toEqual({ type: 'client-json', maxBytes: 262144 });
+    expect(brokerRequest.parse({ ...request, bodyTemplate: { type: 'client-json', maxBytes: 2048 } }).bodyTemplate).toEqual({ type: 'client-json', maxBytes: 2048 });
+    expect(brokerRequest.parse({ ...request, bodyTemplate: { type: 'upload', encoding: 'binary', contentTypes: ['image/png'] } }).bodyTemplate).toEqual({ type: 'upload', encoding: 'binary', contentTypes: ['image/png'], maxBytes: 15728640 });
+    expect(brokerRequest.parse({ ...request, bodyTemplate: { type: 'upload', encoding: 'binary', contentTypes: ['image/png'], maxBytes: 2048 } }).bodyTemplate).toEqual({ type: 'upload', encoding: 'binary', contentTypes: ['image/png'], maxBytes: 2048 });
   });
   it('routes JSON, mismatched IDs, response validation and secret refusal', async () => {
     const fake = await fakeHomeAssistant({ token: 'demo-token', broker: message => {

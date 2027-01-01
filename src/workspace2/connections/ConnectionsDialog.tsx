@@ -1,20 +1,29 @@
 import { useEffect, useState } from 'react';
-import { broker, connectionDraft, localImage, localSample, requestDraft, type BrokerRequest, type BrokerResult, type Connection } from './api';
+import { AlertDialog } from '@base-ui/react/alert-dialog';
+import { broker, connectionDraft, localImage, localSample, localShape, requestDraft, type BrokerRequest, type BrokerResult, type Connection } from './api';
 import { SecretField } from './SecretField';
 import { HttpValues } from './HttpValues';
+import { capturedShape } from '../data/samples';
+import type { Json } from '../../shared/types';
 import './connections.css';
 
 const field = (label: string, value: string, set: (value: string) => void, type = 'text') => <label>{label}<input type={type} value={value} onChange={event => set(event.target.value)}/></label>;
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 const writeConnection = (connection: Connection) => { const { hasSecret: _secret, headers, ...rest } = connection; return { ...rest, ...(headers ? { headers: headers.map(({ name, value }) => ({ name, ...(value === undefined ? {} : { value }) })) } : {}) }; };
 const writeRequest = (request: BrokerRequest) => { const { published: _published, ...rest } = request; return rest; };
-function parse<T>(value: string, fallback: T): T { try { return JSON.parse(value) as T; } catch { return fallback; } }
+function plain(value: unknown): value is Record<string, Json> { return value !== null && typeof value === 'object' && !Array.isArray(value); }
+function parsed(value: string, object = false): { value?: Json; error?: string } {
+  if (!value.trim()) return object ? { value: {} } : {};
+  try { const parsed = JSON.parse(value) as Json; if (object && !plain(parsed)) return { error: 'Parameters must be a JSON object.' }; return { value: parsed }; }
+  catch { return { error: object ? 'Parameters must be valid JSON.' : 'Body must be valid JSON.' }; }
+}
 
 export default function ConnectionsDialog() {
   const [connections, setConnections] = useState<Connection[]>([]), [requests, setRequests] = useState<BrokerRequest[]>([]);
   const [connection, setConnection] = useState<Connection>(), [request, setRequest] = useState<BrokerRequest>();
   const [revision, setRevision] = useState(0), [error, setError] = useState(''), [status, setStatus] = useState('Loading…'), [warning, setWarning] = useState('');
   const [test, setTest] = useState<BrokerResult>(), [params, setParams] = useState('{}'), [body, setBody] = useState(''), [confirm, setConfirm] = useState(false);
+  const [testError, setTestError] = useState('');
   const [file, setFile] = useState<{ contentType: string; filename: string; base64: string }>();
   const load = async () => {
     setStatus('Loading…'); setError('');
@@ -33,10 +42,21 @@ export default function ConnectionsDialog() {
     const result = await broker<{ request: BrokerRequest }>(`requests/${request.id}`, 'PUT', { request: writeRequest(request), expectedRevision: revision || undefined });
     setRequest(result.request);
   });
-  const testRequest = () => request && run(async () => {
-    const result = await broker<BrokerResult>(`requests/${request.id}/test`, 'POST', { params: parse(params, {}), ...(body ? { body: parse(body, null) } : {}), ...(request.method !== 'GET' ? { confirmWrite: confirm } : {}), ...(file ? { file } : {}) });
+  const validateTest = () => {
+    const p = parsed(params, true), b = parsed(body);
+    if (p.error || b.error) { setTestError(p.error ?? b.error!); return; }
+    setTestError(''); return { params: p.value as Record<string, Json>, ...(b.value !== undefined ? { body: b.value } : {}) };
+  };
+  const beginTest = () => {
+    const values = validateTest(); if (!values || !request) return;
+    if (request.method !== 'GET') { setConfirm(true); return; }
+    void testRequest(values);
+  };
+  const testRequest = (values: { params: Record<string, Json>; body?: Json }, confirmed = false) => request && run(async () => {
+    const result = await broker<BrokerResult>(`requests/${request.id}/test`, 'POST', { ...values, ...(request.method !== 'GET' ? { confirmWrite: confirmed } : {}), ...(file ? { file } : {}) });
     setTest(result);
   });
+  const origin = connections.find(item => item.id === request?.connectionId)?.baseUrl ?? request?.connectionId ?? '';
   return <div className="w2-http"><h3>Connections &amp; Requests</h3>
     <p className="w2-caption">Home Assistant stores the connection and its secrets; published documents hold only request IDs and parameters. <button type="button" onClick={() => void load()}>Reload</button></p>
     {status && <p role="status">{status}</p>}{error && <p role="alert" className="w2-error-text">{error}</p>}{warning && <p role="alert">{warning}</p>}
@@ -72,13 +92,21 @@ export default function ConnectionsDialog() {
         <label><input type="checkbox" checked={request.allowWrite} onChange={event => setRequest({ ...request, allowWrite: event.target.checked })}/> Allow writes</label>
         {field('Cache seconds', String(request.cacheSeconds), value => setRequest({ ...request, cacheSeconds: Number(value) }), 'number')}
         <button type="button" onClick={saveRequest}>Save Request</button><button type="button" onClick={() => void run(async () => { await broker(`requests/${request.id}`, 'DELETE', { expectedRevision: revision || undefined }); setRequest(undefined); })}>Delete Request</button>
-        <h4>Test Request</h4><label>Parameters (JSON)<textarea value={params} onChange={event => setParams(event.target.value)}/></label><label>Body (JSON)<textarea value={body} onChange={event => setBody(event.target.value)}/></label>
+        <h4>Test Request</h4><label>Parameters (JSON)<textarea value={params} onChange={event => { setParams(event.target.value); setConfirm(false); setTestError(''); }}/></label><label>Body (JSON)<textarea value={body} onChange={event => { setBody(event.target.value); setConfirm(false); setTestError(''); }}/></label>
         <label>Upload (256 KiB maximum)<input type="file" onChange={event => { const chosen = event.target.files?.[0]; if (!chosen) { setFile(undefined); return; } if (chosen.size > 262144) { setError('The upload is too large.'); return; } const reader = new FileReader(); reader.onload = () => setFile({ contentType: chosen.type, filename: chosen.name, base64: String(reader.result).split(',')[1] }); reader.readAsDataURL(chosen); }}/></label>
-        {request.method !== 'GET' && <label><input type="checkbox" checked={confirm} onChange={event => setConfirm(event.target.checked)}/> Confirm {request.method} to {connections.find(item => item.id === request.connectionId)?.baseUrl ?? request.connectionId}</label>}
-        <button type="button" disabled={request.method !== 'GET' && !confirm} onClick={testRequest}>Run Test</button>
+        {testError && <p role="alert" className="w2-error-text">{testError}</p>}
+        <button type="button" onClick={beginTest}>Run Test</button>
         {test && <div role="status"><p>{test.status} · {test.durationMs} ms · {test.bytes} bytes</p>{test.image ? <img alt="Test response" src={`data:${test.image.mimeType};base64,${test.image.base64}`}/> : <pre>{json(test.body)}</pre>}
-          <button type="button" onClick={() => { localSample(request.id, test.body ?? null); if (test.image) localImage(request.id, test.image); setStatus('Response shape saved locally for preview.'); }}>Use as response shape</button><button type="button" onClick={() => { localSample(request.id, test.body ?? null); if (test.image) localImage(request.id, test.image); }}>Keep as sample</button></div>}
+          <button type="button" disabled={test.body === undefined} onClick={() => { if (test.body !== undefined) localShape(request.id, capturedShape(test.body)); setStatus('Response shape saved locally for preview.'); }}>Use as response shape</button>
+          <button type="button" onClick={() => { if (test.body !== undefined) localSample(request.id, test.body); if (test.image) localImage(request.id, test.image); setStatus('Sample saved locally for preview.'); }}>Keep as sample</button></div>}
       </div>}
     </section></div>
+    <AlertDialog.Root open={confirm} onOpenChange={setConfirm}><AlertDialog.Portal><AlertDialog.Backdrop className="w2-backdrop"/><AlertDialog.Viewport className="w2-dialog-viewport"><AlertDialog.Popup className="w2-scope w2-dialog w2-dialog-s">
+      <header className="w2-dialog-head"><AlertDialog.Title>Confirm {request?.method} request?</AlertDialog.Title></header>
+      <AlertDialog.Description className="w2-dialog-text">{request?.name} · {origin}</AlertDialog.Description>
+      <footer className="w2-dialog-foot"><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="w2-primary" onClick={() => {
+        setConfirm(false); const values = validateTest(); if (values) void testRequest(values, true);
+      }}>Confirm {request?.method}</button></footer>
+    </AlertDialog.Popup></AlertDialog.Viewport></AlertDialog.Portal></AlertDialog.Root>
   </div>;
 }
