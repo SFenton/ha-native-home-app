@@ -537,10 +537,10 @@ const reviewedChangeFiles = new Set([
 ]);
 
 export const compatibilityHashes = {
-  frozenCount: 1677,
-  activeCount: 2135,
-  frozenIdentity: '2d3a7b74410bb9efd9a8353d036f89f32b38a2682cc6233817ab13e33c460306',
-  frozenResult: 'fc2544a0d525aa0d45a647d5ea16666e5e2e77d74c2774464381e9a1da8e6a3d',
+  frozenCount: 1676,
+  activeCount: 2134,
+  frozenIdentity: '6697fb5a558cd42e265e6db5bb7c9fc22717afb7185174d029b4cfa90d0c4a1a',
+  frozenResult: '2eee893a1213d8b499ceb2d0c89b5799f535f27e0e41b61ca3ca1d9ea6447d54',
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {

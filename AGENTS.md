@@ -42,6 +42,15 @@ Use `npm test`, `npm run build`, and focused Playwright tests. Browser tests use
 `STUDIO_E2E_PORT` (default 4815) and isolated `test-results/studio-data`; the interactive studio owns
 port 4800 and `data/`. Never reset the user's development data to run tests.
 
+Run `npm run scan:house -- --base origin/main` and `npm run ci:local` before
+publishing. The always-on `house-scan` CI job enforces strict equality on the
+`vocabulary` counts in `scripts/house-scan.json`: growth and unlowered slack
+both fail. When occurrences fall, shrink the baseline with
+`npm run scan:house -- --write-vocabulary-baseline --base origin/main`.
+Only the six technical identifiers `com.sfenton.home`,
+`group.com.sfenton.home`, `FentonHome`, `fentonhome://`, `fenton_home`, and
+`S+H` are allowed; do not split strings to evade the guard.
+
 Use `node scripts/smoke-container.mjs` after building the image to test production
 authentication, persistence, and mounted-path browser routing. Stop temporary
 servers and containers. Leave a development server running only when requested.
