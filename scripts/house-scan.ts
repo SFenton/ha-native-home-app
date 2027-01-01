@@ -6,10 +6,20 @@
  *     npx tsx scripts/house-scan.ts        # exit 1 on any hit
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extname, resolve } from "node:path";
+
+export type VocabularyBaseline = Record<string, Record<string, Record<string, number>>>;
+export interface Vocabulary {
+  version: 1;
+  exclude: string[];
+  allowedIdentifiers: string[];
+  buckets: string[];
+  classes: Record<string, { paths: string[]; terms: string[] }>;
+  baseline: VocabularyBaseline;
+}
 
 /**
  * `scripts/house-scan.json`: what the scan tolerates. `addresses` are exact non-house addresses (the Home Assistant
@@ -20,6 +30,7 @@ export interface Allowlist {
   addresses: string[];
   hexPaths: string[];
   debt: Record<string, number>;
+  vocabulary?: Vocabulary;
 }
 
 /** One finding. The matched text is deliberately not kept. */
@@ -67,6 +78,181 @@ const GENERIC_USERS = new Set(["example", "user", "test", "demo", "placeholder",
 const SKIP_SUFFIXES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".zip", ".svg"]);
 const SKIP_FILES = new Set(["package-lock.json", "THIRD_PARTY_NOTICES.md"]);
 const MAX_BYTES = 1_000_000;
+const CONFIG_PATH = "scripts/house-scan.json";
+const VOCABULARY_KEYS = ["version", "exclude", "allowedIdentifiers", "buckets", "classes", "baseline"];
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === "string");
+const unique = (values: string[]): boolean => new Set(values).size === values.length;
+const sorted = <T>(values: T[], key: (value: T) => string): T[] => [...values].sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
+const keys = (value: Record<string, unknown>, expected: string[]): boolean => Object.keys(value).every(key => expected.includes(key));
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function validateVocabulary(value: unknown): Vocabulary {
+  if (!isRecord(value) || !keys(value, VOCABULARY_KEYS) || !VOCABULARY_KEYS.every(key => Object.hasOwn(value, key))
+    || value.version !== 1 || !strings(value.exclude) || !strings(value.allowedIdentifiers)
+    || !value.exclude.every(entry => entry.length > 0) || !value.allowedIdentifiers.every(entry => entry.length > 0) || !unique(value.allowedIdentifiers)
+    || !strings(value.buckets) || !value.buckets.includes("") || !unique(value.buckets)
+    || !value.buckets.every(bucket => bucket === "" || bucket.endsWith("/"))
+    || !isRecord(value.classes) || !isRecord(value.baseline)) throw new Error("invalid vocabulary schema");
+  const terms = new Set<string>();
+  const classes: Vocabulary["classes"] = {};
+  const baseline: VocabularyBaseline = {};
+  for (const [name, entry] of Object.entries(value.classes)) {
+    if (!/^[a-z][a-z0-9-]*$/.test(name) || !isRecord(entry) || !keys(entry, ["paths", "terms"])
+      || !strings(entry.paths) || !entry.paths.length || !strings(entry.terms) || !unique(entry.terms)) throw new Error("invalid vocabulary class");
+    classes[name] = { paths: entry.paths, terms: entry.terms };
+    for (const term of entry.terms) {
+      if (!/^[a-z0-9]+( [a-z0-9]+)*$/.test(term) || terms.has(term)) throw new Error("invalid vocabulary term");
+      terms.add(term);
+    }
+  }
+  for (const [name, entries] of Object.entries(value.baseline)) {
+    const entry = value.classes[name];
+    if (!isRecord(entry) || !strings(entry.terms) || !isRecord(entries)) throw new Error("invalid vocabulary baseline class");
+    baseline[name] = {};
+    for (const [term, buckets] of Object.entries(entries)) {
+      if (!entry.terms.includes(term) || !isRecord(buckets)) throw new Error("invalid vocabulary baseline term");
+      baseline[name][term] = {};
+      for (const [bucket, count] of Object.entries(buckets)) {
+        if (!value.buckets.includes(bucket) || typeof count !== "number" || !Number.isInteger(count) || count < 1) throw new Error("invalid vocabulary baseline count");
+        baseline[name][term][bucket] = count;
+      }
+    }
+  }
+  return { version: 1, exclude: value.exclude, allowedIdentifiers: value.allowedIdentifiers, buckets: value.buckets, classes, baseline };
+}
+
+function asciiLower(text: string): string { return text.replace(/[A-Z]/g, char => char.toLowerCase()); }
+const upper = (char: string | undefined): boolean => char !== undefined && char >= "A" && char <= "Z";
+const lower = (char: string | undefined): boolean => char !== undefined && char >= "a" && char <= "z";
+const alpha = (char: string | undefined): boolean => upper(char) || lower(char);
+const rule = (name: string, term: string): string => `vocab:${name}/${term.replaceAll(" ", "-")}`;
+
+function termMatcher(term: string): { needle: string; pattern: RegExp; words: string[] } {
+  const words = term.split(" ");
+  const longest = words.reduce((best, word) => word.length > best.length ? word : best, "");
+  const last = words[words.length - 1];
+  const needle = longest === last && last.endsWith("y") ? longest.slice(0, -1) : longest;
+  const stem = words.map((word, index) => index === words.length - 1 && word.endsWith("y") ? `${word.slice(0, -1)}(?:y|ies)` : word).join("[ _-]?");
+  return { needle, pattern: new RegExp(stem, "g"), words };
+}
+
+const matcherCache = new WeakMap<Vocabulary, ReturnType<typeof buildVocabularyMatchers>>();
+function buildVocabularyMatchers(vocabulary: Vocabulary) {
+  const identifiers = sorted(vocabulary.allowedIdentifiers, value => value).sort((a, b) => b.length - a.length);
+  const mask = identifiers.length ? new RegExp(identifiers.map(escapeRegex).join("|"), "gi") : undefined;
+  return Object.entries(vocabulary.classes).flatMap(([name, entry]) => entry.terms.map(term => ({ name, term, paths: entry.paths, ...termMatcher(term), mask })));
+}
+function vocabularyMatchers(vocabulary: Vocabulary) {
+  let matchers = matcherCache.get(vocabulary);
+  if (!matchers) { matchers = buildVocabularyMatchers(vocabulary); matcherCache.set(vocabulary, matchers); }
+  return matchers;
+}
+
+/** Matches a single term against one pass of pre-masked text. */
+function prepareText(text: string, mask?: RegExp): { original: string; lowered: string } {
+  const original = mask ? text.replace(mask, match => " ".repeat(match.length)) : text;
+  return { original, lowered: asciiLower(original) };
+}
+
+function termHits({ original, lowered }: { original: string; lowered: string }, matcher: ReturnType<typeof termMatcher>): number {
+  if (!lowered.includes(matcher.needle)) return 0;
+  let hits = 0;
+  const rightOk = (end: number): boolean => end === original.length || !alpha(original[end])
+    || (upper(original[end]) && (lower(original[end - 1]) || (end + 1 < original.length && lower(original[end + 1]))));
+  for (const match of lowered.matchAll(matcher.pattern)) {
+    const a = match.index, b = a + match[0].length;
+    const leftOk = a === 0 || !alpha(original[a - 1])
+      || (upper(original[a]) && (lower(original[a - 1]) || (a + 1 < original.length && lower(original[a + 1]))))
+      || (matcher.words.length >= 2 && matcher.words[0].length === 1 && upper(original[a]) && a + 1 < original.length
+        && upper(original[a + 1]) && a + 2 < original.length && lower(original[a + 2]));
+    if (!leftOk) continue;
+    if (rightOk(b)) { hits++; continue; }
+    const term = matcher.words[matcher.words.length - 1];
+    if (term.endsWith("y") || term.endsWith("s") || (upper(original[b]) && lower(original[b - 1]))) continue;
+    if ((lowered.slice(b, b + 2) === "es" && rightOk(b + 2)) || (lowered.slice(b, b + 1) === "s" && rightOk(b + 1))) hits++;
+  }
+  return hits;
+}
+
+function vocabularyExcluded(path: string, vocabulary: Vocabulary): boolean {
+  return vocabulary.exclude.some(entry => entry.endsWith("/") ? path.startsWith(entry) : path === entry);
+}
+
+function vocabularyText(path: string, text: string, line: number, vocabulary: Vocabulary): Hit[] {
+  if (vocabularyExcluded(path, vocabulary)) return [];
+  const hits: Hit[] = [];
+  const matchers = vocabularyMatchers(vocabulary);
+  const mask = matchers[0]?.mask;
+  const rawText = prepareText(text, mask);
+  const decodedText = text.includes("\\") || text.includes("&#") ? prepareText(decodeEscapes(text), mask) : undefined;
+  for (const matcher of matchers) {
+    if (!matcher.paths.some(prefix => path.startsWith(prefix))) continue;
+    const raw = termHits(rawText, matcher);
+    const decoded = decodedText ? termHits(decodedText, matcher) : 0;
+    for (let index = 0; index < Math.max(raw, decoded); index++) hits.push({ path, line, rule: rule(matcher.name, matcher.term) });
+  }
+  return hits;
+}
+
+/** Vocabulary matches on one line or path (line 0); the same matcher is used by the repository scan. */
+export function scanVocabulary(path: string, text: string, vocabulary: Vocabulary, line = 1): Hit[] {
+  return vocabularyText(path, text, line, vocabulary);
+}
+
+export function vocabularyHits(path: string, text: string, vocabulary: Vocabulary, line = 1): Hit[] {
+  return scanVocabulary(path, text, vocabulary, line);
+}
+
+function vocabularyBucket(path: string, vocabulary: Vocabulary): string {
+  return vocabulary.buckets.filter(bucket => path.startsWith(bucket)).sort((a, b) => b.length - a.length)[0] ?? "";
+}
+
+function vocabularyKey(hit: Hit): [string, string] | undefined {
+  if (!hit.rule.startsWith("vocab:")) return undefined;
+  const slash = hit.rule.indexOf("/");
+  return [hit.rule.slice("vocab:".length, slash), hit.rule.slice(slash + 1).replaceAll("-", " ")];
+}
+
+/** Positive counts only; all object keys are sorted for stable baseline diffs. */
+export function vocabularyCounts(hits: Hit[], vocabulary: Vocabulary): VocabularyBaseline {
+  const counts: VocabularyBaseline = {};
+  for (const hit of hits) {
+    const key = vocabularyKey(hit);
+    if (!key) continue;
+    const [name, term] = key;
+    const bucket = vocabularyBucket(hit.path, vocabulary);
+    ((counts[name] ??= {})[term] ??= {})[bucket] = (counts[name][term][bucket] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, terms]) => [
+    name, Object.fromEntries(Object.entries(terms).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([term, buckets]) => [
+      term, Object.fromEntries(Object.entries(buckets).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)),
+    ])),
+  ]));
+}
+
+/** All baselined and actual coordinates, including missing zeros. */
+function coordinates(actual: VocabularyBaseline, baseline: VocabularyBaseline): [string, string, string][] {
+  const coordinates = new Set<string>();
+  for (const [name, terms] of Object.entries({ ...actual, ...baseline })) {
+    for (const term of new Set([...Object.keys(actual[name] ?? {}), ...Object.keys(baseline[name] ?? {})])) {
+      for (const bucket of new Set([...Object.keys(actual[name]?.[term] ?? {}), ...Object.keys(baseline[name]?.[term] ?? {})])) {
+        coordinates.add(JSON.stringify([name, term, bucket]));
+      }
+    }
+  }
+  return [...coordinates].sort().map(value => JSON.parse(value));
+}
+
+export function checkVocabulary(hits: Hit[], vocabulary: Vocabulary): string[] {
+  const actual = vocabularyCounts(hits, vocabulary);
+  return coordinates(actual, vocabulary.baseline).flatMap(([name, term, bucket]) => {
+    const found = actual[name]?.[term]?.[bucket] ?? 0;
+    const baseline = vocabulary.baseline[name]?.[term]?.[bucket] ?? 0;
+    if (found === baseline) return [];
+    return [`vocabulary ${name}/${term.replaceAll(" ", "-")} ${JSON.stringify(bucket)}: ${found > baseline ? "new occurrence" : "baseline is stale; run npm run scan:house -- --write-vocabulary-baseline"} (actual ${found}, baseline ${baseline})`];
+  });
+}
 
 /** Is `domain.objectId` a demo, generic or test id? Allow words match whole `_` tokens, never substrings. */
 export function entityIsAllowed(objectId: string, domain = ""): boolean {
@@ -130,9 +316,15 @@ function lineRules(line: string, suffix: string, wholeLine: boolean, allow: Allo
 
 /** Every finding in one file's text. A line holding an escape is scanned as written and decoded; the larger count per rule wins. */
 export function scanText(path: string, text: string, allow: Allowlist = { addresses: [], hexPaths: [], debt: {} }): Hit[] {
+  return [...(allow.vocabulary ? vocabularyText(path, path, 0, allow.vocabulary) : []), ...scanTextContent(path, text, allow)];
+}
+
+function scanTextContent(path: string, text: string, allow: Allowlist): Hit[] {
   const hits: Hit[] = [];
   const suffix = extname(path).toLowerCase();
   text.split(/\r?\n/).forEach((line, index) => {
+    if (allow.vocabulary) hits.push(...vocabularyText(path, line, index + 1, allow.vocabulary));
+    if (SKIP_SUFFIXES.has(suffix) || SKIP_FILES.has(path.split("/").pop() ?? "")) return;
     const raw = lineRules(line, suffix, false, allow, path);
     const decoded = decodeEscapes(line);
     const rules = [...raw];
@@ -150,25 +342,37 @@ export function scanText(path: string, text: string, allow: Allowlist = { addres
 }
 
 /** Tracked paths from `git ls-files`, the working tree, so uncommitted edits are scanned too. */
-export function trackedFiles(): string[] {
-  return execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
+export function trackedFiles(root = process.cwd()): string[] {
+  return execFileSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
 }
 
-/** Read the allowlist; a missing file allows nothing. */
-export function loadAllowlist(file = resolve(dirname(fileURLToPath(import.meta.url)), "house-scan.json")): Allowlist {
-  let data: Partial<Allowlist> = {};
+/** Missing files allow nothing in synthetic repos; malformed or invalid config fails closed. */
+export function loadAllowlist(file = resolve(dirname(fileURLToPath(import.meta.url)), "house-scan.json"), required = false): Allowlist {
+  let text: string;
   try {
-    data = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    // no allowlist: everything counts
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    if (!required && (error as NodeJS.ErrnoException).code === "ENOENT") return { addresses: [], hexPaths: [], debt: {} };
+    throw error;
   }
-  return { addresses: data.addresses ?? [], hexPaths: data.hexPaths ?? [], debt: data.debt ?? {} };
+  return parseAllowlist(text);
+}
+
+function parseAllowlist(text: string): Allowlist {
+  const data: unknown = JSON.parse(text);
+  if (!isRecord(data)) throw new Error("invalid house scan config");
+  if (data.addresses !== undefined && !strings(data.addresses) || data.hexPaths !== undefined && !strings(data.hexPaths)
+    || data.debt !== undefined && (!isRecord(data.debt) || Object.values(data.debt).some(value => typeof value !== "number" || !Number.isInteger(value) || value < 0))) throw new Error("invalid house scan config");
+  return {
+    addresses: (data.addresses ?? []) as string[], hexPaths: (data.hexPaths ?? []) as string[], debt: (data.debt ?? {}) as Record<string, number>,
+    ...(Object.hasOwn(data, "vocabulary") ? { vocabulary: validateVocabulary(data.vocabulary) } : {}),
+  };
 }
 
 /** Drop what the allowlist tolerates: allowed addresses and public-id paths are removed upstream; debt files may keep up to their ceiling. */
 export function applyDebt(hits: Hit[], allow: Allowlist): { failures: Hit[]; tolerated: number } {
   const byPath = new Map<string, Hit[]>();
-  for (const hit of hits) byPath.set(hit.path, [...(byPath.get(hit.path) ?? []), hit]);
+  for (const hit of hits) if (!vocabularyKey(hit)) byPath.set(hit.path, [...(byPath.get(hit.path) ?? []), hit]);
   const failures: Hit[] = [];
   let tolerated = 0;
   for (const [path, list] of byPath) {
@@ -179,30 +383,167 @@ export function applyDebt(hits: Hit[], allow: Allowlist): { failures: Hit[]; tol
   return { failures, tolerated };
 }
 
+/** Debt entries whose actual structural count fell below their ceiling, including deleted files. */
+export function staleDebt(hits: Hit[], allow: Allowlist): string[] {
+  const counts = new Map<string, number>();
+  for (const hit of hits) if (!vocabularyKey(hit)) counts.set(hit.path, (counts.get(hit.path) ?? 0) + 1);
+  return Object.keys(allow.debt).filter(path => (counts.get(path) ?? 0) < allow.debt[path]).sort();
+}
+
 /** Scan every tracked text file. */
-export function scanTree(allow: Allowlist = loadAllowlist()): Hit[] {
+export function scanTree(allow: Allowlist = loadAllowlist(), root = process.cwd()): Hit[] {
   const hits: Hit[] = [];
-  for (const path of trackedFiles()) {
-    if (SKIP_SUFFIXES.has(extname(path).toLowerCase()) || SKIP_FILES.has(path.split("/").pop() ?? "")) continue;
+  for (const path of trackedFiles(root)) {
+    const stat = lstatSync(resolve(root, path), { throwIfNoEntry: false });
+    if (!stat) continue; // git still lists deleted-but-unstaged paths until commit
+    if (allow.vocabulary) hits.push(...vocabularyText(path, path, 0, allow.vocabulary));
+    if (stat.isDirectory()) continue;
+    if (SKIP_SUFFIXES.has(extname(path).toLowerCase()) && extname(path).toLowerCase() !== ".svg" || SKIP_FILES.has(path.split("/").pop() ?? "") && (!allow.vocabulary || vocabularyExcluded(path, allow.vocabulary))) continue;
     let buffer: Buffer;
     try {
-      buffer = readFileSync(path);
-    } catch {
-      continue; // deleted in the working tree
+      buffer = readFileSync(resolve(root, path));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      if ((error as NodeJS.ErrnoException).code === "EISDIR") continue;
+      throw error;
     }
     if (buffer.length > MAX_BYTES || buffer.includes(0)) continue;
-    hits.push(...scanText(path, buffer.toString("utf8"), allow));
+    hits.push(...scanTextContent(path, buffer.toString("utf8"), allow));
   }
   return hits;
 }
 
+function git(root: string, args: string[]): string {
+  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+}
+
+export function baseAllowlist(ref: string, root = process.cwd(), config = CONFIG_PATH): { allow: Allowlist; mergeBase: string } {
+  const mergeBase = git(root, ["merge-base", ref, "HEAD"]);
+  if (!mergeBase) throw new Error("git merge-base returned no commit");
+  const text = execFileSync("git", ["-C", root, "show", `${mergeBase}:${config}`], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return { allow: parseAllowlist(text), mergeBase };
+}
+
+function covered(bucket: string, paths: string[]): boolean { return paths.some(prefix => bucket.startsWith(prefix)); }
+
+/** Config changes may tighten an existing rule, never weaken it. */
+export function monotonic(head: Allowlist, base: Allowlist): string[] {
+  const failures: string[] = [];
+  const headVocab = head.vocabulary, baseVocab = base.vocabulary;
+  if (baseVocab && !headVocab) failures.push("vocabulary removed");
+  if (headVocab && baseVocab) {
+    if (headVocab.version !== baseVocab.version) failures.push("vocabulary version changed");
+    if (JSON.stringify(headVocab.buckets) !== JSON.stringify(baseVocab.buckets)) failures.push("vocabulary buckets changed");
+    for (const value of headVocab.exclude) if (!baseVocab.exclude.includes(value)) failures.push(`vocabulary exclude added: ${value}`);
+    for (const value of headVocab.allowedIdentifiers) if (!baseVocab.allowedIdentifiers.includes(value)) failures.push(`vocabulary allowedIdentifiers added: ${value}`);
+    for (const [name, entry] of Object.entries(baseVocab.classes)) {
+      const next = headVocab.classes[name];
+      if (!next) { failures.push(`vocabulary class removed: ${name}`); continue; }
+      for (const term of entry.terms) if (!next.terms.includes(term)) failures.push(`vocabulary term removed: ${name}/${term}`);
+      for (const prefix of entry.paths) if (!next.paths.some(value => prefix.startsWith(value))) failures.push(`vocabulary paths narrowed: ${name}/${prefix}`);
+      for (const [term, buckets] of Object.entries(baseVocab.baseline[name] ?? {})) {
+        if (!entry.terms.includes(term)) continue;
+        for (const [bucket, count] of Object.entries(buckets)) if (covered(bucket, entry.paths)
+          && (headVocab.baseline[name]?.[term]?.[bucket] ?? 0) > count) failures.push(`vocabulary baseline raised: ${name}/${term}/${bucket}`);
+      }
+    }
+    for (const [name, terms] of Object.entries(headVocab.baseline)) for (const [term, buckets] of Object.entries(terms)) {
+      const baseClass = baseVocab.classes[name];
+      if (!baseClass || !baseClass.terms.includes(term)) continue;
+      for (const bucket of Object.keys(buckets)) if (covered(bucket, baseClass.paths) && (baseVocab.baseline[name]?.[term]?.[bucket] ?? 0) === 0)
+        failures.push(`vocabulary baseline raised: ${name}/${term}/${bucket}`);
+    }
+  }
+  for (const [path, ceiling] of Object.entries(head.debt)) {
+    if (!Object.hasOwn(base.debt, path)) failures.push(`debt path added: ${path}`);
+    else if (ceiling > base.debt[path]) failures.push(`debt ceiling raised: ${path}`);
+  }
+  for (const address of head.addresses) if (!base.addresses.includes(address)) failures.push(`addresses entry added: ${address}`);
+  for (const prefix of head.hexPaths) if (!base.hexPaths.includes(prefix)) failures.push(`hexPaths entry added: ${prefix}`);
+  return failures;
+}
+
+function baselineFile(file: string, baseline: VocabularyBaseline): void {
+  const text = readFileSync(file, "utf8");
+  const marker = /"baseline"\s*:\s*/g.exec(text);
+  if (!marker) throw new Error("vocabulary baseline key missing");
+  const start = marker.index + marker[0].length;
+  if (text[start] !== "{") throw new Error("invalid vocabulary baseline position");
+  let end = start, depth = 0, quoted = false, escaped = false;
+  for (; end < text.length; end++) {
+    const char = text[end];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{" || char === "[") depth++;
+    else if (char === "}" || char === "]") { depth--; if (!depth) { end++; break; } }
+  }
+  const indent = /^([ \t]*)"baseline"/m.exec(text)?.[1] ?? "";
+  const replacement = JSON.stringify(baseline, null, 2).replaceAll("\n", `\n${indent}`);
+  writeFileSync(file, text.slice(0, start) + replacement + text.slice(end));
+}
+
+function changedFiles(root: string, mergeBase: string): Set<string> {
+  return new Set(git(root, ["diff", "--name-only", mergeBase]).split(/\r?\n/).filter(Boolean));
+}
+
+function options(args: string[]): { base?: string; baseConfig?: string; write: boolean } {
+  let base: string | undefined, baseConfig: string | undefined, write = false;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--write-vocabulary-baseline") write = true;
+    else if (arg === "--base" || arg === "--base-config") {
+      const value = args[++index];
+      if (!value || value.startsWith("--")) throw new Error(`${arg} requires a value`);
+      if (arg === "--base") base = value; else baseConfig = value;
+    } else throw new Error(`unknown option: ${arg}`);
+  }
+  return { base, baseConfig, write };
+}
+
+export function runHouseScan(args: string[] = process.argv.slice(2), root = process.cwd(), config = CONFIG_PATH): number {
+  try {
+    const opts = options(args);
+    const configFile = resolve(root, config);
+    const allow = loadAllowlist(configFile);
+    let base: Allowlist | undefined, mergeBase: string | undefined;
+    if (opts.base) {
+      if (opts.baseConfig) mergeBase = git(root, ["merge-base", opts.base, "HEAD"]);
+      else ({ allow: base, mergeBase } = baseAllowlist(opts.base, root, config));
+    }
+    if (opts.baseConfig) base = loadAllowlist(resolve(root, opts.baseConfig), true);
+    if (base && !base.vocabulary && allow.vocabulary) console.log("vocabulary introduced; equality only");
+    const hits = scanTree(allow, root);
+    const { failures, tolerated } = applyDebt(hits, allow);
+    const stale = staleDebt(hits, allow);
+    const vocabulary = allow.vocabulary ? checkVocabulary(hits, allow.vocabulary) : [];
+    if (opts.write) {
+      if (!allow.vocabulary) throw new Error("vocabulary is missing");
+      if (base) {
+        const next = { ...allow, vocabulary: { ...allow.vocabulary, baseline: vocabularyCounts(hits, allow.vocabulary) } };
+        const monotonicFailures = monotonic(next, base);
+        if (monotonicFailures.length) { for (const failure of monotonicFailures) console.log(failure); return 1; }
+      }
+      baselineFile(configFile, vocabularyCounts(hits, allow.vocabulary));
+      return 0;
+    }
+    const configFailures = base ? monotonic(allow, base) : [];
+    const changed = mergeBase ? changedFiles(root, mergeBase) : new Set<string>();
+    const details = [...failures, ...(vocabulary.length ? hits.filter(hit => vocabularyKey(hit)) : [])].sort((a, b) => Number(changed.has(b.path)) - Number(changed.has(a.path)));
+    for (const hit of details.slice(0, 50)) console.log(`${hit.path}:${hit.line} ${hit.rule}`);
+    for (const failure of [...configFailures, ...vocabulary, ...stale.map(path => `debt baseline is stale: ${path} (actual ${hits.filter(hit => hit.path === path && !vocabularyKey(hit)).length}, ceiling ${allow.debt[path]})`)]) console.log(failure);
+    const counts = new Map<string, number>();
+    for (const hit of failures) counts.set(hit.rule, (counts.get(hit.rule) ?? 0) + 1);
+    console.log(`house-scan: ${failures.length} hit(s), ${tolerated} tolerated as debt${[...counts].map(([rule, n]) => ` ${rule}=${n}`).join("")}`);
+    return failures.length || stale.length || vocabulary.length || configFailures.length ? 1 : 0;
+  } catch (error) {
+    console.error(`house-scan: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const allow = loadAllowlist();
-  const all = scanTree(allow);
-  const { failures: hits, tolerated } = applyDebt(all, allow);
-  const counts = new Map<string, number>();
-  for (const hit of hits) counts.set(hit.rule, (counts.get(hit.rule) ?? 0) + 1);
-  for (const hit of hits) console.log(`${hit.path}:${hit.line} ${hit.rule}`);
-  console.log(`house-scan: ${hits.length} hit(s), ${tolerated} tolerated as debt${[...counts].map(([rule, n]) => ` ${rule}=${n}`).join("")}`);
-  process.exit(hits.length ? 1 : 0);
+  process.exitCode = runHouseScan();
 }

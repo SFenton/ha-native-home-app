@@ -15,7 +15,6 @@ import { validateCompositionPublication } from './composition';
 import { canonicalCompositionJSON, CompositionValidationError, MAX_COMPOSITION_ENVELOPE_BYTES, parseCompositionJSON } from '../src/shared/composition/json';
 import { compositionDocumentSchema } from '../src/shared/composition/schema';
 import { importHouseLayout } from '../src/shared/composition/house-import';
-import { migrateComposition } from '../src/shared/composition/migrate';
 import { matchesServedDocument } from './ha-publication';
 import { formatCompositionIssue } from '../src/shared/composition/workspace';
 import { prepareDraft } from './studio-logic/prepare';
@@ -190,7 +189,7 @@ export function createApp(store: StudioStore, config: ServerConfig) {
   app.post('/native/api/ha/start-from-published', async (req, res) => {
     const { expectedRevision } = publishSchema.parse(req.body);
     const live = await ha.publication.liveDocument();
-    const saved = await store.native.replaceDraft(migrateComposition(live.document).document, expectedRevision);
+    const saved = await store.native.replaceDraft(live.document, expectedRevision);
     res.json({ revision: saved.revision, publishedRevision: live.revision, backup: await store.native.latestBackup() ?? null });
   });
   // What the Studio does when it opens (read only). `start`: the draft has no edits the app lacks, so it starts from the published

@@ -132,6 +132,11 @@ tests live outside this repository in the private companion repository; nothing 
 them. The generic `scripts/import-house-config.ts` carries no house values: the Studio server reads the live house
 configuration itself.
 
+Run `npm run scan:house` before committing. The `vocabulary` baselines in
+`scripts/house-scan.json` use strict equality and can only shrink; after
+removing occurrences, run `npm run scan:house -- --write-vocabulary-baseline`
+and verify with `npm run scan:house -- --base origin/main`.
+
 The composition contract is in `src/shared/composition/`. Keep the schema, the
 preview renderer, server validation and the consumer documentation consistent when
 adding a capability.

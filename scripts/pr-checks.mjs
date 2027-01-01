@@ -218,7 +218,7 @@ export function localChecksPlan(changedFiles, options = {}) {
   const add = (id, cmd) => commands.push({
     id, cwd, cmd, shell: `${id === 'edit-boundary' ? 'EDIT_BOUNDARY_GATES=1 ' : ''}${cmd.map(quoteShell).join(' ')}`,
   });
-  add('scan-house', ['npm', 'run', 'scan:house']);
+  add('scan-house', ['npm', 'run', 'scan:house', '--', '--base', options.base ?? 'origin/main']);
   if (plan.runReleaseCheck) add('release', ['npm', 'run', 'check:release']);
   if (plan.runAllUnitTests) add('unit', ['npm', 'test']);
   else if (plan.vitestRelated.length) add('unit-related', ['npx', 'vitest', 'related', ...plan.vitestRelated, '--run', '--passWithNoTests']);
@@ -306,7 +306,7 @@ function main() {
       } else throw new Error(`unknown local option: ${arg}`);
     }
     const repoDir = git(process.cwd(), ['rev-parse', '--show-toplevel']);
-    const document = localChecksPlan(localChangedFiles(base, repoDir), { repoDir });
+    const document = localChecksPlan(localChangedFiles(base, repoDir), { repoDir, base });
     if (list) {
       if (json) console.log(JSON.stringify(document));
       else for (const item of document.commands) console.log(`${item.id}: ${item.shell}`);

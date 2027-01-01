@@ -55,6 +55,26 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/pr-checks.mjs plan
 
+  house-scan:
+    name: house-scan
+    needs: author
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: npm run scan:house -- --base "origin/$BASE_REF"
+      - if: github.event_name != 'pull_request'
+        run: npm run scan:house
+
   checks:
     name: checks
     needs: plan
@@ -67,7 +87,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run scan:house
       - if: needs.plan.outputs.run_release_check == 'true'
         run: npm run check:release
       - if: needs.plan.outputs.run_all_unit_tests == 'true'
@@ -200,7 +219,7 @@ jobs:
   # The one required check keeps its old name. It passes only when author and plan succeeded and no selected check failed.
   studio:
     name: studio
-    needs: [author, plan, checks, e2e-changed, e2e, container]
+    needs: [author, plan, house-scan, checks, e2e-changed, e2e, container]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -208,11 +227,13 @@ jobs:
         env:
           AUTHOR: ${{ needs.author.result }}
           PLAN: ${{ needs.plan.result }}
+          HOUSE_SCAN: ${{ needs.house-scan.result }}
           OPTIONAL: ${{ format('{0} {1} {2} {3}', needs.checks.result, needs.e2e-changed.result, needs.e2e.result, needs.container.result) }}
         run: |
-          echo "author=$AUTHOR plan=$PLAN optional=($OPTIONAL)"
+          echo "author=$AUTHOR plan=$PLAN house-scan=$HOUSE_SCAN optional=($OPTIONAL)"
           [ "$AUTHOR" = success ] || exit 1
           [ "$PLAN" = success ] || exit 1
+          [ "$HOUSE_SCAN" = success ] || exit 1
           for r in $OPTIONAL; do
             [ "$r" = success ] || [ "$r" = skipped ] || exit 1
           done

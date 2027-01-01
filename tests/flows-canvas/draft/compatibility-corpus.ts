@@ -634,10 +634,10 @@ const reviewedChangeFiles = new Set([
 ]);
 
 export const compatibilityHashes = {
-  frozenCount: 1678,
-  activeCount: 2230,
-  frozenIdentity: '805217cff6856e6882896a549e7ca39329b627a1218dc3ce39a70e537b657d08',
-  frozenResult: 'b2a288e828569a4217455b6b8a60ba1ee9ef1fe807cd488f562f30ce6fff439f',
+  frozenCount: 1677,
+  activeCount: 2229,
+  frozenIdentity: 'd42d2aed4c7ef8ee9bd0306e8c0d993d59f15ce69f725dd939d1c13b4aef377e',
+  frozenResult: '0170f79d741ac6b3a3e86fa2c301021a4faa181a7bfeaaad857480d27b5b91a9',
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {
