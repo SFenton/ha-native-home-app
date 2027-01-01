@@ -217,7 +217,9 @@
   .sh-row-glyph { color: var(--action); display: inline-flex; } .sh-row-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sh-row-primary { flex: 1; font-size: 17px; } .sh-row-copy .sh-row-primary { flex: none; } .sh-row-secondary { font-size: 13px; color: var(--ink-3); } .sh-row-value { color: var(--ink-2); }
   .sh-row > svg:last-child { color: var(--ink-3); }
-  .sh-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 25px; background: var(--fill-action); font-weight: 600; width: 100%; }
+  .sh-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border: 0; border-radius: 25px; background: var(--fill-action); color: #fff; font-size: 16px; font-weight: 600; width: 100%; }
+  .sh-pill-row { display: flex; justify-content: center; width: 100%; }
+  .sh-pill-row > .sh-primary-button { width: auto; max-width: 100%; }
   .sh-account { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 20px; } .sh-avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--fill-action); display: inline-flex; align-items: center; justify-content: center; font: 600 24px/1 var(--sh-font); }
   .sh-control { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: 22px; background: var(--module); } .sh-control[data-state=unavailable] { opacity: .6; }
   /* The row's parts (`sh.bound-row-parts@1`): the glyph takes its tint, and the metrics are the app's row styles (`UKRowStyle`): module 52 (60 with a subtitle) and a 24 point glyph column, form 44 and 28. */
@@ -466,7 +468,7 @@
   .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: grid; place-items: center; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .sh-dial-value { font: 200 44px/1 -apple-system, "SF Pro Display", system-ui, sans-serif; } .sh-dial-title { font-size: 13px; color: var(--ink-3); }
   .sh-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(118, 118, 128, .24); font-weight: 600; width: 100%; }
-  .sh-primary-button.sh-destructive { background: var(--danger); color: #000; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
+  .sh-primary-button.sh-destructive { background: #D93025; color: #fff; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
   .sh-cam-viewer { display: flex; flex-direction: column; gap: 12px; }
   .sh-cam-poster { position: relative; aspect-ratio: 4 / 3; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #2a3342, #151a23); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
   .sh-cam-mark { position: absolute; inset: 0; margin: auto; opacity: .3; color: #fff; }

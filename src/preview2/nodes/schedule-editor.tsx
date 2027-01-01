@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { CalendarDays, ChevronRight, Minus, Plus } from 'lucide-react';
+import { CalendarDays, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
 import type { ScheduleEditorNode as ScheduleNode } from '../../shared/composition/schema';
 import type { ScheduleEditorField, ScheduleEditorProps, ScheduleWeekday } from '../../shared/composition/schedule-editor';
 import { scheduleTimePattern, scheduleWeekdays } from '../../shared/composition/schedule-editor';
@@ -182,7 +182,7 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
     <div className="se-fields">{groups.map((group, index) => group[0].dial ? <div className="se-dials" key={index}>{group.map(({ field }) => <Field key={field.key} field={field} rule={editing} change={change}/>)}</div> : <Field key={group[0].field.key} field={group[0].field} rule={editing} change={change}/>)}</div>
     {errors.map(text => <p className="se-error" role="alert" key={text}>{text}</p>)}
     {error && <p className="se-error" role="alert">{error}</p>}
-    {rules.some(rule => rule.id === editing.id) && !readonly && <button type="button" className="se-delete" data-testid="schedule-editor.delete" onClick={() => { if (ask) ask({ title: props.labels.deleteConfirm, message: '', confirmLabel: 'Delete', cancelLabel: 'Cancel', destructive: true }, () => { void remove(); }); else setConfirm(true); }}>{props.labels.deleteConfirm}</button>}
+    {rules.some(rule => rule.id === editing.id) && !readonly && <div className="sh-pill-row"><button type="button" className="sh-primary-button sh-destructive" data-testid="schedule-editor.delete" onClick={() => { if (ask) ask({ title: props.labels.deleteConfirm, message: '', confirmLabel: 'Delete', cancelLabel: 'Cancel', destructive: true }, () => { void remove(); }); else setConfirm(true); }}><Trash2 size={18} aria-hidden="true"/><span>{props.labels.deleteConfirm}</span></button></div>}
     {confirm && <div className="se-confirm" role="alertdialog" aria-label={props.labels.deleteConfirm}><p>{props.labels.deleteConfirm}?</p><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" onClick={() => { void remove(); }}>Delete</button></div>}
   </div>;
   return <div className="se-list" data-testid="schedule-editor.list" data-version={version}>
@@ -192,7 +192,7 @@ export function ScheduleEditorNode({ node }: { node: ScheduleNode }) {
       {formatScheduleSummary(rule, props) && <small>{formatScheduleSummary(rule, props)}{active === rule.id ? ` • ${props.labels.activeSuffix}` : ''}</small>}
       {!formatScheduleSummary(rule, props) && active === rule.id && <small>{props.labels.activeSuffix}</small>}</span><ChevronRight size={18}/></button>)}
     {readonly && <p className="se-message">{props.labels.readOnly}</p>}
-    {!readonly && <button type="button" data-testid="schedule-editor.add" className="se-add" disabled={loading} onClick={() => open(newScheduleRule(props, idOf()))}>{props.labels.add}</button>}
+    {!readonly && <div className="sh-pill-row"><button type="button" data-testid="schedule-editor.add" className="sh-primary-button" disabled={loading} onClick={() => open(newScheduleRule(props, idOf()))}><Plus size={18} aria-hidden="true"/><span>{props.labels.add}</span></button></div>}
     {enabled?.state && vacation?.state && <span className="se-hidden" aria-hidden="true">{enabled.state}:{vacation.state}</span>}
   </div>;
 }

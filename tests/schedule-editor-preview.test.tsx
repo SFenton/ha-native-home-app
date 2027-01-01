@@ -15,6 +15,29 @@ const mount = (over: Partial<React.ComponentProps<typeof Preview2>> = {}) => {
 const change = (name: string, value: string) => fireEvent.change(screen.getByRole(name === 'Mode' ? 'combobox' : 'textbox', { name }), { target: { value } });
 
 describe('schedule editor preview', () => {
+  it('uses centered shared pill buttons for adding and deleting activities', () => {
+    mount();
+    const add = screen.getByRole('button', { name: 'Add Scheduled Activity' });
+    expect(add).toBe(screen.getByTestId('schedule-editor.add'));
+    expect(add.getAttribute('type')).toBe('button');
+    expect(add.classList.contains('sh-primary-button')).toBe(true);
+    expect(add.classList.contains('sh-destructive')).toBe(false);
+    expect(add.parentElement?.className).toBe('sh-pill-row');
+    expect(add.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(add.querySelector('span')?.textContent).toBe('Add Scheduled Activity');
+    fireEvent.click(add);
+    expect(screen.queryByTestId('schedule-editor.delete')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('schedule-editor.rule'));
+    const remove = screen.getByRole('button', { name: 'Delete Activity' });
+    expect(remove).toBe(screen.getByTestId('schedule-editor.delete'));
+    expect(remove.getAttribute('type')).toBe('button');
+    expect(remove.classList.contains('sh-primary-button')).toBe(true);
+    expect(remove.classList.contains('sh-destructive')).toBe(true);
+    expect(remove.parentElement?.className).toBe('sh-pill-row');
+    expect(remove.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(remove.querySelector('span')?.textContent).toBe('Delete Activity');
+  });
   it('seeds a mock row and adds, edits, toggles fields and deletes in memory', () => {
     mount();
     expect(screen.getByTestId('schedule-editor.rule').textContent).toContain('Weekdays · 9:00 AM–5:00 PM');

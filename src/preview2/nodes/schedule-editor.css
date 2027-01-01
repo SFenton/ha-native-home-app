@@ -1,6 +1,6 @@
 .sh-preview2 {
 .se-list,.se-editor{color:var(--ink,#f5f5f7);font:14px/1.35 system-ui,sans-serif;width:100%;box-sizing:border-box}
-.se-list button,.se-editor button{font:inherit;cursor:pointer}
+.se-list button,.se-editor button{font-family:inherit;cursor:pointer}
 .se-list button:disabled,.se-editor button:disabled{opacity:.45;cursor:default}
 .se-list{display:grid;gap:8px}
 .se-activity{display:flex;align-items:center;gap:12px;text-align:left;border:0;border-radius:16px;background:var(--module,rgba(255,255,255,.09));color:inherit;padding:13px 14px;min-height:72px;width:100%}
@@ -10,7 +10,6 @@
 .se-activity-copy strong{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .se-activity-copy>span,.se-activity-copy small{color:var(--ink-2,#a4a4aa);font-size:12px}
 .se-activity-copy small{font-size:11px}
-.se-add{width:100%;border:0;border-radius:13px;background:#0a84ff;color:white;font-weight:650;padding:12px}
 .se-message{margin:8px 0;text-align:center;color:var(--ink-2,#a4a4aa)}
 .se-editor{display:grid;gap:8px}
 .se-editor header{display:flex;align-items:center;justify-content:space-between;padding:4px 0 12px;gap:8px}
@@ -48,7 +47,6 @@
 .se-dial-reading small{font-size:10px}
 .se-dial-label{font-size:12px}
 .se-error{color:var(--danger,#ff453a);margin:0;font-size:12px}
-.se-delete{color:var(--danger,#ff453a);background:transparent;border:0;padding:10px}
 .se-confirm{border-radius:12px;padding:10px;background:var(--module,rgba(255,255,255,.12));text-align:center}
 .se-confirm button{margin:4px;border:0;border-radius:8px;padding:6px 12px}
 .se-hidden{display:none}
