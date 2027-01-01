@@ -144,6 +144,16 @@ function evaluatedIdentity(inputs: PipelineInputs, context: FlowContext): string
   return JSON.stringify([request.type]);
 }
 
+function resolvedServiceInputs(inputs: PipelineInputs, context: FlowContext): PipelineInputs {
+  const request = inputs.request;
+  if (request.type !== 'service-response') return inputs;
+  const call = resolveServiceCall(inputs, context);
+  if (!call) return inputs;
+  const target = request.target && Object.fromEntries(Object.entries(request.target).map(([name, operand]) => [name, operand?.type === 'literal' || !Object.hasOwn(call.target, name) ? operand : { type: 'literal' as const, value: call.target[name] }]));
+  const data = request.data && { ...request.data, fields: Object.fromEntries(Object.entries(request.data.fields).map(([name, operand]) => [name, operand.type === 'literal' || !Object.hasOwn(call.data, name) ? operand : { type: 'literal' as const, value: call.data[name] }])) };
+  return { ...inputs, request: { ...request, ...(target ? { target } : {}), ...(data ? { data } : {}) } };
+}
+
 function sourceDependencies(inputs: PipelineInputs, sources?: CompositionDocument['dataSources']): CompositionDocument['dataSources'] | undefined {
   if (!sources) return undefined;
   const ids = new Set<string>(), collect = (value: unknown): void => {
@@ -189,7 +199,7 @@ export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'e
     const values = tryContext(inputs, tryValues(flowId));
     const effective = triedInputs(inputs, tryValues(flowId));
     const frame = { clock: studioClock(), viewer, localState: { ...values.localState, ...context?.localState }, presentArgs: { ...values.presentArgs, ...context?.presentArgs }, read };
-    flowRequest<LiveAnswer>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs: effective, clock: frame.clock, viewer, localState: frame.localState, presentArgs: frame.presentArgs, sources: sourceDependencies(inputs, render?.sources ?? sources), ...(cursor !== undefined ? { cursor } : {}) }) }).then(answer => {
+    flowRequest<LiveAnswer>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs: resolvedServiceInputs(effective, frame), clock: frame.clock, viewer, localState: frame.localState, presentArgs: frame.presentArgs, sources: sourceDependencies(inputs, render?.sources ?? sources), ...(cursor !== undefined ? { cursor } : {}) }) }).then(answer => {
       if (generation !== entry.generation) return;
       const result = evaluatePipeline(effective, answer.response, frame);
       if (result.status !== 'ok' || !Array.isArray(result.output)) throw new Error('The page did not return records.');
@@ -240,7 +250,7 @@ export function usePagedRecords(flowId: string, inputs: PipelineInputs, mode: 'e
   return { ...state, loadMore: () => { if (!entry.refreshing && entry.state.cursor !== undefined) void fetchPage(entry.state.cursor); } };
 }
 
-function schedule(flowId: string, key: string, requestKey: string, inputs: PipelineInputs, viewer: FlowContext['viewer'], context?: Pick<FlowContext, 'localState' | 'presentArgs'>, delay = RUN_DEBOUNCE_MS, sources?: CompositionDocument['dataSources']): Promise<void> | undefined {
+function schedule(flowId: string, key: string, requestKey: string, inputs: PipelineInputs, viewer: FlowContext['viewer'], context?: Pick<FlowContext, 'localState' | 'presentArgs'>, delay = RUN_DEBOUNCE_MS, sources?: CompositionDocument['dataSources'], read?: FlowContext['read']): Promise<void> | undefined {
   const entry = entryOf(flowId);
   if (entry.lastKey === key) return entry.pending;
   entry.lastKey = key;
@@ -253,7 +263,8 @@ function schedule(flowId: string, key: string, requestKey: string, inputs: Pipel
     entry.timer = undefined;
     const controller = new AbortController(); entry.controller = controller;
     const values = tryContext(inputs, tryValues(flowId));
-    request<LiveAnswer & { source: 'live'; output: Json }>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs, clock: studioClock(), ...(viewer ? { viewer } : {}), localState: { ...values.localState, ...context?.localState }, presentArgs: { ...values.presentArgs, ...context?.presentArgs }, sources: sourceDependencies(inputs, sources) }) })
+    const frame = { clock: studioClock(), viewer, localState: { ...values.localState, ...context?.localState }, presentArgs: { ...values.presentArgs, ...context?.presentArgs }, read };
+    request<LiveAnswer & { source: 'live'; output: Json }>('/native/api/ha/flow-run', { method: 'POST', signal: controller.signal, body: JSON.stringify({ inputs: resolvedServiceInputs(inputs, frame), clock: frame.clock, ...(viewer ? { viewer } : {}), localState: frame.localState, presentArgs: frame.presentArgs, sources: sourceDependencies(inputs, sources) }) })
       .then(answer => { if (entry.sequence === sequence) { entry.last = Date.now(); publish(entry, { answer: { response: answer.response, at: answer.at, items: answer.items, trimmed: answer.trimmed }, requestKey, running: false }); } })
       .catch((error: unknown) => {
         if (entry.sequence !== sequence) return;
@@ -293,6 +304,10 @@ export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, c
   const signature = !eligible || !inputs ? '' : live ? versions : JSON.stringify(watch.map(id => house?.states?.get(id) ?? null));
   const key = `${requestKey}|${signature}`;
   const viewer = house?.viewer;
+  const read = (id: string, path: string[]): Json | undefined => {
+    const environment = render?.env ?? (house && sources ? createEnvironment({ dataSources: sources }, house, emptyOverlay, undefined, studioClock(), context?.presentArgs) : undefined);
+    const found = environment?.read(id, path); return found?.status === 'value' ? found.value : undefined;
+  };
   useEffect(() => {
     const entry = entryOf(flowId); entry.consumers++;
     return () => { entry.consumers--; if (!entry.consumers) release(entry); };
@@ -303,7 +318,7 @@ export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, c
     const changedLocally = old && old.key === requestKeyOf(inputs) && old.present === present && old['local'] !== local;
     const delay = mode !== 'use' ? RUN_DEBOUNCE_MS : changedLocally ? localDelay(inputs, old['local'], local) : 0;
     previous.current = { key: requestKeyOf(inputs), present, local };
-    schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer, context, delay, render?.sources ?? sources);
+    schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer, context, delay, render?.sources ?? sources, read);
   }, [flowId, key, eligible]); // eslint-disable-line react-hooks/exhaustive-deps
   const entry = entryOf(flowId);
   const state = useSyncExternalStore(listener => { entry.listeners.add(listener); return () => { entry.listeners.delete(listener); }; }, () => entry.state);
@@ -320,7 +335,7 @@ export function useLiveRun(flowId: string, inputs: PipelineInputs | undefined, c
         if (entry.state.running) return entry.pending;
         entry.lastKey = undefined;
         const last = entry.last;
-        return schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer, context, 0, render?.sources ?? sources)?.then(() => { if (entry.last === last) throw new Error('The flow could not be loaded.'); });
+        return schedule(flowId, key, requestKey, triedInputs(inputs, tryValues(flowId)), viewer, context, 0, render?.sources ?? sources, read)?.then(() => { if (entry.last === last) throw new Error('The flow could not be loaded.'); });
       }, inputs.refresh?.intervalSeconds ?? 60, undefined, () => (context?.loadedPages ?? 1) <= 1, entryOf(flowId).pending, () => entryOf(flowId).last);
     });
     return () => { closed = true; release?.(); };

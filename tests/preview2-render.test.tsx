@@ -89,6 +89,25 @@ describe('Preview2 node registry', () => {
     expect(screen.getByText('Sam')).toBeTruthy();
   });
 
+  it('uses row loading and unavailable text for all slots but keeps literal empty slots hidden', () => {
+    const base = find('text')!.document;
+    const source = { id: 'row-source', kind: 'ha-entity', entityId: { type: 'literal', value: 'sensor.demo_missing' } } as CompositionDocument['dataSources'][number];
+    const read = { type: 'read', from: { type: 'source', sourceId: source.id, path: ['state'] }, as: 'string', missing: 'unavailable' } as const;
+    const row = (id: string, operand: unknown) => ({ id, title: id, type: 'row', layout: { span: 1 }, props: { primary: operand, secondary: operand, value: operand, accessory: 'none', loadingText: 'Loading row', unavailableText: 'Unavailable row' } }) as CompositionNode;
+    const doc = pageOf(base, [row('row-read', read), row('row-empty', { type: 'literal', value: '' })], { dataSources: [source] });
+    const first = mount(doc, { house: {} });
+    expect(nodeEl(first.container, 'row-read').querySelector('.sh-row-primary')?.textContent).toBe('Loading row');
+    expect(nodeEl(first.container, 'row-read').querySelector('.sh-row-secondary')?.textContent).toBe('Loading row');
+    expect(nodeEl(first.container, 'row-read').querySelector('.sh-row-value')?.textContent).toBe('Loading row');
+    expect(nodeEl(first.container, 'row-empty').querySelector('.sh-row-secondary')).toBeNull();
+    expect(nodeEl(first.container, 'row-empty').querySelector('.sh-row-value')).toBeNull();
+    cleanup();
+    const second = mount(doc, { house: houseFrom({ states: [] }) });
+    expect(nodeEl(second.container, 'row-read').querySelector('.sh-row-primary')?.textContent).toBe('Unavailable row');
+    expect(nodeEl(second.container, 'row-read').querySelector('.sh-row-secondary')?.textContent).toBe('Unavailable row');
+    expect(nodeEl(second.container, 'row-read').querySelector('.sh-row-value')?.textContent).toBe('Unavailable row');
+  });
+
   it('draws a tile-shaped placeholder with the title, the type and the tag for a type it has no drawing for', () => {
     const hit = find('text')!;
     const future = { ...hit.node, id: 'later', title: 'Later Thing', type: 'future-thing' } as unknown as CompositionNode;

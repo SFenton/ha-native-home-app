@@ -30,13 +30,14 @@ export function StatusPillNode({ node }: { node: NodeOf<'status-pill'> }) {
 /** `row`: primary, secondary and trailing value, with an optional chevron. */
 export function RowNode({ node }: { node: NodeOf<'row'> }) {
   const primary = useOperand(node.props.primary, node.props.unavailableText, `${node.id}/primary`);
-  const secondary = useOperand(node.props.secondary, '', `${node.id}/secondary`);
-  const value = useOperand(node.props.value, '', `${node.id}/value`);
+  const secondary = useOperand(node.props.secondary, node.props.unavailableText, `${node.id}/secondary`);
+  const value = useOperand(node.props.value, node.props.unavailableText, `${node.id}/value`);
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
+  const text = (slot: { state: string; text: string }) => slot.state === 'loading' ? node.props.loadingText : slot.text;
   return <Pressable action={node.action} enabled={enabled} className="sh-row">
     {node.props.icon && <span className="sh-row-glyph"><Glyph symbol={node.props.icon} size={20}/></span>}
-    <span className="sh-row-copy"><span className="sh-row-primary">{primary.state === 'loading' ? node.props.loadingText : primary.text}</span>{secondary.text && <span className="sh-row-secondary">{secondary.text}</span>}</span>
-    {value.text && <span className="sh-row-value">{value.text}</span>}
+    <span className="sh-row-copy"><span className="sh-row-primary">{text(primary)}</span>{text(secondary) && <span className="sh-row-secondary">{text(secondary)}</span>}</span>
+    {text(value) && <span className="sh-row-value">{text(value)}</span>}
     {node.props.accessory === 'disclosure' && <ChevronRight size={16} aria-hidden="true"/>}
   </Pressable>;
 }

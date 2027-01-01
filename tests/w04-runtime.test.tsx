@@ -14,6 +14,7 @@ import { Screen } from '../src/preview2/Screen';
 import home from '../src/preview2/fixtures/home-domains.json';
 import { resetServices } from '../src/workspace2/pickers/services';
 import { recordsSessionKey, useRecords } from '../src/workspace2/data/useRecords';
+import { useFlowData } from '../src/workspace2/data/useFlowData';
 
 const document = home.document as unknown as CompositionDocument;
 const house = houseFrom({ states: [{ entityId: 'sensor.demo_one', state: 'ready', name: 'Demo' }] });
@@ -214,6 +215,29 @@ describe('W04 session runtime', () => {
     const c = entity('c', { type: 'read', from: { type: 'source', sourceId: 'b', path: ['entityId'] }, as: 'entity-id', missing: 'unavailable' });
     const flow = { ...inputs, parameters: [{ name: 'entity', type: 'entity-id' as const, value: { type: 'read' as const, from: { type: 'source' as const, sourceId: 'c', path: ['entityId'] }, as: 'entity-id' as const, missing: 'unavailable' as const } }] };
     expect(recordsSessionKey('flow', flow, [a, b, c], 5, 2)).toBe('flow:5:2');
+  });
+
+  it('resolves chained scoped HA parameters through browser FlowContext.read for paged requests and live flow evaluation', async () => {
+    const sources = [
+      { id: 'a', kind: 'ha-entity', entityId: { type: 'present-arg', name: 'entity', path: [] } },
+      { id: 'b', kind: 'ha-entity', entityId: { type: 'read', from: { type: 'source', sourceId: 'a', path: ['entityId'] }, as: 'entity-id', missing: 'unavailable' } },
+    ] as CompositionDocument['dataSources'];
+    const parameter = { name: 'entity', type: 'entity-id' as const, value: { type: 'read' as const, from: { type: 'source' as const, sourceId: 'b', path: ['entityId'] }, as: 'entity-id' as const, missing: 'unavailable' as const } };
+    const page: PipelineInputs = { ...inputs, parameters: [parameter], request: { type: 'service-response', domain: 'demo', service: 'records', target: { entity_id: { type: 'param', name: 'entity' } }, timeoutSeconds: 10, responseShape: { kind: 'any' }, paging: { cursorField: 'cursor', nextCursor: ['next'], identity: ['id'] } } };
+    const reader: PipelineInputs = { ...inputs, parameters: [parameter], request: { type: 'none', value: { type: 'param', name: 'entity' } }, steps: [], output: { kind: 'scalar' }, schema: { kind: 'string' } };
+    const presentArgs = { entity: 'sensor.demo_one' };
+    const environment = createEnvironment({ dataSources: sources }, house, emptyOverlay, undefined, undefined, presentArgs);
+    const fetch = vi.fn().mockResolvedValue(response([{ id: 'A' }]));
+    vi.stubGlobal('fetch', fetch);
+    const browser = ({ children }: PropsWithChildren) => <WorkspaceDataProvider document={{ ...document, dataSources: sources }} house={house}><RenderCtx.Provider value={{ ...context, env: environment, sources, presentationId: 5, frameIndex: 2 }}>{children}</RenderCtx.Provider></WorkspaceDataProvider>;
+    const hook = renderHook(() => ({ page: useRecords('flow', page), reader: useFlowData('reader', reader, { key: 'reader', presentArgs }) }), { wrapper: browser });
+    await settled();
+    expect(hook.result.current.reader.result).toMatchObject({ status: 'ok', output: 'sensor.demo_one' });
+    expect(hook.result.current.page.records).toEqual([{ id: 'A' }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(body.inputs.request.target.entity_id).toEqual({ type: 'literal', value: 'sensor.demo_one' });
+    expect(body.sources.map((source: { id: string }) => source.id)).toEqual(['a', 'b']);
   });
 
   it('replays the same frozen present from a confirmation after its row changes', () => {
