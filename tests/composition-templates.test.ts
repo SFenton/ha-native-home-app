@@ -32,7 +32,15 @@ const ownerCanonical = (): ComponentEntry => ({ ...lightTile.entry, params: [{ n
 const ownerSuffixed = (): ComponentEntry => {
   const node = lightTile.entry.node;
   if (node.type !== 'state-tile') throw new Error('expected a light state tile');
-  return { ...lightTile.entry, id: 'tpl-light-tile-2', name: 'Owner custom', node: { ...node, title: 'Owner custom' }, params: [{ name: 'entity', kind: 'entity-id' }], bindings: [{ param: 'entity', nodeId: 'tile', field: 'binding/entityId' }] };
+  return { ...lightTile.entry, id: 'tpl-light-tile-2', name: 'Owner custom', node: { ...node, title: 'Owner custom', props: {} }, params: [{ name: 'entity', kind: 'entity-id' }], bindings: [{ param: 'entity', nodeId: 'tile', field: 'binding/entityId' }] };
+};
+const editFallback = (entry: ComponentEntry): ComponentEntry => {
+  const node = entry.node;
+  if (node.type !== 'state-tile') throw new Error('expected a light state tile');
+  return { ...entry, name: 'Owner light', node: { ...node, title: 'Edited light', icon: { type: 'sf-symbol', name: 'star', rendering: 'canonical', unavailable: 'fallback' }, glyphTint: { type: 'solid-rgb', red: 10, green: 20, blue: 30 },
+    props: { ...node.props, subtitle: { type: 'literal', value: 'Edited subtitle' } } },
+    params: [...(entry.params ?? []), { name: 'extra', kind: 'text', label: 'Extra' }],
+    bindings: [...(entry.bindings ?? []), { param: 'extra', nodeId: node.id, field: 'props/subtitle/value' }] };
 };
 
 describe('the unified template registry', () => {
@@ -106,9 +114,14 @@ describe('the unified template registry', () => {
     expect(result.installed.entry.node).toMatchObject({ binding: { styleId: 'light-power-3' } });
   });
 
-  it('finds a compatible suffix when the canonical style is absent and still allocates the lowest free suffix when none fits', () => {
+  it('prefers an absent canonical style under 32, reuses a suffix at 32, and allocates the lowest free suffix when none fits', () => {
     const suffix = { ...lightPower, id: 'light-power-3' };
-    expect(resolveRequiredStyle([suffix], lightPower)).toEqual({ id: 'light-power-3' });
+    expect(resolveRequiredStyle([suffix], lightPower)).toEqual({ id: 'light-power', add: lightPower });
+    const full = [suffix, ...Array.from({ length: 31 }, (_, n) => ({ ...lightPower, id: `other-${n}` }))];
+    expect(resolveRequiredStyle(full, lightPower)).toEqual({ id: 'light-power-3' });
+    expect(resolveRequiredStyle(full.slice(1), lightPower)).toEqual({ id: 'light-power', add: lightPower });
+    expect(resolveRequiredStyle(full.filter(style => style.id !== suffix.id).concat({ ...lightPower, id: 'light-power-4' }), lightPower)).toEqual({ id: 'light-power-4' });
+    expect(() => resolveRequiredStyle(full.map(style => style.id === suffix.id ? { ...incompatibleLight, id: suffix.id } : style), lightPower)).toThrow(/32 state styles/);
     expect(resolveRequiredStyle([incompatibleLight, { ...incompatibleLight, id: 'light-power-3' }], lightPower)).toEqual({ id: 'light-power-2', add: { ...lightPower, id: 'light-power-2' } });
   });
 
@@ -171,6 +184,53 @@ describe('the unified template registry', () => {
     expect(isRegisteredEntityTemplate({ ...fallback, id: 'tpl-light-tile-custom' })).toBe(false);
     expect(isRegisteredEntityTemplate({ ...fallback, name: 'Renamed Light' })).toBe(true);
     expect(isRegisteredEntityTemplate({ ...fallback, params: [] })).toBe(false);
+  });
+
+  it('keeps a genuine Light fallback registered and reuses it after presentation and extra-param edits', () => {
+    const canonical = ownerCanonical();
+    const installed = installTemplate({ ...empty(), componentLibrary: [canonical] }, lightTile);
+    const edited = editFallback(installed.installed.entry);
+    const document = { ...installed.document, componentLibrary: [canonical, edited] };
+    expect(matchesTemplateEntry(edited, lightTile)).toBe(true);
+    expect(isRegisteredEntityTemplate(edited)).toBe(true);
+    expect(registeredTemplate(edited)).toBe(lightTile);
+    const reused = installTemplate(document, lightTile);
+    expect(reused.document).toBe(document);
+    expect(reused.installed.entry).toBe(edited);
+    expect(reused.document.componentLibrary?.map(entry => entry.id)).toEqual(['tpl-light-tile', 'tpl-light-tile-2']);
+    expect(templateRef(lightTile, 'ref', reused.installed, { entityId: 'light.demo_unnamed' }).args).toMatchObject({ entity: 'light.demo_unnamed', title: 'Edited light', extra: 'Edited subtitle' });
+    const renamed = { ...edited, params: edited.params?.map(param => param.name === 'entity' ? { ...param, name: 'device' } : param), bindings: edited.bindings?.map(binding => binding.param === 'entity' ? { ...binding, param: 'device' } : binding) };
+    expect(isRegisteredEntityTemplate(renamed)).toBe(true);
+    expect(templateRef(lightTile, 'ref', { ...reused.installed, entry: renamed, params: renamed.params ?? [] }, { entityId: 'light.demo_unnamed' }).args?.device).toBe('light.demo_unnamed');
+  });
+
+  it('allocates the next free ID when the owner deletes the entity param from a genuine fallback', () => {
+    const canonical = ownerCanonical();
+    const installed = installTemplate({ ...empty(), componentLibrary: [canonical] }, lightTile);
+    const fallback = installed.installed.entry;
+    const noEntity = { ...fallback, params: fallback.params?.filter(param => param.kind !== 'entity-id'), bindings: fallback.bindings?.filter(binding => binding.param !== 'entity') };
+    const document = { ...installed.document, componentLibrary: [canonical, noEntity] };
+    expect(isRegisteredEntityTemplate(noEntity)).toBe(false);
+    const next = installTemplate(document, lightTile);
+    expect(next.installed.entry.id).toBe('tpl-light-tile-3');
+    expect(next.document.componentLibrary?.[1]).toBe(noEntity);
+    expect(next.document.componentLibrary?.[2]).toBe(next.installed.entry);
+  });
+
+  it('matches Power and Security by their core wiring, not customizable fields', () => {
+    const powerNode = powerTile.entry.node;
+    if (powerNode.type !== 'state-tile') throw new Error('expected a power state tile');
+    const power = { ...powerTile.entry, id: 'tpl-power-tile-2', name: 'Owner power', node: { ...powerNode, title: 'Edited power' } };
+    expect(isRegisteredEntityTemplate(power)).toBe(true);
+    expect(isRegisteredEntityTemplate({ ...power, node: { ...power.node, binding: { ...power.node.binding, styleId: 'owner-style' } } })).toBe(true);
+    expect(isRegisteredEntityTemplate({ ...power, params: power.params?.filter(param => param.name !== 'styleId') })).toBe(false);
+    expect(isRegisteredEntityTemplate({ ...power, node: { ...power.node, filledWhen: undefined } })).toBe(false);
+    const securityNode = securitySystem.entry.node;
+    if (securityNode.type !== 'stack') throw new Error('expected a security stack');
+    const security = { ...securitySystem.entry, id: 'tpl-security-system-2', name: 'Owner security', node: { ...securityNode, title: 'Edited security' } };
+    expect(isRegisteredEntityTemplate(security)).toBe(true);
+    expect(registeredTemplate(security)).toBe(securitySystem);
+    expect(isRegisteredEntityTemplate({ ...security, bindings: security.bindings?.filter(binding => !binding.nodeId) })).toBe(false);
   });
 
   it('recognizes an installed fallback with a suffixed style and routes a saved catalog entry to its exact ID', () => {

@@ -88,7 +88,7 @@ export function templateRef(template: MakerTemplate, id: string, installed: Inst
     const param = params.find(item => item.name === question.param);
     if (!param) continue;
     if (question.role === 'entity' && param.kind === 'entity-id') args[param.name] = entityId;
-    if (question.role === 'title' && param.kind !== 'value') args[param.name] = options.name?.trim() || options.title?.trim() || question.initial?.(entityId) || (typeof args[param.name] === 'string' && args[param.name] ? args[param.name] : template.name);
+    if (question.role === 'title' && param.kind !== 'value') args[param.name] = options.name?.trim() || options.title?.trim() || (typeof args[param.name] === 'string' && args[param.name] ? args[param.name] : question.initial?.(entityId) || template.name);
     if (question.role === 'icon' && param.kind !== 'value') args[param.name] = options.icon ?? question.initial?.(entityId) ?? args[param.name] ?? '';
     if (question.role === 'style' && param.kind === 'value') {
       const style = question.initial?.(entityId);

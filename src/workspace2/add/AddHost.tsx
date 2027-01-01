@@ -149,7 +149,7 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
 
   const api = useMemo<AddApi>(() => ({ open, openDefault, addType, addSaved, accepts }), [open, openDefault, addType, addSaved, accepts]);
   const slots = useAddSlots(mode === 'edit' ? stage : null);
-  const content = state && document ? <AddPicker key={`${state.type ?? ''}:${state.destination.owner}`} document={document} destination={state.destination} onChoose={choose} onClose={close} initialType={state.type}
+  const content = state && document ? <AddPicker key={`${state.type ?? ''}:${state.destination.owner}`} document={document} destination={state.destination} onChoose={choose} onClose={close} onError={onError} initialType={state.type}
     templates={query => <SavedComponents ws={ws} query={query} disabled={false} onAdd={chooseTemplate} onEdit={id => { setState(undefined); ws.openTemplate(id); }}/>} /> : null;
   return <AddContext.Provider value={api}>
     {children}

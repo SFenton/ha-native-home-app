@@ -94,7 +94,7 @@ describe('Humidifier fault in an Inline Alert', () => {
     if (!destination) throw new Error('Expected a page destination');
     const onChoose = vi.fn<(choice: AddChoice) => void>();
     const picker = (document: CompositionDocument) =>
-      <AddPicker document={document} destination={destination} onChoose={onChoose} onClose={vi.fn()}/>;
+      <AddPicker document={document} destination={destination} onChoose={onChoose} onClose={vi.fn()} onError={vi.fn()}/>;
     const view = render(picker(start));
     fireEvent.click(screen.getByText('Inline Alert'));
     expect(screen.getByText('Add a Humidifier model or a Climate model with Away status in Data first.')).toBeTruthy();

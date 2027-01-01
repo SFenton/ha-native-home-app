@@ -28,9 +28,10 @@ export function isStyleCompatible(existing: StateStyleDefinition, required: Stat
 export function resolveRequiredStyle(styles: readonly StateStyleDefinition[], required: StateStyleDefinition): { id: string; add?: StateStyleDefinition } {
   const canonical = styles.find(style => style.id === required.id);
   if (canonical && isStyleCompatible(canonical, required)) return { id: required.id };
+  if (!canonical && styles.length < 32) return { id: required.id, add: required };
   const compatible = styles.find(style => numberedSuffix(style.id, required.id) && isStyleCompatible(style, required));
   if (compatible) return { id: compatible.id };
-  if (!canonical) return { id: required.id, add: required };
+  if (styles.length >= 32) throw new Error('The document can hold at most 32 state styles.');
   let number = 2;
   for (;; number++) {
     const id = `${required.id}-${number}`;

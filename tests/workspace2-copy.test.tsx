@@ -185,7 +185,7 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
     await check('template-group', group.container);
     group.unmount();
     const destination = { owner: `page:${document.navigation.initialPageId}`, list: ['pages', 0, 'components'], index: 0 } as never;
-    const sheet = render(<AddPicker document={document} destination={destination} onChoose={() => {}} onClose={() => {}} templates={query => <SavedComponents ws={place(`node:${root}`)} query={query} disabled={false} onAdd={() => {}}/>}/>);
+    const sheet = render(<AddPicker document={document} destination={destination} onChoose={() => {}} onClose={() => {}} onError={vi.fn()} templates={query => <SavedComponents ws={place(`node:${root}`)} query={query} disabled={false} onAdd={() => {}}/>}/>);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Templates' })); });
     await check('add-picker-templates', sheet.container);
     sheet.unmount();
@@ -205,7 +205,7 @@ describe('copy snapshots: the visible text of each surface (spec 10)', () => {
     await check('pages', pages.container);
     pages.unmount();
     const destination = { owner: `page:${home.navigation.initialPageId}`, list: ['pages', 0, 'components'], index: 0 } as never;
-    const add = render(<AddPicker document={home} destination={destination} onChoose={() => {}} onClose={() => {}}/>);
+    const add = render(<AddPicker document={home} destination={destination} onChoose={() => {}} onClose={() => {}} onError={vi.fn()}/>);
     await check('add-picker', add.container);
     add.unmount();
     const none = { problems: [], suggestions: [] } as ReturnType<typeof runChecks>;

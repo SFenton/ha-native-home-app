@@ -142,7 +142,7 @@ describe('App Launch Action Tile', () => {
     const destination = endOf(doc, 'page:page-home')!;
     const chosen: AddChoice[] = [];
     render(<WorkspaceDataProvider document={doc} house={houseFrom({ states: [] })}>
-      <AddPicker document={doc} destination={destination} onChoose={choice => chosen.push(choice)} onClose={vi.fn()}/>
+      <AddPicker document={doc} destination={destination} onChoose={choice => chosen.push(choice)} onClose={vi.fn()} onError={vi.fn()}/>
     </WorkspaceDataProvider>);
     fireEvent.click(window.document.querySelector('[data-type="tile"]')!);
     fireEvent.click(await screen.findByText('Launch an App'));

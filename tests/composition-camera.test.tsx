@@ -71,7 +71,7 @@ it('only offers compatible camera viewers when adding a State Tile', () => {
   document.modals.push({ ...document.modals[0], id: 'wrong-viewer', presentation: { ...document.modals[0].presentation, appearance: 'system' } });
   const choose = vi.fn<(choice: AddChoice) => void>();
   const destination = endOf(document, `page:${document.pages[0].id}`)!;
-  render(<AddPicker document={document} destination={destination} onChoose={choose} onClose={() => {}}/>);
+  render(<AddPicker document={document} destination={destination} onChoose={choose} onClose={() => {}} onError={vi.fn()}/>);
   fireEvent.click(screen.getByText('Tile'));
   fireEvent.click(screen.getByText('Show a Camera Preview'));
   const viewers = within(screen.getByRole('group', { name: 'Camera viewers' })).getAllByRole('button');
@@ -132,7 +132,7 @@ it('adds Video using only typed camera sources and refuses a mismatched or non-r
   const document = fixture();
   const choice = vi.fn<(choice: AddChoice) => void>();
   const destination = endOf(document, `page:${document.pages[0].id}`)!;
-  render(<AddPicker document={document} destination={destination} onChoose={choice} onClose={() => {}}/>);
+  render(<AddPicker document={document} destination={destination} onChoose={choice} onClose={() => {}} onError={vi.fn()}/>);
   fireEvent.click(screen.getByText('Video', { exact: true }));
   const sources = within(screen.getByRole('group', { name: 'Video sources' })).getAllByRole('button');
   expect(sources).toHaveLength(1);

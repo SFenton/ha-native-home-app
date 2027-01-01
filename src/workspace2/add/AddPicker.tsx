@@ -42,7 +42,7 @@ export function offeredTypes(document: CompositionDocument, destination: Destina
  * The Add picker's content (spec 5.4): "Add to <container>", a search, Tiles, Templates (on a phone) and Entities. A tile type that needs an entity
  * goes to Entities with its domains set; an entity added directly becomes the tile that fits its domain, already bound.
  */
-export default function AddPicker({ document, destination, onChoose, onClose, initialType, templates }: { document: CompositionDocument; destination: Destination; onChoose: (choice: AddChoice) => void; onClose: () => void; templates?: (query: string) => ReactNode; initialType?: string }) {
+export default function AddPicker({ document, destination, onChoose, onClose, onError, initialType, templates }: { document: CompositionDocument; destination: Destination; onChoose: (choice: AddChoice) => void; onClose: () => void; onError: (message: string) => void; templates?: (query: string) => ReactNode; initialType?: string }) {
   const [segment, setSegment] = useState<'tiles' | 'templates' | 'entities'>(initialType && !tileType(initialType, document)?.asks ? 'entities' : 'tiles');
   const [query, setQuery] = useState('');
   const [wanted, setWanted] = useState<TileType | undefined>(() => initialType && !tileType(initialType, document)?.asks ? tileType(initialType, document) : undefined);
@@ -65,11 +65,17 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
   const entityQuestion = activeTemplate?.questions.find(question => question.role === 'entity');
   const title = ownerTitle(document, destination.owner) || 'this page';
   const searchWords = 'Search tiles, templates and entities';
+  const submit = (type: string, make: () => Made, recent = type) => {
+    try {
+      const made = make();
+      remember('tiles', recent);
+      onChoose({ type, made });
+    } catch (error) { onError(error instanceof Error ? error.message : String(error)); onClose(); }
+  };
   const choose = (type: TileType) => {
     if (type.asks) { setModelAsk(type); return; }
     if (type.domains) { setWanted(type); setSegment('entities'); return; }
-    remember('tiles', type.key);
-    onChoose({ type: type.key, made: type.make({ document }) });
+    submit(type.key, () => type.make({ document }));
   };
   const makeStyle = async (row: EntityRow) => {
     setStyling({ row, busy: true });
@@ -208,8 +214,8 @@ export default function AddPicker({ document, destination, onChoose, onClose, in
       onPick={row => { const type = wanted ?? undefined;
         if (type?.key === 'state-tile' && !newStateTile(row.entityId, row.name, row.deviceClass, document.stateStyles)) { setStyling({ row, busy: false }); return; }
         const holds = (type: string) => canHold(document, destination.owner, type);
-        remember('tiles', type?.key ?? typeForEntity(row.entityId, holds).key);
-        onChoose({ type: type?.key ?? 'entity', made: type ? type.make({ document, entityId: row.entityId, name: row.name !== row.entityId ? row.name : undefined, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, row.name !== row.entityId ? row.name : undefined, holds) }); }}/></>}
+      const name = row.name !== row.entityId ? row.name : undefined;
+      submit(type?.key ?? 'entity', () => type ? type.make({ document, entityId: row.entityId, name, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, name, holds), type?.key ?? typeForEntity(row.entityId, holds).key); }}/></>}
     {wanted && segment === 'entities' && <p className="w2-caption">{activeTemplate ? `Choose an entity for the ${wanted.name}.` : `Choose an entity for the ${wanted.name}.`}</p>}
   </div>;
 }

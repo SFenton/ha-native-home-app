@@ -106,7 +106,7 @@ describe('F13: adding a tile', () => {
   const chosen = vi.fn();
 
   it('lists one Tile where there were three, and asks what it should do', () => {
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     const tiles = screen.getByRole('list', { name: 'Tiles' });
     const names = within(tiles).getAllByRole('listitem').map(node => node.textContent);
     expect(names).toContain('Tile');
@@ -126,7 +126,7 @@ describe('F13: adding a tile', () => {
       const destination = endOf(home, rail.key)!;
       const status = home.dataSources.filter(source => source.kind === 'model' && source.model === 'home-status@1');
       const chosen = vi.fn<(choice: AddChoice) => void>();
-      render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+      render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
       fireEvent.click(screen.getByText('Status chip'));
       const models = screen.getByRole('group', { name: 'Home Status sources' });
       expect(within(models).getAllByRole('button')).toHaveLength(status.length);
@@ -144,13 +144,13 @@ describe('F13: adding a tile', () => {
   });
 
   it('adds a navigation tile at once for Open a Page, and goes to entities for the others', () => {
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     fireEvent.click(screen.getByText('Tile'));
     fireEvent.click(screen.getByText('Open a Page'));
     expect(chosen).toHaveBeenCalledTimes(1);
     expect(chosen.mock.calls[0][0].made.node.type).toBe('navigation-tile');
     cleanup();
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     fireEvent.click(screen.getByText('Tile'));
     fireEvent.click(screen.getByText('Run On and Off Services'));
     expect(screen.getByText('Choose an entity for the Toggle.')).toBeTruthy();
@@ -158,7 +158,7 @@ describe('F13: adding a tile', () => {
   });
 
   it('goes back from the question to the tiles', () => {
-    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}}/>);
+    render(<AddPicker document={home} destination={destination} onChoose={chosen} onClose={() => {}} onError={vi.fn()}/>);
     fireEvent.click(screen.getByText('Tile'));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('list', { name: 'Tiles' })).toBeTruthy();

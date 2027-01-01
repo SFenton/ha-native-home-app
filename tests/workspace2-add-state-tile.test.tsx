@@ -133,7 +133,7 @@ const house = { states: new Map([
 function mount() {
   const chosen: AddChoice[] = [];
   render(<WorkspaceDataProvider document={home} house={house}>
-    <AddPicker document={home} destination={endOf(home, 'page:page-home')!} onChoose={choice => chosen.push(choice)} onClose={() => {}}/></WorkspaceDataProvider>);
+    <AddPicker document={home} destination={endOf(home, 'page:page-home')!} onChoose={choice => chosen.push(choice)} onClose={() => {}} onError={vi.fn()}/></WorkspaceDataProvider>);
   return chosen;
 }
 const toEntities = async () => {
