@@ -32,7 +32,19 @@ const fetchBroker = (body: unknown = {}, requestId = 'demo-items') => {
   vi.stubGlobal('fetch', fetch); return fetch;
 };
 const openRequest = async () => { render(<ConnectionsDialog/>); await waitFor(() => expect(screen.getByRole('button', { name: /Demo Items/ })).toBeTruthy()); fireEvent.click(screen.getByRole('button', { name: /Demo Items/ })); };
-const runCalls = (fetch: ReturnType<typeof fetchBroker>) => fetch.mock.calls.filter(([url]) => url.endsWith('/test'));
+const runCalls = (fetch: { mock: { calls: [string, RequestInit?][] } }) => fetch.mock.calls.filter(([url]) => url.endsWith('/test'));
+const testResult = (body: unknown) => ({ ok: true, status: 200, durationMs: 1, contentType: 'application/json', bytes: 2, body });
+const listedBroker = (ids: string[], test: (id: string) => Promise<unknown>) => {
+  const fetch = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url.endsWith('/connections')) return { ok: true, json: async () => ({ revision: 1, connections: [connectionDraft()] }) };
+    if (url.endsWith('/requests')) return { ok: true, json: async () => ({ revision: 1, requests: ids.map(id => ({ ...requestDraft('demo-api'), id, name: id })) }) };
+    const match = /\/requests\/([^/]+)\/test$/.exec(url);
+    if (match) return { ok: true, json: () => test(match[1]) };
+    return { ok: true, json: async () => ({}) };
+  });
+  vi.stubGlobal('fetch', fetch); return fetch;
+};
+const selectListed = (id: string) => fireEvent.click(screen.getByRole('button', { name: `${id} · GET` }));
 describe('HTTP connector UI', () => {
   it('keeps secrets write-only and clears input on failure', async () => {
     const save = vi.fn().mockRejectedValue(new Error('Could not save'));
@@ -77,6 +89,94 @@ describe('HTTP connector UI', () => {
     expect(change.request.responseShape).toEqual(localShape(id));
     expect(JSON.stringify(change)).not.toContain('Local sample only');
     rows.unmount();
+  });
+  it('discards an in-flight test when another request is selected and captures only the selected request', async () => {
+    const a = 'race-request-a', b = 'race-request-b';
+    let resolve!: (value: unknown) => void;
+    const pending = new Promise<unknown>(done => { resolve = done; });
+    const fetch = listedBroker([a, b], id => id === a ? pending : Promise.resolve(testResult({ title: 'B result' })));
+    render(<ConnectionsDialog/>);
+    await screen.findByRole('button', { name: `${a} · GET` });
+    selectListed(a);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
+    await waitFor(() => expect(runCalls(fetch)).toHaveLength(1));
+    selectListed(b);
+    await act(async () => { resolve(testResult({ title: 'A result' })); });
+    expect(screen.queryByText(/A result/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use as response shape' })).toBeNull();
+    expect(localSample(b)).toBeUndefined(); expect(localShape(b)).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
+    await screen.findByText(/B result/);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep as sample' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use as response shape' }));
+    expect(localSample(b)).toEqual({ title: 'B result' });
+    expect(localShape(b)).toBeDefined(); expect(localSample(a)).toBeUndefined(); expect(localShape(a)).toBeUndefined();
+    selectListed(a);
+    expect(screen.queryByText(/B result/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
+  });
+  it('does not revive an old completion after switching away and back to the same ID', async () => {
+    const a = 'reselected-request-a', b = 'reselected-request-b';
+    let resolve!: (value: unknown) => void;
+    const pending = new Promise<unknown>(done => { resolve = done; });
+    const fetch = listedBroker([a, b], () => pending);
+    render(<ConnectionsDialog/>);
+    await screen.findByRole('button', { name: `${a} · GET` });
+    selectListed(a);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
+    await waitFor(() => expect(runCalls(fetch)).toHaveLength(1));
+    selectListed(b);
+    selectListed(a);
+    await act(async () => { resolve(testResult({ title: 'Old completion' })); });
+    expect(screen.queryByText(/Old completion/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use as response shape' })).toBeNull();
+    expect(localSample(a)).toBeUndefined(); expect(localShape(a)).toBeUndefined();
+  });
+  it('clears a completed test when clicking New Request and cannot capture it against the new ID', async () => {
+    const a = 'completed-request-a', next = 'new-request-after-test';
+    listedBroker([a], async () => testResult({ title: 'Old response' }));
+    render(<ConnectionsDialog/>);
+    await screen.findByRole('button', { name: `${a} · GET` });
+    selectListed(a);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
+    await screen.findByText(/Old response/);
+    expect(screen.getByRole('button', { name: 'Keep as sample' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New Request' }));
+    expect(screen.queryByText(/Old response/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use as response shape' })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'ID' }), { target: { value: next } });
+    expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
+    expect(localSample(next)).toBeUndefined(); expect(localShape(next)).toBeUndefined();
+    expect(localSample(a)).toBeUndefined(); expect(localShape(a)).toBeUndefined();
+  });
+  it('discards stale errors and invalidates a pending test when the ID is edited or the request is deleted', async () => {
+    const a = 'stale-error-a', b = 'stale-error-b', next = 'edited-request';
+    let reject!: (reason: Error) => void;
+    const failed = new Promise<unknown>((_done, no) => { reject = no; });
+    const fetch = listedBroker([a, b], id => id === a ? failed : Promise.resolve(testResult({ title: 'Current' })));
+    render(<ConnectionsDialog/>);
+    await screen.findByRole('button', { name: `${a} · GET` });
+    selectListed(a);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
+    await waitFor(() => expect(runCalls(fetch)).toHaveLength(1));
+    selectListed(b);
+    await act(async () => { reject(new Error('Stale request failed')); });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'New Request' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'ID' }), { target: { value: next } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
+    await screen.findByText(/Current/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'ID' }), { target: { value: 'edited-again' } });
+    expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
+    expect(localSample('edited-again')).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Run Test' }));
+    await screen.findByText(/Current/);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Request' }));
+    expect(screen.queryByRole('button', { name: 'Keep as sample' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Run Test' })).toBeNull());
   });
   it('renders an image kept in local preview state without publishing it', async () => {
     const id = 'image-demo', base64 = 'iVBORw0KGgo=';
