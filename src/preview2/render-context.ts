@@ -70,8 +70,6 @@ export interface RenderContext {
   appearance?: 'light' | 'dark';
   /** The surface tile grounds are composited on; a sheet paints custom colors opaque. */
   surface?: 'page' | 'sheet';
-  /** The authored surface's top-level nodes, in order; repeat host classification is a property of this tree, not the rendered DOM. */
-  surfaceChildren?: readonly CompositionNode[];
   presentationId?: number;
   frameIndex?: number;
   loadedPages?: number;
@@ -109,6 +107,8 @@ export interface RenderContext {
 }
 
 export const RenderCtx = createContext<RenderContext | undefined>(undefined);
+/** The authored surface tree; only a repeat collection needs it to classify its host. */
+export const SurfaceChildrenContext = createContext<readonly CompositionNode[]>([]);
 /** The context of the nearest Preview2. */
 export function useRender(): RenderContext {
   const value = useContext(RenderCtx);

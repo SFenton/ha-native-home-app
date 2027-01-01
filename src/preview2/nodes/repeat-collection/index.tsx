@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { NodeOf } from '../shared';
 import type { RecordsAnswer } from '../../flow-records';
-import { useRender } from '../../render-context';
+import { SurfaceChildrenContext, useRender } from '../../render-context';
 import { collectionLimit, evaluateRepeatCollection } from '../../../shared/composition/repeat-collection-evaluate';
 import { repeatChildRole, repeatHost } from '../../../shared/composition/repeat-collection';
 import { useElementWidth } from '../../useElementWidth';
@@ -20,9 +20,10 @@ import './repeat-collection.css';
 
 export function RepeatCollection({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsAnswer }) {
   const { props, children } = node, context = useRender(), holder = useRef<HTMLDivElement>(null), width = useElementWidth(holder);
+  const surfaceChildren = useContext(SurfaceChildrenContext);
   const initial = Object.fromEntries((props.search ? [props.search.stateId] : []).concat((props.filters ?? []).map(filter => filter.stateId), props.sort ? [props.sort.stateId] : [], props.sort?.reverse ? [props.sort.reverse.stateId] : []).map(id => [id, context.field(id)?.initial ?? null]));
   const env = { ...context.env, localState: { ...initial, ...context.env.localState } };
-  const effectiveHost = repeatHost({ children: context.surfaceChildren }, node);
+  const effectiveHost = repeatHost({ children: surfaceChildren }, node);
   const result = evaluateRepeatCollection(props, answer.records, env, { host: effectiveHost, initial, phase: answer.state });
   const truncated = result.truncated || (result.rows.length >= collectionLimit(props, effectiveHost) && answer.next === 'ready');
   const emptySearch = context.mode === 'edit' && context.statePreview?.nodeId === node.id && context.statePreview.state === 'empty-search';

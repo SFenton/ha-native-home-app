@@ -9,7 +9,7 @@ import { w08Story } from '../src/preview2/fixtures/w08-story';
 import { collectionColumns } from '../src/preview2/nodes/repeat-collection/grid';
 import { RepeatCollection } from '../src/preview2/nodes/repeat-collection';
 import { RepeatControlsBar } from '../src/preview2/nodes/repeat-collection/controls';
-import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
+import { RenderCtx, SurfaceChildrenContext, type RenderContext } from '../src/preview2/render-context';
 import { createSelectionStore } from '../src/preview2/selection-store';
 import type { CompositionNode, RepeatNode, RepeatProps } from '../src/shared/composition/schema';
 import type { LocalField } from '../src/shared/composition/shell';
@@ -25,9 +25,9 @@ const fixtureList = () => w08Story().document.pages[0].components[0] as RepeatNo
 const carousel = () => w08Story().document.pages[2].components[0] as RepeatNode;
 const scrollingCollection = (): CompositionNode => ({ id: 'other', title: 'Other', type: 'collection', layout: { span: 1 }, props: { providerId: 'records', template: 'rows', loadingText: 'Loading', emptyText: 'Empty' } });
 const boundary = (node: RepeatNode, siblings: CompositionNode[], count: number) => {
-  const context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map(), surfaceChildren: siblings };
+  const context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map() };
   const data = Array.from({ length: count }, (_, index) => ({ id: `row-${index}`, title: `Item ${index + 1}`, group: 'Alpha' }));
-  const result = render(createElement(RenderCtx.Provider, { value: context }, createElement(RepeatCollection, { node, answer: { state: 'ready', records: data, next: 'ready' } })));
+  const result = render(createElement(RenderCtx.Provider, { value: context }, createElement(SurfaceChildrenContext.Provider, { value: siblings }, createElement(RepeatCollection, { node, answer: { state: 'ready', records: data, next: 'ready' } }))));
   return result;
 };
 describe('repeat collection', () => {
@@ -132,10 +132,10 @@ describe('repeat collection', () => {
   });
   it('renders grouped rows inside one continuous card and counts beside section titles', () => {
     cleanup();
-    const node = fixtureList(), siblings = [node], context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map(), surfaceChildren: siblings };
+    const node = fixtureList(), siblings = [node], context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map() };
     const data = [{ id: '1', title: 'One', group: 'Alpha' }, { id: '2', title: 'Two', group: 'Alpha' }, { id: '3', title: 'Three', group: 'Beta' }];
     node.props = { ...node.props, where: undefined, order: undefined, sort: undefined };
-    const view = render(createElement(RenderCtx.Provider, { value: context }, createElement(RepeatCollection, { node, answer: { state: 'ready', records: data } })));
+    const view = render(createElement(RenderCtx.Provider, { value: context }, createElement(SurfaceChildrenContext.Provider, { value: siblings }, createElement(RepeatCollection, { node, answer: { state: 'ready', records: data } }))));
     expect(view.getByText('Alpha (2)')).toBeTruthy();
     expect(view.getByText('Beta (1)')).toBeTruthy();
     expect([...view.container.querySelectorAll('.sh-repeat-section-card')].map(card => card.querySelectorAll('.sh-repeat-row').length)).toEqual([2, 1]);
@@ -155,6 +155,17 @@ describe('repeat collection', () => {
     view.getByRole('button', { name: 'Reset' }).click();
     expect(view.container.querySelector('output')?.textContent).toBe(JSON.stringify({ search: '', filter: false, sort: 'first' }));
     expect(view.queryByRole('button', { name: 'Reset' })).toBeNull();
+    view.unmount();
+  });
+  it('keeps the pointer refresh action available to non-touch hosts', () => {
+    cleanup();
+    const context: RenderContext = { mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, store: createSelectionStore(), previous: new Map() };
+    let calls = 0;
+    const view = render(createElement(RenderCtx.Provider, { value: context }, createElement(RepeatControlsBar, { props: { ...base, layout: 'list', pullToRefresh: true } as RepeatProps, refresh: () => { calls++; } })));
+    const refresh = view.getByRole('button', { name: 'Refresh' });
+    expect(refresh.hasAttribute('data-refresh')).toBe(true);
+    refresh.click();
+    expect(calls).toBe(1);
     view.unmount();
   });
 });

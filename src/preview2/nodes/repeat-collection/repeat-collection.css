@@ -52,4 +52,6 @@
 .sh-repeat-collection[data-no-match] .sh-list-state{padding:8px 16px 24px;align-items:flex-start;text-align:left}
 .sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-strip-track>div{min-height:120px}
 .sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row-inner,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-cell,.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-cell>.sh-node{height:100%}
-.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row .sh-row{height:100%;min-height:120px;align-items:flex-start;padding:12px 16px;border-radius:16px;background:var(--sheet-cell,#1c1c1e)}
+.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-row .sh-row{height:100%;min-height:120px;align-items:center;padding:12px 16px;border-radius:16px;background:var(--sheet-cell,#1c1c1e)}
+.sh-repeat-collection[data-layout="horizontal-carousel"] .sh-repeat-indicator{margin-top:12px}
+@media (pointer:coarse),(max-width:1199px){.sh-repeat-collection .sh-repeat-controls [data-refresh]{display:none}}

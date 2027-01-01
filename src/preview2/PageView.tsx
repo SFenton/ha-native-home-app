@@ -6,7 +6,7 @@ import { ComponentLibraryContext } from './component-library';
 import { planFoldSides } from './fold-sides-plan';
 import { Children } from './nodes/Children';
 import { points, useSourceText } from './nodes/shared';
-import { RenderCtx, useRender } from './render-context';
+import { SurfaceChildrenContext, useRender } from './render-context';
 import { TabDockContext } from './tab-dock';
 import { ContinuousFollowProvider } from './continuous-follow';
 
@@ -36,8 +36,7 @@ export interface PageBodyProps {
 export function PageBody({ surface, largeTitle, scrollToTop = 0, sides = false }: PageBodyProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const context = useRender(), { mode, fold, largeText } = context;
-  const surfaceContext = useMemo(() => ({ ...context, surfaceChildren: surface.components }), [context, surface.components]);
+  const { mode, fold, largeText } = useRender();
   const library = useContext(ComponentLibraryContext);
   // Whether the page is laid out in sides is the document's word and never the window's: the drawing keeps one DOM in every pose, so a fold moves frames and re-creates nothing.
   const page = 'navigation' in surface ? surface : undefined;
@@ -99,13 +98,13 @@ export function PageBody({ surface, largeTitle, scrollToTop = 0, sides = false }
       {mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}
     </>
     : <Children nodes={flow} owner={owner}/>;
-  return <RenderCtx.Provider value={surfaceContext}><ContinuousFollowProvider surfaceId={surface.id}><TabDockContext value={tabDock}><div ref={scroller} className="sh-scroll" onScroll={event => { const page = event.currentTarget.closest<HTMLElement>('.sh-page, .sh-sheet'); if (page) setProgress(page, event.currentTarget.scrollTop); }}>
+  return <SurfaceChildrenContext.Provider value={surface.components}><ContinuousFollowProvider surfaceId={surface.id}><TabDockContext value={tabDock}><div ref={scroller} className="sh-scroll" onScroll={event => { const page = event.currentTarget.closest<HTMLElement>('.sh-page, .sh-sheet'); if (page) setProgress(page, event.currentTarget.scrollTop); }}>
     <div className="sh-column" style={column} data-fold-sides={grouped ? '' : undefined} data-sides={geometry ? (largeText ? 'head' : 'top') : undefined} data-strip={geometry && topNodes.length > 0 ? '' : undefined}>
       {largeTitle && <h1 className="sh-large-title">{title.state === 'ready' && title.text ? title.text : surface.title}</h1>}
       {flow.some(node => !isHiddenNode(node)) ? body : <><p className="sh-empty">Nothing on this page yet.</p>{mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}</>}
     </div>
   </div>{docked && <div ref={dock} className="sh-dock"><Children nodes={pinned}/></div>}
-    <div ref={setTabDock} className="sh-tab-dock" data-tab-dock=""/></TabDockContext></ContinuousFollowProvider></RenderCtx.Provider>;
+    <div ref={setTabDock} className="sh-tab-dock" data-tab-dock=""/></TabDockContext></ContinuousFollowProvider></SurfaceChildrenContext.Provider>;
 }
 
 /** Props of {@link PageView}. */
