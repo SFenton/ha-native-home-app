@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clampedColor } from '../src/shared/composition/color';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { tilecontractStory } from '../src/preview2/fixtures/tilecontract-story';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
-import { BrightnessTile } from '../src/preview2/nodes/custom-lights';
 import { grabberFrostedSprite, grabberInBand, grabberInkPolarity, grabberPlacement, grabberScissorSplit, grabberSharpSprite, measureGrabberInk, swipeTrackMetrics } from '../src/preview2/nodes/swipe';
 import { RenderCtx } from '../src/preview2/render-context';
 import type { CompositionDocument } from '../src/shared/composition/schema';
@@ -23,6 +23,11 @@ const draw = (edit?: (document: CompositionDocument) => void) => {
 };
 
 describe('Preview2 tile ground', () => {
+  it('keeps Native’s exact synthetic RGB inputs and contrast-clamped sheet swatch fills', () => {
+    const colors = [[255,137,14],[255,0,0],[0,0,255],[0,255,0],[255,0,234],[130,100,40],[0,110,140]];
+    const expected = [[152,82,10],[186,0,0],[0,0,186],[0,118,0],[186,0,171],[95,73,29],[0,80,102]];
+    expect(colors.map(([red,green,blue]) => { const rgb=clampedColor({red,green,blue},'fill'); return [rgb.red,rgb.green,rgb.blue]; })).toEqual(expected);
+  });
   it('derives bounded track insets from inline discs and chevron in either direction', () => {
     for (const rtl of [false, true]) {
       for (const [inlineDiscCount, showsChevron, trailing] of [[0, false, 3], [1, false, 64], [2, false, 116], [0, true, 40], [1, true, 84]] as const) {
@@ -312,7 +317,6 @@ describe('Preview2 tile ground', () => {
     expect(devices).not.toContain('.sh-state-tile.sh-class-unknown { opacity');
     expect(devices).not.toContain('.sh-state-tile.sh-class-warning .sh-tile-glyph');
     expect(devices).not.toContain('.sh-state-arc');
-    expect(devices).toContain('.sh-dv-lighttile[data-full=true]:not([data-band-clip=true]) .sh-dv-lighttile-body { color: #1C1C1E; }');
     expect(preview).not.toContain('.sh-sheet:not([data-appearance=dark]) .sh-state-tile { --neutral-ink: #1C1C1E');
     expect(preview).toContain('.sh-preview2 .sh-state-tile.sh-class-warning:not([data-disabled]):not(.sh-unavailable) { --glyph: var(--warn); }');
     expect(preview).not.toContain('.sh-class-in-progress');
@@ -475,18 +479,6 @@ describe('Preview2 tile ground', () => {
     expect(grabberInBand(0.2, 180, 10, false)).toBe(true);
     expect(grabberInBand(0.2, 180, 10, true)).toBe(true);
     expect(grabberInBand(0.02, 180, 10, true)).toBe(false);
-
-    const { document, house } = tilecontractStory();
-    const fullLight = render(<RenderCtx.Provider value={{ document, mode: 'use', house, overlay: emptyOverlay, stateStyles: document.stateStyles, env: { states: {}, inputs: {}, area: {}, scope: {} }, run: vi.fn(), surface: 'page' } as never}>
-      <BrightnessTile title="Full" entity={{ entityId: 'light.demo_tc_full', name: 'Full', state: 'on', brightness: 255, supportedColorModes: ['brightness'] }}/>
-      <BrightnessTile title="Twenty" entity={{ entityId: 'light.demo_tc_twenty', name: 'Twenty', state: 'on', brightness: 51, supportedColorModes: ['brightness'] }}/>
-    </RenderCtx.Provider>);
-    const tiles = fullLight.container.querySelectorAll<HTMLElement>('.sh-dv-lighttile');
-    expect(tiles[0].getAttribute('data-full')).toBe('true');
-    expect(tiles[0].getAttribute('data-partial')).toBeNull();
-    expect(tiles[1].getAttribute('data-partial')).toBe('true');
-    expect(tiles[1].getAttribute('data-full')).toBeNull();
-    expect(tiles[1].querySelector('.sh-dv-lighttile-actions')).not.toBeNull();
 
     // Disabled tiles drop authored glyph tints just like Native `UKGlassTileView`, while enabled idle tiles keep them.
     const disabledStory = tilecontractStory();

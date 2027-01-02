@@ -2,10 +2,19 @@ import { compileCompositionDocument } from './compiler';
 import { remoteAppIssues, remoteAppViewSchema } from './device-providers';
 import { CompositionValidationError } from './json';
 import { remoteControlSchema } from './remote';
-import type { CompositionDocument } from './schema';
+import type { CompositionDocument, CompositionNode } from './schema';
 import { compositionSymbol } from './workspace';
-import { lightTile, powerTile, withTemplates, type TemplateNeed } from './templates';
-import { roomLightsModal } from './room-lights';
+import { lightTile, powerTile, withTemplates, templateRef, type InstalledTemplate, type TemplateNeed } from './templates';
+
+function lightSheetModal({ id, title, icon, idPrefix, group, members, installed }: { id: string; title: string; icon: string; idPrefix: string; group?: { entityId: string }; members: { entityId: string; title: string; icon?: string }[]; installed: ReadonlyMap<string, InstalledTemplate> }): CompositionDocument['modals'][number] {
+  const ref = (id: string, title: string, entityId: string, icon: string) => { const template = entityId.startsWith('light.') ? lightTile : powerTile; const entry = installed.get(template.id); if (!entry) throw new Error(`The ${template.name} template has not been installed.`); return templateRef(template, id, entry, { entityId, name: title, icon }); };
+  const section = (id: string, header: string, children: CompositionNode[]): CompositionNode => ({ id, title: header || 'Lights', type: 'section', layout: { span: 1 }, props: { header, footer: '', style: 'plain', density: 'thin', hasGlyphs: true, spacing: { type: 'token', name: 'm' } }, children });
+  const tiles = members.map((member, index) => ref(`${idPrefix}-member-${index + 1}`, member.title, member.entityId, member.icon ?? 'lightbulb'));
+  const grid: CompositionNode = { id: `${idPrefix}-grid`, title: 'Lights', type: 'tile-grid', layout: { span: 1 }, props: { minimum: 'tile-dynamic-type@1', maxColumns: 2, spacing: { type: 'token', name: 'm' }, equalRowHeights: true, shortRow: 'share', fold: 'container' }, children: tiles };
+  const components = members.length === 1 ? [section(`${idPrefix}-section`, '', tiles)] : [section(`${idPrefix}-section`, 'Lights', [grid])];
+  if (group && members.length !== 1) components.unshift(section(`${idPrefix}-all-section`, '', [ref(`${idPrefix}-all`, 'All Lights', group.entityId, 'lightbulb.2')]));
+  return { id, title, icon: compositionSymbol(icon), parameters: {}, toolbar: { type: 'replace', groups: [] }, layout: { type: 'column', padding: { top: { type: 'token', name: 'xl' }, leading: { type: 'token', name: 'l' }, bottom: { type: 'token', name: 'l' }, trailing: { type: 'token', name: 'l' } }, spacing: { type: 'token', name: 'l' }, maxWidth: { type: 'points', value: 720 }, scroll: 'content-fit@1', chrome: 'canonical-page@1', ground: 'host' }, presentation: { type: 'sheet', width: 'page', height: { type: 'full' }, appearance: 'system', placement: 'canonical-sheet@1', grabber: 'canonical', navigation: 'local-stack@1', close: { type: 'close', visibility: 'all-depths', placement: 'trailing', rail: 'automatic', guard: { type: 'none' } } }, components };
+}
 
 type J = Record<string, any>;
 
@@ -253,7 +262,7 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
       for (const need of required) if (!needs.some(item => typeof item === 'object' && 'template' in item && item.template === need.template && item.entityId === need.entityId)) needs.push(need);
       let installed;
       try { installed = withTemplates(result.document, needs).installed; } catch (error) { return unsupported(error instanceof Error ? error.message : 'The light sheet could not be linked.'); }
-      modals.push(roomLightsModal({ id: card.sheet, title, icon, idPrefix: `room-${roomId}-card-${position}-light`,
+      modals.push(lightSheetModal({ id: card.sheet, title, icon, idPrefix: `room-${roomId}-card-${position}-light`,
         group: hasGroupControl ? { entityId: group.entityId } : undefined,
         members: members.map(member => ({ entityId: member.entityId, title: member.title, icon: typeof member.icon === 'string' ? symbols[member.icon] ?? member.icon : undefined })), installed }));
       importedSheets.set(card.sheet, { entityId: group.entityId, title, icon });

@@ -5,14 +5,18 @@ import { securitySystem } from './security-system';
 import { binarySensorTile } from './binary-sensor-tile';
 import { cameraTile } from './camera-tile';
 import { cameraViewer } from './camera-viewer';
+import { lightDetail } from './light-detail';
+import { lockTile } from './lock-tile';
+import { doorTile } from './door-tile';
+import { coverTile } from './cover-tile';
 import { assertGenericTemplateEntry, numberedSuffix } from './parts';
 import type { MakerTemplate } from './types';
 import { bodyNodes, findNode, readField } from '../components';
 
-export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, cameraTile, cameraViewer];
+export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer];
 for (const template of templates) assertGenericTemplateEntry(template.entry);
 export const templateById = (id: string): MakerTemplate | undefined => templates.find(template => template.id === id);
-export const quickAddTemplate = (domain: string, deviceClass?: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain) && (template.id !== binarySensorTile.id || ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'problem', 'tamper', 'safety', 'connectivity', 'battery', 'heat', 'cold', 'update'].includes(deviceClass ?? '')));
+export const quickAddTemplate = (domain: string, deviceClass?: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain) && (!template.quickAddClasses || template.quickAddClasses.includes(deviceClass ?? '')) && (!template.quickAddExcept || !template.quickAddExcept.includes(deviceClass ?? '')));
 
 const entityParams = (entry: ComponentEntry) => entry.params?.filter(param => param.kind === 'entity-id') ?? [];
 const bound = (entry: ComponentEntry, param: string, nodeId: string, field: string) => entry.bindings?.some(binding => binding.param === param && binding.nodeId === nodeId && binding.field === field);
@@ -30,22 +34,24 @@ export function matchesTemplateEntry(entry: ComponentEntry, template: MakerTempl
   if (node.type === 'state-tile' && expected.type === 'state-tile') {
     const wired = entity.find(param => bound(entry, param.name, node.id, 'binding/entityId'));
     if (!wired || !node.binding.entityId) return false;
-    if (expected.props.swipe) {
-      const swipe = node.props.swipe;
-      if (!swipe) return false;
-      if (swipe.action?.type !== 'call-service' || !bound(entry, wired.name, node.id, 'props/swipe/action/target/entity_id/value')) return false;
-      return swipe.zeroAction === undefined || (swipe.zeroAction.type === 'call-service' && Boolean(bound(entry, wired.name, node.id, 'props/swipe/zeroAction/target/entity_id/value')));
+    if (expected.binding.styleId && !node.binding.styleId) return false;
+    if (expected.binding.styleId && node.binding.styleId !== expected.binding.styleId && !numberedSuffix(node.binding.styleId ?? '', expected.binding.styleId) && !template.questions.some(question => question.role === 'style' && bound(entry, question.param, node.id, 'binding/styleId'))) return false;
+    for (const binding of template.entry.bindings ?? []) {
+      if (binding.nodeId !== expected.id || !binding.field.includes('/target/') || !entity.some(param => param.name === binding.param)) continue;
+      if (!bound(entry, binding.param, node.id, binding.field)) return false;
+      const field = binding.field.slice(0, binding.field.indexOf('/target/')), before = action(expected, field), after = action(node, field);
+      if (!before || !after || !('domain' in before) || !('domain' in after) || before.domain !== after.domain || !('service' in before) || !('service' in after) || before.service !== after.service) return false;
     }
+    if (expected.props.swipe && !node.props.swipe) return false;
     const style = template.questions.find(question => question.role === 'style');
-    if (!style) return false;
-    return Boolean(node.binding.styleId && entry.params?.some(param => param.name === style.param && param.kind === 'value' && bound(entry, param.name, node.id, 'binding/styleId'))
-      && (!expected.filledWhen || node.filledWhen?.type === 'state' && node.filledWhen.path.length === 1 && node.filledWhen.path[0] === 'state' && node.filledWhen.in.includes('on')));
+    if (style && !(node.binding.styleId && entry.params?.some(param => param.name === style.param && param.kind === 'value' && bound(entry, param.name, node.id, 'binding/styleId')))) return false;
+    return !expected.filledWhen || node.filledWhen?.type === 'state' && node.filledWhen.path.length === 1 && node.filledWhen.path[0] === 'state' && node.filledWhen.in.includes('on');
   }
   if (expected.type === 'stack' && expected.children.some(child => child.type === 'overlay')) {
     return node.type === 'stack' && node.children.some(child => child.type === 'overlay') && Boolean(entry.sources?.some(source => source.kind === 'model' && source.model === 'stream@1'));
   }
   if (expected.type === 'stack') {
-    const bindings = template.entry.bindings?.filter(binding => binding.nodeId && binding.field.startsWith('action/')) ?? [];
+    const bindings = template.entry.bindings?.filter(binding => binding.nodeId && binding.field.includes('/target/')) ?? [];
     if (!bindings.length) return false;
     const currentBindings = new Map<string, string>();
     for (const binding of bindings) {

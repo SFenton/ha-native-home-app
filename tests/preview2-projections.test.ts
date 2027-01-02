@@ -15,6 +15,22 @@ const literalOf = (entityId: unknown) => (entityId as { value?: string })?.value
 const house = (...states: NativeState[]): House => houseFrom({ states, currentUser: { id: 'user-1', name: 'Demo', isOwner: false, isAdmin: true, personEntityId: 'person.demo' } });
 const project = (id: string, h: House, overlay = emptyOverlay) => projectSource(source(id), h, overlay, literalOf);
 
+describe('W13 simulated light and cover calls', () => {
+  it('projects RGB/HS, Kelvin, effect, off clearing, selection and cover positions', () => {
+    const id = 'light.demo_w13', h = house(entity(id, 'on', { brightness: 128, rgbColor: [10, 20, 30], effect: 'Glow' }));
+    const apply = (domain: string, service: string, data: Record<string, import('../src/shared/types').Json>, target = id) => applyCall(h, emptyOverlay, { domain, service, entityIds: [target], data });
+    expect(shownEntity(h, apply('light', 'turn_on', { rgb_color: [255, 0, 0] }), id)).toMatchObject({ rgbColor: [255, 0, 0], hsColor: [0, 100], colorMode: 'rgb' });
+    expect(shownEntity(h, apply('light', 'turn_on', { hs_color: [120, 100] }), id)).toMatchObject({ rgbColor: [0, 255, 0], hsColor: [120, 100] });
+    expect(shownEntity(h, apply('light', 'turn_on', { color_temp_kelvin: 4000, effect: 'Rainbow' }), id)).toMatchObject({ colorTempKelvin: 4000, effect: 'Rainbow' });
+    expect(shownEntity(h, apply('light', 'turn_off', {}), id)).toMatchObject({ state: 'off', brightness: 0, rgbColor: undefined, effect: undefined });
+    const cover = 'cover.demo_w13', ch = house(entity(cover, 'opening', { currentPosition: 50 }));
+    expect(shownEntity(ch, applyCall(ch, emptyOverlay, { domain: 'cover', service: 'stop_cover', entityIds: [cover], data: {} }), cover)).toMatchObject({ state: 'open' });
+    expect(shownEntity(ch, applyCall(ch, emptyOverlay, { domain: 'cover', service: 'close_cover', entityIds: [cover], data: {} }), cover)).toMatchObject({ state: 'closed', currentPosition: 0 });
+    const select = 'input_select.demo_w13', sh = house(entity(select, 'Old'));
+    expect(shownEntity(sh, applyCall(sh, emptyOverlay, { domain: 'input_select', service: 'select_option', entityIds: [select], data: { option: 'New' } }), select)?.state).toBe('New');
+  });
+});
+
 describe('ha-entity', () => {
   const entityOf = (id: string) => { const s = source(id); return s.kind === 'ha-entity' ? literalOf(s.entityId)! : ''; };
   const id = 'hc-entity-switch-demo-entity-98', entityId = entityOf(id);

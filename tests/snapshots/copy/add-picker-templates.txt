@@ -13,6 +13,14 @@ Security System
 Shows the security system state and its arm and disarm controls.
 Binary Sensor Tile
 A sensor with a detector, notice, or connectivity look.
+Light Detail Sheet
+Brightness, color, temperature and effects for a light. Lists show up to 12 effects.
+Lock Tile
+A lock tile that asks before locking or unlocking.
+Garage Door Tile
+An overhead door tile that asks before opening or closing and stops immediately while moving.
+Blind / Cover Tile
+A cover tile with a position swipe and a trailing toggle.
 Camera Tile
 A generic video tile with a companion viewer sheet.
 Camera Viewer

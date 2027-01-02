@@ -5,7 +5,6 @@ import { fidtilesStory } from '../src/preview2/fixtures/fidtiles-story';
 import { createEnvironment, emptyOverlay, houseFrom, projectSource } from '../src/preview2/projections';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
 import { lightTileWidths, nodeMinimumWidth } from '../src/preview2/nodes/tile-minimum';
-import { isDimmable, lightPercent } from '../src/preview2/nodes/custom-lights';
 import { roomCardLine } from '../src/preview2/nodes/tiles';
 import { familyLook } from '../src/preview2/room-face';
 import { tileMinimumWidth, tileStrip, TILE_CHEVRON, TILE_GLYPH_COLUMN } from '../src/preview2/grid';
@@ -180,20 +179,6 @@ describe('the room card draws its state (item 6)', () => {
 });
 
 describe('the light group tile draws the app\'s tile (items 2 and 3)', () => {
-  it('knows a dimmable light and its shown percent', () => {
-    const light = (state: string, extra: Partial<NativeState> = {}): NativeState => ({ entityId: 'light.demo_l', state, name: 'l', ...extra });
-    expect(isDimmable(light('on', { brightness: 100 }))).toBe(true);
-    expect(isDimmable(light('on', { supportedColorModes: ['color_temp'] }))).toBe(true);
-    expect(isDimmable(light('on', { supportedColorModes: ['onoff'] }))).toBe(false);
-    expect(isDimmable(light('on'))).toBe(false);
-    expect(isDimmable({ entityId: 'switch.demo_s', state: 'on', name: 's', brightness: 5 })).toBe(false);
-    expect(isDimmable(undefined)).toBe(false);
-    expect(lightPercent(light('on', { brightness: 128 }))).toBe(50);
-    expect(lightPercent(light('on'))).toBe(100);
-    expect(lightPercent(light('on', { brightness: 0 }))).toBe(100);
-    expect(lightPercent(light('off', { brightness: 128 }))).toBe(0);
-    expect(lightPercent(light('unavailable'))).toBe(0);
-  });
   it('draws a dimmable light with its band, percent and power disc, and the others with On, Off or Unavailable and a disc', () => {
     const { container } = mount({ kind: 'page', id: 'page-fid-room' });
     const dim = frame(container, 'fid-room-dim');
@@ -237,13 +222,11 @@ describe('the grid is asked for the width a light tile needs (item 3)', () => {
     expect(lightTileWidths('Lamp', false).minimum).toBe(tileMinimumWidth(96, TILE_GLYPH_COLUMN, 0, strip));
   });
   it('answers with glyph-free widths for both group wire forms, while Custom Lights keeps its old width', () => {
-    expect(nodeMinimumWidth(nodeById('fid-cl-bed'))).toBe(lightTileWidths('Bedroom Reading Light', true).minimum);
-    expect(nodeMinimumWidth(nodeById('fid-cl-dead'))).toBe(lightTileWidths('Hall Sconce', false).minimum);
+    expect(nodeMinimumWidth(nodeById('fid-cl-bed'))).toBe(0);
+    expect(nodeMinimumWidth(nodeById('fid-cl-dead'))).toBe(0);
     expect(lightTileWidths('Lamp', false).minimum).toBe(214);
     expect(nodeMinimumWidth(nodeById('fid-room-dim'))).toBe(0);
     expect(nodeMinimumWidth(nodeById('fid-room-plain'))).toBe(0);
-    const manual = { ...nodeById('fid-cl-bed'), props: { sourceId: 'fid-custom-lights', kind: 'manual' } } as CompositionNode;
-    expect(nodeMinimumWidth(manual)).toBe(0);
     expect(nodeMinimumWidth(nodeById('fid-lights-living'))).toBe(0);
   });
   it('keeps a long name on one line by taking two tracks on a narrow page', () => {

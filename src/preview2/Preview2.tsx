@@ -7,7 +7,7 @@ import { AlertOverlay } from './AlertOverlay';
 import type { AlertSpec } from './alert';
 import { DeviceFrame, STAGE_PADDING, useAutoFit } from './DeviceFrame';
 import { usePreviewClock, useReadsSecondClock } from './clock';
-import { applyCall, createEnvironment, localValue, type House, type Overlay } from './projections';
+import { applyCall, createEnvironment, localValue, shownEntity, type House, type Overlay } from './projections';
 import { evaluateOperand } from './evaluate';
 import { resolveAction } from '../shared/composition/evaluator';
 import { attributeOf } from './projections';
@@ -46,6 +46,7 @@ import './text-size.css';
 
 /** The text scale from which the simulator counts as one of the largest sizes (the last step of the Studio's text control). */
 const LARGEST_TEXT = 1.42;
+const runtimeDocument = (document: CompositionDocument): CompositionDocument => ({ ...document, dataSources: previewSources(document) });
 
 export { previewWindows, type PreviewWindow };
 /** A page, a presented sheet, or a level shown in its sheet (`sheetId`). */
@@ -176,11 +177,11 @@ export default function Preview2(props: Preview2Props) {
     const get = () => latest.current;
     if (!executor.current) executor.current = createPreviewActionEngine({
       mode: () => get().actionOutcome ?? 'auto', onChange: () => setRevision(value => value + 1),
-      environment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { ...get().overlay, optimistic: executor.current?.store }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } if (current.controlValues) env.controlValues = current.controlValues; return env; },
-      liveEnvironment: () => { const current = execution.current; const env = createEnvironment(get().document, get().live?.house ?? get().house ?? loadingHouse, { entities: {}, local: {} }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
-      target: id => { const source = get().document.dataSources.find(item => item.id === id); return source?.kind === 'ha-entity' && source.entityId.type === 'literal' ? source.entityId.value : id.includes('.') ? id : undefined; },
+      environment: () => { const current = execution.current; const env = createEnvironment(runtimeDocument(get().document), get().live?.house ?? get().house ?? loadingHouse, { ...get().overlay, optimistic: executor.current?.store }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } if (current.controlValues) env.controlValues = current.controlValues; return env; },
+      liveEnvironment: () => { const current = execution.current; const env = createEnvironment(runtimeDocument(get().document), get().live?.house ?? get().house ?? loadingHouse, { entities: {}, local: {} }, current.control); if (current.scope) { env.item = current.scope.item; env.index = current.scope.index; } return env; },
+      target: id => { const source = previewSources(get().document).find(item => item.id === id); return source?.kind === 'ha-entity' && source.entityId.type === 'literal' ? source.entityId.value : id.includes('.') ? id : undefined; },
       rows: id => recordRows.current.get(id) ?? rememberedRows(id),
-      pipelineKey: id => { const current = get(), source = current.document.dataSources.find(item => item.id === id); return source?.kind === 'model' && source.model === 'pipeline@1' ? recordsSessionKey(id, source.inputs, current.document.dataSources, execution.current.presentationId, execution.current.frameIndex) : id; },
+      pipelineKey: id => { const current = get(), sources = previewSources(current.document), source = sources.find(item => item.id === id); return source?.kind === 'model' && source.model === 'pipeline@1' ? recordsSessionKey(id, source.inputs, sources, execution.current.presentationId, execution.current.frameIndex) : id; },
       refresh: target => { const id = target.sourceId ?? target.providerId; return id ? refreshes.current.get(id)?.() ?? refreshFlow(id) : Promise.resolve(); },
       field: id => get().document.localState?.find(field => field.id === id),
       local: id => localValue(get().document, get().overlay, id)?.value, setLocal: (id, value) => { const current = get(); if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') current.onOverlayChange({ ...current.overlay, local: { ...current.overlay.local, [id]: { type: typeof value, value } as import('../shared/composition/shell').LocalValue } }); },
@@ -189,6 +190,20 @@ export default function Preview2(props: Preview2Props) {
       choose: (step, message) => new Promise(resolve => setChoose({ step, message, resolve })),
       player: async (sourceId, command) => { const current = get(); const previous = current.overlay.streams?.[sourceId] ?? {}; current.onOverlayChange({ ...current.overlay, streams: { ...current.overlay.streams, [sourceId]: { ...previous, ...(command === 'mute' || command === 'unmute' ? { muted: command === 'mute' } : command === 'start-pip' || command === 'stop-pip' ? { pipActive: command === 'start-pip' } : command === 'save-frame' ? { snapshotState: 'saved' } : { phase: 'connecting' }) } } }); return { state: 'succeeded' }; },
       failure: message => { setFailure(message); setTimeout(() => setFailure(undefined), 4000); },
+      onCall: (call, id) => {
+        if (id.startsWith('plain:')) return;
+        const current = get(), house = current.live?.house ?? current.house ?? loadingHouse;
+        if (!call.entityIds.length) return;
+        const overlay = applyCall(house, current.overlay, call);
+        if (overlay !== current.overlay) lay({ overlay });
+        const store = executor.current?.store;
+        for (const id of call.entityIds) for (const layer of store?.entityLayers(id) ?? []) {
+          if (layer.target.type !== 'entity') continue;
+          const entity = shownEntity(house, overlay, id);
+          if (layer.target.path.length === 1 && layer.target.path[0] === 'state' && entity) store?.live(layer.target, entity.state);
+        }
+        current.onSimulatedCall?.(`${call.domain}.${call.service}`);
+      },
     });
     return executor.current;
   }, [commit]);
@@ -199,7 +214,8 @@ export default function Preview2(props: Preview2Props) {
     if (now.mode !== 'use') { onComplete?.(true); return; }
     const sheet = now.nav.sheets.find(item => item.modalId === (now.surface.kind === 'page' ? '' : now.surface.sheetId ?? now.surface.id));
     execution.current = { control, controlValues, scope, sender, presentationId: scope?.presentationId ?? sheet?.id, frameIndex: scope?.frameIndex ?? (sheet ? Math.max(0, sheet.pages.indexOf(now.surface.id)) : 0) };
-    const environment = createEnvironment(now.document, now.live?.house ?? now.house ?? loadingHouse, now.overlay, control);
+    const document = runtimeDocument(now.document);
+    const environment = createEnvironment(document, now.live?.house ?? now.house ?? loadingHouse, now.overlay, control);
     if (controlValues) environment.controlValues = controlValues;
     if (scope) { environment.item = scope.item; environment.index = scope.index; }
     const leaf = resolveAction(action, environment);
@@ -207,13 +223,14 @@ export default function Preview2(props: Preview2Props) {
     if (leaf?.type === 'sequence' || leaf?.type === 'call-service' || leaf?.type === 'domain') {
       const runtime = ensureExecutor();
       if (leaf.type === 'sequence') {
-        void runtime.engine.sequence(leaf, { controlKey: sender ?? 'sequence', visualSite: sender ?? 'sequence', toast: setToast }).then(outcome => onComplete?.(outcome.state === 'succeeded'));
+        const key = sender ?? 'sequence';
+        void runtime.engine.sequence(leaf, { controlKey: key, visualSite: key.split('#')[0], toast: setToast }).then(outcome => onComplete?.(outcome.state === 'succeeded'));
         return;
       }
     }
     const delay = onComplete ? (now.deviceDelay ?? 0) : 0;
     const echo = onComplete ? now.deviceEcho : undefined;
-    const plan = planAction(action, { document: now.document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope, presentArgs: activeArguments(now.document, now.nav) }, delay > 0 || Boolean(echo));
+    const plan = planAction(action, { document, house: now.live?.house ?? now.house ?? loadingHouse, overlay: now.overlay, control, controlValues, confirmed, scope, presentArgs: activeArguments(now.document, now.nav) }, delay > 0 || Boolean(echo));
     if (plan.confirm) { setPending({ action, nav: plan.nav, control, controlValues, scope, sender, alert: plan.confirm, onComplete }); return; }
     markPerson();
     if (leaf?.type === 'http-request' && plan.kind === 'simulate-http') {
@@ -222,7 +239,7 @@ export default function Preview2(props: Preview2Props) {
     if (plan.call) {
       const call = plan.call;
       const overlay = now.overlay, house = now.live?.house ?? now.house ?? loadingHouse;
-      const env = createEnvironment(now.document, house, overlay, control);
+      const env = createEnvironment(document, house, overlay, control);
       if (controlValues) env.controlValues = controlValues;
       if (scope) { env.item = scope.item; env.index = scope.index; }
       const resolved = resolveAction(action, env), authored = resolved?.type === 'call-service' ? resolved : undefined;
@@ -234,7 +251,7 @@ export default function Preview2(props: Preview2Props) {
         if (call.entityIds.length && !target.entity_id) target.entity_id = call.entityIds.length === 1 ? call.entityIds[0] : call.entityIds;
         const optimistic = authored?.optimistic?.filter(entry => 'target' in entry || delay > 0 || echo || plan.held?.some(held => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === held.entityId; }) || call.entityIds.some(id => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === id; }));
         const key = sender ?? `${call.domain}.${call.service}`;
-        void executor.current.engine.call({ id: `${call.domain}.${call.service}`, domain: call.domain, service: call.service, target: Object.keys(target).length ? target : undefined, data: call.data, response: false, timeoutMs: authored?.timeoutSeconds === undefined ? undefined : authored.timeoutSeconds * 1000, optimistic }, { controlKey: key, visualSite: key.includes('/check') || key.includes('/swipe/') ? key : key.split('#')[0], policy: control !== undefined ? 'latest' : 'ignore' });
+        void executor.current.engine.call({ id: `plain:${call.domain}.${call.service}`, domain: call.domain, service: call.service, target: Object.keys(target).length ? target : undefined, data: call.data, response: false, timeoutMs: authored?.timeoutSeconds === undefined ? undefined : authored.timeoutSeconds * 1000, optimistic }, { controlKey: key, visualSite: key.includes('/check') || key.includes('/swipe/') ? key : key.split('#')[0], policy: control !== undefined ? 'latest' : 'ignore' });
       }
       deliverCall(call);
     } else lay(plan);
@@ -244,7 +261,7 @@ export default function Preview2(props: Preview2Props) {
       const call = plan.call;
       const apply = (value: Json | undefined) => {
         const current = latest.current;
-        const input = { document: current.document, house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control: value, controlValues, confirmed, scope };
+        const input = { document: runtimeDocument(current.document), house: current.live?.house ?? current.house ?? loadingHouse, overlay: current.overlay, control: value, controlValues, confirmed, scope };
         const next = planAction(action, input);
         if (next.call) lay({ overlay: applyCall(input.house, input.overlay, next.call) });
       };

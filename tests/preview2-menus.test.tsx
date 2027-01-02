@@ -105,13 +105,15 @@ describe('pull-down menus in Use', () => {
     expect(calls, 'each pick is a simulated call, never a service').toHaveLength(2);
   });
 
-  it('opens the lighting mode row to the modes and picks one', () => {
-    const { container } = mount('page-lights');
-    const row = within(frame(container, 'lt-mode')).getByRole('button', { name: 'Lighting Mode' });
+  it('opens a generic device mode row to the modes and picks one', () => {
+    const { container } = mount('page-vacuum');
+    const row = within(frame(container, 'vac-settings')).getByRole('button', { name: 'Fan' });
     fireEvent.click(row);
-    expect(items()).toEqual(['Warm White', 'Holiday', 'Custom']);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Custom' }));
-    expect(row.textContent).toContain('Custom');
+    expect(items().length).toBeGreaterThan(1);
+    const option = screen.getAllByRole('menuitemradio').find(item => item.getAttribute('aria-checked') === 'false')!;
+    const name = option.textContent;
+    fireEvent.click(option);
+    expect(row.textContent).toContain(name);
   });
 
   it('opens nothing in Edit, where a press selects the node', () => {

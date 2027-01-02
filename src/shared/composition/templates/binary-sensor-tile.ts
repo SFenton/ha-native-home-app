@@ -8,7 +8,7 @@ const icon = (deviceClass?: string) => ({ smoke: 'smoke.fill', gas: 'aqi.medium'
 
 export const binarySensorTile = defineTemplate({
   id: 'binary-sensor-tile', category: 'sensors', name: 'Binary Sensor Tile', description: 'A sensor with a detector, notice, or connectivity look.', glyph: 'activity',
-  accepts: ['binary_sensor'], quickAdd: ['binary_sensor'],
+  accepts: ['binary_sensor'], quickAdd: ['binary_sensor'], quickAddClasses: ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'problem', 'tamper', 'safety', 'connectivity', 'battery', 'heat', 'cold', 'update'],
   styles: stylePresets.filter(style => ['binary-detector', 'binary-notice', 'binary-connectivity'].includes(style.id)),
   sample: { entityId: 'binary_sensor.example', name: 'Sensor', states: ['off', 'on', 'unavailable'] },
   questions: [

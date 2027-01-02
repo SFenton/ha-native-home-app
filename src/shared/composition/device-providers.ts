@@ -2,7 +2,6 @@ import { z } from 'zod/v4';
 import { identifierSchema as id } from '../validation';
 import { actionCalls, remoteSlotCalls, serviceCallAllowed } from './service-vocabulary';
 import { visibilityFields } from './expression';
-import { stateWordsSchema } from './state-words';
 import { foldSideSchema } from './fold-sides';
 
 const object = z.strictObject;
@@ -109,15 +108,6 @@ export const bedroomConfigurationSchema = object({
     })).max(2) }),
   }),
 });
-export const customLightsConfigurationSchema = object({
-  sectionTitle: title, manualTitle: title, modeTitle: title, manualEntityId: entity, modeEntityId: entity,
-  groupEntityId: entity, customMode: title, fallbackModes: z.array(title).min(1).max(64),
-  palettes: z.array(object({ mode: title, colors: z.array(object({
-    red: z.number().int().min(0).max(255), green: z.number().int().min(0).max(255), blue: z.number().int().min(0).max(255),
-  })).max(64) })).max(64), lights: z.array(object({ title, entityId: entity })).min(1).max(100),
-  resetKelvin: z.number().int().min(1000).max(10000), resetBrightness: z.number().int().min(1).max(255),
-  resetTransition: z.number().int().min(0).max(3600),
-});
 export const sprinklerConfigurationSchema = object({
   controller: object({
     id, title, batteryEntityId: entity, faultEntityId: entity, hubConnectedEntityId: entity, modeEntityId: entity,
@@ -130,7 +120,6 @@ export const sprinklerConfigurationSchema = object({
 export const deviceProviderSchemas = [
   object({ id, kind: z.literal('model'), model: z.literal('media-remote-config@1'), inputs: remoteConfigurationSchema }),
   object({ id, kind: z.literal('model'), model: z.literal('bedroom-config@1'), inputs: bedroomConfigurationSchema }),
-  object({ id, kind: z.literal('model'), model: z.literal('custom-lights@1'), inputs: customLightsConfigurationSchema }),
   object({ id, kind: z.literal('model'), model: z.literal('sprinkler-controller@1'), inputs: sprinklerConfigurationSchema }),
 ] as const;
 export const deviceProviderSourceSchema = z.discriminatedUnion('model', deviceProviderSchemas);
@@ -198,17 +187,6 @@ export function deviceProviderIssues(source: DeviceProviderSource): string[] {
       domain(c.environment.wakeLight.statusEntityId, ['sensor'], 'environment/wakeLight/statusEntityId');
       break;
     }
-    case 'custom-lights@1': {
-      const c = source.inputs;
-      const invalidDomain = (value: string, allowed: string[]) => !allowed.includes(value.split('.')[0]);
-      if (new Set(c.fallbackModes).size !== c.fallbackModes.length || !c.fallbackModes.includes(c.customMode)
-        || new Set(c.palettes.map(v => v.mode)).size !== c.palettes.length
-        || c.palettes.some(v => !c.fallbackModes.includes(v.mode) || v.mode === c.customMode)
-        || invalidDomain(c.manualEntityId, ['input_boolean', 'switch']) || invalidDomain(c.modeEntityId, ['input_select', 'select'])
-        || invalidDomain(c.groupEntityId, ['light']) || new Set(c.lights.map(v => v.entityId)).size !== c.lights.length
-        || c.lights.some(v => invalidDomain(v.entityId, ['light']))) invalid('lights');
-      break;
-    }
     case 'sprinkler-controller@1': {
       const c = source.inputs.controller;
       unique(c.zones.map(v => v.valveEntityId), 'controller/zones'); unique(c.zones.map(v => v.programEntityId), 'controller/zones');
@@ -229,17 +207,7 @@ export function deviceControlSchemas<A extends z.ZodType>(action: A) {
   const node = { id, title, layout: object({ span: z.number().int().min(1).max(4).optional(), foldSide: foldSideSchema.optional() }), ...visibilityFields };
   const base = { sourceId: id };
   const zone = z.number().int().min(0).max(31);
-  const confirmation = object({ title, message: text(2000), confirmLabel: label, cancelLabel: z.literal('Cancel') });
   return [
-    object({ ...node, type: z.literal('custom-light-control'), props: z.discriminatedUnion('kind', [
-      object({ ...base, kind: z.literal('manual') }), object({ ...base, kind: z.literal('mode') }),
-      object({ ...base, kind: z.literal('brightness'), entityId: entity, action: action.optional(), /** The words for its states (`sh.state-words@1`): off, unavailable and the level. */ words: stateWordsSchema.optional() }),
-      object({ ...base, kind: z.literal('color'), entityId: entity }),
-      object({ ...base, kind: z.literal('reset'), entityId: entity }),
-      object({ ...base, kind: z.literal('reset-all'), confirmation }),
-      object({ ...base, kind: z.literal('apply-all'), entityId: entity, confirmation }),
-      object({ ...base, kind: z.literal('copy-color'), entityId: entity, copySourceId: entity }),
-    ]) }),
     object({ ...node, type: z.literal('sprinkler-control'), props: z.discriminatedUnion('kind', [
       object({ ...base, kind: z.literal('card'), action }), object({ ...base, kind: z.literal('status') }),
       object({ ...base, kind: z.literal('zone'), zone, action }), object({ ...base, kind: z.literal('program'), zone, action }),

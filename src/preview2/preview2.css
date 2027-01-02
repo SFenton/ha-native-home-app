@@ -214,8 +214,6 @@
   .sh-sheet:not([data-appearance=dark]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=dark]) .sh-tile[data-disabled] { --fam-neutral-glyph: #818186; }
   @media (prefers-color-scheme: dark) { .sh-sheet:not([data-appearance=light]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=light]) .sh-tile[data-disabled] { --fam-neutral-glyph: #8E8E93; } }
   &[data-ink=muted] .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #8E8E93; } &[data-ink=muted] .sh-sheet:not([data-appearance=dark]) .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #818186; }
-  .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: 1; }
-  &[data-ink=muted] .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: .8; }
   &[data-ink=muted] .sh-tile:not(.sh-state-tile):not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink-2); }
   .sh-tile-title { font-size: 15px; font-weight: 700; line-height: 1.25; } .sh-tile-line { font-size: 13px; line-height: 1.25; color: var(--ink-2); }
   .sh-tile-text-ink { display: inline-block; max-width: 100%; vertical-align: top; }
@@ -239,6 +237,9 @@
   .sh-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; background: var(--module); border-radius: 22px; text-align: left; }
   .sh-section-module-list :is(.sh-row, .sh-dropdown) { border-radius: 0; background: none; }
   .sh-repeat .sh-row { border-radius: 0; background: transparent; }
+  .sh-sheet .sh-row { background: transparent; border-radius: 0; }
+  .sh-sheet .sh-stack-module .sh-row { background: var(--module); border-radius: 22px; }
+  .sh-sheet .sh-section-module-list .sh-row { background: none; border-radius: 0; }
   .sh-row-glyph { color: var(--action); display: inline-flex; } .sh-row-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sh-row-primary { flex: 1; font-size: 17px; } .sh-row-copy .sh-row-primary { flex: none; } .sh-row-secondary { font-size: 13px; color: var(--ink-3); } .sh-row-value { color: var(--ink-2); }
   .sh-row > svg:last-child { color: var(--ink-3); }
@@ -625,7 +626,7 @@
 .sh-preview2 .sh-circle .sh-badge { top: -2px; inset-inline-end: -4px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; }
 /* sh.badge-nodes@1: a settings row's capsule sits before the chevron, centred on the row; a light tile's sits in its corner */
 .sh-preview2 .sh-settings-link .sh-badge { position: static; margin-inline-start: auto; flex: none; }
-.sh-preview2 .sh-dv-lighttile, .sh-preview2 .sh-avatar-stage { position: relative; }
+.sh-preview2 .sh-avatar-stage { position: relative; }
 /* sh.avatar@1 and the header's profile: the initials disc (the preview never draws a photo) */
 .sh-preview2 .sh-avatar-disc { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; line-height: 1; flex: none; box-sizing: border-box; font-family: var(--sh-font); }
 .sh-preview2 .sh-avatar-node { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; justify-content: center; background: none; border: 0; padding: 0; color: inherit; }

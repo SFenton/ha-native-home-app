@@ -30,11 +30,15 @@ Dial
 Dial Control
 Arc
 Ready-Made
-6
+10
 Light Tile
 Switch / Power Tile
 Security System
 Binary Sensor Tile
+Light Detail Sheet
+Lock Tile
+Garage Door Tile
+Blind / Cover Tile
 Camera Tile
 Camera Viewer
 Drag onto the page, or click to add after the selection.

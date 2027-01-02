@@ -12,7 +12,7 @@ const withFallback = (rules: StateRule[]): { rules: StateRule[]; fallback: State
   return { rules, fallback };
 };
 
-const doorStyle: StateStyleDefinition = {
+export const doorStyle: StateStyleDefinition = {
   id: 'garage-door', name: 'Garage door', domain: 'cover', actionId: 'door', togglesDisc: true,
   ...withFallback([
     { states: ['closed'], class: 'resting', active: false, action: act('Open', 'door.garage.closed', 'open_cover') },

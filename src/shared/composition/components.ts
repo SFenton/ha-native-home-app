@@ -156,7 +156,7 @@ export function writeValue<T>(node: T, field: string, value: unknown): T {
 
 /**
  * What a field holds, as far as a binding cares, from where it sits: a `pageId`, a `modalId`, a `stateId`, a source or provider id, an entity id
- * (an `entityId` or `...EntityId` key, a `copySourceId`, or the literal under an `entityId` or `entity_id` key), the name of an SF Symbol, the value of a
+ * (an `entityId` or `...EntityId` key, or the literal under an `entityId` or `entity_id` key), the name of an SF Symbol, the value of a
  * literal, or a node's own `title`. Undefined for any field a parameter may not fill. `node` is a body node or one of an entry's private sources.
  */
 export function fieldKind(node: unknown, field: string): ComponentStringKind | undefined {
@@ -170,7 +170,7 @@ export function fieldKind(node: unknown, field: string): ComponentStringKind | u
   if (last === 'pageId') return 'page-id';
   if (last === 'modalId') return 'modal-id';
   if (last === 'stateId') return 'state-id';
-  if (last === 'entityId' || last === 'copySourceId' || /EntityId$/.test(last)) return 'entity-id';
+  if (last === 'entityId' || /EntityId$/.test(last)) return 'entity-id';
   if (last === 'value' && parentType === 'literal' && (steps.at(-2) === 'entityId' || steps.at(-2) === 'entity_id')) return 'entity-id';
   if (isSourceKey(last)) return 'source-id';
   if (last === 'name' && parentType === 'sf-symbol') return 'symbol';
@@ -179,8 +179,8 @@ export function fieldKind(node: unknown, field: string): ComponentStringKind | u
   return undefined;
 }
 
-/** Whether a key names a data source (or provider) by id: `sourceId`, `providerId`, `titleSourceId`, `scopeProviderId`. A `copySourceId` names an entity. */
-export const isSourceKey = (key: string): boolean => key !== 'copySourceId' && /(?:source|provider)Id$/i.test(key);
+/** Whether a key names a data source (or provider) by id: `sourceId`, `providerId`, `titleSourceId`, `scopeProviderId`. */
+export const isSourceKey = (key: string): boolean => /(?:source|provider)Id$/i.test(key);
 const isSourceListKey = (key: string): boolean => /(?:source|provider)Ids$/i.test(key);
 
 // MARK: - Expansion

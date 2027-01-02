@@ -17,6 +17,7 @@ import { deviceHouse } from '../src/preview2/fixtures/device-house';
 import { compositionChildren } from '../src/shared/composition/schema';
 import { cameraTile } from '../src/shared/composition/templates/camera-tile';
 import { cameraViewer } from '../src/shared/composition/templates/camera-viewer';
+import { GlyphByName, hasGlyph } from '../src/preview2/nodes/shared';
 
 afterEach(() => { cleanup(); renderProbe.onNode = undefined; });
 
@@ -66,7 +67,7 @@ const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-
   'navigation-tile', 'state-tile', 'inline-alert', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'bound-control', 'local-control'] as const;
 
 /** The device controls, drawn from `fixtures/device-controls.json` (see `preview2-devices.test.tsx`). */
-const deviceTypes = ['settings-control', 'vacuum-control', 'custom-light-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
+const deviceTypes = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
 
 describe('Preview2 node registry', () => {
   it('resolves component-owned stream sources and loads each camera reference picture', async () => {
@@ -90,6 +91,31 @@ describe('Preview2 node registry', () => {
       expect(nodeEl(view.container, 'tile~video').querySelector('img')?.getAttribute('src')).toMatch(/^blob:stream-/);
       expect(nodeEl(view.container, 'viewer~video').querySelector('img')?.getAttribute('src')).toMatch(/^blob:stream-/);
     } finally { vi.unstubAllGlobals(); }
+  });
+  it('keeps standalone sheet rows and color pickers on the sheet ground, but restores module cards', () => {
+    const preview = readFileSync(path.resolve(__dirname, '../src/preview2/preview2.css'), 'utf8');
+    const controls = readFileSync(path.resolve(__dirname, '../src/preview2/controls/controls.css'), 'utf8');
+    expect(preview).toContain('.sh-sheet .sh-row { background: transparent; border-radius: 0; }');
+    expect(preview).toContain('.sh-sheet .sh-stack-module .sh-row { background: var(--module); border-radius: 22px; }');
+    expect(preview).toContain('.sh-sheet .sh-section-module-list .sh-row { background: none; border-radius: 0; }');
+    expect(controls).toContain('.sh-sheet .sh-control[data-kind=color-picker]{background:transparent;border-radius:0}');
+    expect(controls).toContain('.sh-sheet .sh-stack-module .sh-control[data-kind=color-picker]{background:var(--module);border-radius:22px}');
+  });
+  it('renders every eyedropper spelling as a pipette SVG rather than the fallback', () => {
+    for (const name of ['eyedropper', 'eyedropper.halffull', 'eyedropper.full']) {
+      expect(hasGlyph(name)).toBe(true);
+      const view = render(<GlyphByName name={name}/>);
+      const svg = view.container.querySelector('svg')!;
+      expect(svg.getAttribute('data-icon')).toBe(name);
+      expect(svg.getAttribute('data-icon-missing')).toBeNull();
+      expect(svg.classList.contains('lucide-pipette')).toBe(true);
+      view.unmount();
+    }
+  });
+  it('stretches rows and bound controls in vertical stacks without changing horizontal stacks', () => {
+    const css = readFileSync(path.resolve(__dirname, '../src/preview2/nodes/parts.css'), 'utf8');
+    expect(css).toContain('.sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=row], [data-type=bound-control]) { align-self: stretch; }');
+    expect(css).not.toContain('.sh-stack-body[data-axis=horizontal] > .sh-node:is([data-type=row], [data-type=bound-control])');
   });
   it('draws every phase-1 node type from a fixture node, and no placeholder for it', () => {
     expect([...drawnTypes]).toEqual(expect.arrayContaining([...phaseOne, 'account-header', ...deviceTypes]));

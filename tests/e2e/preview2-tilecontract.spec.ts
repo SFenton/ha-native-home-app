@@ -300,8 +300,8 @@ for (const family of families) for (const scheme of schemes) {
     await expect(line('tc-w-dark')).toContainText('Off');
     await expect(line('tc-w-dead')).toContainText('Unavailable');
     await expect(tile(page, 'tc-w-switch').locator('.sh-tile-parts')).toContainText('On');
-    // Authored: one word each, the level with its number.
-    await expect(line('tc-w2-lamp')).toContainText('Glowing 50%');
+    // Authored: one word each; the generic light keeps its own level.
+    await expect(line('tc-w2-lamp')).toContainText('50%');
     await expect(line('tc-w2-dark')).toContainText('All Dark');
     await expect(line('tc-w2-dead')).toContainText('No Signal');
     await expect(tile(page, 'tc-w2-switch').locator('.sh-tile-parts')).toContainText('Lit');

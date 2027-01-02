@@ -11,6 +11,7 @@ import { RowsProvider } from '../src/workspace2/rowsContext';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { editRowControls } from '../src/workspace2/flow-form/FieldPage';
 import { useHoldRepeat } from '../src/preview2/controls/useHoldRepeat';
+import { readFileSync } from 'node:fs';
 
 afterEach(cleanup);
 const color = (modes: ('rgb' | 'hs' | 'kelvin')[] = ['rgb', 'hs', 'kelvin']) => ({
@@ -19,6 +20,29 @@ const color = (modes: ('rgb' | 'hs' | 'kelvin')[] = ['rgb', 'hs', 'kelvin']) => 
 }) as NonNullable<LegacyBoundControlNode['props']['color']>;
 
 describe('W09 controls and inspectors', () => {
+  it('keeps the picker title, wrapping presets and channel in a full-width vertical order', () => {
+    const css = readFileSync('src/preview2/controls/controls.css', 'utf8');
+    expect(css).toContain('.sh-control[data-kind=color-picker]{flex-direction:column;align-items:stretch;gap:8px;width:100%');
+    expect(css).toContain('.sh-color-swatches{display:flex;gap:6px;flex-wrap:wrap;width:100%');
+    const config = color(['rgb', 'kelvin']);
+    config.presets = ['Amber', 'Coral', 'Sky'].map((label, index) => ({ id: label.toLowerCase(), label, mode: 'rgb', value: [index, 100, 200] }));
+    const view = render(<ColorPicker config={config} disabled={false} send={vi.fn()}/>);
+    const rest = view.container.querySelector('.sh-color-rest')!;
+    expect([...rest.children].map(child => child.className || child.getAttribute('aria-label'))).toEqual(['sh-color-swatches', 'sh-color-well', 'Kelvin gradient']);
+    expect([...rest.querySelectorAll('.sh-color-swatches button')].map(button => button.textContent)).toEqual(['Amber', 'Coral', 'Sky']);
+    expect((rest.querySelector('input[type=range]') as HTMLInputElement).value).toBe('4000');
+  });
+  it('shows neutral off values, no Kelvin-only well, wrapping presets and reactive values', () => {
+    const send = vi.fn(), config = color(['kelvin']);
+    const view = render(<ColorPicker config={config} disabled={false} send={send} values={{ kelvin: 2700 }}/>);
+    expect(screen.queryByRole('button', { name: 'Color' })).toBeNull();
+    expect((screen.getByRole('slider', { name: 'Kelvin gradient' }) as HTMLInputElement).value).toBe('2700');
+    view.rerender(<ColorPicker config={config} disabled={false} send={send} values={{}}/>);
+    expect((screen.getByRole('slider', { name: 'Kelvin gradient' }) as HTMLInputElement).value).toBe('4000');
+    view.unmount();
+    render(<ColorPicker config={color(['rgb'])} disabled={false} send={send}/>);
+    expect((screen.getByRole('button', { name: 'Color' }) as HTMLElement).style.background).toBe('rgb(255, 255, 255)');
+  });
   it('does not dispatch a tap after visibility cancellation', async () => {
     const fire = vi.fn();
     function Held() { const hold = useHoldRepeat({ initialDelayMs: 400, repeatIntervalMs: 200 }, fire, false); return <><button onClick={hold.start}>Start</button><button onClick={hold.release}>Release</button></>; }
@@ -63,7 +87,7 @@ describe('W09 controls and inspectors', () => {
   });
   it('supports wheel keyboard, numeric channels, Kelvin and swatches with settle', () => {
     vi.useFakeTimers(); const send = vi.fn();
-    render(<ColorPicker config={color()} disabled={false} send={send} quietMs={250}/>);
+    render(<ColorPicker config={color()} disabled={false} send={send} quietMs={250} values={{ hs: [35, 75] }}/>);
     fireEvent.click(screen.getByRole('button', { name: 'Color' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Color mode' }), { target: { value: 'hs' } });
     const wheel = screen.getByRole('slider', { name: 'Hue and saturation' });

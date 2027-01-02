@@ -3,7 +3,7 @@ import type { NativeState } from '../../shared/native-state';
 import { houseFrom, type House } from '../projections';
 import { fidtilesStory } from './fidtiles-story';
 import { lightDimmable, lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-operands';
-import { stylePresets } from '../../shared/composition/state-style-presets';
+import { doorStyle, stylePresets } from '../../shared/composition/state-style-presets';
 
 /**
  * The story of the tile contract lane (`sh.tile-swipe@1`, `sh.state-words@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`; task `sim-fidelity`):
@@ -36,11 +36,12 @@ const lightTile = (id: string, title: string, sourceId: string, props: Record<st
   const is = (state: string) => ({ type: 'state', sourceId: raw, path: ['state'], in: [state] });
   const hasBrightness = lightDimmable(raw);
   const level = (pattern: string) => ({ type: 'format', pattern, args: { value: lightSwipeValue(raw) } });
+
   return { id, title, type: 'state-tile', layout: {}, icon: symbol('lightbulb'), binding: { entityId: entity, styleId: 'tc-light' }, filledWhen: is('on'),
     props: { glyphPlacement: 'leading', ...(props.swipe ? { swipe: { ...props.swipe as Record<string, unknown>, value: lightSwipeValue(raw), action: service('light', 'turn_on', entity, 'brightness_pct'), zeroAction: { type: 'call-service', domain: 'light', service: 'turn_off', target: { entity_id: literal(entity) } }, enabledWhen: lightSwipeEnabled(raw), label: 'brightness', format: '{value}%', zeroWord: 'Off', rest: 'grabber', detent: 10 } } : {}),
       subtitle: { type: 'expr', value: { type: 'choose', cases: [
         { when: is('off'), then: literal(words.off ?? 'Off') },
-        { when: { type: 'all', of: [is('on'), hasBrightness] }, then: level(words.level ?? '{value}%') },
+        { when: { type: 'all', of: [is('on'), hasBrightness] }, then: level('{value}%' ) },
         { when: is('on'), then: literal(words.on ?? 'On') },
       ], otherwise: literal(words.unavailable ?? 'Unavailable') } } } };
 };
@@ -61,7 +62,7 @@ export const tilecontractStates: NativeState[] = [
   { entityId: 'light.demo_tc_switch', state: 'on', name: 'Switch lamp', supportedColorModes: ['onoff'] },
   { entityId: 'light.demo_tc_dead', state: 'unavailable', name: 'Dead lamp', supportedColorModes: ['brightness'] },
   { entityId: 'cover.demo_tc_blinds', state: 'open', name: 'Blinds', currentPosition: 40 },
-  { entityId: 'cover.demo_tc_garage', state: 'closed', name: 'Garage door', currentPosition: 0, deviceClass: 'garage' },
+  { entityId: 'cover.demo_tc_garage', state: 'closed', name: 'Garage', currentPosition: 0, deviceClass: 'garage' },
   { entityId: 'fan.demo_tc_fan', state: 'on', name: 'Fan', percentage: 30, percentageStep: 10 },
   { entityId: 'climate.demo_tc_thermostat', state: 'heat', name: 'Thermostat', temperature: 72, minTemp: 60, maxTemp: 85, targetTempStep: 0.5 },
   { entityId: 'media_player.demo_tc_speaker', state: 'playing', name: 'Speaker', volumeLevel: 0.3 },
@@ -86,13 +87,13 @@ const swipePage = () => page('page-tc-swipe', 'Swipe', [
       value: { type: 'math', op: 'round', args: [{ type: 'math', op: 'multiply', args: [read('tc-e-speaker', ['attributes', 'volume_level']), literal(100)] }] },
       action: service('media_player', 'volume_set', 'media_player.demo_tc_speaker', 'volume_level', { type: 'math', op: 'divide', args: [control, literal(100)] }), label: 'volume', format: '{value}%', detent: 10,
     })),
-    stateTile('tc-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: 'garage-door' }),
+    stateTile('tc-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: doorStyle.id }),
   ]),
   { id: 'tc-row', title: 'Sideways', type: 'paged-row', layout: { span: 1 }, props: { perPage: 2, pageLabel: 'Page', showsIndicator: true }, children: [
     stateTile('tc-row-cover', 'Row Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', swipeOf(percent, {
       value: read('tc-e-blinds', ['attributes', 'current_position']), action: service('cover', 'set_cover_position', 'cover.demo_tc_blinds', 'position'), label: 'position', format: '{value}%',
     }), { styleId: 'blind' }),
-    stateTile('tc-row-plain', 'Row Plain', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: 'garage-door' }),
+    stateTile('tc-row-plain', 'Row Plain', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: doorStyle.id }),
   ] },
 ]);
 
@@ -113,7 +114,7 @@ const swipeParityPage = () => {
 
 /** The fidelity story's document with the tile contract pages added, and the house they read. */
 /** The words page: the same lights twice, drawn with the app's words and with authored ones (`sh.state-words@1`). */
-const words = { on: 'Lit', off: 'All Dark', unavailable: 'No Signal', level: 'Glowing {value}%' };
+const words = { on: 'Lit', off: 'All Dark', unavailable: 'No Signal' };
 const wordsPage = () => page('page-tc-words', 'State Words', [
   grid('tc-words-default', 'Default words', [
     lightTile('tc-w-lamp', 'Study Lights', 'tc-src-lamp'), lightTile('tc-w-dark', 'Dark Lights', 'tc-src-dark'), lightTile('tc-w-dead', 'Dead Lights', 'tc-src-dead'), lightTile('tc-w-switch', 'Switch Lights', 'tc-src-switch'),
@@ -137,7 +138,7 @@ const groupsPage = () => page('page-tc-groups', 'Lights', [
 /** The ink page: tiles with no family of their own, idle, lit and unavailable (`sh.tile-ink-default@1`). */
 const inkPage = () => page('page-tc-ink', 'Tile Ink', [
   grid('tc-ink-grid', 'Ink', [
-    stateTile('tc-ink-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: 'garage-door' }),
+    stateTile('tc-ink-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: doorStyle.id }),
     stateTile('tc-ink-blinds', 'Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', null, { styleId: 'blind' }),
     lightTile('tc-ink-dark', 'Dark Lights', 'tc-src-dark'), lightTile('tc-ink-lit', 'Study Lights', 'tc-src-lamp'), lightTile('tc-ink-dead', 'Dead Lights', 'tc-src-dead'),
     lightTile('tc-ink-switch', 'Switch Lights', 'tc-src-switch'),

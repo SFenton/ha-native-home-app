@@ -41,7 +41,7 @@ import { swipeProblems, type SwipeTile, type TileSwipe } from './tile-swipe';
 import { CONTINUOUS_COMMIT_CAPABILITY, type CommitPolicy, type ContinuousActionSlot } from './continuous-commit';
 import { ACTION_LIMITS, ACTION_SEQUENCE_CAPABILITY, ACTION_UNDO_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, localOperand, localScalar, visitActionSteps, type ActionStep, type SequenceAction } from './action-schema';
 import { CONTINUOUS_FOLLOW_CAPABILITY, type FollowPolicy } from './continuous-follow';
-import { overviewWordKeys, wordKeysFor, wordProblems, type StateWords } from './state-words';
+import { overviewWordKeys, wordProblems, type StateWords } from './state-words';
 import { groupProblems } from './grid-groups';
 import { lateSpans, type FoldSide } from './fold-sides';
 import { PIPELINE_LIMITS, pipelineSourceSchema, type PipelineSource } from './pipeline/schema';
@@ -716,7 +716,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const bedroomRefs: { id: string; providers: readonly string[]; path: string }[] = [];
   const titleSourceRefs: { id: string; path: string }[] = [];
   const remoteRefs: { id: string; path: string }[] = [];
-  const providerControls: { control: Extract<CompositionNode, { type: 'custom-light-control' | 'sprinkler-control' }>; path: string }[] = [];
+  const providerControls: { control: Extract<CompositionNode, { type: 'sprinkler-control' }>; path: string }[] = [];
   const vacuumRefs: { control: VacuumControl; path: string }[] = [];
   const profileRefs: { id: string; path: string }[] = [];
   const settingsRefs: { id: string; kind: SettingsKind; path: string }[] = [];
@@ -2298,11 +2298,9 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           }
           break;
         }
-        case 'custom-light-control':
         case 'sprinkler-control': {
-          require(item.type === 'custom-light-control' ? 'custom-lights' : 'sprinkler-controller'); require('bindings');
+          require('sprinkler-controller'); require('bindings');
           providerControls.push({ control: item, path: `${p}/props` });
-          if (item.type === 'custom-light-control' && item.props.kind === 'brightness') words(item.props.words, wordKeysFor['custom-light-control'], `${p}/props/words`);
           if ('action' in item.props && item.props.action) {
             action(item.props.action, `${p}/props/action`);
             if (!['push', 'present', 'select-tab', 'dismiss-then-push'].includes(item.props.action.type))
@@ -3044,14 +3042,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const source = collected.source(control.props.sourceId, `${path}/sourceId`);
     if (!source) { add('invalid_reference', `${path}/sourceId`); continue; }
     if (!isDeviceProvider(source)) { add('binding_type', `${path}/sourceId`); continue; }
-    if (control.type === 'custom-light-control' && source.model === 'custom-lights@1') {
-      for (const field of ['entityId', 'copySourceId'] as const) {
-        const id = field in control.props ? (control.props as Partial<Record<typeof field, string>>)[field] : undefined;
-        if (id && !source.inputs.lights.some(light => light.entityId === id)) add('invalid_reference', `${path}/${field}`);
-      }
-      if (control.props.kind === 'copy-color' && control.props.entityId === control.props.copySourceId)
-        add('invalid_combination', `${path}/copySourceId`);
-    } else if (control.type === 'sprinkler-control' && source.model === 'sprinkler-controller@1') {
+    if (control.type === 'sprinkler-control' && source.model === 'sprinkler-controller@1') {
       if ('zone' in control.props && control.props.zone >= source.inputs.controller.zones.length)
         add('invalid_reference', `${path}/zone`);
     } else add('binding_type', `${path}/sourceId`);
@@ -3173,7 +3164,7 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       if (node.type === 'row-collection' && node.props.rowAction) own.push(...plainActions(node.props.rowAction, '').map(entry => entry.action));
       if (node.type === 'settings-control' && node.props.destination) own.push(node.props.destination);
       if ((node.type === 'room-card' || node.type === 'room-chip') && node.props.action) own.push(node.props.action);
-      if ((node.type === 'bedroom-control' || node.type === 'custom-light-control' || node.type === 'sprinkler-control')
+      if ((node.type === 'bedroom-control' || node.type === 'sprinkler-control')
         && 'action' in node.props && node.props.action) own.push(node.props.action);
       const navigationSource = navigationGridSourceId(node);
       if (navigationSource) {

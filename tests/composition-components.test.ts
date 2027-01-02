@@ -7,7 +7,6 @@ import { compileCompositionDocument, supportedCompositionCapabilities } from '..
 import { decodeCompositionPublication } from '../server/composition';
 import { CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
 import type { ComponentEntry, ComponentRefNode, CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
-
 type J = Record<string, any>;
 const lit = <T>(value: T) => ({ type: 'literal' as const, value });
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
@@ -344,8 +343,8 @@ describe('field kinds for entities and tab state (D1, D3, D6)', () => {
     const button = call('go') as CompositionNode;
     expect(fieldKind(button, 'action/target/entity_id/value')).toBe('entity-id');
     expect(fieldKind({ binding: { entityId: 'cover.example_vent' } }, 'binding/entityId')).toBe('entity-id');
-    expect(fieldKind({ props: { kind: 'copy-color', entityId: 'light.demo_a', copySourceId: 'light.demo_b' } }, 'props/copySourceId')).toBe('entity-id');
-    expect(fieldKind({ props: { kind: 'copy-color', entityId: 'light.demo_a', copySourceId: 'light.demo_b' } }, 'props/entityId')).toBe('entity-id');
+
+    expect(fieldKind({ props: { entityId: 'light.demo_a' } }, 'props/entityId')).toBe('entity-id');
     expect(fieldKind({ inputs: { powerEntityId: 'switch.demo_a' } }, 'inputs/powerEntityId')).toBe('entity-id');
     expect(fieldKind(haSource('state', 'light.example'), 'entityId/value')).toBe('entity-id');
   });
@@ -497,11 +496,10 @@ describe('template-owned sources (D2)', () => {
     expect(JSON.stringify(out)).not.toContain('"state","path":["state"]},"as"');
   });
 
-  it('rewrites a list of source ids, and leaves a copySourceId and other ids alone', () => {
-    const body = { id: 'cmp-x', type: 'room-card', props: { alternate: { subtitleSourceIds: ['state', 'other'] }, copySourceId: 'state' }, binding: { sourceId: 'other' } } as unknown as CompositionNode;
+  it('rewrites a list of source ids, and leaves other ids alone', () => {
+    const body = { id: 'cmp-x', type: 'room-card', props: { alternate: { subtitleSourceIds: ['state', 'other'] } }, binding: { sourceId: 'other' } } as unknown as CompositionNode;
     const out = expandRef(ref('lamp-a', 'lamp-row') as ComponentRefNode, lamp({}, body as unknown as J) as ComponentEntry) as unknown as J;
     expect(out.props.alternate.subtitleSourceIds).toEqual(['lamp-a~state', 'other']);
-    expect(out.props.copySourceId).toBe('state');
     expect(out.binding.sourceId).toBe('other');
   });
 

@@ -27,7 +27,7 @@ describe('Studio continuous commit policy', () => {
     expect(commitChecks({ policy: 'release', domain: 'cover', service: 'set_cover_position', facts: { deviceClass: 'door' } })).toEqual([]);
     const call = { type: 'call-service', domain: 'cover', service: 'set_cover_position' };
     const warning = (commit: string, slot?: boolean) => compositionWarnings({ type: 'state-tile', props: { swipe: { axis: 'horizontal', commit, ...(slot ? { onRelease: call } : { action: call }) } } }).some(item => item.message.includes('confirmation'));
-    expect(warning('release')).toBe(true);
+    expect(warning('release')).toBe(false);
     expect(warning('release', true)).toBe(false);
     expect(warning('live')).toBe(false);
   });
