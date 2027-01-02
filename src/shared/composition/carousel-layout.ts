@@ -1,6 +1,6 @@
 import type { CarouselPresentation } from './carousel';
 
-export interface CarouselGeometry { edgeInset: number; viewport: number; columns: number; rows: number; perPage: number; pageCount: number; itemWidth: number; pageWidth: number; stride: number; reserve: number; contentWidth: number; maxOffset: number; pageStops: number[]; snapStops: number[] }
+export interface CarouselGeometry { edgeInset: number; viewport: number; columns: number; rows: number; perPage: number; pageCount: number; itemWidth: number; pageWidth: number; stride: number; reserve: number; trailingPad: number; contentWidth: number; maxOffset: number; pageStops: number[]; snapStops: number[] }
 export interface CarouselInput { width: number; gap: number; itemCount: number; regular: boolean; textStep?: number; presentation: CarouselPresentation }
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 export function carouselLayout({ width, gap, itemCount, regular, textStep = 0, presentation }: CarouselInput): CarouselGeometry {
@@ -22,7 +22,7 @@ export function carouselLayout({ width, gap, itemCount, regular, textStep = 0, p
   const pageCount = maxOffset === 0 && itemCount > 0 ? 1 : count;
   const pageStops = maxOffset === 0 && itemCount > 0 ? [0] : Array.from({ length: pageCount }, (_, p) => Math.min(p * stride, maxOffset));
   const snapStops = snap === 'page' ? pageStops : maxOffset === 0 && itemCount > 0 ? [0] : Array.from({ length: itemCount }, (_, i) => Math.min(i * (itemWidth + gap), maxOffset));
-  return { edgeInset, viewport, columns, rows, perPage, pageCount, itemWidth, pageWidth, stride, reserve, contentWidth, maxOffset, pageStops, snapStops };
+  return { edgeInset, viewport, columns, rows, perPage, pageCount, itemWidth, pageWidth, stride, reserve, trailingPad, contentWidth, maxOffset, pageStops, snapStops };
 }
 export function carouselCurrentPage(offset: number, geometry: CarouselGeometry): number {
   const { pageStops, maxOffset, pageCount } = geometry;

@@ -44,6 +44,12 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
   const end = virtual ? Math.min(children.length, (active + 2) * perPage) : children.length;
   const mounted = children.slice(start, end);
   const measuredItems = virtual ? children.slice(0, 100).flatMap((child, index) => index >= start && index < end ? [] : [{ child, index }]) : [];
+  const lastColumns = children.length ? Math.min(columns, (children.length - 1) % perPage + 1) : 0;
+  const missingColumns = children.length ? columns - lastColumns : 0;
+  const paddingStart = virtual ? pageMode ? start / perPage * geometry.stride : start * (itemWidth + gap) : 0;
+  const paddingEnd = pageMode
+    ? (virtual ? Math.max(0, pageCount - Math.ceil(end / perPage)) * geometry.stride : 0) + missingColumns * (itemWidth + gap) + geometry.trailingPad
+    : virtual ? (children.length - end) * (itemWidth + gap) : 0;
   const stops = (el: HTMLElement) => {
     const items = Array.from(el.children) as HTMLElement[];
     return current.map((fallback, index) => {
@@ -112,7 +118,7 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
     anchor.current = nextIds[target * perPage];
     setPage(target);
     if (oldIds.length) scrollPage(target, false);
-  }, [ids?.join('|'), perPage, pageCount]);
+  }, [ids?.join('|'), perPage, pageCount, geometry.stride, geometry.maxOffset]);
   useEffect(() => {
     if (context.mode !== 'edit' || !selected || !track.current) return;
     const index = Array.from(track.current.children).findIndex(child => child.querySelector(`[data-sel="node:${selected}"]`));
@@ -134,7 +140,7 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
   }
   const style = { '--carousel-gap': `${gap}px`, '--carousel-item': `${itemWidth}px`, '--carousel-edge': `${edgeInset}px`, '--carousel-viewport': `${viewport}px`, '--carousel-height': `${children.length ? height || minHeight : 0}px` } as CSSProperties;
   return <div className="sh-carousel" ref={host} style={style} data-edges={edges ? '' : undefined} data-edge-buttons={edges ? '' : undefined} data-regular={regular ? '' : undefined} role="region" aria-roledescription="carousel" aria-label={presentation.label ?? label} aria-hidden={decorative || undefined}>
-    <div className="sh-carousel-track" ref={track} data-carousel-track="" data-repeat-scroll="" data-testid="repeat-track" data-per={perPage} tabIndex={decorative ? -1 : 0} onKeyDown={key} onScroll={scroll} onPointerDown={() => { drag.current = active; }} onPointerUp={() => { const el = track.current; if (!el) return; const pos = el.scrollLeft * direction(el); const target = carouselSnapOffset(pos, stops(el)); if (typeof el.scrollTo === 'function') el.scrollTo({ left: target * direction(el), behavior: 'auto' }); }} style={{ gridAutoColumns: `${itemWidth}px`, gridTemplateRows: `repeat(${rows}, auto)`, scrollSnapType: `x ${pageMode ? 'mandatory' : 'proximity'}`, paddingInlineStart: virtual ? start / perPage * geometry.stride : 0, paddingInlineEnd: virtual ? (children.length - end) / perPage * geometry.stride : 0 }}>
+    <div className="sh-carousel-track" ref={track} data-carousel-track="" data-repeat-scroll="" data-testid="repeat-track" data-per={perPage} tabIndex={decorative ? -1 : 0} onKeyDown={key} onScroll={scroll} onPointerDown={() => { drag.current = active; }} onPointerUp={() => { const el = track.current; if (!el) return; const pos = el.scrollLeft * direction(el); const target = carouselSnapOffset(pos, stops(el)); if (typeof el.scrollTo === 'function') el.scrollTo({ left: target * direction(el), behavior: 'auto' }); }} style={{ gridAutoColumns: `${itemWidth}px`, gridTemplateRows: `repeat(${rows}, auto)`, scrollSnapType: `x ${pageMode ? 'mandatory' : 'proximity'}`, paddingInlineStart: paddingStart, paddingInlineEnd: paddingEnd }}>
       {mounted.map((child, local) => { const index = start + local; return <div key={ids?.[index] ?? index} className="sh-carousel-cell" data-page={Math.floor(index / perPage)} data-current={Math.floor(index / perPage) === active ? '' : undefined} data-snap={pageMode ? index % perPage === 0 ? '' : undefined : ''} style={{ gridColumn: Math.floor((index - start) / perPage) * columns + index % columns + 1, gridRow: Math.floor(index % perPage / columns) + 1 }} role="group" aria-roledescription="slide" aria-label={`Page ${Math.floor(index / perPage) + 1} of ${pageCount}`} inert={context.mode === 'use' && !decorative && Math.floor(index / perPage) !== active ? true : undefined}>{child}</div>; })}
     </div>
     {virtual && <div ref={measurement} className="sh-carousel-measure" aria-hidden="true" inert style={{ width: viewport, gridTemplateColumns: `repeat(${columns}, ${itemWidth}px)`, gap }}>{measuredItems.map(({ child, index }) => <div key={ids?.[index] ?? index} data-carousel-measure={index}>{child}</div>)}</div>}

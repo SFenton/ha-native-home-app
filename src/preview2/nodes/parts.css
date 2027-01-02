@@ -52,6 +52,22 @@
   .sh-symbol-disc { display: grid; place-items: center; flex: none; aspect-ratio: 1; border-radius: 50%; }
   .sh-symbol[data-rendering=multicolor] { color: inherit; }
   .sh-symbol[data-rendering=monochrome] { color: var(--ink); }
+  .sh-sheet[data-appearance=light] .sh-symbol[data-rendering=multicolor],
+  .sh-theme-light .sh-symbol[data-rendering=multicolor],
+  [data-theme=light] .sh-symbol[data-rendering=multicolor] {
+    --sh-mc-cloud-top: #8fa3bc; --sh-mc-cloud-bottom: #64748b; --sh-mc-cloud-stroke: #52637a;
+    --sh-mc-moon-top: #d97706; --sh-mc-moon-bottom: #b45309; --sh-mc-moon-edge: #92400e;
+    --sh-mc-bolt: #d97706; --sh-mc-bolt-edge: #92400e; --sh-mc-star: #b45309;
+    --sh-mc-precip: #087bb5; --sh-mc-fog: #64748b; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
+  }
+  @media (prefers-color-scheme: light) {
+    .sh-sheet:not([data-appearance=dark]) .sh-symbol[data-rendering=multicolor] {
+      --sh-mc-cloud-top: #8fa3bc; --sh-mc-cloud-bottom: #64748b; --sh-mc-cloud-stroke: #52637a;
+      --sh-mc-moon-top: #d97706; --sh-mc-moon-bottom: #b45309; --sh-mc-moon-edge: #92400e;
+      --sh-mc-bolt: #d97706; --sh-mc-bolt-edge: #92400e; --sh-mc-star: #b45309;
+      --sh-mc-precip: #087bb5; --sh-mc-fog: #64748b; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
+    }
+  }
 }
 .sh-preview2 {
   .sh-segments button.sh-segment-icon { display: grid; place-items: center; min-width: 44px; min-height: 32px; padding: 0 8px; }

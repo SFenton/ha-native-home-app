@@ -18043,11 +18043,6 @@
       }
     },
     {
-      "file": "accept/grammar-visible-when-in-carousel.json",
-      "outcome": "accept",
-      "note": "A carousel allows visibility rules on direct children."
-    },
-    {
       "file": "accept/weather-summary-current.json",
       "outcome": "accept",
       "note": "Night-aware current glyph and unit-bearing current reading do not request forecasts."
@@ -18074,6 +18069,11 @@
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
+    },
+    {
+      "file": "accept/grammar-visible-when-in-carousel.json",
+      "outcome": "accept",
+      "note": "A carousel allows visibility rules on direct children."
     }
   ]
 }

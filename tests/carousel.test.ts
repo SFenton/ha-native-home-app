@@ -111,3 +111,23 @@ it('does not add a virtual leading spacer twice to measured stops', () => {
   fireEvent.keyDown(track, { key: 'ArrowRight' });
   expect(track.scrollLeft).toBe(1224);
 });
+it('reserves the short final page and peek so its exact stop is reachable', () => {
+  geometry();
+  const renderTrack = (peek = 0) => createElement(RenderCtx.Provider, { value: context() }, createElement(CarouselTrack, { presentation: { ...presentation, peek }, gap: 8, ids: ['a', 'b', 'c'], children: ['a', 'b', 'c'].map((id, index) => cell(id, index)) }));
+  const view = render(renderTrack());
+  const track = view.container.querySelector<HTMLElement>('[data-carousel-track]')!;
+  expect(track.style.paddingInlineEnd).toBe('204px');
+  fireEvent.keyDown(track, { key: 'End' });
+  expect(track.scrollLeft).toBe(408);
+  expect(view.getByRole('slider').getAttribute('aria-valuenow')).toBe('2');
+  view.rerender(renderTrack(32));
+  expect(track.style.paddingInlineEnd).toBe('224px');
+  expect(track.scrollLeft).toBe(368);
+  view.unmount();
+  const ids = Array.from({ length: 101 }, (_, index) => `r${index}`);
+  const virtual = render(draw(ids));
+  const virtualTrack = virtual.container.querySelector<HTMLElement>('[data-carousel-track]')!;
+  fireEvent.keyDown(virtualTrack, { key: 'End' });
+  expect(virtualTrack.style.paddingInlineEnd).toBe('204px');
+  expect(virtualTrack.scrollLeft).toBe(20400);
+});
