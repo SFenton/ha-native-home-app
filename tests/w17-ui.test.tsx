@@ -7,6 +7,8 @@ import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
 import { emptyOverlay } from '../src/preview2/projections';
 import { createSelectionStore } from '../src/preview2/selection-store';
 import type { LegacyBoundControlNode } from '../src/shared/composition/schema';
+import TemplatePreview from '../src/workspace2/add/TemplatePreview';
+import { remoteDpad } from '../src/shared/composition/templates';
 
 afterEach(cleanup);
 const context = (run = vi.fn()): RenderContext => ({ mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run, store: createSelectionStore(), previous: new Map() });
@@ -35,5 +37,19 @@ describe('W17 Studio input parity', () => {
     fireEvent.click(key, { detail: 1 });
     await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
     expect(run).toHaveBeenCalledTimes(2);
+  });
+  it('enables the remote keyboard from its false initial and hides the text until toggled', () => {
+    const view = render(<TemplatePreview template={remoteDpad}/>);
+    const keyboard = view.container.querySelector('[data-sel="node:template-preview-node~remote-keyboard"] button') as HTMLButtonElement;
+    expect(keyboard.disabled).toBe(false);
+    expect(keyboard.getAttribute('aria-checked')).toBe('false');
+    expect(view.container.querySelector('[data-sel="node:template-preview-node~remote-text"]')).toBeNull();
+  });
+  it('uses the node title only as the text-submit accessibility label', () => {
+    const node: LegacyBoundControlNode = { id: 'text', title: 'Command', type: 'bound-control', layout: { span: 1 }, props: { kind: 'text-submit', input: { placeholder: 'Text or command', submitLabel: 'Send', maxLength: 100 }, unavailableText: 'Unavailable' }, action: { type: 'call-service', domain: 'remote', service: 'send_command' } };
+    const view = render(<RenderCtx.Provider value={context()}><BoundControlNode node={node}/></RenderCtx.Provider>);
+    expect(view.getByRole('textbox', { name: 'Command' }).className).toBe('sh-text-submit-input');
+    expect(view.container.querySelector('.sh-row-primary')).toBeNull();
+    expect(view.getByPlaceholderText('Text or command')).toBeTruthy();
   });
 });

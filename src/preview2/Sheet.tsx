@@ -60,7 +60,7 @@ export function SheetView({ modal, frame, arguments: args, presentationId, frame
     setFlowChrome(chrome);
     return () => setFlowChrome(current => current === chrome ? undefined : current);
   }, []);
-  const sheetContext = useMemo(() => ({ ...ctx, env: createEnvironment({ dataSources: ctx.sources ?? [] }, ctx.house, ctx.overlay, undefined, ctx.env.clock, args), surface: 'sheet' as const, presentationId, frameIndex, formFlowHost: { register: registerFlow } }), [ctx, registerFlow, args, presentationId, frameIndex]);
+  const sheetContext = useMemo(() => ({ ...ctx, env: createEnvironment({ dataSources: ctx.sources ?? [], localState: ctx.localState }, ctx.house, ctx.overlay, undefined, ctx.env.clock, args), surface: 'sheet' as const, presentationId, frameIndex, formFlowHost: { register: registerFlow } }), [ctx, registerFlow, args, presentationId, frameIndex]);
   const closeSheet = useCallback(() => flowChrome ? flowChrome.close(onClose) : onClose(), [flowChrome, onClose]);
   // A level on show is the surface: a click on its bar or empty area selects the level (its Level Settings), not the sheet it is shown in. A page pushed in a sheet of a document without levels is the sheet's.
   const ownKey = pushedKind === 'modal' && page ? `modal:${page.id}` as const : (alone || closeAlways) && page ? `level:${page.id}` as const : `modal:${modal.id}` as const;

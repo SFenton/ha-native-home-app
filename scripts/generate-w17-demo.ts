@@ -9,6 +9,8 @@ const doc = json.document as CompositionDocument;
 const page = doc.pages.find(page => page.id === 'page-remote')!;
 const symbol = compositionSymbol;
 const ref = (template: typeof mediaPlayerCard, id: string, installed: ReturnType<typeof withTemplates>['installed'], entityId: string, name: string): CompositionNode => templateRef(template, id, installed.get(template.id)!, { entityId, name });
+doc.componentLibrary = doc.componentLibrary?.filter(entry => !['tpl-media-player-card', 'tpl-remote-dpad'].includes(entry.id));
+if (doc.stateStyles) doc.stateStyles = { ...doc.stateStyles, styles: doc.stateStyles.styles.filter(style => style.id !== 'media-player') };
 const installed = withTemplates(doc, [{ template: mediaPlayerCard, entityId: 'media_player.demo_unit' }, { template: remoteDpad, entityId: 'remote.demo_unit' }]);
 const card = ref(mediaPlayerCard, 'demo-media-card', installed.installed, 'media_player.demo_unit', 'Example Speaker');
 const pad = ref(remoteDpad, 'demo-remote-pad', installed.installed, 'remote.demo_unit', 'Example Remote');
@@ -19,7 +21,7 @@ const localId = 'demo-remote-tabs';
 const sheet = { id: 'demo-media-sheet', title: 'Media Remote', type: 'stack', layout: { span: 1 }, props: { axis: 'vertical', spacing: { type: 'token', name: 'm' } }, children: [
   { id: 'demo-remote-tabs', title: 'Media Remote', type: 'local-tabs', layout: { span: 1 }, props: { stateId: localId, transition: 'canonical-swap@1' }, tabs: [
     { id: 'controls', label: tabs[0], children: [ref(remoteDpad, 'demo-sheet-pad', installed.installed, 'remote.demo_unit', 'Example Remote')] },
-    { id: 'apps', label: tabs[1], children: [tile('demo-app-one', 'Movies', 'play.tv'), tile('demo-app-two', 'Music', 'music')] },
+    { id: 'apps', label: tabs[1], children: [tile('demo-app-one', 'Movies', 'play.tv'), tile('demo-app-two', 'Music', 'music.note')] },
     { id: 'devices', label: tabs[2], children: [tile('demo-device-one', 'Game Console', 'gamecontroller'), tile('demo-device-two', 'Computer', 'desktopcomputer')] },
     { id: 'sync', label: tabs[3], children: [tile('demo-sync', 'Sync', 'lightbulb'), text('demo-sync-note', 'Sync controls')] },
   ] },

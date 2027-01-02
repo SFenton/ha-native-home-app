@@ -96,7 +96,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
     data-metrics={props.metrics} data-tile={tile ? '' : undefined} style={tint ? { '--glyph': tint } as CSSProperties : undefined}
     data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true} inert={enabled ? undefined : true}>
     {node.icon && <span className="sh-row-glyph"><Glyph symbol={node.icon} size={20}/></span>}
-    {subtitle ? <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{subtitle}</span></span> : <span className="sh-row-primary">{node.title}</span>}
+    {props.kind !== 'text-submit' && (subtitle ? <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{subtitle}</span></span> : <span className="sh-row-primary">{node.title}</span>)}
     {unavailable ? <span className="sh-row-value">{props.unavailableText}</span> : control}{caption}
   </div>;
   switch (props.kind) {
@@ -121,7 +121,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
       </>);
     }
     case 'button': return key ? <button type="button" className="sh-control sh-control-key" data-kind="button" data-size={props.key?.size ?? 'regular'} data-failed={keyFailed || optimistic?.isFailed(node.id) ? '' : undefined} aria-label={node.title} disabled={keyDisabled} {...pressHandlers} onClick={event => { if (event.detail === 0 || !props.holdRepeat) keyPress(event); }}><Glyph symbol={node.icon!} size={props.key?.size === 'compact' ? 18 : 24}/></button> : tile ? <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="button" disabled={!enabled} {...pressHandlers} onClick={event => { if (event.detail === 0 || !props.holdRepeat) keyPress(event); }}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button> : props.holdRepeat ? <HoldButton label={node.title} disabled={!enabled} fire={() => sendAsync(node.action)} handlers={pressHandlers}/> : frame(<button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
-    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => sendAsync(node.action, value)}/> : <span/>);
+    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} label={node.title} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => sendAsync(node.action, value)}/> : <span/>);
     case 'time-picker': case 'date-picker': {
       const limit = (key: 'min' | 'max') => props.limits?.[key] ? scalarText(textOrValue(evaluateOperand(props.limits[key]!, env)) ?? null) : undefined;
       return frame(<ClockInput kind={props.kind === 'time-picker' ? 'time' : 'date'} value={props.value ? textOrValue(evaluateOperand(props.value, env)) : undefined} disabled={!enabled} min={limit('min')} max={limit('max')} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 600} send={value => sendAsync(node.action, value)}/>);

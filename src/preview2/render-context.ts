@@ -59,6 +59,7 @@ export interface RenderContext {
   formFlowHost?: { register(chrome: FormFlowChrome): () => void };
   /** The document's sources as authored, for what a node draws from a source's own settings even while its data is loading (a map's flips). */
   sources?: CompositionDocument['dataSources'];
+  localState?: CompositionDocument['localState'];
   /** The state forced on a state tile in Edit (the States group's "Show state"). */
   statePreview?: StatePreview;
   /** Shows an alert in Use and runs `then` when the person confirms. */

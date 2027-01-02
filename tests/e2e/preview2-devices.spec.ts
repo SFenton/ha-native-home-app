@@ -28,3 +28,37 @@ for (const [name, page, title] of pages) {
     await browser.getByTestId('preview2-host').screenshot({ path: `${evidence}/${name}-edit.png`, animations: 'disabled' });
   });
 }
+
+test('the generic remote spreads its keys across the card and gives text the full dark row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?preview2=1&fixture=devices&panel=0&bezel=0&surface=page:page-remote&mode=use');
+  const frame = (id: string) => page.locator(`[data-sel="node:${id}"]`);
+  const spread = async (id: string, parent: string) => {
+    const row = frame(id).locator(':scope > .sh-stack > .sh-stack-body');
+    const outer = frame(parent).locator(':scope > .sh-stack > .sh-stack-body');
+    const box = (await row.boundingBox())!, parentBox = (await outer.boundingBox())!;
+    expect(Math.abs(box.width - parentBox.width)).toBeLessThan(2);
+    const keys = row.locator(':scope > .sh-node');
+    const first = (await keys.first().boundingBox())!, last = (await keys.last().boundingBox())!;
+    expect(Math.abs(first.x - box.x)).toBeLessThan(2);
+    expect(Math.abs(last.x + last.width - box.x - box.width)).toBeLessThan(2);
+    await expect(row).toHaveCSS('justify-content', 'space-between');
+  };
+  await spread('demo-media-card~media-keys', 'demo-media-card');
+  await spread('demo-remote-pad~remote-head', 'demo-remote-pad');
+  await spread('demo-remote-pad~remote-nav', 'demo-remote-pad');
+  const keyboard = frame('demo-remote-pad~remote-keyboard').getByRole('switch');
+  await expect(keyboard).toBeEnabled();
+  await expect(keyboard).toHaveAttribute('aria-checked', 'false');
+  await expect(keyboard).toHaveCSS('background-color', 'rgba(118, 118, 128, 0.24)');
+  await expect(frame('demo-remote-pad~remote-text')).toHaveCount(0);
+  await keyboard.click();
+  const text = frame('demo-remote-pad~remote-text');
+  await expect(text).toBeVisible();
+  await expect(text.locator('.sh-row-primary')).toHaveCount(0);
+  const input = text.getByRole('textbox', { name: 'Text' });
+  await expect(input).toHaveAttribute('placeholder', 'Text or command');
+  await expect(input).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(input).toHaveCSS('color', 'rgb(255, 255, 255)');
+  expect((await input.boundingBox())!.width).toBeGreaterThan(200);
+});

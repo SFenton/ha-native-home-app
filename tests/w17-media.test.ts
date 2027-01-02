@@ -6,7 +6,7 @@ import { staticArtworkWanted } from '../server/ha-live';
 import { validStaticArtworkPath } from '../src/shared/composition/bound-control';
 import { ActionEngine } from '../src/shared/composition/action-engine';
 import { GenericOptimisticStore } from '../src/shared/composition/optimistic-store';
-import { createEnvironment, emptyOverlay, houseFrom } from '../src/preview2/projections';
+import { applyLocal, createEnvironment, emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { evaluateOperand } from '../src/preview2/evaluate';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
@@ -17,6 +17,20 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const cfg = (extra: object = {}) => ({ production: false, port: 0, host: '127.0.0.1', dataDir: '.', authToken: 'synthetic', ...extra });
 
 describe('W17 Studio generic media', () => {
+  it('seeds every local-state type from the draft before overlay writes', () => {
+    const doc = createCompositionDocument('local-initial');
+    doc.localState = [{ id: 'keyboard', type: 'boolean', initial: false }, { id: 'volume', type: 'number', initial: 32, minimum: 0, maximum: 100, step: 1 }, { id: 'source', type: 'choice', initial: 'streaming', options: [{ id: 'streaming', label: 'Streaming' }, { id: 'tv', label: 'TV' }] }, { id: 'text', type: 'string', initial: 'Ready', maxLength: 100 }];
+    const read = (env: ReturnType<typeof createEnvironment>, stateId: string) => evaluateOperand({ type: 'read', from: { type: 'local-state', stateId }, as: stateId === 'keyboard' ? 'boolean' : stateId === 'volume' ? 'number' : 'string', missing: 'unavailable' }, env);
+    const initial = createEnvironment(doc, {});
+    expect(read(initial, 'keyboard')).toEqual({ status: 'value', value: false });
+    expect(read(initial, 'volume')).toEqual({ status: 'value', value: 32 });
+    expect(read(initial, 'source')).toEqual({ status: 'value', value: 'streaming' });
+    expect(read(initial, 'text')).toEqual({ status: 'value', value: 'Ready' });
+    const overlay = applyLocal(emptyOverlay, 'keyboard', { type: 'boolean', value: true });
+    expect(read(createEnvironment(doc, {}, overlay), 'keyboard')).toEqual({ status: 'value', value: true });
+    expect(read(createEnvironment(doc, {}, overlay), 'volume')).toEqual({ status: 'value', value: 32 });
+    expect(read(createEnvironment({ dataSources: [] }, {}, overlay), 'keyboard')).toEqual({ status: 'value', value: true });
+  });
   it('authorizes Supervisor and keeps its token off static artwork', async () => {
     expect(parse(readFileSync('config.yaml', 'utf8')).hassio_api).toBe(true);
     const seen: { url: string; authorization?: string; redirect?: RequestRedirect }[] = [];

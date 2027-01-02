@@ -17,8 +17,8 @@ const subtitle = { type: 'expr' as const, value: { type: 'choose' as const, case
 const green = rgb(48, 209, 88);
 export const mediaPlayerStyle: StateStyleDefinition = {
   id: 'media-player', name: 'Media Player', domain: 'media_player',
-  rules: [{ states: ['playing'], class: 'resting', active: true, text: 'Playing', icon: 'play.fill' }, { states: ['paused'], class: 'resting', active: true, text: 'Paused', icon: 'pause.fill' }, { states: ['idle'], class: 'resting', active: false, text: 'Idle', icon: 'music' }, { states: ['on'], class: 'resting', active: true, text: 'On', icon: 'music' }, { states: ['off'], class: 'resting', active: false, text: 'Off', icon: 'music' }, { states: ['unavailable', 'unknown'], class: 'unknown', active: false, text: 'Unavailable', icon: 'music' }],
-  fallback: { class: 'unknown', active: false, text: 'Unavailable', icon: 'music' },
+  rules: [{ states: ['playing'], class: 'resting', active: true, text: 'Playing', icon: 'play.fill' }, { states: ['paused'], class: 'resting', active: true, text: 'Paused', icon: 'pause.fill' }, { states: ['idle'], class: 'resting', active: false, text: 'Idle', icon: 'music.note' }, { states: ['on'], class: 'resting', active: true, text: 'On', icon: 'music.note' }, { states: ['off'], class: 'resting', active: false, text: 'Off', icon: 'music.note' }, { states: ['unavailable', 'unknown'], class: 'unknown', active: false, text: 'Unavailable', icon: 'music.note' }],
+  fallback: { class: 'unknown', active: false, text: 'Unavailable', icon: 'music.note' },
 };
 const key = (id: string, title: string, icon: string, action: ReturnType<typeof service>, extra: Partial<CompositionNode> = {}): CompositionNode => ({ id, title, type: 'bound-control', layout: { span: 1 }, icon: symbol(icon), props: { kind: 'button', surface: 'key', key: { size: 'compact' }, unavailableText: 'Unavailable' }, action, ...extra } as CompositionNode);
 const toggle = (id: string, title: string, icon: string, onService: string, offService: string, isOn: Predicate, extra: Record<string, unknown> = {}, fields?: Record<string, Operand>): CompositionNode => ({ id, title, type: 'bound-control', layout: { span: 1 }, icon: symbol(icon), props: { kind: 'toggle', surface: 'key', key: { size: 'compact', ...extra }, isOn, unavailableText: 'Unavailable' }, onAction: service(onService, fields && { ...fields, is_volume_muted: literal(true) }), offAction: service(offService, fields && { ...fields, is_volume_muted: literal(false) }) } as CompositionNode);
@@ -28,12 +28,12 @@ export const mediaPlayerCard = defineTemplate({
   questions: [
     { param: 'entity', kind: 'entity-id', label: 'Media player', role: 'entity', fields: [{ source: SOURCE, field: 'entityId/value' }, { node: 'media-now', field: 'binding/entityId' }, target('media-previous', 'action'), target('media-play', 'onAction'), target('media-play', 'offAction'), target('media-next', 'action'), target('media-mute', 'onAction'), target('media-mute', 'offAction'), target('media-power', 'onAction'), target('media-power', 'offAction'), target('media-volume', 'action'), target('media-source', 'props/optionsFrom/action'), target('media-source', 'props/options/0/action'), target('media-source', 'props/options/1/action')] },
     { param: 'title', kind: 'text', label: 'Name', role: 'title', fields: [{ node: 'media-now', field: 'title' }] },
-    { param: 'icon', kind: 'symbol', label: 'Icon', role: 'icon', initial: () => 'music', fields: [{ node: 'media-now', field: 'icon/name' }] },
+    { param: 'icon', kind: 'symbol', label: 'Icon', role: 'icon', initial: () => 'music.note', fields: [{ node: 'media-now', field: 'icon/name' }] },
   ],
   entry: { id: 'tpl-media-player-card', name: 'Media Player Card', sources: [entitySource(EXAMPLE)], node: {
     id: 'media-player', title: 'Media Player', type: 'stack', layout: { span: 1 }, props: { axis: 'vertical', spacing: token('m'), padding: insets(12, 12), surface: { type: 'module', density: 'thin' } },
     children: [
-      { id: 'media-now', title: 'Media Player', type: 'state-tile', layout: { span: 1 }, icon: symbol('music'), binding: { entityId: EXAMPLE, styleId: 'media-player' }, props: { artwork: { type: 'entity-picture', sourceId: SOURCE, placement: 'icon' }, subtitle } },
+      { id: 'media-now', title: 'Media Player', type: 'state-tile', layout: { span: 1 }, icon: symbol('music.note'), binding: { entityId: EXAMPLE, styleId: 'media-player' }, props: { artwork: { type: 'entity-picture', sourceId: SOURCE, placement: 'icon' }, subtitle } },
       { id: 'media-keys', title: 'Transport', type: 'stack', layout: { span: 1 }, props: { axis: 'horizontal', spacing: token('s'), distribution: 'spread' }, children: [
         key('media-previous', 'Previous', 'backward.fill', service('media_previous_track'), { visibleWhen: feature(16), whenUnknown: 'show' }),
         toggle('media-play', 'Play', 'play.fill', 'media_play', 'media_pause', is('playing'), { activeIcon: symbol('pause.fill'), activeLabel: 'Pause' }),

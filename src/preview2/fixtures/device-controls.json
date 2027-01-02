@@ -2868,7 +2868,7 @@
             "args": {
               "entity": "media_player.demo_unit",
               "title": "Example Speaker",
-              "icon": "music"
+              "icon": "music.note"
             }
           },
           {
@@ -3106,7 +3106,7 @@
                         },
                         "icon": {
                           "type": "sf-symbol",
-                          "name": "music",
+                          "name": "music.note",
                           "rendering": "canonical",
                           "unavailable": "fallback"
                         },
@@ -3646,7 +3646,7 @@
               },
               "icon": {
                 "type": "sf-symbol",
-                "name": "music",
+                "name": "music.note",
                 "rendering": "canonical",
                 "unavailable": "fallback"
               },
@@ -4187,7 +4187,8 @@
                               "in": [
                                 "playing",
                                 "paused",
-                                "idle"
+                                "idle",
+                                "on"
                               ]
                             }
                           }
@@ -4284,7 +4285,7 @@
                       "volume_level"
                     ]
                   },
-                  "as": "string",
+                  "as": "number",
                   "missing": "unavailable"
                 }
               },
@@ -5673,13 +5674,30 @@
             },
             {
               "states": [
-                "idle",
+                "idle"
+              ],
+              "class": "resting",
+              "active": false,
+              "text": "Idle",
+              "icon": "music.note"
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true,
+              "text": "On",
+              "icon": "music.note"
+            },
+            {
+              "states": [
                 "off"
               ],
               "class": "resting",
               "active": false,
               "text": "Off",
-              "icon": "music"
+              "icon": "music.note"
             },
             {
               "states": [
@@ -5689,14 +5707,14 @@
               "class": "unknown",
               "active": false,
               "text": "Unavailable",
-              "icon": "music"
+              "icon": "music.note"
             }
           ],
           "fallback": {
             "class": "unknown",
             "active": false,
             "text": "Unavailable",
-            "icon": "music"
+            "icon": "music.note"
           }
         },
         {
