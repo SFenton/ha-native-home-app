@@ -12,3 +12,14 @@ test('rich surface taps, draws, moves, resizes, nudges, deletes, zooms and opens
   await surface.focus();const before=await surface.locator('[data-zone]').getAttribute('data-zone');await page.keyboard.press('ArrowRight');await expect(surface.locator('[data-zone]')).not.toHaveAttribute('data-zone',before!);await page.keyboard.press('Delete');await expect(surface.locator('[data-zone]')).toHaveCount(0);
   await surface.getByRole('button',{name:'More Surface Controls'}).first().click();await expect(page.getByRole('menu')).toBeVisible();await page.keyboard.press('Escape');
 });
+
+test('selected and unselected region labels keep exact computed inks in dark and light', async ({ page }) => {
+  for (const appearance of ['dark', 'light']) {
+    await page.goto(`/?preview2=1&fixture=picture-surface&scenario=more&mode=use&panel=1&bezel=1&appearance=${appearance}`);
+    const surface=page.getByTestId('picture-surface');
+    await expect(surface.locator('img')).toBeVisible();
+    const selected=surface.locator('[data-label="room-1"]'), unselected=surface.locator('[data-label="room-0"]');
+    await expect.poll(() => selected.evaluate(el => getComputedStyle(el).fill)).toBe('rgb(20, 20, 20)');
+    await expect.poll(() => unselected.evaluate(el => getComputedStyle(el).fill)).toBe('rgb(255, 255, 255)');
+  }
+});

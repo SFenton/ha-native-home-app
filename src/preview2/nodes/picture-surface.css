@@ -17,6 +17,5 @@
 .sh-surface[data-appearance=dark] .sh-surface-badge-disc { fill:#141414; }
 .sh-surface[data-appearance=dark] .sh-surface-badge-text { fill:#FFFFFF; }
 
-.sh-surface-region-label { fill:light-dark(#1C1C1E,#FFFFFF); }
-.sh-surface[data-appearance=light] .sh-surface-region-label:not([data-selected=true]) { fill:#1C1C1E; }
-.sh-surface[data-appearance=dark] .sh-surface-region-label:not([data-selected=true]) { fill:#FFFFFF; }
+.sh-surface-region-label { fill:#FFFFFF; }
+.sh-surface-region-label[data-selected=true] { fill:#141414; }
