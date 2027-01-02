@@ -13,10 +13,10 @@ function document() {
       title: 'Home', summary: 'Your house', icon: 'house.fill', tabId: document.navigation.tabs[0].id,
       anchors: [{ fragment: 'details', modalId: document.modals[0].id }],
     }],
-    cameras: [{ entityId: 'camera.demo_unit', title: 'Entry', liveLabel: 'Live', unavailableLabel: 'Stream unavailable' }],
+    media: [{ entityId: 'camera.demo_entry', title: 'Entry', liveLabel: 'Live', unavailableLabel: 'Stream unavailable' }],
   };
   document.liveActivities = [{
-    id: 'appearance', jobId: 'fan.demo_unit', type: 'activity-presentation@1', title: 'Authored Fan', glyph: 'fan', tint: 'air',
+    id: 'appearance', jobId: 'fan.demo_unit', type: 'activity-presentation@1', title: 'Authored Fan', symbol: 'fan', tint: 'teal',
     source: 'activity-engine@1', privacy: 'system-sensitive@1', updates: 'engine@1', intents: 'engine-safe@1',
   }];
   return document;
@@ -25,7 +25,7 @@ function document() {
 describe('delivered extension contract', () => {
   it('derives only implemented capabilities and retains explicit tab/modal attachments', () => {
     const value = document();
-    value.liveActivities[0].tint = 'cooling';
+    value.liveActivities[0].tint = 'cyan';
     expect(compositionDocumentSchema.parse(value)).toEqual(value);
     expect(compileCompositionDocument(value).capabilities).toEqual(expect.arrayContaining([
       'sh.activity-presentation@1', 'sh.native-extensions@1',
@@ -48,7 +48,7 @@ describe('delivered extension contract', () => {
       (value: ReturnType<typeof document>) => { value.extensions!.routes[0].anchors![0].modalId = 'missing'; },
       (value: ReturnType<typeof document>) => { value.extensions!.routes.push({ ...value.extensions!.routes[0], id: 'other' }); },
       (value: ReturnType<typeof document>) => { value.extensions!.routes[0].anchors!.push(value.extensions!.routes[0].anchors![0]); },
-      (value: ReturnType<typeof document>) => { value.extensions!.cameras.push(value.extensions!.cameras[0]); },
+      (value: ReturnType<typeof document>) => { value.extensions!.media.push(value.extensions!.media[0]); },
       (value: ReturnType<typeof document>) => { value.liveActivities.push({ ...value.liveActivities[0], id: 'other' }); },
     ];
     for (const mutate of mutations) {
@@ -61,9 +61,9 @@ describe('delivered extension contract', () => {
     for (const update of [
       { watch: 'dashboard@1' },
       { credential: 'not-allowed' },
-      { cameras: [{ ...document().extensions!.cameras[0], action: 'unlock' }] },
-      { cameras: [{ ...document().extensions!.cameras[0], entityId: 'https://example.test/image' }] },
-      { cameras: [{ ...document().extensions!.cameras[0], title: 'Entry\nHidden' }] },
+      { media: [{ ...document().extensions!.media[0], action: 'unlock' }] },
+      { media: [{ ...document().extensions!.media[0], entityId: 'https://example.test/image' }] },
+      { media: [{ ...document().extensions!.media[0], title: 'Entry\nHidden' }] },
     ]) {
       const value = document();
       expect(() => compositionDocumentSchema.parse({ ...value, extensions: { ...value.extensions, ...update } })).toThrow();

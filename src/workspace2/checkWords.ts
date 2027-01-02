@@ -67,6 +67,10 @@ function projectPart(document: CompositionDocument, path: Path): { place: string
     case 'liveActivities': return { place: document.liveActivities[index] ? `Live Activity ${document.liveActivities[index].title}` : 'Live Activities', go: { dialog: 'live' }, rel: rest };
     case 'bootstrap': return { place: 'App Launch', go: { dialog: 'launch' }, rel: path.slice(1) };
     case 'extensions': {
+      if (at === 'media') {
+        const media = document.extensions?.media?.[Number(path[2])];
+        return { place: media ? `Media notification ${media.title}` : 'Media notifications', go: { dialog: 'live' }, rel: path.slice(3) };
+      }
       const route = at === 'routes' ? document.extensions?.routes[Number(path[2])] : undefined;
       return { place: route ? `Link ${route.title}` : 'Links', go: { dialog: 'links' }, rel: route ? path.slice(3) : path.slice(1) };
     }

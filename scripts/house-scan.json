@@ -51,7 +51,7 @@
           "src/": 8
         },
         "hot flash": {
-          "src/": 21
+          "src/": 19
         },
         "humidifier": {
           "src/": 1
@@ -78,7 +78,7 @@
         },
         "vacuum": {
           "server/": 2,
-          "src/": 33
+          "src/": 31
         },
         "wake light": {
           "src/": 20
