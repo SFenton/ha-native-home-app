@@ -1,17 +1,14 @@
 import { expect, test } from '@playwright/test';
-test('generic picture surface renders and supports corner controls', async ({ page }) => {
-  await page.goto('/?preview2=1&fixture=picture-surface&mode=use&panel=0&bezel=0');
-  await expect(page.getByTestId('picture-surface')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Reset View' })).toBeVisible();
-  const surface = page.getByTestId('picture-surface'), box = (await surface.boundingBox())!;
-  await page.mouse.move(box.x + box.width * .3, box.y + box.height * .3);
-  await page.mouse.wheel(0, -200);
-  await expect(page.getByRole('button', { name: 'Reset View' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Reset View' }).click();
-  await expect(page.getByRole('button', { name: 'Reset View' })).toBeDisabled();
-  await page.mouse.move(box.x + box.width * .2, box.y + box.height * .6);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * .6, box.y + box.height * .8, { steps: 8 });
-  await page.mouse.up();
-  await expect(surface.locator('rect[stroke="#8FD6FF"]')).toHaveCount(1);
+test('rich surface taps, draws, moves, resizes, nudges, deletes, zooms and opens overflow', async ({ page }) => {
+  await page.goto('/?preview2=1&fixture=picture-surface&scenario=more&mode=use&panel=1&bezel=1');
+  const surface=page.getByTestId('picture-surface');await expect(surface).toBeVisible();
+  await expect(surface.locator('img')).toBeVisible();await expect(surface.locator('[data-hatch]')).toHaveCount(2);await expect(surface.locator('[data-badge]')).toHaveCount(3);await expect(surface.locator('[data-pin]')).toHaveCount(2);
+  const entry=surface.getByRole('button',{name:'Entry'});await expect(entry).toHaveAttribute('aria-pressed','false');await entry.click();await expect(entry).toHaveAttribute('aria-pressed','true');await expect(surface.locator('[data-badge="room-0"]')).toHaveText('4');await entry.click();await expect(entry).toHaveAttribute('aria-pressed','false');
+  const box=(await surface.boundingBox())!;await page.mouse.move(box.x+box.width*.3,box.y+box.height*.4);await page.mouse.wheel(0,-200);await expect(surface.getByRole('button',{name:'Reset View'})).toBeEnabled();await surface.getByRole('button',{name:'Reset View'}).click();await expect(surface.getByRole('button',{name:'Reset View'})).toBeDisabled();
+  await surface.getByRole('button',{name:'Clear Zones'}).click();await expect(surface.locator('[data-zone]')).toHaveCount(0);
+  const x=box.x+box.width*.15,y=box.y+box.height*.58;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+75,y+45,{steps:8});await page.mouse.up();await expect(surface.locator('[data-zone]')).toHaveCount(1);await expect(surface.locator('[data-handle]')).toHaveCount(4);
+  const first=await surface.locator('[data-zone]').getAttribute('data-zone');await page.mouse.move(x+30,y+20);await page.mouse.down();await page.mouse.move(x+42,y+30,{steps:5});await page.mouse.up();await expect(surface.locator('[data-zone]')).not.toHaveAttribute('data-zone',first!);
+  const handle=await surface.locator('[data-handle]').nth(2).boundingBox();await page.mouse.move(handle!.x+handle!.width/2,handle!.y+handle!.height/2);await page.mouse.down();await page.mouse.move(handle!.x+handle!.width/2+12,handle!.y+handle!.height/2+10,{steps:5});await page.mouse.up();
+  await surface.focus();const before=await surface.locator('[data-zone]').getAttribute('data-zone');await page.keyboard.press('ArrowRight');await expect(surface.locator('[data-zone]')).not.toHaveAttribute('data-zone',before!);await page.keyboard.press('Delete');await expect(surface.locator('[data-zone]')).toHaveCount(0);
+  await surface.getByRole('button',{name:'More Surface Controls'}).first().click();await expect(page.getByRole('menu')).toBeVisible();await page.keyboard.press('Escape');
 });

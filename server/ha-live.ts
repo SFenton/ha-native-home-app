@@ -498,8 +498,8 @@ export function wantedAttributes(draft: () => { revision: number; document: Comp
 }
 
 /**
- * Whether the draft may have this entity's picture served: its id is named in the draft or the house configuration, or it is a vacuum's map camera
- * (`camera.<map id>_map_data`) for a `mapId` the draft's vacuum sources carry (the map is drawn from a name, not from the camera's id).
+ * Whether the draft may have this entity's picture served: its id is named in the draft or the house configuration, or it is a robot's map camera
+ * (`camera.<map id>_map_data`) for a `mapId` the draft's robot sources carry (the map is drawn from a name, not from the camera's id).
  */
 export function pictureWanted(entityId: string, wanted: ReadonlySet<string>, document: unknown, live: Pick<EntityCache, 'get'> | undefined): boolean {
   if (wanted.has(entityId)) return true;

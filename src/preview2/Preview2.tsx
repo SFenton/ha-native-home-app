@@ -105,7 +105,7 @@ export interface Preview2Props {
   alert?: AlertSpec;
   /** The state forced on the selected state tile in Edit. */
   statePreview?: StatePreview;
-  /** Reads a vacuum map camera's PNG for the live map (`RenderContext.mapPicture`); without it the map is a schematic. */
+  /** Reads a legacy map camera's PNG for the live map (`RenderContext.mapPicture`); without it the map is a schematic. */
   mapPicture?: RenderContext['mapPicture'];
   entityPicture?: RenderContext['entityPicture'];
   httpConnected?: boolean;

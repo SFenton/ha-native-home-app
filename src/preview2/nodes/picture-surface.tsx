@@ -1,11 +1,12 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { evaluateOperand, evaluatePredicate, resolveFill, scalarText } from '../../shared/composition/evaluator';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { evaluateOperand, evaluatePredicate, resolveFill, resolveSymbol, scalarText } from '../../shared/composition/evaluator';
 import { inkColor } from '../../shared/composition/ink-css';
-import { commitRect, corners, defaultOrientation, handleHit, inRegion, insideRect, liveZones, moveRect, nudge, project, resizeRect, surfaceRecords, unproject, zoomAt, type Point, type Rect, type Transform } from '../../shared/composition/picture-surface-geometry';
-import type { PictureSurface } from '../../shared/composition/picture-surface';
+import { clampPan, commitRect, corners, defaultOrientation, handleHit, hatchMirror, inRegion, insideRect, liveZones, moveRect, nudge, pinAngle, project, resizeRect, surfaceRecords, unproject, zoomAt, type Point, type Rect, type Transform, type Zone } from '../../shared/composition/picture-surface-geometry';
+import type { PictureSurface, SurfaceLayer } from '../../shared/composition/picture-surface';
 import { useRender } from '../render-context';
+import { isShown } from '../evaluate';
 import { useEntityPictureResult, useHttpImage } from './live-image';
-import { useOperand, type NodeOf } from './shared';
+import { GlyphByName, hasGlyph, useOperand, type NodeOf } from './shared';
 import { SurfaceControls, type SurfaceCommand } from './SurfaceControls';
 import type { Json } from '../../shared/types';
 import type { ActionStep } from '../../shared/composition/action-schema';
@@ -15,123 +16,90 @@ const literal = (value: Json) => ({ type: 'literal' as const, value });
 const rect = (value: unknown): Rect | undefined => Array.isArray(value) && value.length === 4 && value.every(Number.isFinite) ? value as Rect : undefined;
 const pair = (value: unknown): Point | undefined => Array.isArray(value) && value.length === 2 && value.every(Number.isFinite) ? value as Point : undefined;
 const color = (value: unknown, env: ReturnType<typeof useRender>['env']): string | undefined => value && typeof value === 'object' && 'type' in value && value.type === 'conditional' ? inkColor((resolveFill(value as never, env, undefined) as { look?: unknown }).look) : inkColor(value);
-const path = (rings: Point[][], t: Transform): string => rings.map(ring => ring.map((point, i) => { const p = project(point, t); return `${i ? 'L' : 'M'}${p[0]},${p[1]}`; }).join(' ') + ' Z').join(' ');
-const zoneRect = (r: Rect, t: Transform) => { const a = project([r[0], r[1]], t), b = project([r[2], r[3]], t); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])]; };
-const memoRecords = new WeakMap<object, Record<string, unknown>[]>();
-function records(value: unknown, kind: 'regions' | 'paths' | 'pins') { if (!Array.isArray(value)) return []; const key = value as object; const cached = memoRecords.get(key); if (cached) return cached; const result = surfaceRecords(value, kind); memoRecords.set(key, result); return result; }
-function picturePath(layer: Extract<PictureSurface['layers'][number], { kind: 'regions' | 'paths' }>, data: Record<string, unknown>[], t: Transform): string[] {
-  return data.map(item => layer.kind === 'regions' ? path(item.polygons as Point[][], t) : (item.points as Point[]).map((point, i) => { const p = project(point, t); return `${i ? 'L' : 'M'}${p[0]},${p[1]}`; }).join(' '));
-}
-const LayerDrawing = memo(function LayerDrawing({ layer, data, t, env, selected }: { layer: PictureSurface['layers'][number]; data: Record<string, unknown>[]; t: Transform; env: ReturnType<typeof useRender>['env']; selected: string[] }) {
-  const paths = useMemo(() => layer.kind === 'regions' || layer.kind === 'paths' ? picturePath(layer, data, t) : [], [data, t.width, t.height, t.aspect, t.orientation?.rotationDegrees, t.orientation?.flipHorizontal, t.orientation?.flipVertical, t.scale, t.pan[0], t.pan[1]]);
-  return <g data-layer={layer.id}>{data.map((item, index) => {
-    if (layer.kind === 'regions') {
-      const chosen = typeof item.id === 'string' && selected.includes(item.id), style = { ...layer.style, ...(chosen ? layer.selectedStyle : {}) };
-      return <path key={String(item.id)} d={paths[index]} fill={color(style.fill, env) ?? 'none'} stroke={color(style.stroke, env)} strokeWidth={style.strokeWidth ?? 1} strokeDasharray={style.dash?.join(' ')} fillRule="evenodd"/>;
-    }
-    if (layer.kind === 'paths') return <path key={String(item.id ?? index)} d={paths[index]} fill="none" stroke={color(layer.style.stroke, env)} strokeWidth={layer.style.strokeWidth} strokeDasharray={layer.style.dash?.join(' ')} opacity={layer.style.opacity ?? 1}/>;
-    const p = project(item.at as Point, t);
-    return <circle key={String(item.id)} cx={p[0]} cy={p[1]} r={layer.style.size / 2} fill={color(layer.style.tint, env)} stroke={color(layer.style.halo, env)}/>;
-  })}</g>;
+const point = (value: unknown): Point | undefined => Array.isArray(value) && value.length === 2 && value.every(Number.isFinite) ? value as Point : undefined;
+const center = (item: Record<string, unknown>): Point => { const c = point(item.center); if (c) return c; const ring = (item.polygons as Point[][] | undefined)?.[0]; return ring?.length ? ring.reduce<Point>((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]) : [.5, .5]; };
+const matrix = (t: Transform): number[] => { const a = project([0, 0], t), b = project([1, 0], t), c = project([0, 1], t); return [b[0]-a[0], b[1]-a[1], c[0]-a[0], c[1]-a[1], a[0], a[1]]; };
+const css = (m: number[]) => `matrix(${m.join(',')})`;
+const inverse = (m: number[]) => { const d = m[0]*m[3]-m[1]*m[2]; if (!d) return [1,0,0,1,0,0]; return [m[3]/d,-m[1]/d,-m[2]/d,m[0]/d,0,0]; };
+const pathCache = new WeakMap<object, string[]>();
+const pathBuilds = new WeakMap<object, number>();
+export const picturePathBuilds = (value: unknown) => value && typeof value === 'object' ? pathBuilds.get(value) ?? 0 : 0;
+function paths(data: Record<string, unknown>[], kind: 'regions' | 'paths'): string[] { const cached = pathCache.get(data); if (cached) return cached; const out = data.map(item => kind === 'regions' ? (item.polygons as Point[][]).map(ring => ring.map((p,i) => `${i?'L':'M'}${p[0]},${p[1]}`).join(' ')+' Z').join(' ') : (item.points as Point[]).map((p,i) => `${i?'L':'M'}${p[0]},${p[1]}`).join(' ')); pathCache.set(data,out); pathBuilds.set(data,1); return out; }
+const recordCache = new WeakMap<object, Record<string, unknown>[]>();
+function records(value: unknown, kind: SurfaceLayer['kind']) { if (!Array.isArray(value)) return []; const key = value as object; const old = recordCache.get(key); if (old) return old; const result = surfaceRecords(value,kind); recordCache.set(key,result); return result; }
+export const pictureRecords = records;
+const selectedIds = (value: unknown): string[] => Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+const safeId = (id: string) => id.replace(/[^A-Za-z0-9_-]/g,'_');
+const Layers = memo(function Layers({ layers, env, nodeId }: { layers: { layer: SurfaceLayer; data: Record<string, unknown>[]; selected: string[] }[]; env: ReturnType<typeof useRender>['env']; nodeId: string }) {
+  return <>{layers.map(({layer,data,selected}) => {
+    if (layer.kind === 'pins') return null;
+    const d = paths(data,layer.kind);
+    return <g key={layer.id} data-layer={layer.id}>{data.map((item,index) => {
+      if (layer.kind === 'paths') return <path key={String(item.id ?? index)} d={d[index]} fill="none" stroke={color(layer.style.stroke,env)} strokeWidth={layer.style.strokeWidth} strokeDasharray={layer.style.dash?.join(' ')} opacity={layer.style.opacity ?? 1} vectorEffect="non-scaling-stroke"/>;
+      const chosen = typeof item.id === 'string' && selected.includes(item.id), style = { ...layer.style, ...(chosen ? layer.selectedStyle : {}) }, hatch = style.hatch ? `url(#${safeId(nodeId)}-${safeId(layer.id)}-${safeId(String(item.id))})` : undefined;
+      return <g key={String(item.id)}><path d={d[index]} fill={color(style.fill,env) ?? 'none'} stroke={color(style.stroke,env)} strokeWidth={style.strokeWidth ?? 1} strokeDasharray={style.dash?.join(' ')} fillRule="evenodd" vectorEffect="non-scaling-stroke"/>{hatch && <path d={d[index]} fill={hatch} fillRule="evenodd" data-hatch="true"/>}</g>;
+    })}</g>;
+  })}</>;
 });
+
 export function PictureSurfaceNode({ node }: { node: NodeOf<'picture-surface'> }) {
-  const props = node.props, ctx = useRender(), env = ctx.env;
-  const ref = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), live = useRef<SVGRectElement>(null), handles = useRef<SVGGElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 }), [ratio, setRatio] = useState<number>(), [view, setView] = useState({ scale: props.panZoom?.minScale ?? 1, pan: [0, 0] as Point }), [armed, setArmed] = useState(false);
-  const [drag, setDrag] = useState<{ kind: 'draw' | 'move' | 'resize' | 'pan'; anchor: Point; rect?: Rect; corner?: number; index?: number; pan?: Point; frame?: string }>();
-  const dragRef = useRef<typeof drag>(undefined), frame = useRef(0), latest = useRef<{ rect?: Rect; pan?: Point }>({});
-  const evaluate = (operand: PictureSurface['contentAspect']) => operand ? evaluateOperand(operand, env) : undefined;
-  const val = (result: ReturnType<typeof evaluate>) => result?.status === 'value' ? result.value : undefined;
-  const aspectResult = evaluate(props.contentAspect), aspect = aspectResult?.status === 'value' && typeof aspectResult.value === 'number' ? aspectResult.value : ratio ?? 1;
-  const image = props.image?.type === 'entity-picture' ? props.image : undefined, http = props.image?.type === 'http-request' ? props.image : undefined;
-  const entity = image?.sourceId ? env.read(image.sourceId, ['entityId']) : evaluate(image?.entity);
-  const entityId = entity?.status === 'value' && typeof entity.value === 'string' ? entity.value : undefined;
-  const revision = evaluate(image?.revision);
-  const entityPicture = useEntityPictureResult(entityId, image?.refreshSeconds, revision?.status === 'value' ? scalarText(revision.value) : undefined), url = entityPicture.url, httpUrl = useHttpImage(http, http?.refreshSeconds);
-  const picture = image ? url : httpUrl;
-  const selected = ctx.local(props.selection?.stateId ?? '')?.value, zones = liveZones(selected, props.selection?.frameId ? scalarText(val(evaluate(props.selection.frameId))) : undefined);
-  const frameValue = props.selection?.frameId ? scalarText(val(evaluate(props.selection.frameId))) : undefined;
-  const editing = props.selection && props.selection.mode !== 'none' && (!props.selection.frameId || Boolean(frameValue));
-  const editable = rect(val(evaluate(props.selection?.editable))) ?? [0, 0, 1, 1] as Rect, minimum = pair(val(evaluate(props.selection?.minimumSize))) ?? [.02, .02] as Point;
-  const t: Transform = { width: size.width, height: size.height, aspect, orientation: props.orientation ?? defaultOrientation, scale: view.scale, pan: view.pan };
-  const unavailable = props.unavailableWhen && evaluatePredicate(props.unavailableWhen, env) === 'yes';
-  const dimmed = props.dimmedWhen && evaluatePredicate(props.dimmedWhen, env) === 'yes';
-  const label = useOperand(props.label, '', `${node.id}/label`).text;
-  useEffect(() => { const el = ref.current; if (!el) return; const read = () => setSize(old => old.width === el.clientWidth && old.height === el.clientHeight ? old : { width: el.clientWidth, height: el.clientHeight }); read(); if (typeof ResizeObserver === 'undefined') return; const observer = new ResizeObserver(read); observer.observe(el); return () => observer.disconnect(); }, []);
-  useEffect(() => { if (dragRef.current && dragRef.current.frame !== frameValue) { dragRef.current = undefined; setDrag(undefined); latest.current = {}; } }, [frameValue]);
-  const layers = useMemo(() => props.layers.map(layer => ({ layer, data: records(val(evaluateOperand(layer.items, env)), layer.kind) })), [props.layers, env]);
-  const write = (next: Json[], change: string, index: number, r: Rect | [], count: number) => {
-    if (!props.selection) return;
-    const steps: ActionStep[] = [{ type: 'set-local', stateId: props.selection.stateId, value: literal(next) }];
-    const scope = { index: 0, item: { change, index, rect: r, frameId: frameValue ?? '', count } };
-    if (props.selection.onZonesChange) ctx.dispatch?.({ type: 'sequence', steps } as never, undefined, scope, undefined, ok => { if (ok && props.selection?.onZonesChange) ctx.run(props.selection.onZonesChange, undefined, scope); });
-    else ctx.run({ type: 'sequence', steps } as never, undefined, scope);
-  };
-  const paint = (r: Rect | undefined) => {
-    if (live.current) { if (!r) live.current.style.display = 'none'; else { const [x, y, w, h] = zoneRect(r, t); live.current.style.display = ''; live.current.setAttribute('x', String(x)); live.current.setAttribute('y', String(y)); live.current.setAttribute('width', String(w)); live.current.setAttribute('height', String(h)); } }
-    if (handles.current) { if (!r) handles.current.style.display = 'none'; else { handles.current.style.display = ''; corners(r).forEach((point, i) => { const p = project(point, t), el = handles.current?.children[i]; el?.setAttribute('cx', String(p[0])); el?.setAttribute('cy', String(p[1])); }); } }
-  };
-  const pointOf = (event: PointerEvent): Point => { const box = ref.current!.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
-  const down = (event: PointerEvent) => {
-    if ((event.target as HTMLElement).closest?.('button')) return;
-    if (ctx.mode !== 'use' || unavailable) return;
-    const point = pointOf(event), n = unproject(point, t);
-    for (const { layer, data } of [...layers].reverse()) if (layer.kind === 'regions' && layer.onRegionTap) {
-      const hit = [...data].reverse().find(item => inRegion(n, item.polygons as Point[][]));
-      if (hit) { if (layer.tapEnabledWhen && evaluatePredicate(layer.tapEnabledWhen, { ...env, item: hit as Json }) !== 'yes') continue; ctx.run(layer.onRegionTap, undefined, { index: 0, item: { id: String(hit.id), label: String(hit.label ?? '') } }); return; }
-    }
-    if (armed && editing) { const field = props.selection && ctx.field(props.selection.stateId); if (props.selection?.mode === 'multi' && field?.type === 'list' && zones.length >= field.maxItems) return; dragRef.current = { kind: 'draw', anchor: n, frame: frameValue }; }
-    else if (editing) {
-      for (let index = zones.length - 1; index >= 0; index--) { const corner = handleHit(point, zones[index].rect, t); if (corner >= 0) { dragRef.current = { kind: 'resize', anchor: n, rect: zones[index].rect, corner, index, frame: frameValue }; break; } if (insideRect(n, zones[index].rect)) { dragRef.current = { kind: 'move', anchor: n, rect: zones[index].rect, index, frame: frameValue }; break; } }
-    }
-    if (!dragRef.current && props.panZoom && view.scale > 1) dragRef.current = { kind: 'pan', anchor: point, pan: view.pan, frame: frameValue };
-    if (dragRef.current) { event.currentTarget.setPointerCapture?.(event.pointerId); setDrag(dragRef.current); }
-  };
-  const move = (event: PointerEvent) => {
-    const d = dragRef.current; if (!d || d.frame !== frameValue) return; event.preventDefault();
-    const p = pointOf(event), n = unproject(p, t);
-    if (d.kind === 'pan') { latest.current.pan = [d.pan![0] + p[0] - d.anchor[0], d.pan![1] + p[1] - d.anchor[1]]; }
-    else if (d.kind === 'draw') latest.current.rect = commitRect([d.anchor[0], d.anchor[1], n[0], n[1]], editable, minimum);
-    else if (d.kind === 'move') latest.current.rect = moveRect(d.rect!, [n[0] - d.anchor[0], n[1] - d.anchor[1]], editable);
-    else latest.current.rect = resizeRect(d.rect!, d.corner!, n, editable, minimum);
-    if (frame.current) return; frame.current = requestAnimationFrame(() => { frame.current = 0; if (latest.current.pan) { if (svg.current) svg.current.style.transform = `translate(${latest.current.pan[0] - view.pan[0]}px,${latest.current.pan[1] - view.pan[1]}px)`; } else paint(latest.current.rect); });
-  };
-  const up = () => {
-    const d = dragRef.current; if (!d) return; dragRef.current = undefined; setDrag(undefined);
-    if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
-    if (svg.current) svg.current.style.transform = '';
-    if (d.frame !== frameValue) { latest.current = {}; paint(undefined); return; }
-    if (d.kind === 'pan' && latest.current.pan) setView(old => ({ ...old, pan: latest.current.pan! }));
-    if (d.kind !== 'pan' && latest.current.rect) {
-      const r = commitRect(latest.current.rect, editable, minimum), next = [...zones]; if (d.kind === 'draw' && props.selection?.mode === 'single') next.splice(0, next.length, { rect: r, frameId: frameValue ?? '' }); else if (d.kind === 'draw') next.push({ rect: r, frameId: frameValue ?? '' }); else next[d.index!] = { rect: r, frameId: frameValue ?? '' };
-      write(next as unknown as Json[], d.kind === 'draw' ? 'draw' : 'edit', d.index ?? next.length - 1, r, next.length); if (props.selection?.mode === 'single') setArmed(false);
-    }
-    latest.current = {}; paint(undefined);
-  };
-  const command = (command: SurfaceCommand) => {
-    if (command === 'reset-view') setView({ scale: props.panZoom?.minScale ?? 1, pan: [0, 0] });
-    if (command === 'zoom-in' || command === 'zoom-out') { const scale = view.scale * (command === 'zoom-in' ? 1.5 : 1 / 1.5), next = zoomAt(t, scale, [size.width / 2, size.height / 2], props.panZoom?.minScale ?? 1, props.panZoom?.maxScale ?? 1); setView({ scale: next.scale, pan: next.pan }); }
-    if (command === 'toggle-draw') setArmed(value => !value);
-    if (command === 'clear-zones') write([], 'clear', -1, [], 0);
-  };
-  const enabled = (command: SurfaceCommand) => {
-    if (unavailable || props.image && !picture) return false;
-    if (command === 'reset-view') return view.scale !== (props.panZoom?.minScale ?? 1) || view.pan[0] !== 0 || view.pan[1] !== 0;
-    if (command === 'zoom-in') return Boolean(props.panZoom && view.scale < props.panZoom.maxScale);
-    if (command === 'zoom-out') return Boolean(props.panZoom && view.scale > props.panZoom.minScale);
-    if (command === 'toggle-draw') return Boolean(editing);
-    return Boolean(editing && zones.length);
-  };
-  useEffect(() => { if (editing && !zones.length) setArmed(true); }, [editing, zones.length]);
-  return <div ref={ref} className="sh-surface" data-testid="picture-surface" data-dimmed={dimmed || undefined} data-drag={drag?.kind} data-armed={armed || undefined} role="group" aria-label={label} style={{ '--surface-height': props.size.type === 'height' ? `${props.size.points}px` : undefined, aspectRatio: props.size.type === 'ratio' ? props.size.value : undefined, background: color(props.background, env) } as CSSProperties} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { dragRef.current = undefined; setDrag(undefined); latest.current = {}; paint(undefined); }} onDoubleClick={() => props.panZoom && command('reset-view')} onWheel={event => { if (!props.panZoom || ctx.mode !== 'use') return; event.preventDefault(); const next = zoomAt(t, view.scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1), pointOf(event as unknown as PointerEvent), props.panZoom.minScale, props.panZoom.maxScale); setView({ scale: next.scale, pan: next.pan }); }}>
-    <div className="sh-surface-stage" style={{ opacity: dimmed ? .72 : undefined }}>
-      {picture && <img src={picture} alt="" draggable={false} onLoad={event => { const el = event.currentTarget; if (el.naturalWidth && el.naturalHeight) setRatio(el.naturalWidth / el.naturalHeight); }} style={{ position: 'absolute', left: '50%', top: '50%', width: aspect * Math.min(size.width / (t.orientation?.rotationDegrees === 90 || t.orientation?.rotationDegrees === 270 ? 1 : aspect), size.height / (t.orientation?.rotationDegrees === 90 || t.orientation?.rotationDegrees === 270 ? aspect : 1)) * view.scale, height: Math.min(size.width / (t.orientation?.rotationDegrees === 90 || t.orientation?.rotationDegrees === 270 ? 1 : aspect), size.height / (t.orientation?.rotationDegrees === 90 || t.orientation?.rotationDegrees === 270 ? aspect : 1)) * view.scale, transform: `translate(-50%,-50%) translate(${view.pan[0]}px,${view.pan[1]}px) rotate(${t.orientation?.rotationDegrees ?? 0}deg) scale(${t.orientation?.flipHorizontal ? -1 : 1},${t.orientation?.flipVertical ? -1 : 1})` }}/>}
-      <svg ref={svg} className="sh-surface-svg" width="100%" height="100%" aria-hidden="true">{!unavailable && layers.map(({ layer, data }) => <LayerDrawing key={layer.id} layer={layer} data={data} t={t} env={env} selected={layer.kind === 'regions' && layer.selected ? val(evaluateOperand(layer.selected, env)) as string[] ?? [] : []}/>)}</svg>
-      {zones.map((zone, i) => { const [x, y, w, h] = zoneRect(zone.rect, t); return <svg key={i} className="sh-surface-svg" width="100%" height="100%" aria-hidden><rect x={x} y={y} width={w} height={h} fill={color(props.selection?.style?.fill, env) ?? 'rgba(80,180,255,.24)'} stroke={color(props.selection?.style?.stroke, env) ?? '#8FD6FF'} strokeWidth={props.selection?.style?.strokeWidth ?? 2.5} strokeDasharray={props.selection?.mode === 'none' ? '7 5' : undefined}/></svg>; })}
-      <svg className="sh-surface-svg" width="100%" height="100%" aria-hidden><rect ref={live} style={{ display: 'none' }} fill="rgba(80,180,255,.24)" stroke="#8FD6FF" strokeWidth="2.5"/><g ref={handles} style={{ display: 'none' }}>{[0, 1, 2, 3].map(i => <circle key={i} r="5" fill="#8FD6FF"/>)}</g></svg>
+  const props=node.props, ctx=useRender(), env=ctx.env;
+  const ref=useRef<HTMLDivElement>(null), content=useRef<SVGGElement>(null), imageRef=useRef<HTMLImageElement>(null), overlays=useRef<SVGGElement>(null), live=useRef<SVGGElement>(null), stage=useRef<HTMLDivElement>(null);
+  const [size,setSize]=useState({width:0,height:0}), [ratio,setRatio]=useState<number>(), [view,setView]=useState({scale:props.panZoom?.minScale??1,pan:[0,0] as Point}), [armed,setArmed]=useState(false), [active,setActive]=useState<number>();
+  const current=useRef(view); current.current=view;
+  const drag=useRef<{ kind:'draw'|'move'|'resize'|'pan'; anchor:Point; screen:Point; rect?:Rect; corner?:number; index?:number; pan?:Point; frame?:string; moved:boolean } | undefined>(undefined);
+  const pointers=useRef(new Map<number,Point>()), pinch=useRef<{distance:number; scale:number; center:Point; pan:Point} | undefined>(undefined), latest=useRef<{rect?:Rect;pan?:Point}>({}), raf=useRef(0), start=useRef<Point | undefined>(undefined);
+  const val=(operand: PictureSurface['contentAspect'])=>{ if(!operand)return undefined; const r=evaluateOperand(operand,env); return r.status==='value'?r.value:undefined; };
+  const aspectRead=props.contentAspect?evaluateOperand(props.contentAspect,env):undefined;
+  const aspect=aspectRead?.status==='value' && typeof aspectRead.value==='number' && Number.isFinite(aspectRead.value) && aspectRead.value>=.05 && aspectRead.value<=20 ? aspectRead.value : ratio ?? 1;
+  const image=props.image?.type==='entity-picture'?props.image:undefined, http=props.image?.type==='http-request'?props.image:undefined;
+  const entity=image?.sourceId?env.read(image.sourceId,['entityId']):image?.entity?evaluateOperand(image.entity,env):undefined;
+  const entityId=entity?.status==='value'&&typeof entity.value==='string'?entity.value:undefined;
+  const revision=image?.revision?scalarText(val(image.revision)):undefined;
+  const entityPicture=useEntityPictureResult(entityId,image?.refreshSeconds,revision), httpUrl=useHttpImage(http,http?.refreshSeconds), picture=image?entityPicture.url:httpUrl;
+  const frameValue=props.selection?.frameId?scalarText(val(props.selection.frameId)):undefined;
+  const zones=liveZones(ctx.local(props.selection?.stateId??'')?.value,props.selection?.frameId?frameValue:undefined);
+  const editing=Boolean(props.selection&&props.selection.mode!=='none'&&(!props.selection.frameId||frameValue));
+  const editable=rect(val(props.selection?.editable))??[0,0,1,1] as Rect, minimum=pair(val(props.selection?.minimumSize))??[.02,.02] as Point;
+  const t:Transform={width:size.width,height:size.height,aspect,orientation:props.orientation??defaultOrientation,scale:view.scale,pan:view.pan};
+  const unavailable=props.unavailableWhen&&evaluatePredicate(props.unavailableWhen,env)==='yes';
+  const imageFailed=Boolean(image&&entityPicture.failed), imagePending=Boolean(props.image&&!picture&&!imageFailed);
+  const aspectBad=Boolean(props.contentAspect&&(!aspectRead||aspectRead.status!=='value'||typeof aspectRead.value!=='number'||!Number.isFinite(aspectRead.value)||aspectRead.value<.05||aspectRead.value>20));
+  const ready=!unavailable&&!imagePending&&!imageFailed&&!aspectBad;
+  const dimmed=props.dimmedWhen&&evaluatePredicate(props.dimmedWhen,env)==='yes';
+  const label=useOperand(props.label,'',`${node.id}/label`).text;
+  const visibility=useRef(new Map<string,boolean>());
+  const layers=useMemo(()=>props.layers.flatMap(layer=>{const previous=visibility.current.get(layer.id);const shown=isShown(layer,env,previous);visibility.current.set(layer.id,shown);return shown?[{layer,data:records(val(layer.items),layer.kind),selected:layer.kind==='regions'?selectedIds(val(layer.selected)):[]}]:[];}),[props.layers,env]);
+  const m=matrix(t), baseScale=Math.hypot(m[0],m[1]);
+  const setTransform=(next:Transform)=>{const a=matrix(next);if(content.current)content.current.setAttribute('transform',css(a));if(imageRef.current)imageRef.current.style.transform=css(a);if(stage.current)stage.current.dataset.matrix=a.join(',');for(const el of stage.current?.querySelectorAll<HTMLElement>('[data-region]')??[]){const p=point(JSON.parse(el.dataset.at!));if(p){const q=project(p,next);el.style.left=`${q[0]}px`;el.style.top=`${q[1]}px`;}}for(const el of overlays.current?.querySelectorAll<SVGElement>('[data-at]')??[]){const p=point(JSON.parse(el.dataset.at!));if(p){const q=project(p,next);el.setAttribute('transform',`translate(${q[0]} ${q[1]})`);}}for(const el of overlays.current?.querySelectorAll<SVGElement>('[data-zone]')??[]){const r=JSON.parse(el.dataset.zone!) as Rect;const a=project([r[0],r[1]],next),b=project([r[2],r[3]],next);el.setAttribute('x',String(Math.min(a[0],b[0])));el.setAttribute('y',String(Math.min(a[1],b[1])));el.setAttribute('width',String(Math.abs(b[0]-a[0])));el.setAttribute('height',String(Math.abs(b[1]-a[1])));}for(const el of overlays.current?.querySelectorAll<SVGElement>('[data-handle]')??[]){const q=project(JSON.parse(el.dataset.handle!) as Point,next);el.setAttribute('cx',String(q[0]));el.setAttribute('cy',String(q[1]));}};
+  useEffect(()=>{const el=ref.current;if(!el)return;const read=()=>setSize(old=>old.width===el.clientWidth&&old.height===el.clientHeight?old:{width:el.clientWidth,height:el.clientHeight});read();if(typeof ResizeObserver==='undefined')return;const observer=new ResizeObserver(read);observer.observe(el);return()=>observer.disconnect();},[]);
+  useEffect(()=>{setTransform(t);},[size.width,size.height,aspect,props.orientation,view.scale,view.pan[0],view.pan[1],layers,zones.length]);
+  useEffect(()=>{if(drag.current&&drag.current.frame!==frameValue){drag.current=undefined;latest.current={};paint(undefined);}},[frameValue]);
+  useEffect(()=>{if(editing&&!zones.length)setArmed(true);},[editing,zones.length]);
+  const write=(next:Json[],change:string,index:number,r:Rect|[],count:number)=>{if(!props.selection)return;const steps:ActionStep[]=[{type:'set-local',stateId:props.selection.stateId,value:literal(next)}];const scope={index:0,item:{change,index,rect:r,frameId:frameValue??'',count}};if(props.selection.onZonesChange)ctx.dispatch?.({type:'sequence',steps} as never,undefined,scope,undefined,ok=>{if(ok&&props.selection?.onZonesChange)ctx.run(props.selection.onZonesChange,undefined,scope);});else ctx.run({type:'sequence',steps} as never,undefined,scope);};
+  const paint=(r?:Rect)=>{if(!live.current)return;live.current.style.display=r?'':'none';if(!r)return;const a=project([r[0],r[1]],t),b=project([r[2],r[3]],t);const box=live.current.querySelector('rect')!;box.setAttribute('x',String(Math.min(a[0],b[0])));box.setAttribute('y',String(Math.min(a[1],b[1])));box.setAttribute('width',String(Math.abs(b[0]-a[0])));box.setAttribute('height',String(Math.abs(b[1]-a[1])));corners(r).forEach((p,i)=>{const q=project(p,t),el=live.current!.querySelectorAll('circle')[i];el.setAttribute('cx',String(q[0]));el.setAttribute('cy',String(q[1]));});};
+  const pointOf=(event:PointerEvent|{clientX:number;clientY:number}):Point=>{const box=ref.current!.getBoundingClientRect();return[(event.clientX-box.left)*size.width/box.width,(event.clientY-box.top)*size.height/box.height];};
+  const hit=(p:Point)=>{const n=unproject(p,t);for(const {layer,data} of [...layers].reverse())if(layer.kind==='regions'&&layer.onRegionTap){const item=[...data].reverse().find(item=>inRegion(n,item.polygons as Point[][]));if(item&&(!layer.tapEnabledWhen||evaluatePredicate(layer.tapEnabledWhen,{...env,item:item as Json})==='yes'))return {layer,item};}return undefined;};
+  const tap=(found:ReturnType<typeof hit>)=>{if(found?.layer.kind==='regions'&&found.layer.onRegionTap)ctx.run(found.layer.onRegionTap,undefined,{index:0,item:{id:String(found.item.id),label:String(found.item.label??'')}});};
+  const down=(event:PointerEvent)=>{if(!ready||ctx.mode!=='use'||(event.target as HTMLElement).closest?.('button'))return;const p=pointOf(event);pointers.current.set(event.pointerId,p);if(pointers.current.size===2){const [a,b]=[...pointers.current.values()];pinch.current={distance:Math.hypot(a[0]-b[0],a[1]-b[1]),scale:current.current.scale,center:[(a[0]+b[0])/2,(a[1]+b[1])/2],pan:current.current.pan};drag.current=undefined;paint(undefined);return;}start.current=p;const n=unproject(p,t);if(editing){for(let i=zones.length-1;i>=0;i--){const corner=handleHit(p,zones[i].rect,t);if(corner>=0){drag.current={kind:'resize',anchor:n,screen:p,rect:zones[i].rect,corner,index:i,frame:frameValue,moved:false};setActive(i);break;}if(insideRect(n,zones[i].rect)){drag.current={kind:'move',anchor:n,screen:p,rect:zones[i].rect,index:i,frame:frameValue,moved:false};setActive(i);break;}}}if(!drag.current&&armed&&editing){const field=props.selection&&ctx.field(props.selection.stateId);if(props.selection?.mode!=='multi'||field?.type!=='list'||zones.length<field.maxItems)drag.current={kind:'draw',anchor:n,screen:p,frame:frameValue,moved:false};}if(!drag.current&&props.panZoom&&view.scale>1)drag.current={kind:'pan',anchor:p,screen:p,pan:view.pan,frame:frameValue,moved:false};if(drag.current)event.currentTarget.setPointerCapture?.(event.pointerId);};
+  const move=(event:PointerEvent)=>{if(!ready||ctx.mode!=='use')return;const p=pointOf(event);if(pointers.current.has(event.pointerId))pointers.current.set(event.pointerId,p);if(pinch.current&&pointers.current.size===2&&props.panZoom){const [a,b]=[...pointers.current.values()],pin=pinch.current,center:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2];const scale=Math.max(props.panZoom.minScale,Math.min(props.panZoom.maxScale,pin.scale*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(1,pin.distance)));const next=zoomAt({...t,scale:pin.scale,pan:pin.pan},scale,pin.center,props.panZoom.minScale,props.panZoom.maxScale);next.pan=clampPan([next.pan[0]+center[0]-pin.center[0],next.pan[1]+center[1]-pin.center[1]],next);latest.current.pan=next.pan;current.current={scale:next.scale,pan:next.pan};if(!raf.current)raf.current=requestAnimationFrame(()=>{raf.current=0;setTransform({...t,...current.current});});return;}const d=drag.current;if(!d||d.frame!==frameValue)return;if(Math.hypot(p[0]-d.screen[0],p[1]-d.screen[1])>6)d.moved=true;if(!d.moved)return;event.preventDefault();const n=unproject(p,t);if(d.kind==='pan')latest.current.pan=clampPan([d.pan![0]+p[0]-d.anchor[0],d.pan![1]+p[1]-d.anchor[1]],t);else if(d.kind==='draw')latest.current.rect=commitRect([d.anchor[0],d.anchor[1],n[0],n[1]],editable,minimum);else if(d.kind==='move')latest.current.rect=moveRect(d.rect!,[n[0]-d.anchor[0],n[1]-d.anchor[1]],editable);else latest.current.rect=resizeRect(d.rect!,d.corner!,n,editable,minimum);if(raf.current)return;raf.current=requestAnimationFrame(()=>{raf.current=0;if(latest.current.pan)setTransform({...t,pan:latest.current.pan});else paint(latest.current.rect);});};
+  const up=(event:PointerEvent)=>{if((event.target as HTMLElement).closest?.('button'))return;const p=pointOf(event),d=drag.current;const hadPinch=Boolean(pinch.current);pointers.current.delete(event.pointerId);if(hadPinch){if(pointers.current.size<2){pinch.current=undefined;setView(current.current);latest.current={};}return;}if(!ready||ctx.mode!=='use')return;drag.current=undefined;if(raf.current){cancelAnimationFrame(raf.current);raf.current=0;}if(d?.frame!==frameValue&&d){latest.current={};paint(undefined);return;}if(!d||!d.moved&&Math.hypot(p[0]-d.screen[0],p[1]-d.screen[1])<=6){tap(hit(p));latest.current={};paint(undefined);return;}if(d.kind==='pan'&&latest.current.pan)setView({scale:view.scale,pan:clampPan(latest.current.pan,t)});if(d.kind!=='pan'&&latest.current.rect){const r=commitRect(latest.current.rect,editable,minimum),next=[...zones];if(d.kind==='draw'&&props.selection?.mode==='single')next.splice(0,next.length,{rect:r,frameId:frameValue??''});else if(d.kind==='draw')next.push({rect:r,frameId:frameValue??''});else next[d.index!]={rect:r,frameId:frameValue??''};write(next as unknown as Json[],d.kind==='draw'?'draw':'edit',d.index??next.length-1,r,next.length);if(props.selection?.mode==='single')setArmed(false);setActive(d.index??next.length-1);}latest.current={};paint(undefined);};
+  const cancel=()=>{drag.current=undefined;pinch.current=undefined;pointers.current.clear();latest.current={};if(raf.current){cancelAnimationFrame(raf.current);raf.current=0;}setTransform(t);paint(undefined);};
+  const command=(command:SurfaceCommand)=>{if(command==='reset-view'){setView({scale:props.panZoom?.minScale??1,pan:[0,0]});current.current={scale:props.panZoom?.minScale??1,pan:[0,0]};}if(command==='zoom-in'||command==='zoom-out'){const scale=view.scale*(command==='zoom-in'?1.5:1/1.5),next=zoomAt(t,scale,[size.width/2,size.height/2],props.panZoom?.minScale??1,props.panZoom?.maxScale??1);setView({scale:next.scale,pan:next.pan});}if(command==='toggle-draw')setArmed(value=>!value);if(command==='clear-zones')write([],'clear',-1,[],0);};
+  const enabled=(command:SurfaceCommand)=>{if(!ready)return false;if(command==='reset-view')return view.scale!==(props.panZoom?.minScale??1)||view.pan[0]!==0||view.pan[1]!==0;if(command==='zoom-in')return Boolean(props.panZoom&&view.scale<props.panZoom.maxScale);if(command==='zoom-out')return Boolean(props.panZoom&&view.scale>props.panZoom.minScale);if(command==='toggle-draw')return editing;return editing&&zones.length>0;};
+  const keyboard=(event:KeyboardEvent)=>{if(!ready||ctx.mode!=='use'||(event.target as HTMLElement).closest?.('button'))return;if(event.key==='Escape'){cancel();return;}if(!editing||!zones.length)return;const index=active??zones.length-1,zone=zones[index];if(!zone)return;const directions:Record<string,Point>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();const next=zones.filter((_,i)=>i!==index);write(next as unknown as Json[],'remove',index,[],next.length);setActive(undefined);return;}const direction=directions[event.key];if(!direction)return;event.preventDefault();let r:Rect;if(event.shiftKey){const o=props.orientation??defaultOrientation;const d=project([.5,.5],t),q=project([.5+direction[0],.5+direction[1]],t);const dx=(q[0]-d[0])>0?1:(q[0]-d[0])<0?-1:0,dy=(q[1]-d[1])>0?1:(q[1]-d[1])<0?-1:0;const step=[Math.max(.02,minimum[0]/2),Math.max(.02,minimum[1]/2)];r=resizeRect(zone.rect,2,[zone.rect[2]+dx*step[0],zone.rect[3]+dy*step[1]],editable,minimum);void o;}else r=nudge(zone.rect,direction,t,minimum,editable);r=commitRect(r,editable,minimum);const next=zones.map((item,i)=>i===index?{...item,rect:r}:item);write(next as unknown as Json[],'edit',index,r,next.length);};
+  const wheel=(event:React.WheelEvent)=>{if(!ready||!props.panZoom||ctx.mode!=='use')return;event.preventDefault();const next=zoomAt(t,view.scale*(event.deltaY<0?1.1:1/1.1),pointOf(event),props.panZoom.minScale,props.panZoom.maxScale);setView({scale:next.scale,pan:next.pan});};
+  const sizeStyle:CSSProperties=props.size.type==='ratio'?{height:'auto',aspectRatio:props.size.value}:{height:props.size.points};
+  const inv=inverse(m);const hatchTransform=css(inv);
+  return <div ref={ref} className="sh-surface" data-testid="picture-surface" data-dimmed={dimmed||undefined} data-armed={armed||undefined} data-state={unavailable?'unavailable':imageFailed?'unavailable':imagePending||aspectBad?'loading':'ready'} role="group" aria-label={label} tabIndex={0} onKeyDown={keyboard} style={{...sizeStyle,borderRadius:props.corner==='none'?0:22,background:color(props.background,env)} as CSSProperties} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onDoubleClick={()=>ready&&props.panZoom&&command('reset-view')} onWheel={wheel}>
+    <div ref={stage} className="sh-surface-stage" style={{opacity:dimmed ? .72:undefined}}>
+      {ready&&picture&&<img ref={imageRef} src={picture} alt="" draggable={false} onLoad={event=>{const el=event.currentTarget;if(el.naturalWidth&&el.naturalHeight)setRatio(el.naturalWidth/el.naturalHeight);}} style={{width:1,height:1,transform:css(m),transformOrigin:'0 0'}}/>}
+      {ready&&<svg className="sh-surface-svg" width="100%" height="100%" aria-hidden="true"><defs>{layers.flatMap(({layer,data,selected})=>layer.kind!=='regions'?[]:data.flatMap(item=>{const style={...layer.style,...(selected.includes(String(item.id))?layer.selectedStyle:{})};return style.hatch?[<pattern key={`${layer.id}-${item.id}`} id={`${safeId(node.id)}-${safeId(layer.id)}-${safeId(String(item.id))}`} width={style.hatch.spacing} height={style.hatch.spacing} patternUnits="userSpaceOnUse" patternTransform={hatchTransform}><path d={hatchMirror(props.orientation)?`M0 ${style.hatch.spacing}L${style.hatch.spacing} 0`:`M0 0L${style.hatch.spacing} ${style.hatch.spacing}`} stroke={color(style.hatch.ink,env)} strokeWidth={1.5} vectorEffect="non-scaling-stroke"/></pattern>]:[];}))}</defs><g ref={content} transform={css(m)}><Layers layers={layers} env={env} nodeId={node.id}/></g><g ref={overlays}>{layers.map(({layer,data,selected})=>data.map((item,index)=>{if(layer.kind==='regions'){const p=project(center(item),t),id=String(item.id),chosen=selected.includes(id);const badge=layer.badge?.type==='selection-order'?(chosen?selected.indexOf(id)+1:undefined):layer.badge?.type==='value'?scalarText((()=>{const result=evaluateOperand(layer.badge.value,{...env,item:item as Json});return result.status==='value'?result.value:undefined;})()):undefined;return <g key={`${layer.id}-${id}`} data-at={JSON.stringify(center(item))} transform={`translate(${p[0]} ${p[1]})`}>{badge!==undefined&&<g data-badge={id}><circle r={11} fill="#fff"/><text textAnchor="middle" dominantBaseline="central" fill="#111" fontSize={12} fontWeight={700}>{String(badge)}</text></g>}{layer.showsLabel&&<text data-label={id} y={badge!==undefined?25:0} textAnchor="middle" fill="#fff" fontSize={11}>{String(item.label??id)}</text>}</g>;}if(layer.kind!=='pins')return null;const at=item.at as Point,p=project(at,t),angle=typeof item.angle==='number'?pinAngle(item.angle,props.orientation):0,size=layer.style.size;const resolved=layer.style.symbol?resolveSymbol(layer.style.symbol,{...env,item:item as Json,hasSymbol:hasGlyph}):undefined;const symbol=resolved?.status==='value'?resolved.look.name:typeof item.symbol==='string'?item.symbol:undefined;return <g key={`${layer.id}-${item.id}`} data-at={JSON.stringify(at)} data-pin={String(item.id)} transform={`translate(${p[0]} ${p[1]})`}>{layer.style.halo&&<circle r={size/2+4} fill={color(layer.style.halo,env)}/>}<circle r={size/2} fill={color(layer.style.disc??layer.style.tint,env)}/>{symbol&&<foreignObject x={-size/4} y={-size/4} width={size/2} height={size/2}><div style={{color:color(layer.style.tint,env)}}><GlyphByName name={symbol} size={size/2}/></div></foreignObject>}{typeof item.angle==='number'&&<path data-heading={angle} d={`M0 ${-size/2-5}L-4 ${-size/2-11}L4 ${-size/2-11}Z`} transform={`rotate(${angle+90})`} fill={color(layer.style.tint,env)}/>}</g>;}))}{zones.map((itemZone,i)=>{const a=project([itemZone.rect[0],itemZone.rect[1]],t),b=project([itemZone.rect[2],itemZone.rect[3]],t);return <g key={i}><rect data-zone={JSON.stringify(itemZone.rect)} x={Math.min(a[0],b[0])} y={Math.min(a[1],b[1])} width={Math.abs(b[0]-a[0])} height={Math.abs(b[1]-a[1])} fill={color(props.selection?.style?.fill,env)??'rgba(80,180,255,.24)'} stroke={color(props.selection?.style?.stroke,env)??'#8FD6FF'} strokeWidth={props.selection?.style?.strokeWidth??2.5} strokeDasharray={props.selection?.mode==='none'?'7 5':undefined}/>{editing&&corners(itemZone.rect).map((p,j)=>{const q=project(p,t);return <circle key={j} data-handle={JSON.stringify(p)} cx={q[0]} cy={q[1]} r={5} fill="#8FD6FF"/>;})}</g>;})}</g><g ref={live} style={{display:'none'}}><rect fill="rgba(80,180,255,.24)" stroke="#8FD6FF" strokeWidth={2.5}/>{[0,1,2,3].map(i=><circle key={i} r={5} fill="#8FD6FF"/>)}</g></svg>}
+      {ready&&layers.map(({layer,data,selected})=>layer.kind==='regions'&&layer.onRegionTap?data.map(item=>{const p=project(center(item),t),id=String(item.id);return <button key={`${layer.id}-${id}`} type="button" data-region={id} data-at={JSON.stringify(center(item))} aria-label={String(item.label??id)} aria-pressed={selected.includes(id)} style={{left:p[0],top:p[1]}} className="sh-surface-region" onClick={event=>{event.stopPropagation();tap({layer,item});}}/>;}):null)}
+      {ready&&zones.map((zone,i)=><div key={i} className="sh-surface-zone-a11y"><button type="button" aria-label={`Zone ${i+1}`} onClick={()=>setActive(i)}>Zone {i+1}</button>{editing&&<><button type="button" aria-label={`Move zone ${i+1} left`} onClick={()=>{const next=zones.map((z,j)=>j===i?{...z,rect:nudge(z.rect,[-1,0],t,minimum,editable)}:z);write(next as unknown as Json[],'edit',i,next[i].rect,next.length);}}>Move left</button><button type="button" aria-label={`Resize zone ${i+1}`} onClick={()=>{const r=zone.rect,next=zones.map((z,j)=>j===i?{...z,rect:resizeRect(r,2,[r[2]+.02,r[3]+.02],editable,minimum)}:z);write(next as unknown as Json[],'edit',i,next[i].rect,next.length);}}>Resize</button><button type="button" aria-label={`Delete zone ${i+1}`} onClick={()=>{const next=zones.filter((_,j)=>j!==i);write(next as unknown as Json[],'remove',i,[],next.length);}}>Delete</button></>}</div>)}
     </div>
-    {dimmed && <div className="sh-surface-scrim"/>}
-    {(!picture && props.image || unavailable) && <span className="sh-surface-note">{unavailable || entityPicture.failed ? props.unavailableText : props.loadingText}</span>}
+    {dimmed&&ready&&<div className="sh-surface-scrim"/>}
+    {!ready&&<span className="sh-surface-note">{unavailable||imageFailed||aspectRead?.status==='unavailable'?props.unavailableText:props.loadingText}</span>}
     <SurfaceControls nodeId={node.id} groups={props.controls} enabled={enabled} armed={armed} command={command}/>
   </div>;
 }

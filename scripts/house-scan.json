@@ -60,7 +60,7 @@
           "src/": 21
         },
         "pantry": {
-          "src/": 1
+          "src/": 2
         },
         "recipe": {
           "src/": 146
@@ -77,8 +77,8 @@
           "src/": 55
         },
         "vacuum": {
-          "server/": 4,
-          "src/": 48
+          "server/": 2,
+          "src/": 57
         },
         "wake light": {
           "src/": 24
