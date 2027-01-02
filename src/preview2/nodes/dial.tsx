@@ -112,12 +112,12 @@ export function ArcTrackNode({ node }: { node: NodeOf<'arc-track'> }) {
     ? { role: 'meter', 'aria-label': label.text, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent, 'aria-valuetext': spoken.text || (percent === undefined ? undefined : `${percent}%`) }
     : { 'aria-hidden': true as const };
   const { from, control, to } = layout.curve;
-  const style = { maxWidth: props.maxWidth, '--arc-aspect': `${props.box[0]} / ${props.box[1]}` } as CSSProperties;
+  const style = { maxWidth: props.maxWidth ? `min(100%, ${props.maxWidth}px)` : '100%', '--arc-aspect': `${props.box[0]} / ${props.box[1]}` } as CSSProperties;
   const path = wave ? wave.points.map(([x, y], index) => `${index ? 'L' : 'M'}${x * layout.width} ${y * layout.width / props.box[0]}`).join(' ') : '';
   const horizonY = (props.horizon?.from[1] ?? 0) * layout.width / props.box[0];
   const fill = `${path} L${layout.width} ${horizonY} L0 ${horizonY} Z`;
   const marker = wave?.marker ? { x: wave.marker.x * layout.width, y: wave.marker.y * layout.width / props.box[0] } : layout.marker;
-  return <div className="sh-arc" ref={box} style={style} {...meter}>
+  return <div className="sh-arc sh-arc-track" ref={box} style={style} {...meter}>
     <svg width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} aria-hidden="true" focusable="false">
       {layout.horizon && props.horizon && <path className="sh-arc-horizon" d={`M${layout.horizon.from[0]} ${layout.horizon.from[1]}L${layout.horizon.to[0]} ${layout.horizon.to[1]}`}
         style={{ stroke: inkColor(props.horizon.ink), strokeWidth: props.horizon.width }}/>}

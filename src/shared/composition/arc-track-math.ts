@@ -96,7 +96,7 @@ export function waveform(input: WaveformInput): { points: [number, number][]; ma
   const slope = Math.min(upper / day, lower / night), a = slope * day, b = slope * night;
   const at = (phase: number): [number, number] => phase <= 1 ? [night / 2 + phase * day, h - a * Math.sin(Math.PI * phase)] : phase <= 1.5 ? [night / 2 + day + (phase - 1) * night, h + b * Math.sin(Math.PI * (phase - 1))] : [(phase - 1.5) * night, h + b * Math.sin(Math.PI * (phase - 1))];
   const pointAtX = (x: number): [number, number] => {
-    if (x < night / 2) return [x, h + b * Math.sin(Math.PI * (1.5 + x / night))];
+    if (x < night / 2) return [x, h + b * Math.sin(Math.PI * (0.5 + x / night))];
     if (x <= night / 2 + day) return [x, h - a * Math.sin(Math.PI * (x - night / 2) / day)];
     return [x, h + b * Math.sin(Math.PI * (x - night / 2 - day) / night)];
   };

@@ -34,7 +34,7 @@ export function answerDial(subject: Subject): Record<string, unknown> {
 
 export function answerArc(subject: Subject): Record<string, unknown> {
   switch (subject.op) {
-    case 'waveform': { const wave = waveform(subject.input); return { day: wave.day, samples: wave.points.length, marker: wave.marker !== null, monotonic: wave.points.every((point, index) => index === 0 || point[0] > wave.points[index - 1][0]), endpoints: [wave.points[0][0], wave.points.at(-1)![0]] }; }
+    case 'waveform': { const wave = waveform(subject.input); return { day: wave.day, samples: wave.points.length, marker: wave.marker !== null, monotonic: wave.points.every((point, index) => index === 0 || point[0] > wave.points[index - 1][0]), endpoints: [wave.points[0][0], wave.points.at(-1)![0]], endY: Math.round(wave.points[0][1] * 1e6) / 1e6, equalEnds: wave.points[0][1] === wave.points.at(-1)![1] }; }
     case 'layout': return picked(layoutArc(subject.input as ArcInput), subject.pick);
     case 'progress': return { t: arcProgress(subject.value, subject.scale) };
     case 'point': { const [x, y] = curvePoint(subject.curve, subject.t); return { x: Math.round(x * 1e4) / 1e4 + 0, y: Math.round(y * 1e4) / 1e4 + 0 }; }

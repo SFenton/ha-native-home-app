@@ -23,6 +23,14 @@ describe('W18 generic scene and visualizations', () => {
     const clock = new SceneClock(); clock.show('sunny'); clock.show('rain'); clock.show('storm'); for (let i=0;i<18;i++) clock.tick(.1);
     expect(clock.current).toBe('storm'); clock.pause('reduceMotion', true); clock.tick(.1); expect(clock.time).toBeCloseTo(1.8);
   });
+  it('clears a queued preset when a paused scene snaps to a new target', () => {
+    const clock = new SceneClock();
+    clock.show('sunny'); clock.show('rain'); clock.pause('hidden', true); clock.show('storm');
+    expect(clock.queued).toBeNull(); expect(clock.current).toBe('storm');
+    clock.pause('hidden', false); clock.show('clouds');
+    for (let index = 0; index < 20; index++) clock.tick(.1);
+    expect(clock.current).toBe('clouds'); expect(clock.queued).toBeNull();
+  });
   it('uses signed baselines, auto domains and monotone paths', () => {
     expect(autoDomain([10, 20], { padding: 0 })).toEqual({ base: 10, top: 20 });
     expect(baselineY(-20, 40, 60)).toBeCloseTo(40); expect(monotonePath([{x:0,y:1},{x:1,y:3},{x:2,y:2}])).toContain('C');
@@ -34,6 +42,21 @@ describe('W18 generic scene and visualizations', () => {
     }
     const equal = waveform({box:[100,48],horizon:24,up:'2026-11-12T06:00:00Z',down:'2026-11-12T06:00:00Z',now:0});
     expect(equal.marker).toBeNull(); expect(equal.day).toBe(.5);
+  });
+  it('keeps midnight below the horizon and matches sunrise and sunset slopes', () => {
+    for (const hours of [8.5, 12, 15]) {
+      const wave = waveform({box:[100,48],horizon:24,up:'2026-11-12T06:00:00Z',down:new Date(Date.parse('2026-11-12T06:00:00Z')+hours*3600000).toISOString(),now:0});
+      expect(wave.points[0][1]).toBe(wave.points.at(-1)![1]); expect(wave.points[0][1]).toBeGreaterThan(24);
+      expect(wave.points.every((point, index) => !index || point[0] > wave.points[index-1][0])).toBe(true);
+      for (const boundary of [(1-wave.day)/2, (1+wave.day)/2]) {
+        const index = wave.points.findIndex(point => point[0] >= boundary);
+        const before = (wave.points[index-1][1]-wave.points[index-2][1])/(wave.points[index-1][0]-wave.points[index-2][0]);
+        const after = (wave.points[index+1][1]-wave.points[index][1])/(wave.points[index+1][0]-wave.points[index][0]);
+        expect(Math.sign(before)).toBe(Math.sign(after)); expect(Math.abs(before/after)).toBeCloseTo(1, 1);
+      }
+    }
+    const equinox = waveform({box:[100,48],horizon:24,up:'2026-11-12T06:00:00Z',down:'2026-11-12T18:00:00Z',now:0});
+    expect(equinox.points[0]).toEqual([0,43.2]); expect(equinox.points.at(-1)).toEqual([1,43.2]);
   });
   it('rotates arrow directions and compiles optional forecast placeholders', () => {
     const dial = (direction:'toward'|'from') => layoutDial({width:100,sweep:{start:270,length:360},scale:'degrees',pointer:{kind:'arrow',direction,value:0}});

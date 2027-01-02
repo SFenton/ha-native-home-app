@@ -7,28 +7,28 @@ export class SceneClock {
   current: ScenePreset = 'neutral';
   from: ScenePreset = 'neutral';
   target: ScenePreset = 'neutral';
-  queued?: ScenePreset;
+  queued: ScenePreset | null = null;
   fade = 1;
   readonly pauses = new Set<PauseReason>();
   constructor(private readonly duration = .8) {}
   show(preset: ScenePreset) {
-    if (preset === this.target) { this.queued = undefined; return; }
-    if (this.pauses.size) { this.current = this.from = this.target = preset; this.fade = 1; return; } if (this.fade >= 1) { this.start(preset); return; }
+    if (preset === this.target) { this.queued = null; return; }
+    if (this.pauses.size) { this.current = this.from = this.target = preset; this.fade = 1; this.queued = null; return; }
+    if (this.fade >= 1) { this.queued = null; this.start(preset); return; }
     this.queued = preset;
   }
   pause(reason: PauseReason, on: boolean) {
     if (on) this.pauses.add(reason); else this.pauses.delete(reason);
-    if (on && (reason === 'reduceMotion' || reason === 'flat')) { this.current = this.from = this.target = this.queued ?? this.target; this.fade = 1; this.queued = undefined; }
+    if (on && (reason === 'reduceMotion' || reason === 'flat')) { this.current = this.from = this.target = this.queued ?? this.target; this.fade = 1; this.queued = null; }
   }
   tick(delta: number): void {
     if (this.pauses.size || !Number.isFinite(delta)) return;
     this.time = (this.time + Math.min(.1, Math.max(0, delta))) % SCENE_LOOP;
     if (this.fade >= 1) return;
     this.fade = Math.min(1, this.fade + Math.min(.1, Math.max(0, delta)) / this.duration);
-    if (this.fade >= 1) { this.current = this.target; if (this.queued && this.queued !== this.current) { const next = this.queued; this.queued = undefined; this.start(next); } }
+    if (this.fade >= 1) { this.current = this.target; if (this.queued && this.queued !== this.current) { const next = this.queued; this.queued = null; this.start(next); } }
   }
   set(preset: ScenePreset) {
-    if (preset === this.target) return;
     this.show(preset);
   }
   start(preset: ScenePreset) { if (preset === this.current) return; this.from = this.current; this.target = preset; this.fade = 0; }

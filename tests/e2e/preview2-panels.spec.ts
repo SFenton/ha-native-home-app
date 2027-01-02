@@ -35,13 +35,44 @@ for (const item of pages) {
   });
 }
 
-test('draws generic dial SVGs with intrinsic height', async ({ page }) => {
-  await page.goto(story('fixture=wgdial&surface=page:page-wd-needle&mode=use'));
+test('draws generic dial SVGs with intrinsic height and keeps arcs inside their cards', async ({ page }) => {
+  await page.goto(story('fixture=wgdial&surface=page:page-wd-card&mode=use'));
   const dial = page.locator('.sh-dial').first();
   await expect(dial).toBeAttached();
   const box = await dial.boundingBox();
-  expect(box?.height).toBeGreaterThan(0);
+  expect(box?.height).toBeGreaterThanOrEqual(80);
   const svg = await dial.locator('svg').boundingBox();
-  expect(svg?.height).toBeGreaterThan(0);
-  expect(svg?.width).toBeGreaterThan(0);
+  expect(svg?.height).toBeGreaterThanOrEqual(80);
+  expect(svg?.width).toBeGreaterThanOrEqual(80);
+  for (const selector of ['.sh-dial-ticks', '.sh-dial-needle polygon']) {
+    const mark = dial.locator(selector).first();
+    await expect(mark).toBeVisible();
+    const bounds = await mark.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(box!.x - 1);
+    expect(bounds!.y).toBeGreaterThanOrEqual(box!.y - 1);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(box!.y + box!.height + 1);
+  }
+  const arc = page.locator('.sh-arc-track').first();
+  await expect(arc).toBeVisible();
+  const arcRect = await arc.boundingBox(), cardRect = await page.locator('[data-sel="node:wd-card"]').boundingBox();
+  expect(arcRect!.x).toBeGreaterThanOrEqual(cardRect!.x - 1);
+  expect(arcRect!.x + arcRect!.width).toBeLessThanOrEqual(cardRect!.x + cardRect!.width + 1);
+  await page.goto(story('fixture=w18-weather-forecast&surface=page:page-home&mode=use'));
+  const forecastDial = page.locator('[data-sel*="pressure-dial"] .sh-dial');
+  await forecastDial.scrollIntoViewIfNeeded();
+  await expect(forecastDial.locator('.sh-dial-ticks')).toBeVisible();
+  await expect(forecastDial.locator('.sh-dial-lit')).toBeVisible();
+  const forecastSvg = await forecastDial.locator('svg').boundingBox();
+  expect(forecastSvg?.width).toBeGreaterThanOrEqual(80);
+  expect(forecastSvg?.height).toBeGreaterThanOrEqual(80);
+  const pointer = await forecastDial.locator('.sh-dial-lit').boundingBox();
+  expect(pointer!.x).toBeGreaterThanOrEqual(forecastSvg!.x - 1);
+  expect(pointer!.x + pointer!.width).toBeLessThanOrEqual(forecastSvg!.x + forecastSvg!.width + 1);
+  const forecastArc = page.locator('.sh-arc-track').first();
+  await forecastArc.scrollIntoViewIfNeeded();
+  await expect(forecastArc).toBeVisible();
+  const forecastRect = await forecastArc.boundingBox(), parent = await forecastArc.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " sh-stack-module ")][1]').boundingBox();
+  expect(forecastRect!.x).toBeGreaterThanOrEqual(parent!.x - 1);
+  expect(forecastRect!.x + forecastRect!.width).toBeLessThanOrEqual(parent!.x + parent!.width + 1);
 });
