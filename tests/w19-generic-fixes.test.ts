@@ -87,6 +87,34 @@ describe('W19 generic fixes', () => {
     expect(session.snapshot().draft.choice).toBeUndefined();
     expect(session.snapshot().structured?.invalid).toContain('choice');
   });
+  it('blocks primary submission when an optional dynamic choice becomes stale and empty', async () => {
+    let records = [{ id: 'd1' }];
+    const definition = flow();
+    const hostCall = vi.fn(async () => ({}));
+    const session = createFlowSession(definition, environment, {
+      ...host(() => ({ state: records.length ? 'ready' : 'empty', records })), call: hostCall,
+    });
+    expect(session.snapshot().canSubmit).toBe(true);
+    session.set('choice', 'd1');
+    expect(session.snapshot().draft.choice).toBe('d1');
+    records = [];
+    session.reconcile();
+    expect(session.snapshot().draft).not.toHaveProperty('choice');
+    expect(session.snapshot().structured?.invalid).toContain('choice');
+    expect(session.snapshot().canSubmit).toBe(false);
+    await session.press('primary');
+    expect(hostCall).not.toHaveBeenCalled();
+    expect(session.snapshot().done).toBe(false);
+    expect(session.snapshot().ops.save).toBe('idle');
+    expect(session.snapshot().error).toBe('This choice is no longer available. Choose again.');
+    records = [{ id: 'd1' }];
+    session.reconcile();
+    session.set('choice', 'd1');
+    expect(session.snapshot().canSubmit).toBe(true);
+    await session.press('primary');
+    expect(hostCall).toHaveBeenCalledOnce();
+    expect(session.snapshot().done).toBe(true);
+  });
   it('touches early user edits and never overwrites them with an untouched onEnter assignment', () => {
     let ready = false;
     const definition = flow();

@@ -523,7 +523,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       typeof entry[1] !== 'string' || entry[1].trim().length > 0));
     return evaluatePredicate(flow.submit.requires, environment(undefined, undefined, values)) === 'yes';
   };
-  const submitReady = () => !blockingBusy() && !blockedOperation();
+  const submitReady = () => !blockingBusy() && !blockedOperation() && invalid.size === 0;
   const blockingFailureMessage = () => {
     const blocked = blockedOperation();
     return blocked ? failureMessage(blocked.id) ?? text(blocked.failureText) : null;
@@ -534,6 +534,12 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
 
   const submit = async () => {
+    if (invalid.size) {
+      error = 'This choice is no longer available. Choose again.';
+      status = { text: error, severity: 'error' };
+      changed();
+      return;
+    }
     if (flow.submit.requires && !requiresSatisfied()) {
       error = flow.submit.requiresText ? text(flow.submit.requiresText) : '';
       status = error ? { text: error, severity: 'error' } : null;
@@ -638,7 +644,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       return {
         step: flow.steps[stepIndex].id, draft: { ...draft }, touched: [...touched].sort(),
         ...(structured ? { structured: { choices: Object.fromEntries([...choices].map(([key, choice]) => [key, choice.state])), rows: Object.fromEntries(flow.draft.filter(definition => definition.kind === 'records').map(definition => [definition.key, Array.isArray(draft[definition.key]) ? (draft[definition.key] as Json[]).flatMap(row => isRecord(row) && typeof row.id === 'string' ? [row.id] : []) : []])), attachments: Object.fromEntries([...attachments].map(([key, files]) => [key, { count: files.size, uploaded: [...files.values()].filter(file => file.response !== undefined).length }])), invalid: [...invalid] } } : {}),
-        ops: operationState(), calls, status, error, busy: blockingBusy(), canSubmit: !blockingBusy() && !hasUnrecoverableSubmitBlock(), blockingFailureMessage: blockingFailureMessage(), hasUnrecoverableSubmitBlock: hasUnrecoverableSubmitBlock(),
+        ops: operationState(), calls, status, error, busy: blockingBusy(), canSubmit: !blockingBusy() && !hasUnrecoverableSubmitBlock() && invalid.size === 0, blockingFailureMessage: blockingFailureMessage(), hasUnrecoverableSubmitBlock: hasUnrecoverableSubmitBlock(),
         visibleFields: visibleFields(), done,
       };
     },
