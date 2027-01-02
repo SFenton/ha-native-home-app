@@ -9,7 +9,7 @@ import { createEnvironment, emptyOverlay, shownEntity } from '../src/preview2/pr
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { RenderCtx, useRender, type RenderContext } from '../src/preview2/render-context';
 import { useHouseStates } from '../src/preview2/useHouseStates';
-import { deliverCall, SEND_USE_CALLS_TO_HOME_ASSISTANT } from '../src/preview2/live-calls';
+import { deliverCall, SEND_USE_CALLS_TO_HOME_ASSISTANT } from '../src/preview2/action-executor';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 import type { NativeState } from '../src/shared/native-state';
 
@@ -146,7 +146,7 @@ describe('the preview with a live house', () => {
   const home = homeDomains.document as unknown as CompositionDocument;
   const icon = { type: 'sf-symbol', name: 'circle', rendering: 'canonical', unavailable: 'fallback' } as const;
   const tile = (id: string, entityId: string): CompositionNode =>
-    ({ id, title: id, type: 'state-tile', layout: { span: 1 }, icon, props: {}, binding: { entityId, builtIn: 'lock' } }) as unknown as CompositionNode;
+    ({ id, title: id, type: 'state-tile', layout: { span: 1 }, icon, props: {}, binding: { entityId, styleId: 'lock' } }) as unknown as CompositionNode;
 
   it('shows a change as it arrives, keeps a simulated change on top, and never fetches', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -167,6 +167,26 @@ describe('the preview with a live house', () => {
     expect(back().querySelector('.sh-lit')).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+
+  it('settles a state-tile request when the live store confirms it without a preview revision', () => {
+    vi.useFakeTimers();
+    const base = home.pages[0];
+    const style = home.stateStyles!.styles.find(item => item.id === 'lock')!;
+    const node = { ...tile('tile-front', 'lock.demo_front'), props: { glyphPlacement: 'leading' } } as CompositionNode;
+    const document = { ...home, navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
+      stateStyles: { ...home.stateStyles!, styles: home.stateStyles!.styles.map(item => item.id === style.id ? { ...item, request: { lockoutSeconds: 0, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 4, onTimeout: 'error', pendingStates: { unlock: 'unlocked' } } } : item) },
+      pages: [{ ...base, toolbar: { type: 'inherit' }, components: [node] }], modals: [] } as CompositionDocument;
+    const live = new LiveHouse();
+    live.applySnapshot([light('lock.demo_front', 'locked')]);
+    const view = render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+      window={previewWindows[0]} bezel={false} live={live} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+    const root = () => view.container.querySelector('[data-sel="node:tile-front"]')!;
+    act(() => (root().querySelector('.sh-tile-disc') as HTMLButtonElement).click());
+    expect(root().querySelector('.sh-tile-disc-arc')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(1100); });
+    act(() => live.applyStream([light('lock.demo_front', 'unlocked')]));
+    expect(root().querySelector('.sh-tile-disc-arc')).toBeNull();
   });
 });
 

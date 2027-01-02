@@ -629,7 +629,7 @@ async function oneSurface(page: Page, label: string) {
   await snap(page, `rig-partly-from-closed-${label}`);
   const where = await page.evaluate(() => {
     const [first, second] = [...document.querySelectorAll('.sh-rig:not([data-frozen]) .sh-clip')].map(clip => clip.getBoundingClientRect());
-    const tile = [...document.querySelectorAll('.sh-rig:not([data-frozen]) [data-copy="0"] .sh-node[data-type="weather-panel"]')][0]?.getBoundingClientRect();
+    const tile = [...document.querySelectorAll('.sh-rig:not([data-frozen]) [data-copy="0"] .sh-node[data-type="stack"]')][0]?.getBoundingClientRect();
     return { hinge: (first.right + second.left) / 2, top: tile?.top ?? 0, bottom: tile?.bottom ?? 0, found: Boolean(tile) };
   });
   expect(where.found, 'a wide tile crosses the fold in the sample document').toBe(true);

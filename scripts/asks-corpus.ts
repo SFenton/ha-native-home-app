@@ -44,12 +44,12 @@ const row = (id: string, rest: J = {}): J => node(id, 'row', {
   props: { primary: lit('Lamp'), secondary: lit(''), value: lit(''), accessory: 'none', loadingText: 'Loading', unavailableText: 'Unavailable' }, ...rest,
 });
 const button = (id: string, rest: J = {}): J => node(id, 'primary-button', { props: {}, action: push(), ...rest });
-const stateTile = (id: string, rest: J = {}): J => node(id, 'state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', builtIn: 'lock' }, props: {}, ...rest });
-const chip = (appearance: J, rest: J = {}): J => node('chip', 'status-chip', {
-  props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback: { icon: symbol('lightbulb'), fill: STANDARD }, announcement: 'none' }, ...rest,
+const stateTile = (id: string, rest: J = {}): J => node(id, 'state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', styleId: 'lock' }, props: {}, ...rest });
+const chip = (appearance: J, rest: J = {}): J => node('chip', 'status-pill', {
+  icon: appearance.icon, props: { value: read('lights', ['stateText']), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable', fill: appearance.fill, ...(appearance.glyph ? { glyph: appearance.glyph } : {}) }, ...rest,
 });
 const navTile = (id: string, presentation: J | undefined, rest: J = {}): J => node(id, 'navigation-tile', {
-  icon: symbol('house'), props: { family: 'neutral', selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest,
+  icon: symbol('house'), props: { selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest,
 });
 const enabledWhen = (condition: J, whenUnknown = 'disabled'): J => ({ condition, whenUnknown });
 const rowCollection = (providerId: string, props: J = {}, id = 'rows'): J => node(id, 'row-collection', {
@@ -102,10 +102,7 @@ accept('pending-bound-color-navigation-tile', 'A navigation tile fill from an en
 accept('pending-bound-color-navigation-tile-conditional', 'A navigation tile fill that follows a rule: a case is an exact color.', ['rules', 'conditions'],
   [navTile('n', { layout: 'standard', titleLines: 1, fill: conditional([[hot, rgb(120, 20, 10)]], STANDARD) })]);
 accept('pending-bound-color-room-card-state-colors', 'A room card color for one state, from an entity color.', ['rules'], [
-  node('rc', 'room-card', { icon: symbol('house'), binding: { sourceId: 'guest-fan', projection: 'room-state@1' }, props: {
-    kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [],
-    stateColors: [{ state: 'on', fill: { type: 'bound-color', value: read('temp', ['state']), fallback: tealFallback } }, { state: 'off', fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)) }],
-  } })]);
+  node('rc', 'state-tile', { icon: symbol('house'), binding: { entityId: 'switch.demo_lamp', styleId: 'switch-plain' }, props: {}, offFill: { type: 'bound-color', value: read('temp', ['state']), fallback: tealFallback } })]);
 reject('bound-color-no-fallback', 'A bound color always has a fallback: never an implicit look.', ['rules'],
   [chip({ icon: symbol('lightbulb.fill'), fill: { type: 'bound-color', value: read('temp', ['state']) } })]);
 reject('bound-color-number-value', 'A color is text: a number read is refused.', ['rules'],
@@ -195,9 +192,7 @@ reject('action-rules-nested', 'One level only: a case holds a plain action, neve
 reject('action-rules-no-otherwise', 'A rule always says what to do when no case holds.', ['action-rules'], [button('b', { action: { type: 'conditional', cases: [{ when: hot, then: push() }] } })]);
 reject('action-rules-no-cases', 'A rule has at least one case.', ['action-rules'], [button('b', { action: rule([], push()) })]);
 reject('action-rules-over-16-cases', 'A rule has at most 16 cases.', ['action-rules'], [button('b', { action: rule(Array.from({ length: 17 }, () => [hot, push()] as [J, J]), push()) })]);
-reject('action-rules-on-action-tile', 'A power tile takes its own power action only.', ['action-rules'], [
-  node('a', 'action-tile', { icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: {
-    family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' }, action: rule([[hot, push()]], { type: 'none' }) })]);
+reject('action-rules-on-action-tile', 'The retired action-tile type is refused.', [], [node('a', 'action-tile', { props: {} })]);
 reject('action-rules-domain-on-row', 'A power action stays off a row, also inside a rule.', ['action-rules'],
   [row('r', { action: rule([[hot, { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }]], { type: 'none' }) })]);
 reject('action-rules-bad-page', 'A case names a page the document has.', ['action-rules'], [button('b', { action: rule([[hot, push('page-missing')]], { type: 'none' }) })]);
@@ -205,10 +200,7 @@ reject('action-rules-bad-page', 'A case names a page the document has.', ['actio
 // MARK: confirmation.when
 const ask = (when?: J): J => ({ type: 'additional', style: 'alert', title: 'Turn on?', confirmLabel: 'Turn On', cancelLabel: 'Cancel', destructive: false, ...(when ? { when } : {}) });
 accept('pending-confirm-when-call', 'A service call that asks first only while a condition holds.', ['confirm-when'], [button('b', { action: call({ confirmation: ask(hot) }) })]);
-accept('pending-confirm-when-domain', 'A power tile that asks first only while a condition holds.', ['confirm-when'], [
-  node('a', 'action-tile', { icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' }, props: {
-    family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
-  action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: ask(hot) } })]);
+accept('pending-confirm-when-domain', 'A service call that asks first only while a condition holds.', ['confirm-when'], [button('a', { action: call({ confirmation: ask(hot) }) })]);
 reject('confirm-when-on-policy', 'The app\'s own policy takes no condition.', ['confirm-when'], [button('b', { action: call({ confirmation: { type: 'policy', when: hot } }) })]);
 reject('confirm-when-unknown-reference', 'The condition reads a source the document has.', ['confirm-when'],
   [button('b', { action: call({ confirmation: ask(cmp('above', read('missing', ['state'], 'number'), lit(1))) }) })]);
@@ -255,7 +247,7 @@ const evaluation = (name: string, note: string, subject: J, expected: J, env: J 
 const value$ = (v: unknown): J => ({ status: 'value', value: v });
 const LOADING: J = { status: 'loading' }, UNAVAILABLE: J = { status: 'unavailable' };
 const reads = (map: Record<string, J>): J => ({ reads: map });
-const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480 };
+const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 const bound = (operand: J, fallback: J = tealFallback): J => ({ type: 'bound-color', value: operand, fallback });
 const color = (name: string, note: string, text: string | null, expected: J, role = 'fill', fallback: J = tealFallback) => evaluation(name, note,
   { fill: bound(read('c', ['state']), fallback), role }, expected, text === null ? {} : reads({ 'c/state': value$(text) }));
@@ -364,7 +356,7 @@ dates('date-time-midnight', 'Time: just after midnight is 12:07 AM.', 'time', '2
 dates('date-time-noon', 'Time: noon is 12:00 PM.', 'time', '2026-11-12T12:00:00', '12:00 PM');
 dates('date-time-of-a-date', 'A date has no time: it is midnight.', 'time', '2026-11-12', '12:00 AM');
 dates('date-time-moved-to-clock-zone', 'A time with an offset is moved to the clock\'s: 17:41 UTC is 9:41 AM at -08:00.', 'time', '2026-11-12T17:41:00Z', '9:41 AM');
-dates('date-time-without-clock', 'The time needs no clock: it reads the value on offset 0.', 'time', '2026-11-12T09:41:00', '9:41 AM', {});
+dates('date-time-without-clock', 'A date format without a clock has no text.', 'time', '2026-11-12T09:41:00', UNAVAILABLE, {});
 dates('date-date-time', 'Date and time: Nov 12 at 9:41 AM.', 'date-time', '2026-11-12T09:41:00', 'Nov 12 at 9:41 AM');
 dates('date-date-time-other-year', 'Date and time in another year carries the year.', 'date-time', '2025-12-31T23:59:00', 'Dec 31, 2025 at 11:59 PM');
 dates('date-relative-today', 'Relative: the clock\'s day is Today.', 'relative', '2026-11-15', 'Today');

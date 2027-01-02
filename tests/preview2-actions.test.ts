@@ -5,7 +5,7 @@ import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 
 const house = houseFrom({ states: [{ entityId: 'light.demo_kitchen', name: 'Kitchen', state: 'off' }, { entityId: 'input_boolean.demo_guest', name: 'Guest', state: 'off' }] });
 const input = (over: Partial<ActionInput> = {}): ActionInput => ({
-  document: { dataSources: [{ id: 'guest', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'input_boolean.demo_guest' } } }] as never,
+  document: { dataSources: [{ id: 'guest', kind: 'ha-entity', entityId: { type: 'literal', value: 'input_boolean.demo_guest' } }] as never,
     localState: [{ id: 'flag', type: 'boolean', initial: false }, { id: 'level', type: 'number', initial: 1, minimum: 0, maximum: 4, step: 1 }] },
   house, overlay: emptyOverlay, ...over,
 });
@@ -14,6 +14,17 @@ const call = (service: string, extra: Record<string, unknown> = {}): Composition
 describe('planAction', () => {
   it('passes navigation through for the reducer', () => {
     expect(planAction({ type: 'back' }, input())).toEqual({ nav: { type: 'back' } });
+  });
+  it('freezes a present argument once before a confirmation, never from a later row', () => {
+    const document = { ...input().document, modals: [{ id: 'detail', parameters: { recordId: { type: 'string' } } }] } as ActionInput['document'];
+    const action = { type: 'present', modalId: 'detail', arguments: { recordId: { type: 'item', path: ['id'] } }, ifPresented: 'replace',
+      confirmation: { type: 'additional', title: 'Open?', confirmLabel: 'Open', cancelLabel: 'Cancel' } } as CompositionAction;
+    const first = planAction(action, input({ document, scope: { item: { id: 'A' }, index: 0 } }));
+    expect(first.nav).toMatchObject({ modalId: 'detail', frozen: { recordId: 'A' }, ifPresented: 'replace' });
+    expect(first.confirm).toMatchObject({ title: 'Open?' });
+    const later = planAction(action, input({ document, scope: { item: { id: 'B' }, index: 0 }, confirmed: true }));
+    expect(later.nav).toMatchObject({ frozen: { recordId: 'B' } });
+    expect(first.nav).toMatchObject({ frozen: { recordId: 'A' } });
   });
 
   it('plans a simulated call-service with its overlay and summary', () => {
@@ -37,10 +48,9 @@ describe('planAction', () => {
     expect(plan.overlay?.entities['light.demo_kitchen']).toEqual({ state: 'on', brightness: 128 });
   });
 
-  it('toggles the entity of a power domain action through its source', () => {
+  it('does not dispatch a retired power source as a domain action', () => {
     const plan = planAction({ type: 'domain', sourceId: 'guest', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, input());
-    expect(plan.simulated).toBe('Guest: toggle');
-    expect(plan.overlay?.entities['input_boolean.demo_guest']).toEqual({ state: 'on' });
+    expect(plan).toEqual({});
     expect(planAction({ type: 'domain', sourceId: 'unknown', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } }, input())).toEqual({});
   });
 

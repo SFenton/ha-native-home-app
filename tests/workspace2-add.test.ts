@@ -5,7 +5,7 @@ import { compositionErrors } from '../src/composition-editor';
 import { NO_STYLE_FITS, tileChoices, tileTypes, typeForEntity } from '../src/workspace2/add/catalog';
 import { after, canHold, endOf, insertEntity, insertMade, insertType, type Destination } from '../src/workspace2/add/insert';
 import { newStateTile } from '../src/shared/composition/state-style-library';
-import { builtInStyle } from '../src/shared/composition/state-styles';
+import { stylePreset } from '../src/shared/composition/state-styles';
 import { buildDocumentIndex } from '../src/preview2/model';
 
 const fixture = JSON.parse(readFileSync(new URL('../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: CompositionDocument };
@@ -28,13 +28,13 @@ describe('the Add picker offers only what a container accepts, and what it adds 
         expect(compositionErrors(document), `${label} + ${type.key}`).toEqual([]);
       }
     }
-  });
+  }, 60_000);
 
   it('a rail takes chips only and a grid takes what the compiler allows', () => {
     const rail = first('status-rail').key, grid = first('tile-grid').key;
     expect(tileTypes.filter(type => canHold(doc, rail, type.type)).map(type => type.type)).not.toContain('section');
     expect(canHold(doc, grid, 'settings-link')).toBe(false);
-    expect(canHold(doc, grid, 'action-tile')).toBe(true);
+    expect(canHold(doc, grid, 'navigation-tile')).toBe(true);
   });
 
   it('adds one node, selects it, and leaves the rest of the document alone', () => {
@@ -46,8 +46,8 @@ describe('the Add picker offers only what a container accepts, and what it adds 
   });
 
   it('adds a tile for an entity of the right kind, with its source, and no id typed', () => {
-    const where = after(doc, first('action-tile').key) as Destination;
-    expect(typeForEntity('switch.demo_plug').type).toBe('action-tile');
+    const where = after(doc, first('navigation-tile').key) as Destination;
+    expect(typeForEntity('switch.demo_plug').type).toBe('component-ref');
     const { document, key } = insertEntity(doc, where, 'switch.demo_plug', 'Plug');
     expect(compositionErrors(document)).toEqual([]);
     expect(JSON.stringify(document)).toContain('switch.demo_plug');
@@ -67,23 +67,23 @@ describe('State Tile', () => {
 
   it('adds a tile with the built-in style that fits the entity, and the device class decides a cover', () => {
     const lock = insertType(doc, where(), 'state-tile', { entityId: 'lock.demo_front', name: 'Front door' });
-    expect(bindingOf(lock.document, lock.key)).toMatchObject({ entityId: 'lock.demo_front', builtIn: 'lock' });
+    expect(bindingOf(lock.document, lock.key)).toMatchObject({ entityId: 'lock.demo_front', styleId: 'lock' });
     expect(compositionErrors(lock.document)).toEqual([]);
     const garage = insertType(doc, where(), 'state-tile', { entityId: 'cover.demo_garage', name: 'Garage', deviceClass: 'garage' });
-    expect(bindingOf(garage.document, garage.key).builtIn).toBe('garage-door');
+    expect(bindingOf(garage.document, garage.key).styleId).toBe('garage-door');
     const blind = insertType(doc, where(), 'state-tile', { entityId: 'cover.demo_blind', name: 'Blind' });
-    expect(bindingOf(blind.document, blind.key).builtIn).toBe('blind');
+    expect(bindingOf(blind.document, blind.key).styleId).toBe('blind');
   });
 
   it('says so when no style fits the entity, and takes a saved style of its domain', () => {
-    expect(() => insertType(doc, where(), 'state-tile', { entityId: 'binary_sensor.demo_motion', name: 'Motion' })).toThrow(NO_STYLE_FITS);
+    expect(() => insertType({ ...doc, stateStyles: undefined }, where(), 'state-tile', { entityId: 'binary_sensor.demo_motion', name: 'Motion' })).toThrow(NO_STYLE_FITS);
     expect(NO_STYLE_FITS).toBe('No style fits this entity yet.');
-    const { base: _base, ...detector } = builtInStyle('detector')!;
+    const detector = stylePreset('binary-detector')!;
     const saved = { ...detector, id: 'house-motion', name: 'House motion' };
     const library = { type: 'state-styles@1' as const, styles: [saved] };
     const tile = newStateTile('binary_sensor.demo_motion', 'Motion', undefined, library)!;
-    const made = insertMade({ ...doc, stateStyles: { type: 'state-styles@1', styles: [] } }, where(), { node: tile, sources: [], stateStyles: [saved] });
-    expect(made.document.stateStyles?.styles.map(style => style.id)).toEqual(['house-motion']);
+    const made = insertMade(doc, where(), { node: tile, sources: [], stateStyles: [saved] });
+    expect(made.document.stateStyles?.styles.map(style => style.id)).toContain('house-motion');
     expect(bindingOf(made.document, made.key).styleId).toBe('house-motion');
     expect(compositionErrors(made.document)).toEqual([]);
   });

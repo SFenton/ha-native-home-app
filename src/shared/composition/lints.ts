@@ -19,10 +19,12 @@ const secretName = /(token|secret|password|passwd|api[_-]?key|webhook)/i;
 /** Warnings for one `call-service` action (an object with `type: 'call-service'`). */
 export function callServiceWarnings(call: unknown, pointer = '', confirmation = true): CompositionWarning[] {
   if (!call || typeof call !== 'object') return [];
-  const value = call as { domain?: unknown; service?: unknown; confirmation?: { type?: unknown }; data?: { fields?: Record<string, unknown> } };
+  const value = call as { domain?: unknown; service?: unknown; retrySafe?: unknown; confirmation?: { type?: unknown }; data?: { fields?: Record<string, unknown> } };
   const warnings: CompositionWarning[] = [];
-  if (confirmation && typeof value.domain === 'string' && (confirmedDomains as readonly string[]).includes(value.domain) && value.confirmation?.type !== 'additional')
+  if (confirmation && typeof value.domain === 'string' && (confirmedDomains as readonly string[]).includes(value.domain) && !(value.domain === 'cover' && value.service === 'stop_cover') && value.confirmation?.type !== 'additional')
     warnings.push({ pointer, message: `A ${value.domain}.${String(value.service)} call has no confirmation. Add one so a stray tap cannot change a lock, alarm or cover.` });
+  if (value.retrySafe === true && typeof value.service === 'string' && value.service === 'toggle')
+    warnings.push({ pointer: `${pointer}/retrySafe`, message: 'A toggle can change the state twice when a retry is sent. Remove Safe Retry unless the service is safe to repeat.' });
   for (const name of Object.keys(value.data?.fields ?? {})) {
     if (secretName.test(name)) warnings.push({ pointer: `${pointer}/data/fields/${name}`, message: `Data field "${name}" looks like a secret. The publication is readable by every signed-in user.` });
   }
@@ -126,12 +128,21 @@ export function compositionWarnings(document: unknown, options: WarningOptions =
     if (Array.isArray(value)) { value.forEach((item, index) => walk(item, `${pointer}/${index}`, noConfirmation)); return; }
     if (!value || typeof value !== 'object') return;
     const record = value as Record<string, unknown>;
+    if (record.type === 'sequence' && Array.isArray(record.steps)) {
+      let seenConfirm = noConfirmation;
+      record.steps.forEach((step, index) => {
+        if (step && typeof step === 'object' && step.type === 'confirm' && step.when === undefined) seenConfirm = true;
+        walk(step, `${pointer}/steps/${index}`, seenConfirm);
+      });
+      for (const [key, child] of Object.entries(record)) if (key !== 'steps') walk(child, `${pointer}/${key}`, noConfirmation);
+      return;
+    }
     if (record.type === 'call-service') warnings.push(...callServiceWarnings(record, pointer, !noConfirmation));
     // A choose or map case with an empty Otherwise text (a Logic Template's count cases write one).
     warnings.push(...emptyOtherwiseWarnings(record, pointer));
     // A map whose buttons do not all fit a family: a note, never a refusal (the app puts the rest behind More).
-    if (record.kind === 'map' && Array.isArray(record.controls) && typeof record.height === 'number' && typeof record.locate === 'boolean')
-      for (const message of overflowNotices(record as unknown as Parameters<typeof overflowNotices>[0])) warnings.push({ pointer: `${pointer}/controls`, message });
+    if (record.type === 'picture-surface' && record.props && typeof record.props === 'object' && 'controls' in record.props && Array.isArray(record.props.controls))
+      for (const message of overflowNotices({ controls: record.props.controls as never, height: 300 })) warnings.push({ pointer: `${pointer}/controls`, message });
     // A dial control (`sh.dial-control@1`): the notes that need no house (a stopper with no value, a rim under 3 to 1, a first stopper above the second).
     if (record.type === 'dial-control' && record.props && typeof record.props === 'object' && 'range' in record.props && 'stoppers' in record.props)
       warnings.push(...dialControlWarnings(record as unknown as Parameters<typeof dialControlWarnings>[0], pointer));
@@ -142,6 +153,7 @@ export function compositionWarnings(document: unknown, options: WarningOptions =
       warnings.push({ pointer: `${pointer}/props/${swipe?.follow ? 'swipe/' : ''}follow/mode`, code: 'follow_unused_mode', message: 'No Follow keeps linked controls saved without moving them.' });
     const policy = swipe?.commit ?? props?.commit ?? record.commit;
     for (const [key, child] of Object.entries(record)) {
+      if (record.axis !== undefined && (key === 'action' || key === 'zeroAction') && pointer.endsWith('/swipe')) { walk(child, `${pointer}/${key}`, true); continue; }
       const event = key === 'onDragChange' || key === 'onRelease';
       const nonrelease = (record.type === 'state-tile' || record.type === 'dial-control' || record.type === 'bound-control' || record.axis === 'horizontal' || record.axis === 'vertical') && policy !== undefined && policy !== 'release';
       const primary = key === 'action' || key === 'zeroAction' || (key === 'stoppers' && record.type === 'dial-control');

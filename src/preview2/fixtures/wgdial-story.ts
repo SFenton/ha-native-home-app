@@ -52,7 +52,7 @@ const needleDial = (id: string, heading: unknown, label: string, extra: J = {}):
   props: {
     sweep: { start: -90, length: 360 }, scale: 'degrees', size: { points: 104, relativeTo: 'footnote', maxPoints: 160 },
     ticks: { count: 48, inner: 0.8, outer: 0.92, width: 1.2, alternate: { inner: 0.85 }, skip: [0], ink: ink(0.55, 0.55) },
-    pointer: { kind: 'needle', value: heading, ink: amber, tailInk: ink(0.55, 0.55), dotInk: ink(0.9, 1) },
+    pointer: { kind: 'needle', direction: 'toward', value: heading, ink: amber, tailInk: ink(0.55, 0.55), dotInk: ink(0.9, 1) },
     labels: { ink: ink(0.9, 1), items: [{ at: 0, text: 'N' }, { at: 0.25, text: 'E', needsValue: true }, { at: 0.5, text: 'S' }, { at: 0.75, text: 'W', needsValue: true }] },
     flag: { at: 0, ink: ink(0.9, 1) }, ...extra,
   }, a11y: { element: 'value', label: lit(label) },
@@ -93,7 +93,7 @@ const cardBody = (): J[] => [
       node('wd-card-dial', 'dial', { props: {
         sweep: { start: -90, length: 360 }, scale: 'degrees', size: { points: 96, relativeTo: 'footnote', maxPoints: 144 },
         ticks: { count: 48, inner: 0.8, outer: 0.92, width: 1.2, alternate: { inner: 0.85 }, skip: [0], ink: ink(0.55, 0.55) },
-        pointer: { kind: 'needle', value: read('level', ['attributes', 'heading'], 'number'), ink: amber, tailInk: ink(0.55, 0.55), dotInk: ink(0.9, 1) },
+        pointer: { kind: 'needle', direction: 'toward', value: read('level', ['attributes', 'heading'], 'number'), ink: amber, tailInk: ink(0.55, 0.55), dotInk: ink(0.9, 1) },
         labels: { ink: ink(0.9, 1), items: [{ at: 0, text: 'N' }, { at: 0.5, text: 'S' }] }, flag: { at: 0, ink: ink(0.9, 1) },
       }, a11y: { element: 'hidden' } }),
       stack('wd-copy', [text('wd-heading', 'Heading', { style: 'footnote', ink: ink(0.6, 0.6) }), text('wd-degrees', read('level', ['attributes', 'heading']), { style: 'headline', font: { digits: 'monospaced' }, ink: ink(0.85, 0.85) })], { spacing: space('xs') }),

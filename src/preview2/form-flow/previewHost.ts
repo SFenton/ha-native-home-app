@@ -5,10 +5,12 @@ import { FlowCallError, type FlowHost } from '../../shared/composition/form-flow
 import type { Json } from '../../shared/types';
 import type { ServiceRow } from '../../workspace2/pickers/services';
 import { flowSampleVariants, type FormFlowSampleVariant } from '../../workspace2/flow-form/sampleVariants';
+import { extractServicePayload } from '../../shared/composition/service-payload';
 
 export interface PreviewFlowHost extends FlowHost {
   setVariant(name: string): void;
   setLiveServices(services: readonly ServiceRow[]): void;
+  setRecords(id: string, answer: { state: 'loading' | 'ready' | 'empty' | 'unavailable' | 'error'; records: Json[] }): void;
 }
 export interface PreviewFlowHostOptions {
   flow: FormFlow;
@@ -20,6 +22,7 @@ export interface PreviewFlowHostOptions {
   fetcher?: typeof fetch;
   onSimulated?(service: string): void;
   canned?: Readonly<Record<string, readonly FormFlowSampleVariant[]>>;
+  http?: FlowHost['http'];
 }
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const randomUuid = () => {
@@ -33,6 +36,7 @@ const randomUuid = () => {
 /** Safe host for Studio: canned first, explicit read-only live service second, simulation otherwise. */
 export function createPreviewFlowHost(options: PreviewFlowHostOptions): PreviewFlowHost {
   let variant = options.variant ?? 'Default', live: readonly ServiceRow[] = [];
+  const records = new Map<string, { state: 'loading' | 'ready' | 'empty' | 'unavailable' | 'error'; records: Json[] }>();
   const fetcher = options.fetcher ?? fetch;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const currentEnv = () => options.getEnv?.() ?? options.env;
@@ -44,9 +48,19 @@ export function createPreviewFlowHost(options: PreviewFlowHostOptions): PreviewF
   return {
     setVariant(name) { variant = name; },
     setLiveServices(services) { live = services; },
+    setRecords(id, answer) { records.set(id, answer); },
+    records: id => records.get(id) ?? { state: 'loading', records: [] },
     now: () => currentEnv().clock ? new Date(currentEnv().clock!.now) : new Date(),
     timeZone: zone,
     uuid: randomUuid,
+    async http(op) {
+      if (options.http) return options.http(op);
+      const sample = cannedFor(op.id).find(item => item.name === variant) ?? cannedFor(op.id)[0];
+      if (sample) { await wait(options.delayMs ?? 400); return sample.json; }
+      options.onSimulated?.(op.requestId);
+      await wait(options.delayMs ?? 400);
+      return {};
+    },
     async call(op) {
       const samples = cannedFor(op.id);
       const sample = samples.find(item => item.name === variant) ?? samples.find(item => item.name === 'Default') ?? samples[0];
@@ -62,8 +76,7 @@ export function createPreviewFlowHost(options: PreviewFlowHostOptions): PreviewF
           body: JSON.stringify({ service: op.service, ...(op.target === undefined ? {} : { target: op.target }), data: op.data }),
         });
         if (!response.ok) throw new FlowCallError('transport');
-        const answer = await response.json() as { response?: Json };
-        return answer.response ?? null;
+        return extractServicePayload(await response.json() as Json);
       }
       options.onSimulated?.(op.service);
       await wait(options.delayMs ?? 400);

@@ -11,9 +11,25 @@ import { flowSampleVariants } from '../../workspace2/flow-form/sampleVariants';
 import { useRender } from '../render-context';
 import { createPreviewFlowHost, type PreviewFlowHost } from './previewHost';
 import SimulatedCamera from './SimulatedCamera';
+import Switch from '../controls/Switch';
+import WeekdaySelect from '../controls/WeekdaySelect';
+import { PullDownMenu } from '../nodes/PullDownMenu';
 
 const operandText = (session: FlowSession, operand: FormFlowOperand | undefined, fallback = '') =>
   operand ? scalarText(evaluateFlowOperand(session, operand) ?? null) ?? fallback : fallback;
+
+function RowControl({ field, definition, value, enabled, change }: { field: NonNullable<FormFlowField['repeat']>['fields'][number]; definition?: NonNullable<FormFlow['draft'][number]['fields']>[number]; value: import('../../shared/types').Json | undefined; enabled: boolean; change(value: import('../../shared/types').Json): void }) {
+  if (field.control === 'toggle') return <Switch label={field.label} checked={value === true} disabled={!enabled} change={change}/>;
+  if (field.control === 'weekday-select') return <WeekdaySelect value={Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []} disabled={!enabled} change={change}/>;
+  if (field.control === 'choice' || field.control === 'segmented') {
+    const options = definition?.options ?? [];
+    if (field.control === 'segmented' && options.length <= 4) return <div className="sh-segments" aria-label={field.label}>{options.map(option => <button key={option.value} type="button" disabled={!enabled} aria-pressed={value === option.value} onClick={() => change(option.value)}>{option.label}</button>)}</div>;
+    return <select aria-label={field.label} disabled={!enabled} value={typeof value === 'string' ? value : ''} onChange={event => change(event.target.value)}><option value="">Choose</option>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
+  }
+  if (field.control === 'multiline') return <textarea aria-label={field.label} disabled={!enabled} placeholder={field.placeholder} value={typeof value === 'string' ? value : ''} onChange={event => change(event.target.value)}/>;
+  const type = field.control === 'number' || field.control === 'percent' ? 'number' : field.control === 'date' ? 'date' : field.control === 'time' ? 'time' : 'text';
+  return <input type={type} aria-label={field.label} disabled={!enabled} placeholder={field.placeholder} min={definition?.bounds?.min} max={definition?.bounds?.max} step={definition?.bounds?.step} value={typeof value === 'string' || typeof value === 'number' ? value : ''} onChange={event => change(type === 'number' ? event.target.value === '' ? null : Number(event.target.value) : event.target.value)}/>;
+}
 
 function Field({ field, flow, session, snapshot }: {
   field: FormFlowField; flow: FormFlow; session: FlowSession; snapshot: FlowSnapshot;
@@ -42,13 +58,26 @@ function Field({ field, flow, session, snapshot }: {
   </div>;
   const label = <span className="sh-row-primary">{field.label}{field.required ? <span aria-label="required"> *</span> : null}</span>;
   if (field.control === 'toggle') return <label className="sh-row sh-form-row">
-    {label}<input type="checkbox" role="switch" aria-label={field.label} disabled={!enabled} checked={current === true}
-      onChange={event => field.key && session.set(field.key, event.target.checked)}/></label>;
+    {label}<Switch label={field.label} disabled={!enabled} checked={current === true} change={value => field.key && session.set(field.key, value)}/></label>;
+  if (field.control === 'weekday-select') return <div className="sh-flow-structured">{label}<WeekdaySelect value={Array.isArray(current) ? current.filter((item): item is string => typeof item === 'string') : []} disabled={!enabled} change={value => field.key && session.set(field.key, value)}/></div>;
+  if (field.control === 'string-list') return <div className="sh-flow-structured"><label className="sh-row sh-form-row">{label}<input aria-label={field.label} value={Array.isArray(current) ? current.join(', ') : ''} disabled={!enabled} onChange={event => field.key && session.set(field.key, event.target.value.split(',').map(item => item.trim()).filter(Boolean))}/></label></div>;
+  if (field.control === 'repeating-group') return <div className="sh-flow-structured">{label}{(!Array.isArray(current) || !current.length) && field.repeat?.emptyText && <p className="sh-flow-note">{field.repeat.emptyText}</p>}{Array.isArray(current) && current.map((row, index) => row && typeof row === 'object' && !Array.isArray(row) && typeof row.id === 'string' ? <div key={row.id}>{field.repeat?.itemTitle.replace('{n}', String(index + 1))}{field.repeat?.fields.map(item => {
+    const state = session.rowFieldState(field.key!, row.id as string, item.key); if (!state.visible) return null;
+    const value = typeof row.values === 'object' && row.values !== null && !Array.isArray(row.values) ? row.values[item.key] : undefined;
+    return <label key={item.key} className="sh-row sh-form-row"><span>{item.label}</span><RowControl field={item} definition={flow.draft.find(draft => draft.key === field.key)?.fields?.find(draft => draft.key === item.key)} value={value} enabled={enabled && state.enabled} change={value => field.key && session.setRow(field.key, row.id as string, item.key, value)}/></label>;
+  })}
+    {field.repeat?.reorder && <><button type="button" disabled={!enabled || index === 0} onClick={() => field.key && session.moveRow(field.key, row.id as string, index - 1)}>Move Up</button><button type="button" disabled={!enabled || index === current.length - 1} onClick={() => field.key && session.moveRow(field.key, row.id as string, index + 1)}>Move Down</button></>}
+    <button type="button" disabled={!enabled} onClick={() => field.key && session.removeRow(field.key, row.id as string)}>{field.repeat?.removeLabel}</button></div> : null)}<button type="button" disabled={!enabled} onClick={() => field.key && session.addRow(field.key)}>{field.repeat?.addLabel}</button></div>;
+  if (field.control === 'attachments') return <div className="sh-row sh-form-row sh-flow-attachments">{label}<input type="file" multiple disabled={!enabled} aria-label={field.label} accept={field.attachments?.accept.join(',')} onChange={async event => { for (const file of [...(event.target.files ?? [])]) if (field.id) await session.addAttachment(field.id, { data: new Uint8Array(await file.arrayBuffer()), contentType: file.type, filename: file.name }); }}/><div className="sh-flow-files">{session.attachmentFiles(id).map(file => <div key={file.id}><span>{file.filename}</span><span>{file.state === 'failed' ? 'Upload failed' : file.state === 'succeeded' ? 'Uploaded' : file.state === 'running' ? 'Uploading' : 'Pending'}</span>{file.state === 'failed' && <button type="button" disabled={!enabled} aria-label={`Retry ${file.filename}`} onClick={() => void session.retryAttachment(id, file.id)}>Retry</button>}<button type="button" disabled={!enabled} aria-label={`Remove ${file.filename}`} onClick={() => session.removeAttachment(id, file.id)}>Remove</button></div>)}</div></div>;
   if (field.control === 'choice' || field.control === 'segmented') {
     const definition = flow.draft.find(item => item.key === field.key);
+    const dynamic = field.key ? snapshot.structured?.choices[field.key] : undefined;
+    const options = session.choiceOptions(field.key ?? '');
+    if (dynamic && !options.length && dynamic !== 'ready') return <div>{label}<span>{dynamic === 'loading' ? definition?.optionsFrom?.loadingText : dynamic === 'empty' ? definition?.optionsFrom?.emptyText : definition?.optionsFrom?.errorText}</span></div>;
+    if (field.control === 'segmented' && options.length <= 4) return <div>{label}{options.map(option => <button type="button" key={option.value} aria-pressed={current === option.value} onClick={() => field.key && session.set(field.key, option.value)}>{option.label}</button>)}</div>;
     return <label className="sh-row sh-form-row">{label}<select aria-label={field.label} disabled={!enabled} value={typeof current === 'string' ? current : ''}
       onChange={event => field.key && session.set(field.key, event.target.value)}>
-      <option value="">Choose</option>{definition?.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      <option value="">Choose</option>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></label>;
   }
   const type = field.control === 'number' || field.control === 'percent' ? 'number'
@@ -80,14 +109,18 @@ function completion(flow: FormFlow, session: FlowSession) {
 export default function FlowFormPreview({ flow, nodeId, onDone }: {
   flow: FormFlow; nodeId: string; onDone?(): void;
 }) {
-  const { env, formFlowSamples } = useRender();
+  const stable = useRef(flow);
+  const signature = JSON.stringify(flow);
+  if (JSON.stringify(stable.current) !== signature) stable.current = flow;
+  flow = stable.current;
+  const { env, formFlowSamples, formFlowHttp, records } = useRender();
   const envRef = useRef(env);
   envRef.current = env;
   const [simulated, setSimulated] = useState<string>();
   const host: PreviewFlowHost = useMemo(() => createPreviewFlowHost({
-    flow, nodeId, env: envRef.current, getEnv: () => envRef.current, canned: formFlowSamples,
+    flow, nodeId, env: envRef.current, getEnv: () => envRef.current, canned: formFlowSamples, http: formFlowHttp,
     onSimulated: service => setSimulated(`Simulated: ${service}`),
-  }), [flow, nodeId, formFlowSamples]);
+  }), [flow, nodeId, formFlowSamples, formFlowHttp]);
   const sessionSerial = useRef(0);
   const [runtime, setRuntime] = useState<{ flow: FormFlow; key: number; session: FlowSession; snapshot: FlowSnapshot }>();
   useEffect(() => {
@@ -98,9 +131,19 @@ export default function FlowFormPreview({ flow, nodeId, onDone }: {
     const unsubscribe = session.subscribe(refresh);
     return () => { unsubscribe(); session.close(); };
   }, [flow, host]);
+  useEffect(() => { runtime?.session.reconcile(); }, [env]);
   if (!runtime || runtime.flow !== flow) return null;
-  return <FlowSessionPreview key={runtime.key} flow={runtime.flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
-    simulated={simulated} onDone={onDone}/>;
+  return <>{records && flow.draft.flatMap(draft => draft.optionsFrom?.from.type === 'records' ? [draft.optionsFrom.from.providerId] : []).map(id => {
+    const source = records.sources.find(source => source.id === id);
+    return source?.kind === 'model' && source.model === 'pipeline@1' ? <ProviderBridge key={id} id={id} source={source.inputs} records={records.use} host={host} reconcile={runtime.session.reconcile}/> : null;
+  })}<FlowSessionPreview key={runtime.key} flow={runtime.flow} nodeId={nodeId} host={host} session={runtime.session} snapshot={runtime.snapshot}
+    simulated={simulated} onDone={onDone}/></>;
+}
+
+function ProviderBridge({ id, source, records, host, reconcile }: { id: string; source: import('../../shared/composition/pipeline').PipelineInputs; records: import('../flow-records').UseRecords; host: PreviewFlowHost; reconcile(): void }) {
+  const answer = records(id, source);
+  useEffect(() => { host.setRecords(id, answer); reconcile(); }, [answer, host, id, reconcile]);
+  return null;
 }
 
 function FlowSessionPreview({ flow, nodeId, host, session, snapshot, simulated, onDone }: {
@@ -182,7 +225,7 @@ function FlowSessionPreview({ flow, nodeId, host, session, snapshot, simulated, 
       {subtitle && <p className="sh-flow-subtitle">{subtitle}</p>}
       {instructions && <p className="sh-flow-instructions">{instructions}</p>}
     </header>
-    {snapshot.status && <div className={`sh-flow-status sh-flow-status-${snapshot.status.severity}`}
+    {snapshot.status && !flow.steps.some(step => step.groups.some(group => group.fields.some(field => field.control === 'attachments' && field.id && session.attachmentFiles(field.id).some(file => file.state === 'failed')))) && <div className={`sh-flow-status sh-flow-status-${snapshot.status.severity}`}
       data-testid="formflow.status" role="status"><StatusIcon size={18} aria-hidden/><span>{snapshot.status.text}</span></div>}
     {simulated && <div className="sh-flow-status sh-flow-status-info" role="status"><Info size={18} aria-hidden/><span>{simulated}</span></div>}
     {snapshot.busy ? <div className="sh-flow-busy" data-testid="formflow.busy" role="status">

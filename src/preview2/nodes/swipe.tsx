@@ -342,7 +342,7 @@ export function SwipeFrame({ spec, externalFrame, track, children }: { spec: Swi
   useEffect(() => {
     const element = frame.current;
     // A tile in a row that scrolls sideways attaches no pan (C3): the row scrolls, and the keys and the slider role stay.
-    if (!element || !active || element.closest('[data-type="paged-row"], [data-type="status-rail"]')) return;
+    if (!element || !active || element.closest('[data-carousel-track], [data-type="status-rail"], [data-repeat-swipe]')) return;
     let start: { id: number; x: number; y: number; box: DOMRect; width: number; scale: number; rtl: boolean; track: SwipeTrackInsets | undefined } | undefined, began = false, last: number | undefined;
     const stop = () => {
       start = undefined; began = false; last = undefined;

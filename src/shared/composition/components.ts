@@ -1,5 +1,4 @@
 import { COMPONENT_ENTRY_LIMITS, type ComponentEntry, type ComponentStringKind, type ComponentRefNode, type CompositionDocument, type CompositionNode, type StackProps } from './schema';
-import { omitFoldSide } from './fold-sides';
 import type { FollowPolicy } from './continuous-follow';
 
 /**
@@ -49,6 +48,11 @@ export function followChildren(props: StackProps, before: readonly { id: string 
   return { ...grouped(props), ...(collapse ? { collapse: { ...grouped(collapse), ...(collapse.fits ? { fits: renamed(collapse.fits) } : {}) } } : {}) };
 }
 
+export function followOverlay<T extends { anchors: { childId: string }[] }>(props: T, before: readonly { id: string }[], after: readonly { id: string }[]): T {
+  const ids = new Map(before.map((child, index) => [child.id, after[index].id]));
+  return { ...props, anchors: props.anchors.map(anchor => ({ ...anchor, childId: ids.get(anchor.childId) ?? anchor.childId })) };
+}
+
 /** `node` with each child run through `visit` (every tab's and every area's children too), and a stack's own names for them kept; the same object when it has no children. */
 export function mapChildren(node: CompositionNode, visit: (child: CompositionNode) => CompositionNode): CompositionNode {
   const holder = node as unknown as { children?: CompositionNode[]; tabs?: { children: CompositionNode[] }[]; blocks?: { children: CompositionNode[] }[] };
@@ -56,7 +60,7 @@ export function mapChildren(node: CompositionNode, visit: (child: CompositionNod
     ...(holder.blocks ? { blocks: holder.blocks.map(block => ({ ...block, children: block.children.map(visit) })) } : {}) } as CompositionNode;
   if (!holder.children) return node;
   const children = holder.children.map(visit);
-  return { ...node, children, ...(node.type === 'stack' ? { props: followChildren(node.props, holder.children, children) } : {}) } as CompositionNode;
+  return { ...node, children, ...(node.type === 'stack' ? { props: followChildren(node.props, holder.children, children) } : node.type === 'overlay' ? { props: followOverlay(node.props, holder.children, children) } : {}) } as CompositionNode;
 }
 
 /** How many nodes a body holds, itself included. */
@@ -151,7 +155,7 @@ export function writeValue<T>(node: T, field: string, value: unknown): T {
 
 /**
  * What a field holds, as far as a binding cares, from where it sits: a `pageId`, a `modalId`, a `stateId`, a source or provider id, an entity id
- * (an `entityId` or `...EntityId` key, a `copySourceId`, or the literal under an `entityId` or `entity_id` key), the name of an SF Symbol, the value of a
+ * (an `entityId` or `...EntityId` key, or the literal under an `entityId` or `entity_id` key), the name of an SF Symbol, the value of a
  * literal, or a node's own `title`. Undefined for any field a parameter may not fill. `node` is a body node or one of an entry's private sources.
  */
 export function fieldKind(node: unknown, field: string): ComponentStringKind | undefined {
@@ -162,10 +166,12 @@ export function fieldKind(node: unknown, field: string): ComponentStringKind | u
   const own = readField(node, field);
   if (typeof own !== 'string') return undefined;
   const parentType = parent !== null && typeof parent === 'object' ? Reflect.get(parent, 'type') : undefined;
+  if (steps[0] === 'inputs' && steps[1] === 'request' && steps[2] === 'entityIds' && /^\d+$/.test(steps[3] ?? '') && steps[4] === 'value' && parentType === 'literal') return 'entity-id';
+  if (steps.length === 2 && steps[0] === 'props' && last === 'header' && node && typeof node === 'object' && 'type' in node && node.type === 'section') return 'text';
   if (last === 'pageId') return 'page-id';
   if (last === 'modalId') return 'modal-id';
   if (last === 'stateId') return 'state-id';
-  if (last === 'entityId' || last === 'copySourceId' || /EntityId$/.test(last)) return 'entity-id';
+  if (last === 'entityId' || /EntityId$/.test(last)) return 'entity-id';
   if (last === 'value' && parentType === 'literal' && (steps.at(-2) === 'entityId' || steps.at(-2) === 'entity_id')) return 'entity-id';
   if (isSourceKey(last)) return 'source-id';
   if (last === 'name' && parentType === 'sf-symbol') return 'symbol';
@@ -174,8 +180,8 @@ export function fieldKind(node: unknown, field: string): ComponentStringKind | u
   return undefined;
 }
 
-/** Whether a key names a data source (or provider) by id: `sourceId`, `providerId`, `titleSourceId`, `scopeProviderId`. A `copySourceId` names an entity. */
-export const isSourceKey = (key: string): boolean => key !== 'copySourceId' && /(?:source|provider)Id$/i.test(key);
+/** Whether a key names a data source (or provider) by id: `sourceId`, `providerId`, `titleSourceId`, `scopeProviderId`. */
+export const isSourceKey = (key: string): boolean => /(?:source|provider)Id$/i.test(key);
 const isSourceListKey = (key: string): boolean => /(?:source|provider)Ids$/i.test(key);
 
 // MARK: - Expansion
@@ -279,7 +285,7 @@ export function expandRef(ref: ComponentRefNode, entry: ComponentEntry): Composi
     next = mapChildren(next, child => rename(child, false));
     const id = instanceNodeId(ref.id, node.id, root);
     // The root takes the reference's width and its side of the hinge (`sh.fold-sides@1`); a body's own side is not read, the place says where it sits.
-    const layout = root ? { ...omitFoldSide(next.layout), span: ref.layout.span, ...(ref.layout.foldSide !== undefined ? { foldSide: ref.layout.foldSide } : {}) } : next.layout;
+    const layout = root ? { ...(ref.layout.span !== undefined ? { span: ref.layout.span } : {}), ...(ref.layout.foldSide !== undefined ? { foldSide: ref.layout.foldSide } : {}) } : next.layout;
     return next.id === id && layout === next.layout ? next : { ...next, id, layout } as CompositionNode;
   };
   // Private source names are rewritten first, so an argument that happens to equal one (a `source-id` parameter) is never rewritten.

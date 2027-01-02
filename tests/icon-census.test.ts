@@ -28,6 +28,9 @@ const census = (files: string[]) => new Set(files.flatMap(file => [...symbolsIn(
 const missing = (names: Iterable<string>) => [...names].filter(name => name.trim() && !hasGlyph(name)).sort();
 
 describe('the icon census: no requested symbol falls back to the question mark', () => {
+  it('draws the Picture-in-Picture glyphs without fallback', () => {
+    expect(missing(['pip', 'pip.enter', 'pip.exit'])).toEqual([]);
+  });
   it('draws a glyph for every symbol in the icon catalogue', () => {
     expect(missing(iconChoices.map(choice => choice.symbol))).toEqual([]);
   });

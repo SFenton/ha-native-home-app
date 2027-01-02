@@ -1,5 +1,6 @@
 import { HttpError } from './store';
 import { HubRequestError, type LiveEntityHub } from './ha-live';
+import type { RegistrySnapshot } from '../src/shared/composition/pipeline/sources';
 
 /**
  * What the Studio's style editor reads from Home Assistant: the entity list, a domain's states with their translated names, the
@@ -64,6 +65,7 @@ export async function listEntityAreas(hub: Pick<LiveEntityHub, 'request'> | unde
     if (error instanceof HubRequestError) throw new HttpError(502, 'Home Assistant areas could not be read');
     throw error;
   }
+
   if (!raw.every(Array.isArray)) throw new HttpError(502, 'Home Assistant returned unreadable areas');
   const [areaRows, deviceRows, entityRows] = raw as unknown[][];
   const safe = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255 && !credentials.some(secret => secret && value.includes(secret));
@@ -78,6 +80,31 @@ export async function listEntityAreas(hub: Pick<LiveEntityHub, 'request'> | unde
     return [{ entityId: row.entity_id, ...(typeof area === 'string' && areaIds.has(area) ? { areaId: area } : {}), ...(safe(deviceName) ? { device: deviceName } : {}) }];
   });
   return { areas, entities };
+}
+
+export async function readRegistry(hub: Pick<LiveEntityHub, 'request'> | undefined, credentials: readonly string[] = []): Promise<RegistrySnapshot> {
+  if (!hub) throw new HttpError(503, 'Home Assistant is not configured');
+  let raw: unknown[];
+  try {
+    raw = await Promise.all(['area', 'device', 'entity', 'label'].map(kind => hub.request({ type: `config/${kind}_registry/list` }, 8000)));
+  } catch (error) {
+    if (error instanceof HubRequestError) throw new HttpError(502, 'Home Assistant registries could not be read');
+    throw error;
+  }
+  if (!raw.every(Array.isArray)) throw new HttpError(502, 'Home Assistant returned unreadable registries');
+  const [areaRows, deviceRows, entityRows, labelRows] = raw as unknown[][];
+  const safe = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255 && !credentials.some(secret => secret && value.includes(secret));
+  const labels = (row: Record<string, unknown>) => Array.isArray(row.labels) ? row.labels.filter(safe) : [];
+  const names = (rows: unknown[], key: string) => rows.filter(isRecord).flatMap(row => safe(row[key]) && safe(row.name) ? [{ id: row[key], name: row.name }] : []);
+  const areas = names(areaRows, 'area_id'), labelList = names(labelRows, 'label_id');
+  const devices = new Map(deviceRows.filter(isRecord).flatMap(row => safe(row.id) ? [[row.id, row] as const] : []));
+  const entities = entityRows.filter(isRecord).flatMap(row => {
+    if (!safe(row.entity_id) || !entityPattern.test(row.entity_id)) return [];
+    const device = typeof row.device_id === 'string' ? devices.get(row.device_id) : undefined;
+    const area = row.area_id ?? device?.area_id;
+    return [{ entityId: row.entity_id, ...(safe(area) ? { areaId: area } : {}), labels: [...new Set([...labels(row), ...(device ? labels(device) : [])])], hidden: row.hidden_by !== null && row.hidden_by !== undefined, disabled: row.disabled_by !== null && row.disabled_by !== undefined }];
+  });
+  return { areas, labels: labelList, entities, revision: 0 };
 }
 
 /**

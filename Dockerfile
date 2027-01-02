@@ -27,6 +27,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=4800 DATA_DIR=/data/studio
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/dist ./dist
+COPY contract/corpus/scene ./contract/corpus/scene
 COPY server ./server
 COPY src/shared ./src/shared
 COPY run.sh ./run.sh

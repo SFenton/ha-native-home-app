@@ -38,7 +38,7 @@ const titleCase = (text: string) => text.replace(/[_-]/g, ' ').replace(/([a-z])(
 export const timeWords = (minutes: number) => { const hour = Math.floor(minutes / 60) % 24, minute = minutes % 60; return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`; };
 
 /** The entity source an operand reads, when it is a source read. Form-flow draft, result and input reads have no source path. */
-export function readOf(operand: Operand | FormFlowOperand | undefined): Extract<Operand, { type: 'read' }> | undefined {
+export function readOf(operand: Operand | FormFlowOperand | undefined): (Extract<Operand, { type: 'read' }> & {from:{type:'source';sourceId:string;path:string[]}}) | undefined {
   if (operand?.type !== 'read' || operand.from.type !== 'source') return undefined;
   const { sourceId, path } = operand.from;
   return { type: 'read', from: { type: 'source', sourceId, path }, as: operand.as, missing: 'unavailable' };
@@ -110,7 +110,7 @@ export function entityOfSource(ctx: NameContext, sourceId: string): string | und
   return source?.kind === 'ha-entity' && source.entityId?.type === 'literal' && typeof source.entityId.value === 'string' ? source.entityId.value : undefined;
 }
 
-/** The short name of what an operand gives: "Garage Door", "Garage Door · temperature", "Time", or its fixed text. */
+/** The short name of what an operand gives: "Entry Door", "Entry Door · temperature", "Time", or its fixed text. */
 export function operandName(operand: Operand | FormFlowOperand, ctx: NameContext): string {
   const special = logicOperandName(operand, ctx.logic);
   if (special !== undefined) return special;
@@ -120,6 +120,7 @@ export function operandName(operand: Operand | FormFlowOperand, ctx: NameContext
       if (operand.from.type === 'draft') return titleCase(operand.from.key);
       if (operand.from.type === 'result') return `${titleCase(operand.from.operation)} · ${operand.from.path.map(titleCase).join(' · ')}`;
       if (operand.from.type === 'input') return 'Input';
+      if (operand.from.type === 'local-state') return titleCase(operand.from.stateId);
       const { sourceId, path } = operand.from, source = ctx.document.dataSources.find(item => item.id === sourceId);
       const entity = entityOfSource(ctx, sourceId);
       if (entity) {
@@ -226,7 +227,7 @@ const entityRead = (operand: Operand | FormFlowOperand, isEntity: (sourceId: str
 export function closeLeaf(leaf: Leaf, isEntity: (sourceId: string) => boolean = () => true): Predicate {
   const { left, comparison, right } = leaf;
   const literals = right.every(item => item.type === 'literal');
-  if (left.type === 'read' && entityRead(left, isEntity) && literals) {
+  if (left.type === 'read' && left.from.type === 'source' && entityRead(left, isEntity) && literals) {
     const { sourceId, path } = left.from;
     const texts = right.map(item => (item as { value: Json }).value);
     if ((comparison === 'is' || comparison === 'is not' || comparison === 'is one of' || comparison === 'is not one of') && texts.length && texts.every(item => typeof item === 'string')) {

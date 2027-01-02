@@ -5,17 +5,16 @@ import { z } from 'zod/v4';
 import { buildAllowedHosts, isAllowedHostHeader } from './allowed-hosts';
 import { isLoopbackHost, localDevelopment, type ServerConfig } from './config';
 import { HomeAssistantClient, PICTURE_ENTITY } from './ha';
-import { openLiveSession, pictureWanted, wantedAttributes, wantedEntities } from './ha-live';
+import { documentEntityIds, openLiveSession, pictureWanted, staticArtworkWanted, wantedAttributes, wantedEntities } from './ha-live';
 import { listEntityAreas } from './ha-entities';
-import { draftTodoIds } from './native-home';
 import { registerFlowRun } from './flow-run';
+import { registerHttpConnections } from './http-connections';
 import { HttpError, StudioStore } from './store';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { validateCompositionPublication } from './composition';
 import { canonicalCompositionJSON, CompositionValidationError, MAX_COMPOSITION_ENVELOPE_BYTES, parseCompositionJSON } from '../src/shared/composition/json';
 import { compositionDocumentSchema } from '../src/shared/composition/schema';
 import { importHouseLayout } from '../src/shared/composition/house-import';
-import { migrateComposition } from '../src/shared/composition/migrate';
 import { matchesServedDocument } from './ha-publication';
 import { formatCompositionIssue } from '../src/shared/composition/workspace';
 import { prepareDraft } from './studio-logic/prepare';
@@ -190,7 +189,7 @@ export function createApp(store: StudioStore, config: ServerConfig) {
   app.post('/native/api/ha/start-from-published', async (req, res) => {
     const { expectedRevision } = publishSchema.parse(req.body);
     const live = await ha.publication.liveDocument();
-    const saved = await store.native.replaceDraft(migrateComposition(live.document).document, expectedRevision);
+    const saved = await store.native.replaceDraft(live.document, expectedRevision);
     res.json({ revision: saved.revision, publishedRevision: live.revision, backup: await store.native.latestBackup() ?? null });
   });
   // What the Studio does when it opens (read only). `start`: the draft has no edits the app lacks, so it starts from the published
@@ -253,6 +252,10 @@ export function createApp(store: StudioStore, config: ServerConfig) {
   app.get('/native/api/ha/areas', async (_req, res) => {
     res.json(await listEntityAreas(ha.live, [config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? '']));
   });
+  app.get('/native/api/ha/registry', async (_req, res) => {
+    if (!ha.live) return res.status(503).json({ error: 'Home Assistant is not configured' });
+    res.json(await ha.live.registrySnapshot([config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? '']));
+  });
   app.get('/native/api/ha/entity-states', async (req, res) => {
     res.json(await ha.entities.states(z.strictObject({ entityId: z.string().max(160) }).parse(req.query).entityId));
   });
@@ -260,7 +263,8 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     res.json({ exists: await ha.entities.exists(z.strictObject({ id: z.string().max(160) }).parse(req.query).id) });
   });
   // Runs a draft Data Flow against live Home Assistant: read only (see flow-run.ts).
-  registerFlowRun(app, ha.live, [config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? '']);
+  registerFlowRun(app, ha.live, [config.haToken ?? '', config.supervisorToken ?? '', config.authToken ?? ''], ha.brokerTransport);
+  registerHttpConnections(app, ha.brokerTransport);
   app.get('/native/api/published', (req, res) => {
     const published = store.native.getPublished();
     const etag = `"native-${published.publisherId}-${published.revision}"`;
@@ -297,7 +301,7 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     const cancelled = new AbortController();
     const close = () => { if (!res.writableEnded) cancelled.abort(); };
     res.once('close', close);
-    try { res.json(await ha.nativeHome(cancelled.signal, draftTodoIds(store.native.peekDraft().document))); }
+    try { res.json(await ha.nativeHome(cancelled.signal, documentEntityIds(store.native.peekDraft().document))); }
     finally { res.removeListener('close', close); }
   });
   /**
@@ -335,10 +339,20 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     if (!ha.configured) throw new HttpError(503, 'Home Assistant is not configured');
     const draft = store.native.peekDraft();
     const references = await ha.liveReferences();
-    if (!pictureWanted(entityId, wantedEntities(() => references, () => draft)(), draft.document)) throw new HttpError(404, 'Unknown picture');
+    if (!pictureWanted(entityId, wantedEntities(() => references, () => draft)(), draft.document, ha.live?.cache)) throw new HttpError(404, 'Unknown picture');
     const cancelled = new AbortController();
     res.once('close', () => { if (!res.writableEnded) cancelled.abort(); });
     const picture = await ha.picture(entityId, cancelled.signal);
+    res.set({ 'Content-Type': picture.contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).send(picture.body);
+  });
+  app.get('/api/live/static-artwork', async (req, res) => {
+    if (!authenticated(req)) throw new HttpError(401, 'Authentication required');
+    const path = typeof req.query.path === 'string' ? req.query.path : '';
+    if (!staticArtworkWanted(path, store.native.peekDraft().document)) throw new HttpError(404, 'Unknown artwork');
+    if (!ha.configured) throw new HttpError(503, 'Home Assistant is not configured');
+    const cancelled = new AbortController();
+    res.once('close', () => { if (!res.writableEnded) cancelled.abort(); });
+    const picture = await ha.staticArtwork(path, cancelled.signal);
     res.set({ 'Content-Type': picture.contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).send(picture.body);
   });
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Unknown API endpoint' }); });

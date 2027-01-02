@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { decodeCompositionPublication } from '../server/composition';
+import { ensureFixtureStyles } from './tilecontract-lib';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 
@@ -158,10 +159,8 @@ reject('grammar-predicate-depth-over-eight', 'Predicates nest at most eight leve
 reject('grammar-when-unknown-without-rule', 'whenUnknown means nothing without a visibleWhen.', [text('t', { whenUnknown: 'show' })]);
 reject('grammar-visible-when-in-module-list', 'A module list lets no child go: a visibleWhen on one of its rows is refused.',
   [section('module-list', [toggle('t', {}, { visibleWhen: { type: 'viewer', isAdmin: true } })])]);
-reject('grammar-visible-when-in-paged-row', 'A paged row lets no child go.',
-  [node('p', 'paged-row', { props: { perPage: 2, pageLabel: 'Page', showsIndicator: true }, children: [text('t', { visibleWhen: { type: 'viewer', isAdmin: true } })] })]);
-reject('grammar-visible-when-in-room-section', 'A room section lets no child go.',
-  [node('r', 'room-section', { props: { arrangement: 'grid', leadJoinsAtRegularWidth: false }, children: [text('t', { visibleWhen: { type: 'viewer', isAdmin: true } })] })]);
+accept('grammar-visible-when-in-carousel', 'A carousel allows a direct child visibility rule.',
+  [node('p', 'carousel', { props: { sizing: { type: 'page' }, spacing: { type: 'token', name: 'm' }, snap: 'page' }, children: [text('t', { visibleWhen: { type: 'viewer', isAdmin: true } })] })]);
 reject('grammar-selected-when-unknown-tab', 'An automatic rule names one of the local tabs.',
   [node('tabs', 'local-tabs', { props: { stateId: 'panel', transition: 'canonical-swap@1', automatic: [{ tabId: 'zzz', selectedWhen: isOn }] },
     tabs: [{ id: 'a', label: 'A', children: [] }, { id: 'b', label: 'B', children: [] }] })], { localState: [panel] });
@@ -242,6 +241,7 @@ for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.j
 for (const item of cases) {
   const file = `${item.outcome}/${item.name}.json`;
   const draft = envelope(item);
+  ensureFixtureStyles(draft.document);
   let issue: J | undefined;
   if (item.outcome === 'accept') {
     const gate = base.capabilities.includes('sh.tile-ink-default@1');

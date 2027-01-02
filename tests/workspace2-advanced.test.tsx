@@ -27,7 +27,7 @@ const fold = () => screen.getByRole('button', { name: 'Advanced' });
 
 describe('pick 7A: Advanced opens in place', () => {
   it('is a fold, closed by default, with aria-expanded, and pushes no page', () => {
-    panel(home, entries(home, 'status-chip')[0]);
+    panel(home, entries(home, 'status-pill')[0]);
     expect(fold().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('button', { name: 'Copy ID' })).toBeNull();
     fireEvent.click(fold());
@@ -43,7 +43,7 @@ describe('pick 7A: Advanced opens in place', () => {
   });
 
   it('names what the app fixes in one line, built from the node’s single-value fields', () => {
-    const chip = entries(home, 'status-chip')[0];
+    const chip = entries(home, 'status-pill')[0];
     panel(home, chip);
     fireEvent.click(fold());
     const expected = fixedLine(gatherFixed(home, chip.path))!;
@@ -56,7 +56,7 @@ describe('pick 7A: Advanced opens in place', () => {
   });
 
   it('keeps it open per node type for the session', () => {
-    const chips = entries(home, 'status-chip'), others = entries(home, 'climate-control');
+    const chips = entries(home, 'status-pill'), others = entries(home, 'climate-control');
     expect(chips.length).toBeGreaterThan(0);
     const first = panel(home, chips[0]);
     fireEvent.click(fold());
@@ -100,10 +100,10 @@ describe('pick 7A: Advanced opens in place', () => {
 });
 
 describe('G4: the ID row', () => {
-  const idOf = (document: CompositionDocument) => entries(document, 'status-chip')[0].node!.id;
+  const idOf = (document: CompositionDocument) => entries(document, 'status-pill')[0].node!.id;
 
   it('is one row: the label, the field and the Copy button share a line', () => {
-    panel(home, entries(home, 'status-chip')[0]);
+    panel(home, entries(home, 'status-pill')[0]);
     fireEvent.click(fold());
     const row = document.querySelector<HTMLElement>('.w2-id-row')!;
     const label = within(row).getByText('ID'), field = row.querySelector<HTMLElement>('.w2-id-field')!, copy = within(row).getByRole('button', { name: 'Copy ID' });

@@ -1,5 +1,5 @@
 import type { CompositionNode, StackProps } from '../shared/composition/schema';
-import { followChildren } from '../shared/composition/components';
+import { followChildren, followOverlay } from '../shared/composition/components';
 import { createId as uid } from '../shared/ids';
 import { copySubtree } from './editors/provenance';
 
@@ -26,6 +26,7 @@ export function cloneNode(node: CompositionNode): CompositionNode {
       const children = item.children as (Record<string, unknown> & { id: string })[], before = children.map(({ id }) => ({ id }));
       children.forEach(fresh);
       if (item.type === 'stack') Object.assign(item.props as StackProps, followChildren(item.props as StackProps, before, children));
+      if (item.type === 'overlay') Object.assign(item.props as { anchors: { childId: string }[] }, followOverlay(item.props as { anchors: { childId: string }[] }, before, children));
     }
     if (Array.isArray(item.tabs)) (item.tabs as { children?: Record<string, unknown>[] }[]).forEach(tab => tab.children?.forEach(fresh));
   };
@@ -35,23 +36,19 @@ export function cloneNode(node: CompositionNode): CompositionNode {
 
 /** The app's name for a node type (the glossary in the spec), else the type in words. */
 export const typeNames: Record<string, string> = {
-  'action-tile': 'Action tile', 'navigation-tile': 'Navigation tile', 'status-chip': 'Status chip', 'status-rail': 'Status rail', section: 'Section',
+  'picture-surface': 'Picture Surface', 'navigation-tile': 'Navigation tile', 'status-pill': 'Status pill', 'status-rail': 'Status rail', section: 'Section',
   'tile-grid': 'Tile grid', row: 'Row', 'primary-button': 'Button', text: 'Text', 'camera-tile': 'Camera tile', 'climate-control': 'Climate',
-  'weather-panel': 'Weather', stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'room-card': 'Room card', 'settings-link': 'Settings link', 'account-header': 'Account header', 'local-tabs': 'Tabs', overlay: 'Overlay',
+  stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'settings-link': 'Settings link', 'local-tabs': 'Tabs', overlay: 'Overlay',
+
   dial: 'Dial', 'arc-track': 'Arc', 'dial-control': 'Dial Control', 'inline-alert': 'Inline Alert', 'schedule-editor': 'Schedule editor',
 };
 const plainType = (type: string) => type.replace(/-/g, ' ').replace(/^\w/, letter => letter.toUpperCase());
 
 /**
- * The plain names of a node type's primitives: `vacuum-control` is one node type with fourteen kinds, so the tree names a node by
+ * The plain names of a node type's primitives: `legacy-control` is one node type with fourteen kinds, so the tree names a node by
  * the primitive it is. The kinds stay separate building blocks; only the words differ. `climate-control` is named the same way.
  */
 export const primitiveNames: Record<string, Record<string, string>> = {
-  'vacuum-control': {
-    card: 'Vacuum tile', map: 'Map', status: 'Readout', notices: 'Vacuum notices', 'auto-clean': 'Auto-clean switch', settings: 'Cleaning settings',
-    command: 'Command', choice: 'Choice', consumable: 'Consumable', report: 'Cleaning report', outcomes: 'Cleaning outcomes', target: 'Cleaning target',
-    'clear-area': 'Clear area', 'area-editor': 'Area editor',
-  },
   'climate-control': {
     dial: 'Dial Control', toggle: 'Climate switch', 'explicit-switch': 'Climate switch', check: 'Climate check', mode: 'Mode picker', fan: 'Fan picker', preset: 'Preset picker',
     options: 'Climate options', hub: 'Climate hub', notice: 'Climate notice', status: 'Climate status', link: 'Climate link', 'room-tile': 'Room climate tile',
@@ -61,11 +58,11 @@ export const primitiveNames: Record<string, Record<string, string>> = {
 export interface NodeLike { type: string; props?: unknown }
 const kindOf = (node: NodeLike): string | undefined => {
   const props = node.props as { kind?: unknown; primitive?: { kind?: unknown } } | undefined;
-  const kind = node.type === 'vacuum-control' ? props?.primitive?.kind : props?.kind;
+  const kind = props?.kind;
   return typeof kind === 'string' ? kind : undefined;
 };
 /**
- * The name the Studio shows for a node type, or, given the node, for the primitive it is ("Vacuum tile", not "Vacuum control").
+ * The name the Studio shows for a node type, or, given the node, for the primitive it is ("Robot tile", not "Robot control").
  * The single source of display names: the tree, the inspector, the breadcrumb and the untitled-node words all come through here.
  */
 export function typeName(type: string | NodeLike): string {

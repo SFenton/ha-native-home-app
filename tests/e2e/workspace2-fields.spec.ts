@@ -181,14 +181,7 @@ test('acceptance 2: every editable field of every kind of node is reachable from
     const panel = await selectNode(page, entry.key, entry.node.title);
     await expect(panel.getByRole('heading', { name: entry.node.title, exact: true }), `${entry.key} opens its own properties`).toBeVisible();
     const paths = await reachable(panel);
-    // The Add choice fixes the action-tile variant. Changing its projection alone would leave incompatible fields.
-    const fixedProjection = entry.node.type === 'action-tile' ? [...entry.path, 'binding', 'projection'].join('/') : undefined;
-    if (fixedProjection) expect(paths.has(fixedProjection), `${entry.key} does not edit its tile variant in place`).toBe(false);
-    if (entry.node.type === 'action-tile' && entry.node.binding?.projection === 'power-tile@1') {
-      const sourcePath = [...entry.path, 'binding', 'sourceId'].join('/');
-      await expect(panel.locator(`[data-field-path="${sourcePath}"]`).getByRole('button', { name: 'Entity', exact: true })).toBeVisible();
-    }
-    const result = missing(entry.path, entry.node, nodeSkip, paths, fixedProjection);
+    const result = missing(entry.path, entry.node, nodeSkip, paths);
     checked += result.checked; if (hidden) inTabs++;
     // A visibility entity that is the node's own entity is drawn once, as the Entity row (Studio spec, Rule 1: one row per value).
     misses.push(...result.misses.filter(path => !path.endsWith('props/visibility/sourceId')).map(path => `${entry.node?.type} ${entry.id}: ${path}`));
@@ -233,7 +226,8 @@ test('acceptance 2: every editable field of the project is reachable from the Pr
   const doc = withLaunch();
   const parts: { item: string; scope: () => Locator; value: unknown; path: Path; skip: (key: string) => boolean; close: () => Promise<void> }[] = [
     { item: 'Rename', value: doc.name, path: ['name'], skip: () => false },
-    { item: 'Data', value: isPhone(page) ? doc.dataSources : doc.dataSources.map((source: CompositionDocument['dataSources'][number]) => source.kind === 'ha-entity' ? {} : source), path: ['dataSources'], skip: () => false },
+    // Pipelines belong to the Flows surface, not the Data source inspector; their literal records are authored in that editor.
+    { item: 'Data', value: doc.dataSources.map((source: CompositionDocument['dataSources'][number]) => (source.kind === 'model' && source.model === 'pipeline@1') || (!isPhone(page) && source.kind === 'ha-entity') ? {} : source), path: ['dataSources'], skip: () => false },
     { item: 'Local State', value: doc.localState, path: ['localState'], skip: () => false },
     { item: 'Live Activities', value: doc.liveActivities, path: ['liveActivities'], skip: () => false },
     { item: 'App Launch', value: doc.bootstrap, path: ['bootstrap'], skip: () => false },

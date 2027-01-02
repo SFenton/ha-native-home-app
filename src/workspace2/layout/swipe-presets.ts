@@ -1,7 +1,7 @@
 import type { Operand } from '../../shared/composition/expression';
 import { defaultDetent, detentOf, MAX_SWIPE_DETENTS, MAX_SWIPE_STEPS, swipeSteps, type SwipeTile, type TileSwipe } from '../../shared/composition/tile-swipe';
 import { numberText } from '../../preview2/tile-swipe';
-import { lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-templates';
+import { lightSwipeEnabled, lightSwipeValue } from '../../shared/composition/light-operands';
 import { commitPreset, LIGHT_FADE_SECONDS } from '../commit-presets';
 
 /**

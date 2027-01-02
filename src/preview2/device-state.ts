@@ -93,7 +93,6 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
       const trackingAllowed = !gate || (read(gate.selectedEntityId)?.state === 'on'
         && (!gate.criticalEntityId || read(gate.criticalEntityId)?.state === gate.criticalOption)
         && (!gate.trackedEntityId || read(gate.trackedEntityId)?.state !== 'on'));
-      const homeAway = input.homeAway, reason = read(homeAway?.reasonEntityId)?.state;
       return done(source.model, phaseFor(loaded, entity), {
         entityId: input.entityId, state: entity?.state, isOn: entity?.state === 'on' || (entity?.entityId.startsWith('climate.') === true && live(entity) && entity.state !== 'off'),
         toggleEnabled: Boolean(loaded && lead && trackingAllowed),
@@ -103,21 +102,9 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         menuTarget: target, menuMode: selected?.state, menuFan: selected?.fanMode,
         menuModes: selected?.hvacModes, menuFans: selected?.fanModes,
         menuEnabled: loaded && !!selected && !['unknown', 'unavailable'].includes(selected.state) && trackingAllowed,
-        homeMode: homeAway ? climateStatus(read(homeAway.modeEntityId)?.state) : undefined,
-        homeReason: reason?.trim() && reason !== 'unknown' && reason !== 'unavailable' ? reason : undefined,
-        homeAway: homeAway ? selected?.awayModeActive ?? read(homeAway.fallbackEntityId)?.state === 'on' : undefined,
-        homeVacation: homeAway ? read(homeAway.vacationEntityId)?.state === 'on' : undefined,
         dialSetpoint: dialRange ? low : finiteNumber(dial?.temperature), dialHigh: dialRange ? high : undefined, dialReading: finiteNumber(dial?.currentTemperature),
         dialAction: dial ? titleCase(dialAction) : undefined, dialThermal: dial ? dialThermal : undefined,
         dialRange: dial ? dialRange : undefined, dialDimmed: dial ? !dialRange && dial.state === 'off' && dialThermal === 'idle' : undefined,
-      });
-    }
-    case 'custom-lights@1': {
-      const input = source.inputs, manual = read(input.manualEntityId), mode = read(input.modeEntityId);
-      return done(source.model, phaseFor(loaded, manual, mode), {
-        manualEntityId: input.manualEntityId, manualOn: manual?.state === 'on', mode: live(mode) ? mode!.state : undefined, modes: input.fallbackModes, customMode: input.customMode,
-        manualTitle: input.manualTitle, modeTitle: input.modeTitle, sectionTitle: input.sectionTitle,
-        swatch: input.palettes.find(palette => palette.mode === (mode?.state ?? input.customMode))?.colors.map(color => `rgb(${color.red} ${color.green} ${color.blue})`),
       });
     }
     case 'sprinkler-controller@1': {
@@ -129,45 +116,6 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         next: live(next) ? next!.state : undefined, hubConnected: live(hub) ? hub!.state === 'on' : undefined, fault: read(c.faultEntityId)?.state === 'on',
         mode: read(c.modeEntityId)?.state, rainDelay: read(c.rainDelayEntityId)?.state === 'on', smart: read(c.smartWateringEntityId)?.state === 'on',
         watering: zones.some(zone => zone.valve === 'open'), stateText: read(c.stateEntityId)?.state, zones, last: zones.find(zone => zone.last)?.last,
-      });
-    }
-    case 'vacuum@1': {
-      const d = source.inputs, entity = read(d.entityId), battery = read(d.batteryEntityId), pick = (id?: string) => live(read(id)) ? read(id)!.state : undefined;
-      const text = (id: string) => { const found = read(id); return live(found) ? `${found!.state}${found!.unit ? ` ${found!.unit}` : ''}` : null; };
-      return done(source.model, phaseFor(loaded, entity), {
-        state: entity?.state, battery: numericState(battery) ?? (live(entity) ? entity!.batteryLevel : undefined), status: pick(d.statusEntityId), error: pick(d.errorEntityId),
-        mode: pick(d.modeTextEntityId) ?? pick(d.modeEntityId), fan: pick(d.fanEntityId), water: pick(d.waterEntityId), passes: pick(d.passesEntityId),
-        // The `options` of each select, for the pull-down menus (`VacuumController.setting`).
-        modeOptions: optionsOf(read(d.modeEntityId)), fanOptions: optionsOf(read(d.fanEntityId)), waterOptions: optionsOf(read(d.waterEntityId)), passesOptions: optionsOf(read(d.passesEntityId)),
-        dock: pick(d.dockControls?.dockStatusEntityId),
-        consumables: d.consumables.map(item => ({ title: item.title, text: text(item.entityId) })),
-        autoRooms: d.autoCleanDisabledRooms.map(room => ({ title: room.title, on: read(room.entityId)?.state === 'on' })),
-        zones: d.zones.map(zone => ({ title: zone.title, icon: zone.icon, mapName: zone.mapName ?? zone.title, on: read(zone.entityId)?.state === 'on' })),
-        mapId: d.vacuumMapId,
-        autoTitle: d.autoCleanControl?.title, autoEntityId: d.autoCleanControl?.entityId, autoKind: d.autoCleanControl?.kind,
-      });
-    }
-    case 'media-remote@1': {
-      const provider = sources.get(source.inputs.providerId);
-      if (!provider || provider.kind !== 'model' || provider.model !== 'media-remote-config@1') return done(source.model, loaded ? 'unavailable' : 'loading', {});
-      const c = provider.inputs, media = read(c.mediaEntityId), volume = read(c.volumeEntityId);
-      const device = (title: string, entityId: string, stateEntityIds: string[] | undefined, activeStates: string[], labels: Record<string, string>, key?: string) => {
-        const entity = read(stateEntityIds?.[0] ?? entityId), state = entity?.state;
-        return { title, key: key ?? null, state: state ?? null, text: state && !isDeadState(state) ? labels[state] ?? null : null, active: !!state && activeStates.includes(state) };
-      };
-      const sync = c.lightSync, input = sync ? read(sync.hdmiInputEntityId) : undefined, inputOptions = optionsOf(input);
-      return done(source.model, phaseFor(loaded, media, volume), {
-        mediaState: media?.state, isOn: live(media) && !['off', 'standby'].includes(media!.state), volume: volume?.volumeLevel, muted: volume?.isVolumeMuted,
-        apps: c.apps.map(app => {
-          const entity = read(app.stateEntityId);
-          return { title: app.title, available: !app.stateEntityId || live(entity), active: !!entity && app.activeStates.includes(entity.state) };
-        }),
-        devices: c.devices.map(item => device(item.title, item.entityId, item.stateEntityIds, item.activeStates, item.stateLabels)),
-        cards: c.cards.map(item => device(item.configuration.title, item.configuration.entityId, item.configuration.stateEntityIds, item.configuration.activeStates, item.configuration.stateLabels, item.key)),
-        hue: sync ? { power: read(sync.powerEntityId)?.state ?? null, sync: read(sync.lightSyncEntityId)?.state ?? null, mode: read(sync.syncModeEntityId)?.state ?? null,
-          intensity: read(sync.intensityEntityId)?.state ?? null, brightness: numericState(read(sync.brightnessEntityId)) ?? null, input: input?.state ?? null,
-          inputOptions, inputAvailable: live(input) && inputOptions.length > 0,
-          connected: sync.hdmiStatusEntityIds.map(id => read(id)?.state ?? null) } : undefined,
       });
     }
     default: return undefined;

@@ -7,8 +7,7 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
 - `reject/*.json`: ordinary cases must fail with the recorded first issue, sorted by pointer then code.
   Pending cases record the released reader's refusal in `issue` and Studio's result in `studioIssue` (absent for acceptance).
   The files are raw bytes; some (duplicate keys) are not producible by `JSON.stringify`.
-- `index.json`: every file once, its expected outcome and a note. A few older entries still carry a `houseScripts` list;
-  it is ignored now that the app accepts any script (no house document is needed).
+- `index.json`: every file once, its expected outcome and a note. Generic script calls no longer need a house document.
 - `capabilities.pending.json`: Studio-owned, sorted. Capabilities Studio compiles but does not publish to the supported release yet.
   Shipped and pending are disjoint; Studio's supported list is their union. Once the compatible reader ships, update the shipped
   list, drop the promoted IDs from the pending list, and update the affected `pending-*` cases to reflect the reader's actual outcome.
@@ -28,32 +27,28 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
   capability, plus hand-authored provider documents (`device-*`), `family-modal-handoff` and the `collection-pull-to-refresh-*` pair.
 
 Origin of the reject cases: the five bedroom fields the app removed (`tonightScript`, `outsideScheduleScript`,
-`scheduleSetTopic`, `hotFlashBrokerScript`, `householdAwayScript`), remote commands outside the per-slot service
-vocabulary (`ServerUIServiceVocabulary.swift`), keys that are equal only after Unicode NFC normalisation, an unknown
+`scheduleSetTopic`, `hotFlashBrokerScript`, `householdAwayScript`), keys that are equal only after Unicode NFC normalisation, an unknown
 capability, a capability manifest that does not match the document, schema 1 envelopes, the reserved `__proto__`
 key, Home-node actions that try `replace`, and a non-boolean `pullToRefresh`.
 
 The `grammar-*` files (17 accept, 43 reject) cover the generic grammar of native-home commit 7154723: `call-service`
 actions, bound controls (toggle, stepper, slider, choice, button), the operand and predicate language, `visibleWhen`
 on nodes and tabs with `whenUnknown`, and `selectedWhen` on local tabs. They are written by
-`scripts/generate-grammar-corpus.ts` from the shared first-slice fixture; do not edit them by hand. The eight remote
-vocabulary rejects became accepts when the per-slot service tables and the house-script check were removed
-(native-home 4237c97).
+`scripts/generate-grammar-corpus.ts` from the shared first-slice fixture; do not edit them by hand.
 
-The `todo-collection-*` files (5 accept, 18 reject) cover the `todo-collection@1` source, the record page that house
-configuration's `chores.pages` used to define: lists with an optional user-id rule and completion script, what Add creates,
-the empty state and the resident variant. They are written by `scripts/generate-todo-collection-corpus.ts` from the same
-fixture; do not edit them by hand. `todo-collection-collection-without-source` records that a todo collection node whose
-source is not defined still compiles: the app shows nothing for it and never reads house configuration.
+W19 uses generic `pipeline@1` records and `repeat` instead of a todo collection.
+`scripts/generate-w19-corpus.ts` writes viewer name, tab badges and dynamic choice
+provider cases; `scripts/profile-badges-corpus.ts` owns shipped avatar cases.
 
 The `state-style-*` files (8 accept, 26 reject, and the `fills` cases below) cover `sh.state-style@1`: the document-level style library (rules, fallback,
 actions, request settings, the closed indicator list, the arc refused on a state with an action) and the `state-tile` node
-(style id, the tile's built-in style, per-state overrides). They are written by `scripts/generate-state-style-corpus.ts`; do not
+(a required authored style id and per-state overrides). They are written by `scripts/generate-state-style-corpus.ts`; do not
 edit them by hand. The `state-style-fills-*` files (6 compiled, 12 refused; a compiled case is `accept/state-style-fills-*`) cover `sh.state-style-fills@1`, shipped:
 a per-state `fill` (the document's `solid-rgb`) on a rule or the fallback, and the style's `hiddenWords`. The refused ones are a bad channel, a
 fill that is not a `solid-rgb`, a fill on a tile override, a rule that gives `unavailable` a class other than unknown, and bad hidden words.
-`state-styles/built-in.json` is the eight built-in styles as data: not a case, but a fixture the Studio and the
-app both test their own built-in data against.
+`scripts/generate-w06-generic-corpus.ts` writes artwork, generic alert and navigation cases. Studio presets are copied into documents;
+there is no built-in wire fixture. The 10 presets are `garage-door`, `lock`, `blind`, `robot-vacuum`, `robot-mower`,
+`switch-plain`, `boolean-plain`, `binary-detector`, `binary-notice` and `binary-connectivity`.
 Robot uses `house` while docked and `robotic.vacuum` for every other state and the fallback, matching native `StateStyle.robot`.
 
 The `component-values-*` files (8 pending accepts, `reject/pending-component-values-*`, and 13 refused) cover `sh.component-values@1`, pending: a parameter of the kind
@@ -157,8 +152,8 @@ and Swift disagree (text order, text equality, number text, rounding) and the st
 a step on data the compiler refuses, to pin that evaluation is total; `expectedShape` is the hand-written shape after the steps. Written by
 the same generator, with hand-written expectations: do not edit by hand.
 
-The `profile-badges-` files (and their `pending-` twins) cover the four ids of the Profile Icon and badges lane (`sh.shell-profile@1`, `sh.avatar@1`, `sh.badge-spoken@1`, `sh.badge-nodes@1`): the header's `profile` block, the `avatar` node, `spoken` on a value badge and a badge on `action-tile`, `light-group-tile`, `room-card`,
-`room-chip`, `settings-link`, `avatar` and a drawn header `button`. They are written by `scripts/profile-badges-corpus.ts` through `generate-expression-corpus.ts`; do not edit them by hand. Show at Most and Spoken As are the Studio's, never published: the cases hold what they work out into, and a case that leaves `cap` or a
+The `profile-badges-` files (and their `pending-` twins) cover the four ids of the Profile Icon and badges lane (`sh.shell-profile@1`, `sh.avatar@1`, `sh.badge-spoken@1`, `sh.badge-nodes@1`): the header's `profile` block, the `avatar` node, `spoken` on a value badge and a badge on
+`settings-link`, `avatar` and a drawn header `button`. They are written by `scripts/profile-badges-corpus.ts` through `generate-expression-corpus.ts`; do not edit them by hand. Show at Most and Spoken As are the Studio's, never published: the cases hold what they work out into, and a case that leaves `cap` or a
 Spoken As line in a badge is refused as an unknown field. The `badge-cap-*` and `badge-spoken-*` evaluation cases pin `resolveBadge`: the answer carries `spoken` (the words, or `null` for the drawn text) only when the badge has a `spoken` operand. `badge-chrome-button` (a drawn header badge) declares `sh.badge-nodes@1` and is pending with them.
 
 The `component-`, `ref-`, `param-` and `body-` files (and their `pending-` twins) cover the lane L-linked id `sh.component-ref@1`: the `componentLibrary`

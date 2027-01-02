@@ -3,6 +3,9 @@ import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
 import { expandRef, fieldSteps, findNodePath } from '../shared/composition/components';
 import type { ComponentEntry, ComponentRefNode, CompositionDocument } from '../shared/composition/schema';
 import { useDeepRows } from './editors/overrides';
+import { SelectField } from '../ui';
+import { templates } from '../shared/composition/templates';
+import { resolveRequiredStyle } from '../shared/composition/templates/power-styles';
 import { labelFor, type FieldGroup } from './labels';
 import { paramLabel, resetValue, setValue, type Param } from './params';
 import { ObjectRows, useRows } from './rows';
@@ -24,8 +27,18 @@ export default function PlaceValueRow({ document, component, refPath, param, say
   const binding = component.bindings?.find(item => item.param === param.name && item.nodeId !== undefined);
   const inside = binding?.nodeId !== undefined ? findNodePath(component.node, binding.nodeId) : undefined;
   const label = paramLabel(param);
+  const option = templates.find(template => template.id === component.id || component.id.startsWith(`${template.id}-`))?.questions.find(question => question.param === param.name && question.options);
   const own = Boolean(ref.values && Object.hasOwn(ref.values, param.name));
   const shown = useMemo(() => replaceAt(document, refPath, expandRef(ref, component)), [document, refPath, ref, component]);
+  if (option?.options) return <SelectField label={label} value={String(ref.values?.[param.name] ?? option.initial?.({ entityId: ref.args?.entity ?? '' }) ?? '')} options={[...option.options]} onChange={value => {
+    const style = option.param === 'look' ? `binary-${value}` : undefined;
+    const styles = document.stateStyles?.styles ?? [];
+    const required = templates.find(template => template.id === component.id || component.id.startsWith(`${template.id}-`))?.styles.find(item => item.id === style);
+    const resolved = required ? resolveRequiredStyle(styles, required) : undefined;
+    const next = resolved ? { ...ref.values, [param.name]: value, style: resolved.id } : { ...ref.values, [param.name]: value };
+    const withStyle = resolved?.add ? { ...document, stateStyles: { type: 'state-styles@1' as const, styles: [...styles, resolved.add] } } : document;
+    onChange(replaceAt(withStyle, [...refPath, 'values'], next));
+  }}/>;
   if (!binding || !inside) return null;
   const nodePath = [...refPath, ...inside], steps = fieldSteps(binding.field), fieldPath = [...nodePath, ...steps];
   const apply = (next: CompositionDocument) => {

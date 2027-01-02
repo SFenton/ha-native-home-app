@@ -1,0 +1,99 @@
+Video
+Video · Home › Cameras
+Title
+Entity
+camera.demo_entity_119
+Aspect
+Source
+1:1
+4:3
+3:2
+16:9
+Card
+Remove
+Fit
+Cover
+Contain
+Remove
+Corners
+None
+Placeholder Symbol
+None
+Accessibility
+None
+Width
+Automatic
+Half
+Full
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Only a page’s top-level sections take a side.
+Behavior
+Only show when
+Always
+Advanced
+
+[names]
+More
+Close
+Remove Aspect
+Remove Fit
+Add Corners
+Add Placeholder Symbol
+Add Accessibility
+Only show when: Always.
+
+[advanced]
+Video
+Video · Home › Cameras
+Title
+Entity
+camera.demo_entity_119
+Aspect
+Source
+1:1
+4:3
+3:2
+16:9
+Card
+Remove
+Fit
+Cover
+Contain
+Remove
+Corners
+None
+Placeholder Symbol
+None
+Accessibility
+None
+Width
+Automatic
+Half
+Full
+Partly Folded
+Automatic
+Across the Top
+Leading Side
+Trailing Side
+Only a page’s top-level sections take a side.
+Behavior
+Only show when
+Always
+Advanced
+ID
+
+[names]
+More
+Close
+Remove Aspect
+Remove Fit
+Add Corners
+Add Placeholder Symbol
+Add Accessibility
+Only show when: Always.
+hc-camera-0-tile-video
+Copy ID

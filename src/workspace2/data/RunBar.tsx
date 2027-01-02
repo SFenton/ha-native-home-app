@@ -6,6 +6,7 @@ import { SAMPLE_LIMIT, clearSample, keepSample, setHideValues } from './samples'
 import { requestKind } from './flow';
 import { useFlowData } from './useFlowData';
 import { emptyLiveHint, emptyLiveSummary, runNotice, type RunData } from './runSummary';
+import { setTryValue, tryValues } from './liveRun';
 
 /** The words of the run bar: its first line, its second, and a tone for the dot. */
 export interface RunWords { head: string; note: string; tone: 'live' | 'sample' | 'demo' | 'none' }
@@ -30,7 +31,7 @@ export function runWords(inputs: PipelineInputs, data: RunData): RunWords {
     tone: notice?.state === 'stale' ? 'none' : 'live',
   };
   if (kind === 'group') {
-    const total = inputs.request.type === 'entities' ? inputs.request.entityIds.length : 0;
+    const total = inputs.request.type === 'entities' ? (inputs.request.entityIds ?? []).length : 0;
     return data.source === 'live' ? { head: typeof data.output === 'number' ? `Live · ${data.output}` : items === undefined ? 'Live' : `Live · ${items}`, note: notice?.note ?? `Follows ${total} ${total === 1 ? 'entity' : 'entities'}. Changes show here as they happen.`, tone: 'live' }
       : { head: `Demo Data${count(items)}`, note: 'Made-up values, not yours. Follows the entities when Home Assistant is connected.', tone: 'demo' };
   }
@@ -71,6 +72,7 @@ function PasteSample({ flowId, onPasted, onClose }: { flowId: string; onPasted: 
 export default function RunBar({ flowId, inputs, onSample }: { flowId: string; inputs: PipelineInputs; onSample: (json: Json) => void }) {
   const data = useFlowData(flowId, inputs);
   const [pasting, setPasting] = useState(false);
+  const [trying, setTrying] = useState(false);
   const details = { ...data, output: data.result?.status === 'ok' ? data.result.output : undefined, run: { at: data.run.answer?.at, running: data.run.running, error: data.run.error } };
   const words = runWords(inputs, details);
   const empty = emptyLiveSummary(inputs, details);
@@ -82,6 +84,12 @@ export default function RunBar({ flowId, inputs, onSample }: { flowId: string; i
     </div>
     {empty && <p className="w2-caption" data-testid="empty-live-hint">{emptyLiveHint}</p>}
     {data.run.error && <p className="w2-error-text w2-data-run-error" role="alert" data-testid="run-error">{data.run.error}</p>}
+    {inputs.parameters.length > 0 && <button type="button" onClick={() => setTrying(!trying)}>Try values</button>}
+    {trying && <div className="w2-data-paste"><p className="w2-caption">These values stay in this Studio. They are never published.</p>
+      {inputs.parameters.map(parameter => <label key={parameter.name}>{parameter.name}<input aria-label={`Try ${parameter.name}`} value={String(tryValues(flowId)[parameter.name] ?? '')} onChange={event => {
+        const raw = event.target.value;
+        setTryValue(flowId, parameter.name, raw === '' ? undefined : parameter.type === 'number' ? Number.isFinite(Number(raw)) ? Number(raw) : undefined : parameter.type === 'boolean' ? raw === 'true' : raw);
+      }}/></label>)}</div>}
     {pastes && !pasting && <div className="w2-data-run-actions">
       <button type="button" onClick={() => setPasting(true)}><ClipboardPaste size={14} aria-hidden/>Paste a Sample…</button>
       {data.sample && <button type="button" onClick={() => clearSample(flowId)}>Clear the Sample</button>}

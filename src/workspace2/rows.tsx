@@ -23,8 +23,8 @@ export { schemaAt };
 /** The words for the variants a type picker offers. */
 export const variantWords: Record<string, string> = {
   inherit: 'Same as app', replace: 'Custom', stack: 'Off', 'navigation-columns': 'On',
-  'call-service': 'Call a Service', push: 'Open Page', present: 'Open Sheet', 'select-tab': 'Switch Tab', back: 'Back', dismiss: 'Close Sheet',
-  'set-local': 'Set Local State', 'dismiss-then-push': 'Close Sheet, Open Page', domain: 'Turn On or Off',
+  'call-service': 'Call a Service', 'http-request': 'HTTP Request', push: 'Open Page', present: 'Open Sheet', 'select-tab': 'Switch Tab', back: 'Back', dismiss: 'Close Sheet',
+  'set-local': 'Set Local State', sequence: 'Action Sequence', 'dismiss-then-push': 'Close Sheet, Open Page', domain: 'Turn On or Off',
   full: 'Full', fitted: 'Fitted', all: 'All of', any: 'Any of', not: 'Not', state: 'An entity is', numeric: 'A number', viewer: 'The person using the app', 'viewer-person': 'The person is',
   literal: 'Fixed value', read: 'From an entity', control: 'From this control',
 };
@@ -59,7 +59,7 @@ export function ChooseRow({ choose, rel, below, children }: { choose: ChooseRows
 /** One field to show: where it is, what governs it and how it sits among its neighbours. */
 interface Entry { path: EditorPath; rel: EditorPath; schema: SchemaField; required: boolean; present: boolean; value: Json }
 
-const opaque = new Set(['action', 'onAction', 'offAction', 'quickLinksAction', 'profileAction', 'visibleWhen', 'selectedWhen', 'isOn', 'enabledWhen', 'flow', 'follow']);
+const opaque = new Set(['action', 'onAction', 'offAction', 'visibleWhen', 'selectedWhen', 'isOn', 'enabledWhen', 'flow', 'follow']);
 /** A free color: a `solid-rgb` fill, alone or beside the standard one. It is one control, never rows for its channels. */
 export const isColorField = (schema: SchemaField) => fieldVariants(schema).some(variant => variantName(variant) === 'solid-rgb');
 const isEmptyObject = (schema: SchemaField) => schema.type === 'object' && !Object.keys(schema.properties ?? {}).length && typeof schema.additionalProperties !== 'object';
@@ -77,10 +77,6 @@ function editableSingleChoice(path: EditorPath, name: string, resolved: SchemaFi
 function entryRequired(document: CompositionDocument, path: EditorPath, name: string, required: boolean): boolean {
   if (required) return true;
   if (path.at(-1) === 'props' && providerFormPropRequired(valueAt(document, path.slice(0, -1)), name)) return true;
-  if (path.at(-1) === 'props' && (name === 'family' || name === 'actionOrder')) {
-    const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
-    if (node?.type === 'action-tile' && node.binding.projection === 'power-tile@1') return true;
-  }
   if (path.at(-1) === 'binding' && (name === 'entityId' || name === 'sourceId')) {
     const node = valueAt(document, path.slice(0, -1)) as CompositionDocument['pages'][number]['components'][number] | undefined;
     if (node?.type === 'state-tile') return name === (isStateTileFaceBinding(node.binding) ? 'sourceId' : 'entityId');
@@ -99,11 +95,6 @@ export function gatherFixed(document: CompositionDocument, path: EditorPath, out
   const schema = selectedVariant(schemaAt(document, path), value);
   for (const [name, child] of Object.entries(schema.properties ?? {})) {
     const resolved = resolveField(child);
-    if (name === 'projection' && path.at(-1) === 'binding' &&
-        valueAt(document, [...path.slice(0, -1), 'type']) === 'action-tile') {
-      out.push(name);
-      continue;
-    }
     if (resolved.const !== undefined || resolved.enum?.length === 1) {
       if (resolved.const === 'tile-face@1' && !Object.hasOwn(value, name)) continue;
       if (!editableSingleChoice(path, name, resolved)) out.push(name);
@@ -154,8 +145,8 @@ export function summarize(document: CompositionDocument, name: string, value: Js
     if (!action) return 'Nothing';
     const page = (id: Json) => document.pages.find(item => item.id === id)?.title ?? (document.levels ?? []).find(item => item.id === id)?.title ?? String(id);
     switch (action.type) {
-      case 'push': return `Opens ${page(action.pageId)}`;
-      case 'dismiss-then-push': return `Opens ${page((action.destination as Record<string, Json>)?.pageId)}`;
+      case 'push': return typeof action.pageId === 'string' ? `Opens ${page(action.pageId)}` : 'Opens the item’s page';
+      case 'dismiss-then-push': return typeof (action.destination as Record<string, Json>)?.pageId === 'string' ? `Opens ${page((action.destination as Record<string, Json>)?.pageId)}` : 'Opens the item’s page';
       case 'present': return `Opens ${document.modals.find(item => item.id === action.modalId)?.title ?? action.modalId}`;
       case 'select-tab': return `Switches to ${document.navigation.tabs.find(item => item.id === action.tabId)?.label ?? action.tabId}`;
       case 'call-service': {

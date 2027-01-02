@@ -3,6 +3,7 @@ import { replaceAt, valueAt, type EditorPath } from '../../composition-editor';
 import { nodeTitle } from '../../shared/composition/components';
 import { buildDocumentIndex, type SelectionKey } from '../../preview2/model';
 import { makeForEntity, tileType, type Made } from './catalog';
+import { COMPONENT_LIMITS } from '../../shared/composition/components';
 
 /** Where a new or moved node lands: the child list it joins and its position in it. */
 export interface Destination {
@@ -31,7 +32,6 @@ export function ownerTitle(document: CompositionDocument, owner: SelectionKey): 
 export function endOf(document: CompositionDocument, owner: SelectionKey): Destination | undefined {
   const entry = buildDocumentIndex(document).get(owner);
   if (!entry) return undefined;
-  if (entry.node?.type === 'tile-grid' && entry.node.binding) return undefined;
   const list = entry.kind === 'page' || entry.kind === 'modal' || entry.kind === 'level' ? [...entry.path, 'components'] : entry.kind === 'node' || entry.kind === 'local-tab' ? [...(entry.bodyPath ?? entry.path), 'children'] : undefined;
   const items = list ? valueAt(document, list) : undefined;
   return list && Array.isArray(items) ? { list, index: items.length, owner } : undefined;
@@ -48,7 +48,7 @@ export function after(document: CompositionDocument, key: SelectionKey): Destina
 function containerOf(document: CompositionDocument, owner: SelectionKey): { kind: 'surface' | 'local-tab' | 'node'; type?: string; props?: Record<string, unknown>; held?: number; forOneTab?: boolean; navigationItems?: boolean } {
   const entry = buildDocumentIndex(document).get(owner);
   if (entry?.kind === 'node') return { kind: 'node', type: entry.node?.type, props: (entry.node as { props?: Record<string, unknown> }).props,
-    held: ((entry.node as { children?: unknown[] }).children ?? []).length, navigationItems: entry.node?.type === 'tile-grid' && Boolean(entry.node.binding) };
+    held: ((entry.node as { children?: unknown[] }).children ?? []).length, navigationItems: false };
   // An area: a form or a pinned action bar can go only in one for exactly one tab (`sh.tab-blocks@1`).
   return { kind: entry?.kind === 'local-tab' ? 'local-tab' : 'surface', forOneTab: entry?.kind === 'local-tab' ? !entry.shared && (entry.tabs?.length ?? 1) === 1 : undefined };
 }
@@ -59,23 +59,24 @@ function containerOf(document: CompositionDocument, owner: SelectionKey): { kind
  * the table lets through can still be refused at the drop by the compiler, which has the last word.
  */
 export function canHold(document: CompositionDocument, owner: SelectionKey, childType: string): boolean {
+  if (childType === 'component-ref' && buildDocumentIndex(document).get(owner)?.component !== undefined) return false;
   const container = containerOf(document, owner);
   if (container.kind === 'node') {
     switch (container.type) {
-      case 'status-rail': return childType === 'status-chip' || childType === 'room-chip';
+      case 'status-rail': return childType === 'status-pill';
       case 'section': return container.props?.style !== 'module-list' || ['row', 'local-control', 'settings-link', 'settings-control', 'bound-control', 'climate-control', 'schedule-editor'].includes(childType);
-      case 'tile-grid': case 'room-section': return !container.navigationItems && !['account-header', 'form', 'pinned-actions', 'settings-link'].includes(childType);
-      case 'paged-row': case 'stack': return childType !== 'form' && childType !== 'pinned-actions';
+      case 'tile-grid': return !container.navigationItems && !['form', 'pinned-actions', 'settings-link'].includes(childType);
+      case 'carousel': case 'stack': return childType !== 'form' && childType !== 'pinned-actions';
       // A repeat holds its cell and, with a placeholder, a second child; a repeat does not hold a repeat or a saved component.
       case 'repeat': return childType !== 'form' && childType !== 'pinned-actions' && childType !== 'repeat' && childType !== 'component-ref';
       case 'local-tabs': return false;
       // The first child is the base: anything that draws. The four on top are a closed list (`sh.overlay@1`).
       case 'overlay': return (container.held ?? 0) === 0 ? childType !== 'form' && childType !== 'pinned-actions' && childType !== 'overlay'
-        : (container.held ?? 0) < 5 && ['bound-control', 'primary-button', 'status-pill', 'text'].includes(childType);
+        : (container.held ?? 0) < 5 && ['bound-control', 'primary-button', 'status-pill', 'text', 'stack', 'symbol', 'shape'].includes(childType);
       default: return false;
     }
   }
-  if (childType === 'status-chip' || childType === 'room-chip') return false;
+  if (childType === 'status-pill') return true;
   if (container.kind === 'local-tab' && container.forOneTab === false && (childType === 'form' || childType === 'pinned-actions')) return false;
   return true;
 }
@@ -92,6 +93,13 @@ export function insertMade(document: CompositionDocument, destination: Destinati
   const node = fitSpan(made.node, grid);
   const next = [...items.slice(0, destination.index), node, ...items.slice(destination.index)];
   let result = replaceAt(document, destination.list, next);
+  if ((document.stateStyles?.styles.length ?? 0) + (made.stateStyles?.length ?? 0) > 32) throw new Error('The document can hold at most 32 state styles.');
+  if ((document.componentLibrary?.length ?? 0) + (made.components?.length ?? 0) > COMPONENT_LIMITS.entries) throw new Error('The document can hold at most 100 component library entries.');
+  if (made.modals?.length) result = { ...result, modals: [...result.modals, ...made.modals] };
+  if (made.sheetPatch && destination.owner.startsWith('modal:')) {
+    const id = destination.owner.slice(6);
+    result = { ...result, modals: result.modals.map(modal => modal.id !== id ? modal : { ...modal, layout: { ...modal.layout, ...(made.sheetPatch?.ground ? { ground: made.sheetPatch.ground } : {}) }, presentation: { ...modal.presentation, appearance: 'dark', adaptive: undefined, fullScreen: undefined } }) };
+  }
   if (made.sources.length) result = { ...result, dataSources: [...result.dataSources, ...made.sources] };
   if (made.localState?.length) result = { ...result, localState: [...(result.localState ?? []), ...made.localState] };
   if (made.stateStyles?.length) result = { ...result, stateStyles: { type: 'state-styles@1', styles: [...(result.stateStyles?.styles ?? []), ...made.stateStyles] } };
@@ -101,14 +109,16 @@ export function insertMade(document: CompositionDocument, destination: Destinati
 
 /** Adds a tile of a catalog type. */
 export function insertType(document: CompositionDocument, destination: Destination, type: string, entity?: { entityId: string; name?: string; deviceClass?: string }): { document: CompositionDocument; key: SelectionKey } {
-  const kind = tileType(type);
+  const kind = tileType(type, document);
   if (!kind) throw new Error('Unknown tile type');
-  return insertMade(document, destination, kind.make({ document, entityId: entity?.entityId, name: entity?.name, deviceClass: entity?.deviceClass }));
+  const target = buildDocumentIndex(document).get(destination.owner);
+  const targetEmpty = target && (target.kind === 'modal' || target.kind === 'page' || target.kind === 'level') ? (valueAt(document, [...target.path, 'components']) as unknown[]).length === 0 : false;
+  return insertMade(document, destination, kind.make({ document, entityId: entity?.entityId, name: entity?.name, deviceClass: entity?.deviceClass, targetSurfaceKind: target?.kind === 'modal' || target?.kind === 'page' || target?.kind === 'level' ? target.kind : undefined, targetEmpty }));
 }
 
 /** Adds the bound tile that fits an entity's domain. */
 export function insertEntity(document: CompositionDocument, destination: Destination, entityId: string, name?: string) {
-  return insertMade(document, destination, makeForEntity(document, entityId, name));
+  return insertMade(document, destination, makeForEntity(document, entityId, name, type => canHold(document, destination.owner, type)));
 }
 
 /** Why an area refuses a drop of this type, when the reason is the one the person can fix: the line the tree says. */

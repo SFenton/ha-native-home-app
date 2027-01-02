@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { REPEAT_PAGING_OPTIONS, REPEAT_PRESENTATION } from '../src/shared/composition/repeat';
+import { REPEAT_PRESENTATION } from '../src/shared/composition/repeat';
 import { at, node, PAGE, root, writeFamily, type J } from './tilecontract-lib';
 
 const { document } = JSON.parse(readFileSync(path.join(root, 'accept/repeat-placeholder.json'), 'utf8')) as { document: J };
@@ -9,10 +9,7 @@ Object.assign(repeat.props, {
   spacing: { type: 'points', value: 0 },
   cellMinHeight: 80, messageMinHeight: 72, messageStyle: 'leading-footnote', stalePresentation: 'hidden',
   placeholder: { count: 24, presentation: 'decorative' },
-  paging: {
-    compact: 6, regular: 9, scaleByTextSize: [1, 0.8, 0.5, 0.34], minimum: 2,
-    indicator: true, buttons: 'regular-width', sizing: 'window-class', buttonPlacement: 'edges',
-  },
+  layout: 'horizontal-carousel', axis: 'horizontal', carousel: { sizing: { type: 'count', compact: 6, regular: 9, scaleByTextSize: [1, 0.8, 0.5, 0.34], minimum: 2 }, snap: 'page', indicator: 'dots', buttons: 'regular-width', buttonPlacement: 'edges' },
 });
 repeat.children[1] = node('ghost', 'stack', {
   props: { axis: 'vertical', align: 'center', spacing: { type: 'points', value: 8 } },
@@ -22,7 +19,7 @@ repeat.children[1] = node('ghost', 'stack', {
 });
 
 const sources = document.dataSources.filter((source: J) => source.id === repeat.props.providerId);
-const needs = [REPEAT_PRESENTATION, REPEAT_PAGING_OPTIONS];
+const needs = [REPEAT_PRESENTATION];
 const capabilities = Object.fromEntries(needs.map(name => [name, `sh.${name}@1`]));
 writeFamily(REPEAT_PRESENTATION, [
   {

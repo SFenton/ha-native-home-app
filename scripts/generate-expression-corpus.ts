@@ -27,13 +27,15 @@ import { pbCases, pbEvaluations, pbFamilies, pbNeeds } from './profile-badges-co
 import { dialCtlCases, dialCtlEvaluations, dialCtlFamilies, dialCtlNeeds } from './dialctl-corpus';
 import { countCases, countEvaluations, countFamilies, countNeeds } from './count-corpus';
 import { foldSidesEvaluations } from './fold-sides-evaluations';
-import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { mergeCorpusEntries, placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { ensureFixtureStyles } from './tilecontract-lib';
+import { corpusLightsSource } from './corpus-lights-source';
 
 type J = Record<string, any>;
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
 const base: J = JSON.parse(readFileSync(path.join(root, 'accept/fixture-composition-first-slice.json'), 'utf8'));
 const PAGE = 2;
-const FAMILIES = ['conditions', 'rules', 'app-state', 'home-status', ...askFamilies, ...grammar2Families, ...wgStyleFamilies, ...wgFlowFamilies, ...wgChartFamilies, ...wgDialFamilies, ...neFamilies, ...pbFamilies, ...dialCtlFamilies, ...countFamilies];
+const FAMILIES = ['conditions', 'rules', 'app-state', 'w04-present', ...askFamilies, ...grammar2Families, ...wgStyleFamilies, ...wgFlowFamilies, ...wgChartFamilies, ...wgDialFamilies, ...neFamilies, ...pbFamilies, ...dialCtlFamilies, ...countFamilies];
 
 // MARK: Builders
 const lit = (value: unknown): J => ({ type: 'literal', value });
@@ -48,18 +50,14 @@ const text = (id: string, value: J, extra: J = {}): J => node(id, 'text', { prop
 const when = (predicate: J): J[] => [text('t', lit('Shown'), { visibleWhen: predicate })];
 const exprText = (operand: J): J[] => [text('t', { type: 'expr', value: operand })];
 const appState = (topic: string): J => ({ id: `app-${topic}`, kind: 'model', model: 'app-state@1', inputs: { topic } });
-const homeStatus: J = {
-  id: 'lights', kind: 'model', model: 'home-status@1',
-  inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-  labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' },
-};
+const homeStatus: J = corpusLightsSource();
 const sources: J[] = [
   { id: 'guest-fan', kind: 'ha-entity', entityId: lit('fan.demo_bath_fan') },
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
   homeStatus, ...['window', 'clock', 'os', 'notifications', 'preferences'].map(appState),
 ];
-const chip = (appearance: J, fallback: J = { icon: symbol('lightbulb'), fill: { type: 'standard' } }): J => node('chip', 'status-chip', {
-  props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback, announcement: 'none' },
+const chip = (appearance: J, fallback: J = { icon: symbol('lightbulb'), fill: { type: 'standard' } }): J => node('chip', 'status-pill', {
+  icon: appearance.icon, props: { value: read('lights', ['stateText']), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable', fill: appearance.fill, ...(appearance.glyph ? { glyph: appearance.glyph } : {}) },
 });
 const conditional = (cases: [J, J][], otherwise: J): J => ({ type: 'conditional', cases: cases.map(([w, t]) => ({ when: w, then: t })), otherwise });
 const hot: J = cmp('above', read('temp', ['state'], 'number'), lit(75));
@@ -68,6 +66,14 @@ interface Case { name: string; note: string; components: J[]; tweak?: (envelope:
 const cases: Case[] = [];
 const accept = (name: string, note: string, needs: string[], components: J[], tweak?: Case['tweak']) => cases.push({ name, note, needs, components, tweak, reject: false });
 const reject = (name: string, note: string, needs: string[], components: J[], tweak?: Case['tweak']) => cases.push({ name, note, needs, components, tweak, reject: true });
+
+const presentShape = (fields: string[]) => ({ kind: 'object', fields: Object.fromEntries(fields.map(name => [name, { shape: { kind: 'string' } }])) });
+const directionalPresent = (fields: string[]) => (envelope: J) => {
+  envelope.document.modals[0].parameters = { record: { type: 'record', optional: true, shape: presentShape(['id', 'label']) } };
+  envelope.document.pages[PAGE].components = [node('present-shape', 'primary-button', { props: {}, action: { type: 'present', modalId: envelope.document.modals[0].id, ifPresented: 'replace', arguments: { record: { type: 'object', fields: Object.fromEntries(fields.map(name => [name, lit(name)])) } } } })];
+};
+accept('w04-present-shape-extra', 'A computed object with extra fields can be passed to a record requiring id and label.', ['route-arguments'], [], directionalPresent(['id', 'label', 'extra']));
+reject('w04-present-shape-directional', 'A computed object with only id cannot be passed to a record requiring id and label; assignability is directional.', ['route-arguments'], [], directionalPresent(['id']));
 
 // MARK: Pending cases the Studio compiles
 accept('pending-conditions-compare', 'A node shown when one value is above another: compare reads, with no state or numeric leaf.', ['conditions'],
@@ -108,7 +114,7 @@ accept('pending-app-state-condition', 'A node shown only in a regular-width wind
   when(cmp('eq', read('app-window', ['widthClass']), lit('regular'))));
 accept('pending-app-state-phase', 'A condition reads the phase of a topic, so it can wait for the first answer.', ['app-state', 'conditions'],
   when(cmp('eq', read('app-clock', ['phase']), lit('ready'))));
-accept('pending-home-status-counts', 'A home status gives its count, total and unavailable count; a chip text shows the count and a node hides at zero.', ['home-status-counts', 'conditions', 'rules'],
+accept('conditions-counts', 'A flow gives its count, total and unavailable count; a text shows the count and a node hides at zero.', ['conditions', 'rules'],
   [text('count', { type: 'expr', value: fmt('{n} of {m} on', { n: read('lights', ['count'], 'number'), m: read('lights', ['total'], 'number') }) }),
     text('any', lit('Some on'), { visibleWhen: cmp('above', read('lights', ['count'], 'number'), lit(0)) })]);
 
@@ -131,7 +137,7 @@ reject('rules-choose-empty', 'A rule has at least one case.', ['rules'], exprTex
 reject('rules-choose-mixed-kinds', 'The branches of a rule give one kind: text and a number are refused.', ['rules', 'conditions'], exprText(choose([[hot, lit('Hot')]], lit(3))));
 reject('rules-expr-structure', 'An authored string is text, a number or a boolean, never a list or an object.', ['rules'], exprText({ type: 'list', items: [lit(1)] }));
 accept('pending-rules-conditional-navigation-fill', 'A navigation tile fill that follows a condition: a case is an exact fill, never clamped.', ['rules', 'conditions'],
-  [{ ...node('tile', 'navigation-tile', { props: { family: 'neutral', selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)) } } }), icon: symbol('house'), action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }]);
+  [{ ...node('tile', 'navigation-tile', { props: { selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)) } } }), icon: symbol('house'), action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } }]);
 reject('rules-conditional-no-otherwise', 'A conditional look has an otherwise.', ['rules', 'conditions'],
   [chip({ icon: symbol('lightbulb.fill'), fill: { type: 'conditional', cases: [{ when: hot, then: rgb(1, 2, 3) }] } })]);
 reject('rules-conditional-bad-case-look', 'A conditional fill case holds a literal fill: a read is refused.', ['rules', 'conditions'],
@@ -143,21 +149,22 @@ reject('app-state-device-topic', 'There is no device topic: layout follows windo
 reject('app-state-extra-input', 'The source takes no input besides its topic.', ['app-state'], [], envelope => { envelope.document.dataSources.push({ id: 'bad', kind: 'model', model: 'app-state@1', inputs: { topic: 'clock', zone: 'home' } }); });
 reject('app-state-field-not-in-topic', 'A read names a field its topic has.', ['app-state', 'conditions'], when(cmp('eq', read('app-window', ['hour']), lit('1'))));
 reject('app-state-wrong-kind', 'A read of a number field as text is refused.', ['app-state', 'conditions'], when(cmp('eq', read('app-clock', ['hour'], 'string'), lit('1'))));
-reject('home-status-counts-wrong-kind', 'The count of a home status is a number.', ['home-status-counts', 'conditions'], when(cmp('eq', read('lights', ['count'], 'string'), lit('1'))));
+reject('conditions-counts-wrong-kind', 'The count of a flow is a number.', ['conditions'], when(cmp('eq', read('lights', ['count'], 'string'), lit('1'))));
 
 cases.push(...askCases, ...grammar2Cases, ...wgStyleCases, ...(wgFlowCases as unknown as typeof wgStyleCases), ...wgChartCases, ...wgDialCases, ...neCases, ...(pbCases as unknown as typeof wgStyleCases), ...dialCtlCases, ...countCases);
 
 // MARK: Writing
 const needsIds: Record<string, string> = {
-  conditions: 'sh.conditions@1', rules: 'sh.rules@1', 'app-state': 'sh.app-state@1', 'home-status-counts': 'sh.home-status-counts@1', 'pipeline-operands': 'sh.pipeline-operands@1',
+  conditions: 'sh.conditions@1', rules: 'sh.rules@1', 'app-state': 'sh.app-state@1', 'home-status-counts': 'sh.home-status-counts@1', 'pipeline-operands': 'sh.pipeline-operands@1', 'route-arguments': 'sh.route-arguments@1',
   'room-device-expressions': 'sh.room-device-expressions@1',
   ...askNeeds, ...grammar2Needs, ...wgStyleNeeds, ...wgFlowNeeds, ...wgChartNeeds, ...wgDialNeeds, ...neNeeds, ...pbNeeds, ...dialCtlNeeds, ...countNeeds,
 };
 const shipped = shippedCapabilities(root);
 // `tile-ink-default-` belongs to its own generator: the grammar2 family `tile-ink` must not claim it by prefix.
-const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?tile-ink-default-/.test(String(file));
+const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-presentation|repeat-collection|stack-background-action|stack-single-pane)(?:-|\.)/.test(String(file));
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
-index.cases = index.cases.filter(entry => !own(entry.file));
+const previous = index.cases;
+index.cases = [];
 for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
 const problems: string[] = [];
 for (const item of cases) {
@@ -166,9 +173,11 @@ for (const item of cases) {
   // A case of the asks families carries an app state topic only when it uses one, so the first capability the shipped list refuses is the one the case is about.
   draft.document.dataSources.push(...(askCases.includes(item) || grammar2Cases.includes(item) || wgStyleCases.includes(item as (typeof wgStyleCases)[number]) || (wgFlowCases as unknown[]).includes(item) || wgChartCases.includes(item as (typeof wgChartCases)[number]) || (pbCases as unknown[]).includes(item) ? sources.filter(entry => entry.model !== 'app-state@1' || item.needs.includes('app-state')) : sources));
   item.tweak?.(draft);
+    ensureFixtureStyles(draft.document);
   const bytes = () => new TextEncoder().encode(JSON.stringify(draft));
   let studioIssue: J | undefined;
-  try { draft.capabilities = compileCompositionDocument(draft.document).capabilities; }
+  const tileInkDefault = item.name.includes('dialctl') || item.name.endsWith('duration-format-off-fallback') || item.name.includes('room-device');
+  try { draft.capabilities = compileCompositionDocument(draft.document, { tileInkDefault }).capabilities; }
   catch { draft.capabilities = [...new Set([...draft.capabilities, ...item.needs.map(name => needsIds[name])])].sort(); }
   (item as { finish?: (envelope: J) => void }).finish?.(draft);
   try { decodeCompositionPublication(bytes()); if (item.reject) problems.push(`${item.name} was accepted`); }
@@ -186,6 +195,7 @@ for (const item of cases) {
   index.cases.push(entry);
 }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+index.cases = mergeCorpusEntries(previous, index.cases, own);
 writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
 
 // MARK: Evaluation corpus
@@ -204,7 +214,7 @@ const operand = (name: string, note: string, subject: J, expected: J, env: J = {
 const condition = (name: string, note: string, subject: J, expected: 'yes' | 'no' | 'unknown', env: J = {}) => evaluations.push({ name, note, subject: { condition: subject }, env, expected: { tri: expected } });
 const reads = (map: Record<string, J>): J => ({ reads: map });
 /** `now` is the wall time on the clock's own offset, without a zone suffix, as in a flow's context. */
-const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480 };
+const CLOCK = { now: '2026-11-15T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 
 condition('compare-eq-text-yes', 'eq on equal text is yes.', cmp('eq', lit('on'), lit('on')), 'yes');
 condition('compare-eq-text-no', 'eq on different text is no.', cmp('eq', lit('on'), lit('off')), 'no');
@@ -215,7 +225,7 @@ condition('compare-ne-null-is-no', 'A null value gives no, for ne as for eq: ne 
 condition('compare-above-yes', 'above on numbers.', cmp('above', lit(3), lit(2)), 'yes');
 condition('compare-above-text-is-no', 'above takes numbers only: a numeric text gives no.', cmp('above', lit('3'), lit(2)), 'no');
 condition('compare-below-read-number', 'A read as a number turns a state text into a number.', cmp('below', read('temp', ['state'], 'number'), lit(60)), 'yes', reads({ 'temp/state': value('55.5') }));
-condition('compare-before-date', 'before compares dates.', cmp('before', lit('2026-11-14'), lit('2026-11-15')), 'yes');
+condition('compare-before-date', 'before compares dates.', cmp('before', lit('2026-11-14'), lit('2026-11-15')), 'yes', { clock: { now: '2026-11-15T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC' } });
 condition('compare-after-offset', 'A date and time is compared as an instant on the clock\'s offset: 23:00 at +02:00 is 21:00 UTC.', cmp('after', lit('2026-11-15T23:00:00+02:00'), lit('2026-11-15T22:00:00Z')), 'no');
 condition('compare-loading-is-unknown', 'An operand that is loading makes a comparison unknown.', cmp('above', read('temp', ['state'], 'number'), lit(60)), 'unknown', reads({ 'temp/state': LOADING }));
 condition('compare-unavailable-is-unknown', 'An operand that is unavailable makes a comparison unknown, not no.', cmp('eq', read('temp', ['state']), lit('on')), 'unknown');
@@ -268,14 +278,23 @@ operand('object-gap-flow', 'In flow mode the gap is null and the object stands.'
 operand('list-gap-flow', 'The same for a list in flow mode.', { type: 'list', items: [lit(1), read('x', ['state'])] }, value([1, null]), { flow: true });
 operand('read-entity-id-pattern', 'A read as entity-id keeps only text shaped like an entity id.', read('x', ['state'], 'entity-id'), UNAVAILABLE, reads({ 'x/state': value('not an id') }));
 operand('read-boolean-text', 'A read as a boolean turns "true" into true.', read('x', ['state'], 'boolean'), value(true), reads({ 'x/state': value('true') }));
-operand('clock-today', 'today is the date on the clock\'s own wall time.', { type: 'clock', part: 'today' }, value('2026-11-15'), { clock: { now: '2026-11-15T23:30:00', utcOffsetMinutes: -300 } });
-operand('date-days-between', 'Whole days between two dates.', { type: 'date', op: 'days-between', from: lit('2026-11-10'), to: lit('2026-11-15') }, value(5));
+operand('clock-today', 'today is the date on the clock\'s own wall time.', { type: 'clock', part: 'today' }, value('2026-11-15'), { clock: { now: '2026-11-15T23:30:00', utcOffsetMinutes: -300, timeZone: 'Etc/GMT+5'} });
+operand('date-days-between', 'Whole days between two dates.', { type: 'date', op: 'days-between', from: lit('2026-11-10'), to: lit('2026-11-15') }, value(5), { clock: { now: '2026-11-15T00:00:00', utcOffsetMinutes: 0, timeZone: 'UTC' } });
 operand('date-invalid', 'An invalid date is unavailable.', { type: 'date', op: 'days-between', from: lit('2026-13-10'), to: lit('2026-11-15') }, UNAVAILABLE);
 operand('item-path', 'item reads a field of the item a step looks at.', { type: 'item', path: ['a', 'b'] }, value(7), { item: { a: { b: 7 } } });
 operand('item-missing', 'A missing item path is null: a value, not unavailable.', { type: 'item', path: ['z'] }, value(null), { item: { a: 1 } });
 operand('param-value', 'param reads a declared parameter.', { type: 'param', name: 'p' }, value('x'), { params: { p: 'x' } });
 operand('viewer-before-known', 'A viewer fact is loading before the connection knows the person.', { type: 'viewer', field: 'userId' }, LOADING);
 operand('expr-string-with-count', 'The text a slot shows: a count and a total.', fmt('{n} of {m} on', { n: read('lights', ['count'], 'number'), m: read('lights', ['total'], 'number') }), value('18 of 24 on'), reads({ 'lights/count': value(18), 'lights/total': value(24) }));
+const W04_CLOCK = { now: '2026-11-02T09:30:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles' };
+operand('w04-text-nfc-length', 'Text length counts normalized Unicode scalars, not UTF-16 units.', { type: 'text', op: 'length', of: lit('e\u0301😀') }, value(2));
+operand('w04-text-trim', 'Trim removes the pinned Unicode whitespace set.', { type: 'text', op: 'trim', of: lit('\u0085a\ufeff') }, value('a'));
+operand('w04-text-ascii', 'Only ASCII letters change case.', { type: 'text', op: 'upper', of: lit('éßa') }, value('éßA'));
+operand('w04-collection-find', 'A collection lambda binds the position and returns the first matching item.', { type: 'collection', op: 'find', of: lit(['a','b']), where: cmp('eq', { type: 'index' }, lit(1)) }, value('b'));
+operand('w04-collection-toggle', 'Toggle removes all scalar matches in order.', { type: 'collection', op: 'toggle-member', of: lit([1,2,1]), value: lit(1) }, value([2]));
+operand('w04-calendar-dst-spring', 'A spring gap moves a wall time forward by the gap duration.', { type: 'calendar', op: 'add-days', of: lit('2026-03-07T02:30:00-08:00'), days: lit(1) }, value('2026-03-08T03:30:00-07:00'), { clock: W04_CLOCK });
+operand('w04-calendar-dst-fall', 'Adding zero days preserves the repeated-hour side of the input.', { type: 'calendar', op: 'add-days', of: lit('2026-11-01T01:30:00-08:00'), days: lit(0) }, value('2026-11-01T01:30:00-08:00'), { clock: W04_CLOCK });
+operand('w04-calendar-pattern', 'A closed format pattern accepts quoted literal text.', { type: 'calendar', op: 'format-pattern', of: lit('2026-11-02T09:05:00'), pattern: "YYYY-MM-DD 'at' HH:mm" }, value('2026-11-02 at 09:05'), { clock: W04_CLOCK });
 
 evaluations.push(...askEvaluations as Evaluation[]);
 evaluations.push(...grammar2Evaluations as Evaluation[]);
@@ -291,7 +310,7 @@ evaluations.push(...countEvaluations as Evaluation[]);
 evaluations.push(...foldSidesEvaluations as Evaluation[]);
 const evaluationRoot = path.join(root, 'evaluation');
 mkdirSync(evaluationRoot, { recursive: true });
-for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json')) unlinkSync(path.join(evaluationRoot, name));
+for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json') && !name.startsWith('form-flow-') && !name.startsWith('action-engine-') && !name.startsWith('repeat-collection-') && !name.startsWith('page-visits-') && !name.startsWith('w18-') && !name.startsWith('bound-v2-')) unlinkSync(path.join(evaluationRoot, name));
 const seen = new Set<string>();
 for (const entry of evaluations) {
   if (seen.has(entry.name)) throw new Error(`duplicate evaluation ${entry.name}`);

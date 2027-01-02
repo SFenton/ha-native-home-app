@@ -10,7 +10,7 @@
 /** A moment on the flow's wall clock: whole days since 1970-01-01, and seconds into that day. */
 export interface WallTime { days: number; seconds: number }
 /** The clock a flow runs with. */
-export interface Clock { now: string; utcOffsetMinutes: number }
+export interface Clock { now: string; utcOffsetMinutes: number; timeZone: string }
 
 /** Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's `days_from_civil`). */
 export function daysFromCivil(year: number, month: number, day: number): number {
@@ -41,7 +41,8 @@ export function isDateTimeText(text: string): boolean {
   return isCalendarDate(Number(found[1]), Number(found[2]), Number(found[3])) && hour < 24 && minute < 60 && second < 60 && zone[0] < 24 && zone[1] < 60;
 }
 /** The moment `text` names on a wall clock `utcOffsetMinutes` from UTC, or undefined when it is not a date or a date and time. */
-export function wallTime(text: string, utcOffsetMinutes: number): WallTime | undefined {
+export function wallTime(text: string, utcOffsetMinutes: number | string): WallTime | undefined {
+  if (typeof utcOffsetMinutes === 'string') return localDate(text, { now: '', utcOffsetMinutes: 0, timeZone: utcOffsetMinutes })?.wall;
   if (isDateText(text)) {
     const [, year, month, day] = datePattern.exec(text)!;
     return { days: daysFromCivil(Number(year), Number(month), Number(day)), seconds: 0 };
@@ -64,7 +65,7 @@ export const clockTime = (clock: Clock): WallTime | undefined =>
 /** `YYYY-MM-DD` of the clock's day, or undefined when `now` does not parse. */
 export const clockToday = (clock: Clock): string | undefined => clockTime(clock) ? clock.now.slice(0, 10) : undefined;
 /** Whole calendar days from the date of `from` to the date of `to` (positive when `to` is later), or undefined when either is not a date. */
-export function daysBetween(from: string, to: string, utcOffsetMinutes: number): number | undefined {
+export function daysBetween(from: string, to: string, utcOffsetMinutes: number | string): number | undefined {
   const a = wallTime(from, utcOffsetMinutes), b = wallTime(to, utcOffsetMinutes);
   return a && b ? b.days - a.days : undefined;
 }
@@ -73,7 +74,12 @@ export function daysBetween(from: string, to: string, utcOffsetMinutes: number):
  * Whole seconds from the moment `from` to the moment `to` (`sh.countdown@1`, the `seconds-between` operation of a `date` operand): positive when `to` is later,
  * both moved to the clock's wall like every date. `undefined` when either is not a date or a date and time. A date is midnight; a fraction of a second is dropped.
  */
-export function secondsBetween(from: string, to: string, utcOffsetMinutes: number): number | undefined {
+export function secondsBetween(from: string, to: string, utcOffsetMinutes: number | string | Clock): number | undefined {
+  if (typeof utcOffsetMinutes === 'object') {
+    const a = resolved(from, utcOffsetMinutes), b = resolved(to, utcOffsetMinutes);
+    return a !== undefined && b !== undefined ? b - a : undefined;
+  }
+  if (typeof utcOffsetMinutes === 'string') return secondsBetween(from, to, { now: '', utcOffsetMinutes: 0, timeZone: utcOffsetMinutes });
   const a = wallTime(from, utcOffsetMinutes), b = wallTime(to, utcOffsetMinutes);
   return a && b ? instant(b) - instant(a) : undefined;
 }
@@ -85,9 +91,10 @@ export function secondsBetween(from: string, to: string, utcOffsetMinutes: numbe
  * Native counterpart: `WeatherPresentation.sun` (`WeatherPresentation.swift:255-263`), `clampPercent(now - previousRising) / (setting - previousRising)`.
  */
 export function progressBetween(from: string, to: string, clock: Clock): number | undefined {
-  const start = wallTime(from, clock.utcOffsetMinutes), end = wallTime(to, clock.utcOffsetMinutes), now = clockTime(clock);
-  if (!start || !end || !now) return undefined;
-  const span = instant(end) - instant(start);
+  const start = resolved(from, clock), end = resolved(to, clock), now = clockTime(clock);
+  if (start === undefined || end === undefined || !now) return undefined;
+  const span = end - start;
   if (span <= 0) return undefined;
-  return Math.min(1, Math.max(0, (instant(now) - instant(start)) / span));
+  return Math.min(1, Math.max(0, (instant(now) - clock.utcOffsetMinutes * 60 - start) / span));
 }
+import { localDate, resolved } from '../zoned-time';

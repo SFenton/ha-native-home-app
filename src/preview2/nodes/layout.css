@@ -1,6 +1,7 @@
 /* The tab container's areas, tab bar and the scope tag (`sh.tab-blocks@1`, `sh.tab-bar@1`). Under `.sh-preview2` like the rest. */
 .sh-preview2 {
-  .sh-area { position: relative; display: flex; flex-direction: column; gap: var(--gap, 12px); min-width: 0; }
+  .sh-area { position: relative; display: flex; flex-direction: column; gap: var(--gap, 12px); width: 100%; min-width: 0; }
+  .sh-area > .sh-node[data-type=tile-grid] { width: 100%; align-self: stretch; }
   .sh-area[data-hidden] > :not(.sh-tag):not(.sh-handle-slot):not(.sh-scope-tag) { opacity: .45; }
   .sh-area-empty { display: grid; place-items: center; min-height: 44px; border: 1.5px dashed var(--ink-3); border-radius: 12px; color: var(--ink-3); font-size: 13px; }
   .sh-scope-tag { position: absolute; top: -9px; left: 0; z-index: 8; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; background: #fff; color: #000;
@@ -58,6 +59,7 @@
   .sh-tile-parts:not([data-fit=below]):has(> .sh-tile-chevron) > .sh-tile-discs, .sh-tile-parts:not([data-fit=below]):has(.sh-tile-body > .sh-tile-chevron) > .sh-tile-discs { inset-inline-end: 34px; }
   .sh-tile-parts > .sh-tile-chevron { position: absolute; top: 50%; translate: 0 -50%; inset-inline-end: 12px; opacity: .8; color: var(--ink-2); pointer-events: none; }
   .sh-tile-disc { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--rest-disc-bg, rgba(255, 255, 255, .16)); color: var(--disc-glyph, var(--rest-disc-glyph, #fff)); }
+  .sh-tile-parts:has(> .sh-tile .sh-tile-artwork-fill) .sh-tile-disc[data-face] { background: rgba(0,0,0,.18) !important; color: #fff !important; --disc-glyph: #fff; }
   .sh-tile-disc[data-face=lit] { background: #1C1C1E; color: #fff; }
   .sh-sheet:not([data-appearance=dark]) .sh-tile-disc[data-face=rest] { --rest-disc-bg: rgba(0,0,0,.10); --rest-disc-glyph: #1C1C1E; --rest-disc-on-glyph: #fff; }
   .sh-sheet[data-appearance=dark] .sh-tile-disc[data-face=rest] { --rest-disc-bg: rgba(255,255,255,.16); --rest-disc-glyph: #fff; --rest-disc-on-glyph: #1C1C1E; }

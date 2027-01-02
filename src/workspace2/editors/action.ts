@@ -2,14 +2,17 @@ import type { CompositionAction, CompositionDocument, CallService, Operand } fro
 import type { Json } from '../../shared/types';
 import { fieldVariants, resolveField, variantName, type SchemaField } from '../../composition-editor';
 import { sourceEntity } from '../add/sources';
+export { operandDepth } from '../../shared/composition/expression';
 
 /** The chips of the action editor, in the spec's order. */
-export const actionKindOrder = ['call-service', 'push', 'present', 'select-tab', 'back', 'dismiss', 'set-local', 'domain'] as const;
+export const actionKindOrder = ['call-service', 'sequence', 'http-request', 'push', 'present', 'select-tab', 'back', 'dismiss', 'set-local', 'domain'] as const;
 export type ActionKind = typeof actionKindOrder[number] | 'dismiss-then-push' | 'none';
 
 /** The words on a kind's chip. */
 export const kindWords: Record<ActionKind, string> = {
   'call-service': 'Call a Service', push: 'Open Page', present: 'Open Sheet', 'select-tab': 'Switch Tab', back: 'Back', dismiss: 'Close Sheet', 'set-local': 'Set Local State',
+  sequence: 'Action Sequence',
+  'http-request': 'HTTP Request',
   domain: 'Turn On or Off', 'dismiss-then-push': 'Close Sheet, Open Page', none: 'Nothing',
 };
 
@@ -19,7 +22,7 @@ export const acceptsRules = (schema: SchemaField) => fieldVariants(schema).some(
 export function acceptedKinds(schema: SchemaField, optional: boolean, bedSidePowerDisc = false): ActionKind[] {
   const names = new Set(fieldVariants(schema).map(variant => variantName(resolveField(variant))));
   names.delete('conditional');
-  // Domain power belongs to an action-tile, plus the one negotiated bedroom state-tile disc.
+  // Domain power belongs only to the bedroom state-tile disc.
   const kinds: ActionKind[] = actionKindOrder.filter(kind => names.has(kind) && (kind !== 'domain' || names.size === 1 || bedSidePowerDisc));
   if (names.has('dismiss-then-push')) kinds.push('dismiss-then-push');
   if (optional) kinds.push('none');
@@ -33,6 +36,8 @@ export const kindOf = (action: Json | undefined): ActionKind => action && typeof
 export function defaultAction(kind: ActionKind, document: CompositionDocument, boundSourceId?: string): CompositionAction | undefined {
   switch (kind) {
     case 'call-service': return { type: 'call-service', domain: 'light', service: 'turn_on' };
+    case 'sequence': return { type: 'sequence', steps: [{ type: 'call-service', domain: 'light', service: 'turn_on' }] };
+    case 'http-request': return { type: 'http-request', requestId: 'demo-items', params: {} };
     case 'push': return { type: 'push', pageId: document.pages[1]?.id ?? document.pages[0].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' };
     case 'present': return { type: 'present', modalId: document.modals[0]?.id ?? '', arguments: {}, ifPresented: 'reject' };
     case 'select-tab': return { type: 'select-tab', tabId: document.navigation.tabs[0]?.id ?? '' };
@@ -41,7 +46,7 @@ export function defaultAction(kind: ActionKind, document: CompositionDocument, b
     case 'set-local': {
       const field = document.localState?.[0];
       const value: { type: 'string'; value: string } | { type: 'boolean'; value: boolean } | { type: 'number'; value: number } = !field ? { type: 'string', value: '' }
-        : field.type === 'boolean' ? { type: 'boolean', value: field.initial } : field.type === 'number' ? { type: 'number', value: field.initial } : { type: 'string', value: field.initial };
+        : field.type === 'boolean' ? { type: 'boolean', value: field.initial } : field.type === 'number' ? { type: 'number', value: field.initial } : field.type === 'list' ? { type: 'string', value: '' } : { type: 'string', value: field.initial };
       return { type: 'set-local', stateId: field?.id ?? '', value };
     }
     case 'domain': return { type: 'domain', sourceId: boundSourceId ?? '', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } };
@@ -93,17 +98,6 @@ export function operandFor(source: ValueSource, current: Operand | undefined, so
     case 'control': return { type: 'control' };
     case 'viewer': return { type: 'viewer', field: 'userId' };
     case 'formula': return current && !['literal', 'read', 'control', 'viewer'].includes(current.type) ? current : { type: 'format', pattern: '{value}', args: { value: current ?? { type: 'literal', value: '' } } };
-  }
-}
-/** How many levels of operands an operand tree has. */
-export function operandDepth(operand: Operand): number {
-  switch (operand.type) {
-    case 'format': return 1 + Math.max(0, ...Object.values(operand.args).map(operandDepth));
-    case 'map': return 1 + Math.max(operandDepth(operand.of), operandDepth(operand.otherwise), ...operand.cases.map(entry => operandDepth(entry.then)));
-    case 'math': return 1 + Math.max(0, ...operand.args.map(operandDepth));
-    case 'object': return 1 + Math.max(0, ...Object.values(operand.fields).map(operandDepth));
-    case 'list': return 1 + Math.max(0, ...operand.items.map(operandDepth));
-    default: return 1;
   }
 }
 /** The "When tapped" row's one-line summary for a service call: the service name and the first target. */

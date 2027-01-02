@@ -10,6 +10,8 @@ import { after, canHold, endOf, insertMade, type Destination } from './insert';
 import { insertPlace } from '../linked';
 import SavedComponents from '../SavedComponents';
 import { tileType } from './catalog';
+import { isRegisteredEntityTemplate } from '../../shared/composition/templates';
+import { endOf as endDestination } from './insert';
 
 /** What the triggers call. */
 export interface AddApi {
@@ -60,9 +62,12 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
   const { document, mode, surface, selection, select, studio } = ws;
   const accepts = useCallback((destination: Destination) => document ? offeredTypes(document, destination, []).length > 0 : false, [document]);
   const open = useCallback((destination: Destination, anchor?: HTMLElement | null, type?: string) => {
+    if (mode !== 'edit') return;
     if (narrow) select(undefined); // one open sheet on narrow widths
-    setState({ destination, anchor, type });
-  }, [narrow, select]);
+    const page = document && surface ? endDestination(document, `${surface.kind}:${surface.id}`) : undefined;
+    const safe = type && tileType(type, document)?.type === 'component-ref' && document && !canHold(document, destination.owner, 'component-ref') ? page : destination;
+    if (safe) setState({ destination: safe, anchor, type });
+  }, [mode, narrow, select, document, surface]);
   const defaultDestination = useCallback((): Destination | undefined => {
     if (!document || !surface) return undefined;
     const key: SelectionKey | undefined = selection && ws.index?.get(selection)?.kind === 'node' ? selection : undefined;
@@ -71,21 +76,29 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
   const openDefault = useCallback((anchor?: HTMLElement | null) => { const destination = defaultDestination(); if (destination) open(destination, anchor); }, [defaultDestination, open]);
   const close = useCallback(() => setState(undefined), []);
   const addType = useCallback((typeName: string, anchor?: HTMLElement | null) => {
-    const kind = tileType(typeName), start = defaultDestination();
+    if (mode !== 'edit') return;
+    const kind = tileType(typeName, document), start = defaultDestination();
     if (!document || !kind || !start) return;
-    if (kind.domains || kind.asks) { setState({ destination: start, anchor, type: typeName }); return; }
     const page = surface ? endOf(document, `${surface.kind}:${surface.id}`) : undefined;
+    if (kind.domains || kind.asks) {
+      const destination = canHold(document, start.owner, kind.type) ? start : page && canHold(document, page.owner, kind.type) ? page : undefined;
+      if (destination) setState({ destination, anchor, type: typeName }); else onError(`${kind.name} cannot go there`);
+      return;
+    }
     const destination = canHold(document, start.owner, kind.type) ? start : page && canHold(document, page.owner, kind.type) ? page : undefined;
     if (!destination) { onError(`${kind.name} cannot go there`); return; }
     try {
-      const result = insertMade(document, destination, kind.make({ document }));
+      const result = insertMade(document, destination, kind.make({ document, targetSurfaceKind: destination.owner.startsWith('modal:') ? 'modal' : destination.owner.startsWith('page:') ? 'page' : 'level', targetEmpty: document.modals.find(modal => destination.owner === `modal:${modal.id}`)?.components.length === 0 }));
       studio.apply(result.document);
       select(result.key);
     } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
-  }, [document, surface, defaultDestination, studio, select, onError]);
-  const addSaved = useCallback((entryId: string) => {
+  }, [mode, document, surface, defaultDestination, studio, select, onError]);
+  const addSaved = useCallback((entryId: string, anchor?: HTMLElement | null) => {
+    if (mode !== 'edit') return;
     const start = defaultDestination();
     if (!document || !start) return;
+    const entry = document.componentLibrary?.find(item => item.id === entryId);
+    if (entry && isRegisteredEntityTemplate(entry)) { addType(entryId, anchor); return; }
     const page = surface ? endOf(document, `${surface.kind}:${surface.id}`) : undefined;
     const inside = (destination: Destination) => ws.index?.get(destination.owner)?.component !== undefined;
     const destination = !inside(start) ? start : page;
@@ -97,25 +110,34 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
       studio.apply(result.document);
       select(result.key);
     } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
-  }, [document, surface, defaultDestination, studio, select, onError, ws.index]);
+  }, [mode, document, surface, defaultDestination, studio, select, onError, ws.index, addType]);
   const chooseTemplate = useCallback((entryId: string) => {
-    if (!document || !state) return;
+    if (mode !== 'edit' || !document || !state) return;
+    const entry = document.componentLibrary?.find(item => item.id === entryId);
+    if (entry && isRegisteredEntityTemplate(entry)) {
+      const page = surface ? endOf(document, `${surface.kind}:${surface.id}`) : undefined;
+      const destination = canHold(document, state.destination.owner, 'component-ref') ? state.destination : page;
+      if (destination) setState({ ...state, destination, type: entryId });
+      return;
+    }
     try {
       const result = insertPlace(document, entryId, state.destination);
       studio.apply(result.document);
       select(result.key);
     } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
     setState(undefined);
-  }, [document, state, studio, select, onError]);
+  }, [mode, document, state, studio, select, onError, surface]);
   const choose = useCallback((choice: AddChoice) => {
-    if (!document || !state) return;
+    if (mode !== 'edit' || !document || !state) return;
     try {
       const result = insertMade(document, state.destination, choice.made);
       studio.apply(result.document);
       select(result.key);
       setState(undefined);
     } catch (error) { onError(error instanceof Error ? error.message : String(error)); setState(undefined); }
-  }, [document, state, studio, select, onError]);
+  }, [mode, document, state, studio, select, onError]);
+
+  useEffect(() => { if (mode !== 'edit') setState(undefined); }, [mode]);
 
   // The "A" key adds, unless a person is typing or something else is open.
   useEffect(() => {
@@ -132,8 +154,8 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
 
   const api = useMemo<AddApi>(() => ({ open, openDefault, addType, addSaved, accepts }), [open, openDefault, addType, addSaved, accepts]);
   const slots = useAddSlots(mode === 'edit' ? stage : null);
-  const content = state && document ? <AddPicker document={document} destination={state.destination} onChoose={choose} onClose={close} initialType={state.type}
-    templates={narrow ? query => <SavedComponents ws={ws} query={query} disabled={false} onAdd={chooseTemplate} onEdit={id => { setState(undefined); ws.openTemplate(id); }}/> : undefined}/> : null;
+  const content = state && mode === 'edit' && document ? <AddPicker key={`${state.type ?? ''}:${state.destination.owner}`} document={document} destination={state.destination} onChoose={choose} onClose={close} onError={onError} initialType={state.type}
+    templates={query => <SavedComponents ws={ws} query={query} disabled={false} onAdd={chooseTemplate} onEdit={id => { setState(undefined); ws.openTemplate(id); }}/>} /> : null;
   return <AddContext.Provider value={api}>
     {children}
     {document && slots.map(({ element, owner }, at) => {
@@ -142,12 +164,12 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
       const twin = element.closest('[data-twin]') !== null;
       return destination && accepts(destination) ? createPortal(<button type="button" className="w2-add-slot" aria-label="Add" tabIndex={twin ? -1 : undefined} onClick={event => open(destination, event.currentTarget)}><Plus size={16} aria-hidden/>Add</button>, element, `${owner}#${at}`) : null;
     })}
-    {state && !narrow && <Popover.Root open onOpenChange={next => { if (!next) close(); }}>
+    {state && mode === 'edit' && !narrow && <Popover.Root open onOpenChange={next => { if (!next) close(); }}>
       <Popover.Portal><Popover.Positioner anchor={state.anchor ?? centre(stage)} sideOffset={8} align="center" className="w2-positioner"><Popover.Popup className="w2-scope w2-popover w2-add-pop" aria-label="Add" data-add-open>
         <Popover.Title className="w2-sr">Add</Popover.Title>{content}
       </Popover.Popup></Popover.Positioner></Popover.Portal>
     </Popover.Root>}
-    {state && narrow && <Drawer.Root open onOpenChange={next => { if (!next) close(); }}>
+    {state && mode === 'edit' && narrow && <Drawer.Root open onOpenChange={next => { if (!next) close(); }}>
       <Drawer.Portal><Drawer.Backdrop className="w2-backdrop"/><Drawer.Viewport className="w2-sheet-viewport"><Drawer.Popup className="w2-scope w2-sheet w2-add-sheet" aria-label="Add" data-add-open>
         <div className="w2-grabber" aria-hidden/><Drawer.Title className="w2-sr">Add</Drawer.Title><Drawer.Content className="w2-sheet-content">{content}</Drawer.Content>
       </Drawer.Popup></Drawer.Viewport></Drawer.Portal>

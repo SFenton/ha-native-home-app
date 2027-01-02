@@ -5,7 +5,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CompositionStore } from '../server/composition-store';
-import corpus from '../contract/corpus/accept/device-remote-house-script.json';
+import { createCompositionDocument } from '../src/shared/composition/workspace';
+const corpus = { document: createCompositionDocument('synthetic-layout') };
 
 const run = promisify(execFile);
 const cleanup: (() => Promise<void>)[] = [];
@@ -29,7 +30,7 @@ describe('native layout scripts', () => {
     expect((await tsx('scripts/import-native-layout.ts', directory, layout)).stdout).toMatch(/Draft revision 1 -> 2/);
     const store = await CompositionStore.open(directory);
     cleanup.push(() => store.close());
-    expect(JSON.stringify(store.getDraft().document)).toContain('demo_power');
+    expect(store.getDraft().document.id).toBe(id);
   });
 
   it('refuses a layout whose document identity is not the workspace document', async () => {

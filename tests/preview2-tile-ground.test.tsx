@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clampedColor } from '../src/shared/composition/color';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { tilecontractStory } from '../src/preview2/fixtures/tilecontract-story';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
-import { BrightnessTile } from '../src/preview2/nodes/custom-lights';
 import { grabberFrostedSprite, grabberInBand, grabberInkPolarity, grabberPlacement, grabberScissorSplit, grabberSharpSprite, measureGrabberInk, swipeTrackMetrics } from '../src/preview2/nodes/swipe';
 import { RenderCtx } from '../src/preview2/render-context';
 import type { CompositionDocument } from '../src/shared/composition/schema';
+import { stylePreset } from '../src/shared/composition/state-style-presets';
 
 afterEach(cleanup);
 const draw = (edit?: (document: CompositionDocument) => void) => {
@@ -22,6 +23,11 @@ const draw = (edit?: (document: CompositionDocument) => void) => {
 };
 
 describe('Preview2 tile ground', () => {
+  it('keeps Native’s exact synthetic RGB inputs and contrast-clamped sheet swatch fills', () => {
+    const colors = [[255,137,14],[255,0,0],[0,0,255],[0,255,0],[255,0,234],[130,100,40],[0,110,140]];
+    const expected = [[152,82,10],[186,0,0],[0,0,186],[0,118,0],[186,0,171],[95,73,29],[0,80,102]];
+    expect(colors.map(([red,green,blue]) => { const rgb=clampedColor({red,green,blue},'fill'); return [rgb.red,rgb.green,rgb.blue]; })).toEqual(expected);
+  });
   it('derives bounded track insets from inline discs and chevron in either direction', () => {
     for (const rtl of [false, true]) {
       for (const [inlineDiscCount, showsChevron, trailing] of [[0, false, 3], [1, false, 64], [2, false, 116], [0, true, 40], [1, true, 84]] as const) {
@@ -37,7 +43,9 @@ describe('Preview2 tile ground', () => {
     expect(face.style.getPropertyValue('--sh-track-bottom')).toBe('3px');
     expect(face.style.getPropertyValue('--sh-track-leading')).toBe('3px');
     expect(face.style.getPropertyValue('--sh-track-trailing')).toBe('64px');
-    expect(tile('tc-ground-blinds').querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--sh-track-trailing')).toBe('3px');
+    const blinds = tile('tc-ground-blinds');
+    expect(blinds.querySelector<HTMLElement>('.sh-tile')!.style.getPropertyValue('--sh-track-trailing')).toBe('64px');
+    expect(blinds.querySelector('.sh-tile-disc')).not.toBeNull();
     expect(tile('tc-ground-progress').querySelector<HTMLElement>('.sh-tile')!.hasAttribute('data-swipe-track')).toBe(false);
   });
   it('places and clamps the rest/drag pill, mirroring RTL without changing the track', () => {
@@ -309,7 +317,6 @@ describe('Preview2 tile ground', () => {
     expect(devices).not.toContain('.sh-state-tile.sh-class-unknown { opacity');
     expect(devices).not.toContain('.sh-state-tile.sh-class-warning .sh-tile-glyph');
     expect(devices).not.toContain('.sh-state-arc');
-    expect(devices).toContain('.sh-dv-lighttile[data-full=true]:not([data-band-clip=true]) .sh-dv-lighttile-body { color: #1C1C1E; }');
     expect(preview).not.toContain('.sh-sheet:not([data-appearance=dark]) .sh-state-tile { --neutral-ink: #1C1C1E');
     expect(preview).toContain('.sh-preview2 .sh-state-tile.sh-class-warning:not([data-disabled]):not(.sh-unavailable) { --glyph: var(--warn); }');
     expect(preview).not.toContain('.sh-class-in-progress');
@@ -353,6 +360,7 @@ describe('Preview2 tile ground', () => {
   });
   it('keeps an enabled inactive in-progress tile on neutral ink (matching Native, never forcing blue)', () => {
     const { document: doc, house: initialHouse } = tilecontractStory();
+    doc.stateStyles!.styles.push(stylePreset('lock')!);
     const grid = doc.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     grid.children.push({
       id: 'tc-in-progress-neutral',
@@ -361,7 +369,7 @@ describe('Preview2 tile ground', () => {
       layout: { span: 1 },
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: {},
-      binding: { entityId: 'lock.demo_in_progress', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_in_progress', styleId: 'lock' },
     });
     const states = new Map(initialHouse.states);
     states.set('lock.demo_in_progress', { entityId: 'lock.demo_in_progress', name: 'Front lock', state: 'locking', attributes: {} });
@@ -378,6 +386,7 @@ describe('Preview2 tile ground', () => {
   });
   it('routes the spinner arc ink to the band primary ink when the arc sits inside a lit band', () => {
     const { document: doc, house: initialHouse } = tilecontractStory();
+    doc.stateStyles!.styles.push(stylePreset('lock')!);
     const grid = doc.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     const lit = grid.children.find(item => item.id === 'tc-ground-full')!;
     grid.children.push({
@@ -388,7 +397,7 @@ describe('Preview2 tile ground', () => {
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: {},
       filledWhen: lit.filledWhen,
-      binding: { entityId: 'lock.demo_in_progress_band', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_in_progress_band', styleId: 'lock' },
     });
     const states = new Map(initialHouse.states);
     states.set('lock.demo_in_progress_band', { entityId: 'lock.demo_in_progress_band', name: 'Front lock', state: 'locking', attributes: {} });
@@ -402,6 +411,7 @@ describe('Preview2 tile ground', () => {
   });
   it('suppresses the face spinner when authored action discs are present (matching Native !usesItems)', () => {
     const { document: doc, house: initialHouse } = tilecontractStory();
+    doc.stateStyles!.styles.push(stylePreset('lock')!);
     const grid = doc.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     grid.children.push({
       id: 'tc-in-progress-discs',
@@ -410,7 +420,7 @@ describe('Preview2 tile ground', () => {
       layout: { span: 1 },
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: { discs: [{ id: 'd1', icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' }, label: 'Toggle', action: { type: 'service', domain: 'lock', service: 'lock', entityId: 'lock.demo_in_progress_discs' } }] },
-      binding: { entityId: 'lock.demo_in_progress_discs', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_in_progress_discs', styleId: 'lock' },
     });
     const states = new Map(initialHouse.states);
     states.set('lock.demo_in_progress_discs', { entityId: 'lock.demo_in_progress_discs', name: 'Front lock', state: 'locking', attributes: {} });
@@ -470,18 +480,6 @@ describe('Preview2 tile ground', () => {
     expect(grabberInBand(0.2, 180, 10, true)).toBe(true);
     expect(grabberInBand(0.02, 180, 10, true)).toBe(false);
 
-    const { document, house } = tilecontractStory();
-    const fullLight = render(<RenderCtx.Provider value={{ document, mode: 'use', house, overlay: emptyOverlay, stateStyles: document.stateStyles, env: { states: {}, inputs: {}, area: {}, scope: {} }, run: vi.fn(), surface: 'page' } as never}>
-      <BrightnessTile title="Full" entity={{ entityId: 'light.demo_tc_full', name: 'Full', state: 'on', brightness: 255, supportedColorModes: ['brightness'] }}/>
-      <BrightnessTile title="Twenty" entity={{ entityId: 'light.demo_tc_twenty', name: 'Twenty', state: 'on', brightness: 51, supportedColorModes: ['brightness'] }}/>
-    </RenderCtx.Provider>);
-    const tiles = fullLight.container.querySelectorAll<HTMLElement>('.sh-dv-lighttile');
-    expect(tiles[0].getAttribute('data-full')).toBe('true');
-    expect(tiles[0].getAttribute('data-partial')).toBeNull();
-    expect(tiles[1].getAttribute('data-partial')).toBe('true');
-    expect(tiles[1].getAttribute('data-full')).toBeNull();
-    expect(tiles[1].querySelector('.sh-dv-lighttile-actions')).not.toBeNull();
-
     // Disabled tiles drop authored glyph tints just like Native `UKGlassTileView`, while enabled idle tiles keep them.
     const disabledStory = tilecontractStory();
     const disabledGrid = disabledStory.document.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
@@ -520,6 +518,7 @@ describe('Preview2 tile ground', () => {
 
     // In edit mode, a forced state preview renders the forced state even when the backing entity is unavailable.
     const forcedStory = tilecontractStory();
+    forcedStory.document.stateStyles!.styles.push(stylePreset('lock')!);
     const forcedGrid = forcedStory.document.pages.find(page => page.id === 'page-tc-ground')!.components[0] as { children: Record<string, unknown>[] };
     forcedGrid.children.push({
       id: 'tc-forced-preview',
@@ -528,7 +527,7 @@ describe('Preview2 tile ground', () => {
       layout: { span: 1 },
       icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
       props: {},
-      binding: { entityId: 'lock.demo_forced_unavailable', builtIn: 'lock' },
+      binding: { entityId: 'lock.demo_forced_unavailable', styleId: 'lock' },
     });
     const forcedStates = new Map(forcedStory.house.states);
     forcedStates.set('lock.demo_forced_unavailable', { entityId: 'lock.demo_forced_unavailable', name: 'Forced lock', state: 'unavailable', attributes: {} });

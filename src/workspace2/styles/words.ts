@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { StatePreview } from '../../preview2/render-context';
 import {
-  builtInStyles, ruleFor, stateClasses, stateIndicators, type StateClass, type StateFallback, type StateIndicator, type StateRule, type StateStyleDefinition,
+  stylePresets, ruleFor, stateClasses, stateIndicators, type StateClass, type StateFallback, type StateIndicator, type StateRule, type StateStyleDefinition,
 } from '../../shared/composition/state-styles';
 import { titleCase } from '../../shared/composition/state-style-preview';
 
@@ -48,7 +48,7 @@ export function stateNote(rule: StateRule | StateFallback, unavailable: boolean)
 }
 
 /** The built-in styles for a domain, and which of them is built in. */
-export const builtInsFor = (domain: string): StateStyleDefinition[] => builtInStyles.filter(style => style.domain === domain);
+export const presetsFor = (domain: string): StateStyleDefinition[] => stylePresets.filter(style => style.domain === domain);
 
 // MARK: What "Show state" holds
 

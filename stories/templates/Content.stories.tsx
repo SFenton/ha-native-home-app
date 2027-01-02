@@ -29,10 +29,10 @@ export const Readout: Story = {
   play: async () => { await ready(); await select('node:placed'); },
 };
 
-/** A chip in a status rail. */
-export const StatusChip: Story = {
-  name: 'Status chip',
-  parameters: { covers: ['catalog:status-chip'], studio: { document: () => placedDocument('status-chip') } },
+/** A pill in a status rail. */
+export const StatusPill: Story = {
+  name: 'Status pill',
+  parameters: { covers: ['catalog:status-pill'], studio: { document: () => placedDocument('status-pill') } },
   play: async () => { await ready(); await select('node:placed'); },
 };
 
@@ -50,9 +50,9 @@ export const Video: Story = {
   play: async () => { await ready(); await select('node:placed'); },
 };
 
-/** A robot’s map. */
+/** A generic picture surface. */
 export const Map: Story = {
-  name: 'Map',
+  name: 'Picture surface',
   parameters: { covers: ['catalog:map'], studio: { document: () => placedDocument('map') } },
   play: async () => { await ready(); await select('node:placed'); },
 };

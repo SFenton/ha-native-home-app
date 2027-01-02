@@ -732,7 +732,7 @@ describe('Scoped edits: the element at a scoped index of an id-less list is a re
     return replaceAt({
       ...base,
       logicUseBindings: [...base.logicUseBindings!.slice(1), { use: { kind: 'page', id: 'page-home', nodeId: 'tile-a', field: '/props/subtitle/value/cases/0/then' },
-        logicId: 'remove-me', argument: 'source', from: { kind: 'use-tile', field: '/props/titleProviderId' } }],
+        logicId: 'remove-me', argument: 'source', from: { kind: 'use-tile', field: '/props/title/from/sourceId' } }],
       logicLibrary: [...base.logicLibrary!, { id: 'remove-me', name: 'Remove Me', kind: 'operand', params: [
         { name: 'value', kind: 'operand', sample: text('Sample') }, { name: 'source', kind: 'source-id', sample: 'source-b' },
       ], body: { type: 'hole', name: 'value' } }],

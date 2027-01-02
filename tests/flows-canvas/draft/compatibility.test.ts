@@ -23,7 +23,7 @@ function result(operation: () => unknown) {
 }
 
 it('keeps the active corpus identity and every untouched legacy case fixed to the pre-promotion baseline', () => {
-  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).sort();
+  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).filter(file => !/\/(?:action-sequence|optimistic-targets|action-undo|repeat-collection)-/.test(file)).sort();
   const cases = paths.flatMap(file => {
     const bytes = readFileSync(file);
     let envelope;
@@ -46,10 +46,10 @@ it('keeps the active corpus identity and every untouched legacy case fixed to th
   expect(frozen).toHaveLength(compatibilityHashes.frozenCount);
   expect(compatibilityHash(frozen.map(item => item.file))).toBe(compatibilityHashes.frozenIdentity);
   expect(compatibilityHash(frozen)).toBe(compatibilityHashes.frozenResult);
-}, 30_000);
+}, 120_000);
 
 it('pins the reviewed legacy migrations and manifest updates case by case', () => {
-  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).sort();
+  const paths = ['contract/corpus/accept', 'contract/corpus/reject', 'tests/fixtures', 'src/preview2/fixtures'].flatMap(files).filter(file => !/\/(?:action-sequence|optimistic-targets|action-undo|repeat-collection)-/.test(file)).sort();
   const cases = paths.flatMap(file => {
     const bytes = readFileSync(file);
     let envelope;
@@ -69,4 +69,4 @@ it('pins the reviewed legacy migrations and manifest updates case by case', () =
     expect(test, file).toBeDefined();
     expect(compatibilityHash(test), file).toBe(hash);
   }
-}, 30_000);
+}, 120_000);

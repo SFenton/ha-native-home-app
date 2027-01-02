@@ -12,7 +12,7 @@ import { AreaMenu } from '../layout/AreaMenu';
 
 /** The glyph of a node type, for a row whose node has no icon of its own. */
 const typeGlyphs: Record<string, typeof Square> = {
-  'tile-grid': LayoutGrid, stack: Rows3, repeat: Rows3, section: Rows3, 'status-rail': List, 'room-section': Rows3, 'paged-row': Rows3, 'local-tabs': SquareStack, 'local-tab': SquareStack, 'shared-area': Layers, text: TypeGlyph,
+  'tile-grid': LayoutGrid, stack: Rows3, repeat: Rows3, section: Rows3, 'status-rail': List, carousel: Rows3, 'local-tabs': SquareStack, 'local-tab': SquareStack, 'shared-area': Layers, text: TypeGlyph,
 };
 
 /** One row's glyph: the node's icon, else the glyph of its type. */

@@ -10,6 +10,7 @@ export interface EntityAreas {
 }
 export interface HaEntity { entityId: string; name: string; state: string; unit?: string }
 export const fetchEntityAreas = () => request<EntityAreas>('/native/api/ha/areas');
+export const fetchEntityRegistry = () => request<import('./shared/composition/pipeline').RegistrySnapshot>('/native/api/ha/registry');
 export const fetchHaEntities = () => request<HaEntity[]>('/native/api/ha/entities');
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {

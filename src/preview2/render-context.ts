@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { CompositionActionSlot, CompositionDocument } from '../shared/composition/schema';
-import type { LocalField, LocalValue } from '../shared/composition/shell';
+import type { CompositionActionSlot, CompositionDocument, CompositionNode } from '../shared/composition/schema';
+import type { LocalField, RuntimeLocalValue } from '../shared/composition/shell';
 import type { Json } from '../shared/types';
 import type { Environment } from './evaluate';
 import type { House, Overlay } from './projections';
@@ -14,6 +14,8 @@ import type { ItemScope, UseRecords } from './flow-records';
 import type { NavAction } from './navigation';
 import type { FormFlowSampleVariant } from '../workspace2/flow-form/sampleVariants';
 import type { HassScheduleUpdatePayload } from '../shared/composition/schedule-rules';
+import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
+import type { FlowHost } from '../shared/composition/form-flow-engine';
 
 /** A state the Studio forces on one state tile while it is selected: a state of the style, or a phase of the tap that follows. */
 export interface StatePreview { nodeId: string; state: string; phase?: 'sending' | 'failed' }
@@ -32,25 +34,32 @@ export interface RenderContext {
   env: Environment;
   house: House;
   overlay: Overlay;
+  optimistic?: GenericOptimisticStore;
   /** The declared local field, if any. */
   field(stateId: string): LocalField | undefined;
   /** The current value of a local field: the overlay's write, else its initial value. */
-  local(stateId: string): LocalValue | undefined;
+  local(stateId: string): RuntimeLocalValue | undefined;
   /** Runs an action in Use mode; a no-op in Edit. `control` is the new value of the control that sent it; `scope` is the cell of a repeat the action is in; `sender` is the leading column of a split, so a push from it cuts the trailing column first. */
-  run(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string): void;
-  dispatch?(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void): void;
+  run(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string): void | Promise<unknown>;
+  dispatch?(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void, sender?: string): void;
+  declare?(site: string, entity: string, value: string, revertMs: number): void;
   deviceDelay?: number;
   /** Applies a navigation action in either mode. Edit uses it for the one step it keeps live, Back out of a level; `run` stays a no-op there. */
   navigate?(action: NavAction): void;
+  isSelected?(action: CompositionActionSlot): boolean;
+  assetUrl?(assetId: string): string | undefined;
+  pageId?: string;
   store: SelectionStore;
   /** The document's state style library, which `state-tile` nodes apply by id. */
   stateStyles?: StateStyleLibrary;
   /** The canned operation answers explicitly supplied by a fixture or preview harness. */
   formFlowSamples?: Readonly<Record<string, readonly FormFlowSampleVariant[]>>;
+  formFlowHttp?: FlowHost['http'];
   /** A sheet's local form-flow registration point; page previews have none. */
   formFlowHost?: { register(chrome: FormFlowChrome): () => void };
   /** The document's sources as authored, for what a node draws from a source's own settings even while its data is loading (a map's flips). */
   sources?: CompositionDocument['dataSources'];
+  localState?: CompositionDocument['localState'];
   /** The state forced on a state tile in Edit (the States group's "Show state"). */
   statePreview?: StatePreview;
   /** Shows an alert in Use and runs `then` when the person confirms. */
@@ -65,6 +74,9 @@ export interface RenderContext {
   appearance?: 'light' | 'dark';
   /** The surface tile grounds are composited on; a sheet paints custom colors opaque. */
   surface?: 'page' | 'sheet';
+  presentationId?: number;
+  frameIndex?: number;
+  loadedPages?: number;
   /** Set when the window draws the tabs at the top, in the navigation bar's row (the iPad): the app draws no menu button there. */
   topTabs?: boolean;
   /** The navigation flyout in a window that keeps its tab bar (the iPhone): the header's `shell-menu` button toggles it. */
@@ -80,10 +92,14 @@ export interface RenderContext {
    */
   live?: { store: LiveHouse; dataSources: CompositionDocument['dataSources'] };
   /**
-   * Reads a map camera's picture (`camera.<vacuum map id>_map_data`) as PNG bytes through the Studio's own server, never from a
+   * Reads a map camera's picture (`camera.<robot map id>_map_data`) as PNG bytes through the Studio's own server, never from a
    * browser to Home Assistant. Absent when the Studio is not connected to Home Assistant: a map then draws as a schematic.
    */
   mapPicture?(cameraEntityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
+  entityPicture?(entityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
+  staticPicture?(path: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
+  httpConnected?: boolean;
+  streamPhase?: string;
   /** Explicit live schedule WebSocket callback. Absent in preview/mock mode; never a service call. */
   scheduleRequest?(message: { type: 'schedule/list' } | HassScheduleUpdatePayload): Promise<unknown>;
   /** Whether the simulator's text size is one of the largest, where a tab bar becomes a menu of titles (`ModalTabBar`). */
@@ -99,6 +115,8 @@ export interface RenderContext {
 }
 
 export const RenderCtx = createContext<RenderContext | undefined>(undefined);
+/** The authored surface tree; only a repeat collection needs it to classify its host. */
+export const SurfaceChildrenContext = createContext<readonly CompositionNode[]>([]);
 /** The context of the nearest Preview2. */
 export function useRender(): RenderContext {
   const value = useContext(RenderCtx);

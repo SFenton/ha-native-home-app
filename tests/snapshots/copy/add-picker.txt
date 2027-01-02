@@ -2,13 +2,14 @@ Add to
 Home
 Cancel
 Tiles
+Templates
 Entities
 Tile
 Schedule editor
-Security System
 Tabs
 Overlay
 Stack
+Carousel
 Repeat
 Shape
 Symbol
@@ -21,6 +22,7 @@ Dial
 Dial Control
 Arc
 Status rail
+Status pill
 Row
 Button
 Text
@@ -30,8 +32,8 @@ Dropdown
 Command
 Choice
 Readout
-Map
+Picture Surface
 
 [names]
-Search tiles and entities
+Search tiles, templates and entities
 Kind

@@ -91,7 +91,7 @@ export const hiddenNodeTypes: readonly string[] = staticallyHiddenTypes;
 export const isHiddenNode = (node: { type: string }): boolean => hiddenNodeTypes.includes(node.type);
 
 /**
- * Indexes `document`: pages, modals, levels (`levels[]`), every node at any depth (including paged-row and pinned-actions children and each
+ * Indexes `document`: pages, modals, levels (`levels[]`), every node at any depth (including carousel and pinned-actions children and each
  * local tab), navigation tabs, chrome groups and items (root and per-surface toolbars) and data sources.
  * A repeated id within one kind keeps its first entry, so a document the compiler would reject still indexes.
  */

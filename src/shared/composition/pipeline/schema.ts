@@ -3,6 +3,7 @@ import { identifierSchema } from '../../validation';
 import { shapeSchema, type Shape } from './shape';
 import { compareOperations, mathArity, mathOperations, operandBase, parameterName, predicateBase, type Operand, type Predicate } from '../expression';
 import { attachSchemaAccounting, beginSchemaAccounting } from '../studio-logic/accounting';
+import { httpRequestPipeline } from '../http-request';
 
 /**
  * The `sh.pipeline@1` contract: a Data Flow as a document data source (`kind: 'model'`, `model: 'pipeline@1'`).
@@ -27,7 +28,7 @@ export const PIPELINE_LIMITS = {
 // MARK: Closed lists
 
 export const parameterTypes = ['string', 'number', 'boolean', 'entity-id'] as const;
-export const refreshTriggers = ['open', 'manual', 'entity-change'] as const;
+export const refreshTriggers = ['open', 'manual', 'entity-change', 'interval'] as const;
 export const forecastTypes = ['daily', 'hourly', 'twice_daily'] as const;
 export const subscriptionKinds = ['todo-items', 'weather-forecast'] as const;
 export const sortKinds = ['text', 'number', 'date'] as const;
@@ -39,7 +40,8 @@ export const flowExtrasSteps = ['min', 'max', 'running-sum', 'annotate'] as cons
 export const annotateAggregates = ['min', 'max'] as const;
 export { mathOperations };
 export { mathArity };
-export type ReadKind = 'string' | 'number' | 'boolean' | 'entity-id';
+export type ReadKind = import('../expression').ReadKind;
+export const literalEntityId = (operand: Operand | undefined): string | undefined => operand?.type === 'literal' && typeof operand.value === 'string' ? operand.value : undefined;
 
 // MARK: Operands
 
@@ -98,7 +100,10 @@ export type PipelineStep = z.infer<typeof stepSchema>;
 
 // MARK: Request, output, refresh
 
-const literalEntity = object({ type: z.literal('literal'), value: text(160) });
+const facet = z.union([operand, z.array(operand).min(1).max(16)]);
+const domainFacet = z.union([operand, z.array(operand).min(1).max(8)]);
+const selector = object({ domain: domainFacet.optional(), areaId: facet.optional(), labelId: facet.optional(), includeHidden: z.boolean().optional(), includeDisabled: z.boolean().optional(), limit: integer(1,200).optional() });
+const paging = object({ cursorField: z.string().min(1).max(64), nextCursor: segments(1), hasMore: segments(1).optional(), identity: segments(1).optional(), maximumItems: integer(1,500).optional(), maxPages: integer(1,25).optional() });
 const target = object({
   entity_id: operand.optional(), device_id: operand.optional(), area_id: operand.optional(), floor_id: operand.optional(), label_id: operand.optional(),
 });
@@ -114,24 +119,25 @@ const target = object({
  * TODO(studio): a `service-response` of the to-do domain's `get_items` is accepted; the Studio will later suggest the live `todo-items` source for it.
  */
 export const requestSchema = z.discriminatedUnion('type', [
+  httpRequestPipeline,
   object({
     type: z.literal('service-response'),
     domain: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), service: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
     target: target.optional(), data: objectOperand.optional(),
-    timeoutSeconds: integer(PIPELINE_LIMITS.timeout.min, PIPELINE_LIMITS.timeout.max), responseShape: shapeSchema,
+    timeoutSeconds: integer(PIPELINE_LIMITS.timeout.min, PIPELINE_LIMITS.timeout.max), responseShape: shapeSchema, paging: paging.optional(),
   }),
-  object({ type: z.literal('entity-attribute'), entityId: literalEntity, path: path(1), responseShape: shapeSchema }),
+  object({ type: z.literal('entity-attribute'), entityId: operand, path: path(1), responseShape: shapeSchema }),
   // Up to 64 literal entities the app already holds, read from the entity store; rows are `{entityId, state, ...attributes}`. No refresh: the flow
   // runs again when an observed entity changes.
   object({
-    type: z.literal('entities'), entityIds: z.array(literalEntity).min(1).max(PIPELINE_LIMITS.entities),
+    type: z.literal('entities'), entityIds: z.array(operand).min(1).max(PIPELINE_LIMITS.entities).optional(), selector: selector.optional(),
     attributes: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).max(PIPELINE_LIMITS.entityAttributes),
   }),
   // No data from anywhere: the value is an operand over the parameters, the viewer and the clock.
   object({ type: z.literal('none'), value: operand }),
   z.discriminatedUnion('kind', [
-    object({ type: z.literal('ha-subscription'), kind: z.literal('todo-items'), entityId: literalEntity }),
-    object({ type: z.literal('ha-subscription'), kind: z.literal('weather-forecast'), entityId: literalEntity, forecastType: z.enum(forecastTypes) }),
+    object({ type: z.literal('ha-subscription'), kind: z.literal('todo-items'), entityId: operand }),
+    object({ type: z.literal('ha-subscription'), kind: z.literal('weather-forecast'), entityId: operand, forecastType: z.enum(forecastTypes) }),
   ]),
 ]);
 export type PipelineRequest = z.infer<typeof requestSchema>;
@@ -139,13 +145,13 @@ export type PipelineRequest = z.infer<typeof requestSchema>;
 /** What the flow gives: a list of rows, a list of records (`sh.repeat@1`), one record, or one value. The final value of the steps is what is given; `schema` is its shape. */
 export const outputSchema = z.discriminatedUnion('kind', [
   object({
-    kind: z.literal('rows'), max: integer(1, PIPELINE_LIMITS.rows),
+    kind: z.literal('rows'), max: integer(1, 200),
     row: object({ id: operand, title: operand, subtitle: operand.optional(), value: operand.optional() }),
   }),
   object({ kind: z.literal('record') }),
   object({ kind: z.literal('scalar') }),
   // `sh.repeat@1`: the final list, every item an object typed by `schema`, for a `repeat` node to draw.
-  object({ kind: z.literal('records'), max: integer(1, PIPELINE_LIMITS.rows) }),
+  object({ kind: z.literal('records'), max: integer(1, 500) }),
 ]);
 export type PipelineOutput = z.infer<typeof outputSchema>;
 
@@ -155,14 +161,15 @@ export type PipelineOutput = z.infer<typeof outputSchema>;
  * `entityIds` names what to watch for a service (up to 8); an attribute watches its own entity.
  */
 export const refreshSchema = object({
-  on: z.array(z.enum(refreshTriggers)).min(1).max(3),
-  entityIds: z.array(literalEntity).min(1).max(PIPELINE_LIMITS.entityIds).optional(),
+  on: z.array(z.enum(refreshTriggers)).min(1).max(4),
+  entityIds: z.array(operand).min(1).max(PIPELINE_LIMITS.entityIds).optional(),
+  intervalSeconds: integer(15,3600).optional(),
   staleAfterSeconds: integer(PIPELINE_LIMITS.stale.min, PIPELINE_LIMITS.stale.max),
 });
 
 export const pipelineInputsSchema = object({
   title: text(240),
-  parameters: z.array(object({ name: parameterName, type: z.enum(parameterTypes), value: operand })).max(PIPELINE_LIMITS.parameters),
+  parameters: z.array(object({ name: parameterName, type: z.enum(parameterTypes), value: operand, debounceMs: integer(0,2000).optional() })).max(PIPELINE_LIMITS.parameters),
   request: requestSchema,
   steps: z.array(stepSchema).max(PIPELINE_LIMITS.steps, { error: issue => {
     const accounting = beginSchemaAccounting();

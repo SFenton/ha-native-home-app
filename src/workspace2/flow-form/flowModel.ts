@@ -10,14 +10,14 @@ const draftRead = (key: string, as: 'string' | 'number' | 'boolean') =>
 
 const kindFor = (control: ProviderFormProps['fields'][number]['control']): FormFlowDraftKey['kind'] =>
   control === 'toggle' ? 'boolean' : ['number', 'percent'].includes(control) ? 'number'
-    : ['date', 'time', 'schedule-date-time'].includes(control) ? 'date' : 'text';
+    : control === 'time' ? 'time' : control === 'weekdays' ? 'weekdays' : control === 'options' ? 'choice' : ['date', 'schedule-date-time'].includes(control) ? 'date' : 'text';
 const controlFor = (control: ProviderFormProps['fields'][number]['control']): FormFlowField['control'] =>
   control === 'toggle' ? 'toggle' : control === 'number' || control === 'percent' ? control
-    : control === 'multiline' ? 'multiline' : control === 'date' ? 'date' : control === 'time' ? 'time' : 'text';
+    : control === 'multiline' ? 'multiline' : control === 'date' ? 'date' : control === 'time' ? 'time' : control === 'weekdays' ? 'weekday-select' : control === 'options' ? 'choice' : 'text';
 
 /** A provider-backed form as a valid one-step flow. The old provider stays as the fallback until the maker replaces the placeholder service. */
 export function providerFlow(props: ProviderFormProps): FormProps {
-  const draft = props.fields.map(field => ({ key: field.key, kind: kindFor(field.control) }));
+  const draft = props.fields.map(field => ({ key: field.key, kind: kindFor(field.control), ...(field.control === 'options' ? { options: [] } : {}) }));
   const fields = props.fields.map(field => ({
     key: field.key, label: field.label, control: controlFor(field.control),
   })) as FormFlowField[];

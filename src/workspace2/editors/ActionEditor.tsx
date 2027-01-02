@@ -8,7 +8,6 @@ import type { CallService, CompositionDocument, Operand } from '../../shared/com
 import { operandSchema } from '../../shared/composition/expression';
 import type { Json } from '../../shared/types';
 import { replaceAt, valueAt, type EditorPath, type SchemaField } from '../../composition-editor';
-import { OperandEditor } from '../../GrammarEditors';
 import { PushStack, usePush } from '../kit';
 import { ensureSource } from '../add/sources';
 import ChoiceField from '../pickers/ChoiceField';
@@ -30,6 +29,9 @@ import { DraftField } from '../logic-fields/AddressedField';
 import { linkResult } from '../navigation/chromeRules';
 import { goesToChoices, goesToTitle, goesToValue, parseGoesTo, showTarget } from './goesTo';
 import { useFinishEditor, useSurfaceActions } from './surfaceActions';
+import { ActionSteps } from './ActionSteps';
+import { HttpRequestPicker } from '../connections/HttpRequestPicker';
+import { HttpBody, HttpOperands, HttpValues } from '../connections/HttpValues';
 
 // MARK: Value rows
 
@@ -66,7 +68,7 @@ function FormulaPage({ draft, path }: { draft: Draft; path: EditorPath }) {
   if (canvas) return <DraftField draft={draft} path={path} kind="operand" label="Formula"/>;
   return <div className="w2-editor-page">{operandDepth(operand) > 2
     ? <JsonBlock label="Edit as JSON" value={operand as unknown as Json} onChange={set} validate={value => operandSchema.safeParse(value).success ? undefined : 'That is not a valid formula.'}/>
-    : <OperandEditor label="Formula" value={operand as any} document={doc} allowControl onChange={set}/>}</div>;
+    : <JsonBlock label="Formula" value={operand as unknown as Json} onChange={set}/>}</div>;
 }
 
 /** One data value of a service call: its control for the chosen source, and the value source menu at the trailing edge. */
@@ -87,13 +89,14 @@ function DataRow({ draft, path, name, spec, operand, onRemove }: { draft: Draft;
     else if (spec?.kind === 'choice' && spec.options) control = <PlainSelect label={spec.name} value={String(literal ?? '')} options={[{ value: '', label: 'Not set' }, ...spec.options.map(option => ({ value: String(option), label: String(option) }))]} onChange={commit}/>;
     else if (spec?.kind === 'number') control = <TextInput number label={spec.name} value={literal === undefined ? '' : String(literal)} placeholder={spec.unit} onCommit={text => commit(text.trim() === '' || !Number.isFinite(Number(text)) ? undefined : Number(text))}/>;
     else control = <TextInput label={spec?.name ?? name} value={literal === undefined ? '' : String(literal)} onCommit={text => { const trimmed = text.trim(); commit(trimmed === '' ? undefined : !spec && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed); }}/>;
-  } else if (source === 'entity' && operand?.type === 'read') {
-    const entity = (doc.dataSources.find(item => item.id === operand.from.sourceId) as { entityId?: { value?: string } } | undefined)?.entityId?.value;
+  } else if (source === 'entity' && operand?.type === 'read' && operand.from.type === 'source') {
+    const sourceId = operand.from.sourceId;
+    const entity = (doc.dataSources.find(item => item.id === sourceId) as { entityId?: { value?: string } } | undefined)?.entityId?.value;
     control = <EntityField label={spec?.name ?? name} entityId={entity} onPick={row => { const made = ensureSource(draft.get(), row.entityId); draft.set(made.document); setOperand(operandFor('entity', undefined, made.sourceId)); }}/>;
   } else if (source === 'control' && named) control = <PlainSelect label="Stopper" value={operand?.type === 'control' && operand.stopper ? operand.stopper : named[0].id}
     options={named.map(item => ({ value: item.id, label: item.label }))} onChange={next => setOperand({ type: 'control', stopper: next })}/>;
   else if (source === 'control') control = <span className="w2-summary">{dial ? 'This stopper’s value' : 'The control’s value'}</span>;
-  else if (source === 'viewer' && operand?.type === 'viewer') control = <PlainSelect label="Person" value={operand.field} options={[{ value: 'userId', label: 'Their user ID' }, { value: 'isAdmin', label: 'Whether they are an admin' }, { value: 'personEntityId', label: 'Their person entity' }]} onChange={field => setOperand({ type: 'viewer', field: field as 'userId' | 'isAdmin' | 'personEntityId' })}/>;
+  else if (source === 'viewer' && operand?.type === 'viewer') control = <PlainSelect label="Person" value={operand.field} options={[{ value: 'userId', label: 'Their user ID' }, { value: 'isAdmin', label: 'Whether they are an admin' }, { value: 'personEntityId', label: 'Their person entity' }, { value: 'name', label: 'Name' }]} onChange={field => setOperand({ type: 'viewer', field: field as 'userId' | 'isAdmin' | 'personEntityId' | 'name' })}/>;
   else control = <button type="button" className="w2-picker-button" onClick={() => push?.push({ title: 'Formula', body: <FormulaPage draft={draft} path={[...path, name]}/> })}><span className="w2-picker-primary">Formula</span></button>;
   return <LabeledRow label={spec?.name ?? name} keyName={name} trailing={<Menu.Root>
     <Menu.Trigger className="w2-icon-button" aria-label={`Value source for ${spec?.name ?? name}`}><MoreHorizontal size={18} aria-hidden/></Menu.Trigger>
@@ -121,7 +124,7 @@ function useServiceSpec(domain: string, service: string): ServiceRow | undefined
   return rows.find(row => row.domain === domain && row.service === service);
 }
 
-function CallBody({ draft, path, itemName }: { draft: Draft; path: EditorPath; itemName: string }) {
+export function CallBody({ draft, path, itemName }: { draft: Draft; path: EditorPath; itemName: string }) {
   const doc = useDraftDocument(draft);
   const call = valueAt(doc, path) as CallService;
   const spec = useServiceSpec(call.domain, call.service);
@@ -189,7 +192,7 @@ export interface ActionEditorProps {
   optional: boolean;
   /** The data source a power action toggles, when the node has one. */
   boundSourceId?: string;
-  /** This is a state-tile disc, the one generic place a bedroom provider Power intent is authored. */
+  /** This is a state-tile disc, the one generic place a provider Power intent is authored. */
   bedSidePowerDisc?: boolean;
 }
 
@@ -250,6 +253,12 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSi
       onClick={() => { if (item === kind) return; const next = defaultAction(item, doc, boundSourceId ?? (item === 'domain' ? bedSources[0]?.id : undefined)); if (continuous && item === 'set-local') { const field = doc.localState?.find(field => field.type === 'number'); set({ type: 'set-local', stateId: field?.id ?? '', value: localValue(field ?? { id: '', type: 'number', initial: 0 }) }); } else set(next); }}>{kindWords[item]}</button>)}</div>
     {releaseDrag && <p className="w2-caption">Choose While Dragging or When Paused to call a service while dragging.</p>}
     {kind === 'call-service' && action && <CallBody draft={draft} path={path} itemName={itemName}/>}
+    {kind === 'sequence' && action && <ActionSteps draft={draft} path={path}/>}
+    {kind === 'http-request' && action && <><HttpRequestPicker value={String(action.requestId ?? '')} onChange={requestId => withDraftValue({ requestId })}/>
+      <HttpOperands label="Parameters (operand JSON)" value={action.params ?? {}} onChange={params => withDraftValue({ params })}/>
+      <HttpBody value={action.body} onChange={body => withDraftValue({ body })}/>
+      <HttpValues array label="Refresh flows (IDs)" value={action.refresh ?? []} onChange={refresh => withDraftValue({ refresh })}/>
+      <AskFirstRow draft={draft} path={path} itemName={itemName}/></>}
     {(kind === 'push' || kind === 'present') && action && <>
       <ChoiceField label="Goes to" choices={goesToChoices(doc, path, goesToValue(doc, action)).map(choice => ({ id: choice.id, label: choice.label, group: choice.group }))} value={goesToValue(doc, action)} onPick={pickGoesTo}
         creates={[...(onCreatePage ? [{ label: 'New Page…', run: (done: (id: string) => void) => adopt(onCreatePage, 'pages')(id => done(`page:${id}`)) }] : []), ...(onCreateSheet ? [{ label: 'New Sheet…', run: (done: (id: string) => void) => adopt(onCreateSheet, 'modals')(id => done(`modal:${id}`)) }] : [])]}/>
@@ -260,6 +269,10 @@ export function ActionBody({ draft, path, schema, optional, boundSourceId, bedSi
     {kind === 'dismiss-then-push' && action && <ResultLine doc={doc} path={path} kind="page" id={action.destination?.pageId}/>}
     {kind === 'dismiss-then-push' && action && action.destination?.pageId && <ShowButton doc={doc} path={path} value={`page:${action.destination.pageId}`}/>}
     {kind === 'present' && action && <>
+      <h3 className="w2-group-title">Pass to this sheet</h3>
+      {Object.entries(doc.modals.find(modal => modal.id === action.modalId)?.parameters ?? {}).map(([name,parameter]) => <div key={name} className="w2-picker-row"><span className="w2-row-label">{parameter.label ?? name}</span>
+        <button type="button" onClick={() => withDraftValue({arguments:{...action.arguments,[name]:{type:'item',path:[]}}})}>{action.arguments?.[name] ? 'From this item' : 'Use this item'}</button>
+      </div>)}
       {present && <div className="w2-field-row"><span className="w2-field-label">If a sheet is already open</span><div className="w2-segment w2-field-control" role="group" aria-label="If a sheet is already open">
         {(['reject', 'replace'] as const).map(value => <button type="button" key={value} aria-pressed={action.ifPresented === value} onClick={() => withDraftValue({ ifPresented: value })}>{value === 'reject' ? 'Do nothing' : 'Replace it'}</button>)}</div></div>}
     </>}

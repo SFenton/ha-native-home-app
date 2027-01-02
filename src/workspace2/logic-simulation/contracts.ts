@@ -13,6 +13,7 @@ export const anchorSchema = z.union([
 export const clockSchema = object({
   now: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/),
   utcOffsetMinutes: z.number().int().min(-840).max(840),
+  timeZone: z.string().min(1).max(128).optional(),
 }).refine(clock => Boolean(wallTime(clock.now, clock.utcOffsetMinutes)), 'Enter a valid ISO local clock and UTC offset.');
 const answer = z.discriminatedUnion('status', [
   object({ status: z.literal('value'), value: z.json() }),
@@ -60,7 +61,7 @@ export const caseSchema = object({
     flowResponses: z.array(object({ sourceId: id, requestFingerprint: z.string().min(1), response: z.json(), at: z.iso.datetime({ offset: true }), trimmed: z.boolean() })).max(128),
     clock: clockSchema,
     previousText: z.array(object({ output: anchorSchema, text: z.string().max(16384) })).max(128),
-    viewer: object({ userId: id.optional(), isAdmin: z.boolean().optional(), personEntityId: id.optional() }).optional(),
+    viewer: object({ userId: id.optional(), isAdmin: z.boolean().optional(), personEntityId: id.optional(), name: z.string().optional() }).optional(),
     viewerPerson: answer.optional(),
   }),
   pins: z.array(pinSchema).max(512),

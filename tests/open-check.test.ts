@@ -1,13 +1,14 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app';
+import { CompositionStore } from '../server/composition-store';
+import { matchesServedDocument } from '../server/ha-publication';
 import { StudioStore } from '../server/store';
-import { installLightTemplates, lightTileTemplate } from '../src/shared/composition/light-templates';
-import { roomLightsModal } from '../src/shared/composition/room-lights';
+import { installTemplate, lightTile, templateRef } from '../src/shared/composition/templates';
 import { createCompositionDocument, type CompositionDraft } from '../src/shared/composition/workspace';
 import { fakeHomeAssistant } from './fake-ha-publication';
 
@@ -45,9 +46,10 @@ async function studio(connected: boolean | 'down' = true) {
 }
 const live = (name: string) => ({ ...createCompositionDocument('document-published-elsewhere'), name });
 function withRetiredTileOptions(document: CompositionDraft['document']) {
-  const valid = installLightTemplates(document);
-  valid.modals = [roomLightsModal({ id: 'demo-lights', title: 'Demo Lights', idPrefix: 'demo', members: [{ entityId: 'light.demo', title: 'Demo' }] })];
-  const tile = lightTileTemplate.node;
+  const ready = installTemplate(document, lightTile), valid = ready.document;
+  const modal = { id: 'demo-lights', title: 'Demo Lights', icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, parameters: {}, toolbar: { type: 'replace', groups: [] }, layout: { type: 'column', padding: { top: { type: 'token', name: 'm' }, leading: { type: 'token', name: 'm' }, bottom: { type: 'token', name: 'm' }, trailing: { type: 'token', name: 'm' } }, spacing: { type: 'token', name: 'm' }, maxWidth: { type: 'unbounded' }, scroll: 'content-fit@1', chrome: 'canonical-page@1', ground: 'host' }, presentation: { type: 'sheet', width: 'page', height: { type: 'full' }, appearance: 'system', placement: 'canonical-sheet@1', grabber: 'canonical', navigation: 'local-stack@1', close: { type: 'close', visibility: 'all-depths', placement: 'trailing', rail: 'automatic', guard: { type: 'none' } } } } as const;
+  valid.modals = [{ ...modal, toolbar: { type: 'replace', groups: [] }, components: [templateRef(lightTile, 'demo', ready.installed, { entityId: 'light.demo', name: 'Demo' })] }];
+  const tile = lightTile.entry.node;
   if (tile.type !== 'state-tile') throw new Error('The light template must be a state tile');
   const stale = { ...valid, componentLibrary: valid.componentLibrary?.map(entry => entry.id === 'tpl-light-tile' ? {
     ...entry, node: { ...entry.node, props: { ...tile.props, density: 'compact', swipe: { ...tile.props.swipe, rest: 'track' } } },
@@ -78,31 +80,54 @@ describe('GET /native/api/ha/open-check', () => {
     expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published', publishedRevision: 7 });
   });
 
-  it('compares a pre-@2 live document after migration, ignoring ID only for open-check', async () => {
+  it('does not equate a retired live document to the current one, even when ignoring ID', async () => {
     const f = await studio();
     const before = await f.draft();
     const { valid, stale } = withRetiredTileOptions(before.document);
     const saved = await f.request('/native/api/draft', 'PUT', { document: valid, expectedRevision: before.revision });
     expect(saved.status).toBe(200);
     f.serve(stale);
-    expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published', publishedRevision: 7 });
-    expect(await (await f.request('/native/api/ha/publication')).json()).toMatchObject({ draftIsLive: true });
+    expect(matchesServedDocument(stale, valid)).toBe(false);
+    expect(matchesServedDocument(stale, valid, { ignoreDocumentId: true })).toBe(false);
+    expect(await f.check()).toMatchObject({ action: 'ask', reason: 'unpublished-edits', publishedRevision: 7 });
+    expect(await (await f.request('/native/api/ha/publication')).json()).toMatchObject({ draftIsLive: false });
     f.serve({ ...stale, id: 'published-elsewhere' });
-    expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published', publishedRevision: 7 });
+    expect(await f.check()).toMatchObject({ action: 'ask', reason: 'unpublished-edits', publishedRevision: 7 });
     expect(await (await f.request('/native/api/ha/publication')).json()).toMatchObject({ draftIsLive: false });
   });
 
-  it('starts a draft from a pre-@2 live document through the shared migration', async () => {
+  it('refuses a retired live document with 422 without touching the draft', async () => {
     const f = await studio();
     const before = await f.draft();
-    const { valid, stale } = withRetiredTileOptions(before.document);
+    const { stale } = withRetiredTileOptions(before.document);
     f.serve(stale);
     const response = await f.request('/native/api/ha/start-from-published', 'POST', { expectedRevision: before.revision });
-    expect(response.status).toBe(200);
-    const after = await f.draft();
-    expect(after.document).toEqual(valid);
-    expect(after.capabilities).toContain('sh.tile-swipe-options@2');
-    expect(await f.check()).toMatchObject({ action: 'keep', reason: 'already-published' });
+    expect(response.status).toBe(422);
+    expect(await f.draft()).toEqual(before);
+    expect(await readdir(path.join(f.directory, 'native-v2'))).not.toContain('backups');
+  });
+
+  it('throws on a retired stored draft without changing any file bytes', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'retired-draft-'));
+    cleanup.push(() => rm(directory, { recursive: true, force: true }));
+    const store = await CompositionStore.open(directory);
+    const before = store.getDraft();
+    const { stale } = withRetiredTileOptions(before.document);
+    await store.close();
+    const namespace = path.join(directory, 'native-v2');
+    const stateFile = path.join(namespace, 'state.json');
+    const state = JSON.parse(await readFile(stateFile, 'utf8'));
+    state.draft.document = stale;
+    await writeFile(stateFile, `${JSON.stringify(state)}\n`);
+    const files = async (): Promise<Record<string, string>> => Object.fromEntries(await Promise.all(
+      (await readdir(namespace, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
+        .map(async entry => {
+          const file = path.join(entry.parentPath, entry.name);
+          return [path.relative(namespace, file), (await readFile(file)).toString('hex')];
+        })));
+    const original = await files();
+    await expect(CompositionStore.open(directory)).rejects.toThrow();
+    expect(await files()).toEqual(original);
   });
 
   it('starts from published, silently, for a draft nobody edited', async () => {

@@ -30,7 +30,7 @@ const purple = pair(solid(0x8E, 0x6D, 0xAC), solid(0xC1, 0x8C, 0xEE));
 const lit = (value: unknown): J => ({ type: 'literal', value });
 const disc: J = { id: 'pause', icon: symbol('pause.fill'), label: 'Pause', action: { type: 'call-service', domain: 'vacuum', service: 'pause', feedback: 'policy', target: { entity_id: lit('vacuum.demo_robot') } } };
 const tile = (rest: J = {}): J => ({ id: 'tile', title: 'Main Floor', type: 'state-tile', layout: { span: 1 }, icon: symbol('fan'), binding: { entityId: 'vacuum.demo_robot', styleId: 'tidy' }, props: {}, ...rest });
-const style = (rules: J[], fallback: J = {}): J => ({ type: 'state-styles@1', styles: [{ id: 'tidy', name: 'Tidy', base: 'robot', domain: 'vacuum', rules, fallback: { class: 'unknown', active: false, ...fallback } }] });
+const style = (rules: J[], fallback: J = {}): J => ({ type: 'state-styles@1', styles: [{ id: 'tidy', name: 'Tidy', domain: 'vacuum', rules, fallback: { class: 'unknown', active: false, ...fallback } }] });
 const rules = (docked: J = {}): J[] => [
   { states: ['docked'], class: 'resting', active: false, ...docked },
   { states: ['cleaning'], class: 'resting', active: true, fill: solid(120, 90, 160), fillInk: 'soft' },
@@ -42,7 +42,7 @@ type Outcome = { capabilities: string[]; issues: string[] };
 function compile(components: J[], library: J | undefined = style(rules())): Outcome {
   const document = structuredClone(base.document);
   document.pages[2].components = components;
-  if (library) document.stateStyles = library;
+  if (library) document.stateStyles = { ...library, styles: [...library.styles, ...base.document.stateStyles.styles] };
   try { return { capabilities: compileCompositionDocument(document).capabilities, issues: [] }; }
   catch (error) {
     if (!(error instanceof CompositionValidationError)) throw error;
@@ -75,7 +75,7 @@ describe('TC5: the capability', () => {
 describe('TC5: the first issues', () => {
   it('refuses a tint that is not an exact colour or a pair', () => {
     expect(compile([tile({ glyphTint: { type: 'standard' } })]).issues).toEqual(['unknown_variant ~/glyphTint/type']);
-    expect(compile([tile({ glyphTint: { type: 'conditional', cases: [], otherwise: solid(1, 2, 3) } })]).issues).toEqual(['unknown_variant ~/glyphTint/type']);
+    expect(compile([tile({ glyphTint: { type: 'conditional', cases: [], otherwise: solid(1, 2, 3) } })]).issues).toEqual(['limit_exceeded ~/glyphTint/cases']);
     expect(compile([tile({ discGlyphTint: { type: 'bound-color', value: lit('x'), fallback: solid(1, 2, 3) } })]).issues).toEqual(['unknown_variant ~/discGlyphTint/type']);
     expect(compile([tile({ glyphTint: solid(1, 256, 3) })]).issues).toEqual(['limit_exceeded ~/glyphTint/green']);
     expect(compile([tile({ glyphTint: { type: 'solid-appearance', light: solid(1, 2, 3) } })]).issues).toEqual(['missing_required ~/glyphTint/dark']);
@@ -92,7 +92,7 @@ describe('TC5: the first issues', () => {
   });
   it('is a state tile field only', () => {
     const nav = { id: 'n', title: 'n', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('house'), glyphTint: solid(1, 2, 3),
-      props: { family: 'neutral', selected: 'none', subtitle: lit('x') }, action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } };
+      props: { selected: 'none', subtitle: lit('x') }, action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } };
     expect(compile([nav]).issues).toEqual(['unknown_field ~/glyphTint']);
   });
 });

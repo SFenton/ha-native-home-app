@@ -12,16 +12,18 @@ import { identifierSchema } from '../validation';
  * the notification state at activation and after a request, the preferences on change.
  */
 export const APP_STATE_CAPABILITY = 'sh.app-state@1';
-export const appStateTopics = ['window', 'clock', 'os', 'notifications', 'preferences'] as const;
+export const APP_STATE_V2_CAPABILITY = 'sh.app-state@2';
+export const appStateTopics = ['window', 'clock', 'os', 'notifications', 'preferences', 'page-visits'] as const;
 export type AppStateTopic = typeof appStateTopics[number];
 
-/** The read fields of each topic and the kind each reads as. Each entry is `since: 1`; a later field would be `since: 2` and need `sh.app-state@2`. */
+/** The page-visits topic and keyed reads require `sh.app-state@2`; the wire model remains `app-state@1`. */
 export const appStateFields: Record<AppStateTopic, Record<string, 'string' | 'number' | 'boolean'>> = {
   window: { widthClass: 'string', heightClass: 'string', width: 'number', height: 'number', orientation: 'string', phase: 'string' },
   clock: { hour: 'number', minute: 'number', weekday: 'number', minuteOfDay: 'number', today: 'string', phase: 'string' },
   os: { major: 'number', supportsAlternateIcons: 'boolean', reduceMotion: 'boolean', reduceTransparency: 'boolean', canSendMail: 'boolean', phase: 'string' },
   notifications: { permission: 'string', timeSensitive: 'string', phase: 'string' },
   preferences: { showCountOnIcon: 'boolean', notificationBannerDismissed: 'boolean', phase: 'string' },
+  'page-visits': { phase: 'string', lastVisitedAt: 'string' },
 };
 /** The closed values of the string fields that have them (a `compare` against another word can never hold). */
 export const appStateValues: Record<string, readonly string[]> = {

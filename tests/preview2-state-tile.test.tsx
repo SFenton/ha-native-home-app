@@ -6,9 +6,10 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
-import { installLightTemplates, lightPowerStyles, lightSwipeEnabled, lightSwipeValue, lightTemplateRef } from '../src/shared/composition/light-templates';
+import { installTemplate, lightTile, templateRef, templatePreview, templates, lightPower, switchPower, booleanPower } from '../src/shared/composition/templates';
+import { lightSwipeEnabled, lightSwipeValue } from '../src/shared/composition/light-operands';
 import { previewTile } from '../src/shared/composition/state-style-preview';
-import { builtInStyle, type StateStyleLibrary } from '../src/shared/composition/state-styles';
+import { stylePreset, type StateStyleLibrary } from '../src/shared/composition/state-styles';
 
 afterEach(cleanup);
 const home = homeDomains.document as unknown as CompositionDocument;
@@ -31,7 +32,7 @@ const xFor = (frame: HTMLElement, value: number) => {
 /** Draws one state tile in a one-page document and returns the tile's element. */
 function draw(binding: Record<string, unknown>, state: string, stateStyles?: StateStyleLibrary) {
   const base = home.pages[0];
-  const document = { ...home, stateStyles, navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
+  const document = { ...home, stateStyles: stateStyles ?? (binding.styleId === 'lock' ? { type: 'state-styles@1', styles: [stylePreset('lock')!] } : home.stateStyles), navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
     pages: [{ ...base, toolbar: { type: 'inherit' }, components: [tile(binding)] }], modals: [] } as unknown as CompositionDocument;
   const house = houseFrom({ states: [{ entityId: 'lock.demo_front', name: 'Front', state }] });
   const view = render(<Preview2 document={document} mode="edit" surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
@@ -40,28 +41,40 @@ function draw(binding: Record<string, unknown>, state: string, stateStyles?: Sta
 }
 
 describe('the state tile in the preview', () => {
+  it('renders every Ready-Made sample state through the real preview without missing glyphs', () => {
+    for (const template of templates) for (const index of template.sample.states.keys()) {
+      const preview = templatePreview(template, index);
+      const page = preview.document.pages[0];
+      const view = render(<Preview2 document={preview.document} mode="use" surface={{ kind: 'page', id: page.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
+        window={previewWindows[0]} bezel={false} house={houseFrom({ states: [...preview.states] })} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
+      expect(view.container.querySelector('[data-preview-root]')).not.toBeNull();
+      expect(view.container.querySelector('[data-icon]')).not.toBeNull();
+      expect(view.container.querySelector('[data-icon-missing]')).toBeNull();
+      cleanup();
+    }
+  });
   it('draws the words and class of the built-in style for the entity state', () => {
-    const lock = draw({ entityId: 'lock.demo_front', builtIn: 'lock' }, 'jammed');
-    expect(lock.textContent).toContain(previewTile(builtInStyle('lock')!, 'jammed').text);
+    const lock = draw({ entityId: 'lock.demo_front', styleId: 'lock' }, 'jammed');
+    expect(lock.textContent).toContain(previewTile(stylePreset('lock')!, 'jammed').text);
     expect(lock.querySelector('.sh-class-error')).toBeTruthy();
   });
   it('lights a resting unlocked tile and leaves a locked one unlit', () => {
-    expect(draw({ entityId: 'lock.demo_front', builtIn: 'lock' }, 'unlocked').querySelector('.sh-lit')).toBeTruthy();
+    expect(draw({ entityId: 'lock.demo_front', styleId: 'lock' }, 'unlocked').querySelector('.sh-lit')).toBeTruthy();
     cleanup();
-    expect(draw({ entityId: 'lock.demo_front', builtIn: 'lock' }, 'locked').querySelector('.sh-lit')).toBeNull();
+    expect(draw({ entityId: 'lock.demo_front', styleId: 'lock' }, 'locked').querySelector('.sh-lit')).toBeNull();
   });
   it('puts an arc in the disc place for an in-progress state with no tap', () => {
-    const lock = draw({ entityId: 'lock.demo_front', builtIn: 'lock' }, 'locking');
+    const lock = draw({ entityId: 'lock.demo_front', styleId: 'lock' }, 'locking');
     expect(lock.querySelector('[data-testid="state-arc"]')).toBeTruthy();
     expect(lock.querySelector('.sh-effect-arc-spinner')).toBeTruthy();
   });
   it('honours a per-state text override', () => {
-    const lock = draw({ entityId: 'lock.demo_front', builtIn: 'lock', overrides: [{ state: 'locked', text: 'Secured' }] }, 'locked');
+    const lock = draw({ entityId: 'lock.demo_front', styleId: 'lock', overrides: [{ state: 'locked', text: 'Secured' }] }, 'locked');
     expect(lock.textContent).toContain('Secured');
   });
   it('prefers the library style by id over the built-in one', () => {
-    const style = { ...builtInStyle('lock')!, id: 'house-lock', name: 'House lock', base: 'lock', rules: builtInStyle('lock')!.rules.map(rule => rule.states?.includes('locked') ? { ...rule, text: 'Bolted' } : rule) };
-    const lock = draw({ entityId: 'lock.demo_front', styleId: 'house-lock', builtIn: 'lock' }, 'locked', { styles: [style] } as unknown as StateStyleLibrary);
+    const style = { ...stylePreset('lock')!, id: 'house-lock', name: 'House lock', rules: stylePreset('lock')!.rules.map(rule => rule.states?.includes('locked') ? { ...rule, text: 'Bolted' } : rule) };
+    const lock = draw({ entityId: 'lock.demo_front', styleId: 'house-lock' }, 'locked', { styles: [style] } as unknown as StateStyleLibrary);
     expect(lock.textContent).toContain('Bolted');
   });
   it('degrades to Unavailable when no style resolves', () => {
@@ -104,19 +117,21 @@ describe('the state tile in the preview', () => {
 });
 
 /** The tile in Edit with a state forced on it, or in Use with the house's own state. */
-function drawForced(binding: Record<string, unknown>, house: string, options: { forced?: StatePreview; mode?: 'edit' | 'use'; onCall?: (summary: string) => void } = {}) {
+function drawForced(binding: Record<string, unknown>, house: string, options: { forced?: StatePreview; mode?: 'edit' | 'use'; onCall?: (summary: string) => void; onOverlay?: (overlay: typeof emptyOverlay) => void; glyph?: 'disc' | 'leading' } = {}) {
   const base = home.pages[0];
+  const node = tile(binding);
+  if (options.glyph && node.type === 'state-tile') node.props.glyphPlacement = options.glyph;
   const document = { ...home, navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
-    pages: [{ ...base, toolbar: { type: 'inherit' }, components: [tile(binding)] }], modals: [] } as unknown as CompositionDocument;
+    pages: [{ ...base, toolbar: { type: 'inherit' }, components: [node] }], modals: [] } as unknown as CompositionDocument;
   const states = houseFrom({ states: [{ entityId: 'lock.demo_front', name: 'Front', state: house }] });
   const element = (forced?: StatePreview) => <Preview2 document={document} mode={options.mode ?? 'edit'} surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
-    window={previewWindows[0]} bezel={false} house={states} overlay={emptyOverlay} onOverlayChange={vi.fn()} onSimulatedCall={options.onCall} statePreview={forced}/>;
+    window={previewWindows[0]} bezel={false} house={states} overlay={emptyOverlay} onOverlayChange={options.onOverlay ?? vi.fn()} onSimulatedCall={options.onCall} statePreview={forced}/>;
   const view = render(element(options.forced));
   return { ...view, again: () => view.rerender(element()), tile: () => view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"]')!, press: () => view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"] button, button[data-sel="node:tile-lock"]')! };
 }
 
 describe('the state tile in a state Show state forces', () => {
-  const lock = { entityId: 'lock.demo_front', builtIn: 'lock' };
+  const lock = { entityId: 'lock.demo_front', styleId: 'lock' };
   const forced = (state: string, phase?: 'sending' | 'failed'): StatePreview => ({ nodeId: 'tile-lock', state, ...(phase ? { phase } : {}) });
 
   it.each([
@@ -124,7 +139,7 @@ describe('the state tile in a state Show state forces', () => {
     ['unlocking', undefined, 'an in-progress state with a tap'], ['unavailable', undefined, 'an unavailable state'],
     ['locked', 'sending', 'sending'], ['locked', 'failed', 'a request that did not answer'],
   ] as const)('draws what previewTile returns for %s (%s: %s)', (state, phase, _words) => {
-    const look = previewTile(builtInStyle('lock')!, state, [], { inFlight: phase === 'sending', failed: phase === 'failed' }, 'circle');
+    const look = previewTile(stylePreset('lock')!, state, [], { inFlight: phase === 'sending', failed: phase === 'failed' }, 'circle');
     const drawn = drawForced(lock, 'unlocked', { forced: forced(state, phase) }).tile();
     expect(drawn.textContent).toContain(look.text);
     expect(drawn.querySelector(`.sh-class-${look.colour.class}`)).toBeTruthy();
@@ -134,13 +149,13 @@ describe('the state tile in a state Show state forces', () => {
   });
 
   it('draws an arc for an in-progress state with no tap, and not while it has one', () => {
-    const arcStyle = { ...builtInStyle('lock')!, rules: builtInStyle('lock')!.rules.map(rule => rule.class === 'in-progress' ? { ...rule, action: undefined } : rule) };
+    const arcStyle = { ...stylePreset('lock')!, rules: stylePreset('lock')!.rules.map(rule => rule.class === 'in-progress' ? { ...rule, action: undefined } : rule) };
     const library = { type: 'state-styles@1', styles: [{ ...arcStyle, id: 'no-tap', base: 'lock' }] } as unknown as StateStyleLibrary;
     const view = drawWithLibrary({ ...lock, styleId: 'no-tap' }, library, forced('locking'));
     expect(view.querySelector('[data-testid="state-arc"]')).toBeTruthy();
     cleanup();
     // A garage door that is opening can be stopped, so its disc stays and no arc stands in.
-    expect(drawForced({ entityId: 'cover.demo_garage', builtIn: 'garage-door' }, 'closed', { forced: forced('opening') }).tile().querySelector('[data-testid="state-arc"]')).toBeNull();
+    expect(drawForced({ entityId: 'cover.demo_garage', styleId: 'garage-door' }, 'closed', { forced: forced('opening') }).tile().querySelector('[data-testid="state-arc"]')).toBeNull();
   });
 
   it('applies the tile’s own override to the forced state', () => {
@@ -177,10 +192,10 @@ function drawWithLibrary(binding: Record<string, unknown>, library: StateStyleLi
 describe('a tap on a state tile in Use', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
-  const lock = { entityId: 'lock.demo_front', builtIn: 'lock' };
+  const lock = { entityId: 'lock.demo_front', styleId: 'lock' };
 
   it('plays the in-progress look while a tap declares a power-state intent, for a second at least, until the house confirms or the style settles', () => {
-    const declaring = { ...builtInStyle('lock')!, id: 'declares', base: 'lock', request: { ...builtInStyle('lock')!.request, pendingStates: { unlock: 'unlocked' } } };
+    const declaring = { ...stylePreset('lock')!, id: 'declares', request: { ...stylePreset('lock')!.request, pendingStates: { unlock: 'unlocked' } } };
     const library = { type: 'state-styles@1', styles: [declaring] } as unknown as StateStyleLibrary;
     const calls: string[] = [];
     const base = home.pages[0];
@@ -190,7 +205,7 @@ describe('a tap on a state tile in Use', () => {
     const element = view.container.querySelector<HTMLElement>('[data-sel="node:tile-lock"]')!;
     expect(element.querySelector('.sh-class-in-progress')).toBeNull();
     act(() => { fireEvent.click(element.querySelector('button')!); });
-    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(calls).toEqual(['Front: unlock']);
     expect(element.querySelector('.sh-class-in-progress')).toBeTruthy();
     expect(element.querySelector('[data-testid="state-arc"]')).toBeTruthy();
     act(() => { vi.advanceTimersByTime(900); });
@@ -202,21 +217,27 @@ describe('a tap on a state tile in Use', () => {
     // The style's settle timeout (2 s) clears the pending declaration; the tile shows the entity's own state again.
     expect(element.querySelector('.sh-class-in-progress')).toBeNull();
     expect(element.querySelector('.sh-class-resting')).toBeTruthy();
-    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(calls).toEqual(['Front: unlock']);
   });
 
-  it('keeps the resting look for a tap whose style declares no power-state intent, and notes the simulated call', () => {
+  it('uses the W06 lock pending states on a tap and notes the simulated call', () => {
     const calls: string[] = [];
     const view = drawForced(lock, 'locked', { mode: 'use', onCall: summary => calls.push(summary) });
     expect(view.tile().querySelector('.sh-class-in-progress')).toBeNull();
     act(() => { fireEvent.click(view.press()); });
-    expect(calls).toEqual(['Front lock: Unlock']);
-    expect(view.tile().querySelector('.sh-class-in-progress')).toBeNull();
-    expect(view.tile().querySelector('.sh-class-resting')).toBeTruthy();
+    expect(calls).toEqual(['Front: unlock']);
+    expect(view.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
+  });
+
+  it.each(['disc', 'leading'] as const)('mutates the simulated entity for a %s glyph tap', glyph => {
+    const overlay = vi.fn();
+    const view = drawForced(lock, 'locked', { mode: 'use', glyph, onOverlay: overlay });
+    act(() => { fireEvent.click(view.press()); });
+    expect(overlay).toHaveBeenCalledWith(expect.objectContaining({ entities: { 'lock.demo_front': { state: 'unlocked' } } }));
   });
 
   it('asks first when the state’s tap asks, and plays only after Confirm', () => {
-    const asking = { ...builtInStyle('lock')!, id: 'asks', base: 'lock', rules: builtInStyle('lock')!.rules.map(rule => rule.states.includes('locked') ? { ...rule, action: { ...rule.action!, confirmation: { title: 'Unlock the door?', message: 'It will stay unlocked.', confirmVerb: 'Unlock' } } } : rule) };
+    const asking = { ...stylePreset('lock')!, id: 'asks', rules: stylePreset('lock')!.rules.map(rule => rule.states.includes('locked') ? { ...rule, action: { ...rule.action!, confirmation: { title: 'Unlock the door?', message: 'It will stay unlocked.', confirmVerb: 'Unlock' } } } : rule) };
     const library = { type: 'state-styles@1', styles: [asking] } as unknown as StateStyleLibrary;
     const calls: string[] = [];
     const base = home.pages[0];
@@ -227,7 +248,7 @@ describe('a tap on a state tile in Use', () => {
     expect(view.container.querySelector('.sh-alert-box')?.textContent).toContain('Unlock the door?');
     expect(calls).toEqual([]);
     act(() => { fireEvent.click([...view.container.querySelectorAll('.sh-alert-box button')].find(button => button.textContent === 'Unlock')!); });
-    expect(calls).toEqual(['Front lock: Unlock']);
+    expect(calls).toEqual(['Front: unlock']);
   });
 
   it('does nothing on a tap in Edit, and nothing on an unavailable state', () => {
@@ -243,20 +264,22 @@ describe('a tap on a state tile in Use', () => {
   it('drops off-state glyph tint while swiping a light tile up from off, keeps band:false faces unchanged, and preserves custom styles by default', () => {
     const base = home.pages[0];
     // Default install preserves existing maker-authored styles with matching IDs.
-    const preserved = installLightTemplates(home as unknown as CompositionDocument);
+    const preserved = installTemplate(home as unknown as CompositionDocument, lightTile).document;
     const preservedStyle = preserved.stateStyles?.styles.find(style => style.id === 'light-power');
     expect(preservedStyle).toEqual((home as unknown as CompositionDocument).stateStyles?.styles.find(style => style.id === 'light-power'));
 
-    const withTemplates = installLightTemplates({
+    const prepared = {
       ...home,
       navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
       pages: [{
         ...base,
         toolbar: { type: 'inherit' },
-        components: [lightTemplateRef('tile-dimmer', 'Lamp', 'light.demo_lamp')],
+        components: [],
       }],
       modals: [],
-    } as unknown as CompositionDocument, { overwrite: true });
+    } as unknown as CompositionDocument;
+    const ready = installTemplate(prepared, lightTile);
+    const withTemplates = { ...ready.document, pages: [{ ...ready.document.pages[0], components: [templateRef(lightTile, 'tile-dimmer', ready.installed, { entityId: 'light.demo_lamp', name: 'Lamp' })] }] };
 
     const renderLamp = (state: 'off' | 'on', brightness?: number, doc: CompositionDocument = withTemplates) => {
       const house = houseFrom({
@@ -372,7 +395,7 @@ describe('a power-state swipe in Use', () => {
 
   const entity = 'light.demo_slider';
   const raw = 'src-raw-slider';
-  const style = lightPowerStyles.find(item => item.id === 'light-power')!;
+  const style = lightPower;
   const base = home.pages[0];
   // The operator's tile shape (the published `tpl-light-tile`): the `light-power` style with a live-commit brightness
   // swipe whose `action` (turn_on) and `zeroAction` (turn_off) each carry an `optimistic` entry naming the tile's own
@@ -589,6 +612,7 @@ describe('a power-state swipe in Use', () => {
     expect(s.tile().querySelector('.sh-tile-line')?.textContent).toBe('Off');
     expect(s.tile().querySelector('.sh-class-in-progress')).toBeTruthy();
     expect(s.disc().querySelector('[data-testid="disc-arc"]')).toBeTruthy();
+    expect(s.disc().getAttribute('aria-label')).toBe('Turn On');
     act(() => { window.dispatchEvent(pointer('pointerup', 1, xFor(s.frame, 2))); });
     expect(calls).toHaveLength(2);
     s.confirmed('off', 0);

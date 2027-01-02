@@ -24,7 +24,6 @@ import { HorizontalScroller } from './HorizontalScroller';
 import { settingsRowMinimum } from './settings-minimum';
 import { nodeMinimumWidth } from './tile-minimum';
 import { points, type NodeOf } from './shared';
-import { NavigationItemsGrid } from './panels/rooms';
 
 /** The smallest tile width each grid rule asks for (`tile@1`, Dynamic Type, wide sections). */
 const minimumWidth = { 'tile@1': 150, 'tile-dynamic-type@1': 150, 'section-wide@1': 340 } as const;
@@ -98,7 +97,6 @@ function FoldedGridBox({ nodes, owner, minimum, maxColumns, gap, minimumColumns,
 export function TileGridNode({ node }: { node: NodeOf<'tile-grid'> }) {
   const { props } = node;
   const { textScale = 1 } = useRender();
-  if (node.binding) return <NavigationItemsGrid title={node.title} sourceId={node.binding.sourceId} props={props}/>;
   const minimum = minimumWidth[props.minimum] * (props.minimum === 'tile-dynamic-type@1' ? textScale : 1);
   const maxColumns = props.minimum === 'section-wide@1' ? props.maxColumns : Math.min(props.maxColumns, MAX_TILE_COLUMNS);
   return <FoldedGridBox nodes={node.children} owner={`node:${node.id}`} minimum={minimum} maxColumns={maxColumns} gap={points(props.spacing)} minimumColumns={props.minimumColumns}
@@ -116,42 +114,6 @@ export function SectionNode({ node }: { node: NodeOf<'section'> }) {
 /** `status-rail`: the chip row under the title. */
 export function StatusRailNode({ node }: { node: NodeOf<'status-rail'> }) {
   return <HorizontalScroller kind="rail" className="sh-rail" role="list" label={node.title}><Children nodes={node.children} owner={`node:${node.id}`}/></HorizontalScroller>;
-}
-/**
- * `room-section`: a room's nodes as the app arranges them (`UKRoomSectionContent`). `grid` is a four-column grid of tiles and
- * `two-column-fill` a two-column one; `lead-row` joins a two-column grid when `leadJoinsAtRegularWidth` and the window is regular
- * width, and otherwise puts the first node full width over a grid of the rest (two columns for three or more, else four). Every
- * grid here follows the Duo's fold on a page.
- */
-export function RoomSectionNode({ node }: { node: NodeOf<'room-section'> }) {
-  const ctx = useRender();
-  const { textScale = 1 } = ctx;
-  const { arrangement, leadJoinsAtRegularWidth } = node.props;
-  const grid = (nodes: NodeOf<'room-section'>['children'], maxColumns: number, ignoreSpans = false) =>
-    <FoldedGridBox nodes={nodes} owner={`node:${node.id}`} minimum={minimumWidth['tile-dynamic-type@1'] * textScale} maxColumns={maxColumns} gap={12} fill follows equal ignoreSpans={ignoreSpans}/>;
-  const joined = arrangement === 'lead-row' && leadJoinsAtRegularWidth && ctx.fold?.regular === true;
-  const shown = node.children.filter(child => ctx.mode === 'edit' || nodeIsShown(child, ctx.env, ctx.previous.get(child.id)));
-  const lead = shown[0], rest = lead ? node.children.filter(child => child.id !== lead.id) : node.children;
-  const body = arrangement === 'grid' ? grid(node.children, 4)
-    : arrangement === 'two-column-fill' ? grid(node.children, 2)
-    : joined ? grid(node.children, 2, true)
-    : <>
-      {lead && <Children nodes={[lead]} owner={`node:${node.id}`}/>}
-      {rest.length > 0 && grid(rest, shown.length - 1 > 2 ? 2 : 4)}
-    </>;
-  return <section className="sh-room-section sh-section-body" style={{ '--gap': '12px' } as CSSProperties} data-arrangement={arrangement} aria-label={node.title}>
-    <h2 className="sh-section-header">{node.title}</h2>
-    {body}
-  </section>;
-}
-/** `paged-row`: children in a snapping row, `perPage` to a page, with the page dots when asked. */
-export function PagedRowNode({ node }: { node: NodeOf<'paged-row'> }) {
-  const { perPage, showsIndicator } = node.props;
-  const pages = Math.max(1, Math.ceil(node.children.length / perPage));
-  return <div className="sh-paged" aria-label={node.props.pageLabel}>
-    <HorizontalScroller kind="paged" className="sh-paged-track" style={{ '--per': perPage } as CSSProperties}><Children nodes={node.children} owner={`node:${node.id}`}/></HorizontalScroller>
-    {showsIndicator && pages > 1 && <div className="sh-dots" aria-hidden="true">{Array.from({ length: pages }, (_, i) => <i key={i} data-on={i === 0 ? '' : undefined}/>)}</div>}
-  </div>;
 }
 /** The ids of every node under an area's children, for telling whether the selection is inside it. */
 function idsUnder(nodes: readonly CompositionNode[]): ReadonlySet<string> {

@@ -43,8 +43,8 @@ published.
   fingerprint, matching the graph API. Fields use RFC 6901 pointers.
 - `tileSourceFields` lists the source-valued fields of existing tile definitions.
   Only those exact fields can supply `source-id` arguments. For example,
-  navigation tiles can expose `/props/titleProviderId`, and room tiles expose
-  their binding's `/binding/sourceId`. A state tile's `entityId` is **not** a
+  room tiles expose
+  their binding's `/props/title/from/sourceId`. A state tile's `entityId` is **not** a
   source ID and is not offered. There is no ancestor search or ambient tile.
 - `bindLogicUse` and `unbindLogicUse` return one immutable authoring edit,
   including the currently resolved explicit argument. The host applies that
@@ -58,7 +58,7 @@ published.
     "use": {"kind": "page", "id": "page-home", "nodeId": "tile-a", "field": "/props/subtitle/value"},
     "logicId": "tile-label",
     "argument": "source",
-    "from": {"kind": "use-tile", "field": "/props/titleProviderId"}
+    "from": {"kind": "use-tile", "field": "/props/title/from/sourceId"}
   }
   ```
 

@@ -29,26 +29,6 @@ export type NativeForecast = {
   windSpeed?: number;
 };
 
-/** A passive, resolved briefing snapshot from the host, never derived from a forecast in Preview. */
-export type NativeWeatherBriefing = {
-  headline: string;
-  symbol: string;
-  symbolRole: 'condition' | 'calm' | 'notable' | 'caution' | 'alert';
-  sentences: string[];
-};
-
-export type NativeTodoItem = {
-  uid: string;
-  summary: string;
-  status: 'needs_action' | 'completed';
-  description?: string;
-  due?: string;
-};
-
-export type NativeTodoRead =
-  | { status: 'ready'; items: NativeTodoItem[] }
-  | { status: 'error' | 'unavailable'; message: string };
-
 export type NativeState = {
   entityId: string;
   state: string;
@@ -127,18 +107,16 @@ export type NativeState = {
   pressure?: number;
   pressureUnit?: string;
   windSpeed?: number;
+  cloudCoverage?: number;
   windGustSpeed?: number;
   windBearing?: number | string;
   windSpeedUnit?: string;
   precipitationUnit?: string;
   visibility?: number;
   visibilityUnit?: string;
-  cloudCoverage?: number;
   uvIndex?: number;
   dailyForecast?: NativeForecast[];
-  weatherBriefing?: NativeWeatherBriefing;
   hourlyForecast?: NativeForecast[];
-  todoList?: NativeTodoRead;
 };
 
 export type NativeSnapshot = {
@@ -154,9 +132,9 @@ export type NativeSnapshot = {
 /** What Home Assistant holds about an entity as a flow reads it: the state and the attributes by their snake-case names. */
 export function heldEntity(state: NativeState | undefined): { state: string; attributes: { [key: string]: Json } } | undefined {
   if (!state) return undefined;
-  const attributes: { [key: string]: Json } = {};
+  const attributes: { [key: string]: Json } = { ...state.attributes };
   for (const [key, value] of Object.entries(state)) {
-    if (['entityId', 'state', 'name'].includes(key) || value === undefined || typeof value === 'function') continue;
+    if (['entityId', 'state', 'name', 'attributes'].includes(key) || value === undefined || typeof value === 'function') continue;
     attributes[key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)] = value as Json;
   }
   return { state: state.state, attributes };

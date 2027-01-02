@@ -2,13 +2,14 @@ import { z } from 'zod/v4';
 import { operandBase, type Operand } from './expression';
 import { CompositionValidationError, pointer, type CompositionIssue } from './json';
 import { contrast, packRgb, textContrast, type Rgb } from './color';
+import { label } from './slots';
 
 /**
  * The Profile Icon and the badge settings of the Studio.
  *
  * Four capability ids live here (`pb-contract`, `build/design/studio-profile-badges`): `sh.shell-profile@1` (an optional `profile` block on the
  * `shell-header` item), `sh.avatar@1` (the `avatar` node), `sh.badge-spoken@1` (an optional `spoken` text operand on a value badge) and
- * `sh.badge-nodes@1` (a `badge` on `action-tile`, `room-card`, `room-chip`, `settings-link` and `avatar`, and a drawn
+ * `sh.badge-nodes@1` (a `badge` on `settings-link` and `avatar`, and a drawn
  * badge on a header `button`). Each is declared only by a document that uses it.
  *
  * Two settings are the Studio's and never published: **Show at Most** (`cap`) and **Spoken As** (`spokenOne`, `spokenOther`). A draft keeps them on its
@@ -28,7 +29,7 @@ export const MAX_BADGE_CAP = 999;
 /** The longest a Spoken As line is. */
 export const MAX_SPOKEN_LINE = 240;
 /** The kinds a badge may sit on beyond the ones that carried it before (`sh.badge-nodes@1`). A header `button` joins when its badge is not `none`. */
-export const badgeNodeKinds: readonly string[] = ['action-tile', 'room-card', 'room-chip', 'settings-link', 'avatar'];
+export const badgeNodeKinds: readonly string[] = ['settings-link', 'avatar'];
 /** The token a Spoken As line holds for the whole, uncapped number. */
 export const COUNT_TOKEN = '{Count}';
 
@@ -45,7 +46,7 @@ export const badgeSchema = z.discriminatedUnion('type', [
 /** The look of the header's Profile button (`sh.shell-profile@1`): the person's photo over the initials, the initials only, or the person symbol. */
 export const profileLooks = ['photo', 'initials', 'symbol'] as const;
 /** The optional `profile` block of the `shell-header` item (`sh.shell-profile@1`). Absent, the app draws what it draws today. */
-export const shellProfileSchema = object({ look: z.enum(profileLooks).optional(), badge: badgeSchema.optional() });
+export const shellProfileSchema = object({ label, menuLabel: label, look: z.enum(profileLooks).optional(), badge: badgeSchema.optional() });
 /** Whom a Profile Icon node shows: whoever is signed in, or one `person.*` entity. */
 export const avatarPersonSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('viewer') }),

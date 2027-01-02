@@ -3,6 +3,7 @@ import type { ComponentRefNode, CompositionDocument } from '../shared/compositio
 import { tabGroups } from './capacity';
 import { buildDocumentIndex, selectionKey, type DocumentIndex, type SelectionKey } from '../preview2/model';
 import { hidesInForce } from './navigation/hidesInForce';
+import { literalRecords, pageTargets } from '../shared/composition/push-item';
 
 /** What a page writes to hide: the tab bar, and each header button, whether or not the app already hides it there. The library counts {@link hidesInForce} instead. */
 export function hideCount(page: Pick<CompositionDocument['pages'][number], 'hides'>): number {
@@ -48,10 +49,11 @@ export function collectLinks(document: CompositionDocument): Link[] {
   const links: Link[] = [];
   const sources = new Map(document.dataSources.map(source => [source.id, source]));
   const library = libraryById(document);
-  const visit = (value: unknown, from: Link['from'], holder?: Link['holder'], seen = new Set<string>()) => {
-    if (Array.isArray(value)) { value.forEach(item => visit(item, from, holder, seen)); return; }
+  const visit = (value: unknown, from: Link['from'], holder?: Link['holder'], seen = new Set<string>(), inherited?: readonly Record<string, unknown>[]) => {
+    if (Array.isArray(value)) { value.forEach(item => visit(item, from, holder, seen, inherited)); return; }
     if (!value || typeof value !== 'object') return;
     const record = value as Record<string, unknown>;
+    if (record.type === 'repeat' && record.props && typeof record.props === 'object') inherited = literalRecords(sources.get((record.props as { providerId?: string }).providerId ?? ''));
     if (record.type === 'component-ref' && typeof record.componentId === 'string') {
       const entry = library.get(record.componentId);
       const refKey = `component:${record.componentId}`;
@@ -60,10 +62,13 @@ export function collectLinks(document: CompositionDocument): Link[] {
         return;
       }
     }
-    const own = typeof record.id === 'string' && ('title' in record || 'label' in record || record.type === 'shell-header') ? { id: record.id, title: String(record.title ?? record.label ?? 'Quick Links and Profile') } : holder;
+    const own = typeof record.id === 'string' && ('title' in record || 'label' in record || record.type === 'shell-header') ? { id: record.id, title: String(record.title ?? record.label ?? 'Header Actions') } : holder;
     if (record.type === 'push' && typeof record.pageId === 'string') {
       const targetIsModal = document.modals.some(modal => modal.id === record.pageId);
       links.push({ from, holder, to: { kind: targetIsModal ? 'modal' : 'page', id: record.pageId }, ...(targetIsModal ? { pushed: true as const } : {}) });
+    }
+    if (record.type === 'push' && record.pageId && typeof record.pageId === 'object') {
+      for (const id of pageTargets(document, record, inherited)) links.push({ from, holder, to: { kind: 'page', id } });
     }
     else if (record.type === 'present' && typeof record.modalId === 'string') links.push({ from, holder, to: { kind: 'modal', id: record.modalId } });
     else if (record.type === 'select-tab' && typeof record.tabId === 'string') links.push({ from, holder, to: { kind: 'tab', id: record.tabId } });
@@ -71,7 +76,7 @@ export function collectLinks(document: CompositionDocument): Link[] {
       links.push({ from, holder: own, to: { kind: 'modal', id: (record.props as { modalId: string }).modalId } });
     const sourceId = (record.binding as { sourceId?: unknown } | undefined)?.sourceId;
     if (typeof sourceId === 'string' && sources.get(sourceId) && !seen.has(sourceId)) visit(sources.get(sourceId), from, own, new Set(seen).add(sourceId));
-    for (const child of Object.values(record)) visit(child, from, own, seen);
+    for (const child of Object.values(record)) visit(child, from, own, seen, inherited);
   };
   visit(document.navigation.chrome, chromeRef);
   for (const kind of ['page', 'modal'] as const)

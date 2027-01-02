@@ -5,6 +5,7 @@ import {
   type Member, type Shape,
 } from './shape';
 import { BudgetAccountingScope, MAX_RULE_CASES, type BudgetAccountingObserver } from '../expression';
+import { tokensFor } from '../zoned-time';
 import { mathArity, PIPELINE_LIMITS, type PipelineOperand, type PipelineStep, type ReadKind, type Where } from './schema';
 import { flowExtrasDateStyles } from '../expression';
 
@@ -49,9 +50,13 @@ export interface TypeScope {
   allowRead: boolean;
   /** A `viewer` operand: parameters and the request only. */
   allowViewer: boolean;
+  allowPresent?: boolean;
+  allowLocal?: boolean;
+  allowParam?: boolean;
+  inLambda?: boolean;
 }
 /** The shape a parameter of the given kind has. */
-export const parameterShape = (kind: ReadKind): Shape => kind === 'string' ? STRING : kind === 'number' ? NUMBER : kind === 'boolean' ? BOOLEAN : text('entity-id');
+export const parameterShape = (kind: ReadKind): Shape => kind === 'string' ? STRING : kind === 'number' ? NUMBER : kind === 'boolean' ? BOOLEAN : kind === 'list' ? { kind:'array',of:ANY } : text('entity-id');
 
 const scalarKinds: Member['kind'][] = ['boolean', 'number', 'string'];
 /** The non-null kinds a shape can take; `any` is all of them. */
@@ -92,8 +97,9 @@ function walkOperand(operand: PipelineOperand, scope: TypeScope, at: string, fac
   budget.nodes -= 1;
   accounting?.enter(at, depth, true, budget.nodes);
   const sub = (child: PipelineOperand, ...parts: (string | number)[]) => walkOperand(child, scope, parts.reduce<string>(join, at), facts, budget, depth + 1, accounting);
-  if ((operand as { type: string }).type === 'step') { report(facts, 'invalid_combination', at); return ANY; }
+  if (['step', 'section'].includes((operand as { type: string }).type)) { report(facts, 'invalid_combination', at); return ANY; }
   switch (operand.type) {
+    case 'section': report(facts, 'invalid_combination', at); return ANY;
     case 'literal': {
       const value = operand.value;
       const size = (candidate: unknown, level: number): boolean => typeof candidate === 'string' ? candidate.length <= 2000
@@ -103,11 +109,44 @@ function walkOperand(operand: PipelineOperand, scope: TypeScope, at: string, fac
     }
     case 'read': {
       const from = operand.from as { type: string; path?: readonly string[] };
+      if (from.type === 'local-state') {
+        facts.reads.push({ read: operand as Extract<PipelineOperand,{type:'read'}>,pointer:at });
+        if (!scope.allowLocal) report(facts, 'invalid_combination', at);
+        if (operand.as === 'list') report(facts, 'invalid_combination', join(at,'as'));
+        return orNull(parameterShape(operand.as));
+      }
       if (!scope.allowRead || from.type !== 'source') report(facts, 'invalid_combination', at);
       if (from.type !== 'source' || !from.path) return orNull(parameterShape(operand.as));
       checkSegments(from.path, join(join(at, 'from'), 'path'), facts);
-      facts.reads.push({ read: operand, pointer: at });
+      if (operand.from.type === 'source') facts.reads.push({ read: operand as Extract<PipelineOperand, { type: 'read' }>, pointer: at });
       return orNull(parameterShape(operand.as));
+    }
+    case 'present-arg':
+      if (!scope.allowPresent) report(facts, 'invalid_combination', at);
+      return ANY;
+    case 'text':
+      facts.edge.add('text-ops');
+      sub(operand.of,'of');
+      for (const key of ['search','with','separator','start','end'] as const) if (operand[key]) sub(operand[key]! ,key);
+      return operand.op === 'length' ? orNull(INTEGER) : operand.op === 'contains' || operand.op === 'starts-with' ? orNull(BOOLEAN) : operand.op === 'split' ? orNull({ kind: 'array', of: STRING }) : orNull(STRING);
+    case 'calendar':
+      facts.edge.add('calendar-ops');
+      sub(operand.of,'of'); if (operand.days) sub(operand.days,'days'); if (operand.on) sub(operand.on,'on');
+      if (operand.op === 'format-pattern' && (!operand.pattern || !tokensFor(operand.pattern))) report(facts,'invalid_value',join(at,'pattern'));
+      return operand.op === 'weekday' ? orNull(INTEGER) : orNull(STRING);
+    case 'collection': {
+      facts.edge.add('collection-ops');
+      const list = operand.of ? sub(operand.of,'of') : undefined;
+      if (operand.op === 'concat') { const lists = (operand.lists ?? []).map((item,index) => sub(item,'lists',index)); return { kind:'array', of: lists.reduce<Shape>((out,item) => merge(out,elementOf(item) ?? ANY),NEVER) }; }
+      const element = list ? elementOf(withoutNull(list)) ?? ANY : ANY;
+      const lambda = { ...scope, item: element, inLambda: true };
+      if (operand.select) { const selected = walkOperand(operand.select,lambda,join(at,'select'),facts,budget,depth+1,accounting); return { kind:'array',of: operand.op === 'flat-map' ? elementOf(withoutNull(selected)) ?? ANY : selected }; }
+      if (operand.where) typeWhere(operand.where,lambda,join(at,'where'),facts,undefined,1,accounting?.observer);
+      if (operand.index) sub(operand.index,'index'); if (operand.separator) sub(operand.separator,'separator'); if (operand.value) sub(operand.value,'value');
+      if (operand.op === 'some' || operand.op === 'every') return BOOLEAN;
+      if (operand.op === 'join') return STRING;
+      if (operand.op === 'find' || operand.op === 'at') return orNull(operand.path ? shapeAt(element,operand.path) ?? ANY : element);
+      return list ?? ANY;
     }
     case 'viewer':
       if (!scope.allowViewer) report(facts, 'invalid_combination', at);
@@ -122,6 +161,7 @@ function walkOperand(operand: PipelineOperand, scope: TypeScope, at: string, fac
     }
     case 'param': {
       facts.newOperands = true;
+      if (scope.allowParam === false) report(facts,'invalid_combination',join(at,'name'));
       facts.paramRefs.push({ name: operand.name, pointer: join(at, 'name') });
       const kind = scope.params.get(operand.name);
       return kind ? orNull(parameterShape(kind)) : ANY;

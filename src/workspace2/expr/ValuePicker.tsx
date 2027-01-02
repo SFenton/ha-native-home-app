@@ -39,9 +39,9 @@ export interface Picked {
 }
 const kindFor = (as: 'string' | 'number' | 'boolean'): ValueKind => as === 'number' ? 'number' : as === 'boolean' ? 'yesno' : 'text';
 const titleCase = (text: string) => text.replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^\w/, letter => letter.toUpperCase());
-const all: readonly PickerGroup[] = ['templateSettings', 'logic', 'entities', 'counts', 'flows', 'time', 'window', 'phone', 'notifications', 'settings', 'person', 'models'];
+const all: readonly PickerGroup[] = ['templateSettings', 'logic', 'entities', 'counts', 'flows', 'time', 'window', 'phone', 'notifications', 'settings', 'person', 'models', 'text', 'list', 'date'];
 /** Inside a flow's step the picker offers only the item's fields, the flow's inputs, and Today and Now (a step cannot read an entity or the person). */
-const flowGroups: readonly PickerGroup[] = ['item', 'inputs', 'time'];
+const flowGroups: readonly PickerGroup[] = ['item', 'inputs', 'time', 'text', 'list', 'date'];
 
 /**
  * The grouped value picker (spec "The value picker"): a search field and groups. Entities and their state, counts, the app's own facts
@@ -66,6 +66,30 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
   const match = (label: string) => !text || label.toLowerCase().includes(text);
   const rows = useMemo(() => {
     const out: { group: PickerGroup; label: string; note?: string; make: () => Picked }[] = [];
+    const fixed = (value: string | number): Operand => ({ type: 'literal', value });
+    const operation = (group: 'text' | 'list' | 'date', label: string, operand: Operand, kind: ValueKind) => {
+      if (groups.includes(group) && !conditions) out.push({ group, label, make: () => ({ document: draft.get(), operand, kind }) });
+    };
+    operation('text', 'Trim', { type: 'text', op: 'trim', of: fixed('') }, 'text');
+    operation('text', 'Lowercase', { type: 'text', op: 'lower', of: fixed('') }, 'text');
+    operation('text', 'Uppercase', { type: 'text', op: 'upper', of: fixed('') }, 'text');
+    operation('text', 'Text Length', { type: 'text', op: 'length', of: fixed('') }, 'number');
+    operation('text', 'Contains', { type: 'text', op: 'contains', of: fixed(''), search: fixed('') }, 'yesno');
+    operation('text', 'Starts With', { type: 'text', op: 'starts-with', of: fixed(''), search: fixed('') }, 'yesno');
+    operation('text', 'Replace', { type: 'text', op: 'replace', of: fixed(''), search: fixed(''), with: fixed('') }, 'text');
+    operation('text', 'Split', { type: 'text', op: 'split', of: fixed(''), separator: fixed(',') }, 'text');
+    operation('text', 'Slice', { type: 'text', op: 'slice', of: fixed(''), start: fixed(0) }, 'text');
+    const list: Operand = { type: 'literal', value: [] };
+    operation('list', 'For each item', { type: 'collection', op: 'map', of: list, select: { type: 'item', path: [] } }, 'text');
+    operation('list', 'Filter', { type: 'collection', op: 'filter', of: list, where: { type: 'exists', value: { type: 'item', path: [] } } }, 'text');
+    operation('list', 'Find', { type: 'collection', op: 'find', of: list, where: { type: 'exists', value: { type: 'item', path: [] } } }, 'text');
+    operation('list', 'Item At', { type: 'collection', op: 'at', of: list, index: fixed(0) }, 'text');
+    operation('list', 'Toggle Member', { type: 'collection', op: 'toggle-member', of: list, value: fixed('') }, 'text');
+    operation('date', 'Start of Day', { type: 'calendar', op: 'start-of-day', of: { type: 'clock', part: 'today' } }, 'date');
+    operation('date', 'Add Days', { type: 'calendar', op: 'add-days', of: { type: 'clock', part: 'today' }, days: fixed(1) }, 'date');
+    operation('date', 'Parse Time', { type: 'calendar', op: 'parse-time', of: fixed('9:00 AM') }, 'date');
+    operation('date', 'Format Pattern', { type: 'calendar', op: 'format-pattern', of: { type: 'clock', part: 'today' }, pattern: 'YYYY-MM-DD' }, 'text');
+    operation('date', 'Weekday', { type: 'calendar', op: 'weekday', of: { type: 'clock', part: 'today' } }, 'number');
     if (form) {
       const samples = Object.fromEntries((form.flow.operations ?? []).map(operation =>
         [operation.id, flowSampleVariants(form.nodeId, operation.id).map(variant => variant.json)]));
@@ -123,7 +147,10 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
     if (repeat && !flow) {
       for (const info of itemFieldInfos({ item: repeat.item, params: [] })) if (!itemKind || itemKind === info.kind)
         out.push({ group: 'item', label: info.name, make: () => ({ document: draft.get(), operand: { type: 'item', path: [info.name] }, kind: info.kind, closed: info.values }) });
-      if (!itemKind || itemKind === 'number') out.push({ group: 'item', label: 'Position', make: () => ({ document: draft.get(), operand: { type: 'index' }, kind: 'number' }) });
+      if (repeat.section) {
+        if (!itemKind || itemKind === 'text') out.push({ group: 'item', label: 'Section key', make: () => ({ document: draft.get(), operand: { type: 'section', field: 'key' }, kind: 'text' }) });
+        if (!itemKind || itemKind === 'number') for (const field of ['count', 'index'] as const) out.push({ group: 'item', label: field === 'count' ? 'Section count' : 'Section position', make: () => ({ document: draft.get(), operand: { type: 'section', field }, kind: 'number' }) });
+      } else if (!itemKind || itemKind === 'number') out.push({ group: 'item', label: 'Position', make: () => ({ document: draft.get(), operand: { type: 'index' }, kind: 'number' }) });
     }
     // The clock to the second (`sh.countdown@1`): a flow runs on the minute clock, so only a page offers it.
     if (groups.includes('time')) out.push({ group: 'time', label: words.nowSecond, make: () => ({ document: draft.get(), operand: { type: 'clock', part: 'now-second' }, kind: 'date' }) });
@@ -145,22 +172,12 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
         out.push({ group: 'flows', label: `${title} · ${titleCase(field)}`, make: () => ({ document: draft.get(), operand: readOperand(flowSource.id, [field], as), kind: kindFor(as) }) });
       }
     }
-    if (groups.includes('counts')) for (const source of document.dataSources) if (source.kind === 'model' && source.model === 'home-status@1') for (const [field, label] of [['count', 'Count'], ['total', 'Total'], ['unavailableCount', 'Unavailable']] as const)
-      out.push({ group: 'counts', label: `${titleCase(source.id)} · ${label}`, make: () => ({ document: draft.get(), operand: readOperand(source.id, [field], 'number'), kind: 'number' }) });
     if (groups.includes('models')) for (const source of document.dataSources) {
-      if (source.kind !== 'model' || ['app-state@1', 'home-status@1', 'pipeline@1'].includes(source.model)) continue;
+      if (source.kind !== 'model' || ['app-state@1', 'pipeline@1'].includes(source.model)) continue;
       const fields = modelReadFields(source);
       for (const [field, as] of Object.entries(fields ?? {})) {
         if (field === 'phase') continue;
-        const weatherLabels: Readonly<Record<string, string>> = {
-          degreeText: 'Temperature with Degree Sign', todayHigh: 'Today’s High', todayLow: 'Today’s Low',
-          todayRangeText: 'Today’s High and Low', forecastStatus: 'Forecast Status',
-          briefingHeadline: 'Briefing Headline', briefingSymbol: 'Briefing Symbol', briefingSymbolRole: 'Briefing Symbol Role',
-          summaryCurrentSymbol: 'Current Condition Symbol', summaryTemperatureText: 'Temperature with Unit',
-          summaryTodayRange: 'Today’s Compact High and Low', summaryTodaySpoken: 'Today’s Spoken Forecast',
-          summaryBriefingLine: 'First Briefing Sentence',
-        };
-        const label = (source.model === 'home-weather@1' ? weatherLabels[field] : undefined) ?? titleCase(field);
+        const label = titleCase(field);
         out.push({ group: 'models', label: `${titleCase(source.id)} · ${label}`, make: () => ({ document: draft.get(), operand: readOperand(source.id, [field], as), kind: kindFor(as) }) });
       }
     }
@@ -170,7 +187,7 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
         out.push({ group: 'person', label: 'Is one of…', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text', predicate: { type: 'viewer', userIds: ['user'] } }) });
         for (const person of entities.filter(row => row.domain === 'person').slice(0, 20))
           out.push({ group: 'person', label: `Is ${person.name}`, make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'personEntityId' }, kind: 'text', predicate: { type: 'viewer-person', in: [person.entityId] } }) });
-      } else out.push({ group: 'person', label: 'Person Using the App', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text' }) });
+      } else { out.push({ group: 'person', label: 'Person Using the App', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text' }) }); out.push({ group: 'person', label: 'Name', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'name' }, kind: 'text' }) }); }
     }
     return out.filter(row => match(row.label));
   }, [document, groups, text, entities, conditions, flow, form, repeat, scope, canvas, itemKind]); // eslint-disable-line react-hooks/exhaustive-deps

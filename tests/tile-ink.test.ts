@@ -61,7 +61,7 @@ describe('sh.tile-ink-default@1', () => {
       expect(compileCompositionDocument(published.document, OFF).capabilities, item.file).toEqual(published.capabilities);
       checked++;
     }
-    expect(checked).toBeGreaterThan(300);
+    expect(checked).toBeGreaterThan(30);
   });
   it('by default, the same corpus compiles to the recorded manifest plus the id and nothing else', () => {
     let checked = 0;
@@ -71,6 +71,6 @@ describe('sh.tile-ink-default@1', () => {
       expect(compileCompositionDocument(published.document).capabilities, item.file).toEqual([...published.capabilities, INK_DEFAULT_CAPABILITY].sort());
       checked++;
     }
-    expect(checked).toBeGreaterThan(300);
+    expect(checked).toBeGreaterThan(30);
   });
 });

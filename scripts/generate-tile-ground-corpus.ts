@@ -3,6 +3,7 @@
  * Run with `npx tsx scripts/generate-tile-ground-corpus.ts`.
  */
 import { at, node, symbolOf, writeFamily, type J, type TileCase } from './tilecontract-lib';
+import { corpusLightsSource } from './corpus-lights-source';
 
 const solid = (red = 58, green = 58, blue = 60): J => ({ type: 'solid-rgb', red, green, blue });
 const pair = (light = solid(255, 255, 255), dark = solid()): J => ({ type: 'solid-appearance', light, dark });
@@ -20,6 +21,7 @@ accept('disabled-fill', 'A disabled ground is independent of the off ground.', [
 accept('both', 'An off ground and a separate disabled ground.', [tile({ offFill: pair(), disabledFill: solid(122, 63, 176) })]);
 accept('on-component-template-node', 'A library body declares the capability even when unused.', [], envelope => {
   envelope.document.componentLibrary = [{ id: 'ground-template', name: 'Ground', node: tile({ offFill: solid() }) }];
+  envelope.document.stateStyles = { type: 'state-styles@1', styles: [...envelope.document.stateStyles.styles, { id: 'demo-light', name: 'Demo light', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }, { states: ['off'], class: 'resting', active: false }], fallback: { class: 'unknown', active: false } }] };
 });
 accept('bound-color', 'A ground can follow the color an entity holds as text.', [tile({ offFill: bound() })]);
 accept('conditional', 'A ground can follow a rule.', [tile({ disabledFill: { type: 'conditional', cases: [{ when: { type: 'state', sourceId: 'source-entity', path: ['state'], in: ['on'] }, then: pair() }], otherwise: solid() } })]);
@@ -34,9 +36,8 @@ reject('hex-string', 'A hex string is not an exact solid ground.', [tile({ offFi
 reject('over-255', 'Channels are bounded at 255.', [tile({ disabledFill: solid(1, 256, 3) })], 'limit_exceeded', at(0, '/disabledFill/green'));
 reject('missing-blue', 'The blue channel is required.', [tile({ offFill: { type: 'solid-rgb', red: 1, green: 2 } })], 'missing_required', at(0, '/offFill/blue'));
 reject('pair-extra-field', 'A pair rejects extra fields.', [tile({ offFill: { ...pair(), alpha: .5 } })], 'unknown_field', at(0, '/offFill/alpha'));
-reject('on-a-room-face', 'A projected room face rejects a ground.', [tile({ binding: { sourceId: 'room', projection: 'room-state@1' }, props: { roomFace: { kind: 'light', showState: false, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] } }, offFill: solid() })], 'unknown_field', at(0, '/offFill'));
+reject('on-a-room-face', 'A standalone text node rejects a generic ground.', [node('ground', 'text', { props: { value: { type: 'literal', value: 'Text' }, style: 'body', unavailableText: 'Unavailable' }, offFill: solid() })], 'unknown_field', at(0, '/offFill'));
 
 writeFamily('tile-ground', cases, { 'tile-ground': 'sh.tile-ground@1' }, [
-  { id: 'light-main', kind: 'model', model: 'home-light@1', inputs: { entityId: { type: 'literal', value: 'light.demo_lamp' } } },
-  { id: 'room', kind: 'model', model: 'home-status@1', labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' }, inputs: { projection: 'lights', format: 'room', entityIds: [{ type: 'literal', value: 'light.demo_lamp' }] } },
+  corpusLightsSource('light-main'), corpusLightsSource('room'),
 ]);

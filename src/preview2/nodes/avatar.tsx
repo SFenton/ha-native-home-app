@@ -12,7 +12,8 @@ export const avatarPoints = { row: 36, large: 84 } as const;
 /** The name the preview knows for the signed-in person: the friendly name of the viewer's `person.*` entity, when the house has one. */
 export function useViewerName(): string | undefined {
   const { house } = useRender();
-  return useEntity(house.viewer?.personEntityId)?.name;
+  const entity = useEntity(house.viewer?.personEntityId);
+  return house.viewer?.name?.trim() || entity?.name;
 }
 
 /**
@@ -49,13 +50,14 @@ export function StandInPhoto({ size, className = '' }: { size: number; className
 export function AvatarNode({ node }: { node: NodeOf<'avatar'> }) {
   const { house } = useRender();
   const person = node.props.person;
+  const viewerName = useViewerName();
   const entity = useEntity(person.type === 'person' ? person.entityId : house.viewer?.personEntityId);
   const badge = useBadge(node.badge, `${node.id}/badge`);
   const size = node.props.size ?? 'row', points = avatarPoints[size], fill = node.props.fill?.type === 'solid-rgb' ? rgb(node.props.fill) : undefined;
   const words = [node.title.trim(), badge.spoken ?? ''].filter(Boolean).join(', ');
   const body = <>
     <span className="sh-avatar-stage" style={{ width: points, height: points, '--disc': `${points}px` } as CSSProperties}>
-      <AvatarDisc name={entity?.name} size={points} look={node.props.look} fill={fill}/><Badge badge={badge}/>
+      <AvatarDisc name={person.type === 'viewer' ? viewerName : entity?.name} size={points} look={node.props.look} fill={fill}/><Badge badge={badge}/>
     </span>
     {size === 'large' && node.title.trim() ? <span className="sh-avatar-title">{node.title}</span> : null}
   </>;

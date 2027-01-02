@@ -5,9 +5,10 @@ import { HttpError } from './store';
 import { HaPublicationClient, command } from './ha-publication';
 import { entityExists, entityStates, listEntities, type HaReads } from './ha-entities';
 import { isNativeTimeZone } from '../src/shared/native-state';
+import { encodeStaticArtworkPath, validStaticArtworkPath } from '../src/shared/composition/bound-control';
 
 /** The entities the picture proxy serves: `image.<name>` and `camera.<name>` only. */
-export const PICTURE_ENTITY = /^(image|camera)\.[a-z0-9_]{1,120}$/;
+export const PICTURE_ENTITY = /^(image|camera|media_player)\.[a-z0-9_]{1,120}$/;
 /** The most bytes of one picture the proxy reads (16 MiB). */
 export const MAX_PICTURE_BYTES = 16 * 1024 * 1024;
 const MAX_PICTURES_IN_FLIGHT = 8;
@@ -18,6 +19,8 @@ export function pictureType(body: Uint8Array): string | undefined {
   if (at(0xff, 0xd8, 0xff)) return 'image/jpeg';
   if (at(0x47, 0x49, 0x46, 0x38) && (body[4] === 0x37 || body[4] === 0x39) && body[5] === 0x61) return 'image/gif';
   if (at(0x52, 0x49, 0x46, 0x46) && body[8] === 0x57 && body[9] === 0x45 && body[10] === 0x42 && body[11] === 0x50) return 'image/webp';
+  if (body.length >= 12 && body[4] === 0x66 && body[5] === 0x74 && body[6] === 0x79 && body[7] === 0x70 &&
+    (['heic', 'heix', 'hevc', 'mif1', 'msf1'].some(brand => String.fromCharCode(...body.slice(8, 12)) === brand))) return 'image/heic';
   return undefined;
 }
 
@@ -29,6 +32,7 @@ export class HomeAssistantClient {
   private connected = false;
   /** Publishes to the `fenton_home` integration with this client's credentials; the token never leaves the server. */
   readonly publication: HaPublicationClient;
+  get brokerTransport() { return { base: this.base, token: this.token, websocketUrl: this.websocketUrl }; }
   constructor(private readonly config: ServerConfig) {
     const direct = Boolean(config.haUrl && config.haToken);
     this.base = direct ? config.haUrl : (config.supervisorToken ? 'http://supervisor/core' : undefined);
@@ -147,6 +151,49 @@ export class HomeAssistantClient {
   }
   /** Picture requests in flight, so one slow camera cannot hold every connection (`picture`). */
   private pictureInFlight = 0;
+  private staticOrigin?: Promise<string>;
+  private staticArtworkOrigin(): Promise<string> {
+    if (this.config.haUrl && this.config.haToken) return Promise.resolve(this.config.haUrl);
+    if (this.staticOrigin) return this.staticOrigin;
+    if (!this.config.supervisorToken) return Promise.resolve('http://homeassistant:8123');
+    const fallback = 'http://homeassistant:8123';
+    const read = fetch('http://supervisor/core/info', { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Authorization: `Bearer ${this.config.supervisorToken}` } }).then(async response => {
+      if (!response.ok) { await response.body?.cancel(); return fallback; }
+      const body = await response.json() as { data?: { url?: string; host?: string; ip_address?: string; port?: number; ssl?: boolean } };
+      const data = body.data;
+      const host = data?.host ?? data?.ip_address;
+      const url = data?.url ?? (host && data ? `${data.ssl ? 'https' : 'http'}://${host}:${data.port ?? 8123}` : undefined);
+      if (!url) return fallback;
+      const parsed = new URL(url);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return fallback;
+      return parsed.origin;
+    }).catch(() => fallback);
+    this.staticOrigin = read;
+    void read.then(origin => { if (origin === fallback && this.staticOrigin === read) this.staticOrigin = undefined; });
+    return read;
+  }
+  async staticArtwork(path: string, callerSignal?: AbortSignal): Promise<{ contentType: string; body: Buffer }> {
+    if (!validStaticArtworkPath(path)) throw new HttpError(404, 'Unknown artwork');
+    if (this.pictureInFlight >= MAX_PICTURES_IN_FLIGHT) throw new HttpError(429, 'Too many pictures are loading');
+    this.pictureInFlight++;
+    try {
+      const origin = await this.staticArtworkOrigin();
+      const signal = AbortSignal.any([AbortSignal.timeout(8000), this.shutdown.signal, ...(callerSignal ? [callerSignal] : [])]);
+      let response: Response;
+      try { response = await fetch(`${origin.replace(/\/$/, '')}${encodeStaticArtworkPath(path)}`, { method: 'GET', redirect: 'error', signal }); }
+      catch { throw new HttpError(502, 'The picture could not be loaded'); }
+      if (response.status === 404) { await response.body?.cancel(); throw new HttpError(404, 'Unknown artwork'); }
+      if (!response.ok || !response.body) { await response.body?.cancel(); throw new HttpError(502, 'The picture could not be loaded'); }
+      const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+      let bytes = 0;
+      try { for (;;) { const { done, value } = await reader.read(); if (done) break; bytes += value.byteLength; if (bytes > MAX_PICTURE_BYTES) { await reader.cancel(); throw new HttpError(502, 'The picture is too large'); } chunks.push(value); } }
+      catch (error) { if (error instanceof HttpError) throw error; throw new HttpError(502, 'The picture could not be loaded'); }
+      finally { reader.releaseLock(); }
+      const body = Buffer.concat(chunks), contentType = pictureType(body);
+      if (!contentType) throw new HttpError(502, 'The picture is not an image');
+      return { contentType, body };
+    } finally { this.pictureInFlight--; }
+  }
   /**
    * One picture of an `image` or `camera` entity through Home Assistant's own proxy route, with this client's Bearer token (which never leaves the
    * server). Redirects are refused, the request times out after 8 s, the body is capped at {@link MAX_PICTURE_BYTES}, and the first bytes must be a
@@ -159,7 +206,7 @@ export class HomeAssistantClient {
     if (this.pictureInFlight >= MAX_PICTURES_IN_FLIGHT) throw new HttpError(429, 'Too many pictures are loading');
     this.pictureInFlight += 1;
     try {
-      const route = match[1] === 'image' ? 'image_proxy' : 'camera_proxy';
+      const route = match[1] === 'image' ? 'image_proxy' : match[1] === 'media_player' ? 'media_player_proxy' : 'camera_proxy';
       const signal = AbortSignal.any([AbortSignal.timeout(8000), this.shutdown.signal, ...(callerSignal ? [callerSignal] : [])]);
       let response: Response;
       try {
@@ -195,7 +242,7 @@ export class HomeAssistantClient {
       throw error;
     }
   }
-  async nativeHome(callerSignal?: AbortSignal, draftTodoLists: ReadonlySet<string> = new Set()): Promise<NativeHomeSnapshot> {
+  async nativeHome(callerSignal?: AbortSignal, extraReferences: ReadonlySet<string> = new Set()): Promise<NativeHomeSnapshot> {
     if (!this.configured || !this.websocketUrl || !this.token) throw new HttpError(503, 'Home Assistant is not configured');
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(new DOMException('Native home snapshot timed out', 'TimeoutError')), 8000);
@@ -203,7 +250,7 @@ export class HomeAssistantClient {
     try {
       const snapshot = await readNativeSnapshot(
         this.websocketUrl, this.token, signal, [this.config.haToken ?? '', this.config.supervisorToken ?? '', this.config.authToken ?? ''],
-        () => this.request('/api/states', 'GET', undefined, signal, 4 * 1024 * 1024), draftTodoLists,
+        () => this.request('/api/states', 'GET', undefined, signal, 4 * 1024 * 1024), extraReferences,
         () => this.houseTimeZone(signal),
       );
       this.connected = true;

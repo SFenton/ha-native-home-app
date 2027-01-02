@@ -27,7 +27,7 @@ try {
   const load = async (root: string): Promise<typeof evaluatePipeline> =>
     (await import(pathToFileURL(resolve(root, 'src/shared/composition/pipeline/evaluate.ts')).href)).evaluatePipeline;
   const before = await load(baseline), after = await load(process.cwd());
-  const context = { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0 } };
+  const context = { clock: { now: '2026-11-18T16:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
   if (JSON.stringify(before(inputs, response, context)) !== JSON.stringify(after(inputs, response, context))) throw new Error('Benchmark answers differ.');
   const repetitions = 3000, samples = 15, timings = { before: [] as number[], after: [] as number[] };
   let visits = 0;

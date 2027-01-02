@@ -22,7 +22,7 @@ export interface PlanPrChecksOptions {
 
 export interface LocalCommand { id: string; cwd: string; cmd: string[]; shell: string }
 export interface LocalChecksPlan { schema: string; repo: 'studio'; tier: 'all'; commands: LocalCommand[] }
-export interface LocalChecksOptions { repoDir?: string; planOptions?: PlanPrChecksOptions }
+export interface LocalChecksOptions { repoDir?: string; base?: string; planOptions?: PlanPrChecksOptions }
 export interface LocalRunResult { status: number | null; stdout?: string | Buffer; error?: Error }
 
 export const LOCAL_SCHEMA: string;

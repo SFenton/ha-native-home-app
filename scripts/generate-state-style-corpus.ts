@@ -13,13 +13,14 @@
  * The `fills-*` cases cover `sh.state-style-fills@1`, shipped by the app: a per-state `fill` and the style's `hiddenWords`. The accepted ones carry the
  * name `pending-state-style-fills-*` in the source (the prefix is dropped once shipped); where each file lands comes from `corpus-handshake.ts`.
  */
-import { mkdirSync, readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { decodeCompositionPublication } from '../server/composition';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
-import { builtInStyles } from '../src/shared/composition/state-styles';
+import { stylePreset, stylePresets } from '../src/shared/composition/state-style-presets';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { ensureFixtureStyles } from './tilecontract-lib';
 
 type J = Record<string, any>;
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -33,7 +34,7 @@ const tile = (binding: J, id = 'demo-tile', rest: J = {}): J => ({
   id, title: 'Vacuum', type: 'state-tile', layout: { span: 1 }, icon: symbol('fan'), props: {}, binding, ...rest,
 });
 const vacuumStyle = (rest: J = {}): J => ({
-  id: 'tidy-vacuum', name: 'Tidy vacuum', base: 'robot', domain: 'vacuum',
+  id: 'tidy-vacuum', name: 'Tidy vacuum', domain: 'vacuum',
   rules: [
     { states: ['docked', 'idle'], class: 'resting', active: false },
     { states: ['cleaning'], class: 'resting', active: true, icon: 'fan', text: 'Tidying', indicator: 'breathe' },
@@ -56,7 +57,7 @@ const actionStyle = (rest: J = {}): J => ({
   ...rest,
 });
 const library = (...styles: J[]): J => ({ type: 'state-styles@1', styles });
-const bind = (rest: J = {}): J => ({ entityId: 'vacuum.demo_robot', styleId: 'tidy-vacuum', builtIn: 'robot', ...rest });
+const bind = (rest: J = {}): J => ({ entityId: 'vacuum.demo_robot', styleId: 'tidy-vacuum', ...rest });
 const request = (rest: J = {}): J => ({ lockoutSeconds: 2, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 8, onTimeout: 'error', ...rest });
 
 interface Case { name: string; outcome: 'accept' | 'reject'; note: string; stateStyles?: J; components?: J[]; tweak?: (envelope: J) => void; needs?: string[] }
@@ -70,9 +71,8 @@ accept('authored-vacuum', 'A saved style over a vacuum with a tile that override
   stateStyles: library(vacuumStyle()),
   components: [tile(bind({ overrides: [{ state: 'cleaning', text: 'Vacuuming', indicator: 'pulse' }, { state: 'returning', icon: 'house', colour: 'lit' }] }))],
 });
-accept('every-built-in-copy', 'A library holding the eight built-in styles as saved copies, each with its explicit fallback.', {
-  stateStyles: library(...builtInStyles.map(style => ({ ...structuredClone(style), id: `copy-${style.id}`, base: style.id }))),
-  components: [tile({ entityId: 'cover.demo_garage', styleId: 'copy-garage-door', builtIn: 'garage-door' })],
+accept('presets', 'A library holding the generic style presets as authored styles.', {
+  stateStyles: library(...structuredClone(stylePresets)), components: [tile({ entityId: 'cover.demo_garage', styleId: 'garage-door' })],
 });
 accept('request-lifecycle', 'Request settings with pending words, a Home Assistant script and its error timer, and a state action with a confirmation.', {
   stateStyles: library(actionStyle({
@@ -82,12 +82,11 @@ accept('request-lifecycle', 'Request settings with pending words, a Home Assista
   })),
   components: [tile({ entityId: 'media_player.demo_player', styleId: 'player' })],
 });
-accept('built-in-only-tile', 'A tile with a built-in style and no library: it requires the capability and nothing else.', {
-  components: [tile({ entityId: 'vacuum.demo_robot', builtIn: 'robot' })],
+accept('preset-tile', 'A tile with an authored preset in its style library.', {
+  stateStyles: library(stylePreset('robot-vacuum')!), components: [tile({ entityId: 'vacuum.demo_robot', styleId: 'robot-vacuum' })],
 });
-accept('unknown-style-id-falls-back', 'A style id the library does not define is accepted; the app uses the tile\'s built-in style.', {
-  stateStyles: library(vacuumStyle()),
-  components: [tile(bind({ styleId: 'removed-style' }))],
+reject('unknown-style-id', 'A tile must name a style in the document library.', {
+  stateStyles: library(vacuumStyle()), components: [tile(bind({ styleId: 'removed-style' }))],
 });
 accept('library-without-tiles', 'A library no tile uses is accepted; it costs nothing.', { stateStyles: library(vacuumStyle(), actionStyle()) });
 accept('style-without-base-or-built-in', 'A style with no built-in base on a tile with no built-in style of its own.', {
@@ -112,7 +111,7 @@ reject('override-arc-on-state-with-action', 'A tile\'s arc override follows the 
   components: [tile({ entityId: 'media_player.demo_player', styleId: 'player', overrides: [{ state: 'playing', indicator: 'arc-spinner' }] })],
 });
 reject('override-arc-on-built-in-state-with-action', 'With no library style the tile\'s built-in style decides: a lock\'s locking state has an action.', {
-  components: [tile({ entityId: 'lock.demo_door', builtIn: 'lock', overrides: [{ state: 'locking', indicator: 'arc-spinner' }] })],
+  stateStyles: library(stylePreset('lock')!), components: [tile({ entityId: 'lock.demo_door', styleId: 'lock', overrides: [{ state: 'locking', indicator: 'arc-spinner' }] })],
 });
 reject('unavailable-state-not-unknown-class', '`unavailable` and `unknown` are the unknown class in every style.', { stateStyles: library(withRule(4, { class: 'resting' })) });
 reject('duplicate-style-id', 'A library names each style id once.', { stateStyles: library(vacuumStyle(), vacuumStyle({ name: 'Copy' })) });
@@ -130,7 +129,7 @@ reject('override-colour-on-warning-state', 'A tile\'s colour override follows th
 reject('class-not-in-list', 'A state has one of the five classes.', { stateStyles: library(withRule(1, { class: 'busy' })) });
 reject('rule-unknown-field', 'A rule takes the fields of its schema and no others.', { stateStyles: library(withRule(1, { tint: 'red' })) });
 reject('rule-without-states', 'A rule names at least one state; the fallback is the rule that names none.', { stateStyles: library(withRule(1, { states: [] })) });
-reject('base-not-built-in', 'A base is one of the eight built-in styles.', { stateStyles: library(vacuumStyle({ base: 'dishwasher' })) });
+reject('base-not-built-in', 'A style rejects the removed base field.', { stateStyles: library(vacuumStyle({ base: 'dishwasher' })) });
 reject('action-otherwise-without-feature', '`otherwise` is the same action without a feature, so it needs `requiresFeature`.', {
   stateStyles: library(actionStyle({ rules: actionStyle().rules.map((rule: J, index: number) => (index === 2
     ? { ...rule, action: { verb: 'Stop', icon: 'stop.fill', service: 'media_stop', otherwise: { verb: 'Pause', icon: 'pause.fill', service: 'media_pause' } } } : rule)) })),
@@ -140,18 +139,18 @@ reject('request-script-not-a-script', 'The lifecycle script is a script entity.'
   stateStyles: library(vacuumStyle({ request: request({ script: 'switch.demo_lifecycle', errorTimer: 'timer.demo_error' }) })),
 });
 reject('request-seconds-over-limit', 'A timing has an upper bound.', { stateStyles: library(vacuumStyle({ request: request({ settleTimeoutSeconds: 601 }) })) });
-reject('tile-without-style-or-built-in', 'A tile names a library style, a built-in style, or both.', { components: [tile({ entityId: 'vacuum.demo_robot' })] });
+reject('tile-without-style-or-built-in', 'A tile names an authored style id.', { components: [tile({ entityId: 'vacuum.demo_robot' })] });
 reject('tile-entity-not-the-style-domain', 'A tile\'s entity is in the domain its style acts on.', {
-  stateStyles: library(vacuumStyle()), components: [tile(bind({ entityId: 'switch.demo_robot', builtIn: undefined }))],
+  stateStyles: library(vacuumStyle()), components: [tile(bind({ entityId: 'switch.demo_robot' }))],
 });
-reject('tile-entity-not-the-built-in-domain', 'A tile\'s built-in style acts on its own domain.', { components: [tile({ entityId: 'switch.demo_robot', builtIn: 'robot' })] });
-reject('tile-entity-malformed', 'An entity id has the form domain.object.', { components: [tile({ entityId: 'Vacuum Robot', builtIn: 'robot' })] });
+reject('tile-entity-not-the-built-in-domain', 'A preset style acts on its own domain.', { stateStyles: library(stylePreset('robot-vacuum')!), components: [tile({ entityId: 'switch.demo_robot', styleId: 'robot-vacuum' })] });
+reject('tile-entity-malformed', 'An entity id has the form domain.object.', { components: [tile({ entityId: 'Vacuum Robot', styleId: 'tidy-vacuum' })] });
 reject('override-without-a-layer', 'An override sets at least one layer.', { stateStyles: library(vacuumStyle()), components: [tile(bind({ overrides: [{ state: 'cleaning' }] }))] });
 reject('override-state-twice', 'A tile overrides a state once.', {
   stateStyles: library(vacuumStyle()),
   components: [tile(bind({ overrides: [{ state: 'cleaning', text: 'One' }, { state: 'cleaning', text: 'Two' }] }))],
 });
-reject('tile-binding-unknown-field', 'A binding takes the fields of its schema and no others.', { components: [tile({ entityId: 'vacuum.demo_robot', builtIn: 'robot', tint: 'red' })] });
+reject('tile-binding-unknown-field', 'A binding takes the fields of its schema and no others.', { components: [tile({ entityId: 'vacuum.demo_robot', styleId: 'tidy-vacuum', tint: 'red' })] });
 reject('capability-missing-from-manifest', 'A document that carries a style library must list the capability.', {
   stateStyles: library(vacuumStyle()), tweak: envelope => { envelope.capabilities = envelope.capabilities.filter((name: string) => name !== 'sh.state-style@1'); },
 });
@@ -161,7 +160,7 @@ const FILLS = 'sh.state-style-fills@1';
 const rgb = (red: number, green: number, blue: number): J => ({ type: 'solid-rgb', red, green, blue });
 const withFill = (index: number, fill: unknown) => withRule(index, { fill });
 const doorStyle = (rest: J = {}): J => ({
-  id: 'garage-look', name: 'Garage look', base: 'garage-door', domain: 'cover', actionId: 'door', togglesDisc: true, hiddenWords: 'Hidden',
+  id: 'garage-look', name: 'Garage look', domain: 'cover', actionId: 'door', togglesDisc: true, hiddenWords: 'Hidden',
   rules: [
     { states: ['closed'], class: 'resting', active: false, fill: rgb(84, 110, 122), action: { verb: 'Open', icon: 'door.garage.closed', service: 'open_cover' } },
     { states: ['open'], class: 'resting', active: true, fill: rgb(67, 160, 71), action: { verb: 'Close', icon: 'door.garage.open', service: 'close_cover' } },
@@ -173,7 +172,7 @@ const doorStyle = (rest: J = {}): J => ({
   request: request({ pendingWords: [{ service: 'open_cover', text: 'Sending Open…' }, { service: 'close_cover', text: 'Sending Close…' }], errorWords: "Didn't Respond" }),
   ...rest,
 });
-const doorTile = (rest: J = {}): J => tile({ entityId: 'cover.demo_garage', styleId: 'garage-look', builtIn: 'garage-door' }, 'garage-tile', rest);
+const doorTile = (rest: J = {}): J => tile({ entityId: 'cover.demo_garage', styleId: 'garage-look' }, 'garage-tile', rest);
 const needsFills = (name: string, note: string, more: Partial<Case>, outcome: 'accept' | 'reject' = 'accept') =>
   (outcome === 'accept' ? accept : reject)(`fills-${name}`, note, { ...more, needs: [FILLS] });
 needsFills('every-state', 'A garage style with a fill on every state, the pending states (opening, closing) included, the unknown rule and the fallback, and hidden words.', {
@@ -196,9 +195,9 @@ needsFills('subtitle-from-phase', 'A state-tile with the loading words as an exp
   components: [doorTile({ props: { subtitle: {
     type: 'expr', fallback: '', value: { type: 'choose', otherwise: { type: 'literal', value: '' }, cases: [{
       when: { type: 'compare', op: 'eq', right: { type: 'literal', value: 'loading' },
-        left: { type: 'read', from: { type: 'source', sourceId: 'demo-garage-door', path: ['phase'] }, as: 'string', missing: 'unavailable' } },
+        left: { type: 'read', from: { type: 'source', sourceId: 'demo-garage-door', path: ['state'] }, as: 'string', missing: 'unavailable' } },
       then: { type: 'literal', value: 'Loading' } }] } } } })],
-  tweak: envelope => { envelope.document.dataSources.push({ id: 'demo-garage-door', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'switch.demo_garage' } } }); },
+  tweak: envelope => { envelope.document.dataSources.push({ id: 'demo-garage-door', kind: 'ha-entity', entityId: { type: 'literal', value: 'switch.demo_garage' } }); },
 });
 needsFills('fill-channel-over-255', 'A channel is 0 to 255.', { stateStyles: library(withFill(1, rgb(256, 0, 0))) }, 'reject');
 needsFills('fill-channel-negative', 'A channel is never negative.', { stateStyles: library(withFill(1, rgb(0, -1, 0))) }, 'reject');
@@ -211,7 +210,7 @@ needsFills('fill-on-unknown-state-not-unknown-class', 'A fill does not change th
   stateStyles: library(withRule(4, { class: 'resting', fill: rgb(1, 2, 3) })),
 }, 'reject');
 needsFills('override-fill', 'A tile override has no fill: the fill belongs to the style.', {
-  stateStyles: library(doorStyle()), components: [doorTile({ binding: { entityId: 'cover.demo_garage', styleId: 'garage-look', builtIn: 'garage-door', overrides: [{ state: 'open', fill: rgb(1, 2, 3) }] } })],
+  stateStyles: library(doorStyle()), components: [doorTile({ binding: { entityId: 'cover.demo_garage', styleId: 'garage-look', overrides: [{ state: 'open', fill: rgb(1, 2, 3) }] } })],
 }, 'reject');
 needsFills('hidden-words-blank', 'Hidden words are not blank.', { stateStyles: library(vacuumStyle({ hiddenWords: '  ' })) }, 'reject');
 needsFills('hidden-words-too-long', 'Hidden words are at most 80 characters.', { stateStyles: library(vacuumStyle({ hiddenWords: 'x'.repeat(81) })) }, 'reject');
@@ -274,7 +273,8 @@ function envelope(item: Case): J {
   const value = structuredClone(base);
   const document = value.document;
   if (item.components) document.pages[PAGE].components = item.components;
-  if (item.stateStyles) document.stateStyles = item.stateStyles;
+  if (item.stateStyles) document.stateStyles = { ...item.stateStyles, styles: [...item.stateStyles.styles, ...base.document.stateStyles.styles.filter((style: J) => !item.stateStyles.styles.some((entry: J) => entry.id === style.id))] };
+  ensureFixtureStyles(value.document);
   return value;
 }
 const shipped = shippedCapabilities(root);
@@ -309,6 +309,4 @@ for (const item of cases) {
 }
 index.cases.splice(firstAt < 0 ? index.cases.length : firstAt, 0, ...fresh);
 writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
-mkdirSync(path.join(root, 'state-styles'), { recursive: true });
-writeFileSync(path.join(root, 'state-styles/built-in.json'), `${JSON.stringify({ format: 1, styles: builtInStyles }, null, 2)}\n`);
 console.log(`wrote ${cases.length} cases (${cases.filter(item => item.outcome === 'accept').length} accept)`);

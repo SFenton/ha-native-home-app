@@ -26,7 +26,7 @@ function readCount(inputs: PipelineInputs, data: RunData): number | undefined {
 }
 
 function requestCount(inputs: PipelineInputs, count: number): string {
-  if (inputs.request.type === 'entities') return entitiesWords(inputs.request.entityIds.map(id => id.value), new Map()).primary;
+  if (inputs.request.type === 'entities') return entitiesWords((inputs.request.entityIds ?? []).flatMap(id => id.type === 'literal' && typeof id.value === 'string' ? [id.value] : []), new Map()).primary;
   return `${count} ${count === 1 ? 'item' : 'items'}${inputs.request.type === 'ha-subscription' ? ' from the list' : ''}`;
 }
 

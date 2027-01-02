@@ -32,6 +32,14 @@ Opens from outside the app
 Opened from
 Home
 Tab
+Demo Guests 1
+Home
+Demo Guests 2
+Home
+Demo Guests 1
+Security
+Demo Guests 2
+Security
 Advanced
 
 [names]

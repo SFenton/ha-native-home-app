@@ -1,12 +1,12 @@
 import { createContext, useContext } from 'react';
 import type { PipelineInputs } from '../shared/composition/pipeline';
-import type { RepeatPaging } from '../shared/composition/schema';
+import type { CarouselPresentation } from '../shared/composition/carousel';
 import type { Json } from '../shared/types';
 
 /** Where a records flow stands for a repeat: no answer yet, records, an empty list, an answer that cannot be read, or a failed run. */
 export type RecordsState = 'loading' | 'ready' | 'empty' | 'unavailable' | 'error';
 /** What a repeat draws from: the state and the records of the flow (`sh.repeat@1`); `stale` is a later failure that kept the last records. */
-export interface RecordsAnswer { state: RecordsState; records: Json[]; stale?: boolean }
+export interface RecordsAnswer { state: RecordsState; records: Json[]; stale?: boolean; next?: 'ready'|'loading'|'error'; loadMore?: () => void; truncated?: boolean; page?: number; auto?: boolean; refresh?(): Promise<void>; refreshing?: boolean; sourceCount?: number; visibleCount?: number; removedKeys?: string[] }
 /**
  * Runs the flow of a source and gives its records. A hook, supplied by the host (the Studio runs the flow over sample, live or demo data); it is called
  * for the same flow on every render of one repeat. The preview never fetches, so with no host a repeat draws its placeholder.
@@ -14,7 +14,7 @@ export interface RecordsAnswer { state: RecordsState; records: Json[]; stale?: b
 export type UseRecords = (sourceId: string, inputs: PipelineInputs) => RecordsAnswer;
 
 /** One drawn cell's place in a repeat: the record and its 0-based position. */
-export interface ItemScope { item: Json; index: number }
+export interface ItemScope { item: Json; index: number; presentationId?: number; frameIndex?: number }
 /**
  * The records of the repeat the nearest node is drawn in (already cut to its `limit`), for a chart whose `source` series names no flow and so reads the list it
  * sits in (`sh.chart@1`). `undefined` outside a repeat.
@@ -35,9 +35,9 @@ export function textStepOf(scale: number | undefined): number {
  * How many cells one page of a paged repeat holds (`paging`): the compact or regular count, times the factor of the text size, rounded down, never below
  * `minimum` (1 when absent) and never above the count itself.
  */
-export function pageSizeOf(paging: RepeatPaging, regular: boolean, step: number): number {
-  const base = regular ? paging.regular : paging.compact;
-  const value = base * (paging.scaleByTextSize?.[step] ?? 1);
-  const scaled = paging.sizing === 'window-class' ? Math.round(value) : Math.floor(value + 1e-9);
-  return Math.max(paging.minimum ?? 1, Math.min(base, scaled));
+export function pageSizeOf(paging: CarouselPresentation, regular: boolean, step: number): number {
+  if (paging.sizing.type !== 'count') return 1;
+  const base = regular ? paging.sizing.regular : paging.sizing.compact;
+  const value = base * (paging.sizing.scaleByTextSize?.[step] ?? 1);
+  return Math.max(paging.sizing.minimum ?? 1, Math.min(base, Math.round(value)));
 }

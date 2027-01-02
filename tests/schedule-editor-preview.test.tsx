@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay } from '../src/preview2/projections';
 import { scheduleDocument, scheduleFields, scheduleProps } from './support/schedule-editor';
+import { ScheduleEditorNode } from '../src/preview2/nodes/schedule-editor';
+import { RenderCtx } from '../src/preview2/render-context';
+import { createSelectionStore } from '../src/preview2/selection-store';
+import type { Json } from '../src/shared/types';
 
 afterEach(cleanup);
 const mount = (over: Partial<React.ComponentProps<typeof Preview2>> = {}) => {
@@ -19,6 +23,60 @@ const pick = (name: string, optionLabel: string) => {
 };
 
 describe('schedule editor preview', () => {
+  it('awaits JSON save, converges the source baseline and uses the same lifecycle for delete', async () => {
+    const props = { ...scheduleProps(), storage: 'json' as const, timeMode: 'point' as const, json: { value: { type: 'source' as const, sourceId: 'schedule', path: ['attributes', 'value'] }, saveAction: { type: 'call-service' as const, domain: 'input_text', service: 'set_value', data: { type: 'object' as const, fields: { value: { type: 'control' as const } } } } }, defaults: { label: 'Entry', days: ['monday' as const], time: '07:00' } };
+    let source: Json = { version: 1, entries: [] };
+    const dispatch = vi.fn(), store = createSelectionStore();
+    const context = () => ({ mode: 'use', env: { read: () => ({ status: 'value', value: source }) }, house: { states: new Map() }, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run: vi.fn(), dispatch, store, previous: new Map() } as never);
+    const node = { id: 'schedule', title: 'Schedule', type: 'schedule-editor' as const, layout: {}, props };
+    const view = render(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    fireEvent.click(screen.getByTestId('schedule-editor.add'));
+    fireEvent.click(screen.getByTestId('schedule-editor.save'));
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    const first = dispatch.mock.calls[0];
+    expect(first[0]).toEqual(props.json.saveAction);
+    await act(async () => { first[4](true); });
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    source = first[1] as Json;
+    view.rerender(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    expect(screen.queryByText('Saving…')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Entry' }));
+    fireEvent.click(screen.getByTestId('schedule-editor.delete'));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: props.labels.deleteConfirm }));
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(dispatch.mock.calls[1][1]).toMatchObject({ version: 1, entries: [] });
+  });
+  it('waits for dispatch when source convergence arrives first and refreshes idle live rules', async () => {
+    const props = { ...scheduleProps(), storage: 'json' as const, timeMode: 'point' as const, json: { value: { type: 'source' as const, sourceId: 'schedule', path: ['attributes', 'value'] }, saveAction: { type: 'call-service' as const, domain: 'input_text', service: 'set_value', data: { type: 'object' as const, fields: { value: { type: 'control' as const } } } } }, defaults: { label: 'Entry', days: ['monday' as const], time: '07:00' } };
+    let source: Json = { version: 1, entries: [] }; const dispatch = vi.fn(), store = createSelectionStore();
+    const context = () => ({ mode: 'use', env: { read: () => ({ status: 'value', value: source }) }, house: { states: new Map() }, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run: vi.fn(), dispatch, store, previous: new Map() } as never);
+    const node = { id: 'schedule', title: 'Schedule', type: 'schedule-editor' as const, layout: {}, props };
+    const view = render(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    source = { version: 1, entries: [{ id: 'live', label: 'Live', days: ['monday'], time: '08:00' }] };
+    view.rerender(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    expect(screen.getByRole('button', { name: 'Live' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('schedule-editor.add')); fireEvent.click(screen.getByTestId('schedule-editor.save'));
+    const call = dispatch.mock.calls[0]; source = call[1] as Json;
+    view.rerender(<RenderCtx.Provider value={context()}><ScheduleEditorNode node={node}/></RenderCtx.Provider>);
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    await act(async () => { call[4](true); });
+    expect(screen.queryByText('Saving…')).toBeNull();
+  });
+  it('groups JSON point entries by weekday and opens an explicit Copy to Days picker', () => {
+    const props = { ...scheduleProps(), storage: 'json' as const, timeMode: 'point' as const, grouping: 'weekday' as const, copyToDays: { label: 'Copy to Days', existing: 'keep' as const }, json: { value: { type: 'source' as const, sourceId: 'schedule-source', path: ['attributes', 'schedule'] }, saveAction: { type: 'call-service' as const, domain: 'input_text', service: 'set_value', data: { type: 'object' as const, fields: { value: { type: 'control' as const } } } } }, defaults: { label: 'Entry', days: ['monday' as const], time: '07:00' } };
+    const document = scheduleDocument(props); document.dataSources.push({ id: 'schedule-source', kind: 'ha-entity', entityId: { type: 'literal', value: 'sensor.demo_schedule' } });
+    const schedule = { version: 1, entries: [{ id: 'one', label: 'Morning', days: ['monday', 'tuesday'], time: '07:00' }, { id: 'two', label: 'Later', days: ['monday'], time: '09:00' }] };
+    mount({ document, house: { states: new Map([['sensor.demo_schedule', { entityId: 'sensor.demo_schedule', name: 'Schedule', state: 'on', attributes: { schedule } }]]) } });
+    expect(screen.getByRole('region', { name: 'monday' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Morning' })).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy monday to Days' }));
+    expect(screen.getByRole('dialog', { name: 'Copy to Days' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'wednesday' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Later' })[0]);
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '07:00' } });
+    expect(screen.getByText('This activity overlaps another scheduled activity.')).toBeTruthy();
+  });
   it('uses centered shared pill buttons for adding and deleting activities', () => {
     mount();
     const add = screen.getByRole('button', { name: 'Add Scheduled Activity' });
@@ -32,6 +90,8 @@ describe('schedule editor preview', () => {
     fireEvent.click(add);
     expect(screen.queryByTestId('schedule-editor.delete')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('schedule-editor.add'));
+    fireEvent.click(screen.getByTestId('schedule-editor.save'));
     fireEvent.click(screen.getByTestId('schedule-editor.rule'));
     const remove = screen.getByRole('button', { name: 'Delete Activity' });
     expect(remove).toBe(screen.getByTestId('schedule-editor.delete'));
@@ -42,9 +102,9 @@ describe('schedule editor preview', () => {
     expect(remove.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(remove.querySelector('span')?.textContent).toBe('Delete Activity');
   });
-  it('seeds a mock row and adds, edits, toggles fields and deletes in memory', () => {
+  it('starts empty and adds, edits, toggles fields and deletes in memory', () => {
     mount();
-    expect(screen.getByTestId('schedule-editor.rule').textContent).toContain('Weekdays · 9:00 AM–5:00 PM');
+    expect(screen.queryByTestId('schedule-editor.rule')).toBeNull();
     fireEvent.click(screen.getByTestId('schedule-editor.add'));
     expect(screen.getByTestId('schedule-editor.times').children).toHaveLength(2);
     change('Name', 'Evening');
@@ -75,6 +135,8 @@ describe('schedule editor preview', () => {
   });
   it('prevents conflicting rules and shows inline validation', () => {
     mount();
+    fireEvent.click(screen.getByTestId('schedule-editor.add'));
+    fireEvent.click(screen.getByTestId('schedule-editor.save'));
     fireEvent.click(screen.getByTestId('schedule-editor.add'));
     change('Name', '');
     expect((screen.getByTestId('schedule-editor.save') as HTMLButtonElement).disabled).toBe(true);

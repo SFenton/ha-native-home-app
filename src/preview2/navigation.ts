@@ -1,5 +1,7 @@
 import { expandRef, libraryById } from '../shared/composition/components';
 import type { ComponentRefNode, CompositionAction, CompositionDocument } from '../shared/composition/schema';
+import type { Json } from '../shared/types';
+import { parameterDefaults } from '../shared/composition/present-action';
 
 /**
  * The page, sheet or level the preview shows. A level is shown inside a sheet: `sheetId` names the one it is shown in. Absent, the sheet already on
@@ -10,7 +12,7 @@ export type NavSurface = { kind: 'page'; id: string } | { kind: 'modal'; id: str
  * One presented sheet and the pages and levels pushed inside it (its root is the modal itself). A level no sheet opens is drawn `alone`: `modalId`
  * is then the level's own id, there is no modal behind it and it has Close and no Back.
  */
-export interface SheetFrame { modalId: string; pages: readonly string[]; alone?: boolean }
+export interface SheetFrame { id?: number; modalId: string; arguments?: Readonly<Record<string, Json>>; pages: readonly string[]; alone?: boolean; frameArguments?: readonly (Readonly<Record<string, Json>> | undefined)[] }
 /**
  * Where the preview is. Each tab keeps its own stack of page ids (root first); sheets are drawn over the page beneath.
  * `motion` says how the last change should move: a push slides in, a pop slides out, anything else cuts.
@@ -24,11 +26,30 @@ export interface NavState {
   motion: 'none' | 'push' | 'pop';
   /** Counts reselects of the current tab, so its root page scrolls to the top. */
   scrollTop: number;
+  nextSheetId?: number;
   /** A sheet with nothing that presents it is drawn over a dimmed empty page. */
   emptyBase?: boolean;
 }
+
+/** A page newly created at the top of its stack, never an uncovered page or a reused stack entry. */
+export function openedPage(document: CompositionDocument, before: NavState, after: NavState): string | undefined {
+  const surface = currentSurface(document, after);
+  if (surface.kind !== 'page' || !hasPage(document, surface.id)) return undefined;
+  const sheet = after.sheets.at(-1), oldSheet = before.sheets.at(-1);
+  if (sheet) {
+    if (sheet.id !== undefined && sheet.id === oldSheet?.id && oldSheet.pages.includes(surface.id)) return undefined;
+    if (sheet.id === undefined && oldSheet?.modalId === sheet.modalId && oldSheet.pages.includes(surface.id)) return undefined;
+    if (sheet.pages.at(-1) !== surface.id) return undefined;
+  } else {
+    if (before.tabId === after.tabId && tabStack(document, before).includes(surface.id)) return undefined;
+    if (before.tabId !== after.tabId && before.stacks[rootKey(after.tabId)]?.includes(surface.id)) return undefined;
+    if (tabStack(document, after).at(-1) !== surface.id) return undefined;
+  }
+  return surface.id;
+}
 /** The six navigation actions the reducer reads; every other action is not navigation. */
-export type NavAction = Extract<CompositionAction, { type: 'push' | 'select-tab' | 'present' | 'dismiss-then-push' | 'back' | 'dismiss' }>;
+type Push = Extract<CompositionAction, { type: 'push' }> & { pageId: string };
+export type NavAction = Exclude<Extract<CompositionAction, { type: 'push' | 'select-tab' | 'dismiss-then-push' | 'back' | 'dismiss' }>, { type: 'push' | 'dismiss-then-push' }> | Push | { type: 'dismiss-then-push'; destination: Push } | (Extract<CompositionAction,{type:'present'}> & { frozen?: Readonly<Record<string,Json>> });
 const navTypes = new Set(['push', 'select-tab', 'present', 'dismiss-then-push', 'back', 'dismiss']);
 /** Whether an action is navigation. */
 export const isNavAction = (action: { type: string }): action is NavAction => navTypes.has(action.type);
@@ -80,10 +101,16 @@ function pushOnto(stack: readonly string[], pageId: string): { stack: readonly s
 function pushPage(document: CompositionDocument, state: NavState, pageId: string): NavState {
   const sheet = state.sheets.at(-1);
   const inSheet = (): NavState => {
-    if (pageId === sheet!.modalId) return sheet!.pages.length ? { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet!, pages: [] }], motion: 'pop' } : state;
+    if (pageId === sheet!.modalId) return sheet!.pages.length ? { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet!, pages: [], ...(sheet!.frameArguments ? { frameArguments: undefined } : {}) }], motion: 'pop' } : state;
     const next = pushOnto(sheet!.pages, pageId);
     if (next.motion === 'none') return state;
-    return { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet!, pages: next.stack }], motion: next.motion };
+    const frameArguments = (sheet!.frameArguments ?? []).slice(0, next.stack.length);
+    if (next.motion === 'push') {
+      if (hasModal(document, pageId)) {
+        frameArguments[next.stack.length - 1] = parameterDefaults(document.modals.find(modal => modal.id === pageId)?.parameters);
+      }
+    }
+    return { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet!, pages: next.stack, ...(frameArguments.some(Boolean) ? { frameArguments } : sheet!.frameArguments ? { frameArguments: undefined } : {}) }], motion: next.motion };
   };
   // A level opens inside its sheet and nowhere else: a page cannot open one.
   if (isLevel(document, pageId)) return sheet ? inSheet() : state;
@@ -106,6 +133,30 @@ function cutToSender(document: CompositionDocument, state: NavState, sender: str
 function dismissTop(state: NavState): NavState {
   return state.sheets.length ? { ...state, sheets: state.sheets.slice(0, -1), motion: 'none', emptyBase: state.sheets.length > 1 ? state.emptyBase : false } : state;
 }
+function canonical(value: Json): Json { if (Array.isArray(value)) return value.map(canonical); if (value !== null && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key,canonical(value[key])])); return typeof value === 'string' ? value.normalize('NFC') : value; }
+const equalArguments = (a: Readonly<Record<string,Json>> = {}, b: Readonly<Record<string,Json>> = {}): boolean => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+function framesFor(document: CompositionDocument, sheet: SheetFrame, pages: readonly string[]): readonly (Readonly<Record<string, Json>> | undefined)[] | undefined {
+  const frames = pages.map((id, index) => hasModal(document, id) ? sheet.pages[index] === id && sheet.frameArguments?.[index] !== undefined ? sheet.frameArguments[index] : parameterDefaults(document.modals.find(modal => modal.id === id)?.parameters) : undefined);
+  return frames.some(Boolean) ? frames : undefined;
+}
+export function activeArguments(document: CompositionDocument, state: NavState): Readonly<Record<string, Json>> | undefined {
+  const frame = state.sheets.at(-1);
+  if (!frame) return undefined;
+  const index = frame.pages.reduce((found, id, at) => hasModal(document, id) ? at : found, -1);
+  if (index < 0) return frame.arguments;
+  return frame.frameArguments?.[index] ?? parameterDefaults(document.modals.find(modal => modal.id === frame.pages[index])?.parameters);
+}
+function frame(document: CompositionDocument, state: NavState, modalId: string, arguments_: Readonly<Record<string,Json>> = {}): { frame:SheetFrame; id:number } {
+  const id = Math.max(state.nextSheetId ?? 1, ...state.sheets.map(sheet => (sheet.id ?? 0)+1));
+  return {frame:{id,modalId,pages:[],arguments:{...parameterDefaults(document.modals.find(modal => modal.id === modalId)?.parameters),...arguments_}},id:id+1};
+}
+function editArguments(document: CompositionDocument, modalId: string): Record<string,Json> {
+  const parameters = document.modals.find(modal => modal.id === modalId)?.parameters ?? {};
+  return Object.fromEntries(Object.entries(parameters).flatMap(([name,parameter]) => {
+    const value = parameter.default ?? parameter.sample ?? (parameter.type === 'string' ? '' : parameter.type === 'number' ? 0 : parameter.type === 'boolean' ? false : parameter.type === 'entity-id' ? '' : parameter.type === 'list' ? [] : {});
+    return [[name,value]];
+  }));
+}
 
 /**
  * Applies one navigation action. Pure: an action that changes nothing returns `state` itself.
@@ -119,16 +170,29 @@ function dismissTop(state: NavState): NavState {
  * - `dismiss-then-push` closes the top sheet and then pushes.
  * - `back` pops a page of the top sheet or tab; `dismiss` closes the top sheet.
  */
-export function reduceNavigation(document: CompositionDocument, state: NavState, action: NavAction, sender?: string): NavState {
+export function reduceNavigation(document: CompositionDocument, state: NavState, action: NavAction, sender?: string, split = false): NavState {
   switch (action.type) {
     case 'push': return pushPage(document, cutToSender(document, state, sender), action.pageId);
     case 'present': {
       if (!hasModal(document, action.modalId)) return state;
       const top = state.sheets.at(-1);
-      if (top?.modalId === action.modalId) {
-        return action.ifPresented === 'replace' && top.pages.length ? { ...state, sheets: [...state.sheets.slice(0, -1), { modalId: top.modalId, pages: [] }], motion: 'pop' } : state;
+      const next = frame(document,state,action.modalId,action.frozen ?? {});
+      const adaptive = (id: string) => split && document.modals.find(modal => modal.id === id)?.presentation.adaptive === true;
+      const targetAdaptive = adaptive(action.modalId);
+      if (top && action.ifPresented === 'reject' && !adaptive(top.modalId)) return state;
+      if (top && adaptive(top.modalId) && !targetAdaptive && state.sheets.length === 1) return { ...state, nextSheetId: next.id, sheets: [top, next.frame], motion: 'none' };
+      if (top && action.ifPresented === 'reject' && !targetAdaptive) return state;
+      if (top && targetAdaptive && !adaptive(top.modalId) && state.sheets.length > 1) {
+        const below = state.sheets[0];
+        if (adaptive(below.modalId) && below.modalId === action.modalId && equalArguments(below.arguments, next.frame.arguments)) return below.pages.length ? { ...state, sheets: [{ ...below, pages: [], ...(below.frameArguments ? { frameArguments: undefined } : {}) }, top], motion: 'pop' } : state;
+        return { ...state, nextSheetId: next.id, sheets: [next.frame, top], motion: 'none' };
       }
-      return { ...state, sheets: [...state.sheets, { modalId: action.modalId, pages: [] }], motion: 'none' };
+      if (top?.modalId === action.modalId) {
+        if (equalArguments(top.arguments,next.frame.arguments)) return (action.ifPresented === 'replace' || targetAdaptive) && top.pages.length ? { ...state, sheets: [...state.sheets.slice(0, -1), { ...top, pages: [], ...(top.frameArguments ? { frameArguments: undefined } : {}) }], motion: 'pop' } : state;
+        if (action.ifPresented === 'reject' && !targetAdaptive) return state;
+      }
+      if (top && state.sheets.length > 1 && split && adaptive(state.sheets[0].modalId) && !targetAdaptive) return { ...state, nextSheetId: next.id, sheets: [state.sheets[0], next.frame], motion: 'none' };
+      return { ...state, nextSheetId:next.id, sheets: [next.frame], motion: 'none' };
     }
     case 'select-tab': {
       if (state.sheets.length) return state;
@@ -144,7 +208,11 @@ export function reduceNavigation(document: CompositionDocument, state: NavState,
     case 'dismiss': return dismissTop(state);
     case 'back': {
       const sheet = state.sheets.at(-1);
-      if (sheet) return sheet.pages.length ? { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet, pages: sheet.pages.slice(0, -1) }], motion: 'pop' } : state;
+      if (sheet) {
+        if (!sheet.pages.length) return state;
+        const frameArguments = sheet.frameArguments?.slice(0, sheet.pages.length - 1);
+        return { ...state, sheets: [...state.sheets.slice(0, -1), { ...sheet, pages: sheet.pages.slice(0, -1), ...(sheet.frameArguments ? { frameArguments: frameArguments?.some(Boolean) ? frameArguments : undefined } : {}) }], motion: 'pop' };
+      }
       const stack = tabStack(document, state);
       return stack.length > 1 ? { ...state, stacks: withStack(state, stack.slice(0, -1)), motion: 'pop' } : state;
     }
@@ -162,7 +230,7 @@ export function presenterOf(document: CompositionDocument, modalId: string): str
  * The state that shows `surface` as-is, for the shell choosing a page or sheet (Edit, a tab tap, the Pages overlay). A page a
  * tab roots selects that tab; any other page is pushed on the current tab; a sheet opens over the page that presents it.
  */
-export function navigateTo(document: CompositionDocument, state: NavState, surface: NavSurface): NavState {
+export function navigateTo(document: CompositionDocument, state: NavState, surface: NavSurface, edit = true): NavState {
   if (surface.kind === 'page') {
     if (!hasPage(document, surface.id)) return state;
     const tab = document.navigation.tabs.find(item => item.pageId === surface.id);
@@ -178,25 +246,33 @@ export function navigateTo(document: CompositionDocument, state: NavState, surfa
     const open = state.sheets.length === 1 && state.sheets[0].modalId === modalId && !state.sheets[0].alone ? state.sheets[0] : undefined;
     const pages = stackToLevel(document, open?.pages, modalId, surface.id)!;
     // The sheet already open keeps the page under it, so Back and Close return to where the person was.
-    const under = open ? { ...state, sheets: [] } : navigateTo(document, state, { kind: 'modal', id: modalId });
-    return { ...under, sheets: [{ modalId, pages }], motion: 'none', emptyBase: under.emptyBase };
+    const under = open ? state : navigateTo(document, state, { kind: 'modal', id: modalId }, edit);
+    const host = open ?? under.sheets[0];
+    const frameArguments = framesFor(document, host, pages);
+    return { ...under, sheets: [{ ...host, modalId, pages, ...(frameArguments !== host.frameArguments ? { frameArguments } : {}) }], motion: 'none', emptyBase: under.emptyBase };
   }
   if (!hasModal(document, surface.id)) return state;
   if (surface.sheetId) {
     if (!hasModal(document, surface.sheetId)) return state;
     const open = state.sheets.length === 1 && state.sheets[0].modalId === surface.sheetId && !state.sheets[0].alone ? state.sheets[0] : undefined;
     if (surface.id === surface.sheetId) {
-      const under = open ? state : navigateTo(document, state, { kind: 'modal', id: surface.sheetId });
-      return { ...under, sheets: [{ modalId: surface.sheetId, pages: [] }], motion: 'none', emptyBase: under.emptyBase };
+      const under = open ? state : navigateTo(document, state, { kind: 'modal', id: surface.sheetId }, edit);
+      const host = open ?? under.sheets[0];
+      return { ...under, sheets: [{ ...host, modalId: surface.sheetId, pages: [], ...(host.frameArguments ? { frameArguments: undefined } : {}) }], motion: 'none', emptyBase: under.emptyBase };
     }
     const pages = stackToLevel(document, open?.pages, surface.sheetId, surface.id);
     if (!pages) return state;
-    const under = open ? state : navigateTo(document, state, { kind: 'modal', id: surface.sheetId });
-    return { ...under, sheets: [{ modalId: surface.sheetId, pages }], motion: 'none', emptyBase: under.emptyBase };
+    const under = open ? state : navigateTo(document, state, { kind: 'modal', id: surface.sheetId }, edit);
+    const host = open ?? under.sheets[0];
+    const frameArguments = framesFor(document, host, pages);
+    return { ...under, sheets: [{ ...host, modalId: surface.sheetId, pages, ...(frameArguments !== host.frameArguments ? { frameArguments } : {}) }], motion: 'none', emptyBase: under.emptyBase };
   }
+  const open = state.sheets.length === 1 && state.sheets[0].modalId === surface.id && !state.sheets[0].alone ? state.sheets[0] : undefined;
+  if (open) return open.pages.length ? { ...state, sheets: [{ ...open, pages: [] }], motion: 'none' } : state;
   const presenter = presenterOf(document, surface.id);
-  const base = presenter ? navigateTo(document, state, { kind: 'page', id: presenter }) : { ...state, sheets: [] };
-  return { ...base, sheets: [{ modalId: surface.id, pages: [] }], motion: 'none', emptyBase: !presenter };
+  const base = presenter ? navigateTo(document, state, { kind: 'page', id: presenter }, edit) : { ...state, sheets: [] };
+  const next = frame(document,base,surface.id,edit ? editArguments(document,surface.id) : {});
+  return { ...base, nextSheetId:next.id, sheets: [next.frame], motion: 'none', emptyBase: !presenter };
 }
 
 /** The levels and modals `surface` pushes to, in document order, anywhere in its own content (including expanded `component-ref` nodes). */

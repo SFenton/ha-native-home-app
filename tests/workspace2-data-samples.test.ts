@@ -8,7 +8,7 @@ import { requestShape } from '../src/shared/composition/pipeline';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { flowById, newFlow } from '../src/workspace2/data/flow';
 
-const context = { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0 }, inputs: {} };
+const context = { clock: { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0, timeZone: 'UTC'}, inputs: {} };
 const base = (JSON.parse(readFileSync('src/preview2/fixtures/home-domains.json', 'utf8')) as { document: CompositionDocument }).document;
 const made = newFlow(base, 'service', { title: 'Example' });
 const service = flowById(made.document, made.id)!.inputs;

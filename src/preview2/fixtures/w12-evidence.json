@@ -1,0 +1,1678 @@
+{
+  "schemaVersion": "2.0",
+  "id": "w12-evidence",
+  "name": "W12 generic showcase",
+  "theme": {
+    "appearance": "dark",
+    "tokens": "canonical@1",
+    "typography": "dynamic-type@1",
+    "background": {
+      "type": "solid",
+      "token": "shell-base@1"
+    }
+  },
+  "navigation": {
+    "initialPageId": "page-home",
+    "initialTabId": null,
+    "initialArguments": {},
+    "tabs": [],
+    "policy": {
+      "type": "canonical-shell@1",
+      "tabSwitch": "preserve-cut@1",
+      "reselect": "pop-root-then-scroll@1",
+      "stackMotion": "canonical-stack@1",
+      "restoration": "scene@1",
+      "selectionWhileModal": "reject"
+    },
+    "chrome": {
+      "groups": [
+        {
+          "id": "shell",
+          "placement": "leading",
+          "horizontal": "separate-circles@1",
+          "vertical": "shared@1",
+          "items": [
+            {
+              "id": "menu",
+              "type": "shell-menu",
+              "label": "Sections",
+              "icon": {
+                "type": "sf-symbol",
+                "name": "line.3.horizontal",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "visibility": "root-when-menu-available"
+            },
+            {
+              "id": "alerts",
+              "type": "button",
+              "label": "Alerts",
+              "menuLabel": "Alerts",
+              "icon": {
+                "type": "sf-symbol",
+                "name": "bell",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "visibility": "always",
+              "priority": "normal",
+              "rail": "eligible",
+              "action": {
+                "type": "present",
+                "modalId": "modal-profile",
+                "arguments": {},
+                "ifPresented": "reject"
+              },
+              "badge": {
+                "type": "value",
+                "value": {
+                  "type": "literal",
+                  "value": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "profile",
+          "placement": "trailing",
+          "horizontal": "separate-circles@1",
+          "vertical": "shared@1",
+          "items": [
+            {
+              "id": "header",
+              "type": "shell-header",
+              "visibility": "always",
+              "profile": {
+                "label": "Profile",
+                "menuLabel": "Your Summary",
+                "look": "photo",
+                "badge": {
+                  "type": "value",
+                  "value": {
+                    "type": "literal",
+                    "value": 5
+                  },
+                  "spoken": {
+                    "type": "literal",
+                    "value": "5 items need attention"
+                  }
+                },
+                "action": {
+                  "type": "present",
+                  "modalId": "modal-profile",
+                  "arguments": {},
+                  "ifPresented": "reject"
+                }
+              },
+              "leading": [
+                {
+                  "id": "quickLinks.open",
+                  "label": "Quick Links",
+                  "menuLabel": "Quick Links",
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "square.grid.2x2",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "action": {
+                    "type": "present",
+                    "modalId": "modal-profile",
+                    "arguments": {},
+                    "ifPresented": "reject"
+                  }
+                }
+              ],
+              "trailing": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dataSources": [
+    {
+      "id": "page-visits",
+      "kind": "model",
+      "model": "app-state@1",
+      "inputs": {
+        "topic": "page-visits"
+      }
+    },
+    {
+      "id": "light-a",
+      "kind": "ha-entity",
+      "entityId": {
+        "type": "literal",
+        "value": "light.demo_a"
+      }
+    },
+    {
+      "id": "light-b",
+      "kind": "ha-entity",
+      "entityId": {
+        "type": "literal",
+        "value": "light.demo_b"
+      }
+    },
+    {
+      "id": "sensor",
+      "kind": "ha-entity",
+      "entityId": {
+        "type": "literal",
+        "value": "sensor.demo_temperature"
+      }
+    },
+    {
+      "id": "rooms",
+      "kind": "model",
+      "model": "pipeline@1",
+      "inputs": {
+        "title": "Rooms",
+        "parameters": [],
+        "request": {
+          "type": "none",
+          "value": {
+            "type": "literal",
+            "value": [
+              {
+                "pageId": "page-a",
+                "title": "A",
+                "icon": "lightbulb",
+                "fill": "#0D8457",
+                "hint": "Open A"
+              },
+              {
+                "pageId": "page-b",
+                "title": "B",
+                "icon": "lightbulb",
+                "fill": "#0D8457",
+                "hint": "Open B"
+              },
+              {
+                "pageId": "page-c",
+                "title": "C",
+                "icon": "lightbulb",
+                "fill": "#0D8457",
+                "hint": "Open C"
+              },
+              {
+                "pageId": "page-d",
+                "title": "D",
+                "icon": "lightbulb",
+                "fill": "#0D8457",
+                "hint": "Open D"
+              },
+              {
+                "pageId": "page-e",
+                "title": "E",
+                "icon": "lightbulb",
+                "fill": "#0D8457",
+                "hint": "Open E"
+              },
+              {
+                "pageId": "page-f",
+                "title": "F",
+                "icon": "lightbulb",
+                "fill": "#0D8457",
+                "hint": "Open F"
+              }
+            ]
+          }
+        },
+        "steps": [],
+        "output": {
+          "kind": "records",
+          "max": 100
+        },
+        "schema": {
+          "kind": "array",
+          "of": {
+            "kind": "object",
+            "fields": {
+              "pageId": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "title": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "icon": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "fill": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "hint": {
+                "shape": {
+                  "kind": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "page-home",
+      "title": "Home",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "house",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": [
+        {
+          "id": "rail",
+          "title": "Status",
+          "type": "status-rail",
+          "layout": {
+            "span": 1
+          },
+          "props": {},
+          "children": [
+            {
+              "id": "lights",
+              "title": "Lights",
+              "type": "status-pill",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "sf-symbol",
+                "name": "lightbulb",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "props": {
+                "value": {
+                  "type": "literal",
+                  "value": "On"
+                },
+                "detail": {
+                  "type": "literal",
+                  "value": ""
+                },
+                "tone": "ok",
+                "unavailableText": "Unavailable",
+                "fill": {
+                  "type": "solid-rgb",
+                  "red": 95,
+                  "green": 53,
+                  "blue": 16
+                },
+                "announcement": "none"
+              }
+            },
+            {
+              "id": "idle",
+              "title": "Idle",
+              "type": "status-pill",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "sf-symbol",
+                "name": "moon",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "props": {
+                "value": {
+                  "type": "literal",
+                  "value": "Idle"
+                },
+                "detail": {
+                  "type": "literal",
+                  "value": ""
+                },
+                "tone": "neutral",
+                "unavailableText": "Unavailable",
+                "announcement": "none"
+              }
+            },
+            {
+              "id": "unavailable",
+              "title": "Unavailable",
+              "type": "status-pill",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "sf-symbol",
+                "name": "exclamationmark.circle",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "props": {
+                "value": {
+                  "type": "literal",
+                  "value": "Unavailable"
+                },
+                "detail": {
+                  "type": "literal",
+                  "value": ""
+                },
+                "tone": "danger",
+                "unavailableText": "Unavailable",
+                "announcement": "none"
+              }
+            },
+            {
+              "id": "badge",
+              "title": "Badge",
+              "type": "status-pill",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "sf-symbol",
+                "name": "bell",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "props": {
+                "value": {
+                  "type": "literal",
+                  "value": "Ready"
+                },
+                "detail": {
+                  "type": "literal",
+                  "value": ""
+                },
+                "tone": "neutral",
+                "unavailableText": "Unavailable",
+                "announcement": "none"
+              },
+              "badge": {
+                "type": "value",
+                "value": {
+                  "type": "literal",
+                  "value": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "open-rooms",
+          "title": "Rooms",
+          "type": "navigation-tile",
+          "layout": {
+            "span": 1
+          },
+          "icon": {
+            "type": "sf-symbol",
+            "name": "house",
+            "rendering": "canonical",
+            "unavailable": "fallback"
+          },
+          "props": {
+            "selected": "navigation-path",
+            "subtitle": {
+              "type": "literal",
+              "value": ""
+            }
+          },
+          "action": {
+            "type": "push",
+            "pageId": "page-rooms",
+            "arguments": {},
+            "origin": "sender",
+            "duplicate": "reuse-nearest"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-rooms",
+      "title": "Rooms",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": [
+        {
+          "id": "rooms-grid",
+          "title": "Rooms",
+          "type": "repeat",
+          "layout": {
+            "span": 1
+          },
+          "props": {
+            "providerId": "rooms",
+            "axis": "vertical",
+            "spacing": {
+              "type": "token",
+              "name": "m"
+            },
+            "loadingText": "Loading",
+            "emptyText": "No rooms",
+            "unavailableText": "Unavailable",
+            "errorText": "Error",
+            "staleText": "Out of date",
+            "layout": "grid",
+            "key": [
+              "pageId"
+            ],
+            "grid": {
+              "minItemWidth": 150,
+              "maxColumns": 4,
+              "itemAspectRatio": 1.18
+            },
+            "order": [
+              {
+                "value": {
+                  "type": "read",
+                  "from": {
+                    "type": "source",
+                    "sourceId": "page-visits",
+                    "path": [
+                      "lastVisitedAt"
+                    ],
+                    "key": {
+                      "type": "item",
+                      "path": [
+                        "pageId"
+                      ]
+                    }
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                },
+                "kind": "date",
+                "direction": "descending"
+              }
+            ]
+          },
+          "children": [
+            {
+              "id": "room-tile",
+              "title": "Room",
+              "type": "navigation-tile",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "bound-symbol",
+                "value": {
+                  "type": "item",
+                  "path": [
+                    "icon"
+                  ]
+                },
+                "fallback": {
+                  "type": "sf-symbol",
+                  "name": "house",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                }
+              },
+              "props": {
+                "selected": "navigation-path",
+                "title": {
+                  "type": "expr",
+                  "value": {
+                    "type": "item",
+                    "path": [
+                      "title"
+                    ]
+                  }
+                },
+                "subtitle": {
+                  "type": "expr",
+                  "value": {
+                    "type": "item",
+                    "path": [
+                      "hint"
+                    ]
+                  }
+                },
+                "presentation": {
+                  "layout": "anchored-bottom",
+                  "titleLines": 2,
+                  "fill": {
+                    "type": "bound-color",
+                    "value": {
+                      "type": "item",
+                      "path": [
+                        "fill"
+                      ]
+                    },
+                    "fallback": {
+                      "type": "solid-rgb",
+                      "red": 13,
+                      "green": 132,
+                      "blue": 87
+                    },
+                    "exact": true
+                  },
+                  "bodyHint": {
+                    "type": "expr",
+                    "value": {
+                      "type": "item",
+                      "path": [
+                        "hint"
+                      ]
+                    }
+                  }
+                }
+              },
+              "action": {
+                "type": "dismiss-then-push",
+                "destination": {
+                  "type": "push",
+                  "pageId": {
+                    "type": "item",
+                    "path": [
+                      "pageId"
+                    ]
+                  },
+                  "arguments": {},
+                  "origin": "sender",
+                  "duplicate": "reuse-nearest"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "page-a",
+      "title": "A",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": [
+        {
+          "id": "overview",
+          "type": "component-ref",
+          "layout": {
+            "span": 1
+          },
+          "componentId": "tpl-room-overview",
+          "args": {
+            "title": "Room",
+            "first": "light.demo_a",
+            "second": "light.demo_b",
+            "sensor": "sensor.demo_temperature"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page-b",
+      "title": "B",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": []
+    },
+    {
+      "id": "page-c",
+      "title": "C",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": []
+    },
+    {
+      "id": "page-d",
+      "title": "D",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": []
+    },
+    {
+      "id": "page-e",
+      "title": "E",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": []
+    },
+    {
+      "id": "page-f",
+      "title": "F",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "inherit"
+      },
+      "navigation": {
+        "type": "stack"
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": []
+    }
+  ],
+  "modals": [
+    {
+      "id": "modal-profile",
+      "title": "Profile",
+      "icon": {
+        "type": "sf-symbol",
+        "name": "square.grid.2x2",
+        "rendering": "canonical",
+        "unavailable": "fallback"
+      },
+      "parameters": {},
+      "toolbar": {
+        "type": "replace",
+        "groups": []
+      },
+      "layout": {
+        "type": "column",
+        "padding": {
+          "top": {
+            "type": "token",
+            "name": "m"
+          },
+          "leading": {
+            "type": "token",
+            "name": "m"
+          },
+          "bottom": {
+            "type": "token",
+            "name": "m"
+          },
+          "trailing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "spacing": {
+          "type": "token",
+          "name": "m"
+        },
+        "maxWidth": {
+          "type": "unbounded"
+        },
+        "scroll": "content-fit@1",
+        "chrome": "canonical-page@1",
+        "ground": "host"
+      },
+      "components": [],
+      "presentation": {
+        "type": "sheet",
+        "width": "page",
+        "height": {
+          "type": "full"
+        },
+        "appearance": "system",
+        "placement": "canonical-sheet@1",
+        "grabber": "canonical",
+        "navigation": "local-stack@1",
+        "close": {
+          "type": "close",
+          "visibility": "root-only",
+          "placement": "trailing",
+          "rail": "automatic",
+          "guard": {
+            "type": "none"
+          }
+        }
+      }
+    }
+  ],
+  "variables": {},
+  "assets": [],
+  "liveActivities": [],
+  "stateStyles": {
+    "type": "state-styles@1",
+    "styles": [
+      {
+        "id": "light-power",
+        "name": "Light Power",
+        "domain": "light",
+        "actionId": "power",
+        "rules": [
+          {
+            "states": [
+              "on"
+            ],
+            "class": "resting",
+            "active": true,
+            "text": "On",
+            "action": {
+              "verb": "Turn Off",
+              "icon": "power",
+              "service": "turn_off"
+            }
+          },
+          {
+            "states": [
+              "off"
+            ],
+            "class": "resting",
+            "active": false,
+            "text": "Off",
+            "glyphTint": {
+              "type": "solid-appearance",
+              "light": {
+                "type": "solid-rgb",
+                "red": 110,
+                "green": 110,
+                "blue": 115
+              },
+              "dark": {
+                "type": "solid-rgb",
+                "red": 142,
+                "green": 142,
+                "blue": 147
+              }
+            },
+            "action": {
+              "verb": "Turn On",
+              "icon": "power",
+              "service": "turn_on"
+            }
+          },
+          {
+            "states": [
+              "unavailable",
+              "unknown"
+            ],
+            "class": "unknown",
+            "active": false,
+            "icon": "lightbulb.slash",
+            "text": "Unavailable"
+          }
+        ],
+        "fallback": {
+          "class": "unknown",
+          "active": false,
+          "icon": "lightbulb.slash",
+          "text": "Unavailable"
+        },
+        "request": {
+          "lockoutSeconds": 0,
+          "ackTimeoutSeconds": 10,
+          "settleTimeoutSeconds": 10,
+          "errorHoldSeconds": 4,
+          "onTimeout": "revert",
+          "pendingStates": {
+            "turn_on": "on",
+            "turn_off": "off"
+          },
+          "errorWords": "Didn't Respond"
+        }
+      },
+      {
+        "id": "sensor-reading",
+        "name": "Sensor Reading",
+        "domain": "sensor",
+        "rules": [
+          {
+            "states": [
+              "unavailable",
+              "unknown"
+            ],
+            "class": "unknown",
+            "active": false,
+            "text": "Unavailable"
+          }
+        ],
+        "fallback": {
+          "class": "resting",
+          "active": false,
+          "text": "Reading"
+        }
+      }
+    ]
+  },
+  "componentLibrary": [
+    {
+      "id": "tpl-room-overview",
+      "name": "Room Overview",
+      "params": [
+        {
+          "name": "title",
+          "kind": "text",
+          "label": "Name"
+        },
+        {
+          "name": "first",
+          "kind": "entity-id",
+          "label": "First Light"
+        },
+        {
+          "name": "second",
+          "kind": "entity-id",
+          "label": "Second Light"
+        },
+        {
+          "name": "sensor",
+          "kind": "entity-id",
+          "label": "Sensor"
+        }
+      ],
+      "sources": [
+        {
+          "id": "src-sensor",
+          "kind": "ha-entity",
+          "entityId": {
+            "type": "literal",
+            "value": "sensor.example"
+          }
+        }
+      ],
+      "bindings": [
+        {
+          "param": "title",
+          "nodeId": "room",
+          "field": "props/header"
+        },
+        {
+          "param": "title",
+          "nodeId": "room",
+          "field": "title"
+        },
+        {
+          "param": "first",
+          "sourceId": "flow-lights",
+          "field": "inputs/request/entityIds/0/value"
+        },
+        {
+          "param": "first",
+          "nodeId": "first-tile",
+          "field": "binding/entityId"
+        },
+        {
+          "param": "second",
+          "sourceId": "flow-lights",
+          "field": "inputs/request/entityIds/1/value"
+        },
+        {
+          "param": "second",
+          "nodeId": "second-tile",
+          "field": "binding/entityId"
+        },
+        {
+          "param": "sensor",
+          "sourceId": "src-sensor",
+          "field": "entityId/value"
+        },
+        {
+          "param": "sensor",
+          "nodeId": "sensor-tile",
+          "field": "binding/entityId"
+        }
+      ],
+      "node": {
+        "id": "room",
+        "title": "Room",
+        "type": "section",
+        "layout": {
+          "span": 1
+        },
+        "props": {
+          "header": "Room",
+          "footer": "",
+          "style": "plain",
+          "density": "thin",
+          "hasGlyphs": false,
+          "spacing": {
+            "type": "token",
+            "name": "m"
+          }
+        },
+        "children": [
+          {
+            "id": "rail-2",
+            "title": "Status",
+            "type": "status-rail",
+            "layout": {
+              "span": 1
+            },
+            "props": {},
+            "children": [
+              {
+                "id": "lights-2",
+                "title": "Lights",
+                "type": "status-pill",
+                "layout": {
+                  "span": 1
+                },
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "lightbulb",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "props": {
+                  "value": {
+                    "type": "expr",
+                    "value": {
+                      "type": "read",
+                      "from": {
+                        "type": "source",
+                        "sourceId": "flow-lights",
+                        "path": [
+                          "text"
+                        ]
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    },
+                    "fallback": "Unavailable"
+                  },
+                  "unavailableText": "Unavailable",
+                  "fill": {
+                    "type": "conditional",
+                    "cases": [
+                      {
+                        "when": {
+                          "type": "compare",
+                          "op": "above",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "source",
+                              "sourceId": "flow-lights",
+                              "path": [
+                                "lit"
+                              ]
+                            },
+                            "as": "number",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": 0
+                          }
+                        },
+                        "then": {
+                          "type": "solid-rgb",
+                          "red": 122,
+                          "green": 74,
+                          "blue": 0
+                        }
+                      }
+                    ],
+                    "otherwise": {
+                      "type": "standard"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "temperature",
+                "title": "Temperature",
+                "type": "status-pill",
+                "layout": {
+                  "span": 1
+                },
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "thermometer",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "props": {
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "source",
+                      "sourceId": "src-sensor",
+                      "path": [
+                        "state"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  },
+                  "unavailableText": "Unavailable"
+                }
+              }
+            ]
+          },
+          {
+            "id": "tiles",
+            "title": "Devices",
+            "type": "tile-grid",
+            "layout": {
+              "span": 1
+            },
+            "props": {
+              "minimum": "tile-dynamic-type@1",
+              "maxColumns": 4,
+              "spacing": {
+                "type": "token",
+                "name": "m"
+              },
+              "equalRowHeights": true,
+              "shortRow": "share",
+              "fold": "page"
+            },
+            "children": [
+              {
+                "id": "first-tile",
+                "title": "First Light",
+                "type": "state-tile",
+                "layout": {
+                  "span": 1
+                },
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "lightbulb",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "binding": {
+                  "entityId": "light.example",
+                  "styleId": "light-power"
+                },
+                "props": {}
+              },
+              {
+                "id": "second-tile",
+                "title": "Second Light",
+                "type": "state-tile",
+                "layout": {
+                  "span": 1
+                },
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "lightbulb",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "binding": {
+                  "entityId": "light.demo_second",
+                  "styleId": "light-power"
+                },
+                "props": {}
+              },
+              {
+                "id": "sensor-tile",
+                "title": "Temperature",
+                "type": "state-tile",
+                "layout": {
+                  "span": 1
+                },
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "thermometer",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "binding": {
+                  "entityId": "sensor.example",
+                  "styleId": "sensor-reading"
+                },
+                "props": {}
+              }
+            ]
+          }
+        ]
+      },
+      "flows": [
+        {
+          "id": "flow-lights",
+          "kind": "model",
+          "model": "pipeline@1",
+          "inputs": {
+            "title": "Lights",
+            "parameters": [],
+            "request": {
+              "type": "entities",
+              "entityIds": [
+                {
+                  "type": "literal",
+                  "value": "light.example"
+                },
+                {
+                  "type": "literal",
+                  "value": "light.demo_second"
+                }
+              ],
+              "attributes": []
+            },
+            "steps": [
+              {
+                "id": "lit",
+                "op": "running-sum",
+                "value": {
+                  "type": "choose",
+                  "cases": [
+                    {
+                      "when": {
+                        "type": "in",
+                        "value": {
+                          "type": "item",
+                          "path": [
+                            "state"
+                          ]
+                        },
+                        "in": [
+                          {
+                            "type": "literal",
+                            "value": "on"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "type": "literal",
+                        "value": 1
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "type": "literal",
+                    "value": 0
+                  }
+                },
+                "into": "lit",
+                "nullPropagates": false
+              },
+              {
+                "id": "dead",
+                "op": "running-sum",
+                "value": {
+                  "type": "choose",
+                  "cases": [
+                    {
+                      "when": {
+                        "type": "in",
+                        "value": {
+                          "type": "item",
+                          "path": [
+                            "state"
+                          ]
+                        },
+                        "in": [
+                          {
+                            "type": "literal",
+                            "value": "unavailable"
+                          },
+                          {
+                            "type": "literal",
+                            "value": "unknown"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "type": "literal",
+                        "value": 1
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "type": "literal",
+                    "value": 0
+                  }
+                },
+                "into": "dead",
+                "nullPropagates": false
+              },
+              {
+                "id": "max",
+                "op": "annotate",
+                "fields": {
+                  "lit": {
+                    "aggregate": "max",
+                    "value": {
+                      "type": "item",
+                      "path": [
+                        "lit"
+                      ]
+                    }
+                  },
+                  "dead": {
+                    "aggregate": "max",
+                    "value": {
+                      "type": "item",
+                      "path": [
+                        "dead"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "id": "first",
+                "op": "first"
+              },
+              {
+                "id": "text",
+                "op": "map",
+                "fields": {
+                  "lit": {
+                    "type": "item",
+                    "path": [
+                      "lit"
+                    ]
+                  },
+                  "text": {
+                    "type": "choose",
+                    "cases": [
+                      {
+                        "when": {
+                          "type": "compare",
+                          "op": "above",
+                          "left": {
+                            "type": "item",
+                            "path": [
+                              "lit"
+                            ]
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": 0
+                          }
+                        },
+                        "then": {
+                          "type": "format",
+                          "pattern": "{lit} On",
+                          "args": {
+                            "lit": {
+                              "type": "item",
+                              "path": [
+                                "lit"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "when": {
+                          "type": "compare",
+                          "op": "above",
+                          "left": {
+                            "type": "item",
+                            "path": [
+                              "dead"
+                            ]
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": 0
+                          }
+                        },
+                        "then": {
+                          "type": "literal",
+                          "value": "Unavailable"
+                        }
+                      }
+                    ],
+                    "otherwise": {
+                      "type": "literal",
+                      "value": "All Off"
+                    }
+                  }
+                }
+              }
+            ],
+            "output": {
+              "kind": "record"
+            },
+            "schema": {
+              "kind": "object",
+              "fields": {
+                "lit": {
+                  "shape": {
+                    "kind": "union",
+                    "of": [
+                      {
+                        "kind": "number"
+                      },
+                      {
+                        "kind": "null"
+                      }
+                    ]
+                  }
+                },
+                "text": {
+                  "shape": {
+                    "kind": "union",
+                    "of": [
+                      {
+                        "kind": "string"
+                      },
+                      {
+                        "kind": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

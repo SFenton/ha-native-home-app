@@ -22,7 +22,7 @@ const percent: J = { min: 0, max: 100, step: 1 };
 const light = (swipe?: J, props: J = {}): J => tile(swipe ? Object.assign({ ...position() }, swipe) : undefined, 'cover.demo_blinds', {}, props);
 const missing = (key: string): J => { const value = position(); delete value[key]; return value; };
 const tile = (swipe?: J, entity = 'cover.demo_blinds', rest: J = {}, props: J = {}): J => node('blinds-tile', 'state-tile', {
-  icon: { type: 'sf-symbol', name: 'blinds.horizontal.open', rendering: 'canonical', unavailable: 'fallback' }, binding: entity.startsWith('cover.') ? { entityId: entity, builtIn: 'blind' } : { entityId: entity, styleId: `demo-${entity.split('.')[0]}` },
+  icon: { type: 'sf-symbol', name: 'blinds.horizontal.open', rendering: 'canonical', unavailable: 'fallback' }, binding: entity.startsWith('cover.') ? { entityId: entity, styleId: 'blind' } : { entityId: entity, styleId: `demo-${entity.split('.')[0]}` },
   props: { ...(swipe ? { swipe } : {}), ...props }, ...rest,
 });
 const service = (domain: string, name: string, entity: string, field: string, value: J = control, rest: J = {}): J => ({
@@ -45,7 +45,7 @@ accept('climate-setpoint-half-degrees', 'A setpoint from 60 to 85 by 0.5: 50 ste
 accept('volume-divide', 'A speaker\'s volume is a level from 0 to 1: the call divides `control` by 100, the shape a progress percentage uses.', [tile(swipeBase(percent, {
   value: { type: 'math', op: 'multiply', args: [read('speaker', ['attributes', 'volume_level'], 'number'), lit(100)] },
   action: service('media_player', 'volume_set', 'media_player.demo_speaker', 'volume_level', { type: 'math', op: 'divide', args: [control, lit(100)] }), label: 'volume', format: '{value}%' }), 'media_player.demo_speaker')]);
-accept('label-and-format', 'The words VoiceOver and the tile's line use: a label and a format with the value token.', [tile(position({ label: 'position', format: 'Open {value}%' }))]);
+accept('label-and-format', 'The words VoiceOver and the tile line use: a label and a format with the value token.', [tile(position({ label: 'position', format: 'Open {value}%' }))]);
 accept('together-with-progress-and-discs', 'A swipe beside the tile\'s progress and two buttons: one band, and the swipe\'s value is the one drawn.', [tile(position(), 'cover.demo_blinds', {}, {
   progress: read('blinds', ['attributes', 'current_position'], 'number'),
   discs: [{ id: 'open', icon: { type: 'sf-symbol', name: 'arrow.up', rendering: 'canonical', unavailable: 'fallback' }, label: 'Open', action: { type: 'call-service', domain: 'cover', service: 'open_cover', target: { entity_id: lit('cover.demo_blinds') } } }] })]);
@@ -62,9 +62,9 @@ reject('commit-missing', '`commit` is required.', [light({ ...missing('commit'),
 reject('track-field', 'Tracking is always absolute: there is no `track` field.', [light(swipeBase(percent, { track: 'relative' }))], { code: 'unknown_field', pointer: swipePath(0, '/track') });
 reject('feedback-field', 'The band is `band` and the feedback is always drawn: there is no `feedback` field.', [light(swipeBase(percent, { feedback: { fill: 'none', bubble: false } }))], { code: 'unknown_field', pointer: swipePath(0, '/feedback') });
 reject('extra-field', 'An unknown field is refused.', [light(swipeBase(percent, { sound: true }))], { code: 'unknown_field', pointer: swipePath(0, '/sound') });
-reject('on-another-tile', 'Only a light group tile and a state tile take a swipe: an action tile refuses it.', [node('power', 'action-tile', {
-  icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' }, binding: { sourceId: 'source-power', projection: 'power-tile@1' },
-  props: { family: 'neutral', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy', swipe: swipeBase(percent) }, action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } } })],
+reject('on-another-tile', 'A navigation tile does not take a swipe.', [node('power', 'navigation-tile', {
+  icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' },
+  props: { selected: 'navigation-path', subtitle: lit('Power'), swipe: swipeBase(percent) }, action: { type: 'push', pageId: 'page-orbit', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } })],
   { code: 'unknown_field', pointer: at(0, '/props/swipe') });
 reject('capability-not-declared', 'A swipe whose manifest does not list `sh.tile-swipe@1` does not match the document.', [light(swipeBase(percent))], { code: 'capability_manifest_mismatch', pointer: '/capabilities' },
   () => undefined);

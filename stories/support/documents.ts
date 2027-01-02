@@ -1,15 +1,10 @@
 import type { CompositionDocument, CompositionNode } from '../../src/shared/composition/schema';
 import type { SelectionKey } from '../../src/preview2/model';
-import { climateSourcesFor } from '../../src/shared/composition/climate-presentation-edit';
-import { acceptsClimateNotice } from '../../src/shared/composition/climate';
-import { overviewTileSources } from '../../src/shared/composition/overview-tile-edit';
-import { cameraTileTargets } from '../../src/shared/composition/camera-tile-edit';
-import { cameraStreamSources } from '../../src/shared/composition/video-edit';
-import { appLaunchCatalog, appLaunchSources } from '../../src/shared/composition/app-launch-tile-edit';
 import { bedSideTargetDial, newClimateSource, newDialControl, newThermostat, type DialNodeShape, type DialStart } from '../../src/shared/composition/dial-control-edit';
-import { mapctlStory, type MapctlScenario } from '../../src/preview2/fixtures/mapctl-story';
+import { templateById, templatePreview } from '../../src/shared/composition/templates';
+import { mapctlStory, type MapctlScenario } from '../../src/preview2/fixtures/picture-surface-story';
 import { flowOf } from '../../src/preview2/fixtures/wgflow-story';
-import { makeMap, robotsOf, tileType, type Made, type MakeContext } from '../../src/workspace2/add/catalog';
+import { makeMap, tileType, type Made, type MakeContext } from '../../src/workspace2/add/catalog';
 import { endOf, insertMade } from '../../src/workspace2/add/insert';
 import { houseFrom } from '../../src/preview2/projections';
 import home from '../../src/preview2/fixtures/home-domains.json';
@@ -69,8 +64,8 @@ export function levelsDocument(presentation: Loose = {}): CompositionDocument {
 }
 
 /** A tile a finger drags to set a cover's position; `live` sends while the finger is down. */
-const coverTile = (id: string, title: string, entityId: string, icon: string, builtIn: string, live: boolean) => ({
-  id, title, type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: icon, rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId, builtIn },
+const coverTile = (id: string, title: string, entityId: string, icon: string, styleId: string, live: boolean) => ({
+  id, title, type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: icon, rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId, styleId },
   props: { swipe: {
     axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, value: { type: 'literal', value: 50 }, label: 'position', format: '{value}%', commit: live ? { mode: 'live', intervalMs: 300 } : 'release',
     action: { type: 'call-service', domain: 'cover', service: 'set_cover_position', target: { entity_id: { type: 'literal', value: entityId } }, data: { type: 'object', fields: { position: { type: 'control' } } } },
@@ -104,32 +99,39 @@ function alone(document: CompositionDocument, made: Made, rail = false): Composi
 
 /** A page holding one thing the Add picker offers, exactly as the picker adds it. `key` is its catalog key (`src/workspace2/add/catalog.ts`). */
 export function placedDocument(key: string): CompositionDocument {
-  if (key === 'map') {
-    const document = mapctlStory(homeDocument()).document;
-    const robot = robotsOf(document)[0];
-    return alone(document, makeMap(robot.sourceId, robot.title));
-  }
+  if (key === 'map') return alone(homeDocument(), makeMap('', 'Picture'));
   const type = tileType(key);
   if (!type) throw new Error(`The catalog has no "${key}"`);
-  const document = key === 'app-launch-tile' ? devicesDocument() : homeDocument();
+  const document = homeDocument();
   const context: MakeContext = { document };
+  if (type.templateDefinition) {
+    const sample = type.templateDefinition.sample;
+    Object.assign(context, { entityId: sample.entityId, name: sample.name, entities: Object.fromEntries(Object.entries(sample.entities ?? {}).map(([id, entity]) => [id, entity.entityId])) });
+  }
   switch (type.asks) {
-    case 'app-launch-tile': {
-      const source = appLaunchSources(document)[0];
-      Object.assign(context, { sourceId: source.id, appKey: appLaunchCatalog(document, source)?.[0]?.title ?? 'Demo App' });
+    case 'video': {
+      const source = document.dataSources.find(item => item.kind === 'model' && item.model === 'stream@1');
+      if (!source) throw new Error('The story document has no video source.');
+      Object.assign(context, { sourceId: source.id, name: 'Demo Camera' });
       break;
     }
-    case 'camera-preview': context.cameraTargetKey = cameraTileTargets(document)[0].key; break;
-    case 'video': Object.assign(context, { sourceId: cameraStreamSources(document)[0].id, name: 'Demo Camera' }); break;
-    case 'status': Object.assign(context, { sourceId: overviewTileSources(document)[0].id, name: 'Lights' }); break;
-    case 'inline-alert': context.sourceId = climateSourcesFor(document, acceptsClimateNotice)[0].id; break;
     default:
-      if (key === 'room-state-tile') Object.assign(context, { entityId: 'light.demo_kitchen', name: 'Kitchen' });
-      else if (key === 'readout' || key === 'row') Object.assign(context, { entityId: 'sensor.demo_temperature', name: 'Temperature' });
+      if (key === 'readout' || key === 'row') Object.assign(context, { entityId: 'sensor.demo_temperature', name: 'Temperature' });
       else if (key === 'dropdown') Object.assign(context, { entityId: 'input_select.demo_scene', name: 'Scene' });
-      else if (type.domains?.length) Object.assign(context, { entityId: `${type.domains[0]}.demo_kitchen`, name: 'Kitchen' });
+      else if (key === 'inline-alert') {
+        const made = type.make(context);
+        if (made.node.type !== 'inline-alert') throw new Error('The alert catalog entry is not an inline alert.');
+        return alone(document, { ...made, node: { ...made.node, props: { ...made.node.props, message: { type: 'literal', value: 'Everyone is away.' } } } });
+      } else if (type.domains?.length && !type.templateDefinition) Object.assign(context, { entityId: `${type.domains[0]}.demo_kitchen`, name: 'Kitchen' });
   }
-  return alone(document, type.make(context), key === 'status-chip');
+  return alone(document, type.make(context), key === 'status-pill');
+}
+
+/** The generic template's own simulated states, with no Home Assistant connection. */
+export function templateHouse(key: string) {
+  const template = templateById(key);
+  if (!template) throw new Error(`The catalog has no template "${key}"`);
+  return houseFrom({ states: [...templatePreview(template).states] });
 }
 
 /** A page holding a dial as each Start From preset makes it. */
@@ -154,17 +156,29 @@ export const dialHouse = () => houseFrom({ states: [
 export const startingAt = (document: CompositionDocument, pageId: string): CompositionDocument =>
   ({ ...document, navigation: { ...document.navigation, tabs: [], initialTabId: null, initialPageId: pageId } });
 
-/** Home with a robot's map and its corner buttons in place of the page. */
+/** Home with a picture surface and its corner buttons in place of the page. */
 export const mapDocument = (scenario: MapctlScenario = 'row-of-three'): CompositionDocument => mapctlStory(homeDocument(), scenario).document;
 
-/** Home with a question before the first guest tile switches. */
-export function askDocument(): CompositionDocument {
-  const document = homeDocument() as Loose;
-  const tile = document.pages[0].components.flatMap((item: Loose) => item.children ?? []).flatMap((item: Loose) => item.children ?? []).flatMap((item: Loose) => item.children ?? [])
-    .find((item: Loose) => item.id === 'hc-home-guest-0');
-  tile.action = { ...tile.action, confirmation: { type: 'additional', style: 'alert', title: 'Switch the guest room?', message: 'Someone may be asleep.', confirmLabel: 'Switch', cancelLabel: 'Cancel', destructive: false } };
-  return document as CompositionDocument;
+/** The first guest tile becomes a generic button that calls a demo service; navigation tiles cannot ask first or call services. */
+export function serviceDocument(confirmation = false): CompositionDocument {
+  const document = homeDocument();
+  const replace = (nodes: CompositionNode[]): CompositionNode[] => nodes.map(node => {
+    if (node.id === 'hc-home-guest-0') {
+      if (node.type !== 'navigation-tile') throw new Error('The story guest tile is no longer a navigation tile.');
+      return {
+        id: node.id, title: node.title, type: 'primary-button', layout: node.layout,
+        icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' }, props: {},
+        action: { type: 'call-service', domain: 'light', service: 'toggle', target: { entity_id: { type: 'literal', value: 'light.demo_guest' } },
+          ...(confirmation ? { confirmation: { type: 'additional', style: 'alert', title: 'Switch the demo tile?', message: 'Someone may be asleep.', confirmLabel: 'Switch', cancelLabel: 'Cancel', destructive: false } } : {}) },
+      };
+    }
+    if (node.type === 'section' || node.type === 'tile-grid') return { ...node, children: replace(node.children) };
+    return node;
+  });
+  return { ...document, pages: document.pages.map((page, index) => index === 0 ? { ...page, components: replace(page.components) } : page) };
 }
+/** Home with a question before the first guest button switches. */
+export const askDocument = () => serviceDocument(true);
 
 /** A weekly schedule with one of each kind of field an activity can have. */
 export function scheduleDocument(): CompositionDocument {

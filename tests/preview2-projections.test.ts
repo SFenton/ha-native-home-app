@@ -15,6 +15,22 @@ const literalOf = (entityId: unknown) => (entityId as { value?: string })?.value
 const house = (...states: NativeState[]): House => houseFrom({ states, currentUser: { id: 'user-1', name: 'Demo', isOwner: false, isAdmin: true, personEntityId: 'person.demo' } });
 const project = (id: string, h: House, overlay = emptyOverlay) => projectSource(source(id), h, overlay, literalOf);
 
+describe('W13 simulated light and cover calls', () => {
+  it('projects RGB/HS, Kelvin, effect, off clearing, selection and cover positions', () => {
+    const id = 'light.demo_w13', h = house(entity(id, 'on', { brightness: 128, rgbColor: [10, 20, 30], effect: 'Glow' }));
+    const apply = (domain: string, service: string, data: Record<string, import('../src/shared/types').Json>, target = id) => applyCall(h, emptyOverlay, { domain, service, entityIds: [target], data });
+    expect(shownEntity(h, apply('light', 'turn_on', { rgb_color: [255, 0, 0] }), id)).toMatchObject({ rgbColor: [255, 0, 0], hsColor: [0, 100], colorMode: 'rgb' });
+    expect(shownEntity(h, apply('light', 'turn_on', { hs_color: [120, 100] }), id)).toMatchObject({ rgbColor: [0, 255, 0], hsColor: [120, 100] });
+    expect(shownEntity(h, apply('light', 'turn_on', { color_temp_kelvin: 4000, effect: 'Rainbow' }), id)).toMatchObject({ colorTempKelvin: 4000, effect: 'Rainbow' });
+    expect(shownEntity(h, apply('light', 'turn_off', {}), id)).toMatchObject({ state: 'off', brightness: 0, rgbColor: undefined, effect: undefined });
+    const cover = 'cover.demo_w13', ch = house(entity(cover, 'opening', { currentPosition: 50 }));
+    expect(shownEntity(ch, applyCall(ch, emptyOverlay, { domain: 'cover', service: 'stop_cover', entityIds: [cover], data: {} }), cover)).toMatchObject({ state: 'open' });
+    expect(shownEntity(ch, applyCall(ch, emptyOverlay, { domain: 'cover', service: 'close_cover', entityIds: [cover], data: {} }), cover)).toMatchObject({ state: 'closed', currentPosition: 0 });
+    const select = 'input_select.demo_w13', sh = house(entity(select, 'Old'));
+    expect(shownEntity(sh, applyCall(sh, emptyOverlay, { domain: 'input_select', service: 'select_option', entityIds: [select], data: { option: 'New' } }), select)?.state).toBe('New');
+  });
+});
+
 describe('ha-entity', () => {
   const entityOf = (id: string) => { const s = source(id); return s.kind === 'ha-entity' ? literalOf(s.entityId)! : ''; };
   const id = 'hc-entity-switch-demo-entity-98', entityId = entityOf(id);
@@ -73,88 +89,43 @@ describe('a Data Flow of one answer', () => {
   });
 });
 
-describe('power-toggle', () => {
+describe('raw guest entity', () => {
   const id = 'hc-guest-0', entityId = 'input_boolean.demo_entity_122';
-  it('projects on, off, unavailable and loading', () => {
-    expect(project(id, house(entity(entityId, 'on'))).fields).toEqual({ stateText: 'On', isOn: true, phase: 'ready', isError: false });
-    expect(project(id, house(entity(entityId, 'off'))).fields).toMatchObject({ stateText: 'Off', isOn: false, phase: 'ready' });
-    expect(project(id, house(entity(entityId, 'unavailable')))).toMatchObject({ phase: 'unavailable', fields: { stateText: 'Unavailable', isOn: false } });
+  it('projects raw state and unavailable/loading without deriving power', () => {
+    expect(project(id, house(entity(entityId, 'on'))).fields).toEqual({ state: 'on', entityId });
+    expect(project(id, house(entity(entityId, 'off'))).fields).toMatchObject({ state: 'off' });
+    expect(project(id, house(entity(entityId, 'unavailable')))).toMatchObject({ phase: 'unavailable', fields: {} });
     expect(project(id, house())).toMatchObject({ phase: 'unavailable' });
-    expect(project(id, {})).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading' } });
+    expect(project(id, {})).toMatchObject({ phase: 'loading', fields: {} });
   });
-  it('feeds a read through the environment with the typed fields', () => {
+  it('feeds raw state and refuses retired derived fields', () => {
     const e = createEnvironment(document, house(entity(entityId, 'on')));
-    expect(e.read(id, ['isOn'])).toEqual(value(true));
-    expect(e.read(id, ['stateText'])).toEqual(value('On'));
+    expect(e.read(id, ['state'])).toEqual(value('on'));
+    expect(e.read(id, ['isOn'])).toEqual(unavailable);
+    expect(e.read(id, ['stateText'])).toEqual(unavailable);
     expect(e.read(id, ['nope'])).toEqual(unavailable);
-    expect(createEnvironment(document, {}).read(id, ['isOn'])).toEqual(loading);
+    expect(createEnvironment(document, {}).read(id, ['state'])).toEqual(loading);
   });
 });
 
-describe('home-status', () => {
-  const lights = ['light.demo_entity_308', 'light.demo_entity_309', 'light.demo_entity_310', 'light.demo_entity_311', 'light.demo_entity_313', 'light.demo_entity_314'];
-  it('counts active lights, shows the idle label, and does not vouch for a partial set', () => {
-    const some = house(...lights.map((id, i) => entity(id, i < 2 ? 'on' : 'off')));
-    expect(project('hc-status-lights', some)).toMatchObject({ phase: 'ready', fields: { stateText: '2 On', state: 'active', isActive: true } });
-    expect(project('hc-status-lights', house(...lights.map(id => entity(id, 'off'))))).toMatchObject({ fields: { stateText: 'All Off', state: 'idle', isActive: false } });
-    const partial = house(entity(lights[0], 'off'), entity(lights[1], 'unavailable'));
-    expect(project('hc-status-lights', partial)).toMatchObject({ phase: 'unavailable', fields: { stateText: 'Unavailable', state: 'unavailable' } });
-    expect(project('hc-status-lights', house(entity(lights[0], 'on'), entity(lights[1], 'unavailable'))).fields).toMatchObject({ stateText: '1 On', isActive: true });
-    expect(project('hc-status-lights', house())).toMatchObject({ phase: 'unavailable' });
-    expect(project('hc-status-lights', {})).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading', state: 'loading' } });
-  });
-  it('gives an entity projection its state as it is', () => {
-    expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'on'))).fields).toMatchObject({ stateText: 'on', state: 'on', family: 'neutral' });
-    expect(project('hc-status-security', house(entity('alarm_control_panel.demo_entity_125', 'armed_home'))).fields).toMatchObject({ stateText: 'armed_home', state: 'armed_home' });
-  });
-  it('says the text of a range helper as Home Assistant wrote it, and has no reading without one', () => {
-    const helper = 'input_text.demo_entity_127';
-    expect(project('hc-status-climate', house(entity(helper, '68.0°F - 72.9°F')))).toMatchObject({ phase: 'ready', fields: { stateText: '68.0°F - 72.9°F', family: 'neutral', isActive: false } });
-    expect(project('hc-climate-demo-room-1-source', house(entity('input_text.demo_entity_272', '70.1°F'))).fields).toMatchObject({ stateText: '70.1°F', format: 'room' });
-    for (const states of [house(), house(entity(helper, 'unknown')), house(entity(helper, 'unavailable'))]) {
-      expect(project('hc-status-climate', states)).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Unavailable' } });
-    }
-  });
-  it('takes the words "Unknown" and "Unavailable" a helper holds as its text, as the app does', () => {
-    for (const text of ['Unknown', 'Unavailable', 'UNKNOWN']) {
-      expect(project('hc-status-climate', house(entity('input_text.demo_entity_127', text)))).toMatchObject({ phase: 'ready', fields: { state: text, stateText: text } });
-    }
-  });
-  it('keeps loading and empty words, and an authored unavailable word, for every format', () => {
-    const base = structuredClone(source('hc-status-climate'));
-    if (base.kind !== 'model' || base.model !== 'home-status@1') throw new Error('Expected the range source');
-    for (const format of ['room', 'item', 'summary'] as const) {
-      const configured = (ids: string[]) => ({ ...base, labels: { ...base.labels, unavailable: 'Offline' },
-        inputs: { ...base.inputs, format, entityIds: ids.map(value => ({ type: 'literal' as const, value })) } });
-      expect(projectSource(configured(['sensor.demo_only']), {}, emptyOverlay, literalOf)).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading' } });
-      expect(projectSource(configured([]), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'ready', fields: { state: 'empty', stateText: 'No configured sensors' } });
-      expect(projectSource(configured(['sensor.demo_only']), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Offline' } });
-    }
-  });
-  it('counts the members that have no reading', () => {
-    const some = house(entity(lights[0], 'on'), entity(lights[1], 'unavailable'));
-    expect(project('hc-status-lights', some).fields).toMatchObject({ stateText: '1 On', count: 1, total: 6, unavailableCount: 5 });
-  });
-});
 
-describe('home-light', () => {
+describe('raw light entity', () => {
   const id = 'hc-light-light-demo-entity-307';
-  it('reports power, brightness and members', () => {
+  it('reports raw state and reads attributes instead of derived light fields', () => {
     const lit = house(entity('light.demo_entity_307', 'on', { brightness: 128 }), entity('light.demo_entity_308', 'on'), entity('light.demo_entity_309', 'off'));
-    expect(project(id, lit)).toMatchObject({ phase: 'ready', fields: { isOn: true, state: 'on', stateText: 'On', brightnessPercent: 50, memberCount: 4, membersOn: 1 } });
-    expect(project(id, house(entity('light.demo_entity_307', 'off'))).fields).toMatchObject({ isOn: false, brightnessPercent: null, membersOn: 0 });
-    expect(project(id, house(entity('light.demo_entity_307', 'off'), entity('light.demo_entity_309', 'on'))).fields.isOn).toBe(true);
-    expect(project(id, house())).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', isOn: false } });
+    expect(project(id, lit)).toMatchObject({ phase: 'ready', fields: { state: 'on' } });
+    expect(createEnvironment(document, lit).read(id, ['attributes', 'brightness'])).toEqual(value(128));
+    expect(project(id, house(entity('light.demo_entity_307', 'off'))).fields).toMatchObject({ state: 'off' });
+    expect(project(id, house(entity('light.demo_entity_307', 'off'), entity('light.demo_entity_309', 'on'))).fields.state).toBe('off');
+    expect(project(id, house())).toMatchObject({ phase: 'unavailable', fields: {} });
     expect(project(id, {})).toMatchObject({ phase: 'loading' });
   });
 });
 
 describe('models phase 1 does not resolve', () => {
   it('are unavailable once the house is read, loading before', () => {
-    expect(project('home-weather', house())).toMatchObject({ phase: 'unavailable', fields: {} });
-    expect(project('home-weather', {})).toMatchObject({ phase: 'loading' });
-    expect(createEnvironment(document, house()).read('home-weather', ['stateText'])).toEqual(unavailable);
-    expect(createEnvironment(document, {}).read('home-weather', ['stateText'])).toEqual(loading);
+    expect(createEnvironment(document, house()).read('missing', ['stateText'])).toEqual(unavailable);
+    expect(createEnvironment(document, {}).read('missing', ['stateText'])).toEqual(unavailable);
   });
 });
 
@@ -162,7 +133,7 @@ describe('viewer', () => {
   it('comes from the snapshot user, and the person state from the person entity', () => {
     const h = house(entity('person.demo', 'home'));
     const e = createEnvironment(document, h);
-    expect(e.viewer).toEqual({ userId: 'user-1', isAdmin: true, personEntityId: 'person.demo' });
+    expect(e.viewer).toEqual({ userId: 'user-1', isAdmin: true, personEntityId: 'person.demo', name: 'Demo' });
     expect(evaluatePredicate({ type: 'viewer-person', in: ['home'] }, e)).toBe('yes');
     expect(evaluatePredicate({ type: 'viewer-person', in: ['home'] }, createEnvironment(document, house()))).toBe('unknown');
     expect(createEnvironment(document, {}).viewerPersonState!()).toEqual(loading);
@@ -178,8 +149,8 @@ describe('overlay and simulated calls', () => {
     const on = applyCall(base, emptyOverlay, call('light', 'turn_on', [light]));
     expect(shownEntity(base, on, light)?.state).toBe('on');
     expect(base.states!.get(light)!.state).toBe('off');
-    expect(project('hc-light-light-demo-entity-308', base, on).fields.isOn).toBe(true);
-    expect(createEnvironment(document, base, on).read('hc-light-light-demo-entity-308', ['isOn'])).toEqual(value(true));
+    expect(project('hc-light-light-demo-entity-308', base, on).fields.state).toBe('on');
+    expect(createEnvironment(document, base, on).read('hc-light-light-demo-entity-308', ['state'])).toEqual(value('on'));
     expect(shownEntity(base, applyCall(base, on, call('light', 'turn_off', [light])), light)?.state).toBe('off');
     expect(shownEntity(base, applyCall(base, on, call('light', 'toggle', [light])), light)?.state).toBe('off');
     expect(emptyOverlay.entities).toEqual({});

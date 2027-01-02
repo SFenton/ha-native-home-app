@@ -1,4 +1,4 @@
-import { fetchPicture } from '../preview2/map-picture';
+import { fetchPicture, fetchStaticPicture } from '../preview2/map-picture';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { useWorkspaceRecords } from './logic-fields/live';
@@ -150,7 +150,7 @@ export default function Workspace2({ active, onCreatePage, onCreateSheet }: { ac
     window={window_} textScale={textScales[textStep]} deviceDelay={deviceDelay} appearance={appearance === 'follow' ? undefined : appearance} bezel={!narrow} live={ws.houseStates.live} overlay={ws.houseStates.overlay}
     onOverlayChange={ws.houseStates.setOverlay} onSimulatedCall={ws.simulated} revealKey={ws.revealKey} repeatMark={ws.repeats.mark} bottomInset={bottomInset} alert={ws.alertPreview}
     statePreview={ws.statePreview && ws.selection === `node:${ws.statePreview.nodeId}` ? ws.statePreview : undefined}
-    mapPicture={ws.houseStates.streaming ? fetchPicture : undefined} records={useWorkspaceRecords}/>}</PreviewGuard> : undefined,
+    mapPicture={ws.houseStates.streaming ? fetchPicture : undefined} entityPicture={ws.houseStates.streaming ? fetchPicture : undefined} staticPicture={ws.houseStates.streaming ? fetchStaticPicture : undefined} httpConnected={ws.houseStates.streaming} records={useWorkspaceRecords}/>}</PreviewGuard> : undefined,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [ws.previewDocument, ws.lastGoodDocument, ws.mode, ws.surface, ws.selection, ws.houseStates.live, ws.houseStates.streaming, ws.houseStates.overlay, window_, narrow, ws.revealKey, ws.repeats.mark, bottomInset, ws.alertPreview, ws.statePreview, textStep, deviceDelay, appearance, ws.setSurface, ws.select, ws.openTemplate, ws.houseStates.setOverlay, ws.simulated]);
   const underPreview = railUnderPreview(narrow, window_);

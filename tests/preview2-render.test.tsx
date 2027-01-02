@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,9 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import deviceControls from '../src/preview2/fixtures/device-controls.json';
 import { deviceHouse } from '../src/preview2/fixtures/device-house';
 import { compositionChildren } from '../src/shared/composition/schema';
+import { cameraTile } from '../src/shared/composition/templates/camera-tile';
+import { cameraViewer } from '../src/shared/composition/templates/camera-viewer';
+import { GlyphByName, hasGlyph } from '../src/preview2/nodes/shared';
 
 afterEach(() => { cleanup(); renderProbe.onNode = undefined; });
 
@@ -60,15 +63,63 @@ function Shell({ document, mode = 'edit', start, house, onCall }: { document: Co
   </>;
 }
 
-const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-row', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
-  'navigation-tile', 'action-tile', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'camera-tile', 'bound-control', 'local-control'] as const;
+const phaseOne = ['tile-grid', 'section', 'status-rail', 'carousel', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
+  'navigation-tile', 'state-tile', 'inline-alert', 'video', 'bound-control', 'local-control'] as const;
+
 
 /** The device controls, drawn from `fixtures/device-controls.json` (see `preview2-devices.test.tsx`). */
-const deviceTypes = ['settings-control', 'vacuum-control', 'custom-light-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
+const deviceTypes = ['settings-control', 'picture-surface', 'climate-control', 'sprinkler-control'] as const;
 
 describe('Preview2 node registry', () => {
+  it('resolves component-owned stream sources and loads each camera reference picture', async () => {
+    let count = 0;
+    const create = vi.fn(() => `blob:stream-${++count}`);
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
+    try {
+      const refs: CompositionNode[] = [
+        { id: 'tile', type: 'component-ref', componentId: 'camera-tile', layout: { span: 1 }, args: { camera: 'camera.demo_tile_feed', name: 'Tile' } },
+        { id: 'viewer', type: 'component-ref', componentId: 'camera-viewer', layout: { span: 1 }, args: { camera: 'camera.demo_viewer_feed', name: 'Viewer' } },
+      ];
+      const document = pageOf(home, refs, { componentLibrary: [cameraTile.entry, cameraViewer.entry], dataSources: [] });
+      const picture = vi.fn(async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer);
+      const view = mount(document, { entityPicture: picture });
+      await waitFor(() => expect(picture).toHaveBeenCalledTimes(2));
+      expect(picture).toHaveBeenCalledWith('camera.demo_tile_feed', expect.anything());
+      expect(picture).toHaveBeenCalledWith('camera.demo_viewer_feed', expect.anything());
+      await waitFor(() => expect(nodeEl(view.container, 'tile~video').querySelector('img')).not.toBeNull());
+      await waitFor(() => expect(nodeEl(view.container, 'viewer~video').querySelector('img')).not.toBeNull());
+      expect(nodeEl(view.container, 'tile~video').querySelector('img')?.getAttribute('src')).toMatch(/^blob:stream-/);
+      expect(nodeEl(view.container, 'viewer~video').querySelector('img')?.getAttribute('src')).toMatch(/^blob:stream-/);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('keeps standalone sheet rows and color pickers on the sheet ground, but restores module cards', () => {
+    const preview = readFileSync(path.resolve(__dirname, '../src/preview2/preview2.css'), 'utf8');
+    const controls = readFileSync(path.resolve(__dirname, '../src/preview2/controls/controls.css'), 'utf8');
+    expect(preview).toContain('.sh-sheet .sh-row { background: transparent; border-radius: 0; }');
+    expect(preview).toContain('.sh-sheet .sh-stack-module .sh-row { background: var(--module); border-radius: 22px; }');
+    expect(preview).toContain('.sh-sheet .sh-section-module-list .sh-row { background: none; border-radius: 0; }');
+    expect(controls).toContain('.sh-sheet .sh-control[data-kind=color-picker]{background:transparent;border-radius:0}');
+    expect(controls).toContain('.sh-sheet .sh-stack-module .sh-control[data-kind=color-picker]{background:var(--module);border-radius:22px}');
+  });
+  it('renders every eyedropper spelling as a pipette SVG rather than the fallback', () => {
+    for (const name of ['eyedropper', 'eyedropper.halffull', 'eyedropper.full']) {
+      expect(hasGlyph(name)).toBe(true);
+      const view = render(<GlyphByName name={name}/>);
+      const svg = view.container.querySelector('svg')!;
+      expect(svg.getAttribute('data-icon')).toBe(name);
+      expect(svg.getAttribute('data-icon-missing')).toBeNull();
+      expect(svg.classList.contains('lucide-pipette')).toBe(true);
+      view.unmount();
+    }
+  });
+  it('stretches rows and bound controls in vertical stacks without changing horizontal stacks', () => {
+    const css = readFileSync(path.resolve(__dirname, '../src/preview2/nodes/parts.css'), 'utf8');
+    expect(css).toContain('.sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=row], [data-type=bound-control]) { align-self: stretch; }');
+    expect(css).not.toContain('.sh-stack-body[data-axis=horizontal] > .sh-node:is([data-type=row], [data-type=bound-control])');
+  });
   it('draws every phase-1 node type from a fixture node, and no placeholder for it', () => {
-    expect([...drawnTypes]).toEqual(expect.arrayContaining([...phaseOne, 'account-header', ...deviceTypes]));
+    expect([...drawnTypes]).toEqual(expect.arrayContaining([...phaseOne,  ...deviceTypes]));
     for (const type of phaseOne) {
       const hit = find(type);
       expect(hit, `a fixture node of type ${type}`).toBeDefined();
@@ -81,12 +132,30 @@ describe('Preview2 node registry', () => {
     }
   });
 
-  it('draws the account header with its fallback name', () => {
+  it('draws an avatar with its title', () => {
     const base = find('text')!.document;
-    const node = { id: 'who', title: 'Who', type: 'account-header', layout: { span: 1 }, binding: { sourceId: 'x', projection: 'profile-account@1' },
-      props: { fallbackName: 'Sam', loadingText: 'Loading', unavailableText: 'Unavailable' } } as CompositionNode;
+    const node = { id: 'who', title: 'Sam', type: 'avatar', layout: { span: 1 }, props: { person: { type: 'viewer' }, size: 'large' } } as CompositionNode;
     mount(pageOf(base, [node]));
     expect(screen.getByText('Sam')).toBeTruthy();
+  });
+
+  it('uses row loading and unavailable text for all slots but keeps literal empty slots hidden', () => {
+    const base = find('text')!.document;
+    const source = { id: 'row-source', kind: 'ha-entity', entityId: { type: 'literal', value: 'sensor.demo_missing' } } as CompositionDocument['dataSources'][number];
+    const read = { type: 'read', from: { type: 'source', sourceId: source.id, path: ['state'] }, as: 'string', missing: 'unavailable' } as const;
+    const row = (id: string, operand: unknown) => ({ id, title: id, type: 'row', layout: { span: 1 }, props: { primary: operand, secondary: operand, value: operand, accessory: 'none', loadingText: 'Loading row', unavailableText: 'Unavailable row' } }) as CompositionNode;
+    const doc = pageOf(base, [row('row-read', read), row('row-empty', { type: 'literal', value: '' })], { dataSources: [source] });
+    const first = mount(doc, { house: {} });
+    expect(nodeEl(first.container, 'row-read').querySelector('.sh-row-primary')?.textContent).toBe('Loading row');
+    expect(nodeEl(first.container, 'row-read').querySelector('.sh-row-secondary')?.textContent).toBe('Loading row');
+    expect(nodeEl(first.container, 'row-read').querySelector('.sh-row-value')?.textContent).toBe('Loading row');
+    expect(nodeEl(first.container, 'row-empty').querySelector('.sh-row-secondary')).toBeNull();
+    expect(nodeEl(first.container, 'row-empty').querySelector('.sh-row-value')).toBeNull();
+    cleanup();
+    const second = mount(doc, { house: houseFrom({ states: [] }) });
+    expect(nodeEl(second.container, 'row-read').querySelector('.sh-row-primary')?.textContent).toBe('Unavailable row');
+    expect(nodeEl(second.container, 'row-read').querySelector('.sh-row-secondary')?.textContent).toBe('Unavailable row');
+    expect(nodeEl(second.container, 'row-read').querySelector('.sh-row-value')?.textContent).toBe('Unavailable row');
   });
 
   it('draws a tile-shaped placeholder with the title, the type and the tag for a type it has no drawing for', () => {
@@ -100,14 +169,90 @@ describe('Preview2 node registry', () => {
   });
 
   it('shows the state of a status chip and the title of a tile from the house', () => {
-    const hit = find('status-chip')!;
+    const hit = find('status-pill')!;
     const { container } = mount(pageOf(hit.document, [hit.node]));
     expect(nodeEl(container, hit.node.id).textContent).not.toBe('');
+  });
+
+  it('renders an actionable generic alert and hides it without a message', () => {
+    const alert = { id: 'w06-alert', title: 'Alert', type: 'inline-alert', layout: {}, props: {
+      severity: 'error', title: { type: 'literal', value: 'Attention' }, message: { type: 'literal', value: 'A generic message' }, actionLabel: 'Run',
+    }, action: { type: 'call-service', domain: 'light', service: 'turn_on' } } satisfies CompositionNode;
+    const onSimulatedCall = vi.fn();
+    const document = pageOf(home, [alert]);
+    const view = mount(document, { mode: 'use', onSimulatedCall });
+    expect(view.getByRole('alert').textContent).toContain('Attention');
+    expect(view.getByRole('alert').getAttribute('data-severity')).toBe('error');
+    fireEvent.click(view.getByRole('button', { name: 'Run' }));
+    expect(onSimulatedCall).toHaveBeenCalledWith('Light: turn on');
+    cleanup();
+    const hidden = { ...alert, props: { ...alert.props, message: { type: 'literal' as const, value: '' } } };
+    expect(mount(pageOf(home, [hidden])).queryByRole('alert')).toBeNull();
+  });
+
+  it('uses the same filled severity symbols on both surfaces and preserves an authored icon', () => {
+    const severities = ['info', 'warning', 'error'] as const;
+    const nodes = severities.map(severity => ({ id: severity, title: severity, type: 'inline-alert', layout: {}, props: {
+      severity, message: { type: 'literal', value: severity },
+    } } satisfies CompositionNode));
+    const document = pageOf(home, nodes, { modals: [{ ...home.modals[0], id: 'alert-sheet', components: nodes }] });
+    for (const surface of ['page', 'sheet'] as const) {
+      const view = mount(document, { surface: surface === 'page' ? { kind: 'page', id: document.pages[0].id } : { kind: 'modal', id: 'alert-sheet' } });
+      for (const severity of severities) {
+        const alert = view.container.querySelector(`[data-severity="${severity}"]`)!;
+        expect(alert.getAttribute('data-surface')).toBe(surface === 'page' ? 'wallpaper' : 'sheet');
+        const glyph = alert.querySelector('.sh-inline-alert-symbol svg')!;
+        expect(glyph.querySelector('[fill="currentColor"]')).not.toBeNull();
+        expect(glyph.querySelector('[stroke="var(--sh-alert-cutout, #fff)"]')).not.toBeNull();
+      }
+      cleanup();
+    }
+    const custom = { ...nodes[0], icon: { type: 'sf-symbol', name: 'circle', rendering: 'canonical', unavailable: 'fallback' } } satisfies CompositionNode;
+    const view = mount(pageOf(home, [custom]));
+    expect(view.container.querySelector('.sh-inline-alert-glyph [data-icon="circle"]')).not.toBeNull();
+  });
+
+  it('shows a state-tile entity picture after load and restores its icon on failure', () => {
+    const node = { id: 'w06-art', title: 'Front', type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
+      binding: { entityId: 'lock.demo_front', styleId: 'lock' }, props: { artwork: { type: 'entity-picture', sourceId: 'w06-camera', placement: 'icon' } } } satisfies CompositionNode;
+    const document = pageOf(home, [node], { dataSources: [...home.dataSources, { id: 'w06-camera', kind: 'ha-entity', entityId: { type: 'literal', value: 'camera.demo' } }] });
+    const house = { states: new Map([['lock.demo_front', { entityId: 'lock.demo_front', name: 'Front', state: 'locked' }],
+      ['camera.demo', { entityId: 'camera.demo', name: 'Camera', state: 'idle', attributes: { entity_picture: '/camera.png' } }]]) };
+    const view = mount(document, { house });
+    const root = nodeEl(view.container, node.id);
+    expect(root.querySelector('.sh-tile-artwork-preload')?.getAttribute('src')).toBe('/camera.png');
+    expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
+    fireEvent.load(root.querySelector('.sh-tile-artwork-preload')!);
+    const badge = root.querySelector('.sh-tile-artwork-badge');
+    expect(badge?.querySelector('img')?.getAttribute('src')).toBe('/camera.png');
+    fireEvent.error(badge!.querySelector('img')!);
+    expect(root.querySelector('.sh-tile-artwork-badge')).toBeNull();
+    expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
+  });
+
+  it('never uses raw entity_picture while an authenticated artwork provider is pending or returns null', async () => {
+    const node = { id: 'w10-art', title: 'Front', type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
+      binding: { entityId: 'lock.demo_front', styleId: 'lock' }, props: { artwork: { type: 'entity-picture', sourceId: 'w10-camera', placement: 'icon' } } } satisfies CompositionNode;
+    const document = pageOf(home, [node], { dataSources: [...home.dataSources, { id: 'w10-camera', kind: 'ha-entity', entityId: { type: 'literal', value: 'camera.demo' } }] });
+    const house = { states: new Map([['lock.demo_front', { entityId: 'lock.demo_front', name: 'Front', state: 'locked' }],
+      ['camera.demo', { entityId: 'camera.demo', name: 'Camera', state: 'idle', attributes: { entity_picture: '/private-camera.png' } }]]) };
+    let resolve!: (value: ArrayBuffer | undefined) => void;
+    const provider = vi.fn(() => new Promise<ArrayBuffer | undefined>(done => { resolve = done; }));
+    const view = mount(document, { house, entityPicture: provider });
+    const root = nodeEl(view.container, node.id);
+    expect(provider).toHaveBeenCalledWith('camera.demo', expect.anything());
+    expect(root.querySelector('img')).toBeNull();
+    await act(async () => { resolve(undefined); });
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
+    view.unmount();
+    const empty = mount(document, { house, entityPicture: vi.fn(async () => undefined) });
+    expect(nodeEl(empty.container, node.id).querySelector('img')).toBeNull();
   });
 });
 
 describe('Preview2 selection', () => {
-  const chips = () => { const hit = find('status-chip')!; return { document: home, id: hit.node.id }; };
+  const chips = () => { const hit = find('status-pill')!; return { document: home, id: hit.node.id }; };
 
   it('a click in Edit selects the data-sel key and does not run the node', () => {
     const { document, id } = chips();

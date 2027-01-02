@@ -13,5 +13,6 @@ export default defineConfig({
     include: ['tests/**/*.test.{ts,tsx}'],
     exclude: ['tests/e2e/**'],
     environment: 'node',
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 5),
   },
 });

@@ -24,7 +24,7 @@ describe('editing inside a level (sl-surface)', () => {
   });
 
   it('adds a tile at the end of a level and leaves pages[] and modals[] alone', () => {
-    const result = insertType(doc, endOf(doc, 'level:demo_level_a')!, 'action-tile');
+    const result = insertType(doc, endOf(doc, 'level:demo_level_a')!, 'row');
     expect(result.document.levels![0].components).toHaveLength(doc.levels![0].components.length + 1);
     expect(result.document.pages).toBe(doc.pages);
     expect(result.document.modals).toBe(doc.modals);

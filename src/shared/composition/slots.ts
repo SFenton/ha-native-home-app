@@ -2,9 +2,10 @@ import { z } from 'zod/v4';
 import { identifierSchema } from '../validation';
 import { MAX_RULE_CASES, operandBase, predicateBase } from './expression';
 import { symbolUnavailable } from './symbol-unavailable';
+import { presentActionSchema } from './present-action';
 
 /**
- * The slot shapes several nodes share, kept apart from `schema.ts` so a node's own module (the vacuum, the surface controls) can use them
+ * The slot shapes several nodes share, kept apart from `schema.ts` so a node's own module (the robot, the surface controls) can use them
  * without importing the whole document schema.
  */
 const object = z.strictObject;
@@ -42,13 +43,13 @@ export const conditional = <T extends z.ZodType>(then: T) => object({
 export const symbolSlot = z.discriminatedUnion('type', [symbol, conditional(symbol), object({ type: z.literal('bound-symbol'), value: operandBase, fallback: symbol })]);
 /** Pushing a page. */
 export const push = object({
-  type: z.literal('push'), pageId: id, arguments: object({}),
+  type: z.literal('push'), pageId: z.union([id, object({ type: z.literal('item'), path: z.array(text(64)).min(1).max(8) })]), arguments: object({}),
   origin: z.literal('sender'), duplicate: z.literal('reuse-nearest'),
 });
 /** The navigation a node accepts: push, select a tab, present a modal, or dismiss and then push. */
 export const navigationAction = z.discriminatedUnion('type', [
   push,
   object({ type: z.literal('select-tab'), tabId: id }),
-  object({ type: z.literal('present'), modalId: id, arguments: object({}), ifPresented: z.enum(['reject', 'replace']) }),
+  presentActionSchema(),
   object({ type: z.literal('dismiss-then-push'), destination: push }),
 ]);

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { compositionChildren, compositionDocumentSchema, isFlowFormProps, type CompositionDocument, type CompositionNode } from '../src/shared/composition/schema';
-import { compositionEditorSchema, defaultField, fieldVariants } from '../src/composition-editor';
+import { compositionEditorSchema, defaultField, fieldVariants, nodeDefinition } from '../src/composition-editor';
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from '../src/shared/composition/collection-list-appearance';
 import { CompositionValidationError } from '../src/shared/composition/json';
 
@@ -10,7 +10,7 @@ function fixture(): CompositionDocument {
   const document: CompositionDocument = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
   document.pages[2].components = [
     { id: 'list', title: 'Tasks', type: 'collection', layout: { span: 1 },
-      props: { providerId: 'tasks', template: 'todo', loadingText: 'Loading', emptyText: 'No Tasks' },
+      props: { providerId: 'tasks', template: 'inventory', loadingText: 'Loading', emptyText: 'No Tasks' },
       selection: { type: 'push', pageId: document.pages[1].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } },
     { id: 'editor', title: 'Edit Task', type: 'form', layout: { span: 1 },
       props: { providerId: 'task-edit', saveLabel: 'Save', selectionOnly: false,
@@ -79,11 +79,11 @@ describe('record composition contracts', () => {
     if (form.type !== 'form' || isFlowFormProps(form.props)) throw Error('Expected provider form');
     form.props.fields.push({ key: 'start', label: 'Starts', control: 'schedule-date-time' });
     expect(compileCompositionDocument(document).capabilities).toEqual(expect.arrayContaining([
-      'sh.info-box@1', 'sh.status-pill@1', 'sh.paged-row@1', 'sh.schedule-date-fields@1',
+      'sh.info-box@1', 'sh.status-pill@1', 'sh.carousel@1', 'sh.schedule-date-fields@1',
     ]));
     const pager = atoms[1];
-    if (pager.type !== 'paged-row') throw Error('Expected pager');
-    pager.props.perPage = 0;
+    if (pager.type !== 'carousel') throw Error('Expected pager');
+    pager.props.sizing = { type: 'count', compact: 0, regular: 2 };
     expect(() => compileCompositionDocument(document)).toThrow();
   });
   it('derives all four capabilities and validates selection actions', () => {
@@ -120,7 +120,7 @@ describe('record composition contracts', () => {
         code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/listAppearance',
       });
     }
-    collection.props.template = 'todo';
+    collection.props.template = 'inventory';
     (collection.props as Record<string, unknown>).listAppearance = 'plain';
     expect(compositionDocumentSchema.safeParse(document).success).toBe(false);
   });
@@ -192,20 +192,11 @@ describe('record composition contracts', () => {
     const document = fixture();
     const action = { type: 'present', modalId: document.modals[0].id, arguments: {}, ifPresented: 'reject' } as const;
     document.navigation.chrome.groups[1].items = [{
-      id: 'native-header', type: 'shell-header', visibility: 'always', quickLinksAction: action, profileAction: action,
+      id: 'native-header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: document.pages[0].icon, action }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action },
     }];
-    expect(compileCompositionDocument(document).capabilities).toContain('sh.shell-header@1');
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.shell-header@2');
     document.navigation.chrome.groups.push({ ...document.navigation.chrome.groups[1], id: 'extra', items: [] });
     expect(() => compileCompositionDocument(document)).toThrow();
-  });
-  it('negotiates provider-owned navigation titles and canonical chore families', () => {
-    const document = fixture();
-    document.pages[2].components = [{
-      id: 'list-link', title: 'Tasks', type: 'navigation-tile', icon: document.pages[0].icon, layout: { span: 1 },
-      props: { family: 'chore-resident-1', titleProviderId: 'demo-items', selected: 'navigation-path', subtitle: { type: 'literal', value: '' } },
-      action: { type: 'push', pageId: document.pages[0].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
-    }];
-    expect(compileCompositionDocument(document).capabilities).toContain('sh.collection-navigation@1');
   });
   it('rejects unknown form controls, open properties, duplicate fields and unsafe success actions', () => {
     const document = fixture();
@@ -224,10 +215,9 @@ describe('record composition contracts', () => {
   });
   it('exposes every field through generated inspectors with usable defaults', () => {
     const document = fixture();
-    const schema = Object.values(compositionEditorSchema.definitions ?? {}).find(schema =>
-      fieldVariants(schema).some(item => item.properties?.type?.const === 'collection'))!;
+    const schema = nodeDefinition();
     const variants = fieldVariants(schema);
-    for (const kind of ['collection', 'form', 'recipe-part', 'pinned-actions', 'info-box', 'status-pill', 'paged-row']) {
+    for (const kind of ['collection', 'form', 'recipe-part', 'pinned-actions', 'info-box', 'status-pill', 'carousel']) {
       const variant = variants.find(item => item.properties?.type?.const === kind)!;
       expect(variant).toBeDefined();
       const value = defaultField(variant, document) as unknown as CompositionNode;

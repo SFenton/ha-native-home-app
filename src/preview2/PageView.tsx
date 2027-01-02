@@ -6,7 +6,7 @@ import { ComponentLibraryContext } from './component-library';
 import { planFoldSides } from './fold-sides-plan';
 import { Children } from './nodes/Children';
 import { points, useSourceText } from './nodes/shared';
-import { useRender } from './render-context';
+import { RenderCtx, SurfaceChildrenContext, useRender } from './render-context';
 import { TabDockContext } from './tab-dock';
 import { ContinuousFollowProvider } from './continuous-follow';
 
@@ -98,13 +98,13 @@ export function PageBody({ surface, largeTitle, scrollToTop = 0, sides = false }
       {mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}
     </>
     : <Children nodes={flow} owner={owner}/>;
-  return <ContinuousFollowProvider surfaceId={surface.id}><TabDockContext value={tabDock}><div ref={scroller} className="sh-scroll" onScroll={event => { const page = event.currentTarget.closest<HTMLElement>('.sh-page, .sh-sheet'); if (page) setProgress(page, event.currentTarget.scrollTop); }}>
+  return <SurfaceChildrenContext.Provider value={surface.components}><ContinuousFollowProvider surfaceId={surface.id}><TabDockContext value={tabDock}><div ref={scroller} className="sh-scroll" onScroll={event => { const page = event.currentTarget.closest<HTMLElement>('.sh-page, .sh-sheet'); if (page) setProgress(page, event.currentTarget.scrollTop); }}>
     <div className="sh-column" style={column} data-fold-sides={grouped ? '' : undefined} data-sides={geometry ? (largeText ? 'head' : 'top') : undefined} data-strip={geometry && topNodes.length > 0 ? '' : undefined}>
       {largeTitle && <h1 className="sh-large-title">{title.state === 'ready' && title.text ? title.text : surface.title}</h1>}
       {flow.some(node => !isHiddenNode(node)) ? body : <><p className="sh-empty">Nothing on this page yet.</p>{mode === 'edit' && <div className="sh-add-slot" data-add-for={owner}/>}</>}
     </div>
   </div>{docked && <div ref={dock} className="sh-dock"><Children nodes={pinned}/></div>}
-    <div ref={setTabDock} className="sh-tab-dock" data-tab-dock=""/></TabDockContext></ContinuousFollowProvider>;
+    <div ref={setTabDock} className="sh-tab-dock" data-tab-dock=""/></TabDockContext></ContinuousFollowProvider></SurfaceChildrenContext.Provider>;
 }
 
 /** Props of {@link PageView}. */
@@ -136,11 +136,13 @@ export interface PageViewProps {
  */
 export const PageView = memo(function PageView({ document, page, root, depth, chrome, close, column, onBack, scrollToTop, motion = '', current, detail, sides }: PageViewProps) {
   const groups: CompositionGroups = headerGroups(document, chrome ?? page, depth);
-  const { verticalBar } = useRender();
+  const parent = useRender();
+  const { verticalBar } = parent;
   const title = useSourceText(page.titleSourceId, page.title);
-  return <div className={`sh-page ${motion}`.trim()} data-sel={`page:${page.id}`} data-page={page.id} data-current={current ? '' : undefined}
+  const context = useMemo(() => ({ ...parent, pageId: page.id }), [parent, page.id]);
+  return <RenderCtx.Provider value={context}><div className={`sh-page ${motion}`.trim()} data-sel={`page:${page.id}`} data-page={page.id} data-current={current ? '' : undefined}
     aria-hidden={current ? undefined : true} inert={!current || undefined}>
     <PageBody surface={page} largeTitle={!verticalBar} scrollToTop={root ? scrollToTop : 0} sides={sides}/>
     <HeaderBar groups={groups} root={root} onBack={onBack} detail={detail} close={close} column={column} title={title.state === 'ready' && title.text ? title.text : page.title}/>
-  </div>;
+  </div></RenderCtx.Provider>;
 });

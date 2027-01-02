@@ -17,7 +17,7 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 describe('form-flow evaluation corpus', () => {
   it('records every normative case', () => {
     expect(cases.map(entry => `${entry.name}.json`)).toEqual(files);
-    expect(cases).toHaveLength(43);
+    expect(cases).toHaveLength(47);
   });
 
   it.each(cases.map(entry => [entry.name, entry] as const))('%s agrees with its recorded snapshots', async (_name, entry) => {

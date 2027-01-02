@@ -355,7 +355,7 @@ describe('Level Settings and the inspector\'s path', () => {
   it('a node of a level names where it is, through the sheet, and carries the whole line as its title', () => {
     const { container } = settings('node');
     const line = container.querySelector('.w2-props-titles p')!;
-    expect(line.textContent).toBe('Room overview tile · Demo Sheet › Demo Level A');
+    expect(line.textContent).toBe('State tile · Demo Sheet › Demo Level A');
     expect(line.getAttribute('title')).toBe(line.textContent);
   });
 });

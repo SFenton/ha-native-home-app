@@ -111,6 +111,12 @@ export const DataOnAPhone: Story = {
   play: async () => { await ready(); await project('Data'); await see('[data-dialog=data]'); },
 };
 
+/** HTTP connections and their requests. */
+export const Connections: Story = {
+  parameters: { covers: ['dialog:connections'] },
+  play: async () => { await ready(); await project('Connections & Requests'); await see('[data-dialog=connections]'); },
+};
+
 /** Rolling back asks first. */
 export const RollBack: Story = {
   play: async () => { await ready(); await project('Publish History'); await press('Roll Back to Revision 11'); },

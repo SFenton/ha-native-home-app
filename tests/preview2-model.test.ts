@@ -56,7 +56,7 @@ describe('document index', () => {
     }
   });
 
-  it('covers every container kind, including paged-row, pinned-actions and local tabs', () => {
+  it('covers every container kind, including carousel, pinned-actions and local tabs', () => {
     const seen = new Set<string>();
     for (const document of [...corpusDocuments, homeDocument()]) {
       const index = buildDocumentIndex(document);
@@ -66,7 +66,7 @@ describe('document index', () => {
         if (entry.kind === 'local-tab') seen.add('local-tab');
       }
     }
-    for (const type of ['tile-grid', 'section', 'paged-row', 'pinned-actions', 'local-tabs', 'local-tab']) expect(seen).toContain(type);
+    for (const type of ['tile-grid', 'section', 'carousel', 'pinned-actions', 'local-tabs', 'local-tab']) expect(seen).toContain(type);
   });
 
   it('round-trips key to path to key, and the path leads to the thing', () => {
@@ -139,7 +139,7 @@ describe('document index', () => {
 });
 
 describe('componentLocations', () => {
-  it('lists the same nodes as the walker, with paged-row and pinned-actions children and correct paths', () => {
+  it('lists the same nodes as the walker, with carousel and pinned-actions children and correct paths', () => {
     for (const document of [...corpusDocuments, homeDocument()]) {
       const locations = componentLocations(document);
       expect(locations.map(item => item.node).sort((a, b) => a.id < b.id ? -1 : 1)).toEqual(documentNodes(document).sort((a, b) => a.id < b.id ? -1 : 1));
@@ -150,8 +150,8 @@ describe('componentLocations', () => {
   });
 
   it('keeps a paged row child reachable and a pinned-actions node without children harmless', () => {
-    const paged = corpusDocuments.flatMap(document => componentLocations(document)).find(item => item.node.type === 'paged-row' && item.node.children.length)!;
-    const child = (paged.node as Extract<CompositionNode, { type: 'paged-row' }>).children[0];
+    const paged = corpusDocuments.flatMap(document => componentLocations(document)).find(item => item.node.type === 'carousel' && item.node.children.length)!;
+    const child = (paged.node as Extract<CompositionNode, { type: 'carousel' }>).children[0];
     const found = corpusDocuments.flatMap(document => componentLocations(document)).find(item => item.node === child)!;
     expect(found.parent).toBe(paged.node.id);
     expect(found.path.at(-2)).toBe('children');
@@ -161,7 +161,7 @@ describe('componentLocations', () => {
 
 describe('replaceAt structural sharing', () => {
   const leafPath = (document: CompositionDocument) => {
-    const leaf = componentLocations(document).find(item => compositionChildren(item.node).length === 0 && item.node.type !== 'camera-tile')!;
+    const leaf = componentLocations(document).find(item => compositionChildren(item.node).length === 0 && item.node.type !== 'video')!;
     return [...leaf.path, 'title'];
   };
 

@@ -4,7 +4,7 @@
  *   tsx scripts/import-native-layout.ts <data-dir> <layout.json>
  *
  * `<layout.json>` is either a bare composition document or a publication envelope (its `document` is used). The
- * document is first passed through `migrateComposition` (each rewrite is printed) and must carry the workspace's document id (identity is stable) and every asset it references must already be
+ * document must carry the workspace's document id (identity is stable) and every asset it references must already be
  * in `<data-dir>/native-v2/assets`. The draft is saved as the next revision with the draft's current revision as the
  * expected one, so a stale directory fails rather than overwrites. The published revision is untouched; publishing
  * stays an explicit Studio action. The script refuses a directory whose `.studio.lock` names a live process.
@@ -12,7 +12,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CompositionStore } from '../server/composition-store';
-import { migrateComposition } from '../src/shared/composition/migrate';
 
 const [directory, file] = process.argv.slice(2);
 if (!directory || !file) { console.error('usage: import-native-layout.ts <data-dir> <layout.json>'); process.exit(2); }
@@ -26,12 +25,9 @@ if (pid) {
 
 const parsed = JSON.parse(await readFile(path.resolve(file), 'utf8')) as Record<string, unknown>;
 const incoming = 'envelopeVersion' in parsed ? parsed.document : parsed;
-// A layout authored against an older contract is brought current first, with every rewrite listed.
-const { document, changes } = migrateComposition(incoming);
-for (const change of changes) console.log(`migrate: ${change}`);
 const store = await CompositionStore.open(root);
 const before = store.getDraft();
-const saved = await store.save(document, before.revision);
+const saved = await store.save(incoming, before.revision);
 await store.close();
 const d = saved.document;
 console.log(`Draft revision ${before.revision} -> ${saved.revision}: ${d.pages.length} pages, ${d.modals.length} modals, ${saved.capabilities.length} capabilities, ${d.assets.length} assets`);

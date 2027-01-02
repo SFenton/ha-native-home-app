@@ -1,22 +1,38 @@
-Security System
-Stack · Security System
+Demo Camera
+Stack · Home › Cameras
 Title
 Direction
 Row
 Column
+Read as
+One item
+Each item
+Nothing
+Role
+Button
+Heading
+Text
+Remove
+Spoken name
+Remove
+Spoken value
+None
+Hint
+None
 Width
 Automatic
 Half
 Full
 Spacing
-Points
+Token
+Padding
+None
 Align across
 None
 Distribution
 None
 Surface
-Module
-Remove
+None
 Lines between
 None
 Partly Folded
@@ -24,49 +40,71 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Only a page’s top-level sections take a side.
 Behavior
 When tapped
-Nothing
+Opens Demo Camera
 Only show when
 Always
 Collapse to a column
 None
-Accessibility
-None
+Action area
+Whole stack
+Passive space
 Advanced
 
 [names]
 More
 Close
+Remove Role
+Spoken name value: Fixed
+Remove Spoken name
+Add Spoken value
+Add Hint
+Add Padding
 Add Align across
 Add Distribution
-Remove Surface
+Add Surface
 Add Lines between
 Only show when: Always.
 Add Collapse to a column
-Add Accessibility
 
 [advanced]
-Security System
-Stack · Security System
+Demo Camera
+Stack · Home › Cameras
 Title
 Direction
 Row
 Column
+Read as
+One item
+Each item
+Nothing
+Role
+Button
+Heading
+Text
+Remove
+Spoken name
+Remove
+Spoken value
+None
+Hint
+None
 Width
 Automatic
 Half
 Full
 Spacing
-Points
+Token
+Padding
+None
 Align across
 None
 Distribution
 None
 Surface
-Module
-Remove
+None
 Lines between
 None
 Partly Folded
@@ -74,39 +112,37 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
+Only a page’s top-level sections take a side.
 Behavior
 When tapped
-Nothing
+Opens Demo Camera
 Only show when
 Always
 Collapse to a column
 None
-Accessibility
-None
+Action area
+Whole stack
+Passive space
 Advanced
 ID
-Top
-Points
-Leading
-Points
-Bottom
-Points
-Trailing
-Points
 Groups
 None
 
 [names]
 More
 Close
+Remove Role
+Spoken name value: Fixed
+Remove Spoken name
+Add Spoken value
+Add Hint
+Add Padding
 Add Align across
 Add Distribution
-Remove Surface
+Add Surface
 Add Lines between
 Only show when: Always.
 Add Collapse to a column
-Add Accessibility
-hc-alarm-local-panel
+hc-camera-0-tile
 Copy ID
 Add Groups

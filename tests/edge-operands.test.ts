@@ -21,6 +21,7 @@ import { knownAttributes } from '../src/workspace2/expr/appState';
 import { attributeOf } from '../src/preview2/projections';
 import { newToken, parseLine, writeLine } from '../src/workspace2/expr/tokens';
 import { environmentFor } from '../src/workspace2/expr/useTryValues';
+import { corpusLightsSource } from '../scripts/corpus-lights-source';
 
 /**
  * The four edge-logic ids of `ne-operands`: `sh.entity-time@1` (`last-changed`), `sh.countdown@1` (`seconds-between`, `now-second`), `sh.duration-format@1`
@@ -36,8 +37,7 @@ const read = (sourceId: string, segments: string[], as = 'string'): J => ({ type
 const fmt = (pattern: string, args: J, formats?: J): J => ({ type: 'format', pattern, args, ...(formats ? { formats } : {}) });
 const sources: J[] = [
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
-  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-    labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
+  corpusLightsSource(),
 ];
 const exprText = (operand: J): J[] => [{ id: 't', title: 't', type: 'text', layout: { span: 1 }, props: { value: { type: 'expr', value: operand }, style: 'body', unavailableText: 'None' } }];
 function compile(operand: J) {
@@ -49,7 +49,7 @@ function compile(operand: J) {
 }
 const where = (result: { issues: CompositionIssue[] }) => result.issues.map(issue => `${issue.code} ${issue.pointer.replace('/document/pages/2/components/0/props/value/value', '~')}`);
 const run = (operand: J, env: Environment) => evaluateOperand(operand as Operand, env);
-const clockAt = (now: string, utcOffsetMinutes = 0) => ({ now, utcOffsetMinutes });
+const clockAt = (now: string, utcOffsetMinutes = 0) => ({ now, utcOffsetMinutes, timeZone: utcOffsetMinutes === 0 ? 'UTC' : 'America/Los_Angeles' });
 const changedAt = (text: string | undefined): Environment => ({ read: () => unavailable, clock: clockAt('2026-11-17T23:10:05'), readChanged: () => text === undefined ? unavailable : value(text) });
 
 describe('formatDuration', () => {
@@ -280,7 +280,7 @@ describe('the preview clock', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
   it('reads the wall clock of this browser\'s zone', () => {
-    expect(wallClock(new Date('2026-11-17T10:00:07'))).toEqual({ now: '2026-11-17T10:00:07', utcOffsetMinutes: -480 });
+    expect(wallClock(new Date('2026-11-17T10:00:07'))).toEqual({ now: '2026-11-17T10:00:07', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'});
   });
 });
 

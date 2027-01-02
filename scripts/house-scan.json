@@ -9,8 +9,122 @@
     "src/shared/native-entities.ts": 5,
     "tests/allowed-hosts.test.ts": 3,
     "tests/native-entities.test.ts": 4,
-    "tests/native-state.test.ts": 15,
+    "tests/native-state.test.ts": 12,
     "tests/preview2-projections.test.ts": 1,
     "tests/server.test.ts": 6
+  },
+  "vocabulary": {
+    "version": 1,
+    "exclude": ["scripts/house-scan.json", "scripts/house-scan.ts", "tests/house-scan.test.ts", "package-lock.json", "THIRD_PARTY_NOTICES.md", "CHANGELOG.md"],
+    "allowedIdentifiers": ["com.sfenton.home", "group.com.sfenton.home", "FentonHome", "fentonhome://", "fenton_home", "S+H"],
+    "buckets": ["src/", "server/", "scripts/", "tests/", "contract/", "docs/", ".agents/", ""],
+    "classes": {
+      "vendor": { "paths": [""], "terms": ["ever shelf", "done tick", "sleepy pod", "valetudo", "b hyve", "traeger", "bear grills", "eight sleep", "pantry hub", "levoit", "xbox", "fortnite", "nintendo", "hue sync", "sonos", "apple tv", "plex", "netflix", "nvidia", "cookidoo", "thermomix", "tesla"] },
+      "house": { "paths": [""], "terms": ["music room", "master bedroom", "guest room", "theater room", "bathroom fan", "front yard", "back yard", "office pc", "thermostat contact sensors", "sfenton react dash"] },
+      "domain": { "paths": ["src/", "server/"], "terms": ["sprinkler", "vacuum", "wake light", "hot flash", "bed side", "humidifier", "grill", "chore", "inventory", "recipe", "vacation", "solo trip", "pantry", "grocery", "garage door", "bedroom config", "bedroom provider", "bedroom control"] }
+    },
+    "baseline": {
+      "domain": {
+        "bed side": {
+          "src/": 77
+        },
+        "bedroom config": {
+          "src/": 4
+        },
+        "bedroom control": {
+          "src/": 20
+        },
+        "bedroom provider": {
+          "src/": 18
+        },
+        "chore": {
+          "server/": 2,
+          "src/": 26
+        },
+        "garage door": {
+          "src/": 10
+        },
+        "grill": {
+          "src/": 34
+        },
+        "grocery": {
+          "src/": 2
+        },
+        "hot flash": {
+          "src/": 21
+        },
+        "humidifier": {
+          "src/": 1
+        },
+        "inventory": {
+          "src/": 21
+        },
+        "pantry": {
+          "src/": 1
+        },
+        "recipe": {
+          "src/": 146
+        },
+        "solo trip": {
+          "src/": 2
+        },
+        "sprinkler": {
+          "server/": 1,
+          "src/": 105
+        },
+        "vacation": {
+          "server/": 1,
+          "src/": 51
+        },
+        "vacuum": {
+          "server/": 2,
+          "src/": 33
+        },
+        "wake light": {
+          "src/": 20
+        }
+      },
+      "house": {
+        "bathroom fan": {
+          "contract/": 10,
+          "docs/": 1,
+          "scripts/": 2,
+          "src/": 8,
+          "tests/": 8
+        },
+        "guest room": {
+          "src/": 6,
+          "tests/": 20
+        },
+        "master bedroom": {
+          "contract/": 9,
+          "scripts/": 1,
+          "tests/": 3
+        },
+        "office pc": {
+          "docs/": 25,
+          "tests/": 3
+        },
+        "sfenton react dash": {
+          "contract/": 1
+        },
+        "thermostat contact sensors": {
+          "contract/": 18,
+          "src/": 23,
+          "tests/": 98
+        }
+      },
+      "vendor": {
+        "done tick": {
+          "docs/": 4
+        },
+        "nintendo": {
+          "src/": 1
+        },
+        "xbox": {
+          "src/": 2
+        }
+      }
+    }
   }
 }

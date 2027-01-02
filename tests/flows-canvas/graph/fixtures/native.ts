@@ -7,7 +7,7 @@ export { largeGraphFlow } from './large-flow';
 
 export const textPointer = '/pages/1/components/0/props/value';
 export const shortTextPointer = '/pages/1/components/1/props/subtitle';
-export const symbolPointer = '/pages/2/components/0/props/states/0/appearance/icon';
+export const symbolPointer = '/pages/2/components/0/icon';
 export const actionPointer = '/pages/2/components/0/action';
 export const symbol = (name = 'lightbulb'): Json => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 
@@ -36,13 +36,13 @@ export function nativeContext(kind: 'text' | 'short-text' | 'symbol' | 'action' 
     if (!chip) throw new Error('Expected native symbol destination.');
     if (!record(rules) || !Array.isArray(rules.dataSources)) throw new Error('Expected native rule sources.');
     const lights = rules.dataSources.find(source => record(source) && source.id === 'lights');
-    if (!lights) throw new Error('Expected status-chip provider.');
+    if (!lights) throw new Error('Expected status pill provider.');
     document.dataSources.push(lights);
-    let literalChip = replaceAt(copy(chip), '/props/states/0/appearance/icon', symbol());
+    let literalChip = replaceAt(copy(chip), '/icon', symbol());
     for (const field of ['fill', 'glyph']) {
-      const rule = atPointer(literalChip, `/props/states/0/appearance/${field}`);
+      const rule = atPointer(literalChip, `/props/${field}`);
       if (!record(rule) || rule.otherwise === undefined) throw new Error('Expected native look rule.');
-      literalChip = replaceAt(literalChip, `/props/states/0/appearance/${field}`, rule.otherwise);
+      literalChip = replaceAt(literalChip, `/props/${field}`, rule.otherwise);
     }
     document = replaceAt(document, '/pages/2/components/0', literalChip);
   }

@@ -101,13 +101,13 @@ describe('the live sources', () => {
 });
 
 describe('refresh', () => {
-  it('is a subset of open, manual and entity-change, with no interval', () => {
+  it('supports a bounded interval only with a service and interval seconds', () => {
     for (const on of [['open'], ['manual'], ['entity-change'], ['open', 'manual']]) {
       const issues = withFlow('expired-food', inputs => { inputs.refresh.on = on; }).issues;
       expect(issues, on.join()).toEqual([]);
     }
-    expect(withFlow('expired-food', inputs => { inputs.refresh.on = ['interval']; }).issues[0]).toMatchObject({ code: 'unknown_variant' });
-    expect(withFlow('expired-food', inputs => { inputs.refresh.intervalSeconds = 60; }).issues[0]).toMatchObject({ code: 'unknown_field' });
+    expect(withFlow('expired-food', inputs => { inputs.refresh.on = ['interval']; }).issues[0]).toMatchObject({ code: 'missing_required' });
+    expect(withFlow('expired-food', inputs => { inputs.refresh.intervalSeconds = 60; }).issues[0]).toMatchObject({ code: 'invalid_combination' });
   });
   it('names up to 8 entities for a service, and none for an attribute', () => {
     const many = (count: number) => Array.from({ length: count }, (_, index) => ({ type: 'literal', value: `todo.demo_list_${index}` }));
@@ -189,7 +189,7 @@ describe('what a flow gives, and what reads and nodes may ask of it', () => {
     const rows = inputsOf('overdue-chores'), record = inputsOf('record-read');
     expect(checkPipelineProvider(rows, { type: 'row-collection' }, '/p')).toEqual([]);
     expect(checkPipelineProvider(rows, { type: 'collection', template: 'rows' }, '/p')).toEqual([]);
-    expect(checkPipelineProvider(rows, { type: 'collection', template: 'todo' }, '/p')).toEqual([{ code: 'invalid_combination', pointer: '/p/template' }]);
+    expect(checkPipelineProvider(rows, { type: 'collection', template: 'inventory' }, '/p')).toEqual([{ code: 'invalid_combination', pointer: '/p/template' }]);
     expect(checkPipelineProvider(record, { type: 'row-collection' }, '/p')).toEqual([{ code: 'binding_type', pointer: '/p/providerId' }]);
   });
   it('proves the steps produce the authored schema, and reports nothing else when they do not', () => {
@@ -222,7 +222,7 @@ describe('the recorded drift cases', () => {
   it('keeps the first issue the corpus records for the rules the owner set', () => {
     expect(recorded('request-with-url')?.code).toBe('unknown_field');
     expect(recorded('live-with-refresh')?.code).toBe('invalid_combination');
-    expect(recorded('refresh-interval')?.code).toBe('unknown_variant');
+    expect(recorded('refresh-interval')?.code).toBe('missing_required');
     expect(recorded('refresh-too-many-entities')?.code).toBe('limit_exceeded');
     expect(recorded('unknown-subscription-kind')?.code).toBe('unknown_variant');
     expect(recorded('weather-subscription-without-forecast-type')?.code).toBe('missing_required');

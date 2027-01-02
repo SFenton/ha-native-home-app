@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { addStateTile, duplicateStyle, newStateTile } from '../../src/shared/composition/state-style-library';
-import { builtInStyle } from '../../src/shared/composition/state-styles';
+import { stylePreset } from '../../src/shared/composition/state-styles';
 import { isPhone, openWorkspace, previewRoot, seed, selectTile, snap } from './workspace2-helpers';
 
 /**
@@ -86,7 +86,7 @@ test('Tokens: the choice follows a text value only, and is the same for an under
   await expect(result(page)).toContainText('Shows Heat Cool');
 });
 
-/** The chip "Lights": its fill is the standard one until a color is chosen, and the preview chip is that fill's tile. */
+/** The pill "Lights": its rule starts with a fixed color, and the preview pill is that fill's tile. */
 async function openChipFill(page: Page) {
   await stubHouse(page);
   await openWorkspace(page);
@@ -94,7 +94,7 @@ async function openChipFill(page: Page) {
   await full(page);
   return panel;
 }
-const chip = (page: Page) => previewRoot(page).locator('.sh-chip').first();
+const chip = (page: Page) => previewRoot(page).locator('.sh-pill').first();
 const backgroundOf = (page: Page, scheme?: 'light' | 'dark') => chip(page).evaluate((element, forced) => {
   if (forced) (element as HTMLElement).style.colorScheme = forced;
   const color = getComputedStyle(element).backgroundColor;
@@ -107,6 +107,9 @@ const back = async (page: Page) => { if (isPhone(page)) await page.locator('.w2-
 test('Colors: a fill can differ in dark mode, with a Light and a Dark color of the same field', async ({ page }) => {
   const panel = await openChipFill(page);
   await panel.getByRole('button', { name: /^Fill/ }).first().click();
+  await panel.getByRole('radio', { name: 'Fixed', exact: true }).click();
+  await panel.getByRole('button', { name: 'Done', exact: true }).click();
+  await panel.getByRole('button', { name: 'Fill', exact: true }).click();
   await page.getByRole('radio', { name: 'Orange' }).click();
   await back(page);
   const sw = panel.getByRole('switch', { name: 'Fill differs in dark mode' });
@@ -132,9 +135,9 @@ test('Colors: a fill can differ in dark mode, with a Light and a Dark color of t
 });
 
 test('Colors: a state style fill can be a pair, and the tile draws the one for the preview\'s appearance', async ({ page, request }) => {
-  const home = fixture.document as unknown as { pages: { id: string }[] };
-  const copy = duplicateStyle(undefined, builtInStyle('garage-door')!, 'Garage look');
-  const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id, builtIn: 'garage-door' as const } };
+  const home = fixture.document as unknown as { pages: { id: string }[]; stateStyles?: import('../../src/shared/composition/state-styles').StateStyleLibrary };
+  const copy = duplicateStyle(home.stateStyles, stylePreset('garage-door')!, 'Garage look');
+  const garage = { ...newStateTile('cover.demo_garage', 'Demo Garage', 'garage', undefined)!, id: 'demo-garage', binding: { entityId: 'cover.demo_garage', styleId: copy.id } };
   await seed(request, { ...(addStateTile(home as never, home.pages[0].id, garage as never) as object), stateStyles: copy.library });
   await page.route('**/api/native-home', route => route.fulfill({ json: { mode: 'live', houseConfig: { schema: 2, hash: 'a'.repeat(64), config: {} },
     states: [{ entityId: 'cover.demo_garage', name: 'Demo Garage', state: 'closed', deviceClass: 'garage' }] } }));

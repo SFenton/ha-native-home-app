@@ -8,13 +8,6 @@ const meta = { title: 'Templates/Tiles', component: Studio } satisfies Meta<type
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Turns a switch on or off. */
-export const ActionTile: Story = {
-  name: 'Switch an entity',
-  parameters: { covers: ['catalog:action-tile'], studio: { document: () => placedDocument('action-tile') } },
-  play: async () => { await ready(); await select('node:placed'); },
-};
-
 /** A toggle drawn as a tile. */
 export const BoundControl: Story = {
   name: 'Run on and off services',
@@ -36,30 +29,9 @@ export const StateTile: Story = {
   play: async () => { await ready(); await select('node:placed'); },
 };
 
-/** A room’s colors and state labels. */
-export const RoomStateTile: Story = {
-  name: 'Show a room face',
-  parameters: { covers: ['catalog:room-state-tile'], studio: { document: () => placedDocument('room-state-tile') } },
-  play: async () => { await ready(); await select('node:placed'); },
-};
-
-/** Combined state for a set of entities. */
-export const OverviewStateTile: Story = {
-  name: 'Show a status overview',
-  parameters: { covers: ['catalog:overview-state-tile'], studio: { document: () => placedDocument('overview-state-tile') } },
-  play: async () => { await ready(); await select('node:placed'); },
-};
-
-/** A still that opens its viewer. */
-export const CameraPreviewTile: Story = {
-  name: 'Show a camera preview',
-  parameters: { covers: ['catalog:camera-preview-tile'], studio: { document: () => placedDocument('camera-preview-tile') } },
-  play: async () => { await ready(); await select('node:placed'); },
-};
-
-/** One of a media remote’s apps. */
-export const AppLaunchTile: Story = {
-  name: 'Launch an app',
-  parameters: { covers: ['catalog:app-launch-tile'], studio: { document: () => placedDocument('app-launch-tile') } },
+/** A generic sensor tile. */
+export const BinarySensorTile: Story = {
+  name: 'Show a binary sensor',
+  parameters: { covers: ['catalog:binary-sensor-tile'], studio: { document: () => placedDocument('binary-sensor-tile') } },
   play: async () => { await ready(); await select('node:placed'); },
 };

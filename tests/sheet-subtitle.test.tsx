@@ -36,7 +36,7 @@ function addDetailLevel(value: CompositionDocument) {
   const { presentation: _presentation, ...levelSurface } = modal;
   void _presentation;
   const id = 'status-detail';
-  value.levels = [{ ...levelSurface, layout: { ...levelSurface.layout, ground: 'host' }, id,
+  value.levels = [{ ...levelSurface, parameters:{}, layout: { ...levelSurface.layout, ground: 'host' }, id,
     title: 'Detail', components: [] }];
   const link = modal.components.find(node => node.id === 'node-palette-local');
   if (link?.type !== 'navigation-tile') throw new Error('Expected a sheet navigation tile');

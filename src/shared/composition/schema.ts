@@ -6,12 +6,10 @@ import { z } from 'zod/v4';
 import { settingsKinds } from './settings';
 import { identifierSchema } from '../validation';
 import { localFieldSchema, localValueSchema } from './shell';
-import { CLIMATE_AWAY_PROJECTION, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, climateMenusSchema, climateNoticeSchema, climatePropsSchema, climateSourceSchema } from './climate';
+import { CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, climateMenusSchema, climatePropsSchema, climateSourceSchema } from './climate';
 import { roomDeviceControlSchema, roomDeviceSourceSchema } from './room-devices';
 import { bedroomPropsSchema, bedroomSourceSchema, bedroomTileSchemas } from './bedroom';
-import { APP_LAUNCH_PROJECTION, appFaceSchema, remoteControlSchema, remoteFeedbackSchema, remoteSourceSchema } from './remote';
-import { vacuumControlSchema, vacuumDescriptorSchema, type VacuumControl } from './vacuum';
-import { CAMERA_PREVIEW_PROJECTION, cameraInputs, cameraLabels } from './camera';
+import { playerActionSchema, streamSourceSchema } from './stream';
 import { deviceProviderSchemas, deviceControlSchemas } from './device-providers';
 import { stateStyleLibrarySchema, stateTileBindingSchema } from './state-styles';
 import { callServiceSchema, enabledWhenSchema, predicateSchema, operandSchema, visibilityFields, type EnabledWhen, type WhenUnknown, type Predicate } from './expression';
@@ -19,7 +17,6 @@ import { conditional, label, navigationAction, push, read, symbol, symbolSlot, t
 import { swipeSchema } from './tile-swipe';
 import { commitPolicySchema, continuousActionSlotSchema } from './continuous-commit';
 import { followPolicySchema } from './continuous-follow';
-import { stateWordsSchema } from './state-words';
 import { gridGroupsSchema } from './grid-groups';
 import { avatarLooks, avatarPersonSchema, avatarSizes, badgeSchema, shellProfileSchema } from './profile-badges';
 import {
@@ -29,6 +26,13 @@ import { foldSideSchema, foldSidesSchema, type FoldSide } from './fold-sides';
 import { logicUseBindingsSchema } from './studio-logic/schemas';
 import { formFlowSchema, type FormFlow } from './form-flow';
 import { scheduleEditorPropsSchema } from './schedule-editor';
+import { sequenceActionSchema } from './action-schema';
+import { httpRequestAction, httpRequestRef, remoteImageA11y, remoteImageProps } from './http-request';
+import { presentActionSchema, presentParametersSchema } from './present-action';
+import { structuredReadSchema } from './structured-read';
+import { repeatCollectionProps } from './repeat-collection';
+import { carouselPresentationFields } from './carousel';
+import { pictureSurfaceProps, type PictureSurface } from './picture-surface';
 
 export { badgeSchema };
 
@@ -59,10 +63,10 @@ const value = (maximum: number, blank: boolean) => z.discriminatedUnion('type', 
   object({ type: z.literal('literal'), value: text(maximum, blank) }), read,
 ]);
 /** A color named by an entity's text, clamped to read; the fallback is required, never an implicit look (`sh.rules@1`). */
-const boundColor = <T extends z.ZodType>(fallback: T) => object({ type: z.literal('bound-color'), value: operandBase, fallback });
+const boundColor = <T extends z.ZodType>(fallback: T) => object({ type: z.literal('bound-color'), value: operandBase, fallback, exact: z.literal(true).optional() });
 const badgeField = { badge: badgeSchema.optional() };
 const domainAction = object({
-  type: z.literal('domain'), sourceId: id, intent: z.literal('power.toggle'), feedback: z.literal('policy'),
+  type: z.literal('domain'), sourceId: id, intent: z.literal('power.toggle'), feedback: z.literal('policy'), icon: symbol.optional(),
   confirmation: z.discriminatedUnion('type', [
     object({ type: z.literal('policy') }),
     object({
@@ -74,7 +78,6 @@ const domainAction = object({
     }),
   ]),
 });
-const roomPowerAction = domainAction.extend({ icon: symbol.optional() });
 /**
  * The navigation the app accepts on Home, weather and climate nodes: the same four actions, except that a presented modal
  * can only be rejected when already shown (`ServerUIHomeShape.homeNavigationAction`), never replaced.
@@ -82,15 +85,17 @@ const roomPowerAction = domainAction.extend({ icon: symbol.optional() });
 const homeNavigationAction = z.discriminatedUnion('type', [
   push,
   object({ type: z.literal('select-tab'), tabId: id }),
-  object({ type: z.literal('present'), modalId: id, arguments: empty, ifPresented: z.literal('reject') }),
+  presentActionSchema({allowReplace:false}),
   object({ type: z.literal('dismiss-then-push'), destination: push }),
 ]);
+const setLocalActionSchema = object({ type: z.literal('set-local'), stateId: id, value: localValueSchema });
 export const compositionActionSchema = z.union([
-  navigationAction, domainAction, callServiceSchema,
+  navigationAction, domainAction, callServiceSchema, sequenceActionSchema, httpRequestAction, playerActionSchema,
   object({ type: z.literal('back') }),
   object({ type: z.literal('dismiss'), scope: z.literal('current-modal') }),
-  object({ type: z.literal('set-local'), stateId: id, value: localValueSchema }),
+  setLocalActionSchema,
 ]);
+const controlAction = z.union([callServiceSchema, playerActionSchema, setLocalActionSchema]);
 export type CompositionAction = z.infer<typeof compositionActionSchema>;
 /**
  * An action chosen by rule (`sh.action-rules@1`): the first case whose condition holds runs its action, else `otherwise` (an action or `none`).
@@ -106,6 +111,7 @@ const ruled = <T extends z.ZodType>(base: T) => z.union([base, conditionalAction
 const ruledAction = ruled(compositionActionSchema);
 const ruledNavigation = ruled(navigationAction);
 const ruledHomeNavigation = ruled(homeNavigationAction);
+const shellHeaderSlot = object({ id, label, menuLabel: label, icon: symbol, badge: badgeSchema.optional(), action: compositionActionSchema });
 /** What a slot that takes an action holds: one action, or an action chosen by rule (`sh.action-rules@1`). */
 export type CompositionActionSlot = z.infer<typeof ruledAction>;
 const groups = z.array(object({
@@ -124,9 +130,8 @@ const groups = z.array(object({
     }),
     object({
       id, type: z.literal('shell-header'), visibility: z.enum(['always', 'root-only']),
-      quickLinksAction: compositionActionSchema, profileAction: compositionActionSchema,
-      /** The look and badge of the Profile button (`sh.shell-profile@1`); absent, the app draws what it draws today. */
-      profile: shellProfileSchema.optional(),
+      leading: z.array(shellHeaderSlot).max(3), trailing: z.array(shellHeaderSlot).max(3),
+      profile: shellProfileSchema.extend({ action: compositionActionSchema }).optional(),
     }),
   ])).max(12),
 })).max(3);
@@ -137,43 +142,51 @@ const toolbar = z.discriminatedUnion('type', [
 /** A node's `layout`: its width, and (on a page's top-level components only, `sh.fold-sides@1`) the side of the hinge it sits on while the Duo is partly folded. */
 const nodeLayout = object({ span: integer(1, 4).optional(), foldSide: foldSideSchema.optional() });
 const node = { id, title, layout: nodeLayout, ...visibilityFields };
+const remoteImage = object({ ...node, type: z.literal('remote-image'), props: remoteImageProps, a11y: remoteImageA11y, action: ruledAction.optional() });
+export type RemoteImageNode = z.infer<typeof remoteImage>;
 const scheduleEditor = object({ ...node, type: z.literal('schedule-editor'), props: scheduleEditorPropsSchema });
 export type ScheduleEditorNode = z.infer<typeof scheduleEditor>;
 const infoBox = object({ ...node, type: z.literal('info-box'),
   props: object({ message: textValue(2000, true), tone: z.enum(['neutral', 'success']), unavailableText: label }) });
 const climateControlCopy = { hint: text(2000, true), loadingText: title, unavailableText: title, errorText: title };
-/** An alert drawn from a climate model's Away notice (`sh.inline-alert-climate-away@1`). */
+export const alertSeverities = ['info', 'warning', 'error'] as const;
+/** A condition-driven alert; its action is a W03 action without the bedroom-only domain action. */
 const inlineAlert = object({
-  ...node, type: z.literal('inline-alert'), icon: symbol,
-  binding: object({ projection: z.literal(CLIMATE_AWAY_PROJECTION), sourceId: id }),
-  props: object({ ...climateControlCopy, notice: climateNoticeSchema }),
+  ...node, type: z.literal('inline-alert'), icon: symbol.optional(),
+  props: object({ severity: z.union([z.enum(alertSeverities), conditional(z.enum(alertSeverities))]),
+    title: textValue(200, true).optional(), message: textValue(2000, true), actionLabel: label.optional() }),
+  action: ruledAction.optional(),
 });
 export type InlineAlertNode = z.infer<typeof inlineAlert>;
 /** The six tones of a readout (`status-pill`): the stored words; the Studio says Neutral, Good, Active, Warning, Problem and Unavailable. */
 export const readoutTones = ['neutral', 'ok', 'active', 'warning', 'danger', 'unavailable'] as const;
 const readoutTone = z.enum(readoutTones);
-const statusPillPropsSchema = object({ value: textValue(2000, true), detail: textValue(2000, true),
+const solidFill = object({
+  type: z.literal('solid-rgb'), red: integer(0, 255), green: integer(0, 255), blue: integer(0, 255),
+});
+const standardFill = object({ type: z.literal('standard') });
+const solidAppearance = object({ type: z.literal('solid-appearance'), light: solidFill, dark: solidFill });
+const standardOrSolid = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance]);
+const solidLook = z.discriminatedUnion('type', [solidFill, solidAppearance]);
+const fillSlot = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance, conditional(standardOrSolid), boundColor(standardOrSolid)]);
+const solidSlot = z.discriminatedUnion('type', [solidFill, solidAppearance, conditional(solidLook), boundColor(solidLook)]);
+const statusPillPropsSchema = object({ value: textValue(2000, true), detail: textValue(2000, true).optional(),
     /** One tone, or one chosen by rule (`sh.rules@1`): the first case that holds, each case a literal tone, else `otherwise`. */
-    tone: z.union([readoutTone, conditional(readoutTone)]), unavailableText: label });
-const statusPill = object({ ...node, type: z.literal('status-pill'), icon: symbol,
-  props: statusPillPropsSchema });
+    tone: z.union([readoutTone, conditional(readoutTone)]).optional(), unavailableText: label, fill: fillSlot.optional(), glyph: solidSlot.optional(), announcement: z.enum(['none', 'value-change']).optional() });
+const statusPill = object({ ...node, type: z.literal('status-pill'), icon: symbolSlot,
+  props: statusPillPropsSchema, action: ruledHomeNavigation.optional(), ...badgeField });
 export type StatusPillNode = z.infer<typeof statusPill>;
-const pagedRowProps = object({ perPage: integer(1, 8), pageLabel: label, showsIndicator: z.boolean() });
+const carouselProps = object({ ...carouselPresentationFields, spacing: space });
 const climateNode = object({ ...node, type: z.literal('climate-control'), props: climatePropsSchema, action: homeNavigationAction.optional() });
 const bedroomControl = object({ ...node, type: z.literal('bedroom-control'),
   props: z.discriminatedUnion('control', [...bedroomPropsSchema.options, ...bedroomTileSchemas(navigationAction)]) });
-const [customLightControl, sprinklerControl] = deviceControlSchemas(compositionActionSchema);
+const [sprinklerControl] = deviceControlSchemas(compositionActionSchema);
 const settingsLink = object({
   ...node, type: z.literal('settings-link'), icon: symbol,
   props: object({ subtitle: text(2000, true), hint: text(240).optional(), showsChevron: z.boolean() }),
   action: navigationAction,
   /** A capsule before the chevron (`sh.badge-nodes@1`). */
   ...badgeField,
-});
-const accountHeader = object({
-  ...node, type: z.literal('account-header'),
-  binding: object({ sourceId: id, projection: z.literal('profile-account@1') }),
-  props: object({ fallbackName: title, loadingText: title, unavailableText: title }),
 });
 const bootstrapMessage = object({
   ...node, type: z.literal('bootstrap-message'), icon: symbol,
@@ -183,21 +196,12 @@ const notificationBanner = object({
   ...node, type: z.literal('notification-permission-banner'),
   props: object({ message: text(2000), enableLabel: label, dismissLabel: label }),
 });
-const solidFill = object({
-  type: z.literal('solid-rgb'), red: integer(0, 255), green: integer(0, 255), blue: integer(0, 255),
-});
-const standardFill = object({ type: z.literal('standard') });
 /**
  * One colour for each appearance (`sh.solid-appearance@1`): `light` when the device is in light mode, `dark` in dark mode. Both are exact colours, so
  * the Studio stays the author of the colour: there is no named family and no adaptive token. Allowed wherever a slot takes an exact colour.
  */
-const solidAppearance = object({ type: z.literal('solid-appearance'), light: solidFill, dark: solidFill });
-const standardOrSolid = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance]);
-const solidLook = z.discriminatedUnion('type', [solidFill, solidAppearance]);
 /** A fill that may follow a rule or an entity's color: standard or exact (one colour or a light and dark pair), a `conditional` of those, or a `bound-color` (`sh.rules@1`). */
-const fillSlot = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance, conditional(standardOrSolid), boundColor(standardOrSolid)]);
 /** The same for a slot with no standard look: an exact color or pair, a `conditional` of exact colors, or a `bound-color` whose fallback is exact. */
-const solidSlot = z.discriminatedUnion('type', [solidFill, solidAppearance, conditional(solidLook), boundColor(solidLook)]);
 /**
  * A Profile Icon (`sh.avatar@1`): the disc of the signed-in person, or of one `person.*` entity, as a node. `title` is the VoiceOver label (and what a
  * `large` icon draws under the disc). It may be blank, which says there is none; the compiler requires one when there is an `action`.
@@ -232,7 +236,7 @@ const inkAppearance = object({
  */
 export const inkSchema = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance]);
 /** An ink, or one chosen by rule (`sh.ink-rules@1`): the first case that holds, else `otherwise`. A text, a shape, a symbol, and a stack's fill and border take it. */
-const ruledInk = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance, conditional(inkSchema)]);
+export const ruledInk = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance, conditional(inkSchema)]);
 /** How a text is sized and set (`sh.text-style@1`): its weight, whether digits are monospaced, and a point size that scales with Dynamic Type. */
 const fontSchema = object({
   weight: z.enum(['ultra-light', 'thin', 'light', 'regular', 'medium', 'semibold', 'bold', 'heavy', 'black']).optional(),
@@ -256,83 +260,20 @@ const textNode = object({
     overflow: z.enum([...textOverflowModes, 'ticker-wrap']).optional(),
   }),
 });
-const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).max(32) });
 /** A title that follows the viewer: the named resident reads `ownTitle`, everyone else `otherTitle`. A viewer who is not known reads the node's own title. */
 const personalizationSchema = object({ residentId: id, ownTitle: title, otherTitle: title });
-const roomCardProps = object({
-  kind: z.enum(['air', 'appliance', 'fan', 'grill', 'laundry',
-    'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']),
-  showState: z.boolean(), subtitleSourceIds: z.array(id).max(16),
-  activeStates: z.array(text(160)).max(32), disabledStates: z.array(text(160)).max(32),
-  stateLabels: z.array(object({ state: text(160), label: title })).max(64),
-  visibility: roomVisibility.optional(), action: navigationAction.optional(), power: roomPowerAction.optional(),
-  alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
-  personalization: personalizationSchema.optional(),
-  stateColors: z.array(object({ state: text(160), fill: solidSlot })).max(32).optional(),
-});
-const roomCard = object({
-  ...node, type: z.literal('room-card'), icon: symbol,
-  binding: object({ sourceId: id, projection: z.literal('room-state@1') }), props: roomCardProps, ...badgeField,
-});
-const roomChip = object({
-  ...node, type: z.literal('room-chip'), icon: symbol,
-  binding: object({ sourceId: id, projection: z.literal('room-state@1') }), props: roomCardProps, ...badgeField,
-});
-const roomNavigationGrid = object({
-  ...node, type: z.literal('room-navigation-grid'),
-  binding: object({ sourceId: id, projection: z.literal('room-navigation@1') }), props: empty,
-});
-const roomSectionProps = object({
-  arrangement: z.enum(['grid', 'lead-row', 'two-column-fill']), leadJoinsAtRegularWidth: z.boolean(),
-  visibility: roomVisibility.optional(),
-});
 const navigationTile = object({
-  ...node, type: z.literal('navigation-tile'), icon: symbol,
+  ...node, type: z.literal('navigation-tile'), icon: symbolSlot,
   props: object({
-    family: z.enum(['neutral', 'lights', 'groceries', 'chore-resident-1', 'chore-resident-2', 'chore-unassigned', 'chore-home']),
-    selected: z.enum(['navigation-path', 'none']), titleProviderId: id.optional(), subtitle: textValue(2000, true),
-    roomVisibility: roomVisibility.optional(),
+    selected: z.enum(['navigation-path', 'none']), title: textValue(240, false).optional(), subtitle: textValue(2000, true),
     presentation: object({
       layout: z.enum(['standard', 'anchored-bottom']), titleLines: integer(0, 2),
       fill: fillSlot,
-      bodyHint: text(240).optional(),
+      bodyHint: z.union([text(240), textValue(240, false)]).optional(),
     }).optional(),
   }),
   action: ruledNavigation,
   ...badgeField,
-});
-const actionTile = object({
-  ...node, type: z.literal('action-tile'), icon: symbol,
-  binding: object({ sourceId: id, projection: z.enum(['power-tile@1', APP_LAUNCH_PROJECTION]) }),
-  props: object({
-    family: z.enum(['neutral', 'lights']).optional(), bodyActionId: z.literal('power').optional(),
-    actionOrder: z.tuple([z.literal('power')]).optional(), stateText: z.literal('provider').optional(), feedback: z.literal('policy').optional(),
-    powerLabels: object({ on: title, off: title }).optional(),
-    appFace: appFaceSchema.optional(),
-  }),
-  action: domainAction.optional(),
-  feedback: remoteFeedbackSchema.optional(),
-  ...badgeField,
-}).superRefine((tile, context) => {
-  const issue = (path: string[], code: 'missing_required' | 'unknown_field') =>
-    context.addIssue({ code: 'custom', path, message: code, params: { shCode: code } });
-  if (tile.binding.projection === APP_LAUNCH_PROJECTION) {
-    if (!tile.props.appFace) issue(['props', 'appFace'], 'missing_required');
-    if (!tile.feedback) issue(['feedback'], 'missing_required');
-    for (const key of ['action', 'badge'] as const) {
-      if (tile[key] !== undefined) issue([key], 'unknown_field');
-    }
-    for (const key of ['family', 'bodyActionId', 'actionOrder', 'stateText', 'feedback', 'powerLabels'] as const) {
-      if (tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
-    }
-  } else {
-    if (tile.props.appFace !== undefined) issue(['props', 'appFace'], 'unknown_field');
-    if (tile.feedback !== undefined) issue(['feedback'], 'unknown_field');
-    if (!tile.action) issue(['action'], 'missing_required');
-    for (const key of ['family', 'bodyActionId', 'actionOrder', 'stateText', 'feedback'] as const) {
-      if (tile.props[key] === undefined) issue(['props', key], 'missing_required');
-    }
-  }
 });
 /** One round button on a state tile (`sh.tile-parts@1`): its label is what VoiceOver reads and is never drawn. A `domain` action is refused by the compiler. */
 const tileDisc = object({
@@ -348,15 +289,19 @@ const tileDisc = object({
   action: ruledAction, ...visibilityFields,
   enabledWhen: enabledWhenSchema.optional(),
 });
-const statusAppearance = object({ icon: symbolSlot, glyph: solidSlot.optional(), fill: fillSlot });
-const statusFaceProps = {
-  states: z.array(object({ state: text(80), appearance: statusAppearance, text: title.optional() })).max(32),
-  fallback: statusAppearance, announcement: z.enum(['none', 'value-change']),
-};
-const overviewFaceProps = { ...statusFaceProps, powerSourceId: id.optional() };
+const artworkPlacement = { placement: z.enum(['icon', 'fill']).optional(), fit: z.enum(['contain', 'cover']).optional(), background: solidLook.optional(), refreshSeconds: z.number().int().min(2).max(3600).optional() };
+const staticArtworkPlacement = { placement: artworkPlacement.placement, fit: artworkPlacement.fit, background: artworkPlacement.background };
+
+export const tileArtworkSchema = z.discriminatedUnion('type', [
+  object({ type: z.literal('asset'), assetId: id, ...artworkPlacement }),
+  object({ type: z.literal('entity-picture'), sourceId: id.optional(), entity: operandSchema.optional(), ...artworkPlacement }),
+  httpRequestRef.extend(artworkPlacement),
+  object({ type: z.literal('static-path'), path: z.string().max(512), ...staticArtworkPlacement }),
+]);
+export type TileArtwork = z.infer<typeof tileArtworkSchema>;
 /**
  * A tile whose look comes from a state style (`sh.state-style@1`): the entity, the library style it applies by id, its own
- * built-in style (used when the style id is unknown or the device lacks the capability) and per-layer overrides.
+ * authored style and per-layer overrides.
  */
 const stateTile = object({
   ...node, type: z.literal('state-tile'), icon: symbol.optional(), binding: stateTileBindingSchema, ...badgeField,
@@ -375,10 +320,7 @@ const stateTile = object({
     swipe: swipeSchema.optional(),
     /** Copy owned by the native Wake face's separate provider feedback line (`sh.wake-tile-face@1`). */
     providerFeedback: object({ label: title, unavailableText: title }).optional(),
-    roomFace: roomCardProps.optional(),
-    overviewFace: object({ ...overviewFaceProps, action: ruledHomeNavigation.optional() }).optional(),
-    words: stateWordsSchema.optional(),
-    openHint: title.optional(),
+    artwork: tileArtworkSchema.optional(),
   }),
   /** Where a tap on the tile goes (`sh.tile-parts@1`). */
   action: navigationAction.optional(),
@@ -386,7 +328,7 @@ const stateTile = object({
    * The exact colour of the tile's icon on a face that is neither filled, an error nor unavailable (`sh.tile-ink@1`): one colour or one for each appearance
    * (`sh.solid-appearance@1`). Absent: the icon stays grey. An unavailable tile ignores it: the icon draws the default grey at 50% opacity.
    */
-  glyphTint: solidLook.optional(),
+  glyphTint: solidSlot.optional(),
   /** The same slot for the symbols of the tile's buttons on a dark face (`sh.tile-ink@1`). Absent: white. A filled face keeps its black 18% button with a white symbol. */
   discGlyphTint: solidLook.optional(),
   /** Off and unreached ground (`sh.tile-ground@1`): exact, or following a rule or an entity's color (`sh.rules@1`). */
@@ -406,37 +348,20 @@ const stateTile = object({
   const issue = (path: PropertyKey[], code: 'missing_required' | 'unknown_field' | 'unknown_variant') => context.addIssue({
     code: 'custom', path, message: code, params: { shCode: code },
   });
-  const wake = tile.binding.projection === 'wake-tile-face@1', room = tile.binding.projection === 'room-state@1';
-  const overview = tile.binding.projection === 'status-overview@1';
-  const camera = tile.binding.projection === CAMERA_PREVIEW_PROJECTION;
+  const wake = tile.binding.projection === 'wake-tile-face@1';
   const projected = tile.binding.projection !== undefined;
   if (projected) {
-    for (const key of ['glyphPlacement', 'bodyDiscId', 'personalization'] as const) if (tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
+    for (const key of ['glyphPlacement', 'bodyDiscId', 'personalization', 'artwork'] as const) if (tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
     if (tile.binding.projection === 'tile-face@1') tile.props.discs?.forEach((disc, index) => { if (disc.holdsProgress !== undefined) issue(['props', 'discs', index, 'holdsProgress'], 'unknown_field'); });
   }
   if (projected && tile.props.swipe) {
     for (const key of ['rest', 'zeroWord', 'zeroAction', 'enabledWhen', 'onDragChange', 'onRelease', 'follow'] as const) if (tile.props.swipe[key] !== undefined) issue(['props', 'swipe', key], 'unknown_field');
     if (tile.props.swipe.commit !== 'release') issue(['props', 'swipe', 'commit'], 'unknown_variant');
   }
-  if ((overview || camera) && tile.icon !== undefined) issue(['icon'], 'unknown_field');
-  if (!overview && !camera && tile.icon === undefined) issue(['icon'], 'missing_required');
-  if (camera) {
-    if (tile.props.openHint === undefined) issue(['props', 'openHint'], 'missing_required');
-    if (tile.action === undefined) issue(['action'], 'missing_required');
-    else if (tile.action.type !== 'present') issue(['action', 'type'], 'unknown_variant');
-    else if (tile.action.ifPresented !== 'reject') issue(['action', 'ifPresented'], 'unknown_variant');
-  } else if (tile.props.openHint !== undefined) issue(['props', 'openHint'], 'unknown_field');
-  if (!overview && tile.props.words !== undefined) issue(['props', 'words'], 'unknown_field');
-  if ((room || overview) && tile.action !== undefined) issue(['action'], 'unknown_field');
-  if (room) {
-    if (tile.props.roomFace === undefined) issue(['props', 'roomFace'], 'missing_required');
-  } else if (tile.props.roomFace !== undefined) issue(['props', 'roomFace'], 'unknown_field');
-  if (overview) {
-    if (tile.props.overviewFace === undefined) issue(['props', 'overviewFace'], 'missing_required');
-  } else if (tile.props.overviewFace !== undefined) issue(['props', 'overviewFace'], 'unknown_field');
+  if (tile.icon === undefined) issue(['icon'], 'missing_required');
   if (!wake) {
     if (tile.props.providerFeedback !== undefined) issue(['props', 'providerFeedback'], 'unknown_field');
-    if (!room && !overview && !camera) return;
+    return;
   } else {
     if (tile.props.providerFeedback === undefined) issue(['props', 'providerFeedback'], 'missing_required');
     if (tile.action === undefined) issue(['action'], 'missing_required');
@@ -444,13 +369,12 @@ const stateTile = object({
   for (const key of ['subtitle', 'progress', 'discs', 'swipe'] as const) {
     if (tile.props[key] !== undefined) issue(['props', key], 'unknown_field');
   }
-  if ((wake || camera) && tile.badge !== undefined) issue(['badge'], 'unknown_field');
+  if (wake && tile.badge !== undefined) issue(['badge'], 'unknown_field');
   for (const key of ['glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen',
     'activeWhen', 'filledWhen', 'errorWhen'] as const) {
     if (tile[key] !== undefined) issue([key], 'unknown_field');
   }
 });
-const navigationGridBinding = object({ sourceId: id, projection: z.literal('navigation-items@1') });
 const gridProps = object({
   minimum: z.enum(['tile@1', 'tile-dynamic-type@1', 'section-wide@1']), maxColumns: integer(1, 4), spacing: space,
   /** The grid keeps at least this many columns, and no tile's own minimum width takes more than its share of them (`sh.grid-min-columns@1`). */
@@ -475,9 +399,19 @@ const localControl = object({
 const button = object({ ...node, type: z.literal('primary-button'), props: empty, icon: symbol.optional(), action: ruledAction, enabledWhen: enabledWhenSchema.optional() });
 const boundControlOption = object({ id, label, selectedWhen: predicateSchema, action: callServiceSchema });
 const boundControlPropsSchema = object({
-  kind: z.enum(['toggle', 'stepper', 'slider', 'choice', 'button']), surface: z.enum(['row', 'tile']).optional(),
+  kind: z.enum(['toggle', 'stepper', 'slider', 'choice', 'button', 'color-picker', 'text-submit', 'time-picker', 'date-picker']), surface: z.enum(['row', 'tile', 'key']).optional(),
+  key: object({ size: z.enum(['compact', 'regular']).optional(), activeIcon: symbol.optional(), activeLabel: label.optional(), activeFill: solidLook.optional() }).optional(),
   isOn: predicateSchema.optional(), value: operandSchema.optional(),
-  range: object({ min: integer(-1_000_000, 1_000_000), max: integer(-1_000_000, 1_000_000), step: integer(1, 1_000_000) }).optional(),
+  range: object({ min: z.number().finite().min(-1_000_000).max(1_000_000), max: z.number().finite().min(-1_000_000).max(1_000_000), step: z.number().finite().min(1e-6).max(1_000_000) }).optional(),
+  ticks: object({ interval: z.number().finite().positive(), labels: z.array(object({ value: z.number().finite(), label: text(40) })).min(1).max(11).optional() }).optional(),
+  holdRepeat: object({ initialDelayMs: integer(200, 2000), repeatIntervalMs: integer(100, 2000) }).optional(),
+  input: object({ placeholder: text(80).optional(), submitLabel: text(40), maxLength: integer(1, 1000), trim: z.boolean().optional(), clearOnSubmit: z.boolean().optional(), autocorrect: z.boolean().optional() }).optional(),
+  limits: object({ min: operandSchema.optional(), max: operandSchema.optional() }).optional(),
+  color: object({ channels: z.array(z.discriminatedUnion('mode', [
+    object({ mode: z.literal('rgb'), value: structuredReadSchema, action: callServiceSchema }),
+    object({ mode: z.literal('hs'), value: structuredReadSchema, action: callServiceSchema }),
+    object({ mode: z.literal('kelvin'), value: operandSchema, range: object({ min: integer(1000, 20000), max: integer(1000, 20000), step: integer(1, 2000) }), action: callServiceSchema }),
+  ])).min(1).max(2), activeMode: operandSchema.optional(), presets: z.array(object({ id, label: text(40), mode: z.enum(['rgb', 'hs', 'kelvin']), value: z.json() })).min(1).max(12).optional() }).optional(),
   format: text(240).optional(),
   commit: commitPolicySchema.optional(),
   follow: followPolicySchema.optional(),
@@ -501,7 +435,7 @@ const boundControlPropsSchema = object({
 const boundControl = object({
   ...node, type: z.literal('bound-control'), icon: symbol.optional(),
   props: boundControlPropsSchema,
-  onAction: callServiceSchema.optional(), offAction: callServiceSchema.optional(), action: callServiceSchema.optional(),
+  onAction: controlAction.optional(), offAction: controlAction.optional(), action: controlAction.optional(),
   onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
 });
@@ -549,7 +483,7 @@ const boundControlNode = object({
   ...node, type: z.literal('bound-control'), icon: symbol.optional(),
   binding: mixedBoundControlBinding.optional(),
   props: mixedBoundControlProps,
-  onAction: callServiceSchema.optional(), offAction: callServiceSchema.optional(), action: callServiceSchema.optional(),
+  onAction: controlAction.optional(), offAction: controlAction.optional(), action: controlAction.optional(),
   onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
 }).superRefine((control, context) => {
@@ -588,7 +522,7 @@ const rowCollection = object({
 });
 const collection = object({
   ...node, type: z.literal('collection'),
-  props: object({ providerId: id, template: z.enum(['rows', 'todo', 'inventory', 'recipes', 'carousel']),
+  props: object({ providerId: id, template: z.enum(['rows', 'inventory', 'recipes', 'carousel']),
     loadingText: title, emptyText: title,
     /** Offers pull-to-refresh on the page. Off unless the document opts in; adds no capability beyond `sh.collection@1`. */
     pullToRefresh: z.boolean().optional(),
@@ -739,45 +673,10 @@ const pinnedActions = object({
     items: z.array(object({ id, title: label, icon: symbol, prominent: z.boolean(), showsTitle: z.boolean(),
       action: compositionActionSchema, role: z.enum(['sort', 'filter', 'create']).optional(), stateProviderId: id.optional() })).max(4) }),
 });
-const statusChip = object({ ...node, type: z.literal('status-chip'), props: object({ sourceId: id, ...statusFaceProps }), action: ruledHomeNavigation.optional(), ...badgeField });
-const roomOverviewTile = object({
-  ...node, type: z.literal('room-overview-tile'),
-  props: object({ sourceId: id, ...overviewFaceProps, /** The words for its states (`sh.state-words@1`). */ words: stateWordsSchema.optional() }), action: ruledHomeNavigation.optional(), ...badgeField,
-});
-const weatherMode = z.enum(['condition', 'precipitation', 'wind']);
-const weatherPanel = object({
-  ...node, type: z.literal('weather-panel'),
-  props: object({
-    sourceId: id, panel: z.enum(['summary', 'hero', 'briefing', 'hourly', 'daily', 'highlights']),
-    modes: z.array(weatherMode).min(1).max(3), initialMode: weatherMode,
-    highlights: z.array(z.enum(['aqi', 'precipitation', 'accumulation', 'humidity', 'cloud',
-      'feels', 'uv', 'wind', 'sun', 'visibility', 'pressure'])).max(11),
-    compactHours: integer(1, 12), regularHours: integer(1, 12),
-    labels: object({ loading: title, empty: title, stale: title, error: title, open: title }),
-  }), action: homeNavigationAction.optional(),
-});
-const remoteNode = object({
-  ...node, type: z.literal('remote-control'), binding: object({ sourceId: id }), props: remoteControlSchema,
-  feedback: remoteFeedbackSchema,
-});
-const cameraTile = object({
-  ...node, type: z.literal('camera-tile'),
-  props: object({ sourceId: id, openHint: title }),
-  action: object({ type: z.literal('present'), modalId: id, arguments: empty, ifPresented: z.literal('reject') }),
-});
-const cameraVideo = object({ ...node, type: z.literal('camera-video'), props: object({ sourceId: id }) });
-const cameraButtons = z.array(object({
-  intent: z.enum(['snapshot', 'sound', 'record']), title, activeTitle: title, busyTitle: title, failureTitle: title,
-  icon: symbol, activeIcon: symbol, failureIcon: symbol, tint: z.enum(['action', 'danger']),
-})).min(1).max(3);
-const cameraControls = object({
-  ...node, type: z.literal('camera-controls'),
-  props: object({ sourceId: id, controls: cameraButtons }),
-});
-const cameraViewer = object({ ...node, type: z.literal('camera-viewer'), props: cameraControls.shape.props });
 const videoNode = object({
-  ...node, type: z.literal('video'), binding: object({ sourceId: id, projection: z.literal('camera-live@1') }),
-  props: object({ controls: cameraButtons.optional() }),
+  ...node, type: z.literal('video'),
+  props: object({ sourceId: id, aspect: z.enum(['source', '1:1', '4:3', '3:2', '16:9', 'card']).optional(), fit: z.enum(['cover', 'contain']).optional(), corner: z.enum(['none', 'card']).optional(), placeholderSymbol: text(80).optional() }),
+  a11y: remoteImageA11y.optional(),
 });
 export type VideoNode = z.infer<typeof videoNode>;
 const settingsControl = object({
@@ -813,7 +712,7 @@ const stackGroup = object({
  * (`overflow`, measured over `fits`; see `stack-layout.ts`). A collapsed stack may use other `spacing` and other `groups`.
  */
 const stackCollapse = object({
-  to: z.literal('vertical'), when: z.array(z.enum(['accessibility-size', 'overflow'])).min(1).max(2),
+  to: z.literal('vertical'), when: z.array(z.enum(['accessibility-size', 'single-pane', 'overflow'])).min(1).max(3),
   fits: z.array(id).max(16).optional(), spacing: space.optional(), groups: z.array(stackGroup).max(16).optional(),
 });
 const stackProps = object({
@@ -868,28 +767,15 @@ export type ShapeNode = z.infer<typeof shapeNode>;
 // MARK: Repeat (`sh.repeat@1`)
 
 /**
- * How a horizontal repeat is cut into pages (`sh.repeat@1`): how many items a page holds in a compact and in a regular-width window (at most 12), the factor
- * the count is scaled by at each of four text sizes (default, large, extra large and the accessibility sizes, each no larger than the one before) down to
- * `minimum` items, whether a page indicator and previous and next buttons show (buttons only in a regular-width window), and the name VoiceOver gives the pager.
- */
-const repeatPaging = object({
-  compact: integer(1, 12), regular: integer(1, 12),
-  scaleByTextSize: z.array(z.number().gt(0).max(1)).length(4).optional(),
-  minimum: integer(1, 12).optional(), indicator: z.boolean().optional(), buttons: z.enum(['never', 'regular-width']).optional(), label: title.optional(),
-  sizing: z.literal('window-class').optional(), buttonPlacement: z.literal('edges').optional(),
-  previousLabel: title.optional(), nextLabel: title.optional(),
-});
-/**
  * A list drawn from a flow or a model record set (`sh.repeat@1`): one copy of its first child for every record from `providerId`, up to `limit`. Inside that child
  * `item` reads a field of the record and `index` its position, checked against the provider's schema. The optional second child is drawn `placeholder.count`
  * times while the flow has not answered; it has no record, so only `index` is allowed in it. The five words say what shows with no list: loading, nothing in
  * it, no data, a failed first load, and a kept list that is out of date.
  */
-export const weatherRecordSetKinds = ['weather-briefing', 'weather-hourly'] as const;
 const repeatProps = object({
-  providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 100).optional(),
-  recordSet: z.enum(weatherRecordSetKinds).optional(),
-  paging: repeatPaging.optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
+  ...repeatCollectionProps,
+  providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 500).optional(),
+  loadMore: object({ label:z.string().max(240).optional(),loadingLabel:z.string().max(240).optional(),retryLabel:z.string().max(240).optional(),trigger:z.enum(['button','near-end']) }).optional(), truncatedText:z.string().max(240).optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
   cellMinHeight: integer(1, 320).optional(), messageMinHeight: integer(1, 320).optional(),
   messageStyle: z.enum(['leading-footnote']).optional(), stalePresentation: z.enum(['hidden']).optional(),
   loadingText: title, emptyText: title, unavailableText: title, errorText: title, staleText: title,
@@ -898,7 +784,6 @@ export type RepeatProps = z.infer<typeof repeatProps>;
 export type RepeatNode = {
   id: string; title: string; type: 'repeat'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; props: RepeatProps; children: CompositionNode[];
 };
-export type RepeatPaging = z.infer<typeof repeatPaging>;
 
 // MARK: Chart and linear gauge (`sh.chart@1`, `sh.linear-gauge@1`)
 /** One point of an inline series: the label under it and its value, which is `null` where it is not known. */
@@ -921,18 +806,22 @@ const chartDomain = z.discriminatedUnion('type', [
   object({ type: z.literal('ceiling'), step: z.number().min(0.000001).max(1e9), min: z.number().min(0).max(1e9), max: z.number().min(0).max(1e9) }),
   object({ type: z.literal('fixed'), min: z.number().min(-1e9).max(1e9), max: z.number().min(-1e9).max(1e9) }),
   object({ type: z.literal('two-step'), minimumStep: operandBase, maximumFractionDigits: integer(0, 6).optional(), factors: z.array(z.number().min(0.000001).max(10)).min(2).max(16).optional() }),
+  object({ type: z.literal('auto'), min: operandBase.optional(), max: operandBase.optional(), padding: z.number().min(0).max(1).optional(), step: z.number().min(1e-6).max(1e9).optional(), includeZero: z.boolean().optional() }),
 ]);
 /** The labels beside the plot and the lines across it: `levels` of each, evenly from the top of the axis to its base. */
 const chartAxis = object({
   levels: integer(2, 6), label: object({ pattern: text(40), digits: integer(0, 6).optional() }).optional(),
-  gridInk: inkSchema.optional(), labelInk: inkSchema.optional(),
+  gridInk: inkSchema.optional(), labelInk: inkSchema.optional(), side: z.enum(['leading', 'trailing']).optional(),
 });
 /** What a bar looks like: the space between bars, the corner radius, the least height of a bar above zero and of an unknown one, and the ink of an unknown one. */
 const chartBar = object({
   gap: z.number().min(0).max(16).optional(), radius: z.number().min(0).max(16).optional(), minimum: z.number().min(0).max(8).optional(), unknownInk: inkSchema.optional(),
 });
 /** What a line, or the edge of an area, looks like: its width in points and whether each known value gets a dot. */
-const chartLine = object({ width: z.number().min(0.5).max(8).optional(), dots: z.boolean().optional() });
+const chartLine = object({ width: z.number().min(0.5).max(8).optional(), dots: z.boolean().optional(), interpolation: z.enum(['linear', 'monotone']).optional() });
+const chartDash = z.tuple([z.number().min(.5).max(32), z.number().min(.5).max(32)]);
+const valueDomain = object({ min: operandBase, max: operandBase });
+export type ValueDomain = z.infer<typeof valueDomain>;
 /**
  * A chart of one series (`sh.chart@1`): bars, a line, or a line over a filled area, in one `tint`, on an axis with thinned labels. It is one accessibility
  * element named by `a11y.label` whose value is the series read out ("Now 94%, 7 PM 40%"); the axis, the marks and the labels are not read separately.
@@ -942,6 +831,9 @@ const chartNode = object({
   props: object({
     mark: z.enum(['bar', 'line', 'area']), series: chartSeries, domain: chartDomain, tint: inkSchema,
     axis: chartAxis.optional(), bar: chartBar.optional(), line: chartLine.optional(),
+    zeroLine: object({ ink: inkSchema, width: z.number().min(.5).max(4).optional(), dash: chartDash.optional() }).optional(),
+    thresholds: z.array(object({ value: operandBase, ink: inkSchema, width: z.number().min(.5).max(4).optional(), dash: chartDash.optional(), label: textValue(40, true).optional() })).min(1).max(4).optional(),
+    readout: object({ pattern: text(40), digits: integer(0, 6).optional() }).optional(),
     /** The plot's height in points. Absent: 76. */
     height: integer(40, 320).optional(),
     /** Which labels under the plot show: `fit` thins them to the width, `all` shows every one, `none` shows none. Absent: `fit`. */
@@ -961,6 +853,7 @@ const gaugeNode = object({
   ...node, type: z.literal('linear-gauge'),
   props: object({
     value: operandBase.optional(), scale: z.enum(['unit', 'percent']).optional(),
+    domain: valueDomain.optional(), gradient: z.enum(['span', 'track']).optional(),
     span: object({ start: operandBase, size: operandBase }).optional(),
     fill: z.enum(['scale', 'span']), stops: z.array(gaugeStop).max(8), track: inkSchema,
     marker: object({ size: z.number().min(6).max(32), ink: inkSchema, border: object({ ink: inkSchema, width: z.number().min(0.5).max(4) }).optional() }).optional(),
@@ -1017,7 +910,8 @@ const dialTicks = object({
  */
 const dialPointer = z.discriminatedUnion('kind', [
   object({ kind: z.literal('tick'), value: operandBase, inner: dialShare, outer: dialShare, width: z.number().min(0.5).max(8), ink: inkSchema }),
-  object({ kind: z.literal('needle'), value: operandBase, ink: inkSchema, tailInk: inkSchema, dotInk: inkSchema, animates: z.boolean().optional() }),
+  object({ kind: z.literal('needle'), value: operandBase, direction: z.enum(['toward', 'from']), ink: inkSchema, tailInk: inkSchema, dotInk: inkSchema, animates: z.boolean().optional() }),
+  object({ kind: z.literal('arrow'), value: operandBase, direction: z.enum(['toward', 'from']), ink: inkSchema, animates: z.boolean().optional() }),
 ]);
 /**
  * A circular gauge (`sh.dial@1`): ticks along a sweep, letters round the rim, a flag, a pointer at a value, and up to three lines of text in the middle. The
@@ -1029,6 +923,8 @@ const dialNode = object({
   props: object({
     sweep: object({ start: z.number().min(-360).max(360), length: z.number().min(1).max(360) }),
     scale: dialScale.optional(),
+    domain: valueDomain.optional(),
+    marks: z.array(object({ value: operandBase, inner: dialShare, outer: dialShare, width: z.number().min(.5).max(8), ink: inkSchema })).min(1).max(8).optional(),
     aspect: z.number().min(0.5).max(2).optional(), centerY: z.number().min(0).max(1).optional(),
     size: object({ points: z.number().min(16).max(512), relativeTo: z.enum(textSizeStyles).optional(), maxPoints: z.number().min(16).max(1024).optional() }).optional(),
     maxWidth: z.number().min(16).max(1024).optional(),
@@ -1156,13 +1052,15 @@ const arcPoint = z.tuple([z.number().min(0).max(1000), z.number().min(0).max(100
 const arcTrackNode = object({
   ...node, type: z.literal('arc-track'),
   props: object({
-    curve: object({ from: arcPoint, control: arcPoint, to: arcPoint }),
+    curve: object({ from: arcPoint, control: arcPoint, to: arcPoint }).optional(),
+    waveform: object({ crossings: object({ up: operandBase, down: operandBase, periodMinutes: integer(1, 10080).optional() }), above: object({ ink: inkSchema, fill: inkSchema.optional() }), below: object({ ink: inkSchema, fill: inkSchema.optional() }) }).optional(),
     box: z.tuple([z.number().min(1).max(1000), z.number().min(1).max(1000)]),
     maxWidth: z.number().min(16).max(1024).optional(),
-    ink: inkSchema, width: z.number().min(0.5).max(8), dash: z.tuple([z.number().min(0.5).max(32), z.number().min(0.5).max(32)]).optional(),
+    ink: inkSchema.optional(), width: z.number().min(0.5).max(8), dash: z.tuple([z.number().min(0.5).max(32), z.number().min(0.5).max(32)]).optional(),
     horizon: object({ from: arcPoint, to: arcPoint, ink: inkSchema, width: z.number().min(0.5).max(8) }).optional(),
     progress: operandBase.optional(), scale: z.enum(['unit', 'percent']).optional(),
-    marker: object({ size: z.number().min(6).max(32), ink: inkSchema }).optional(),
+    marker: object({ size: z.number().min(6).max(32), ink: inkSchema, glow: object({ ink: inkSchema, radius: z.number().min(1).max(32), pulses: z.boolean().optional() }).optional() }).optional(),
+    labels: object({ up: textValue(40, true), down: textValue(40, true), ink: inkSchema.optional() }).optional(),
     /** Whether a right-to-left layout mirrors the arc, so progress still runs from the reading start. Absent: it does. */
     mirrors: z.boolean().optional(),
   }),
@@ -1177,33 +1075,31 @@ export type ArcTrackNode = z.infer<typeof arcTrackNode>;
 export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' | 'titles' | 'icons-and-titles' };
 /** One area of a tab container (`sh.tab-blocks@1`): children drawn once for `tabs` (every tab, or the listed ones), in order with the other areas. */
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
-export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | z.infer<typeof settingsControl> | z.infer<typeof customLightControl> | z.infer<typeof sprinklerControl>
+export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | RemoteImageNode | z.infer<typeof settingsControl> | z.infer<typeof sprinklerControl>
+ | { id: string; title: string; type: 'picture-surface'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; props: PictureSurface }
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof actionTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof cameraTile> | z.infer<typeof cameraVideo> | z.infer<typeof cameraControls> | z.infer<typeof cameraViewer> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
-  binding?: z.infer<typeof navigationGridBinding>; props: z.infer<typeof gridProps>; children: CompositionNode[];
+  props: z.infer<typeof gridProps>; children: CompositionNode[];
 } | {
   id: string; title: string; type: 'section'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: z.infer<typeof sectionProps>; children: CompositionNode[];
 } | {
-  id: string; title: string; type: 'paged-row'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
-  props: z.infer<typeof pagedRowProps>; children: CompositionNode[];
+  id: string; title: string; type: 'carousel'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
+  props: z.infer<typeof carouselProps>; children: CompositionNode[];
 } | {
   id: string; title: string; type: 'local-tabs'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: { stateId: string; transition: 'canonical-swap@1'; resetOnPresentation?: boolean; pinned?: boolean;
     scopeProviderId?: string; showsSelector?: boolean; retainsAutomaticSelection?: boolean;
     automatic?: { tabId: string; selectedWhen: Predicate }[]; fallbackTabId?: string; tabBar?: TabBar };
-  tabs: { id: string; label: string; children: CompositionNode[]; icon?: z.infer<typeof symbol>; centerWhenFits?: boolean; visibleWhen?: Predicate; whenUnknown?: WhenUnknown }[];
+  tabs: { id: string; label: string; children: CompositionNode[]; icon?: z.infer<typeof symbol>; centerWhenFits?: boolean; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; badge?: z.infer<typeof badgeSchema> }[];
   /** The areas, in draw order (`sh.tab-blocks@1`); when present every tab's own `children` is empty. */
   blocks?: TabBlock[];
 } | {
   id: string; title: string; type: 'overlay'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
-  props: { anchors: { childId: string; anchor: OverlayAnchor; inset: z.infer<typeof space> }[] }; children: CompositionNode[];
+  props: { anchors: { childId: string; anchor: OverlayAnchor; inset: z.infer<typeof space>; width?: 'natural' | 'fill' }[] }; children: CompositionNode[];
 } | {
   id: string; title: string; type: 'status-rail'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; props: Record<string, never>; children: CompositionNode[];
-} | {
-  id: string; title: string; type: 'room-section'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
-  props: z.infer<typeof roomSectionProps>; children: CompositionNode[];
 } | {
   id: string; title: string; type: 'stack'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: StackProps; action?: CompositionActionSlot; a11y?: StackA11y; children: CompositionNode[];
@@ -1211,13 +1107,14 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
  | z.infer<typeof chartNode> | z.infer<typeof gaugeNode>
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
-  customLightControl, sprinklerControl, videoNode,
-  textNode, navigationTile, actionTile, stateTile, statusChip, roomOverviewTile, weatherPanel, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema, cameraTile, cameraVideo, cameraControls, cameraViewer,
-  object({ ...node, type: z.literal('tile-grid'), binding: navigationGridBinding.optional(), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
+  object({ ...node, type: z.literal('picture-surface'), props: pictureSurfaceProps }),
+  sprinklerControl, videoNode,
+  textNode, navigationTile, stateTile, settingsLink, roomDeviceControlSchema, bedroomControl,
+  object({ ...node, type: z.literal('tile-grid'), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
   pinnedActions.extend({ children: z.array(compositionNodeSchema).max(1).optional() }),
   infoBox, inlineAlert, statusPill, scheduleEditor,
-  object({ ...node, type: z.literal('paged-row'), props: pagedRowProps, children: z.array(compositionNodeSchema).max(100) }),
+  object({ ...node, type: z.literal('carousel'), props: carouselProps, children: z.array(compositionNodeSchema).min(1).max(100) }),
   object({ ...node, type: z.literal('section'), props: sectionProps, children: z.array(compositionNodeSchema).max(100) }),
   object({ ...node, type: z.literal('local-tabs'), props: object({ stateId: id, transition: z.literal('canonical-swap@1'), resetOnPresentation: z.boolean().optional(), pinned: z.boolean().optional(),
     scopeProviderId: id.optional(), showsSelector: z.boolean().optional(), retainsAutomaticSelection: z.boolean().optional(),
@@ -1226,24 +1123,23 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
     fallbackTabId: id.optional(),
     /** Where the bar sits and how it labels its tabs (`sh.tab-bar@1`). */
     tabBar: object({ placement: z.enum(['bottom', 'top']), labels: z.enum(['by-size', 'icons', 'titles', 'icons-and-titles']) }).optional() }),
-    tabs: z.array(object({ id, label, children: z.array(compositionNodeSchema).max(100), icon: symbol.optional(), centerWhenFits: z.boolean().optional(), ...visibilityFields })).min(2).max(5),
+    tabs: z.array(object({ id, label, children: z.array(compositionNodeSchema).max(100), icon: symbol.optional(), centerWhenFits: z.boolean().optional(), ...visibilityFields, ...badgeField })).min(2).max(5),
     blocks: z.array(object({ id, tabs: z.union([z.literal('all'), z.array(id).min(1).max(5)]), ...visibilityFields, children: z.array(compositionNodeSchema).max(100) })).max(40).optional() }),
-  object({ ...node, type: z.literal('overlay'), props: object({ anchors: z.array(object({ childId: id, anchor: z.enum(overlayAnchors), inset: space })).max(4) }),
+  object({ ...node, type: z.literal('overlay'), props: object({ anchors: z.array(object({ childId: id, anchor: z.enum(overlayAnchors), inset: space, width: z.enum(['natural', 'fill']).optional() })).max(4) }),
     children: z.array(compositionNodeSchema).max(5) }),
   object({ ...node, type: z.literal('status-rail'), props: empty, children: z.array(compositionNodeSchema).max(20) }),
   climateNode,
-  object({ ...node, type: z.literal('room-section'), props: roomSectionProps, children: z.array(compositionNodeSchema).max(100) }),
-  accountHeader, settingsControl,
+  settingsControl,
   bootstrapMessage, notificationBanner,
   componentRef,
   object({ ...node, type: z.literal('stack'), props: stackProps, action: ruledAction.optional(), a11y: stackA11y.optional(), children: z.array(compositionNodeSchema).max(100) }),
-  shapeNode, symbolPart,
-  object({ ...node, type: z.literal('repeat'), props: repeatProps, children: z.array(compositionNodeSchema).min(1).max(2) }),
+  shapeNode, symbolPart, remoteImage,
+  object({ ...node, type: z.literal('repeat'), props: repeatProps, children: z.array(compositionNodeSchema).min(1).max(3) }),
   chartNode, gaugeNode,
   dialNode, arcTrackNode, avatarNode, dialControlNode,
 ])) as unknown as z.ZodType<CompositionNode>;
 export function compositionChildren(node: CompositionNode): CompositionNode[] {
-  return node.type === 'tile-grid' || node.type === 'overlay' || node.type === 'stack' || node.type === 'repeat' || node.type === 'section' || node.type === 'status-rail' || node.type === 'room-section' || node.type === 'paged-row' ? node.children
+  return node.type === 'tile-grid' || node.type === 'overlay' || node.type === 'stack' || node.type === 'repeat' || node.type === 'section' || node.type === 'status-rail' || node.type === 'carousel' ? node.children
     : node.type === 'local-tabs' ? [...node.tabs.flatMap(tab => tab.children), ...(node.blocks ?? []).flatMap(block => block.children)]
       : node.type === 'pinned-actions' ? node.children ?? [] : [];
 }
@@ -1277,7 +1173,7 @@ export const componentEntrySchema = object({
   origin: object({ id, version: integer(1, 9999) }).optional(),
   params: z.array(object({ name: id, kind: z.enum(componentParamKinds), label: label.refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)).optional() }))
     .max(COMPONENT_ENTRY_LIMITS.params).optional(),
-  sources: z.array(object({ id, kind: z.literal('ha-entity'), entityId: object({ type: z.literal('literal'), value: text(160) }) }))
+  sources: z.array(z.union([object({ id, kind: z.literal('ha-entity'), entityId: object({ type: z.literal('literal'), value: text(160) }) }), streamSourceSchema]))
     .max(COMPONENT_ENTRY_LIMITS.sources).optional(),
   /** Data Flows the component owns (`sh.repeat@1`): each use gets its own copy, named like an owned source, and a `providerId` or `sourceId` in the body that names one is rewritten to it. */
   flows: z.array(pipelineSourceSchema).max(COMPONENT_ENTRY_LIMITS.flows).optional(),
@@ -1297,9 +1193,10 @@ const surface = {
 const surfaceGround = z.union([
   z.literal('host'),
   object({
-    type: z.literal('scene'), preset: z.literal('weather-atmosphere@1'), sourceId: id,
+    type: z.literal('scene'), preset: operandSchema,
   }),
 ]);
+export type SurfaceGround = z.infer<typeof surfaceGround>;
 /** A page's column, with the switch that lays its sections out in two sides while the Duo is partly folded (`sh.fold-sides@1`). A sheet has no such switch. */
 const pageLayout = object({
   type: z.literal('column'), padding: insets, spacing: space, maxWidth: width,
@@ -1324,6 +1221,7 @@ const page = object({ ...surface, layout: pageLayout, hides: pageHides.optional(
 const level = object({ ...surface });
 const modal = object({
   ...surface,
+  parameters: presentParametersSchema.optional(),
   layout: object({
     type: z.literal('column'), padding: insets, spacing: space, maxWidth: width,
     scroll: z.literal('content-fit@1'), chrome: z.literal('canonical-page@1'), ground: surfaceGround,
@@ -1334,8 +1232,6 @@ const modal = object({
     fullScreen: z.boolean().optional(),
     /** Fade the root content as one group after the system sheet presentation. */
     reveal: z.literal('grouped').optional(),
-    /** Start Weather panels at their authored modes for a fresh presentation, then share one mode per source across its sheet levels. */
-    weatherModeScope: z.literal('presentation').optional(),
     /** Text in the system navigation subtitle on the modal root; pushed levels do not inherit it. */
     subtitle: textValue(240, true).optional(),
     height: z.discriminatedUnion('type', [
@@ -1351,69 +1247,15 @@ const modal = object({
     }),
   }),
 });
-/**
- * One record page of todo lists: the definition the app used to read from house configuration's `chores.pages`. A `collection`
- * node with the `todo` template names this source's id as its provider; its forms are `<id>-add` and `<id>-edit`.
- * A list's `visibleWhen` accepts only a viewer rule naming user ids, hidden until the user is known (a list is read where
- * only the user id is known).
- */
-const todoEntity = object({ type: z.literal('literal'), value: text(160) });
-export const todoCollectionSource = object({
-  id, kind: z.literal('model'), model: z.literal('todo-collection@1'),
-  inputs: object({
-    title,
-    lists: z.array(object({
-      title: label, entityId: todoEntity, completionScript: todoEntity.optional(),
-      hideCompleted: z.boolean(), hideWhenNoOpenItems: z.boolean(), ...visibilityFields,
-    })).min(1).max(32),
-    addAction: z.discriminatedUnion('type', [
-      object({ type: z.literal('task'), defaultAssignee: text(160, true) }),
-      object({ type: z.literal('grocery'), entityId: todoEntity }),
-      object({ type: z.literal('admin'), entityId: todoEntity }),
-    ]),
-    hideListHeaders: z.boolean(), hiddenByVacation: z.boolean(),
-    empty: object({ title, description: text(2000, true) }),
-    personalization: object({ residentId: id, ownTitle: title, otherTitle: title, ownEmptyDescription: text(2000, true).optional() }).optional(),
-  }),
-});
 const source = z.discriminatedUnion('kind', [
-  object({ id, kind: z.literal('ha-entity'), entityId: value(160, false) }),
+  object({ id, kind: z.literal('ha-entity'), entityId: z.union([value(160,false), object({type:z.literal('present-arg'),name:z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,31}$/),path:z.array(z.string().max(64)).max(8).default([])})]) }),
   z.discriminatedUnion('model', [
     object({ id, kind: z.literal('model'), model: z.literal('settings-provider@1'),
       inputs: object({ providerId: id, domain: z.enum(['household', 'away', 'preferences', 'feedback', 'profile', 'performance']) }) }),
-    object({
-      id, kind: z.literal('model'), model: z.literal('home-status@1'),
-      inputs: object({
-        projection: z.enum(['lights', 'entity']),
-        format: z.enum(['summary', 'room', 'item', 'detail']),
-        entityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(128),
-        rangeEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-      }),
-      labels: object({
-        idle: title, active: title, countSuffix: text(80, true),
-        loading: title, unavailable: title, empty: title, hidden: title,
-      }),
-    }),
-    object({
-      id, kind: z.literal('model'), model: z.literal('home-weather@1'),
-      inputs: object({
-        weatherEntityId: object({ type: z.literal('literal'), value: text(160) }),
-        sunEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        airQualityEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        units: z.literal('source@1'),
-      }),
-    }),
-    object({ id, kind: z.literal('model'), model: z.literal('home-light@1'),
-      inputs: object({ entityId: object({ type: z.literal('literal'), value: text(160) }),
-        memberEntityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(64).optional() }) }),
     ...roomDeviceSourceSchema.options,
     ...deviceProviderSchemas,
     bedroomSourceSchema,
-    remoteSourceSchema,
-    object({ id, kind: z.literal('model'), model: z.literal('vacuum@1'), inputs: vacuumDescriptorSchema }),
-    object({ id, kind: z.literal('model'), model: z.literal('profile-account@1') }),
-    object({ id, kind: z.literal('model'), model: z.literal('camera-stream@1'), inputs: cameraInputs, labels: cameraLabels }),
-    object({ id, kind: z.literal('model'), model: z.literal('power-toggle@1'), inputs: object({ entityId: value(160, false) }) }),
+    streamSourceSchema,
     object({ id, kind: z.literal('model'), model: z.literal('sprinkler-state@1'),
       inputs: object({
         title, lowBatteryPercent: z.number().min(0).max(100),
@@ -1446,30 +1288,9 @@ const source = z.discriminatedUnion('kind', [
         loadingText: title, unavailableText: title,
       }),
     }),
-    object({
-      id, kind: z.literal('model'), model: z.literal('room-navigation@1'),
-      ranking: z.enum(['configured', 'visits-descending-configured-ties@1']),
-      visitScriptEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-      items: z.array(object({
-        id, title, icon: symbol, fill: solidFill,
-        counterEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        visibility: roomVisibility.optional(), visitKey: label.optional(), action: navigationAction, bodyHint: title,
-      })).max(64),
-    }),
     climateSourceSchema,
-    object({
-      id, kind: z.literal('model'), model: z.literal('todo-counts@1'),
-      inputs: object({
-        lists: z.array(object({ entityId: object({ type: z.literal('literal'), value: text(160) }), overdue: z.boolean() })).min(1).max(64),
-      }),
-      labels: object({
-        openSuffix: label, overdueSuffix: label, separator: text(80, true),
-        zeroText: title, loadingText: title, unavailableText: title,
-      }),
-    }),
     object({ id, kind: z.literal('model'), model: z.literal('inventory-list@1'),
       inputs: object({ space: z.enum(['all-food', 'pantry', 'fridge', 'freezer', 'spice-rack', 'cabinet']) }) }),
-    todoCollectionSource,
     pipelineSourceSchema,
     appStateSourceSchema,
   ]),

@@ -1,0 +1,10 @@
+Connections & Requests
+Home Assistant stores the connection and its secrets; published documents hold only request IDs and parameters.
+Reload
+Failed to parse URL from /native/api/http/connections
+Connections
+New Connection
+No connections yet.
+Requests
+New Request
+No requests yet.

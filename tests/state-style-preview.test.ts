@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { arcCrossFadeSeconds, defaultIndicator, previewTile, previewWidths, spokenValue } from '../src/shared/composition/state-style-preview';
-import { builtInStyle, builtInStyles, type StateStyleDefinition } from '../src/shared/composition/state-styles';
+import { stylePreset, stylePresets, type StateStyleDefinition } from '../src/shared/composition/state-styles';
 
-const style = (id: string) => builtInStyle(id)!;
+const style = (id: string) => stylePreset(id)!;
 
 describe('state-style preview, resolved the way the app resolves', () => {
   it('draws every built-in state with a class, a face and words', () => {
-    for (const built of builtInStyles) {
+    for (const built of stylePresets) {
       for (const rule of built.rules) {
         for (const state of rule.states) {
           const tile = previewTile(built, state);
@@ -18,7 +18,7 @@ describe('state-style preview, resolved the way the app resolves', () => {
     }
   });
   it('draws the native Robot glyph per state, including unreadable and unlisted states', () => {
-    const robot = style('robot');
+    const robot = style('robot-vacuum');
     expect(previewTile(robot, 'docked', [], {}, 'fan').icon).toBe('house');
     for (const state of ['idle', 'cleaning', 'mowing', 'paused', 'returning', 'error', 'unavailable', 'unknown', 'demo_new_state', undefined]) {
       expect(previewTile(robot, state, [], {}, 'fan').icon, String(state)).toBe('robotic.vacuum');
@@ -26,7 +26,7 @@ describe('state-style preview, resolved the way the app resolves', () => {
     expect(previewTile(robot, 'docked', [{ state: 'docked', icon: 'bolt' }]).icon).toBe('bolt');
   });
   it('shows the arc in the disc place for a state with no tappable action, and dims it for VoiceOver', () => {
-    const returning = previewTile(style('robot'), 'returning');
+    const returning = previewTile(style('robot-vacuum'), 'returning');
     expect(returning).toMatchObject({ stateClass: 'in-progress', indicator: 'arc-spinner', showsArc: true, discOpacity: 0, acceptsTaps: false });
     expect(returning.voiceOver).toBe('Returning, in progress, dimmed');
     const locking = previewTile(style('lock'), 'locking');
@@ -38,7 +38,7 @@ describe('state-style preview, resolved the way the app resolves', () => {
     expect(opening.voiceOver).toBe('Opening, in progress');
   });
   it('plays the three warning defaults as a pulse', () => {
-    for (const [id, state] of [['lock', 'open'], ['robot', 'paused']] as const) {
+    for (const [id, state] of [['lock', 'open'], ['robot-vacuum', 'paused']] as const) {
       const tile = previewTile(style(id), state);
       expect(tile.stateClass, `${id}/${state}`).toBe('warning');
       expect(tile.indicator).toBe('pulse');
@@ -47,34 +47,34 @@ describe('state-style preview, resolved the way the app resolves', () => {
   });
   it('defaults Error to a wiggle and an authored indicator wins', () => {
     expect(defaultIndicator('error', false)).toBe('wiggle');
-    expect(previewTile(style('robot'), 'cleaning').indicator).toBe('breathe');
-    expect(previewTile(style('detector'), 'on')).toMatchObject({ stateClass: 'error', indicator: 'wiggle' });
+    expect(previewTile(style('robot-vacuum'), 'cleaning').indicator).toBe('breathe');
+    expect(previewTile(style('binary-detector'), 'on')).toMatchObject({ stateClass: 'error', indicator: 'wiggle' });
   });
   it('treats unavailable and unknown as the unknown class: dimmed disc, no taps, never an arc', () => {
     for (const state of ['unavailable', 'unknown', undefined]) {
-      const tile = previewTile(style('switch'), state);
+      const tile = previewTile(style('switch-plain'), state);
       expect(tile).toMatchObject({ stateClass: 'unknown', showsArc: false, discOpacity: 0.5, acceptsTaps: false });
     }
   });
   it('lets a request in flight and a failed request change the class from the same frame', () => {
-    const flight = previewTile(style('switch'), 'on', [], { inFlight: true });
+    const flight = previewTile(style('switch-plain'), 'on', [], { inFlight: true });
     expect(flight).toMatchObject({ stateClass: 'in-progress', indicator: 'arc-spinner', showsArc: true });
-    expect(previewTile(style('switch'), 'on', [], { failed: true })).toMatchObject({ stateClass: 'error', indicator: 'wiggle' });
+    expect(previewTile(style('switch-plain'), 'on', [], { failed: true })).toMatchObject({ stateClass: 'error', indicator: 'wiggle' });
     expect(previewTile(style('lock'), 'locked', [], { inFlight: true })).toMatchObject({ showsArc: true, acceptsTaps: false });
   });
   it('applies a tile override layer by layer, and the colour token sets only the face', () => {
-    const tile = previewTile(style('switch'), 'on', [{ state: 'on', text: 'Running', colour: 'lit', indicator: 'bounce', icon: 'bolt' }]);
+    const tile = previewTile(style('switch-plain'), 'on', [{ state: 'on', text: 'Running', colour: 'lit', indicator: 'bounce', icon: 'bolt' }]);
     expect(tile).toMatchObject({ text: 'Running', indicator: 'bounce', stateClass: 'resting', colour: { class: 'resting', active: true } });
-    expect(previewTile(style('switch'), 'on', [{ state: 'on', colour: 'unlit' }]).colour).toEqual({ class: 'resting', active: false });
+    expect(previewTile(style('switch-plain'), 'on', [{ state: 'on', colour: 'unlit' }]).colour).toEqual({ class: 'resting', active: false });
   });
   it('draws the node icon when no layer gives a glyph, and a plain circle only without one', () => {
-    const bare: StateStyleDefinition = { ...style('switch'), rules: [{ states: ['on'], class: 'resting', active: true }] };
+    const bare: StateStyleDefinition = { ...style('switch-plain'), rules: [{ states: ['on'], class: 'resting', active: true }] };
     expect(previewTile(bare, 'on', [], {}, 'fan.fill').icon).toBe('fan.fill');
     expect(previewTile(bare, 'on').icon).toBe('circle');
     expect(previewTile(bare, 'on', [{ state: 'on', icon: 'bolt' }], {}, 'fan.fill').icon).toBe('bolt');
   });
   it('reads a state the map lacks through the fallback', () => {
-    expect(previewTile(style('switch'), 'mystery')).toMatchObject({ stateClass: 'unknown', text: 'Mystery' });
+    expect(previewTile(style('switch-plain'), 'mystery')).toMatchObject({ stateClass: 'unknown', text: 'Mystery' });
   });
   it('does not repeat the class when the words already say it', () => {
     expect(spokenValue('Low battery warning', 'warning')).toBe('Low battery warning');
@@ -88,7 +88,7 @@ describe('state-style preview, resolved the way the app resolves', () => {
 
 describe('state-style preview, a colour token is cosmetic', () => {
   it('keeps in-progress, the arc and the spoken class when lit is set on returning', () => {
-    const tile = previewTile(builtInStyle('robot')!, 'returning', [{ state: 'returning', colour: 'lit' }]);
+    const tile = previewTile(stylePreset('robot-vacuum')!, 'returning', [{ state: 'returning', colour: 'lit' }]);
     expect(tile).toMatchObject({ stateClass: 'in-progress', showsArc: true, colour: { class: 'in-progress', active: true } });
     expect(tile.voiceOver).toBe('Returning, in progress, dimmed');
   });
@@ -101,7 +101,7 @@ describe('state-style preview, a colour token is cosmetic', () => {
   });
   it('never changes the spoken value', () => {
     for (const colour of ['lit', 'unlit'] as const) {
-      expect(previewTile(style('switch'), 'on', [{ state: 'on', colour }]).voiceOver).toBe(previewTile(style('switch'), 'on').voiceOver);
+      expect(previewTile(style('switch-plain'), 'on', [{ state: 'on', colour }]).voiceOver).toBe(previewTile(style('switch-plain'), 'on').voiceOver);
     }
   });
 });

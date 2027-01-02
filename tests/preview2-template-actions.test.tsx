@@ -6,13 +6,15 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay, houseFrom, type Overlay } from '../src/preview2/projections';
 import type { CompositionDocument } from '../src/shared/composition/schema';
-import { securitySystemRef, securitySystemTemplate } from '../src/shared/composition/security-system-template';
+import { installTemplate, securitySystem, templateRef } from '../src/shared/composition/templates';
 
 afterEach(cleanup);
 const home = homeDomains.document as unknown as CompositionDocument;
 const base = home.pages[0];
-const document_ = { ...home, componentLibrary: [securitySystemTemplate], navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
-  pages: [{ ...base, toolbar: { type: 'inherit' }, components: [securitySystemRef('one', 'alarm_control_panel.demo_one'), securitySystemRef('two', 'alarm_control_panel.demo_two')] }], modals: [] } as unknown as CompositionDocument;
+const installed = installTemplate(home, securitySystem);
+const ref = (id: string) => templateRef(securitySystem, id, installed.installed, { entityId: `alarm_control_panel.demo_${id}` });
+const document_ = { ...installed.document, navigation: { ...home.navigation, tabs: [], initialPageId: base.id, initialTabId: null },
+  pages: [{ ...base, toolbar: { type: 'inherit' }, components: [ref('one'), ref('two')] }], modals: [] } as unknown as CompositionDocument;
 const house = houseFrom({ states: ['one', 'two'].map(name => ({ entityId: `alarm_control_panel.demo_${name}`, name, state: 'disarmed' })) });
 
 function Shown() {

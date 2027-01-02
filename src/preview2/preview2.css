@@ -6,13 +6,10 @@
 .sh-preview2 {
   all: initial; box-sizing: border-box; display: block; position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden;
   color-scheme: dark; color: #fff; font: 400 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
-  --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --action: #409CFF; --fill-action: #0071E3; --danger: #FF6961; --warn: #FFB340; --ok: #30D158;
+  --bg: #111622; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --action: #409CFF; --fill-action: #0071E3; --danger: #FF6961; --warn: #FFB340; --ok: #30D158;
   --tile-bg: rgba(28, 28, 30, .66); --tile-bg-dense: rgba(20, 20, 22, .78); --module: rgba(28, 28, 30, .66); --sep: rgba(255, 255, 255, .14); --press: rgba(255, 255, 255, .1);
   --glass-bg: rgba(255, 255, 255, .13); --glass-border: rgba(255, 255, 255, .28); --glass-rim: rgba(255, 255, 255, .18); --glass-shadow: 0 6px 18px rgba(0, 0, 0, .22);
   --fam-neutral-glyph: #8E8E93; --fam-lights-glyph: #FF9630; --fam-lights-fill: #7A4A00;
-  --fam-groceries-glyph: #E0916F; --fam-groceries-fill: #802200; --fam-chore-resident1-glyph: #8FA0FF; --fam-chore-resident1-fill: #0022CC;
-  --fam-chore-resident2-glyph: #FF8CF7; --fam-chore-resident2-fill: #B410AE; --fam-chore-unassigned-glyph: #FF8FBF; --fam-chore-unassigned-fill: #C2127A;
-  --fam-chore-home-glyph: #B98CFF; --fam-chore-home-fill: #6600CC;
   --sh-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   --sel: var(--studio-selection, #03a9f4); --ease-sheet: cubic-bezier(.32, .72, 0, 1); --ease-standard: cubic-bezier(.4, 0, .2, 1);
 
@@ -36,13 +33,14 @@
   .device-model[data-pan] .sh-layer { cursor: grab; }
   .sh-layer input, .sh-layer textarea { user-select: text; -webkit-user-select: text; }
   .sh-layer img { -webkit-user-drag: none; }
-  .sh-screen { position: absolute; inset: 0; background: #111723; isolation: isolate; text-align: left; overflow: hidden; }
+  .sh-screen { position: absolute; inset: 0; background: var(--bg); isolation: isolate; text-align: left; overflow: hidden; }
 
   /* Wallpaper: one still layer under every page, the base colour under the canonical scrim. */
-  .sh-wall { position: absolute; inset: 0; z-index: 0; background: radial-gradient(120% 60% at 20% 8%, #2c4262 0, transparent 60%), radial-gradient(90% 50% at 90% 80%, #3b2a22 0, transparent 70%), #111723; }
+  .sh-wall { position: absolute; inset: 0; z-index: 0; background: var(--bg); }
+  .sh-wall[data-background=downloaded] { background: radial-gradient(120% 60% at 20% 8%, #2c4262 0, transparent 60%), radial-gradient(90% 50% at 90% 80%, #3b2a22 0, transparent 70%), #111723; }
   .sh-wall { overflow: hidden; }
   .sh-wall-image { position: absolute; inset: -28px; background-size: cover; background-position: center; }
-  .sh-wall::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .44) 0, rgba(0, 0, 0, .45) 28%, rgba(0, 0, 0, .46) 50%, rgba(0, 0, 0, .52) 75%, rgba(0, 0, 0, .64) 100%); }
+  .sh-wall[data-background=downloaded]::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .44) 0, rgba(0, 0, 0, .45) 28%, rgba(0, 0, 0, .46) 50%, rgba(0, 0, 0, .52) 75%, rgba(0, 0, 0, .64) 100%); }
   .sh-status { position: absolute; inset: 0 0 auto 0; height: var(--sh-safe-top); z-index: 40; pointer-events: none; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 30px 12px; font: 600 17px/1 var(--sh-font); }
   .sh-island { position: absolute; left: 50%; top: 11px; width: 120px; height: 34px; margin-left: -60px; border-radius: 17px; background: #000; }
   /* The closed Duo's status items at the portrait turns: the time over the connection mark on the rail's centre line, in the region kept clear around the camera (A1, A2). Centres are placed by `rail-layout.ts`. */
@@ -94,7 +92,7 @@
   /* Nodes, selection and rules */
   .sh-node { position: relative; min-width: 0; --ring-r: 28px; }
   .sh-node[data-type=status-chip], .sh-node[data-type=room-chip], .sh-node[data-type=status-pill], .sh-node[data-type=primary-button] { --ring-r: 999px; }
-  .sh-node[data-type=section], .sh-node[data-type=room-section], .sh-node[data-type=tile-grid], .sh-node[data-type=status-rail], .sh-node[data-type=paged-row], .sh-node[data-type=local-tabs] { --ring-r: 16px; }
+  .sh-node[data-type=section], .sh-node[data-type=room-section], .sh-node[data-type=tile-grid], .sh-node[data-type=status-rail], .sh-node[data-type=carousel], .sh-node[data-type=local-tabs] { --ring-r: 16px; }
   [data-selected] { position: relative; }
   [data-selected]::after { content: ''; position: absolute; inset: -6px; border: 3px solid var(--sel); border-radius: var(--ring-r, 24px); box-shadow: 0 0 0 1px #fff; pointer-events: none; z-index: 6; }
   .sh-sheet[data-selected]::after { inset: 0; border-radius: 38px 38px 0 0; }
@@ -135,7 +133,7 @@
   .sh-hbar-thumb { position: absolute; top: 1px; bottom: 1px; border-radius: 3px; background: rgba(255, 255, 255, .55); cursor: grab; }
   .sh-hbar-thumb:hover, .sh-hbar-thumb:active { background: rgba(255, 255, 255, .85); }
   .sh-dots { display: flex; justify-content: center; gap: 6px; padding: 8px 0 0; } .sh-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .3); } .sh-dots i[data-on] { background: #fff; }
-  .sh-local-tabs { display: flex; flex-direction: column; gap: 12px; } .sh-local-tab-body { display: flex; flex-direction: column; gap: var(--gap, 12px); }
+  .sh-local-tabs { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; } .sh-local-tab-body { display: flex; flex-direction: column; gap: var(--gap, 12px); width: 100%; min-width: 0; }
   /* The app's segmented control (`UKSegmentedChoice`, a `UISegmentedControl` at least 44 high): a capsule, the chosen segment grey on dark and white on light. */
   .sh-segments { display: inline-flex; padding: 2px; border-radius: 22px; background: light-dark(rgba(118, 118, 128, .12), rgba(118, 118, 128, .24)); gap: 2px; }
   .sh-local-tabs > .sh-segments { display: flex; }
@@ -181,6 +179,33 @@
   .sh-state-tile.sh-ground-error .sh-tile-body .sh-tile-title { color: var(--neutral-ink, var(--ink)); }
   .sh-state-tile.sh-ground-error .sh-tile-body .sh-tile-line { color: var(--danger); }
   .sh-tile-glyph { color: var(--glyph, var(--fam-neutral-glyph)); display: inline-flex; }
+  .sh-tile-artwork-badge { display: inline-flex; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
+  .sh-tile-artwork-badge[data-fit=contain] { padding: 4px; }
+  .sh-tile-artwork-image { width: 100%; height: 100%; display: block; }
+  .sh-tile-artwork-preload { display: none; }
+  .sh-tile-artwork-fill { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: 0; pointer-events: none; }
+  .sh-tile-artwork-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.60) 50%, rgba(0,0,0,.12) 100%); }
+  .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-body { position: relative; z-index: 2; }
+  .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-title, .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-line, .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-glyph { color: #fff !important; }
+  .sh-inline-alert { --sh-alert-cutout: #1c1c1e; --sh-alert-error: var(--danger); display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 0; color: var(--ink); }
+  .sh-inline-alert[data-surface=wallpaper] { padding: 14px 16px; border-radius: 14px; background: var(--tile-bg); color: #fff; }
+  .sh-inline-alert[data-severity=warning][data-surface=sheet] { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .sh-inline-alert[data-severity=warning][data-surface=wallpaper], .sh-inline-alert[data-severity=error][data-surface=wallpaper] { background: var(--tile-bg-dense); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 15%, transparent); }
+  .sh-inline-alert[data-severity=error][data-surface=wallpaper] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 15%, transparent); }
+  .sh-inline-alert[data-surface=sheet] { --sh-alert-cutout: var(--sheet-ground); --sh-alert-error: var(--danger); }
+  .sh-inline-alert[data-severity=warning][data-surface=sheet] { --sh-alert-cutout: color-mix(in srgb, var(--warn) 14%, var(--sheet-ground)); }
+  .sh-inline-alert-glyph { display: inline-flex; flex: none; color: var(--action); }
+  .sh-inline-alert-symbol { display: inline-flex; }
+  .sh-inline-alert[data-severity=warning] .sh-inline-alert-glyph { color: var(--warn); }
+  .sh-inline-alert[data-severity=error] .sh-inline-alert-glyph { color: var(--sh-alert-error); }
+  .sh-inline-alert[data-severity=error][data-surface=sheet] .sh-inline-alert-copy { color: var(--sh-alert-error); }
+  .sh-inline-alert[data-severity=error][data-surface=sheet] .sh-inline-alert-action { color: var(--action); }
+  .sh-sheet:not([data-appearance=dark]) .sh-inline-alert[data-severity=error][data-surface=sheet] { --sh-alert-error: #b31c1c; }
+  @media (prefers-color-scheme: dark) { .sh-sheet:not([data-appearance=light]) .sh-inline-alert[data-severity=error][data-surface=sheet] { --sh-alert-error: var(--danger); } }
+  .sh-inline-alert-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 400 15px/1.3 var(--sh-font); }
+  .sh-inline-alert-copy strong { font-weight: 600; }
+  .sh-inline-alert-action { align-self: flex-start; min-height: 44px; color: var(--action); text-align: left; }
+  .sh-inline-alert[data-ax-stack] { flex-direction: column; }
   /* The default tile ink (`sh.tile-ink-default@1`, `build/design/sim-fidelity-contract.md`, section 1): on a dark face (idle, tinted, warning) an icon with no colour of its own
      and the state line draw the primary ink (white on a page and in a dark sheet, black in a light sheet). A lit or filled face, an error, an unavailable tile and an authored
      tint keep theirs; the title, the chevron and the accessory ink are not touched. `data-ink="muted"` on the preview root draws the ink of an app that predates the id, and is what the gate `tile-ink-gate.ts` sets while it is off. */
@@ -190,8 +215,6 @@
   .sh-sheet:not([data-appearance=dark]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=dark]) .sh-tile[data-disabled] { --fam-neutral-glyph: #818186; }
   @media (prefers-color-scheme: dark) { .sh-sheet:not([data-appearance=light]) .sh-tile.sh-unavailable, .sh-sheet:not([data-appearance=light]) .sh-tile[data-disabled] { --fam-neutral-glyph: #8E8E93; } }
   &[data-ink=muted] .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #8E8E93; } &[data-ink=muted] .sh-sheet:not([data-appearance=dark]) .sh-tile:not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) { --fam-neutral-glyph: #818186; }
-  .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: 1; }
-  &[data-ink=muted] .sh-dv-lighttile[data-off]:not([data-state=unavailable]) .sh-row-copy > span:last-child { opacity: .8; }
   &[data-ink=muted] .sh-tile:not(.sh-state-tile):not(.sh-lit):not(.sh-dark-ink):not([data-error]):not(.sh-unavailable):not([data-disabled]) .sh-tile-line { color: var(--ink-2); }
   .sh-tile-title { font-size: 15px; font-weight: 700; line-height: 1.25; } .sh-tile-line { font-size: 13px; line-height: 1.25; color: var(--ink-2); }
   .sh-tile-text-ink { display: inline-block; max-width: 100%; vertical-align: top; }
@@ -207,6 +230,11 @@
   .sh-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-radius: 18px; background: var(--module); }
   .sh-pill span { color: var(--ink-2); font-size: 13px; }
   .sh-pill > .sh-tone-neutral { color: var(--ink-2); }
+  .sh-rail .sh-pill { min-height: 48px; border-radius: 24px; padding: 4px 16px 4px 12px; }
+  .sh-pill-copy { display: flex; flex-direction: column; align-items: flex-start; }
+  .sh-pill-copy > strong { color: inherit; }
+  .sh-pill.sh-colored { background: linear-gradient(to bottom, rgba(255,255,255,.12), rgba(255,255,255,0)), var(--fill); color: var(--glyph, white); }
+  .sh-pill.sh-colored span { color: inherit; }
   .sh-tone-ok, .sh-tone-success { color: var(--ok); } .sh-tone-warning { color: var(--warn); } .sh-tone-danger { color: var(--danger); } .sh-tone-active { color: var(--action); } .sh-tone-unavailable { color: var(--ink-3); }
   .sh-info { padding: 14px 16px; border-radius: 22px; background: var(--module); font-size: 15px; } .sh-info.sh-tone-success { color: var(--ink); box-shadow: inset 3px 0 0 var(--ok); }
   .sh-text { color: var(--ink); } .sh-text-headline { font-weight: 600; } .sh-text-caption1 { font-size: 12px; color: var(--ink-2); } .sh-text-subheadline { font-size: 15px; color: var(--ink-2); }
@@ -214,6 +242,10 @@
   .sh-text[data-state=loading], [data-state=loading] { opacity: .5; }
   .sh-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; background: var(--module); border-radius: 22px; text-align: left; }
   .sh-section-module-list :is(.sh-row, .sh-dropdown) { border-radius: 0; background: none; }
+  .sh-repeat .sh-row { border-radius: 0; background: transparent; }
+  .sh-sheet .sh-row { background: transparent; border-radius: 0; }
+  .sh-sheet .sh-stack-module .sh-row { background: var(--module); border-radius: 22px; }
+  .sh-sheet .sh-section-module-list .sh-row { background: none; border-radius: 0; }
   .sh-row-glyph { color: var(--action); display: inline-flex; } .sh-row-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sh-row-primary { flex: 1; font-size: 17px; } .sh-row-copy .sh-row-primary { flex: none; } .sh-row-secondary { font-size: 13px; color: var(--ink-3); } .sh-row-value { color: var(--ink-2); }
   .sh-row > svg:last-child { color: var(--ink-3); }
@@ -229,6 +261,10 @@
   /* A segmented choice is a bare row: its title line, then the control across the row (`UKRowView.setBody`). */
   .sh-control:has(> .sh-segments) { flex-wrap: wrap; row-gap: 0; padding-block: 0 8px; background: transparent; }
   .sh-control:has(> .sh-segments) > .sh-row-primary { display: flex; align-items: center; min-height: 36px; } .sh-control > .sh-segments { flex: 1 0 100%; }
+  .sh-control[data-kind="text-field"] { flex-wrap: wrap; row-gap: 4px; background: transparent; }
+  .sh-control[data-kind="text-field"] > .sh-row-primary { flex: 1 0 100%; }
+  .sh-control[data-kind="text-field"] > .sh-field { flex: 1 0 100%; min-width: 0; width: 100%; box-sizing: border-box; color: var(--ink); background: transparent; padding-inline: 0; border-radius: 0; }
+  .sh-control[data-kind="text-field"] > .sh-field::placeholder { color: var(--ink-3); opacity: 1; }
   .sh-control:has(.sh-control-failure) { flex-wrap: wrap; } .sh-control-failure { flex: 1 0 100%; font-size: 13px; color: var(--danger, #ff453a); }
   /* The check face (`sh.check-face@1`): one checkbox row, a circle the size of the title in the leading slot. */
   .sh-control-check { min-height: 44px; padding: 11px 16px; } .sh-control-check > button { display: flex; align-items: center; gap: 14px; flex: 1; text-align: left; min-height: 24px; }
@@ -262,20 +298,16 @@
   .sh-sheet { --sheet-ground: #F2F2F7; --sheet-cell: #fff; --ink: #000; --ink-2: rgba(60, 60, 67, .76); --ink-3: rgba(60, 60, 67, .6); --tile-bg: #fff; --tile-bg-dense: #fff; --module: #fff; --sep: rgba(60, 60, 67, .29); --action: #0066CC; --warn: #995400; --danger: #C21717; --bar-bottom: 0px; --bottom-pad: calc(var(--sh-safe-bottom) + 24px);
     position: relative; width: 100%; display: flex; flex-direction: column; max-height: calc(100% - var(--sh-sheet-top)); background: var(--sheet-ground); color: var(--ink); color-scheme: light; border-radius: 38px 38px 0 0; overflow: hidden; box-shadow: 0 -4px 30px rgba(0, 0, 0, .25); }
   .sh-sheet[data-appearance=dark] { --sheet-ground: #1C1C1E; --sheet-cell: #2C2C2E; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --tile-bg: #2C2C2E; --tile-bg-dense: #2C2C2E; --module: #2C2C2E; --sep: rgba(255, 255, 255, .14); --action: #409CFF; --warn: #FFB340; --danger: #FF6961; color-scheme: dark; }
+  .sh-sheet[data-ground=scene] { --module: rgba(28, 28, 30, .66); --tile-bg: rgba(28, 28, 30, .66); --tile-bg-dense: rgba(28, 28, 30, .66); }
+  .sh-scene-ground { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .sh-scene-ground canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
+  .sh-scene-ground[data-ready] canvas { opacity: 1; }
+  .sh-sheet .sh-grabber, .sh-sheet .sh-sheet-bar, .sh-sheet .sh-scroll { position: relative; z-index: 1; }
+  @media (prefers-reduced-transparency: reduce) { .sh-sheet[data-ground=scene] { --module: #2C2C2E; --tile-bg: #2C2C2E; --tile-bg-dense: #2C2C2E; } }
+  @media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) { .sh-scene-ground canvas { display: none; } }
   @media (prefers-color-scheme: dark) { .sh-sheet { --sheet-ground: #1C1C1E; --sheet-cell: #2C2C2E; --ink: #fff; --ink-2: rgba(235, 235, 245, .85); --ink-3: rgba(235, 235, 245, .6); --tile-bg: #2C2C2E; --tile-bg-dense: #2C2C2E; --module: #2C2C2E; --sep: rgba(255, 255, 255, .14); --action: #409CFF; --warn: #FFB340; --danger: #FF6961; color-scheme: dark; } }
   /* The Studio's Appearance setting is Light: a `system` sheet stays light under a dark browser (the media rule above would darken it). */
   .sh-sheet[data-appearance=light] { --sheet-ground: #F2F2F7; --sheet-cell: #fff; --ink: #000; --ink-2: rgba(60, 60, 67, .76); --ink-3: rgba(60, 60, 67, .6); --tile-bg: #fff; --tile-bg-dense: #fff; --module: #fff; --sep: rgba(60, 60, 67, .29); --action: #0066CC; --warn: #995400; --danger: #C21717; color-scheme: light; }
-  /* Static sRGB stops from native WeatherAtmosphereStyle; native alone draws the decoration. */
-  .sh-sheet[data-atmosphere=sunny] { background: linear-gradient(in srgb, rgb(13% 40% 78%), rgb(5% 17% 40%)); }
-  .sh-sheet[data-atmosphere=night] { background: linear-gradient(in srgb, rgb(7% 9% 27%), rgb(2% 3% 10%)); }
-  .sh-sheet[data-atmosphere=clouds] { background: linear-gradient(in srgb, rgb(28% 36% 46%), rgb(11% 15% 22%)); }
-  .sh-sheet[data-atmosphere=fog] { background: linear-gradient(in srgb, rgb(34% 39% 44%), rgb(15% 18% 22%)); }
-  .sh-sheet[data-atmosphere=rain] { background: linear-gradient(in srgb, rgb(20% 28% 40%), rgb(7% 11% 19%)); }
-  .sh-sheet[data-atmosphere=storm] { background: linear-gradient(in srgb, rgb(19% 16% 33%), rgb(6% 5% 13%)); }
-  .sh-sheet[data-atmosphere=snow] { background: linear-gradient(in srgb, rgb(30% 40% 52%), rgb(12% 18% 28%)); }
-  .sh-sheet[data-atmosphere=wind] { background: linear-gradient(in srgb, rgb(14% 40% 46%), rgb(5% 16% 20%)); }
-  .sh-sheet[data-atmosphere=exceptional] { background: linear-gradient(in srgb, rgb(45% 25% 12%), rgb(17% 9% 5%)); }
-  .sh-sheet[data-atmosphere=neutral] { background: linear-gradient(in srgb, rgb(22% 30% 42%), rgb(8% 11% 18%)); }
   /* A state tile with a fill keeps its white ink on a light sheet: the sheet's ink rule would blacken it; on a clipped band, white ink stays inside the clipped band copy so the light remainder keeps dark ink. */
   .sh-sheet .sh-state-tile[class*=sh-fill-ink-]:not([data-band-clip=true]) .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-]:not([data-band-clip=true]) .sh-tile-glyph,
   .sh-sheet .sh-state-tile[class*=sh-fill-ink-][data-band-clip=true] .sh-tile-band-ink .sh-tile-title, .sh-sheet .sh-state-tile[class*=sh-fill-ink-][data-band-clip=true] .sh-tile-band-ink .sh-tile-glyph { color: #fff; }
@@ -433,29 +465,6 @@
   .sh-state-message { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 32px; text-align: center; }
   .sh-state-glyph { color: var(--ink-3); display: inline-flex; margin-bottom: 4px; } .sh-state-title { font: 700 22px/1.2 var(--sh-font); } .sh-state-text { color: var(--ink-2); font-size: 17px; }
   .sh-tile[data-error] .sh-tile-line { color: var(--danger); }
-  .sh-wx { color: #fff; } .sh-wx-card, .sh-wx-highlights { padding: 16px; border-radius: 26px; background: var(--module); } .sh-wx-card { display: flex; flex-direction: column; gap: 12px; }
-  .sh-wx hr { border: 0; height: 1px; margin: 0; background: rgba(255, 255, 255, .14); }
-  .sh-wx-head { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; } .sh-wx-lead { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .sh-wx-label { font-size: 17px; font-weight: 600; } .sh-wx-temp { flex: none; display: flex; align-items: center; gap: 8px; color: rgba(235, 235, 245, .6); }
-  .sh-wx-num, .sh-wx-hero-num { color: #fff; font: 200 64px/1.12 -apple-system, "SF Pro Display", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  .sh-wx-title { font-size: 15px; font-weight: 600; color: rgba(235, 235, 245, .6); } .sh-wx-brief { font-size: 15px; line-height: 1.3; } .sh-wx-brief[data-pending] { color: rgba(235, 235, 245, .6); }
-  .sh-wx-hero { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 0; }
-  .sh-wx-hours { display: flex; } .sh-wx-hour { flex: 1; min-width: 0; min-height: 72px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-block: 4px; }
-  .sh-wx-hours[data-forecast] { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .sh-wx-hours[data-forecast]::-webkit-scrollbar { display: none; }
-  .sh-wx-hours[data-forecast]:focus-visible { outline-offset: -2px; }
-  .sh-wx-hour[data-forecast] { flex: 0 0 calc(100% / var(--sh-wx-hours-per-page)); min-width: calc(44px * var(--sh-text-scale, 1)); min-height: 104px; gap: 4px; padding-inline: 2px; text-align: center; overflow-wrap: anywhere; scroll-snap-align: start; }
-  .sh-wx-hour i, .sh-wx-day i { display: block; background: rgba(255, 255, 255, .18); border-radius: 99px; } .sh-wx-hour i:nth-child(1) { width: 28px; height: 8px; } .sh-wx-hour i:nth-child(2) { width: 22px; height: 22px; border-radius: 50%; } .sh-wx-hour i:nth-child(3) { width: 24px; height: 8px; }
-  .sh-wx-hour-time { color: rgba(235, 235, 245, .6); font-size: calc(13px * var(--sh-text-scale, 1)); font-weight: 600; } .sh-wx-forecast-glyph { display: grid; min-height: 26px; place-items: center; }
-  .sh-wx-forecast-primary, .sh-wx-day-primary, .sh-wx-day-secondary { font-size: calc(15px * var(--sh-text-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .sh-wx-forecast-secondary { color: rgba(235, 235, 245, .6); font-size: calc(13px * var(--sh-text-scale, 1)); font-variant-numeric: tabular-nums; }
-  .sh-wx-days { display: flex; flex-direction: column; gap: 12px; } .sh-wx-day { display: flex; align-items: center; gap: 12px; } .sh-wx-day i:nth-child(1) { width: 44px; height: 8px; } .sh-wx-day i:nth-child(2) { width: 22px; height: 22px; border-radius: 50%; } .sh-wx-day i:nth-child(3) { flex: 1; height: 8px; }
-  .sh-wx-days[data-forecast] { gap: 0; } .sh-wx-day[data-forecast] { min-height: 52px; border-top: 1px solid rgba(255, 255, 255, .14); flex-wrap: wrap; }
-  .sh-wx-day[data-forecast]:first-child { border-top: 0; } .sh-wx-day-name { flex: 0 0 calc(48px * var(--sh-text-scale, 1)); font-size: calc(15px * var(--sh-text-scale, 1)); font-weight: 700; }
-  .sh-wx-day[data-forecast] .sh-wx-forecast-glyph { flex: 0 0 32px; } .sh-wx-day-primary { margin-left: auto; } .sh-wx-day-secondary { min-width: 40px; text-align: right; }
-  .sh-wx-forecast-message { min-height: 72px; display: grid; place-items: center; margin: 0; color: rgba(235, 235, 245, .6); font-size: 15px; text-align: center; }
-  .sh-wx-highlights { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; background: none; padding: 0; }
-  .sh-wx-high { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 104px; padding: 14px; border-radius: 22px; background: var(--module); } .sh-wx-high-name { font-size: 13px; font-weight: 600; color: rgba(235, 235, 245, .6); } .sh-wx-high i { width: 56%; height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .18); }
   .sh-room-grid .sh-tile { min-height: 150px; } .sh-anchored { justify-content: space-between; } .sh-two-lines { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .sh-device { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 22px; background: var(--module); } .sh-device-title { font-size: 17px; font-weight: 600; } .sh-device-footnote { font-size: 13px; color: var(--ink-3); }
   .sh-device .sh-segments { display: flex; } .sh-device .sh-segments > [role=radio] { flex: 1; min-height: 32px; display: grid; place-items: center; padding: 0 8px; font-size: 13px; font-weight: 500; } .sh-weekdays { gap: 0; }
@@ -465,22 +474,11 @@
   .sh-bed-scope [role=group] { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
   .sh-bed-scope button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--action); color: #fff; font: inherit; font-weight: 600; }
   .sh-bed-scope button:last-child { grid-column: 1 / -1; background: transparent; color: var(--ink-2); }
-  .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: grid; place-items: center; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: block; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .sh-dial-value { font: 200 44px/1 -apple-system, "SF Pro Display", system-ui, sans-serif; } .sh-dial-title { font-size: 13px; color: var(--ink-3); }
   .sh-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(118, 118, 128, .24); font-weight: 600; width: 100%; }
   .sh-primary-button.sh-destructive { background: #D93025; color: #fff; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
-  .sh-cam-viewer { display: flex; flex-direction: column; gap: 12px; }
-  .sh-cam-poster { position: relative; aspect-ratio: 4 / 3; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #2a3342, #151a23); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
-  .sh-cam-mark { position: absolute; inset: 0; margin: auto; opacity: .3; color: #fff; }
-  .sh-cam-name { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 99px; background: rgba(0, 0, 0, .75); color: #fff; font: 600 12px/1.25 var(--sh-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sh-cam-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .6); }
-  .sh-cam-state { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 99px; background: rgba(0, 0, 0, .55); color: #fff; font: 600 11px/1.3 var(--sh-font); }
-  .sh-cam-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* The camera card (`CameraTile.aspectRatio`, 1 : 0.78): the picture alone; the name sits over it. */
-  .sh-cam-tile { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-  .sh-cam-picture { position: relative; aspect-ratio: 1 / .78; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #2a3342, #151a23); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
-  .sh-cam-controls { display: flex; justify-content: center; gap: 24px; padding: 4px 0; color: #fff; } .sh-cam-control { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 72px; }
-  .sh-cam-circle { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #2C2C2E; color: var(--action); } .sh-cam-control[data-tint=danger] .sh-cam-circle { color: var(--danger); } .sh-cam-label { font-size: 13px; font-weight: 500; }
   .sh-skel { display: block; height: 10px; border-radius: 99px; background: rgba(128, 128, 128, .28); } .sh-skel-disc { flex: none; width: 28px; height: 28px; border-radius: 50%; } .sh-skel-ring { flex: none; width: 24px; height: 24px; border-radius: 50%; background: none; border: 2px solid rgba(128, 128, 128, .4); }
   .sh-skel-row .sh-row-copy { gap: 8px; } .sh-collection { display: flex; flex-direction: column; gap: 12px; }
   /* A to-do list: a heading and a module of task rows, each with the open ring (a filled disc with a check when done). */
@@ -604,10 +602,11 @@
 .sh-preview2 .sh-tile, .sh-preview2 .sh-circle, .sh-preview2 .sh-tab-glyph { position: relative; }
 .sh-preview2 .sh-tab-glyph { display: inline-flex; }
 .sh-preview2 .sh-chip .sh-badge { position: static; margin-inline-start: 2px; flex: none; }
+.sh-preview2 .sh-pill > .sh-badge { position: static; inset: auto; margin-inline-start: 2px; flex: none; color: #fff; font-size: 12px; }
 .sh-preview2 .sh-circle .sh-badge { top: -2px; inset-inline-end: -4px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; }
 /* sh.badge-nodes@1: a settings row's capsule sits before the chevron, centred on the row; a light tile's sits in its corner */
 .sh-preview2 .sh-settings-link .sh-badge { position: static; margin-inline-start: auto; flex: none; }
-.sh-preview2 .sh-dv-lighttile, .sh-preview2 .sh-avatar-stage { position: relative; }
+.sh-preview2 .sh-avatar-stage { position: relative; }
 /* sh.avatar@1 and the header's profile: the initials disc (the preview never draws a photo) */
 .sh-preview2 .sh-avatar-disc { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; line-height: 1; flex: none; box-sizing: border-box; font-family: var(--sh-font); }
 .sh-preview2 .sh-avatar-node { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; justify-content: center; background: none; border: 0; padding: 0; color: inherit; }
@@ -665,10 +664,10 @@
 .sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-title { color: var(--band-ink, var(--neutral-ink, var(--rest-ink))); }
 .sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-line { color: var(--band-line, var(--neutral-line, var(--rest-line))); }
 .sh-preview2 .sh-state-tile.sh-custom-ground.sh-has-band:not([data-band-clip=true]) .sh-tile-body .sh-tile-glyph { color: var(--band-glyph, var(--band-ink, var(--glyph, var(--fam-neutral-glyph, var(--rest-glyph))))); }
-/* cellFit fill (the default): in a grid of equal rows a state tile stretches to its cell. */
-.sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
-.sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
-.sh-preview2 .sh-grid[data-equal] > .sh-node > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
+/* cellFit fill (the default): state tiles stretch to their own row, even when different rows have different heights. */
+.sh-preview2 .sh-grid > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) { height: 100%; display: flex; flex-direction: column; }
+.sh-preview2 .sh-grid > .sh-node > .sh-tile-parts:not([data-cell-fit=natural]) > .sh-tile { flex: 1 1 auto; }
+.sh-preview2 .sh-grid > .sh-node > .sh-state-tile:not(.sh-cell-natural) { height: 100%; box-sizing: border-box; }
 /* cellFit natural: the tile keeps its own height at the top of a taller cell (the row is still as tall as its tallest cell). */
 .sh-preview2 .sh-node:has(> .sh-cell-natural), .sh-preview2 .sh-node:has(> .sh-tile-parts[data-cell-fit=natural]) { align-self: start; }
 .sh-preview2 .sh-state-tile.sh-fill-ink-white { --band-line: #fff; }
@@ -714,3 +713,4 @@
 @keyframes sh-rail-fade-rest { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-rail-menu-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 @keyframes sh-rail-menu-fade { from { opacity: 0; } to { opacity: 1; } }
+.sh-adaptive-column { height: 100%; min-height: 0; display: flex; flex-direction: column; }

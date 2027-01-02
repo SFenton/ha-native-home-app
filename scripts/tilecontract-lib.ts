@@ -10,6 +10,8 @@ import { decodeCompositionPublication } from '../server/composition';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { stylePreset } from '../src/shared/composition/state-style-presets';
+import { migrateW12Corpus } from './corpus-lights-source';
 
 export type J = Record<string, any>;
 export interface TileCase {
@@ -35,7 +37,7 @@ export const node = (id: string, type: string, rest: J): J => ({ id, title: id, 
 export const at = (index: number, rest: string) => `/document/pages/${PAGE}/components/${index}${rest}`;
 /** The demo sources every case carries. */
 export const demoSources: J[] = [
-  { id: 'light-main', kind: 'model', model: 'home-light@1', inputs: { entityId: lit('light.demo_lamp') } },
+  { id: 'light-main', kind: 'ha-entity', entityId: lit('light.demo_lamp') },
   { id: 'blinds', kind: 'ha-entity', entityId: lit('cover.demo_blinds') },
   { id: 'fan', kind: 'ha-entity', entityId: lit('fan.demo_fan') },
   { id: 'thermostat', kind: 'ha-entity', entityId: lit('climate.demo_thermostat') },
@@ -47,34 +49,48 @@ export const demoStyle = (domain: string): J => ({
   id: `demo-${domain}`, name: `Demo ${domain}`, domain,
   rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false }], fallback: { class: 'resting', active: false },
 });
-/** Adds the demo styles the state tiles among `components` need (a cover uses the built-in blind style). */
+export function ensureFixtureStyles(document: J): void {
+  const ids = new Set<string>();
+  const walk = (value: J) => {
+    if (!value || typeof value !== 'object') return;
+    if (value.type === 'state-tile' && value.binding?.styleId) ids.add(value.binding.styleId);
+    for (const child of Object.values(value)) if (Array.isArray(child)) child.forEach(walk); else if (child && typeof child === 'object') walk(child as J);
+  };
+  walk(document);
+  const styles = document.stateStyles?.styles ?? [];
+  for (const id of ids) if (!styles.some((style: J) => style.id === id)) { const preset = stylePreset(id); if (preset) styles.push(structuredClone(preset)); }
+  if (styles.length) document.stateStyles = { type: 'state-styles@1', styles };
+}
+/** Adds the demo styles the state tiles among `components` need (a cover uses the authored blind style). */
 export function withDemoStyles(envelope: J): void {
   const domains = new Set<string>();
   const walk = (list: J[]) => list.forEach(item => {
-    if (item.type === 'state-tile' && item.binding.styleId?.startsWith('demo-')) domains.add(item.binding.styleId.slice(5));
+    if (item.type === 'state-tile' && item.binding?.styleId?.startsWith('demo-')) domains.add(item.binding.styleId.slice(5));
     if (Array.isArray(item.children)) walk(item.children);
   });
   walk(envelope.document.pages[PAGE].components);
-  if (domains.size) envelope.document.stateStyles = { type: 'state-styles@1', styles: [...domains].sort().map(demoStyle) };
+  if (domains.size) envelope.document.stateStyles = { type: 'state-styles@1', styles: [...(envelope.document.stateStyles?.styles ?? []), ...[...domains].sort().filter(domain => !envelope.document.stateStyles?.styles.some((style: J) => style.id === `demo-${domain}`)).map(demoStyle)] };
 }
 
 /** Writes one family: removes its files and index entries, then writes every case. Exits with the problems when a case does not give what it says. */
 export function writeFamily(family: string, cases: TileCase[], needsIds: Record<string, string>, extraSources: J[] = demoSources): void {
   const shipped = shippedCapabilities(root);
-  const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?${family}-`).test(String(file));
+  const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?${family}-`).test(String(file))
+    && (family !== 'tile-swipe' || !String(file).includes('/tile-swipe-options-'));
   const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
   // The family keeps its place in the index, so regenerating one leaves the others where they are.
   const place = index.cases.findIndex(entry => own(entry.file));
   index.cases = index.cases.filter(entry => !own(entry.file));
   const written: J[] = [];
-  for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
   const problems: string[] = [];
   for (const item of cases) {
     const draft = structuredClone(base);
     draft.document.pages[PAGE].components = item.components;
     draft.document.dataSources.push(...structuredClone(extraSources));
     item.tweak?.(draft);
+    migrateW12Corpus(draft);
     withDemoStyles(draft);
+    ensureFixtureStyles(draft.document);
     let studioIssue: J | undefined;
     // Only the ink family's own cases declare the ink id; the Studio's gate (`tile-ink-gate.ts`) keeps it out of every other.
     try { draft.capabilities = compileCompositionDocument(draft.document, { tileInkDefault: family === 'tile-ink-default' }).capabilities; }
@@ -95,6 +111,8 @@ export function writeFamily(family: string, cases: TileCase[], needsIds: Record<
     written.push(entry);
   }
   if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  const kept = new Set(written.map(entry => entry.file));
+  for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`) && !kept.has(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
   index.cases.splice(place < 0 ? index.cases.length : place, 0, ...written);
   writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   console.log(`${family}: wrote ${cases.length} cases (${cases.filter(item => !item.reject).length} compile)`);

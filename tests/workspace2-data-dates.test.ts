@@ -3,7 +3,7 @@ import { dateStyles } from '../src/shared/composition/expression';
 import { formatDate } from '../src/shared/composition/date-format';
 import { words } from '../src/workspace2/expr/words';
 
-const clock = { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0 };
+const clock = { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0, timeZone: 'UTC'};
 
 describe('the date Style on a token (eight styles, drawn on the evaluation clock)', () => {
   it('offers exactly the eight styles, each with a name a person can read', () => {
@@ -30,6 +30,6 @@ describe('the date Style on a token (eight styles, drawn on the evaluation clock
     expect(formatDate('long-date', 'soon', clock)).toBeUndefined();
     expect(formatDate('relative', '2026-11-12', undefined)).toBeUndefined();
     expect(formatDate('short-date', '2026-11-12', undefined)).toBeUndefined();
-    expect(formatDate('long-date', '2026-11-12', undefined)).toBe('November 12, 2026');
+    expect(formatDate('long-date', '2026-11-12', undefined)).toBeUndefined();
   });
 });

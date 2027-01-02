@@ -12,6 +12,7 @@ import { resolveLogicUseBindings } from '../../../src/shared/composition/studio-
 import { encodeStudioCanvas } from '../../../src/shared/composition/studio-logic/layout';
 import { studioCanvasMetadataSchema } from '../../../src/shared/composition/studio-logic/schemas';
 import type { CompositionDocument } from '../../../src/shared/composition/schema';
+import { stateStyleLibrarySchema } from '../../../src/shared/composition/state-styles';
 import type { Operand } from '../../../src/shared/composition/expression';
 import { createDraft, type Draft } from '../../../src/workspace2/editors/draft';
 import { editSubtrees, rebuildField } from '../../../src/workspace2/editors/provenance';
@@ -68,7 +69,7 @@ export function rules(draft: Draft, slot: EditorPath, reverse = false) {
   draft.set(rebuildField(draft.get(), slot, operandSlot({ type: 'choose', cases: reverse ? cases.reverse() : cases, otherwise: text('Otherwise') }, valueAt(draft.get(), slot))));
 }
 export function valid(document: CompositionDocument) {
-  compileCompositionDocument(document);
+  try { compileCompositionDocument(document); } catch (error) { if (error && typeof error === 'object' && 'issues' in error) throw new Error(JSON.stringify(error.issues)); throw error; }
   expect(resolveLogicUseBindings(document).bindings).toHaveLength(document.logicUseBindings?.length ?? 0);
   for (const entry of document.componentLibrary ?? []) for (const binding of entry.bindings ?? []) {
     const node = binding.nodeId ? bodyNodes(entry.node).find(node => node.id === binding.nodeId) : ownedSources(entry).find(source => source.id === binding.sourceId);
@@ -80,7 +81,7 @@ export function valid(document: CompositionDocument) {
 export function meaningFixture(kind: string, policy: 'fallback' | 'keep' = 'fallback') {
   const { document: original, slot } = fixture(kind === 'private sources' ? 'component parameters' : kind === 'id and type arguments' ? 'nested operand' : kind);
   let document = replaceAt(original, kind.startsWith('component') || kind === 'private sources'
-    ? ['componentLibrary', 0, 'node', 'props', 'titleProviderId'] : ['pages', 0, 'components', 0, 'props', 'titleProviderId'], 'source-b');
+    ? ['componentLibrary', 0, 'node', 'props', 'title', 'from', 'sourceId'] : ['pages', 0, 'components', 0, 'props', 'title', 'from', 'sourceId'], 'source-b');
   if (kind === 'id and type arguments') {
     document = replaceAt(document, ['logicLibrary', 1, 'params'], [...document.logicLibrary![1].params, { name: 'id', kind: 'text' }, { name: 'type', kind: 'text' }]);
     document = replaceAt(document, [...slot, 'value', 'args'], { ...valueAt(document, [...slot, 'value', 'args']) as object, id: 'not-a-node', type: 'literal' });
@@ -97,7 +98,7 @@ export function meaningFixture(kind: string, policy: 'fallback' | 'keep' = 'fall
     pages: [{ ...document.pages[0], components: [...document.pages[0].components, independent as CompositionDocument['pages'][number]['components'][number]] }, ...document.pages.slice(1)],
   };
   const optional = compileCompositionDocument(lamps.document).document.componentLibrary![0];
-  document = { ...document, componentLibrary: [...document.componentLibrary ?? [], {
+  document = { ...document, stateStyles: stateStyleLibrarySchema.parse({ type: 'state-styles@1', styles: [...(document.stateStyles?.styles ?? []), ...(lamps.document.stateStyles?.styles ?? [])] }), componentLibrary: [...document.componentLibrary ?? [], {
     ...optional, params: [{ name: 'tint', kind: 'value' }], bindings: [{ param: 'tint', nodeId: 'demo-lamp', field: 'glyphTint' }],
   }], pages: [...document.pages, { ...document.pages[0], id: 'other-page', title: 'Other page', components: [] }] };
   const optionalIndex = document.componentLibrary!.length - 1;

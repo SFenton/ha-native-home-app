@@ -19,7 +19,7 @@
     .sh-ticker[data-wrap-when-still] { white-space: normal; }
   }
 
-  .sh-stack { min-width: 0; width: 100%; }
+  .sh-stack { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; }
   .sh-stack-module { border-radius: 26px; background: var(--module); }
   .sh-stack-module.sh-stack-dense { background: color-mix(in srgb, var(--module) 100%, transparent); }
   button.sh-stack { display: block; text-align: start; }
@@ -31,23 +31,61 @@
   .sh-stack-body[data-axis=horizontal] { flex-direction: row; }
   .sh-stack-body[data-axis=vertical] { flex-direction: column; }
   .sh-stack-body > .sh-node { min-width: 0; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=stack] { width: 100%; align-self: stretch; }
+  .sh-stack-body[data-axis=horizontal][data-distribution=spread] > .sh-node[data-type=symbol] + .sh-node[data-type=stack] { margin-inline-end: auto; }
   .sh-stack-group { display: flex; min-width: 0; }
   .sh-stack-body[data-axis=horizontal] > .sh-stack-group[data-grow] { flex: 1 1 0; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-group:is([data-grow], [data-spread]) { align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-group[data-grow] > .sh-node:is([data-type=text], [data-type=stack]),
   .sh-stack-body[data-axis=vertical] > .sh-stack-group[data-spread] > .sh-node[data-type=repeat] { flex: 1 1 auto; }
   .sh-stack-group > .sh-node { min-width: 0; }
-  /* A tile and a tile grid have no width of their own: in a column they take the stack's width, as the app gives them (`UKStackMeasuring.stackFillsWidth`). */
-  .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid]) { align-self: stretch; }
+  .sh-stack-group > .sh-node:is([data-type=tile-grid], [data-type=overlay], [data-type=video], [data-type=remote-image], [data-type=carousel]) { width: 100%; min-width: 0; align-self: stretch; }
+  .sh-stack-body[data-axis=vertical] > .sh-stack-group > .sh-node:is([data-type=tile-grid], [data-type=overlay], [data-type=video], [data-type=remote-image], [data-type=carousel]) { flex: 1 1 auto; }
+  /* Tiles, grids and full-width rows have no width of their own in a column (`UKStackMeasuring.stackFillsWidth`). */
+  .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=row], [data-type=bound-control]) { align-self: stretch; }
+  .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=row], [data-type=bound-control], [data-type=overlay], [data-type=video], [data-type=remote-image], [data-type=carousel]) { align-self: stretch; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=repeat] { align-self: stretch; width: 100%; min-width: 0; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=bound-control]:has(.sh-control-key) { align-self: auto; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=stack]:has(> .sh-stack > .sh-stack-body[data-axis=horizontal][data-distribution=spread]) { width: 100%; align-self: stretch; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=local-tabs] { width: 100%; align-self: stretch; }
   .sh-stack-divider { flex: none; align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-divider { align-self: stretch; }
   .sh-shape { display: block; flex: none; }
   .sh-symbol { display: inline-flex; flex: none; align-items: center; justify-content: center; }
   .sh-symbol svg { width: 100%; height: 100%; }
   .sh-symbol-disc { display: grid; place-items: center; flex: none; aspect-ratio: 1; border-radius: 50%; }
-  .sh-symbol[data-rendering=multicolor] { color: var(--action); }
+  .sh-symbol[data-rendering=multicolor] { color: inherit; }
   .sh-symbol[data-rendering=monochrome] { color: var(--ink); }
+  .sh-sheet[data-appearance=light] .sh-symbol[data-rendering=multicolor],
+  .sh-theme-light .sh-symbol[data-rendering=multicolor],
+  [data-theme=light] .sh-symbol[data-rendering=multicolor] {
+    --sh-mc-cloud-top: #8fa3bc; --sh-mc-cloud-bottom: #64748b; --sh-mc-cloud-stroke: #52637a;
+    --sh-mc-moon-top: #8fa3bc; --sh-mc-moon-bottom: #64748b; --sh-mc-moon-edge: #52637a;
+    --sh-mc-bolt: #73859e; --sh-mc-bolt-edge: #52637a; --sh-mc-star: #73859e; --sh-mc-frost: #73859e;
+    --sh-mc-precip: #087bb5; --sh-mc-fog: #73859e; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
+  }
+  @media (prefers-color-scheme: light) {
+    .sh-sheet:not([data-appearance=dark]) .sh-symbol[data-rendering=multicolor] {
+      --sh-mc-cloud-top: #8fa3bc; --sh-mc-cloud-bottom: #64748b; --sh-mc-cloud-stroke: #52637a;
+      --sh-mc-moon-top: #8fa3bc; --sh-mc-moon-bottom: #64748b; --sh-mc-moon-edge: #52637a;
+      --sh-mc-bolt: #73859e; --sh-mc-bolt-edge: #52637a; --sh-mc-star: #73859e; --sh-mc-frost: #73859e;
+      --sh-mc-precip: #087bb5; --sh-mc-fog: #73859e; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
+    }
+  }
 }
 .sh-preview2 {
   .sh-segments button.sh-segment-icon { display: grid; place-items: center; min-width: 44px; min-height: 32px; padding: 0 8px; }
 }
+
+.sh-video { min-width: 0; min-height: 0; box-sizing: border-box; }
+.sh-overlay-child[data-width=fill] { min-width: 0; }
+.sh-overlay-child[data-width=fill] > .sh-node { width: 100%; }
+.sh-preview2 button.sh-control.sh-control-tile.sh-player-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; min-height: 82px; width: 100%; padding: 10px 8px; box-sizing: border-box;
+  border: 0; border-radius: 22px; color: var(--ink); background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 46%, rgba(0, 0, 0, .18)), var(--tile-bg);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-shadow); backdrop-filter: blur(16px);
+  text-align: center; font: 600 15px/1.2 var(--sh-font);
+}
+.sh-preview2 button.sh-control.sh-control-tile.sh-player-tile > svg { flex: none; color: var(--action); }
+.sh-preview2 button.sh-control.sh-control-tile.sh-player-tile > small { opacity: .65; font: 400 12px/1.2 var(--sh-font); }

@@ -49,17 +49,17 @@ const readable = (container: HTMLElement) => `${container.textContent}\n${[...co
 const families: { family: string; type: string; id?: string; /** The field edited, below the node: the title unless the node draws other words. */ edit?: EditorPath;
   /** The field made invalid, below the node and its value: found by blanking each text unless named. */ invalid?: { at: EditorPath; value: unknown } }[] = [
   { family: 'layout', type: 'section', id: 'hc-home-cameras', edit: ['props', 'header'], invalid: { at: ['title'], value: '' } },
-  { family: 'layout (rooms)', type: 'room-section', id: 'hc-home-guests-visible' },
-  { family: 'tiles', type: 'action-tile', id: 'hc-home-guest-0' },
+  { family: 'layout (rooms)', type: 'section', id: 'hc-home-guests-visible', edit: ['props', 'header'], invalid: { at: ['title'], value: '' } },
+  { family: 'tiles', type: 'navigation-tile', id: 'hc-home-guest-0' },
   { family: 'tiles (navigation)', type: 'navigation-tile', id: 'hc-open-rooms' },
   { family: 'tiles (lights)', type: 'state-tile', id: 'hc-lights-demo-room-1-item-0' },
   { family: 'content rows', type: 'row', id: 'hc-lights-demo-room-1-summary', edit: ['props', 'secondary', 'value'], invalid: { at: ['props', 'loadingText'], value: '' } },
   // The reported bug: Add Hint puts an empty hint on the link, which the compiler refuses until it is filled.
   { family: 'content (settings link)', type: 'settings-link', invalid: { at: ['props', 'hint'], value: '' } },
-  { family: 'panels', type: 'weather-panel', id: 'hc-weather-summary' },
-  { family: 'cameras', type: 'camera-tile', id: 'hc-camera-0-tile' },
+  { family: 'panels', type: 'primary-button', id: 'hc-weather-summary', invalid: { at: ['layout', 'span'], value: 0 } },
+  { family: 'cameras', type: 'video', id: 'hc-camera-0-tile-video' },
   { family: 'climate', type: 'climate-control', id: 'hc-climate-room-demo-room-1-dial' },
-  { family: 'rooms', type: 'room-overview-tile', id: 'hc-climate-demo-room-1-tile' },
+  { family: 'rooms', type: 'state-tile', id: 'hc-climate-demo-room-1-tile', invalid: { at: ['layout', 'span'], value: 0 } },
 ];
 
 describe.each(families)('$family: a $type', ({ type, id, edit = ['title'], invalid: named }) => {
@@ -97,7 +97,7 @@ describe.each(families)('$family: a $type', ({ type, id, edit = ['title'], inval
     const shown = result.current.previewDocument!, surface = buildDocumentIndex(shown).get(key)!.surface!;
     const { container } = render(<Preview2 document={shown} mode="edit" surface={{ kind: surface.startsWith('modal:') ? 'modal' : 'page', id: surface.slice(surface.indexOf(':') + 1) }}
       onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false} house={demoHouse(shown)} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
-    expect(readable(container)).toContain(edited);
+    if (type === 'video') expect(container.querySelector('[data-title="Edited video"]')).not.toBeNull(); else expect(readable(container)).toContain(edited);
     // Save and Publish stay held back: the problem is still there to fix.
     expect(result.current.problemCount).toBeGreaterThan(0);
   });

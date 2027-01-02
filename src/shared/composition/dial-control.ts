@@ -171,7 +171,7 @@ export function dialControlProblems(shape: { props: unknown; action?: unknown },
     props.stoppers.forEach(({ action, value }, index) => {
       const at = `/props/stoppers/${index}`;
       if (action !== undefined) add('invalid_combination', `${at}/action`);
-      if (value.type !== 'read' || value.from.sourceId !== props.temperatureCommand?.sourceId
+      if (value.type !== 'read' || value.from.type !== 'source' || value.from.sourceId !== props.temperatureCommand?.sourceId
           || value.from.path.length !== 1 || value.from.path[0] !== (index === 0 ? 'dialSetpoint' : 'dialHigh') || value.as !== 'number') {
         add('invalid_combination', `${at}/value`);
       }

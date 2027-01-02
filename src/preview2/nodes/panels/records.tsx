@@ -2,7 +2,6 @@ import { ChevronRight, Search, Utensils } from 'lucide-react';
 import { Children } from '../Children';
 import { Glyph, Pressable, useOperand, type NodeOf } from '../shared';
 import { useRender } from '../../render-context';
-import { TodoSections, todoSource } from './todo-sections';
 import { isFlowFormProps, providerFormPropsOf, type ProviderFormProps } from '../../../shared/composition/schema';
 import FlowFormPreview from '../../form-flow/FlowFormPreview';
 
@@ -43,19 +42,14 @@ export function RowCollectionNode({ node }: { node: NodeOf<'row-collection'> }) 
   </div>;
 }
 
-/** `collection`: the template's shape (rows, inventory, recipe cards or a carousel) in placeholders, with its bedroom links; a `todo` one draws its provider's lists once the house has arrived. */
+/** `collection`: the template's shape (rows, inventory, recipe cards or a carousel) in placeholders, with its bedroom links; each template keeps its own placeholder. */
 export function CollectionNode({ node }: { node: NodeOf<'collection'> }) {
-  const { template, bedroomLinks, providerId, emptyText, listAppearance } = node.props;
-  const { sources, house } = useRender();
-  const todo = template === 'todo' && house.states ? todoSource(sources, providerId) : undefined;
-  const body = todo ? <TodoSections nodeId={node.id} source={todo} emptyText={emptyText}/>
-    : template === 'recipes'
+  const { template, bedroomLinks, listAppearance } = node.props;
+  const body = template === 'recipes'
     ? <div className="sh-recipe-grid">{[0, 1, 2, 3].map(i => <div key={i} className="sh-recipe-card" aria-hidden="true"><span className="sh-recipe-image"><Utensils size={28}/></span><Bar width="70%"/><Bar width="40%"/></div>)}</div>
     : template === 'carousel'
       ? <div className="sh-carousel" aria-hidden="true">{[0, 1, 2].map(i => <div key={i} className="sh-recipe-card"><span className="sh-recipe-image"><Utensils size={28}/></span><Bar width="70%"/></div>)}</div>
-      : <div className="sh-section-module-list"><div className="sh-section-body">{[0, 1, 2, 3].map(i => template === 'todo'
-        ? <div key={i} className="sh-row sh-skel-row" aria-hidden="true"><i className="sh-skel sh-skel-ring"/><span className="sh-row-copy"><Bar width="60%"/><Bar width="25%"/></span></div>
-        : <SkeletonRow key={i} chevron/>)}</div></div>;
+      : <div className="sh-section-module-list"><div className="sh-section-body">{[0, 1, 2, 3].map(i => <SkeletonRow key={i} chevron/>)}</div></div>;
   return <div className="sh-collection" role="group" aria-label={node.title} data-list-appearance={listAppearance}>{body}
     {bedroomLinks && <div className="sh-bedroom-links">{bedroomLinks.map(link => <span key={link.side} className="sh-secondary-button">{link.label}</span>)}</div>}</div>;
 }

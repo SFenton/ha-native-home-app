@@ -1,5 +1,6 @@
+import { documentEntityIds } from '../server/ha-live';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { draftTodoIds, nativeHomeSnapshot, readNativeSnapshot, type NativeHouseConfig } from '../server/native-home';
+import { nativeHomeSnapshot, readNativeSnapshot, type NativeHouseConfig } from '../server/native-home';
 
 const credentials = ['fixture-ha-private-token', 'fixture-studio-private-token'];
 const identity = { id: 'fixture-user', name: 'Authenticated fixture', is_owner: false, is_admin: true };
@@ -85,124 +86,13 @@ describe('safe native control projections', () => {
     expect(snapshot.states).toEqual([{ entityId: 'sensor.demo_metadata', state: 'off', name: 'sensor.demo_metadata' }]);
   });
 
-  it('reads configured Chores lists and resident summary lists, not arbitrary todo entity counts', async () => {
+  it('keeps todo state as a generic entity and never calls the legacy list command', async () => {
     const house = envelope(['todo.unrelated']);
-    house.config.chores = {
-      pages: [{ lists: [{ entityId: 'todo.assigned' }, { entityId: 'todo.assigned' }] }],
-      people: [{ summaryLists: { overdue: 'todo.summary' } }],
-    };
-    const api = transport({ house, states: [rawState('todo.assigned', {}, '1'), rawState('todo.summary', {}, '0'), rawState('todo.unrelated', {}, '12')],
-      command(command, socket) {
-        if (command.type !== 'todo/item/list') return false;
-        socket.result(command, { items: command.entity_id === 'todo.summary' ? [] : [
-          { uid: '15--fixture', summary: 'Synthetic task', status: 'needs_action', due_date: '2026-11-12', description: 'Synthetic description', ignored: 'untrusted-extra-field' },
-        ] }); return true;
-      } });
-    const snapshot = await api.snapshot();
-    expect(snapshot.currentUser?.id).toBe(identity.id);
-    expect(api.commands.filter(command => command.type === 'todo/item/list').map(command => command.entity_id).sort()).toEqual(['todo.assigned', 'todo.summary']);
-    expect(snapshot.states.find(state => state.entityId === 'todo.assigned')?.todoList).toEqual({ status: 'ready', items: [{ uid: '15--fixture', summary: 'Synthetic task', status: 'needs_action', due: '2026-11-12', description: 'Synthetic description' }] });
-    expect(snapshot.states.find(state => state.entityId === 'todo.summary')?.todoList).toEqual({ status: 'ready', items: [] });
-    expect(snapshot.states.find(state => state.entityId === 'todo.unrelated')?.todoList).toBeUndefined();
-    expect(JSON.stringify(snapshot)).not.toContain('untrusted-extra-field');
-    expect(api.sockets.every(socket => socket.closed)).toBe(true);
-  });
-  it('reads the todo lists the draft names as well, and only those and the chores pages', async () => {
-    const house = envelope([]);
-    house.config.chores = { pages: [{ lists: [{ entityId: 'todo.demo_assigned' }] }] };
-    const api = transport({ house, states: [rawState('todo.demo_assigned', {}, '1'), rawState('todo.demo_draft_only', {}, '2'), rawState('todo.demo_unrelated', {}, '9')],
-      command(command, socket) {
-        if (command.type !== 'todo/item/list') return false;
-        socket.result(command, { items: [{ uid: `${command.entity_id}-1`, summary: 'Synthetic task', status: 'needs_action' }] }); return true;
-      } });
-    const snapshot = await api.snapshot(undefined, new Set(['todo.demo_draft_only', 'todo.demo_assigned']));
-    expect(api.commands.filter(command => command.type === 'todo/item/list').map(command => command.entity_id).sort()).toEqual(['todo.demo_assigned', 'todo.demo_draft_only']);
-    expect(snapshot.states.find(state => state.entityId === 'todo.demo_draft_only')?.todoList).toEqual({ status: 'ready', items: [{ uid: 'todo.demo_draft_only-1', summary: 'Synthetic task', status: 'needs_action' }] });
-    expect(snapshot.states.find(state => state.entityId === 'todo.demo_unrelated')).toBeUndefined();
-  });
-  it('keeps the cap of 64 across the chores pages and the draft together', async () => {
-    const house = envelope([]);
-    house.config.chores = { pages: [{ lists: Array.from({ length: 40 }, (_, index) => ({ entityId: `todo.demo_page_${index}` })) }] };
-    const api = transport({ house, states: [] });
-    const result = await api.snapshot(undefined, new Set(Array.from({ length: 30 }, (_, index) => `todo.demo_draft_${index}`)));
-    expect(result.warnings).toContain('Chores collection limit exceeded; no todo collections were read');
+    const api = transport({ house, states: [rawState('todo.unrelated', {}, '12')] });
+    const snapshot = await api.snapshot(undefined, new Set(['todo.unrelated']));
+    expect(snapshot.states[0]).toMatchObject({ entityId: 'todo.unrelated', state: '12' });
     expect(api.commands.some(command => command.type === 'todo/item/list')).toBe(false);
-  });
-  it('names the draft todo lists from its todo-collection sources only', () => {
-    const list = (id: unknown) => ({ title: 'List', entityId: { type: 'literal', value: id }, hideCompleted: false, hideWhenNoOpenItems: false });
-    const document = { dataSources: [
-      { id: 'a', kind: 'model', model: 'todo-collection@1', inputs: { lists: [list('todo.demo_one'), list('todo.demo_two'), list('todo.demo_one'), list('sensor.demo_not_todo'), list('todo.Bad Id'), list(7)] } },
-      { id: 'b', kind: 'model', model: 'todo-counts@1', inputs: { lists: [list('todo.demo_counts_only')] } },
-      { id: 'c', kind: 'ha-entity', entityId: { type: 'literal', value: 'todo.demo_entity' } },
-    ] };
-    expect([...draftTodoIds(document)].sort()).toEqual(['todo.demo_one', 'todo.demo_two']);
-    expect(draftTodoIds(null).size).toBe(0);
-    expect(draftTodoIds({ dataSources: 'no' }).size).toBe(0);
-  });
-  it.each([
-    { items: [{ uid: '1', summary: 'Fixture', status: 'unexpected' }] },
-    { items: [{ uid: '1', summary: credentials[0], status: 'needs_action' }] },
-    { items: [{ uid: '1', summary: 'Fixture', status: 'needs_action', description: 'Bearer private-value' }] },
-    { items: [{ uid: '1', summary: 'Fixture', status: 'needs_action', due_date: 'not-a-date' }] },
-    { items: [{ uid: '1', summary: 'Fixture', status: 'needs_action', due_date: '2026-02-30' }] },
-    { items: [{ uid: '1', summary: 'Fixture', status: 'needs_action', due_datetime: '2026-02-28T24:00:00Z' }] },
-    { items: Array.from({ length: 1001 }, (_, index) => ({ uid: String(index), summary: 'Fixture', status: 'needs_action' })) },
-    { items: [{ uid: '1', summary: 'A', status: 'needs_action' }, { uid: '1', summary: 'B', status: 'needs_action' }] },
-    { invalid: [] },
-  ])('isolates malformed, oversized or unsafe todo responses without a fabricated empty list', async response => {
-    const house = envelope([]);
-    house.config.chores = { pages: [{ lists: [{ entityId: 'todo.fixture' }] }] };
-    const api = transport({ house, states: [rawState('todo.fixture', {}, '1')],
-      command(command, socket) { if (command.type !== 'todo/item/list') return false; socket.result(command, response); return true; } });
-    const result = await api.snapshot();
-    expect(result.states[0].todoList).toEqual({ status: 'error', message: expect.stringContaining('could not be loaded') });
-    expect(result.warnings?.join(' ')).toContain('Chores read unavailable');
-    expect(JSON.stringify(result)).not.toContain(credentials[0]);
-  });
-  it('reports an unsupported todo command and missing state without replacing either with sample records', async () => {
-    const house = envelope([]);
-    house.config.chores = { pages: [{ lists: [{ entityId: 'todo.fixture' }, { entityId: 'todo.missing' }] }] };
-    const api = transport({ house, states: [rawState('todo.fixture', {}, '1')],
-      command(command, socket) { if (command.type !== 'todo/item/list') return false; socket.result(command, { message: 'private upstream error' }, false); return true; } });
-    const result = await api.snapshot();
-    expect(result.states).toHaveLength(1);
-    expect(result.states[0].todoList?.status).toBe('error');
-    expect(result.warnings).toContain('Chores entity state unavailable for todo.missing');
-    expect(JSON.stringify(result)).not.toContain('private upstream error');
-  });
-  it('fails closed at the configured todo collection limit', async () => {
-    const house = envelope([]);
-    house.config.chores = { pages: [{ lists: Array.from({ length: 65 }, (_, index) => ({ entityId: `todo.list_${index}` })) }] };
-    const api = transport({ house, states: [] });
-    const result = await api.snapshot();
-    expect(result.warnings).toContain('Chores collection limit exceeded; no todo collections were read');
-    expect(api.commands.some(command => command.type === 'todo/item/list')).toBe(false);
-  });
-  it('ignores a timed-out todo response without poisoning later forecast reads', async () => {
-    vi.useFakeTimers();
-    const house = envelope(['weather.fixture']);
-    house.config.chores = { pages: [{ lists: [{ entityId: 'todo.fixture' }] }] };
-    const api = transport({ house, states: [rawState('todo.fixture', {}, '1'), rawState('weather.fixture', { supported_features: 3 }, 'cloudy')],
-      command(command, socket) {
-        if (command.type === 'todo/item/list') {
-          setTimeout(() => socket.result(command, { items: [] }), 1250);
-          return true;
-        }
-        if (command.type === 'weather/subscribe_forecast') {
-          setTimeout(() => {
-            socket.result(command);
-            socket.emit({ type: 'event', id: command.id, event: { type: command.forecast_type, forecast: [forecastEntry] } });
-          }, 100);
-          return true;
-        }
-        return false;
-      } });
-    const pending = api.snapshot();
-    await vi.advanceTimersByTimeAsync(1400);
-    const result = await pending;
-    expect(result.states.find(state => state.entityId === 'todo.fixture')?.todoList?.status).toBe('error');
-    expect(result.states.find(state => state.entityId === 'weather.fixture')?.dailyForecast).toHaveLength(1);
-    expect(result.states.find(state => state.entityId === 'weather.fixture')?.hourlyForecast).toHaveLength(1);
+    expect(documentEntityIds({ entityId: 'todo.demo_list' })).toEqual(new Set(['todo.demo_list']));
   });
   it('projects actual control capabilities and preserves zero, false, missing and unrelated state behavior', () => {
     const raw = [

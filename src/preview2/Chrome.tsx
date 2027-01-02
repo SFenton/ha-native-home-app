@@ -29,6 +29,11 @@ export function ButtonItem({ item }: { item: Extract<Item, { type: 'button' }> }
   return <Circle selKey={`chrome-item:${item.id}`} label={badge.spoken ? `${item.label}, ${badge.spoken}` : item.label} icon={item.icon.name} action={item.action} badge={badge}/>;
 }
 
+export function HeaderSlot({ slot, header, rail = false }: { slot: Extract<Item, { type: 'shell-header' }>['leading'][number]; header: string; rail?: boolean }) {
+  const badge = useBadge(slot.badge, `chrome-item:${header}/${slot.id}/badge`);
+  return <Circle selKey={`chrome-item:${header}`} label={badge.spoken ? `${slot.label}, ${badge.spoken}` : slot.label} icon={slot.icon.name} action={slot.action} badge={badge} glyph={rail ? RAIL.glyph.quickLinks : 20}/>;
+}
+
 /**
  * The header's Profile button. With a `profile` block (`sh.shell-profile@1`) it draws the person's disc or the person symbol, with the authored badge;
  * the label is "Profile" and the badge's spoken words follow it. `photo` (and no block, as the app does: photo first) draws a fixed grey stand-in, the same for every person
@@ -39,9 +44,11 @@ export function ProfileCircle({ item, rail }: { item: Extract<Item, { type: 'she
   const badge = useBadge(profile?.badge, `chrome-item:${item.id}/profile/badge`);
   const name = useViewerName();
   const look = profile?.look ?? 'photo';
+  if (!profile) return null;
+  const label = profile.label;
   // The rail's disc is 30 pt in a 48.5 pt circle (A4); the horizontal header's is the circle's 44 pt.
   const size = rail ? RAIL.glyph.profile : 44;
-  return <Circle selKey={`chrome-item:${item.id}`} label={badge.spoken ? `Profile, ${badge.spoken}` : 'Profile'} icon="person.crop.circle" action={item.profileAction}
+  return <Circle selKey={`chrome-item:${item.id}`} label={badge.spoken ? `${label}, ${badge.spoken}` : label} icon="person.crop.circle" action={profile.action}
     badge={badge} glyph={rail ? RAIL.glyph.profile : 24} className="sh-profile" disc={look === 'symbol' ? undefined : <AvatarDisc name={name} size={size} look={look} standIn/>}/>;
 }
 
@@ -53,8 +60,9 @@ function ItemView({ item, root, rail = false }: { item: Item; root: boolean; /**
   // What the app or the page hides is already out of the groups (`chromeGroups`).
   if (item.type === 'button') return <ButtonItem item={item}/>;
   return <>
-    <Circle selKey={`chrome-item:${item.id}`} label="Quick Links" icon="square.grid.2x2" action={item.quickLinksAction}/>
+    {item.leading.map(slot => <HeaderSlot key={slot.id} slot={slot} header={item.id}/>)}
     <ProfileCircle item={item} rail={rail}/>
+    {item.trailing.map(slot => <HeaderSlot key={slot.id} slot={slot} header={item.id}/>)}
   </>;
 }
 

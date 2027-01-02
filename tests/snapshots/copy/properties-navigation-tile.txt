@@ -1,21 +1,15 @@
-Room Thermostats
-Navigation tile · Climate › Advanced Controls
+Demo Guests 1
+Navigation tile · Home › Guests
 Title
+Tile title
+None
 Subtitle
 Icon
-Thermometer
+Power
 Width
 Automatic
 Half
 Full
-Color
-Neutral
-Lights
-Groceries
-Chore resident 1
-Chore resident 2
-Chore unassigned
-Chore home
 Badge
 None
 Selected
@@ -29,7 +23,7 @@ Trailing Side
 Only a page’s top-level sections take a side.
 Behavior
 When tapped
-Opens Advanced Controls
+Opens Home
 Only show when
 Always
 Advanced
@@ -37,28 +31,24 @@ Advanced
 [names]
 More
 Close
+Add Tile title
 Subtitle value: Fixed
+Icon value: Fixed
 Only show when: Always.
 
 [advanced]
-Room Thermostats
-Navigation tile · Climate › Advanced Controls
+Demo Guests 1
+Navigation tile · Home › Guests
 Title
+Tile title
+None
 Subtitle
 Icon
-Thermometer
+Power
 Width
 Automatic
 Half
 Full
-Color
-Neutral
-Lights
-Groceries
-Chore resident 1
-Chore resident 2
-Chore unassigned
-Chore home
 Badge
 None
 Selected
@@ -72,15 +62,11 @@ Trailing Side
 Only a page’s top-level sections take a side.
 Behavior
 When tapped
-Opens Advanced Controls
+Opens Home
 Only show when
 Always
 Advanced
 ID
-Title from
-None
-Room visibility
-None
 Presentation
 None
 Set by the app: how it is drawn, the unavailable look.
@@ -88,10 +74,10 @@ Set by the app: how it is drawn, the unavailable look.
 [names]
 More
 Close
+Add Tile title
 Subtitle value: Fixed
+Icon value: Fixed
 Only show when: Always.
-hc-open-rooms
+hc-home-guest-0
 Copy ID
-Add Title from
-Add Room visibility
 Add Presentation

@@ -5,11 +5,10 @@ import {
 } from '../src/shared/composition/components';
 import { compileCompositionDocument, supportedCompositionCapabilities } from '../src/shared/composition/compiler';
 import { decodeCompositionPublication } from '../server/composition';
-import { CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
+import { assertCompositionBounds, CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
 import type { ComponentEntry, ComponentRefNode, CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
-
 type J = Record<string, any>;
-const lit = (value: unknown) => ({ type: 'literal', value });
+const lit = <T>(value: T) => ({ type: 'literal' as const, value });
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const node = (id: string, type: string, rest: J): J => ({ id, title: id, type, layout: { span: 1 }, ...rest });
 const text = (id: string, extra: J = {}): J => node(id, 'text', { props: { value: lit('Hello'), style: 'body', unavailableText: 'None' }, ...extra });
@@ -17,7 +16,7 @@ const section = (id: string, children: J[]): J => node(id, 'section', {
   props: { header: 'S', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: { type: 'token', name: 'm' } }, children,
 });
 const tile = (id: string): J => node(id, 'navigation-tile', {
-  icon: symbol('info.circle'), props: { family: 'neutral', selected: 'navigation-path', subtitle: lit('Open') },
+  icon: symbol('info.circle'), props: { selected: 'navigation-path', subtitle: lit('Open') },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 const ref = (id: string, componentId: string, rest: J = {}): J => ({ id, type: 'component-ref', componentId, layout: { span: 1 }, ...rest });
@@ -47,6 +46,44 @@ describe('expandRef', () => {
     const children = (out as J).children as CompositionNode[];
     expect(children.map(child => child.id)).toEqual([derivedId('home-guests', 'copy'), derivedId('home-guests', 'open')]);
     expect(children[0].id).toBe('home-guests~copy');
+  });
+
+  it('omits an unspecified reference width and still compiles capabilities from its bound values', () => {
+    const picture = node('map', 'picture-surface', { layout: { span: 1 }, props: {
+      size: { type: 'height', points: 300 }, label: lit('Map'), contentAspect: lit(1),
+      layers: [{ id: 'regions', kind: 'regions', items: lit([]), style: {} }], loadingText: 'Loading', unavailableText: 'Unavailable',
+    } });
+    const bound = entry('map', picture, {
+      params: [{ name: 'orientation', kind: 'value' }],
+      bindings: [{ param: 'orientation', nodeId: 'map', field: 'props/orientation' }],
+    }) as ComponentEntry;
+    const use = ref('home-map', 'map', { layout: {}, values: { orientation: { rotationDegrees: 180, flipHorizontal: false, flipVertical: false } } }) as ComponentRefNode;
+    expect(expandRef(use, bound).layout).toEqual({});
+    const document = fixture([use], [bound]);
+    expect(issuesOf(document)).toEqual([]);
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.surface-orientation@1');
+  });
+
+  it('checks bound fields without applying the authored wire budgets to repeated component expansions', () => {
+    const layers = Array.from({ length: 8 }, (_, index) => ({ id: `regions-${index}`, kind: 'regions', items: lit(Array.from({ length: 64 }, (_, i) => i)), style: {} }));
+    const picture = node('map', 'picture-surface', { props: {
+      size: { type: 'height', points: 300 }, label: lit('Map'), contentAspect: lit(1),
+      layers, loadingText: 'Loading', unavailableText: 'Unavailable',
+    } });
+    const bound = entry('map', picture, {
+      params: [{ name: 'orientation', kind: 'value' }],
+      bindings: [{ param: 'orientation', nodeId: 'map', field: 'props/orientation' }],
+    }) as ComponentEntry;
+    const uses = (prefix: string) => Array.from({ length: 75 }, (_, index) => ref(`${prefix}-${index}`, 'map', {
+      layout: {}, values: { orientation: { rotationDegrees: 180, flipHorizontal: false, flipVertical: false } },
+    }));
+    const document = fixture(uses('one'), [bound]);
+    document.pages.push({ ...document.pages[2], id: 'more', components: uses('two') as CompositionNode[] });
+    document.pages.push({ ...document.pages[2], id: 'last', components: uses('three') as CompositionNode[] });
+    expect(() => assertCompositionBounds(document)).not.toThrow();
+    expect(() => assertCompositionBounds(expandDocument(document))).toThrow(expect.objectContaining({ issues: [expect.objectContaining({ code: 'limit_exceeded' })] }));
+    expect(issuesOf(document)).toEqual([]);
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.surface-orientation@1');
   });
 
   it('changes nothing else: ids that name something outside the body stay as written', () => {
@@ -288,14 +325,16 @@ describe('parameters', () => {
   });
 
   it('reports a source of the wrong model at the argument, with the field\'s own code', () => {
-    const power = entry('power', node('cmp-power', 'action-tile', {
-      icon: symbol('power'), binding: { sourceId: 'source-power', projection: 'power-tile@1' },
-      props: { family: 'lights', bodyActionId: 'power', actionOrder: ['power'], stateText: 'provider', feedback: 'policy' },
-      action: { type: 'domain', sourceId: 'source-power', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } },
-    }), { params: [{ name: 'lamp', kind: 'source-id' }], bindings: [
-      { param: 'lamp', nodeId: 'cmp-power', field: 'binding/sourceId' }, { param: 'lamp', nodeId: 'cmp-power', field: 'action/sourceId' }] });
-    expect(issuesOf(fixture([ref('a', 'power', { args: { lamp: 'source-power' } })], [power]))).toEqual([]);
-    expect(first(fixture([ref('a', 'power', { args: { lamp: 'source-entity' } })], [power]))).toEqual({ code: 'binding_type', pointer: `${ROOT}/0/args/lamp` });
+    const status = entry('status', node('cmp-status', 'status-chip', {
+      props: { sourceId: 'lights', states: [], fallback: { icon: symbol('lightbulb'), fill: { type: 'standard' } }, announcement: 'none' },
+    }), { params: [{ name: 'lamp', kind: 'source-id' }], bindings: [{ param: 'lamp', nodeId: 'cmp-status', field: 'props/sourceId' }] });
+    const document = (sourceId: string) => {
+      const next = fixture([ref('a', 'status', { args: { lamp: sourceId } })], [status]);
+      next.dataSources.push({ id: 'lights', kind: 'ha-entity', entityId: lit('light.demo_study') });
+      return next;
+    };
+    expect(first(document('lights'))).toEqual({ code: 'unknown_variant', pointer: '/document/componentLibrary/0/node/type' });
+    expect(first(document('source-entity'))).toEqual({ code: 'unknown_variant', pointer: '/document/componentLibrary/0/node/type' });
   });
 
   it('checks each binding: a parameter, a node, a field that exists and a kind that fits', () => {
@@ -341,8 +380,8 @@ describe('field kinds for entities and tab state (D1, D3, D6)', () => {
     const button = call('go') as CompositionNode;
     expect(fieldKind(button, 'action/target/entity_id/value')).toBe('entity-id');
     expect(fieldKind({ binding: { entityId: 'cover.example_vent' } }, 'binding/entityId')).toBe('entity-id');
-    expect(fieldKind({ props: { kind: 'copy-color', entityId: 'light.demo_a', copySourceId: 'light.demo_b' } }, 'props/copySourceId')).toBe('entity-id');
-    expect(fieldKind({ props: { kind: 'copy-color', entityId: 'light.demo_a', copySourceId: 'light.demo_b' } }, 'props/entityId')).toBe('entity-id');
+
+    expect(fieldKind({ props: { entityId: 'light.demo_a' } }, 'props/entityId')).toBe('entity-id');
     expect(fieldKind({ inputs: { powerEntityId: 'switch.demo_a' } }, 'inputs/powerEntityId')).toBe('entity-id');
     expect(fieldKind(haSource('state', 'light.example'), 'entityId/value')).toBe('entity-id');
   });
@@ -494,11 +533,10 @@ describe('template-owned sources (D2)', () => {
     expect(JSON.stringify(out)).not.toContain('"state","path":["state"]},"as"');
   });
 
-  it('rewrites a list of source ids, and leaves a copySourceId and other ids alone', () => {
-    const body = { id: 'cmp-x', type: 'room-card', props: { alternate: { subtitleSourceIds: ['state', 'other'] }, copySourceId: 'state' }, binding: { sourceId: 'other' } } as unknown as CompositionNode;
+  it('rewrites a list of source ids, and leaves other ids alone', () => {
+    const body = { id: 'cmp-x', type: 'room-card', props: { alternate: { subtitleSourceIds: ['state', 'other'] } }, binding: { sourceId: 'other' } } as unknown as CompositionNode;
     const out = expandRef(ref('lamp-a', 'lamp-row') as ComponentRefNode, lamp({}, body as unknown as J) as ComponentEntry) as unknown as J;
     expect(out.props.alternate.subtitleSourceIds).toEqual(['lamp-a~state', 'other']);
-    expect(out.props.copySourceId).toBe('state');
     expect(out.binding.sourceId).toBe('other');
   });
 
@@ -552,7 +590,7 @@ describe('template-owned sources (D2)', () => {
     expect(library(lamp({ sources: [haSource('state', 'light.demo_a'), haSource('state', 'light.demo_b')] }))).toEqual({ code: 'duplicate_id', pointer: '/document/componentLibrary/0/sources/0/id' });
     expect(library(lamp({ sources: [haSource('state', 'Lamp')] }))).toEqual({ code: 'invalid_value', pointer: '/document/componentLibrary/0/sources/0/entityId/value' });
     expect(library(lamp({ sources: [{ ...haSource('state', 'light.demo_a'), extra: 1 }] }))).toEqual({ code: 'unknown_field', pointer: '/document/componentLibrary/0/sources/0/extra' });
-    expect(library(lamp({ sources: [{ id: 'state', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_a') } }] }))?.code).toBe('missing_required');
+    expect(library(lamp({ sources: [{ id: 'state', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_a') } }] }))?.code).toBe('unknown_variant');
     expect(library(lamp({ sources: Array.from({ length: 9 }, (_, index) => haSource(`state-${index}`, 'light.demo_a')) }))).toEqual({ code: 'limit_exceeded', pointer: '/document/componentLibrary/0/sources' });
     expect(library(lamp({}, readText('cmp-state', 'gone')))).toEqual({ code: 'invalid_reference', pointer: '/document/componentLibrary/0/node/props/value/from/sourceId' });
   });

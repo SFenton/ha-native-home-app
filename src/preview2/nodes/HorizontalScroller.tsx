@@ -3,8 +3,7 @@ import { useRender } from '../render-context';
 
 /** Props of {@link HorizontalScroller}. */
 export interface HorizontalScrollerProps {
-  /** `rail` is the chip row under the title; `paged` is the snapping row. Sets where the bar sits. */
-  kind: 'rail' | 'paged';
+  kind: 'rail';
   /** Class of the scrolling element itself (`sh-rail`, `sh-paged-track`). */
   className: string;
   style?: CSSProperties;

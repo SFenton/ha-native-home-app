@@ -267,13 +267,13 @@ test('the iPhone header menu button opens the navigation flyout in Use, and a ta
   await expect(layer).toHaveCount(0);
 });
 
-/** The home-domains fixture with the owner's shape of header: the menu leads, Quick Links and Profile trail. */
+/** The home-domains fixture with the owner's shape of header: the menu leads, Header Actions trail. */
 function withHeader(): object {
   const fixture = JSON.parse(readFileSync(new URL('../../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: { navigation: { chrome: { groups: object[] }; }; modals: { id: string }[] } };
   const present = { type: 'present', modalId: fixture.document.modals[0].id, arguments: {}, ifPresented: 'reject' };
   const document = fixture.document;
   return { ...document, navigation: { ...document.navigation, chrome: { groups: [...document.navigation.chrome.groups,
-    { id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', quickLinksAction: present, profileAction: present }] }] } } };
+    { id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: present }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present }}] }] } } };
 }
 
 /** The poses of the Duo, each taken through the simulator rail the way a person does: Folded, Unfolded, Rotate Left and Right, Partly Folded. */
@@ -285,7 +285,7 @@ const poses = [
 ] as const;
 
 for (const pose of poses) {
-  test(`the Duo ${pose.name}: ${pose.rail ? 'Quick Links and Profile above the tabs pill in the trailing rail, no hamburger' : 'the iPhone chrome, hamburger leading, no rail'}`, async ({ page, request }) => {
+  test(`the Duo ${pose.name}: ${pose.rail ? 'Header Actions above the tabs pill in the trailing rail, no hamburger' : 'the iPhone chrome, hamburger leading, no rail'}`, async ({ page, request }) => {
     test.skip(isPhone(page), 'The simulator rail sits beside the device on a desk');
     await seed(request, withHeader());
     await openWorkspace(page);
@@ -308,7 +308,7 @@ for (const pose of poses) {
       const fold = (await root.locator('.sh-crease[data-on][data-axis=vertical]').first().boundingBox())!;
       // The halves are tilted 18 degrees toward the viewer, so the band's place in the first half's own box is foreshortened a few percent.
       expect(Math.abs((fold.x - screen.x) / screen.width - 455.3 / 951)).toBeLessThan(0.06);
-      // The page's chrome in the partly folded pose: the rail's Quick Links and Profile are reachable once, in the copy that shows the rail.
+      // The page's chrome in the partly folded pose: the rail's Header Actions are reachable once, in the copy that shows the rail.
       await expect(root.locator('.sh-rail-group button:not([aria-hidden=true])')).toHaveCount(2);
       expect(await root.locator('.sh-rail-group button:not([aria-hidden=true])').evaluateAll(items => items.map(item => item.getAttribute('aria-label')))).toEqual(['Quick Links', 'Profile']);
       await expect(root.locator('.sh-rail-bar').first()).toBeAttached();

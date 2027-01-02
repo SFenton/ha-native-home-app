@@ -3,7 +3,10 @@ import path from 'node:path';
 import { at, lit, node, PAGE, root, writeFamily, type J } from './tilecontract-lib';
 
 const read = (file: string): J => JSON.parse(readFileSync(path.join(root, 'accept', `${file}.json`), 'utf8')).document;
-const repeat = read('repeat-paging-full');
+const repeat = read('repeat-placeholder');
+const carouselRepeat = repeat.pages[PAGE].components[0];
+carouselRepeat.props.layout = 'horizontal-carousel';
+carouselRepeat.props.carousel = { sizing: { type: 'count', compact: 6, regular: 9 }, snap: 'page' };
 const stack = structuredClone(read('stack-action-opens-a-sheet').pages[PAGE].components[0]);
 stack.props = {
   axis: 'vertical', actionScope: 'background',

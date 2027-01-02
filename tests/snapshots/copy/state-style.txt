@@ -14,8 +14,6 @@ Secured
 Name
 Hidden words
 Shown instead of the state’s words while the screen is hidden, as in a screenshot.
-Copied from
-Lock
 Changes apply to
 1
 tile

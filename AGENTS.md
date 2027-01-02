@@ -42,6 +42,15 @@ Use `npm test`, `npm run build`, and focused Playwright tests. Browser tests use
 `STUDIO_E2E_PORT` (default 4815) and isolated `test-results/studio-data`; the interactive studio owns
 port 4800 and `data/`. Never reset the user's development data to run tests.
 
+Run `npm run scan:house -- --base origin/main` and `npm run ci:local` before
+publishing. The always-on `house-scan` CI job enforces strict equality on the
+`vocabulary` counts in `scripts/house-scan.json`: growth and unlowered slack
+both fail. When occurrences fall, shrink the baseline with
+`npm run scan:house -- --write-vocabulary-baseline --base origin/main`.
+Only the six technical identifiers `com.sfenton.home`,
+`group.com.sfenton.home`, `FentonHome`, `fentonhome://`, `fenton_home`, and
+`S+H` are allowed; do not split strings to evade the guard.
+
 `stories/` is the Storybook of the Studio's panels, flyouts, flows, controls and
 templates. Add or update a story with any change to one of them, name what it
 shows in `parameters.covers`, and run `npm run test:storybook` (port 4816). Look

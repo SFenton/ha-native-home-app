@@ -1,9 +1,10 @@
-import { useId, type CSSProperties } from 'react';
+import { useEffect, useId, useState, type CSSProperties } from 'react';
 import { Check, Minus, Plus } from 'lucide-react';
 import {
   isClimateMenusControlNode, isClimateToggleControlNode, type CallService,
   type LegacyBoundControlNode,
 } from '../../shared/composition/schema';
+import type { PlayerAction } from '../../shared/composition/stream';
 import type { Json } from '../../shared/types';
 import { evaluateOperand, evaluatePredicate, finiteNumber, formatNumber, scalarText, textOf } from '../evaluate';
 import { optionsFromList } from '../../shared/composition/bound-control';
@@ -17,6 +18,11 @@ import { holdMsFor } from '../../shared/composition/continuous-commit';
 import { useRef } from 'react';
 import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
+import { ColorPicker, HoldButton, TextSubmit, ClockInput } from '../controls/BoundInputs';
+import { gridValue } from '../../shared/composition/number-grid';
+import { readStructured } from '../../shared/composition/structured-read';
+import { useHoldRepeat } from '../controls/useHoldRepeat';
+import { onGroundInk } from '../../shared/composition/fill-css';
 
 /** `bound-control`: a toggle, stepper, slider, choice or button bound to a call-service action. */
 export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
@@ -26,7 +32,7 @@ export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
 }
 
 function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
-  const { env, mode, run, dispatch, scope, store } = useRender();
+  const { env, mode, run, dispatch, scope, store, optimistic } = useRender();
   const { props } = node;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   // The row's own parts (`sh.bound-row-parts@1`): a subtitle, a glyph tint, metrics, a hint and a failure caption.
@@ -34,17 +40,23 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const tint = rgb(useFill(props.glyph, 'glyph', `${node.id}/glyph`));
   const failing = useIsSelected(store, `node:${node.id}`) && mode === 'edit' && Boolean(props.failureText);
   const hintId = useId();
-  const send = (call: CallService | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
+  type ControlAction = NonNullable<LegacyBoundControlNode['action']>;
+  const send = (call: ControlAction | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
+  const sendAsync = async (call: ControlAction | undefined, control?: Json): Promise<boolean> => {
+    if (mode !== 'use' || !enabled || !call) return false;
+    if (dispatch) return new Promise<boolean>(resolve => dispatch(call, control, scope, undefined, resolve));
+    return (await run(call, control, scope)) !== false;
+  };
   const number = props.value ? finiteNumber(textOrValue(evaluateOperand(props.value, env))) : undefined;
   const range = props.range ?? { min: 0, max: 100, step: 5 };
   const links = useContinuousFollow();
   const effective = props.follow && props.follow.display !== 'own' && links ? links.aggregate(node.id, number) : number;
   const following = Boolean(props.follow && props.follow.mode !== 'none');
   const driving = useRef(false);
-  const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, holdMs: holdMsFor(node.action), hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
+  const slider = useContinuousCommit({ site: node.id, live: effective, suppressed: () => following, config: { policy: props.commit ?? 'release', ...range, holdMs: holdMsFor(node.action?.type === 'call-service' ? node.action : undefined), hasAction: Boolean(node.action), hasDragCall: hasContinuousCall(node.onDragChange), hasZeroAction: false }, slots: node,
     execute: (value, _use, _values, done) => { if (node.action && dispatch) dispatch(node.action, value, scope, undefined, done); else { if (node.action) send(node.action, value); done?.(true); } } });
   const drag = useRef<number | undefined>(undefined);
-  const unavailable = props.value && effective === undefined ? evaluateOperand(props.value, env).status !== 'value' || !props.follow || props.follow.display === 'own' : false;
+  const unavailable = props.value && effective === undefined && (props.kind === 'slider' || props.kind === 'stepper') ? evaluateOperand(props.value, env).status !== 'value' || !props.follow || props.follow.display === 'own' : false;
   const followPreview = links?.getPreview(node.id);
   const shown = followPreview ?? slider.shown;
   const handle = { range, displayed: () => links?.getPreview(node.id) ?? slider.displayedNow(), isHolding: () => slider.isHoldingNow(), participates: () => enabled && !unavailable && effective !== undefined, isDragging: () => drag.current !== undefined || slider.isDraggingNow(),
@@ -68,16 +80,33 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   // VoiceOver reads the hint while the row can be used, and the unavailable text while it cannot.
   const hint = props.hint === undefined && props.face !== 'check' ? undefined : enabled ? props.hint : props.unavailableText;
   const caption = failing ? <span className="sh-control-failure" role="status" data-testid="failure-caption">{props.failureText}</span> : null;
+  const tile = props.surface === 'tile';
+  const key = props.surface === 'key';
+  const [keyFailed, setKeyFailed] = useState(false);
+  useEffect(() => { if (!keyFailed) return; const timer = setTimeout(() => setKeyFailed(false), 4000); return () => clearTimeout(timer); }, [keyFailed]);
+  const toggleState = props.isOn ? evaluatePredicate(props.isOn, env) : 'unknown';
+  const on = toggleState === 'yes';
+  const definite = (value: unknown): boolean => Boolean(value && typeof value === 'object' && (('type' in value && value.type === 'count') || Object.values(value).some(definite)));
+  const keyDisabled = !enabled || (props.kind === 'toggle' && toggleState === 'unknown' && !definite(props.isOn));
+  const fireKey = (call: ControlAction | undefined, control?: Json) => { if (!key) return sendAsync(call, control); return sendAsync(call, control).then(ok => { setKeyFailed(!ok); return ok; }); };
+  const press = useHoldRepeat(props.holdRepeat, () => fireKey(node.action), keyDisabled || props.kind !== 'button');
+  const keyPress = (event: React.MouseEvent<HTMLButtonElement>) => { if (event.detail === 0 || !props.holdRepeat) { const call = props.kind === 'toggle' ? on ? node.offAction : node.onAction : node.action; if (key) void fireKey(call, props.kind === 'toggle' ? !on : undefined); else send(call); } };
+  const pressHandlers = props.holdRepeat && props.kind === 'button' ? { onPointerDown: press.start, onPointerUp: press.release, onPointerCancel: press.stop, onPointerLeave: press.stop, onBlur: press.stop } : {};
   const frame = (control: React.JSX.Element) => <div className={`sh-control sh-control-${props.surface ?? 'row'}`} data-kind={props.kind} data-state={unavailable ? 'unavailable' : undefined}
-    data-metrics={props.metrics} style={tint ? { '--glyph': tint } as CSSProperties : undefined}
+    data-metrics={props.metrics} data-tile={tile ? '' : undefined} style={tint ? { '--glyph': tint } as CSSProperties : undefined}
     data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true} inert={enabled ? undefined : true}>
     {node.icon && <span className="sh-row-glyph"><Glyph symbol={node.icon} size={20}/></span>}
-    {subtitle ? <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{subtitle}</span></span> : <span className="sh-row-primary">{node.title}</span>}
+    {props.kind !== 'text-submit' && (subtitle ? <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{subtitle}</span></span> : <span className="sh-row-primary">{node.title}</span>)}
     {unavailable ? <span className="sh-row-value">{props.unavailableText}</span> : control}{caption}
   </div>;
   switch (props.kind) {
     case 'toggle': {
-      const on = props.isOn ? evaluatePredicate(props.isOn, env) === 'yes' : false;
+      if (key) {
+        const fill = on ? props.key?.activeFill : undefined;
+        const ink = fill ? onGroundInk(fill, 'sheet')?.primary : undefined;
+        return <button type="button" className="sh-control sh-control-key" data-kind="toggle" data-size={props.key?.size ?? 'regular'} data-on={on ? '' : undefined} data-failed={keyFailed || optimistic?.isFailed(node.id) ? '' : undefined} role={props.key?.activeLabel ? undefined : 'switch'} aria-checked={props.key?.activeLabel ? undefined : on} aria-label={on && props.key?.activeLabel ? props.key.activeLabel : node.title} disabled={keyDisabled} style={fill ? { '--key-fill': rgb(fill), '--key-ink': ink } as CSSProperties : undefined} onClick={keyPress}><Glyph symbol={on && props.key?.activeIcon ? props.key.activeIcon : node.icon!} size={props.key?.size === 'compact' ? 18 : 24}/></button>;
+      }
+      if (tile) return <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="toggle" role="switch" aria-checked={on} disabled={!enabled} onClick={() => send(on ? node.offAction : node.onAction, !on)}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button>;
       // The check face (`sh.check-face@1`): the row is one checkbox, a circle in the leading slot and the title.
       if (props.face === 'check') return <div className="sh-control sh-control-row sh-control-check" data-kind="toggle" data-face="check" data-disabled={enabled ? undefined : ''} data-checked={on ? '' : undefined}
         style={{ '--check': props.checkTint === 'success' ? 'var(--ok)' : 'var(--action)' } as CSSProperties}>
@@ -91,14 +120,26 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
         {hint && <span id={hintId} hidden>{hint}</span>}
       </>);
     }
-    case 'button': return frame(<button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
+    case 'button': return key ? <button type="button" className="sh-control sh-control-key" data-kind="button" data-size={props.key?.size ?? 'regular'} data-failed={keyFailed || optimistic?.isFailed(node.id) ? '' : undefined} aria-label={node.title} disabled={keyDisabled} {...pressHandlers} onClick={event => { if (event.detail === 0 || !props.holdRepeat) keyPress(event); }}><Glyph symbol={node.icon!} size={props.key?.size === 'compact' ? 18 : 24}/></button> : tile ? <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="button" disabled={!enabled} {...pressHandlers} onClick={event => { if (event.detail === 0 || !props.holdRepeat) keyPress(event); }}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button> : props.holdRepeat ? <HoldButton label={node.title} disabled={!enabled} fire={() => sendAsync(node.action)} handlers={pressHandlers}/> : frame(<button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
+    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} label={node.title} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => sendAsync(node.action, value)}/> : <span/>);
+    case 'time-picker': case 'date-picker': {
+      const limit = (key: 'min' | 'max') => props.limits?.[key] ? scalarText(textOrValue(evaluateOperand(props.limits[key]!, env)) ?? null) : undefined;
+      return frame(<ClockInput kind={props.kind === 'time-picker' ? 'time' : 'date'} value={props.value ? textOrValue(evaluateOperand(props.value, env)) : undefined} disabled={!enabled} min={limit('min')} max={limit('max')} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 600} send={value => sendAsync(node.action, value)}/>);
+    }
+    case 'color-picker': {
+      const available = props.color?.channels.some(channel => {
+        const ids = channel.value.type === 'source' ? [channel.value.sourceId] : channel.value.type === 'read' && channel.value.from.type === 'source' ? [channel.value.from.sourceId] : [];
+        return ids.length > 0 && ids.every(id => { const value = env.readRaw?.(id); return value?.status === 'value' && typeof value.value === 'string' && value.value !== 'unavailable' && value.value !== 'unknown'; });
+      });
+      return frame(props.color ? <ColorPicker config={props.color} disabled={!enabled || !available} activeMode={props.color.activeMode ? scalarText(textOrValue(evaluateOperand(props.color.activeMode, env)) ?? null) : undefined} values={Object.fromEntries(props.color.channels.flatMap(channel => { const read = channel.mode === 'kelvin' ? evaluateOperand(channel.value, env) : readStructured(channel.value, env); return read.status === 'value' ? [[channel.mode, read.value]] : []; }))} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 250} send={(mode, value) => send(props.color?.channels.find(channel => channel.mode === mode)?.action, value)}/> : <span/>);
+    }
     case 'stepper': {
       const step = props.range?.step ?? 1, min = props.range?.min ?? -Infinity, max = props.range?.max ?? Infinity, now = number ?? 0;
       const label = formatValue(props.format, number);
       return frame(<span className="sh-stepper">
-        <button type="button" aria-label={`Decrease ${node.title}`} disabled={now <= min} onClick={() => send(node.action, Math.max(min, now - step))}><Minus size={16}/></button>
+        <button type="button" aria-label={`Decrease ${node.title}`} disabled={now <= min} onClick={() => send(node.action, gridValue({ min, max, step }, Math.max(0, Math.round((now - min) / step) - 1)))}><Minus size={16}/></button>
         <output>{label}</output>
-        <button type="button" aria-label={`Increase ${node.title}`} disabled={now >= max} onClick={() => send(node.action, Math.min(max, now + step))}><Plus size={16}/></button>
+        <button type="button" aria-label={`Increase ${node.title}`} disabled={now >= max} onClick={() => send(node.action, gridValue({ min, max, step }, Math.min(Math.round((max - min) / step), Math.round((now - min) / step) + 1)))}><Plus size={16}/></button>
       </span>);
     }
     case 'slider': {
@@ -107,6 +148,7 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
       const pct = range.max > range.min ? Math.max(0, Math.min(100, ((current - range.min) / (range.max - range.min)) * 100)) : 0;
       return frame(<>
         <output className="sh-row-value">{label}</output>
+        {props.ticks && <span className="sh-row-value">{props.ticks.labels?.map(label => <span key={label.value}>{label.label} </span>)}</span>}
         <input type="range" aria-label={node.title} className="sh-slider sh-slider-track" min={range.min} max={range.max} step={range.step} style={{ '--pct': `${pct}%` } as CSSProperties}
           value={current} onPointerDown={() => { const start = shown ?? effective; if (start !== undefined && begin(start)) drag.current = start; }}
           onChange={event => { const value = Number(event.currentTarget.value); if (drag.current !== undefined) { drag.current = value; move(value); } else step(value); }}
@@ -197,7 +239,7 @@ export function LocalControlNode({ node }: { node: NodeOf<'local-control'> }) {
           onClick={() => write({ type: 'string', value: option.id })}><GlyphByName name={option.symbol.name} size={18}/></button>
         : <button key={option.id} type="button" role="radio" aria-checked={text === option.id} title={option.hint} onClick={() => write({ type: 'string', value: option.id })}>{option.label}</button>)}
     </span>;
-  } else control = <input className="sh-field" aria-label={node.title} placeholder={node.props.placeholder} maxLength={def.type === 'string' ? def.maxLength : undefined} value={text}
+  } else control = <input className="sh-field" aria-label={node.title} type="text" placeholder={node.props.placeholder} maxLength={def.type === 'string' ? def.maxLength : undefined} value={text}
     onChange={event => write({ type: 'string', value: event.currentTarget.value })}/>;
   return <div className="sh-control sh-control-row" data-kind={node.props.kind}><span className="sh-row-primary">{node.title}</span>{control}</div>;
 }

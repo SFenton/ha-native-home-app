@@ -14,7 +14,7 @@ import type { CanvasHostWithObservations } from '../../../src/workspace2/canvas/
 import { groceryGraph } from './grocery-fixture';
 import { nativeContext } from '../graph/fixtures/native';
 
-const clock = { now: '2026-11-21T12:34:56', utcOffsetMinutes: -480 };
+const clock = { now: '2026-11-21T12:34:56', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 const home = { clock, timeZone: 'America/Los_Angeles' };
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });

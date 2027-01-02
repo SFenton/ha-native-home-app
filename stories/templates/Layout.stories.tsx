@@ -50,6 +50,13 @@ export const Stack: Story = {
   play: async () => { await ready(); await select('node:placed'); },
 };
 
+/** Cards that scroll sideways. */
+export const Carousel: Story = {
+  name: 'Carousel',
+  parameters: { covers: ['catalog:carousel'], studio: { document: () => placedDocument('carousel') } },
+  play: async () => { await ready(); await select('node:placed'); },
+};
+
 /** One cell for each record of a data flow. */
 export const Repeat: Story = {
   name: 'Repeat',

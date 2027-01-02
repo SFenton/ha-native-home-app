@@ -13,13 +13,13 @@ import type { Json } from '../src/shared/types';
 const directory = path.resolve(__dirname, '../contract/corpus/pipelines');
 interface Case {
   format: number; name: string; note: string; inputs: PipelineInputs; response: Json; compiles: boolean; budget?: number; expectedShape?: Shape;
-  context: { clock: { now: string; utcOffsetMinutes: number }; viewer?: FlowContext['viewer']; reads?: Record<string, Json> };
+  context: { clock: { now: string; utcOffsetMinutes: number; timeZone: string }; viewer?: FlowContext['viewer']; reads?: Record<string, Json>; localState?: FlowContext['localState']; presentArgs?: FlowContext['presentArgs'] };
   expected: { status: 'ok' | 'over-budget'; output?: Json; visits?: number };
 }
 const files = readdirSync(directory).filter(name => name.endsWith('.json')).sort();
 const cases: Case[] = files.map(name => JSON.parse(readFileSync(path.join(directory, name), 'utf8')));
 const contextOf = (entry: Case): FlowContext => ({
-  clock: entry.context.clock, viewer: entry.context.viewer,
+  clock: entry.context.clock, viewer: entry.context.viewer, localState: entry.context.localState, presentArgs: entry.context.presentArgs,
   read: (sourceId, segments) => {
     let current: Json | undefined = entry.context.reads?.[sourceId];
     for (const segment of segments) current = current !== null && typeof current === 'object' && !Array.isArray(current) ? current[segment] : undefined;

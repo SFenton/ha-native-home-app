@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Evaluator from '../../../src/shared/composition/evaluator';
@@ -46,7 +46,7 @@ export async function corpusAnswers(root: string, observing: boolean) {
   const answers: Record<string, string> = {};
   const corpus = resolve(process.cwd(), 'contract/corpus');
   for (const directory of ['pipelines', 'evaluation']) for (const file of readdirSync(resolve(corpus, directory))
-    .filter(name => name.endsWith('.json') && !(directory === 'evaluation' && name.startsWith('form-flow-'))).sort()) {
+    .filter(name => name.endsWith('.json') && !(directory === 'evaluation' && (name.startsWith('form-flow-') || name.startsWith('action-engine-') || name.startsWith('repeat-collection-'))) && existsSync(resolve(root, 'contract/corpus', directory, name))).sort()) {
     const entry: CorpusCase = JSON.parse(readFileSync(resolve(corpus, directory, file), 'utf8'));
     let result: unknown, cost = 0;
     const input = entry.env ?? {};

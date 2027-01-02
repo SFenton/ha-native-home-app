@@ -6,6 +6,7 @@ import type { EditorPath } from '../../../src/composition-editor';
 import { draftDocument, tile } from '../draft/fixtures';
 import type { Operand } from '../../../src/shared/composition/expression';
 import type { NativeSnapshot } from '../../../src/shared/native-state';
+import { stylePreset } from '../../../src/shared/composition/state-style-presets';
 
 export const integrationSnapshot: NativeSnapshot = {
   mode: 'live', houseConfig: { schema: 2, hash: 'configured-integration-fixture', config: {} },
@@ -26,6 +27,7 @@ export function integrationDocument() {
   const document = compileCompositionDocument({
     ...raw,
     name: 'Flows integration',
+    stateStyles: { type: 'state-styles@1', styles: [stylePreset('switch-plain')!] },
     dataSources: raw.dataSources.map((source, index) => ({ ...source, entityId: { type: 'literal', value: integrationSnapshot.states[index].entityId } })),
     logicLibrary: [
       { ...raw.logicLibrary[0], name: 'Room words', params: [{ name: 'source', label: 'Entity', kind: 'source-id', sample: 'source-a' }] },
@@ -47,7 +49,7 @@ export function integrationDocument() {
           stoppers: [{ id: 'heat', value: formula, label: { type: 'literal', value: 'Heat' }, ink: { type: 'solid-rgb', red: 20, green: 90, blue: 180 } }],
           center: { value: { shows: 'heat', fractionDigits: 0, unit: 'C' } }, unavailableText: 'Not available', failureText: 'Not sent',
         }, action: { ...call, data: { type: 'object', fields: { temperature: { type: 'control', stopper: 'heat' } } } }, a11y: { label: { type: 'literal', value: 'Temperature' } } },
-        { id: 'progress', type: 'state-tile', title: 'Editable progress', layout: { span: 1 }, icon, binding: { entityId: 'switch.example', builtIn: 'switch' },
+        { id: 'progress', type: 'state-tile', title: 'Editable progress', layout: { span: 1 }, icon, binding: { entityId: 'switch.example', styleId: 'switch-plain' },
           props: { progress: formula, discs: [{ id: 'button', icon, label: { type: 'expr', value: { type: 'format', pattern: '{value}', args: { value: formula } } }, action: call }] } },
         { id: 'slider', type: 'bound-control', title: 'Editable value', layout: { span: 1 }, props: { kind: 'stepper', value: formula, range: { min: 0, max: 100, step: 1 }, unavailableText: 'Not available' }, action: call },
         { id: 'toggle', type: 'bound-control', title: 'Editable toggle', layout: { span: 1 }, props: { kind: 'toggle', isOn: check, unavailableText: 'Not available' }, onAction: call, offAction: call },

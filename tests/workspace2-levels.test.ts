@@ -20,21 +20,21 @@ describe('levelRows', () => {
     expect(rows.map(row => row.title)).toEqual(['Status', 'Weather', 'Conditional content', 'Cameras']);
     expect(rows.map(row => row.container)).toEqual([true, false, true, true]);
     expect(rows[0].context).toBe('Status rail · 6 chips');
-    expect(rows[1].context).toBe('Weather');
-    expect(rows[2]).toMatchObject({ key: conditional, type: 'room-section', count: 1, context: 'Room section · 1 item' });
+    expect(rows[1].context).toBe('Button');
+    expect(rows[2]).toMatchObject({ key: conditional, type: 'section', count: 1, context: 'Section · 1 item · Shown by a rule' });
   });
 
   it('lists a nested container: its children only, one level down', () => {
     expect(levelRows(home, index, guests).map(row => [row.title, row.context])).toEqual([['Guests', 'Tile grid · 2 tiles']]);
     const tiles = levelRows(home, index, grid);
     expect(tiles.map(row => row.title)).toEqual(['Demo Guests 1', 'Demo Guests 2']);
-    expect(tiles.every(row => !row.container && row.count === 0 && row.context === 'Action tile')).toBe(true);
+    expect(tiles.every(row => !row.container && row.count === 0 && row.context === 'Navigation tile')).toBe(true);
     expect(tiles[0].icon).toBeTruthy();
   });
 
   it('says "Shown by a rule" where a Visible-when rule decides, and counts an empty container as empty', () => {
     const ruled = replaceAt(home, ['pages', 0, 'components', 1, 'visibleWhen'], { type: 'always' }) as CompositionDocument;
-    expect(levelRows(ruled, buildDocumentIndex(ruled), root)[1].context).toBe('Weather · Shown by a rule');
+    expect(levelRows(ruled, buildDocumentIndex(ruled), root)[1].context).toBe('Button · Shown by a rule');
     const emptied = replaceAt(home, ['pages', 0, 'components', 2, 'children', 0, 'children', 0, 'children'], []) as CompositionDocument;
     const rows = levelRows(emptied, buildDocumentIndex(emptied), guests);
     expect(rows[0]).toMatchObject({ container: true, count: 0, context: 'Tile grid · No tiles' });
@@ -62,7 +62,7 @@ describe('the words', () => {
     expect(countWords('section', 3)).toBe('3 items');
     expect(countWords('status-rail', 0)).toBe('No chips');
     expect(rowContext('tile-grid', 9, true, false)).toBe('Tile grid · 9 tiles');
-    expect(rowContext('action-tile', 0, false, true)).toBe('Action tile · Shown by a rule');
+    expect(rowContext('state-tile', 0, false, true)).toBe('State tile · Shown by a rule');
   });
 
   it('titles a level: "This Page" or "This Sheet" at the root, else the container\'s name', () => {

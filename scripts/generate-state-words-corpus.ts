@@ -1,64 +1,9 @@
-/**
- * The corpus cases of `sh.state-words@1`: an optional `props.words` on `custom-light-control` (kind `brightness`) and `room-overview-tile`.
- *
- *   tsx scripts/generate-state-words-corpus.ts   # rewrites contract/corpus/{accept,reject}/{pending-,}state-words-*.json and their index entries
- *
- * The keys each tile draws and the token each word holds are `src/shared/composition/state-words.ts`. Accepted cases are `reject/pending-state-words-*`; refusals
- * are `reject/state-words-*` with the Studio's first issue written here by hand. Demo ids only.
- */
-import { at, demoSources, lit, node, symbolOf, writeFamily, type J, type TileCase } from './tilecontract-lib';
-
-const cases: TileCase[] = [];
-const accept = (name: string, note: string, components: J[], tweak?: TileCase['tweak']) =>
-  cases.push({ name: `pending-state-words-${name}`, note, needs: ['state-words'], components, reject: false, tweak });
-const reject = (name: string, note: string, components: J[], expect: TileCase['expect'], tweak?: TileCase['tweak']) =>
-  cases.push({ name: `state-words-${name}`, note, needs: ['state-words'], components, reject: true, expect, tweak });
-
-// MARK: Builders
-const labels = { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' };
-const status = (id: string, projection: string, entityIds: string[]): J => ({
-  id, kind: 'model', model: 'home-status@1', labels, inputs: { projection, format: 'room', entityIds: entityIds.map(value => lit(value)) },
-});
-const sources: J[] = [
-  ...demoSources, status('rooms-lights', 'lights', ['light.demo_a', 'light.demo_b']),
-  status('rooms-reading', 'entity', ['sensor.demo_reading']),
-  { id: 'custom-lights', kind: 'model', model: 'custom-lights@1', inputs: {
-    sectionTitle: 'Demo', manualTitle: 'Manual', modeTitle: 'Mode', manualEntityId: 'input_boolean.demo_manual', modeEntityId: 'input_select.demo_mode', groupEntityId: 'light.demo_group',
-    customMode: 'Custom', fallbackModes: ['Warm White', 'Custom'], palettes: [], resetKelvin: 2700, resetBrightness: 255, resetTransition: 1, lights: [{ title: 'Lamp', entityId: 'light.demo_lamp' }] } },
-];
-const brightness = (words?: J, kind = 'brightness'): J => node('lamp-control', 'custom-light-control', { props: { sourceId: 'custom-lights', kind, ...(kind === 'brightness' ? { entityId: 'light.demo_lamp' } : {}), ...(words ? { words } : {}) } });
-const overview = (sourceId: string, words?: J): J => node('room', 'room-overview-tile', {
-  props: { sourceId, states: [], fallback: { icon: symbolOf('lightbulb'), fill: { type: 'standard' } }, announcement: 'none', ...(words ? { words } : {}) },
-});
-const wordsPath = (rest: string) => at(0, `/props/words${rest}`);
-
-// MARK: Accepted
-accept('custom-light-brightness', 'The Custom Lights brightness tile takes off, unavailable and the level.', [brightness({ off: 'Dark', unavailable: 'Gone', level: '{value}%' })]);
-accept('overview-lights-all-keys', 'A lights room overview: on for a room with one light, count for more, off and unavailable.', [overview('rooms-lights', { on: 'Lit', off: 'Dark', unavailable: 'No Answer', count: '{count} Lit' })]);
-accept('overview-entity-unavailable', 'An overview that is not a lights room takes only the unavailable word: it draws its entity\'s own state.', [overview('rooms-reading', { unavailable: 'No Answer' })]);
-accept('max-length-brightness', 'The longest brightness words: 240 characters for off and unavailable, 80 for level.', [brightness({ off: 'a'.repeat(240), unavailable: 'a'.repeat(240), level: `${'a'.repeat(72)} {value}` })]);
-accept('max-length-overview', 'The longest overview words: 240 characters for on, off and unavailable, 80 for count.', [overview('rooms-lights', { on: 'a'.repeat(240), off: 'a'.repeat(240), unavailable: 'a'.repeat(240), count: `${'a'.repeat(72)} {count}` })]);
-
-// MARK: Refused: keys the tile cannot draw
-reject('custom-light-on', 'The brightness tile has no "on": it says the level, or "Off".', [brightness({ on: 'Lit' })], { code: 'invalid_combination', pointer: wordsPath('/on') });
-reject('custom-light-count', 'The brightness tile has no count.', [brightness({ count: '{count} On' })], { code: 'invalid_combination', pointer: wordsPath('/count') });
-reject('custom-light-other-kind', 'Only the brightness kind takes `words`: a manual switch has nothing to say.', [brightness({ off: 'Dark' }, 'manual')], { code: 'unknown_field', pointer: wordsPath('') });
-reject('overview-lights-level', 'A lights overview has no level: it counts its lights.', [overview('rooms-lights', { level: '{value}%' })], { code: 'invalid_combination', pointer: wordsPath('/level') });
-reject('overview-entity-on', 'An entity overview draws the state itself: "on" is a key it cannot draw.', [overview('rooms-reading', { on: 'Open' })], { code: 'invalid_combination', pointer: wordsPath('/on') });
-reject('overview-entity-off', 'An entity overview has no "off" either.', [overview('rooms-reading', { off: 'Dark' })], { code: 'invalid_combination', pointer: wordsPath('/off') });
-
-// MARK: Refused: tokens, length, shape
-reject('count-without-token', 'Count Text must hold `{count}`, or every room would read the same.', [overview('rooms-lights', { count: 'Some On' })], { code: 'invalid_value', pointer: wordsPath('/count') });
-reject('level-without-token', 'Level Text must hold `{value}`.', [brightness({ level: 'Dimmed' })], { code: 'invalid_value', pointer: wordsPath('/level') });
-reject('level-with-count-token', 'The level\'s token is `{value}`, not `{count}`.', [brightness({ level: '{count}%' })], { code: 'invalid_value', pointer: wordsPath('/level') });
-reject('count-with-unknown-token', 'No token but `{count}`.', [overview('rooms-lights', { count: '{count} of {total}' })], { code: 'invalid_value', pointer: wordsPath('/count') });
-reject('on-with-a-token', 'On, off and unavailable hold no token.', [overview('rooms-lights', { on: '{value} On' })], { code: 'invalid_value', pointer: wordsPath('/on') });
-reject('stray-brace', 'A brace that is not a token is refused.', [overview('rooms-lights', { off: 'Off }' })], { code: 'invalid_value', pointer: wordsPath('/off') });
-reject('on-too-long', 'A word of 241 characters is over the 240 that `on` allows.', [overview('rooms-lights', { on: 'a'.repeat(241) })], { code: 'limit_exceeded', pointer: wordsPath('/on') });
-reject('level-too-long', 'Level Text is at most 80 characters.', [brightness({ level: `${'a'.repeat(75)} {value}` })], { code: 'limit_exceeded', pointer: wordsPath('/level') });
-reject('blank-word', 'A blank word is refused: an empty field stores nothing, so the key is absent.', [overview('rooms-lights', { off: '  ' })], { code: 'invalid_value', pointer: wordsPath('/off') });
-reject('unknown-key', 'A word the contract does not have is refused.', [overview('rooms-lights', { loading: 'Waiting' })], { code: 'unknown_field', pointer: wordsPath('/loading') });
-reject('capability-not-declared', 'A document with `words` whose manifest lacks `sh.state-words@1` does not match.', [overview('rooms-lights', { on: 'Lit' })], { code: 'capability_manifest_mismatch', pointer: '/capabilities' });
-cases[cases.length - 1].finish = envelope => { envelope.capabilities = envelope.capabilities.filter((name: string) => name !== 'sh.state-words@1'); };
-
-writeFamily('state-words', cases, { 'state-words': 'sh.state-words@1' }, sources);
+/** The room and custom-light state-word corpus was retired with its primitives. */
+import { readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const root = path.resolve(import.meta.dirname, '../contract/corpus');
+for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (name.startsWith('state-words-')) unlinkSync(path.join(root, folder, name));
+const indexPath = path.join(root, 'index.json');
+const index = JSON.parse(readFileSync(indexPath, 'utf8'));
+index.cases = index.cases.filter((entry: { file: string }) => !entry.file.includes('/state-words-'));
+writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);

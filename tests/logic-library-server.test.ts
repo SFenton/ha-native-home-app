@@ -32,7 +32,7 @@ const row = (id: string, value: J): J => ({ id, title: id, type: 'text', layout:
 /** A draft that holds a library and ten uses of one entry, and the same layout written out by hand. */
 function documents(own: J, uses = 10) {
   // The store's own starting layout, with the corpus fixture's pages (the corpus wallpaper has no stored image here).
-  const base = { ...structuredClone(own), id: own.id, pages: structuredClone(corpus.document.pages), modals: structuredClone(corpus.document.modals), navigation: structuredClone(corpus.document.navigation), dataSources: structuredClone(corpus.document.dataSources) } as J;
+  const base = { ...structuredClone(own), id: own.id, pages: structuredClone(corpus.document.pages), modals: structuredClone(corpus.document.modals), navigation: structuredClone(corpus.document.navigation), dataSources: structuredClone(corpus.document.dataSources), stateStyles: structuredClone(corpus.document.stateStyles) } as J;
   const make = (value: (index: number) => J, library: boolean): J => {
     const document = structuredClone(base);
     document.dataSources.push({ id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') });

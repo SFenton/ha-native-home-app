@@ -33,12 +33,12 @@ The Studio has one workspace: **direction A, Preview first**. The spec is
 - **Row icons are the Studio's own.** A row's icon is the one the person chose (Change List Icon… in its More menu, in Edit and in Use), else the thing's own, else its type's glyph; a chosen one carries a small dot. The choice lives in `native-v2/studio-notes.json` beside the draft (`GET` and `PUT /native/api/studio-notes`), never in the document, so Publish, Export and the app do not see it.
 - **Opening starts from published.** When the Studio opens, `GET /native/api/ha/open-check` says what to do: a draft with no unpublished edits starts from the published layout silently (the old draft is kept as a backup, so Restore Previous Draft still works); a draft with unpublished edits asks, with Start from Published as the default and Keep My Draft; with no Home Assistant, nothing published, or a draft that already is the published layout, the draft stays and nothing is said.
 - **Fields.** Properties reuse the field generator with a label map (`src/workspace2/labels.ts`); fixed single-value fields are hidden; unmapped fields go to Advanced with a mechanical label. Advanced is a fold at the foot of the body (`AdvancedFold.tsx`), closed by default and remembered per node type: the ID with Copy, the advanced fields, then one line, "Set by the app: ...", built from the node's single-value fields. A generic Readout keeps its Value, Detail and Tone authoring. A free color (`solid-rgb`) is one `ColorField` (presets, Saved Colors kept in the browser, the system picker), never Red, Green and Blue rows. A tap that asks first has its own Ask First page; the alert shows in the simulator while a field of that page has focus and when a Use-mode tap asks. Editors (When tapped, Visible when) push a page inside the inspector instead of opening a dialog.
-- **Inline Alert.** **Add → Inline Alert** makes an **Away Notice**. It needs a Climate model with Away status and exposes its icon, appearance, mode policy and copy. The alert is passive: there is no free entity picker or tap action. Existing Climate notices can **Convert to Inline Alert** without changing their copy or behavior.
+- **Inline Alert.** **Add → Inline Alert** makes a generic condition-driven alert. The author chooses `info`, `warning` or `error`, optional title/icon, message, visibility and a W03 action with its required action label. Studio Preview2 keeps severity, surface and large-text stacking distinct; a domain action is refused.
 - **Weather Summary.** In Properties, **Convert to Editable Weather Summary** replaces a legacy Summary that opens a sheet with one editable Stack. It keeps the card's placement, visibility, Weather source and sheet action. Edit the condition, temperature, Today range and briefing as child parts; edit the hour and loading templates under Repeat. The card opens the sheet from passive space without intercepting the pager, and only the header is exposed as an open action to assistive technology.
 - **No generated lists.** In the workspace the field generator draws rows only: a part is a titled group, a list item is a disclosure row (`src/workspace2/Disclosure.tsx`), never a fieldset or a `<details>`. The Project dialogs (`src/workspace2/dialogs/`) are authored rows; a list row pushes a page of its own fields. The one place the document shows as it is stored is Edit as JSON. `tests/workspace2-no-generated-lists.test.tsx` fails when either markup returns.
 - **Words.** Title Case for buttons and menu commands, sentence case elsewhere; the only product name is "S+H Studio".
 - **Theme.** The chrome reads Home Assistant's variables from the parent frame when it is same-origin, follows `prefers-color-scheme` otherwise, corrects derived text colors to 4.5:1, and gives the preview `--studio-selection`. The preview never takes chrome colours.
-- **State styles.** A state tile's look has two homes. On the tile, the States group (`src/workspace2/styles/StatesGroup.tsx`) picks the style and overrides the icon, words, indicator and color of one state; "Show state" only chooses what the simulator draws and writes nothing. For every tile that uses a style, Project, State Styles (`StylesPanel.tsx`, `StylePage.tsx`, `RulePage.tsx`, `RequestPage.tsx`) edits the style: saved styles are editable, built-in styles are read-only until duplicated. The simulator draws a state tile through `previewTile` in `src/shared/composition/state-style-preview.ts` and never a second copy of the rules; the tile's tap plays in Use for 1 s and reaches nothing. Warning and error inks are the class's and are never a color choice.
+- **State styles.** A state tile's look has two homes. On the tile, the States group picks a document style and overrides the icon, words, indicator and color of one state; "Show state" only chooses what the simulator draws and writes nothing. Project → State Styles lists **Document Styles** and **Start from a preset**; presets are copied into the document, never stored as wire identities. An in-use style cannot be deleted until its tiles point elsewhere. The simulator draws a state tile through `previewTile` in `src/shared/composition/state-style-preview.ts`; warning and error inks are the class's and are never a color choice.
 - **Saving.** Autosave after 1.5 s with a visible status tag. One Publish; a conflict asks which version to keep.
 - **Drag and drop.** A drop target shows the exact insertion point. Handles also take Space, arrow keys and Escape. A keyboard step scrolls the page and any sideways scroller only as far as needed to show the slot's bar inside the visible band (in a paged row, to the page that holds the slot) (a scroller's box without the padding the navigation and tab bars cover), and not at all when it is there; only the scrollers that contain the slot move, so a step in the library tree or the phone's level list never scrolls the preview (Apple HIG: Scroll views, Drag and drop). Touch dragging needs a deliberate hold and cancels when a second finger joins; the properties menu offers a non-drag move.
 - **Safety.** Service calls in the preview are simulated; previewing a button never controls the house. Device frames are browser previews, not iOS emulators. The one place that says so is Project > Help.
@@ -52,12 +52,25 @@ The preview (`src/preview2/`) renders the composition from `src/shared/compositi
 and the house states from `/api/native-home`; the workspace chrome is
 `src/workspace2/`.
 
+## Generic tiles and alerts
+
+State tiles are authored, not built in: `binding.entityId` and `binding.styleId` select
+an entity and a document style; the style's `domain` must match. The editor suggests
+one of ten explicit presets where known and otherwise creates a plain style. No
+house-specific tile, family fill or device-specific Power/room/app/overview face
+is published. `props.artwork` can name a `content-image` asset or an HA entity
+source's picture; a missing picture keeps the styled tile and never adds a second
+face. The generic `inline-alert` node supports `info`, `warning` and `error`,
+authored message and optional action with `actionLabel`; a domain action is refused
+at `/action/type`. A navigation tile selects by authored rule or path, and can
+show a rule-backed title; Studio and Native share these same generic contracts.
+
 ## Tile contract
 
 Four generic capability ids, all shipped in the app (`contract/corpus/capabilities.json`); an older publication without an id keeps its previous tile behaviour.
 
 - **Swipe to Adjust** (`sh.tile-swipe@1`, `props.swipe` on a state tile or a light group tile). Off by default. A row after Tap opens a page: the switch, Adjusts (Brightness, Cover Position, Fan Speed, Temperature, Volume or Custom), the range, Tick Every, Haptic Ticks, Level Band, Value Text and Name. The preview tracks the finger absolutely (band, bubble, a 1.03 lift, no scale with Reduce Motion) and sends one call on release; the tile is a slider for VoiceOver and the arrow keys. A tile in a row that scrolls sideways takes no swipe.
-- **State Words** (`sh.state-words@1`, `props.words` on a Custom Lights brightness tile and a room overview tile). A closed State Words fold after Tap: one text row for each word the tile draws, the app's word as the placeholder, an empty field stores nothing. Count Text needs `{count}`, Level Text `{value}`.
+- **State Words** (`sh.state-words@1`, `props.words` on a room overview tile). A closed State Words fold after Tap: one text row for each word the tile draws, the app's word as the placeholder, an empty field stores nothing. Count Text needs `{count}`, Level Text `{value}`.
 - **Tile ink** (`sh.tile-ink-default@1`, no field). Every compiled document declares it: an idle tile's icon with no colour of its own and its state line draw the primary ink; lit, filled, unavailable and tinted faces keep theirs. A publication made before it lists no such id and stays valid (`legacyManifest`). A clean workspace draft previews its saved manifest's ink, so an untouched legacy draft stays muted in both preview and publication; unsaved edits use the compiler default. The canvas, State Styles, drag images and Ask First pictures share that resolved ink through `PreviewInkContext`. Opening or publishing does not silently save or rewrite the document. `?ink=muted` on the harness draws the old grey for evidence.
 - **Group by State** (`sh.grid-state-groups@1`, `props.groups` on a tile grid). A row in the grid's Look group opens a page: a switch (preset: On, then Off holding Off and Unavailable), a card for each group with Title, three boxes (On, Off, Unavailable), Move Up, Move Down, Remove Group, and Add Group. A state is in one group; one to three groups; an empty group is not drawn. The preview groups by the face each tile draws, in one grid with full-row headings; a regroup slides at 0.35 s only after the person's action, a house change moves with no animation, and Reduce Motion fades the moved tile.
 
@@ -106,16 +119,17 @@ One pending id (`sh.count@1`; `contract/corpus/capabilities.pending.json`); a do
 ## Templates
 
 People see **Template**. The contract keeps its names (`componentLibrary`, `component-ref`, `sh.component-ref@1`) and so do the test ids. A template is linked: every
-place that uses it shows the same body, and a small round link badge on the place's root says so (the badge is also on the library row). No template ships
-built in: people save their own, and the owner's reusable ones are built for the owner as templates in the owner's own library.
+place that uses it shows the same body, and a small round link badge on the place's root says so (the badge is also on the library row). Ready-Made
+templates are generic, editable registry entries; Saved templates are the owner's reusable entries in the owner's own library.
 
 **The library.** The Templates group of the Components palette lists them as the library's tree rows: glyph, name and the place count, with a + (Add to
 Page) and a More menu (Add to Page, Rename, Show Uses, Delete). With none it says "No templates yet. Choose Save as Template from a component’s More menu."
 A click or Enter on a row opens the template's editor in the inspector, and edits made there skip the edit question; in Use the editor is read only (Name, Add to Page, Delete and the root's fields are disabled); the + adds a place after the selection and a
 drag adds it at the drop cue; in Use the + is disabled under the palette's notice. Show Uses opens a Templates › Name › Uses level (no popover), which groups the
-places by page. Find Repeated Pieces is the palette's footer. On a phone the Add sheet has a third segment, Tiles, Templates, Entities, which lists the same rows
-(each with a 44 px More that gains Edit Template); a tap adds a place at the sheet's destination, and its search says "Search tiles, templates and entities".
-Project > Templates lists them too, and a row opens the editor. Save as Template… and Unlink From Template are in an element's More menu.
+places by page. Find Repeated Pieces is the palette's footer. At every width, Add has three segments: Tiles, Templates, Entities. Templates lists Ready-Made
+above Saved (each saved row has a 44 px More that gains Edit Template); choosing a Ready-Made item asks for an entity and adds in one click, while a saved row adds at
+the destination. Search says "Search tiles, templates and entities". Project > Templates lists Ready-Made above Saved, and a saved row opens the editor; Ready-Made buttons are disabled in Use, as are Saved additions.
+Save as Template… and Unlink From Template are in an element's More menu.
 
 **The link badge.** The round badge on a place's root is an Edit mark: in Use it is not drawn. In Edit it is a button named "Edit template Name" with a keyboard path and a hit
 area of 28 px on a fine pointer and 44 px on a coarse one, and it opens the template's editor; a click on the tile around it still selects the place.

@@ -3,8 +3,8 @@ import type { CompositionDocument } from '../../shared/composition/schema';
 import type { LocalField } from '../../shared/composition/shell';
 
 /** The words for a state's kind (spec 5.7: Choice, On-off, Number, Text). */
-export const kindWords: Record<LocalField['type'], string> = { choice: 'Choice', boolean: 'On-off', number: 'Number', string: 'Text' };
-export const kindOrder: readonly LocalField['type'][] = ['choice', 'boolean', 'number', 'string'];
+export const kindWords: Record<LocalField['type'], string> = { choice: 'Choice', boolean: 'On-off', number: 'Number', string: 'Text', list: 'List' };
+export const kindOrder: readonly LocalField['type'][] = ['choice', 'boolean', 'number', 'string', 'list'];
 
 /** A new state of `type`, named so that it clashes with nothing. */
 export function newLocalState(document: CompositionDocument, type: LocalField['type'] = 'boolean'): LocalField {
@@ -20,6 +20,7 @@ export function startingState(id: string, type: LocalField['type'], keep?: Local
     case 'boolean': return { id, type, initial: false };
     case 'number': return { id, type, initial: 0, minimum: 0, maximum: 100, step: 1 };
     case 'string': return { id, type, initial: '', maxLength: 200 };
+    case 'list': return { id, type, initial: [], maxItems: 1, item: { kind: 'string' } };
     case 'choice': return keep?.type === 'choice' ? keep : { id, type, initial: 'first', options: [{ id: 'first', label: 'First' }, { id: 'second', label: 'Second' }] };
   }
 }

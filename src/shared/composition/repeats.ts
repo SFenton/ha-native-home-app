@@ -25,7 +25,8 @@ export const REPEAT_MIN_PLACES = 2;
 export const REPEAT_MIN_TILE_PLACES = 2;
 
 /** The node types that are tiles: what "tiles" and a single-tile repeat mean. */
-export const tileTypes = new Set(['action-tile', 'navigation-tile', 'state-tile', 'room-card', 'camera-tile', 'room-overview-tile']);
+export const tileTypes = new Set(['navigation-tile', 'state-tile', 'camera-tile']);
+
 /** The longest string an argument may hold (the contract's `args` limit). */
 const ARG_MAX = 240;
 
@@ -80,8 +81,8 @@ interface Visit {
 }
 
 const text = (node: CompositionNode, field: string): string => { const value = readField(node, field); return typeof value === 'string' ? value : ''; };
-/** `type:kind:control:family` of one node. A vacuum control keeps its kind under `props/primitive`. */
-const skeleton = (node: CompositionNode): string => `${node.type}:${text(node, 'props/kind') || text(node, 'props/primitive/kind')}:${text(node, 'props/control')}:${text(node, 'props/family')}`;
+/** `type:kind:control:family` of one node.  */
+const skeleton = (node: CompositionNode): string => `${node.type}:${text(node, 'props/kind')}:${text(node, 'props/control')}:${text(node, 'props/family')}`;
 
 /** The tab label a local tab container gives one of its areas: the tab's own, else the one named by the area. */
 function areaTab(node: CompositionNode, list: number): RepeatTab | undefined {

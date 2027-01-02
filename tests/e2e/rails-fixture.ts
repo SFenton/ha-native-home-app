@@ -7,7 +7,7 @@ export function documentWith(count: number, badge: unknown = { type: 'none' }) {
   const document = structuredClone(fixture.document);
   const present = { type: 'present', modalId: document.modals[0].id, arguments: {}, ifPresented: 'reject' };
   document.navigation.chrome.groups.push({ id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1',
-    items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', quickLinksAction: present, profileAction: present, profile: { look: 'photo', badge } }] });
+    items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: present }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present, look: 'photo', badge } }] });
   const tabs = document.navigation.tabs;
   while (tabs.length < count) { const copy = structuredClone(tabs[tabs.length % 3]); copy.id = `demo_tab_${tabs.length}`; copy.label = `Extra ${tabs.length - 2}`; tabs.push(copy); }
   tabs.length = count;

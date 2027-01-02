@@ -31,7 +31,8 @@ export const closedWords = (item: Pick<AppItem, 'field'>): readonly string[] | u
 /** The group titles, in order (spec "Picker groups"). */
 export const groupTitles = { templateSettings: 'Settings', logic: 'Logic Templates', item: "This Item's Fields", inputs: 'Inputs',
   form: 'Form', results: 'Results', step: 'Step', entities: 'Entities', counts: 'Counts', flows: 'Data Flows', time: 'Time',
-  window: 'Window', phone: 'This Phone', notifications: 'Notifications', settings: 'App Settings', person: 'Person Using the App', models: 'Models' } as const;
+  window: 'Window', phone: 'This Phone', notifications: 'Notifications', settings: 'App Settings', person: 'Person Using the App', models: 'Models',
+  text: 'Text', list: 'List', date: 'Date' } as const;
 export type PickerGroup = keyof typeof groupTitles;
 
 /** The `app-state@1` source of a topic, made on first use and part of the same document change. */

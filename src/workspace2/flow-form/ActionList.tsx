@@ -4,6 +4,8 @@ import { replaceAt, type EditorPath } from '../../composition-editor';
 import type { FormFlowAction } from '../../shared/composition/form-flow';
 import type { Draft } from '../editors/draft';
 import { MoreMenu } from '../expr/ui';
+import { SelectMenu } from '../SelectMenu';
+import ValueField from '../expr/ValueField';
 
 const terminal = new Set<FormFlowAction['type']>(['next', 'goto', 'submit']);
 const words: Record<FormFlowAction['type'], string> = {
@@ -46,6 +48,9 @@ export default function ActionList({ draft, path, actions, stepAction = false, o
         { label: 'Remove Action', danger: true, separatorBefore: true, disabled: stepAction && terminal.has(action.type) && actions.length === 1,
           run: () => update(actions.filter((_entry, at) => at !== index)) },
       ]}/>
+      {(action.type === 'run' || action.type === 'cancel') && <SelectMenu label={`Operation ${index + 1}`} value={action.operation} options={operations.map(value => ({ value, label: value }))} onChange={operation => update(actions.map((item, at) => at === index ? { ...action, operation } : item))}/>}
+      {action.type === 'goto' && <SelectMenu label={`Step ${index + 1}`} value={action.step} options={steps.map(value => ({ value, label: value }))} onChange={step => update(actions.map((item, at) => at === index ? { ...action, step } : item))}/>}
+      {action.type === 'set' && <><SelectMenu label={`Draft ${index + 1}`} value={action.key} options={draftKeys.map(value => ({ value, label: value }))} onChange={key => update(actions.map((item, at) => at === index ? { ...action, key } : item))}/><ValueField label={`Set value ${index + 1}`} path={[...path, index, 'value', 'value']} kind="text" itemName={action.key}/></>}
     </li>)}</ol>
     <Menu.Root>
       <Menu.Trigger className="w2-expr-add"><Plus size={14} aria-hidden/>Add Action</Menu.Trigger>

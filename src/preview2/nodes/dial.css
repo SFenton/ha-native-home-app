@@ -1,7 +1,7 @@
 /* The dial and the arc track (`sh.dial@1`, `sh.arc-track@1`). Under `.sh-preview2` like the rest. Colours come from the document's inks. */
 .sh-preview2 {
-  .sh-dial { position: relative; width: 100%; min-width: 0; }
-  .sh-dial svg { display: block; overflow: visible; }
+  .sh-dial { position: relative; width: 100%; max-width: 100%; min-width: 0; aspect-ratio: 1; box-sizing: border-box; }
+  .sh-dial svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; max-width: 100%; overflow: visible; }
   .sh-dial-ticks, .sh-dial-lit { fill: none; }
   .sh-dial-lit { stroke-linecap: round; }
   .sh-dial-letter { text-anchor: middle; dominant-baseline: central; font-weight: 600; font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; }
@@ -9,8 +9,14 @@
   .sh-dial[data-animates=true] .sh-dial-needle { transition: transform .3s ease-out; }
   .sh-dial-center { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); pointer-events: none; text-align: center; }
   .sh-dial-center > * { margin: 0; }
-  .sh-arc { position: relative; width: 100%; min-width: 0; aspect-ratio: var(--arc-aspect); }
-  .sh-arc svg { display: block; overflow: visible; }
+  .sh-arc { position: relative; width: 100%; max-width: 100%; min-width: 0; aspect-ratio: var(--arc-aspect); box-sizing: border-box; overflow: hidden; }
+  .sh-arc svg { display: block; width: 100%; max-width: 100%; height: auto; overflow: hidden; }
+  .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=dial], [data-type=arc-track]) { align-self: stretch; width: 100%; max-width: 100%; }
+  .sh-stack-body[data-axis=horizontal] > .sh-node:is([data-type=dial], [data-type=arc-track]) { flex: 1 1 0; min-width: 0; max-width: 100%; }
+  .sh-grid > .sh-node:is([data-type=dial], [data-type=arc-track]) { min-width: 0; max-width: 100%; }
+  .sh-arc-glow[data-pulses] { animation: sh-arc-pulse 2s ease-in-out infinite; }
+  @keyframes sh-arc-pulse { 50% { opacity: .12; } }
+  .sh-sheet-layer:not([data-top]) .sh-arc-glow { animation-play-state: paused; }
   .sh-arc-curve, .sh-arc-horizon { fill: none; stroke-linecap: round; }
-  @media (prefers-reduced-motion: reduce) { .sh-dial .sh-dial-needle { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .sh-arc-glow { animation: none; } .sh-dial .sh-dial-needle { transition: none !important; } }
 }

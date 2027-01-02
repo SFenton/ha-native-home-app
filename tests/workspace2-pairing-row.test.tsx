@@ -18,9 +18,9 @@ const lit = (value: unknown) => ({ type: 'literal', value });
 function lightTiles(): CompositionDocument {
   const document: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
   ['one', 'two'].forEach(name => document.dataSources.push({ id: `light-${name}`, kind: 'ha-entity', entityId: lit(`light.demo_${name}`) }));
-  document.pages[2].components = ['one', 'two'].map(name => ({ id: `tile-${name}`, title: `Light ${name}`, layout: { span: 1 }, type: 'room-card', binding: { sourceId: `light-${name}`, projection: 'room-state@1' }, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] } }));
-  document.stateStyles = { type: 'state-styles@1', styles: [{ id: 'light-power', name: 'Light Power', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }], fallback: { class: 'resting', active: false } }] };
-  return convertTiles(document as CompositionDocument, { name: 'Light Tile', nodeIds: ['tile-one', 'tile-two'], labels: { title: 'Name', 'binding/sourceId': 'Light' } }).document;
+  document.pages[2].components = ['one', 'two'].map(name => ({ id: `tile-${name}`, title: `Light ${name}`, layout: { span: 1 }, type: 'state-tile', binding: { entityId: 'light.demo_shared', styleId: 'light-power' }, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, props: { subtitle: { type: 'read', from: { type: 'source', sourceId: `light-${name}`, path: ['state'] }, as: 'string', missing: 'unavailable' } } }));
+  document.stateStyles = { type: 'state-styles@1', styles: [...document.stateStyles.styles, { id: 'light-power', name: 'Light Power', domain: 'light', rules: [{ states: ['on'], class: 'resting', active: true }], fallback: { class: 'resting', active: false } }] };
+  return convertTiles(document as CompositionDocument, { name: 'Light Tile', nodeIds: ['tile-one', 'tile-two'], labels: { title: 'Name', 'props/subtitle/from/sourceId': 'Light' } }).document;
 }
 
 describe('the Entity row of a place', () => {
@@ -70,7 +70,7 @@ describe('picking an entity in the Entity row', () => {
   it('names the rows "<label> Entity" and the pickers "Entity for <label>" when a template has two paired settings', () => {
     const document = lightTiles();
     const base = document.componentLibrary![0];
-    const component: ComponentEntry = { ...base, params: [...base.params!, { name: 'status', kind: 'source-id', label: 'Status' }], bindings: [...base.bindings!, { param: 'status', nodeId: base.node.id, field: 'binding/sourceId' }] };
+    const component: ComponentEntry = { ...base, params: [...base.params!, { name: 'status', kind: 'source-id', label: 'Status' }], bindings: [...base.bindings!, { param: 'status', nodeId: base.node.id, field: 'props/subtitle/from/sourceId' }] };
     mount({ ...document, componentLibrary: [component] }, component, 'tile-one');
     expect(screen.getByRole('button', { name: 'Light Entity' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Status Entity' }));
@@ -93,19 +93,19 @@ describe('what pairs', () => {
   const entryFor = (source: J): { document: CompositionDocument; entry: ComponentEntry } => {
     const document = lightTiles();
     const base = document.componentLibrary![0];
-    return { document: { ...document, dataSources: [...document.dataSources, source as never] }, entry: { ...base, node: { ...base.node, binding: { sourceId: source.id, projection: 'room-state@1' } } as never } };
+    return { document: { ...document, dataSources: [...document.dataSources, source as never] }, entry: { ...base, node: { ...base.node, props: { subtitle: { type: 'read', from: { type: 'source', sourceId: source.id, path: ['state'] }, as: 'string', missing: 'unavailable' } } } as never } };
   };
 
   it('leaves a camera as a choice among camera sources', () => {
-    const { document, entry } = entryFor({ id: 'cam-a', kind: 'model', model: 'camera-stream@1', inputs: { entityId: lit('camera.demo_front') } });
-    expect(pairingOf(document, entry, 'light')).toBeUndefined();
+    const { document, entry } = entryFor({ id: 'cam-a', kind: 'model', model: 'stream@1', inputs: { entityId: lit('camera.demo_front') } });
+    expect(pairingOf(document, entry, 'light')).toEqual({ model: 'stream@1', domains: ['camera'] });
   });
 
-  it('pairs a power switch with a power-toggle source, never a light', () => {
-    const { document, entry } = entryFor({ id: 'power-a', kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_fan') } });
-    expect(pairingOf(document, entry, 'light')?.domains).toEqual(['switch', 'input_boolean']);
+  it('pairs a plain switch source without retaining a power model', () => {
+    const { document, entry } = entryFor({ id: 'power-a', kind: 'ha-entity', entityId: lit('switch.demo_fan') });
+    expect(pairingOf(document, entry, 'light')?.domains).toBeUndefined();
     const paired = pairSource(document, entry, 'light', 'switch.demo_heater');
-    expect(paired.document.dataSources.find(source => source.id === paired.sourceId)).toMatchObject({ kind: 'model', model: 'power-toggle@1', inputs: { entityId: lit('switch.demo_heater') } });
+    expect(paired.document.dataSources.find(source => source.id === paired.sourceId)).toMatchObject({ kind: 'ha-entity', entityId: lit('switch.demo_heater') });
   });
 
   it('leaves a source that reads no single entity as a choice', () => {

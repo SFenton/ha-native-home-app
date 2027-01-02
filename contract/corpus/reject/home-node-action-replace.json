@@ -12,19 +12,16 @@
     "sh.chrome@1",
     "sh.composition@1",
     "sh.grid@1",
-    "sh.home-light@1",
-    "sh.home-status@1",
-    "sh.home-weather@1",
     "sh.page@1",
-    "sh.room-overview-tile@1",
+    "sh.pipeline@1",
     "sh.sheet@1",
     "sh.shell@1",
     "sh.state-style@1",
-    "sh.status-chip@1",
+    "sh.status-pill-parts@1",
+    "sh.status-pill@1",
     "sh.status-rail@1",
     "sh.symbols@1",
-    "sh.tiles@1",
-    "sh.weather-panel@1"
+    "sh.tiles@1"
   ],
   "document": {
     "schemaVersion": "2.0",
@@ -138,46 +135,102 @@
               {
                 "id": "fixture-chip",
                 "title": "Study lights",
-                "type": "status-chip",
+                "type": "status-pill",
                 "layout": {
                   "span": 1
                 },
                 "props": {
-                  "sourceId": "fixture-status",
-                  "states": [
-                    {
-                      "state": "active",
-                      "appearance": {
-                        "icon": {
-                          "type": "sf-symbol",
-                          "name": "lightbulb.fill",
-                          "rendering": "canonical",
-                          "unavailable": "fallback"
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "source",
+                      "sourceId": "fixture-status",
+                      "path": [
+                        "stateText"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  },
+                  "detail": {
+                    "type": "literal",
+                    "value": ""
+                  },
+                  "tone": "neutral",
+                  "unavailableText": "Unavailable",
+                  "fill": {
+                    "type": "conditional",
+                    "cases": [
+                      {
+                        "when": {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "source",
+                              "sourceId": "fixture-status",
+                              "path": [
+                                "state"
+                              ]
+                            },
+                            "as": "string",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": "active"
+                          }
                         },
-                        "fill": {
+                        "then": {
                           "type": "solid-rgb",
                           "red": 95,
                           "green": 53,
                           "blue": 16
+                        }
+                      }
+                    ],
+                    "otherwise": {
+                      "type": "standard"
+                    }
+                  },
+                  "glyph": {
+                    "type": "conditional",
+                    "cases": [
+                      {
+                        "when": {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "source",
+                              "sourceId": "fixture-status",
+                              "path": [
+                                "state"
+                              ]
+                            },
+                            "as": "string",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": "active"
+                          }
                         },
-                        "glyph": {
+                        "then": {
                           "type": "solid-rgb",
                           "red": 255,
                           "green": 255,
                           "blue": 255
                         }
                       }
-                    }
-                  ],
-                  "fallback": {
-                    "icon": {
-                      "type": "sf-symbol",
-                      "name": "lightbulb",
-                      "rendering": "canonical",
-                      "unavailable": "fallback"
-                    },
-                    "fill": {
-                      "type": "standard"
+                    ],
+                    "otherwise": {
+                      "type": "solid-rgb",
+                      "red": 255,
+                      "green": 255,
+                      "blue": 255
                     }
                   },
                   "announcement": "none"
@@ -187,6 +240,45 @@
                   "modalId": "fixture-overview",
                   "arguments": {},
                   "ifPresented": "replace"
+                },
+                "icon": {
+                  "type": "conditional",
+                  "cases": [
+                    {
+                      "when": {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "source",
+                            "sourceId": "fixture-status",
+                            "path": [
+                              "state"
+                            ]
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": "active"
+                        }
+                      },
+                      "then": {
+                        "type": "sf-symbol",
+                        "name": "lightbulb.fill",
+                        "rendering": "canonical",
+                        "unavailable": "fallback"
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "type": "sf-symbol",
+                    "name": "lightbulb",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  }
                 }
               }
             ]
@@ -194,28 +286,15 @@
           {
             "id": "fixture-summary",
             "title": "Weather",
-            "type": "weather-panel",
+            "type": "stack",
             "layout": {
               "span": 1
             },
             "props": {
-              "sourceId": "fixture-weather",
-              "panel": "summary",
-              "modes": [
-                "condition",
-                "precipitation",
-                "wind"
-              ],
-              "initialMode": "condition",
-              "highlights": [],
-              "compactHours": 6,
-              "regularHours": 9,
-              "labels": {
-                "loading": "Loading forecast",
-                "empty": "No forecast",
-                "stale": "Saved forecast - offline",
-                "error": "Forecast unavailable",
-                "open": "Open forecast."
+              "axis": "vertical",
+              "spacing": {
+                "type": "token",
+                "name": "m"
               }
             },
             "action": {
@@ -223,7 +302,8 @@
               "modalId": "fixture-forecast",
               "arguments": {},
               "ifPresented": "reject"
-            }
+            },
+            "children": []
           }
         ]
       },
@@ -386,32 +466,27 @@
               {
                 "id": "fixture-room",
                 "title": "Study",
-                "type": "room-overview-tile",
+                "type": "state-tile",
                 "layout": {
                   "span": 1
                 },
-                "props": {
-                  "sourceId": "fixture-status",
-                  "states": [],
-                  "fallback": {
-                    "icon": {
-                      "type": "sf-symbol",
-                      "name": "lightbulb",
-                      "rendering": "canonical",
-                      "unavailable": "fallback"
-                    },
-                    "fill": {
-                      "type": "standard"
-                    }
-                  },
-                  "announcement": "none"
-                },
+                "props": {},
                 "action": {
                   "type": "push",
                   "pageId": "fixture-detail",
                   "arguments": {},
                   "origin": "sender",
                   "duplicate": "reuse-nearest"
+                },
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "lightbulb",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "binding": {
+                  "entityId": "light.demo_study",
+                  "styleId": "light-power"
                 }
               }
             ]
@@ -487,90 +562,50 @@
           {
             "id": "fixture-hourly",
             "title": "Conditions",
-            "type": "weather-panel",
+            "type": "stack",
             "layout": {
               "span": 1
             },
             "props": {
-              "sourceId": "fixture-weather",
-              "panel": "hourly",
-              "modes": [
-                "wind",
-                "condition",
-                "precipitation"
-              ],
-              "initialMode": "condition",
-              "highlights": [],
-              "compactHours": 5,
-              "regularHours": 7,
-              "labels": {
-                "loading": "Loading conditions",
-                "empty": "No hours",
-                "stale": "Saved forecast - offline",
-                "error": "Forecast unavailable",
-                "open": "Open forecast."
+              "axis": "vertical",
+              "spacing": {
+                "type": "token",
+                "name": "m"
               }
-            }
+            },
+            "children": []
           },
           {
             "id": "fixture-daily",
             "title": "Next Seven Days",
-            "type": "weather-panel",
+            "type": "stack",
             "layout": {
               "span": 1
             },
             "props": {
-              "sourceId": "fixture-weather",
-              "panel": "daily",
-              "modes": [
-                "condition",
-                "precipitation",
-                "wind"
-              ],
-              "initialMode": "condition",
-              "highlights": [],
-              "compactHours": 5,
-              "regularHours": 7,
-              "labels": {
-                "loading": "Loading days",
-                "empty": "No days",
-                "stale": "Saved forecast - offline",
-                "error": "Forecast unavailable",
-                "open": "Open forecast."
+              "axis": "vertical",
+              "spacing": {
+                "type": "token",
+                "name": "m"
               }
-            }
+            },
+            "children": []
           },
           {
             "id": "fixture-highlights",
             "title": "Highlights",
-            "type": "weather-panel",
+            "type": "stack",
             "layout": {
               "span": 1
             },
             "props": {
-              "sourceId": "fixture-weather",
-              "panel": "highlights",
-              "modes": [
-                "condition"
-              ],
-              "initialMode": "condition",
-              "highlights": [
-                "aqi",
-                "precipitation",
-                "wind",
-                "humidity",
-                "sun"
-              ],
-              "compactHours": 5,
-              "regularHours": 7,
-              "labels": {
-                "loading": "Loading highlights",
-                "empty": "No highlights",
-                "stale": "Saved forecast - offline",
-                "error": "Forecast unavailable",
-                "open": "Open forecast."
+              "axis": "vertical",
+              "spacing": {
+                "type": "token",
+                "name": "m"
               }
-            }
+            },
+            "children": []
           }
         ]
       }
@@ -579,56 +614,85 @@
       {
         "id": "fixture-status",
         "kind": "model",
-        "model": "home-status@1",
+        "model": "pipeline@1",
         "inputs": {
-          "projection": "lights",
-          "format": "summary",
-          "entityIds": [
-            {
+          "title": "Lights",
+          "parameters": [],
+          "request": {
+            "type": "none",
+            "value": {
               "type": "literal",
-              "value": "light.demo_study"
+              "value": {
+                "count": 18,
+                "total": 24,
+                "unavailableCount": 0,
+                "state": "active",
+                "stateText": "18 On",
+                "isActive": true,
+                "phase": "ready"
+              }
             }
-          ]
-        },
-        "labels": {
-          "idle": "All Off",
-          "active": "On",
-          "countSuffix": " On",
-          "loading": "Loading",
-          "unavailable": "Unavailable",
-          "empty": "No lights",
-          "hidden": "Hidden"
+          },
+          "steps": [],
+          "output": {
+            "kind": "record"
+          },
+          "schema": {
+            "kind": "object",
+            "fields": {
+              "count": {
+                "shape": {
+                  "kind": "number"
+                }
+              },
+              "total": {
+                "shape": {
+                  "kind": "number"
+                }
+              },
+              "unavailableCount": {
+                "shape": {
+                  "kind": "number"
+                }
+              },
+              "state": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "stateText": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "isActive": {
+                "shape": {
+                  "kind": "boolean"
+                }
+              },
+              "phase": {
+                "shape": {
+                  "kind": "string"
+                }
+              }
+            }
+          }
         }
       },
       {
         "id": "fixture-weather",
-        "kind": "model",
-        "model": "home-weather@1",
-        "inputs": {
-          "weatherEntityId": {
-            "type": "literal",
-            "value": "weather.demo_forecast"
-          },
-          "sunEntityId": {
-            "type": "literal",
-            "value": "sun.demo_sun"
-          },
-          "airQualityEntityId": {
-            "type": "literal",
-            "value": "sensor.demo_aqi"
-          },
-          "units": "source@1"
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "weather.demo_forecast"
         }
       },
       {
         "id": "fixture-light-source",
-        "kind": "model",
-        "model": "home-light@1",
-        "inputs": {
-          "entityId": {
-            "type": "literal",
-            "value": "light.demo_study"
-          }
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "light.demo_study"
         }
       }
     ],

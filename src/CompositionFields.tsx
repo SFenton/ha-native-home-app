@@ -4,7 +4,7 @@ import { defaultField, fieldVariants, removeCompositionItem, reorderCompositionI
 import { Field, NumberField, SelectField, TextField } from './ui';
 import { useContext, useState, type ReactElement } from 'react';
 import { Rows } from './workspace2/rowsContext';
-import { CallServiceEditor, OperandEditor, PredicateBuilder } from './GrammarEditors';
+import JsonBlock from './workspace2/editors/JsonBlock';
 import { Disclosure } from './workspace2/Disclosure';
 import { ChoiceRow } from './workspace2/SegmentRow';
 import { sourceName } from './workspace2/dialogs/sources';
@@ -160,11 +160,11 @@ export default function CompositionFields(props: Props) {
       const owner = valueAt(document, path.slice(0, depth)) as Record<string, Json> | undefined;
       return owner?.type === 'bound-control' && (owner.props as Record<string, Json>).kind !== 'button';
     });
-    return leaf(<CallServiceEditor label={label} value={object} document={document} allowControl={control} onChange={set}/>);
+    return leaf(<ActionRow path={path} schema={schema} label={label} optional={false} itemName=""/>);
   }
-  if (object && ['visibleWhen', 'selectedWhen', 'isOn'].includes(key) && typeof object.type === 'string') return leaf(<PredicateBuilder label={label} value={object} document={document} onChange={set}/>);
+  if (object && ['visibleWhen', 'selectedWhen', 'isOn'].includes(key) && typeof object.type === 'string') return leaf(<AddressedField path={path} kind="condition" label={label}/>);
   if (object && key === 'value' && typeof object.type === 'string' && valueAt(document, path.slice(0, -2)) && (valueAt(document, path.slice(0, -2)) as Record<string, Json>).type === 'bound-control')
-    return leaf(<OperandEditor label={label} value={object} document={document} onChange={set}/>);
+    return leaf(<AddressedField path={path} kind="operand" label={label}/>);
   const variants = fieldVariants(schema);
   // An ink (`sh.text-style@1`) is a colour with an opacity, and a pair of those: the colour picker, an Opacity and the dark mode switch.
   if (options?.rows && object && (object.type === 'solid-rgb' || object.type === 'rgba' || object.type === 'solid-appearance') && variants.some(variant => variantName(variant) === 'rgba')) {
@@ -218,7 +218,7 @@ export default function CompositionFields(props: Props) {
     </fieldset>;
   }
   if (options?.rows && (schema.const !== undefined || schema.enum?.length === 1))
-    return key === 'faultFeedback' ? leaf(<span className="w2-summary">Shared Notice</span>) : null;
+    return null;
   if (schema.const !== undefined) return <div className="composition-policy"><span>{label}</span><code>{String(schema.const)}</code></div>;
   if (schema.enum) {
     const owner = key === 'control' && path.at(-2) === 'props'

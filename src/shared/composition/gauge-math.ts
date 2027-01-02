@@ -32,6 +32,8 @@ export interface GaugeInput {
   markerSize: number;
   /** Mirrors the positions. */
   rtl?: boolean;
+  domain?: { min: number | null; max: number | null };
+  gradient?: 'span' | 'track';
 }
 /** The span as drawn: shares of the track and where it sits in points from the left edge. */
 export interface GaugeSpan { startPercent: number; sizePercent: number; left: number; width: number }
@@ -50,18 +52,23 @@ export function gaugePercent(value: number | null | undefined, scale: GaugeScale
 /** Places the span and the marker of a gauge. */
 export function layoutGauge(input: GaugeInput): GaugeLayout {
   const { fill, width, markerSize, rtl = false, scale = 'unit' } = input;
+  if (input.domain && (input.domain.min === null || input.domain.max === null || !Number.isFinite(input.domain.min) || !Number.isFinite(input.domain.max) || input.domain.min >= input.domain.max)) return { span: null, marker: null };
+  const domain = input.domain;
+  const raw = (value: number | null | undefined) => domain && value !== null && value !== undefined && Number.isFinite(value) ? (value - domain.min!) / (domain.max! - domain.min!) : value;
+  const spanSize = (value: number | null | undefined) => domain && value !== null && value !== undefined && Number.isFinite(value) ? value / (domain.max! - domain.min!) : value;
+  const resolvedScale = domain ? 'unit' : scale;
   const mirror = (origin: number, length: number) => rtl ? width - origin - length : origin;
   let span: GaugeSpan | null = null;
-  const startPercent = fill === 'scale' ? 0 : gaugePercent(input.span?.start, scale);
-  const sizePercent = fill === 'scale' ? 100 : Math.min(gaugePercent(input.span?.size, scale), 100 - startPercent);
+  const startPercent = fill === 'scale' ? 0 : gaugePercent(raw(input.span?.start), resolvedScale);
+  const sizePercent = fill === 'scale' ? 100 : Math.min(gaugePercent(spanSize(input.span?.size), resolvedScale), 100 - startPercent);
   if (sizePercent > 0) {
     const length = width * sizePercent / 100;
     span = { startPercent, sizePercent, left: mirror(width * startPercent / 100, length), width: length };
   }
   let marker: GaugeMarker | null = null;
-  const value = input.value;
+  const value = raw(input.value);
   if (value !== null && value !== undefined && Number.isFinite(value)) {
-    const percent = gaugePercent(value, scale);
+    const percent = gaugePercent(value, resolvedScale);
     const offset = Math.max(0, Math.min(width - markerSize, width * percent / 100 - markerSize / 2));
     marker = { percent, left: mirror(offset, markerSize) };
   }

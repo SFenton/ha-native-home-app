@@ -15,11 +15,12 @@ import {
 // MARK: Requests
 
 /** The five choices of "Get data from", in the order the menu lists them. */
-export const requestKinds = ['service', 'attribute', 'live-list', 'group', 'none'] as const;
+export const requestKinds = ['service', 'http', 'attribute', 'live-list', 'group', 'none'] as const;
 export type RequestKind = typeof requestKinds[number];
 /** What the menu calls each choice, and the second line under it. */
 export const requestWords: Record<RequestKind, { title: string; note: string }> = {
   service: { title: 'A Service', note: 'Asks Home Assistant' },
+  http: { title: 'An HTTP Request', note: 'Uses a configured request' },
   attribute: { title: "An Entity's Attribute", note: 'Follows the entity' },
   'live-list': { title: 'A Live List', note: 'To-do items, forecast' },
   group: { title: 'A Group of Entities', note: 'Up to 64; follows them' },
@@ -29,6 +30,7 @@ export const requestWords: Record<RequestKind, { title: string; note: string }> 
 export function requestKind(request: PipelineRequest): RequestKind {
   switch (request.type) {
     case 'service-response': return 'service';
+    case 'http-request': return 'http';
     case 'entity-attribute': return 'attribute';
     case 'ha-subscription': return 'live-list';
     case 'entities': return 'group';
@@ -36,7 +38,7 @@ export function requestKind(request: PipelineRequest): RequestKind {
   }
 }
 /** Whether a request runs once on demand: a service and an attribute have Run and Refresh; the live kinds have neither. */
-export const hasRefresh = (request: PipelineRequest): boolean => request.type === 'service-response' || request.type === 'entity-attribute';
+export const hasRefresh = (request: PipelineRequest): boolean => request.type === 'service-response' || request.type === 'http-request' || request.type === 'entity-attribute';
 
 // MARK: Limits and words
 
@@ -272,6 +274,8 @@ export function defaultInputs(kind: RequestKind, title: string, options: NewFlow
       responseShape: { kind: 'object', fields: { [list]: { shape: { kind: 'object', fields: { items: { shape: { kind: 'array', of: todoItemShape } } } } } } } },
     steps: [{ id: 'select-key-1', op: 'select-key', key: { type: 'literal', value: list } }, { id: 'get-1', op: 'get', path: ['items'] }],
     output: row('uid', 'summary', { subtitle: 'due' }), refresh: { on: ['open', 'manual'], staleAfterSeconds: 300 } };
+  } else if (kind === 'http') {
+    inputs = { ...base, request: { type: 'http-request', requestId: 'demo-items', params: {}, timeoutSeconds: 10, responseShape: { kind: 'string' } }, steps: [], output: { kind: 'scalar' }, refresh: { on: ['open', 'manual'], staleAfterSeconds: 300 } };
   } else if (kind === 'attribute') {
     inputs = { ...base, request: { type: 'entity-attribute', entityId: literalEntity(entity ?? 'sensor.example_sensor'), path: ['items'],
       responseShape: { kind: 'array', of: { kind: 'object', fields: { name: { shape: { kind: 'string' } } } } } },

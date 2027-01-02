@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { fillFor, ruleFor, stateStyleSchema, usesStateFills } from '../src/shared/composition/state-styles';
-import { builtInStyle } from '../src/shared/composition/state-styles';
+import { stylePreset } from '../src/shared/composition/state-styles';
 
 const corpus = path.resolve(__dirname, '../contract/corpus');
 const accepted = (name: string) => JSON.parse(readFileSync(path.join(corpus, `accept/state-style-${name}.json`), 'utf8'));
@@ -27,7 +27,7 @@ describe('sh.state-style-fills@1', () => {
   it('reads usage from the style alone', () => {
     const style = stateStyleSchema.parse(fillsCase('every-state').document.stateStyles.styles[0]);
     expect(usesStateFills(style)).toBe(true);
-    expect(usesStateFills(builtInStyle('lock')!)).toBe(false);
+    expect(usesStateFills(stylePreset('lock')!)).toBe(false);
   });
   it('gives the fill of the rule a state resolves to, the unknown rule for unavailable states, and the fallback for a state no rule names', () => {
     const style = stateStyleSchema.parse(fillsCase('every-state').document.stateStyles.styles[0]);
@@ -35,7 +35,7 @@ describe('sh.state-style-fills@1', () => {
     expect(fillFor(style, 'opening')).toEqual(rgb(251, 140, 0));
     expect(fillFor(style, 'unavailable')).toEqual(rgb(84, 110, 122));
     expect(fillFor(style, 'stopped')).toEqual(ruleFor(style, 'stopped').fill);
-    expect(fillFor(builtInStyle('lock')!, 'locked')).toBeUndefined();
+    expect(fillFor(stylePreset('lock')!, 'locked')).toBeUndefined();
   });
   it('is shipped: every fills case is an accept the Studio compiles', () => {
     for (const name of ['every-state', 'fill-on-fallback-only', 'hidden-words-only', 'fill-extremes', 'fill-on-error-and-warning', 'subtitle-from-phase']) {

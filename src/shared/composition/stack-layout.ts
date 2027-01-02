@@ -24,6 +24,7 @@ export interface StackLayoutInput {
   children: StackMeasure[];
   width: number;
   accessibilitySize: boolean;
+  allowsSplit?: boolean;
 }
 /** One group of the chosen arrangement: its children, the points between them, and whether it takes the room the others leave. */
 export interface StackGroupLayout { children: string[]; spacing: number; distribution: 'natural' | 'spread'; align: 'start' | 'center' | 'end'; grow: boolean }
@@ -31,7 +32,7 @@ export interface StackGroupLayout { children: string[]; spacing: number; distrib
 export interface StackLayout {
   collapsed: boolean;
   /** Why it collapsed, or `null`. When both hold the text size is named first. */
-  reason: 'accessibility-size' | 'overflow' | null;
+  reason: 'accessibility-size' | 'single-pane' | 'overflow' | null;
   axis: 'horizontal' | 'vertical';
   /** The points between groups. */
   spacing: number;
@@ -77,6 +78,7 @@ export function layoutStack(input: StackLayoutInput): StackLayout {
   const collapse = props.axis === 'horizontal' ? props.collapse : undefined;
   const reason = !collapse ? null
     : collapse.when.includes('accessibility-size') && input.accessibilitySize ? 'accessibility-size'
+      : collapse.when.includes('single-pane') && (input.allowsSplit === false || input.width < 608) ? 'single-pane'
       : collapse.when.includes('overflow') && stackOverflows(props, children, input.width) ? 'overflow' : null;
   if (!collapse || !reason) return { collapsed: false, reason: null, axis: props.axis, spacing, groups: resolveGroups(props.groups, children, spacing) };
   const next = collapse.spacing ? spacePoints(collapse.spacing) : spacing;

@@ -20,6 +20,17 @@ export interface Rgb { red: number; green: number; blue: number }
 /** A chip's computed look as `0xRRGGBB`, the app's `ChipTint`. */
 export interface ChipTint { fill: number; glyph: number }
 
+export function rgbToHs(rgb: number[]): number[] {
+  const [r, g, b] = rgb.map(value => value / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  const hue = !delta ? 0 : max === r ? 60 * ((g - b) / delta % 6) : max === g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+  return [(hue + 360) % 360, max ? delta / max * 100 : 0];
+}
+export function hsToRgb(hue: number, saturation: number): number[] {
+  const chroma = saturation / 100, section = ((hue % 360) + 360) % 360 / 60, x = chroma * (1 - Math.abs(section % 2 - 1));
+  const [r, g, b] = section < 1 ? [chroma, x, 0] : section < 2 ? [x, chroma, 0] : section < 3 ? [0, chroma, x] : section < 4 ? [0, x, chroma] : section < 5 ? [x, 0, chroma] : [chroma, 0, x];
+  return [r, g, b].map(value => Math.round((value + 1 - chroma) * 255));
+}
+
 // MARK: Parsing
 
 const number = /^\d+(?:\.\d+)?$|^\.\d+$/;

@@ -124,7 +124,7 @@ describe('acceptance 1: no generated fieldset or details list renders in the wor
     const base = homeDomains.document as unknown as CompositionDocument;
     const { modelChoices } = await import('../src/workspace2/dialogs/sources');
     const choices = modelChoices().filter(choice => choice.model !== 'pipeline@1');
-    expect(choices.length).toBeGreaterThan(15);
+    expect(choices).toHaveLength(13);
     const document = { ...base, dataSources: choices.map(choice => choice.make(base)) } as CompositionDocument;
     const ws = Project.workspace(document);
     const { container } = render(<DialogBody dialog="data" ws={ws} close={() => {}} onError={() => {}}/>);

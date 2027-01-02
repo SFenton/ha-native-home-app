@@ -31,8 +31,8 @@ interface ListNode {
 const nodeAt = (document: Parameters<typeof valueAt>[0], path: EditorPath) => valueAt(document, path) as ListNode | undefined;
 
 /** The lists the app builds in: sources of a list model, named by the app. */
-const builtInModels = ['todo-collection', 'inventory-list', 'inventory-summary'] as const;
-const modelWords: Record<string, string> = { 'todo-collection': 'To-do Lists', 'inventory-list': 'Inventory', 'inventory-summary': 'Inventory Summary' };
+const builtInModels = ['inventory-list', 'inventory-summary'] as const;
+const modelWords: Record<string, string> = { 'inventory-list': 'Inventory', 'inventory-summary': 'Inventory Summary' };
 
 /** Points the list at `path` at another source of rows. */
 export const withListProvider = (document: CompositionDocument, path: EditorPath, providerId: string) =>
@@ -115,7 +115,7 @@ export function ShowStateRow({ path }: { path: EditorPath }) {
   useEffect(() => { if (set && node && !api?.preview) set({ nodeId: node.id, state: 'rows' }); }, [set, node?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!node || !set) return null;
   return <div className="w2-picker-row"><span className="w2-row-label">Show state</span>
-    <SelectMenu label="Show state" value={mine} options={listStates} onChange={next => set({ nodeId: node.id, state: next })}/></div>;
+    <SelectMenu label="Show state" value={mine} options={node.type === 'repeat' ? [...listStates, { value: 'empty-search', label: 'Empty search' }] : listStates} onChange={next => set({ nodeId: node.id, state: next })}/></div>;
 }
 
 /** The note under the States of the app's own `collection`: its other texts are fixed. */

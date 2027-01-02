@@ -7,7 +7,7 @@ import { NumberField } from '../src/ui';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import PreviewGuard from '../src/workspace2/PreviewGuard';
 import { RequestPage } from '../src/workspace2/styles/RequestPage';
-import { builtInStyle } from '../src/shared/composition/state-styles';
+import { stylePreset } from '../src/shared/composition/state-styles';
 import { Rows } from '../src/workspace2/rowsContext';
 
 afterEach(cleanup);
@@ -76,7 +76,7 @@ describe('PreviewGuard', () => {
 describe('the State Styles request page', () => {
   it('takes a wait outside its range into the draft, says so under it, and still ignores half a number', () => {
     const request = { lockoutSeconds: 2, ackTimeoutSeconds: 10, settleTimeoutSeconds: 45, errorHoldSeconds: 4, onTimeout: 'error' as const };
-    const saved = { ...builtInStyle('lock')!, id: 'house-lock', name: 'House lock', base: 'lock' as const, request };
+    const saved = { ...stylePreset('lock')!, id: 'house-lock', name: 'House lock', base: 'lock' as const, request };
     const stocked = { ...document, stateStyles: { type: 'state-styles@1' as const, styles: [saved] } } as CompositionDocument;
     const onChange = vi.fn();
     render(<Rows.Provider value={{ document: stocked, onChange, onError: vi.fn() }}><RequestPage id="house-lock"/></Rows.Provider>);

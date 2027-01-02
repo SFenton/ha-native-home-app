@@ -6,6 +6,17 @@ have shipped. Source baseline: `697f638d5e84a2d313f75be70f933c383b1a6afc`.
 The existing [design](design.md) and [composition contract](native-composition.md)
 still govern everything not changed here.
 
+Picture-surface layer items, selection operands and corner controls use the same
+logic boundary adapters as other nodes. List local state is an operand-backed
+collection; item scope is available only inside its layer or action.
+
+W04 parameter values can read local state or a presentation argument; request
+and refresh operands enter through those parameters. The Studio's `Try values`
+are local authoring inputs, never publication data. The shared clock requires
+an IANA zone, and date comparisons resolve offsets at the instant rather than
+using the current offset. Paged service responses and `repeat.loadMore` are
+separate from ordinary list limits.
+
 ## 1. Decisions and approved references
 
 **Logic belongs to data, not a component.** A typed output can be used by any
@@ -594,12 +605,13 @@ documents (as JSON, which drops the aliasing many disagreements depend on:
 replay the seed to reproduce one). `edit-boundary-cost.test.ts` reports the
 first edit after a structural change, gates a rename at 256 bindings (5 ms) and
 the first declared typing keystroke at 66 (8 ms), and reports the rebuild's
-share. The gates assert only with `EDIT_BOUNDARY_GATES=1`: CI runs the file on
-its own after `npm test`, and inside the parallel suite it only reports (its
+share. The canvas performance test also gates its 50 ms median. These timing
+gates assert only with `EDIT_BOUNDARY_GATES=1`: CI runs both files serially
+after `npm test`, and inside the parallel suite they only report (their
 correctness assertions still run). To run the gated step locally, on an
 otherwise idle machine:
-`EDIT_BOUNDARY_GATES=1 npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts`
-(`EDIT_BOUNDARY_SLOWDOWN=<factor>` scales both gates).
+`EDIT_BOUNDARY_GATES=1 npx vitest run --no-file-parallelism tests/flows-canvas/graph/canvas-performance.test.ts tests/flows-canvas/integration/edit-boundary-cost.test.ts`
+(`EDIT_BOUNDARY_SLOWDOWN=<factor>` scales both edit-boundary gates).
 
 The `oracle/` copy is the specification. Never "fix" it to make a test pass: a
 disagreement is a bug in the scoped boundary unless the specification itself is

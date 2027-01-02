@@ -843,7 +843,7 @@ describe('Final review: real handlers and edge layouts', () => {
 
     it('may leave its own new value for the author to fill in, and a draft unfinished elsewhere still changes type', () => {
       const made = meaningFixture('page tile'), notice = refusals();
-      const source = { id: 'demo-source', kind: 'model', model: 'power-toggle@1', inputs: { entityId: { type: 'literal', value: 'switch.demo_unit' } } };
+      const source = { id: 'demo-source', kind: 'ha-entity', entityId: { type: 'literal', value: 'switch.demo_unit' } };
       const document = { ...made.document, dataSources: [...made.document.dataSources, source] } as CompositionDocument, at = document.dataSources.length - 1;
       valid(document);
       const variants = fieldVariants(nodeDefinition()), sources = fieldVariants(dataSourceItem()), summary = sources.find(type => JSON.stringify(type).includes('inventory-summary@1'))!;

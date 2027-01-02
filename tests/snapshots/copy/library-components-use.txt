@@ -5,17 +5,17 @@ Templates
 0
 No templates yet. Choose Save as Template from a component’s More menu.
 Layout
-7
+8
 Section
 Tile grid
 Status rail
 Tabs
 Overlay
 Stack
+Carousel
 Repeat
 Tiles
-3
-Action tile
+2
 Navigation tile
 State tile
 Content
@@ -24,7 +24,7 @@ Row
 Text
 Readout
 Video
-Map
+Picture Surface
 Symbol
 Shape
 Chart
@@ -33,8 +33,25 @@ Dial
 Dial Control
 Arc
 Ready-Made
-1
+18
+Light Tile
+Switch / Power Tile
 Security System
+Binary Sensor Tile
+Light Detail Sheet
+Lock Tile
+Garage Door Tile
+Blind / Cover Tile
+Camera Tile
+Camera Viewer
+Room Overview
+Weather Summary
+Weather Forecast Sheet
+Media Player Card
+Remote D-Pad
+Vacuum / Robot Card
+Robot Sheet
+To-Do / Checklist
 
 [names]
 Close

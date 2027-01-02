@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Studio } from '../support/Studio';
-import { openAdd, press, pressOn, ready, see, type } from '../support/steps';
-import { devicesDocument, templatesDocument } from '../support/documents';
+import { openAdd, press, pressOn, ready, see } from '../support/steps';
+import { templatesDocument } from '../support/documents';
 
 /** The picker behind A, Add Here and the phone’s Add button. */
 const meta = { title: 'Studio/Add picker', component: Studio } satisfies Meta<typeof Studio>;
@@ -23,29 +23,13 @@ export const WhatShouldThisTileDo: Story = {
   play: async () => { await ready(); await openAdd(); await pressOn('[data-testid=add-picker] [data-type=tile]'); },
 };
 
-/** A status overview asks which Home Status model it shows. */
-export const ChooseAStatusSource: Story = {
-  play: async () => { await ready(); await openAdd(); await pressOn('[data-testid=add-picker] [data-type=tile]'); await pressOn('[data-type=overview-state-tile]'); },
-};
-
-/** A camera preview asks which viewer it opens. */
-export const ChooseACamera: Story = {
-  play: async () => { await ready(); await openAdd(); await pressOn('[data-testid=add-picker] [data-type=tile]'); await pressOn('[data-type=camera-preview-tile]'); },
-};
-
-/** An app launch tile asks for a remote and one of its apps. */
-export const ChooseAnApp: Story = {
-  parameters: { studio: { document: devicesDocument } },
-  play: async () => { await ready(); await openAdd(); await pressOn('[data-testid=add-picker] [data-type=tile]'); await pressOn('[data-type=app-launch-tile]'); },
-};
-
 /** A video asks for a camera stream. */
 export const ChooseAVideo: Story = {
   play: async () => { await ready(); await openAdd(); await pressOn('[data-testid=add-picker] [data-type=video]'); },
 };
 
-/** An inline alert asks whose warning it shows. */
-export const ChooseAnAlertSource: Story = {
+/** An inline alert adds a generic message. */
+export const AddAnAlert: Story = {
   play: async () => { await ready(); await openAdd(); await pressOn('[data-testid=add-picker] [data-type=inline-alert]'); },
 };
 

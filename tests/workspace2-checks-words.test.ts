@@ -90,13 +90,13 @@ describe('every compiler error names its target, its field and what to change, a
     }
   });
 
-  it('names the data source and the entity kind when a power switch reads a light', () => {
-    const at = home.dataSources.findIndex(source => source.kind === 'model' && source.model === 'power-toggle@1');
+  it('names the data source and the entity kind when a camera reads a light', () => {
+    const at = home.dataSources.findIndex(source => source.kind === 'model' && source.model === 'stream@1');
     const document = replaceAt(home, ['dataSources', at, 'inputs', 'entityId', 'value'], 'light.demo_lamp_15');
     const problems = runChecks(document).problems;
     expect(problems).toHaveLength(1);
-    expect(problems[0].sentence).toContain('Data source Power switch');
-    expect(problems[0].sentence).toContain('Entity “light.demo_lamp_15” is not switch or input boolean');
+    expect(problems[0].sentence).toContain('Data source Stream');
+    expect(problems[0].sentence).toContain('Entity “light.demo_lamp_15” is not allowed');
     expect(problems[0].go).toEqual({ dialog: 'data' });
     expect(problems[0].sentence).not.toMatch(/work together/);
   });
@@ -142,7 +142,7 @@ describe('every compiler error names its target, its field and what to change, a
   });
 
   it('anchors linked warnings to the follower, including a named component ref, and suppresses its own sends', () => {
-    const light = (id: string): CompositionNode => ({ id, title: id, type: 'state-tile', layout: { span: 1 }, binding: { entityId: 'light.demo', builtIn: 'switch' }, props: { swipe: { axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, value: { type: 'literal', value: 50 }, commit: { mode: 'live', intervalMs: 500 }, action: { type: 'call-service', domain: 'light', service: 'turn_on' } } } });
+    const light = (id: string): CompositionNode => ({ id, title: id, type: 'state-tile', layout: { span: 1 }, binding: { entityId: 'light.demo', styleId: 'light-style' }, props: { swipe: { axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, value: { type: 'literal', value: 50 }, commit: { mode: 'live', intervalMs: 500 }, action: { type: 'call-service', domain: 'light', service: 'turn_on' } } } });
     const follow = { targets: ['one', 'two'], mode: 'scale' as const, display: 'mean' as const };
     const parent = light('parent');
     if (parent.type !== 'state-tile') throw new Error('expected tile');

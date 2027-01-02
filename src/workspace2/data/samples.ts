@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Json } from '../../shared/types';
 import {
-  evaluatePipeline, heldResponse, requestShape, type FlowContext, type PipelineInputs, type RunResult, type Shape,
+  evaluatePipeline, heldResponse, inferShapeFromSamples, requestShape, resolveRequest, type FlowContext, type PipelineInputs, type RunResult, type Shape,
 } from '../../shared/composition/pipeline';
 import { heldEntity, type NativeState } from '../../shared/native-state';
 
@@ -81,6 +81,18 @@ export function useSample(flowId: string): { sample?: Sample; hide: boolean } {
 /** Reads without subscribing (the pure parts, tests). */
 export const sampleOf = (flowId: string): Sample | undefined => read().samples[flowId];
 
+/** A captured HTTP response teaches structure, never literal sample values that would enter a publication. */
+export function capturedShape(json: Json): Shape {
+  const strip = (shape: Shape): Shape => {
+    if (shape.kind === 'string') { const { enum: _values, ...rest } = shape; return rest; }
+    if (shape.kind === 'array') return { ...shape, of: strip(shape.of) };
+    if (shape.kind === 'union') return { ...shape, of: shape.of.map(strip) };
+    if (shape.kind === 'object') return { ...shape, fields: Object.fromEntries(Object.entries(shape.fields).map(([key, field]) => [key, { ...field, shape: strip(field.shape) }])) };
+    return shape;
+  };
+  return strip(inferShapeFromSamples([json]));
+}
+
 // MARK: Demo data
 
 /** A made-up answer of a shape, so a flow draws something before Home Assistant has answered. Never your data. */
@@ -101,13 +113,17 @@ const demoItem = (shape: Shape, at: number, today: string, depth: number): Json 
   if (value && typeof value === 'object' && !Array.isArray(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, typeof item === 'string' && item === 'Sample' ? `Sample ${at + 1}` : item]));
   return value;
 };
-const addDays = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+import { addDays as addCalendarDays } from '../../shared/composition/zoned-time';
+const addDays = (today: string, days: number) => addCalendarDays(today, days, { now: '', utcOffsetMinutes: 0, timeZone: 'UTC' }) ?? '';
 const CHORES = ['Take Out the Trash', 'Water the Plants', 'Change the Furnace Filter', 'Wipe the Counters', 'Sweep the Porch', 'Wash the Towels'];
 /** Made-up chores and a made-up forecast for the live lists. */
-export function demoLive(request: Extract<PipelineInputs['request'], { type: 'ha-subscription' }>, today = '2026-11-12'): Json {
+export function demoLive(request: Extract<PipelineInputs['request'], { type: 'ha-subscription' }>, today = '2026-11-12', hour = new Date().getHours()): Json {
   if (request.kind === 'todo-items') return { items: CHORES.map((summary, at) => ({ uid: `demo-${at + 1}`, summary, status: at === 5 ? 'completed' : 'needs_action', due: addDays(today, at - 3), description: null })) };
   const conditions = ['sunny', 'cloudy', 'rainy', 'sunny', 'partlycloudy'];
-  return { type: request.forecastType, forecast: conditions.map((condition, at) => ({ datetime: `${addDays(today, at)}T12:00:00`, condition, temperature: 60 + at * 2, templow: 45 + at })) };
+  if (request.forecastType === 'hourly') {
+    return { type: request.forecastType, forecast: Array.from({ length: 24 }, (_, at) => ({ datetime: `${addDays(today, Math.floor((hour + at) / 24))}T${String((hour + at) % 24).padStart(2, '0')}:00:00`, condition: conditions[at % conditions.length], temperature: 58 + (at * 7 % 21), precipitation_probability: at % 4 * 15 })) };
+  }
+  return { type: request.forecastType, forecast: Array.from({ length: 7 }, (_, at) => ({ datetime: `${addDays(today, at)}T12:00:00`, condition: conditions[at % conditions.length], temperature: 78, templow: 58, precipitation_probability: at % 4 * 15 })) };
 }
 
 // MARK: Running over what is held
@@ -121,19 +137,25 @@ export interface FlowData { source: DataSource; response?: Json; result?: RunRes
  * The data a flow draws now and what its steps make of it. A group of entities and an attribute read the house; a service and a live list draw what the server's live run returned (`live`), else the kept run, else demo data. Hide Values draws demo data in place of a sample.
  */
 export function flowData(inputs: PipelineInputs, held: { states?: ReadonlyMap<string, NativeState>; sample?: Sample; hide?: boolean; /** What the server's read-only run returned for a service or a live list. */ live?: Json; context: FlowContext }): FlowData {
-  const { request } = inputs;
+  const request = resolveRequest(inputs, held.context);
   let response: Json | undefined, source: DataSource = 'none';
-  if (request.type === 'entities' && !held.states?.size) { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
-  else {
+  if (request.type === 'entities' && !held.states?.size && !request.selector) { source = 'demo'; response = demoFromShape(requestShape(request), held.context.clock.now.slice(0, 10)); }
+  else if (request.type !== 'http-request') {
     response = heldResponse(request, id => heldEntity(held.states?.get(id)));
+    if (request.type === 'entities' && request.selector) response = held.live;
     if (response !== undefined) source = 'live';
   }
-  if (response === undefined && held.live !== undefined && !held.hide && (request.type === 'service-response' || request.type === 'ha-subscription')) { source = 'live'; response = held.live; }
+  if (response === undefined && held.live !== undefined && !held.hide && (request.type === 'service-response' || request.type === 'ha-subscription' || request.type === 'entities' && request.selector)) { source = 'live'; response = held.live; }
   if (response === undefined && held.sample && !held.hide) { source = 'sample'; response = held.sample.json; }
+  if (response === undefined && request.type === 'http-request' && !held.hide) {
+    const sample = heldResponse(request, () => undefined);
+    if (sample !== undefined) { source = 'sample'; response = sample; }
+  }
+  if (response === undefined && request.type === 'http-request' && held.live !== undefined && !held.hide) { source = 'live'; response = held.live; }
   if (response === undefined) {
     const today = held.context.clock.now.slice(0, 10);
     if (request.type === 'ha-subscription') { source = 'demo'; response = demoLive(request, today); }
-    else if (request.type === 'service-response' || request.type === 'entity-attribute') { source = 'demo'; response = demoFromShape(request.responseShape, today); }
+    else if (request.type === 'service-response' || request.type === 'http-request' || request.type === 'entity-attribute') { source = 'demo'; response = demoFromShape(request.responseShape, today); }
   }
   if (response === undefined) return { source: 'none' };
   const result = evaluatePipeline(inputs, response, held.context);

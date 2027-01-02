@@ -56,9 +56,9 @@ describe('Swipe to Adjust presets', () => {
   const compileWith = (entityId: string, swipe: TileSwipe) => {
     const document = structuredClone(base.document);
     const tile = document.pages[2].components[0];
-    tile.binding = entityId.startsWith('cover.') ? { entityId, builtIn: 'blind' } : { entityId, styleId: `demo-${entityId.split('.')[0]}` };
+    tile.binding = entityId.startsWith('cover.') ? { entityId, styleId: 'blind' } : { entityId, styleId: `demo-${entityId.split('.')[0]}` };
     tile.props = { swipe };
-    document.stateStyles = { type: 'state-styles@1', styles: ['fan', 'climate', 'media_player', 'light', 'input_number'].map(domain => ({ id: `demo-${domain}`, name: domain, domain, rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false }], fallback: { class: 'resting', active: false } })) };
+    document.stateStyles = { type: 'state-styles@1', styles: [...(document.stateStyles?.styles ?? []), ...['fan', 'climate', 'media_player', 'light', 'input_number'].map(domain => ({ id: `demo-${domain}`, name: domain, domain, rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false }], fallback: { class: 'resting', active: false } }))] };
     return compileCompositionDocument(document);
   };
   const cases: [SwipePreset, string][] = [['brightness', 'light.demo_lamp'], ['cover-position', 'cover.demo_blinds'], ['fan-speed', 'fan.demo_fan'], ['temperature', 'climate.demo_thermostat'], ['volume', 'media_player.demo_speaker'], ['custom', 'input_number.demo_level']];

@@ -27,7 +27,7 @@ function tally(predicate: Predicate, env: Environment): { yes: number; total: nu
   if (predicate.type === 'not') { const part = tally(predicate.of, env); return { yes: part.total - part.yes, total: part.total }; }
   return { yes: evaluatePredicate(predicate, env) === 'yes' ? 1 : 0, total: 1 };
 }
-/** The first input a condition reads that gives no answer, as "Garage Door is unavailable". */
+/** The first input a condition reads that gives no answer, as "Hall Light is unavailable". */
 function silentInput(predicate: Predicate, env: Environment, ctx: NameContext): string | undefined {
   for (const input of inputsOf(predicate)) {
     const found = env.read(input.sourceId, input.path);

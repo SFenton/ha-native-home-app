@@ -3,6 +3,8 @@ import { expandDocument, ownedSources } from '../src/shared/composition/componen
 import { publishedDocument } from '../src/shared/composition/logic-library';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import type { NativeState } from '../src/shared/native-state';
+import type { RegistrySnapshot } from '../src/shared/composition/pipeline/sources';
+import { readRegistry } from './ha-entities';
 
 /**
  * The live entity stream. One Home Assistant websocket per server subscribes to `subscribe_entities`, keeps the latest state of
@@ -92,6 +94,7 @@ export interface HubSocket {
 /** What the hub tells its listeners. */
 export type HubEvent =
   | { type: 'changed'; changed: string[]; removed: string[] }
+  | { type: 'registry'; revision: number }
   | { type: 'status'; connected: boolean };
 
 /** Hub tuning; the defaults are right for production and tests shorten them. */
@@ -137,6 +140,29 @@ export class LiveEntityHub {
   private firstEvent = true;
   /** Projections by cached object, so several pages share one projection of one state. */
   private readonly projections = new WeakMap<RawEntity, NativeState | null>();
+  private registry?: { value: Promise<RegistrySnapshot>; revision: number };
+  private registryRevision = 0;
+  private registryTimer?: ReturnType<typeof setTimeout>;
+  private homeZone?: Promise<string | undefined>;
+  private registrySubscriptions = new Set<number>();
+  get registryVersion() { return this.registryRevision; }
+  registrySnapshot(credentials: readonly string[] = []): Promise<RegistrySnapshot> {
+    if (!this.registry || this.registry.revision !== this.registryRevision) {
+      const revision = this.registryRevision;
+      const value = readRegistry(this, credentials).then(snapshot => ({ ...snapshot, revision }));
+      this.registry = { value, revision };
+      value.catch(() => { if (this.registry?.value === value) this.registry = undefined; });
+    }
+    return this.registry.value;
+  }
+  homeTimeZone(): Promise<string | undefined> {
+    if (!this.homeZone) {
+      const value = this.request({ type: 'get_config' }, 8000).then(config => config && typeof config === 'object' && 'time_zone' in config && typeof config.time_zone === 'string' ? config.time_zone : undefined);
+      this.homeZone = value;
+      value.catch(() => { if (this.homeZone === value) this.homeZone = undefined; });
+    }
+    return this.homeZone;
+  }
 
   constructor(private readonly config: LiveHubOptions) {
     this.createSocket = config.createSocket ?? (url => new WebSocket(url) as unknown as HubSocket);
@@ -175,6 +201,7 @@ export class LiveEntityHub {
   /** Closes the socket and cancels every timer. Cached states stay. */
   stop() {
     this.stopped = true;
+    clearTimeout(this.registryTimer);
     clearTimeout(this.retry); clearTimeout(this.idle); clearInterval(this.ping);
     this.retry = this.idle = this.ping = undefined;
     const socket = this.socket;
@@ -251,13 +278,25 @@ export class LiveEntityHub {
         try { socket.send(JSON.stringify({ type: 'auth', access_token: this.config.token })); } catch { this.dropped(socket); }
       } else if (phase === 'authentication' && payload.type === 'auth_ok') {
         phase = 'subscribing';
-        try { socket.send(JSON.stringify({ id: 1, type: 'subscribe_entities' })); } catch { this.dropped(socket); }
+        try {
+          socket.send(JSON.stringify({ id: 1, type: 'subscribe_entities' }));
+          for (const kind of ['area', 'device', 'entity', 'label']) {
+            const id = this.nextId();
+            this.registrySubscriptions.add(id);
+            socket.send(JSON.stringify({ id, type: 'subscribe_events', event_type: `${kind}_registry_updated` }));
+          }
+        } catch { this.dropped(socket); }
       } else if (payload.type === 'auth_invalid') {
         // A wrong token will not fix itself; retry slowly in case it is replaced.
         this.delay = this.options.backoffMs.max;
         this.dropped(socket);
       } else if (payload.type === 'result' && payload.id === 1) {
         if (payload.success === false) this.dropped(socket);
+      } else if (payload.type === 'event' && typeof payload.id === 'number' && this.registrySubscriptions.has(payload.id)) {
+        if (!this.registryTimer) this.registryTimer = setTimeout(() => {
+          this.registryTimer = undefined; this.registryRevision++; this.registry = undefined;
+          this.emit({ type: 'registry', revision: this.registryRevision });
+        }, 250);
       } else if (payload.type === 'event' && payload.id === 1) {
         phase = 'ready';
         const replace = this.firstEvent;
@@ -275,6 +314,7 @@ export class LiveEntityHub {
   }
   private dropped(socket: HubSocket) {
     if (this.socket !== socket) return;
+    this.registrySubscriptions.clear();
     this.socket = undefined;
     try { socket.close(); } catch { /* already closed */ }
     for (const waiting of [...this.requests.values()]) waiting.reject(new HubRequestError('dropped'));
@@ -296,6 +336,7 @@ export class LiveEntityHub {
 export type LiveMessage =
   | { type: 'snapshot'; connected: boolean; states: NativeState[] }
   | { type: 'update'; states: NativeState[]; removed: string[] }
+  | { type: 'registry'; revision: number }
   | { type: 'status'; connected: boolean };
 
 export type NativeAttributeRequests = ReadonlyMap<string, ReadonlySet<string>>;
@@ -367,6 +408,7 @@ export function openLiveSession(hub: LiveEntityHub, wanted: () => ReadonlySet<st
   const schedule = () => { if (!timer && !closed) timer = setTimeout(flush, batchMs); };
   const unsubscribe = hub.subscribe(event => {
     if (event.type === 'status') { send({ type: 'status', connected: event.connected }); return; }
+    if (event.type === 'registry') { send(event); return; }
     for (const id of event.changed) pending.add(id);
     for (const id of event.removed) { pending.delete(id); removedPending.add(id); }
     schedule();
@@ -456,11 +498,28 @@ export function wantedAttributes(draft: () => { revision: number; document: Comp
 }
 
 /**
- * Whether the draft may have this entity's picture served: its id is named in the draft or the house configuration, or it is a vacuum's map camera
- * (`camera.<map id>_map_data`) for a `mapId` the draft's vacuum sources carry (the map is drawn from a name, not from the camera's id).
+ * Whether the draft may have this entity's picture served: its id is named in the draft or the house configuration, or it is a robot's map camera
+ * (`camera.<map id>_map_data`) for a `mapId` the draft's robot sources carry (the map is drawn from a name, not from the camera's id).
  */
-export function pictureWanted(entityId: string, wanted: ReadonlySet<string>, document: unknown): boolean {
+export function pictureWanted(entityId: string, wanted: ReadonlySet<string>, document: unknown, live: Pick<EntityCache, 'get'> | undefined): boolean {
   if (wanted.has(entityId)) return true;
-  const match = /^camera\.([a-z0-9_]+)_map_data$/.exec(entityId);
-  return Boolean(match && JSON.stringify(document ?? null).includes(`"${match[1]}"`));
+  const walk = (value: unknown, field?: string): boolean => {
+    if (!value || typeof value !== 'object') return false;
+    if (Array.isArray(value)) return value.some(item => walk(item, field));
+    const item = value as Record<string, unknown>;
+    if ((field === 'artwork' || field === 'image') && item.type === 'entity-picture' && item.entity !== undefined) return true;
+    return Object.entries(item).some(([key, child]) => walk(child, key));
+  };
+  if (live?.get(entityId) && walk(document)) return true;
+  return false;
+}
+
+export function staticArtworkWanted(path: string, document: unknown): boolean {
+  const walk = (value: unknown): boolean => {
+    if (!value || typeof value !== 'object') return false;
+    if (Array.isArray(value)) return value.some(walk);
+    if ('type' in value && value.type === 'static-path' && 'path' in value && value.path === path) return true;
+    return Object.values(value).some(walk);
+  };
+  return walk(document);
 }

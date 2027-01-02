@@ -5,7 +5,6 @@ import { formFlowUnloweredWords } from '../src/shared/composition/lints';
 import type { CompositionPublication } from '../src/shared/composition/schema';
 import { canonicalCompositionJSON, CompositionValidationError } from '../src/shared/composition/json';
 import { INK_DEFAULT_CAPABILITY, legacyManifest } from '../src/shared/composition/compiler';
-import { migrateComposition } from '../src/shared/composition/migrate';
 import { HttpError } from './store';
 import { validateCompositionPublication } from './composition';
 
@@ -48,11 +47,11 @@ function contentSha256(document: unknown, capabilities: readonly string[]): stri
   return createHash('sha256').update(canonicalCompositionJSON({ document, capabilities })).digest('hex');
 }
 
-/** The live document may predate a breaking removal; compare it as stored and as the current compiler would migrate it. */
+/** Compare the live document exactly as stored, optionally ignoring only its identity. */
 export function matchesServedDocument(liveDocument: unknown, served: unknown, options?: { ignoreDocumentId?: boolean }): boolean {
   const normalize = (document: unknown) => canonicalCompositionJSON(options?.ignoreDocumentId && document !== null && typeof document === 'object'
     ? { ...(document as Record<string, unknown>), id: '' } : document);
-  return normalize(liveDocument) === normalize(served) || normalize(migrateComposition(liveDocument).document) === normalize(served);
+  return normalize(liveDocument) === normalize(served);
 }
 
 export interface Transport {
@@ -95,7 +94,8 @@ export function mapCommandError(command: string, code: unknown, message: unknown
 }
 
 /** One authenticated websocket request, then the socket closes. */
-export async function command(transport: Transport, name: string, payload: Record<string, unknown>, signal: AbortSignal, fullType?: string): Promise<unknown> {
+export async function command(transport: Transport, name: string, payload: Record<string, unknown>, signal: AbortSignal, fullType?: string,
+  mapError: (command: string, code: unknown, message: unknown) => HttpError = mapCommandError): Promise<unknown> {
   if (!transport.websocketUrl || !transport.token) throw new HttpError(503, 'Home Assistant is not configured');
   const token = transport.token, type = fullType ?? `fenton_home/ui_publication/${name}`;
   const socket = (() => {
@@ -134,7 +134,7 @@ export async function command(transport: Transport, name: string, payload: Recor
         if (message.success === true) finish(undefined, message.result);
         else {
           const error = isRecord(message.error) ? message.error : {};
-          finish(mapCommandError(name, error.code, error.message));
+          finish(mapError(name, error.code, error.message));
         }
       }
     });

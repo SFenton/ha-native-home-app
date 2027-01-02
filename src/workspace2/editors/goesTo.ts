@@ -19,8 +19,8 @@ export type GoesToKind = 'page' | 'level' | 'modal' | 'sheet-modal';
 export interface GoesToChoice { id: string; label: string; group: GoesToGroup; kind: GoesToKind; target: string }
 
 /** The picker's value for an action: `page:<id>`, `level:<id>` or `modal:<id>`; empty when it names nothing. */
-export function goesToValue(document: CompositionDocument, action: { type?: string; pageId?: string; modalId?: string } | undefined): string {
-  if (action?.type === 'push' && action.pageId) return `${(document.levels ?? []).some(level => level.id === action.pageId) ? 'level' : document.modals.some(modal => modal.id === action.pageId) ? 'sheet-modal' : 'page'}:${action.pageId}`;
+export function goesToValue(document: CompositionDocument, action: { type?: string; pageId?: string | { type: 'item'; path: string[] }; modalId?: string } | undefined): string {
+  if (action?.type === 'push' && typeof action.pageId === 'string' && action.pageId) return `${(document.levels ?? []).some(level => level.id === action.pageId) ? 'level' : document.modals.some(modal => modal.id === action.pageId) ? 'sheet-modal' : 'page'}:${action.pageId}`;
   if (action?.type === 'present' && action.modalId) return `modal:${action.modalId}`;
   return '';
 }

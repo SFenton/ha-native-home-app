@@ -3,6 +3,8 @@ Data Flow · Not Used
 Name
 Demo Data · 5 items
 Home Assistant sends changes as they happen. The Studio draws made-up items.
+Parameters
+Add Parameter
 Request
 Get data from
 A Live List

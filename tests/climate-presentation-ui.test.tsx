@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectNativeState } from '../server/native-home';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
-import { authoredClimateMenus, authoredClimateNotice, newClimateNotice } from '../src/shared/composition/climate-presentation-edit';
+import { authoredClimateMenus } from '../src/shared/composition/climate-presentation-edit';
 import type { ClimateSource } from '../src/shared/composition/climate';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import type { CompositionDocument, CompositionNode, LegacyBoundControlNode } from '../src/shared/composition/schema';
@@ -18,10 +18,7 @@ import { Project } from './support/workspace2-surfaces';
 
 afterEach(cleanup);
 const source: ClimateSource = { id: 'zone-a', kind: 'model', model: 'climate@1', inputs: {
-  entityId: 'climate.demo_a', rangeCommitEntityIds: [], homeAway: {
-    modeEntityId: 'sensor.demo_home', reasonEntityId: 'sensor.demo_reason',
-    fallbackEntityId: 'binary_sensor.demo_away', vacationEntityId: 'input_boolean.demo_vacation',
-  },
+  entityId: 'climate.demo_a', rangeCommitEntityIds: [],
 } };
 const other: ClimateSource = { ...source, id: 'zone-b', inputs: { ...source.inputs, entityId: 'climate.demo_b' } };
 const bare: ClimateSource = { ...source, id: 'zone-c', inputs: { entityId: 'climate.demo_c', rangeCommitEntityIds: [] } };
@@ -34,10 +31,6 @@ const menus = { modeLabel: 'Zone Mode', fanLabel: 'Zone Fan',
   fans: [option('auto', 'Automatic'), option('low', 'Quiet'), option('high', 'High')] };
 const hub: Extract<CompositionNode, { type: 'climate-control' }> = {
   ...id, type: 'climate-control', props: { ...copy, kind: 'hub', sourceId: source.id, icon: 'thermometer', hub: menus },
-};
-const notice: Extract<CompositionNode, { type: 'climate-control' }> = {
-  ...id, type: 'climate-control', props: { ...copy, kind: 'notice', sourceId: source.id, icon: 'house',
-    notice: { ...newClimateNotice(id, source.id).props.notice, isWarning: true } },
 };
 const ordinary: LegacyBoundControlNode = { ...id, type: 'bound-control', icon: compositionSymbol('fan'),
   props: { kind: 'choice', unavailableText: 'Offline', options: [{ id: 'old', label: 'Old option',
@@ -105,27 +98,7 @@ describe('Studio Climate presentation presets', () => {
     expect(compileCompositionDocument(seen.document).capabilities).not.toContain('sh.climate-hub@1');
   });
 
-  it('adds an Away Notice only from a compatible model and can convert a legacy notice without rewriting copy', () => {
-    const start = doc(), destination = endOf(start, `page:${start.pages[0].id}`);
-    if (!destination) throw new Error('Expected a destination');
-    const onChoose = vi.fn();
-    const picker = render(<AddPicker document={start} destination={destination} onChoose={onChoose} onClose={vi.fn()}/>);
-    fireEvent.click(screen.getByText('Inline Alert'));
-    const models = screen.getByRole('group', { name: 'Away Status models' });
-    expect(within(models).getAllByRole('button')).toHaveLength(2);
-    expect(onChoose).not.toHaveBeenCalled();
-    fireEvent.click(within(models).getByRole('button', { name: /zone-b/ }));
-    expect(onChoose).toHaveBeenCalledWith({ type: 'inline-alert', made: { sources: [], node:
-      expect.objectContaining({ binding: { projection: 'climate-away@1', sourceId: other.id } }) } });
-    picker.unmount();
-    const { node, seen } = inspector(doc(notice));
-    fireEvent.click(screen.getByRole('button', { name: 'Convert to Inline Alert' }));
-    expect(node()).toEqual(authoredClimateNotice(notice));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use Effective Mode' }));
-    change(screen.getByRole('textbox', { name: 'No Reason' }), 'Reason is not reported');
-    expect(node()).toMatchObject({ props: { notice: { useEffectiveMode: false, reasonFallback: 'Reason is not reported' } } });
-    expect(compileCompositionDocument(seen.document).capabilities).toContain('sh.inline-alert-climate-away@1');
-  });
+
 });
 
 const entity = (entityId: string, state: string, fields?: Partial<NativeState>): NativeState => ({ entityId, name: entityId, state, ...fields });
@@ -165,34 +138,6 @@ describe('shared Climate Preview', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(button('Zone Mode').textContent).toBe('Off');
     expect(screen.queryByRole('button', { name: 'Zone Fan' })).toBeNull();
-  });
-
-  it('shows identical legacy and generic notices with Native’s exact visibility, reason, and vacation priority', () => {
-    const projected = authoredClimateNotice(notice);
-    const options = projected.props.notice, calls = vi.fn();
-    const scenario = (mode: string, away: boolean, reason = 'unknown', vacation = 'off') => [
-      entity('climate.demo_a', 'heat', { awayModeActive: away }), entity('sensor.demo_home', mode),
-      entity('sensor.demo_reason', reason), entity('binary_sensor.demo_away', 'on'),
-      entity('input_boolean.demo_vacation', vacation),
-    ];
-    const scene = (state: NativeState[], node: CompositionNode = projected) =>
-      <PreviewHarness document={doc(node)} states={state} calls={calls}/>;
-    const view = render(scene(scenario('Home', true)));
-    expect(screen.queryByRole('note')).toBeNull();
-    view.rerender(scene(scenario('unknown', false, '  No presence signal  ')));
-    const unknown = screen.getByRole('note');
-    expect(unknown.textContent).toBe('Unknown Mode:   No presence signal  ');
-    expect(unknown.classList.contains('sh-tone-warning')).toBe(true);
-    const previously = unknown.outerHTML;
-    view.rerender(scene(scenario('unknown', false, '  No presence signal  '), notice));
-    expect(screen.getByRole('note').outerHTML).toBe(previously);
-    view.rerender(scene(scenario('unavailable', false, '   ')));
-    expect(screen.getByRole('note').textContent).toBe(`Unavailable Mode: ${options.reasonFallback}`);
-    view.rerender(scene(scenario('Away', false, 'unknown', 'on')));
-    expect(screen.getByRole('note').textContent).toBe(options.vacationText);
-    view.rerender(scene(scenario('away summer', false)));
-    expect(screen.queryByRole('note')).toBeNull();
-    expect(calls).not.toHaveBeenCalled();
   });
 
   it('forwards only a Boolean climate away flag', () => {

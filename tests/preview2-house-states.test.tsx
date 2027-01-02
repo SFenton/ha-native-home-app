@@ -6,6 +6,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import type { CallService } from '../src/shared/composition/schema';
 import { value } from '../src/preview2/evaluate';
 import { useHouseStates } from '../src/preview2/useHouseStates';
+import { applyCall, resolveCall } from '../src/preview2/projections';
 import fixture from '../src/preview2/fixtures/home-domains.json';
 
 vi.mock('../src/api', () => ({ request: vi.fn() }));
@@ -38,10 +39,10 @@ describe('useHouseStates', () => {
   it('reads /api/native-home once, exposes the house and viewer, and starts loading', async () => {
     const { result } = renderHook(() => useHouseStates(document));
     expect(result.current.status).toBe('loading');
-    expect(result.current.environment.read('hc-guest-0', ['isOn']).status).toBe('loading');
+    expect(result.current.environment.read('hc-guest-0', ['state']).status).toBe('loading');
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(request).toHaveBeenCalledWith('/api/native-home', expect.objectContaining({ signal: expect.any(AbortSignal) }));
-    expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(false));
+    expect(result.current.environment.read('hc-guest-0', ['state'])).toEqual(value('off'));
     expect(result.current.environment.viewer?.userId).toBe('user-1');
   });
 
@@ -50,19 +51,19 @@ describe('useHouseStates', () => {
     const { result } = renderHook(() => useHouseStates(document, { refreshSeconds: 1 }));
     await waitFor(() => expect(result.current.status).toBe('ready'));
     let changed = false;
-    act(() => { changed = result.current.simulateCall(turnOn); });
+    act(() => { const call = resolveCall(turnOn, result.current.environment); const next = call && applyCall(result.current.house, result.current.overlay, call); changed = !!next && next !== result.current.overlay; if (next) result.current.setOverlay(next); });
     expect(changed).toBe(true);
-    expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(true));
+    expect(result.current.environment.read('hc-guest-0', ['state'])).toEqual(value('on'));
     expect(result.current.house.states!.get(toggle)!.state).toBe('off');
     expect(vi.mocked(request).mock.calls.every(([path]) => path === '/api/native-home')).toBe(true);
     const reads = vi.mocked(request).mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(vi.mocked(request).mock.calls.length).toBeGreaterThan(reads);
-    expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(true));
-    act(() => { changed = result.current.simulateCall(turnOn); });
+    expect(result.current.environment.read('hc-guest-0', ['state'])).toEqual(value('on'));
+    act(() => { const call = resolveCall(turnOn, result.current.environment); const next = call && applyCall(result.current.house, result.current.overlay, call); changed = !!next && next !== result.current.overlay; if (next) result.current.setOverlay(next); });
     expect(changed).toBe(false);
     act(() => result.current.resetOverlay());
-    expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(false));
+    expect(result.current.environment.read('hc-guest-0', ['state'])).toEqual(value('off'));
   });
 
   it('holds set-local values, and keeps the last good house when a read fails', async () => {
@@ -75,7 +76,7 @@ describe('useHouseStates', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(result.current.status).toBe('error');
     expect(result.current.error).toBe('offline');
-    expect(result.current.environment.read('hc-guest-0', ['stateText'])).toEqual(value('Off'));
+    expect(result.current.environment.read('hc-guest-0', ['state'])).toEqual(value('off'));
   });
 
   it('does not read while disabled and stops when unmounted', async () => {
@@ -97,6 +98,6 @@ describe('useHouseStates', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     vi.mocked(request).mockResolvedValue(snapshot('on'));
     act(() => result.current.refresh());
-    await waitFor(() => expect(result.current.environment.read('hc-guest-0', ['isOn'])).toEqual(value(true)));
+    await waitFor(() => expect(result.current.environment.read('hc-guest-0', ['state'])).toEqual(value('on')));
   });
 });

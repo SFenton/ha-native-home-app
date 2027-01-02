@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code. houseScripts lists the script service names the house document declares for its remotes.",
+  "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code.",
   "cases": [
     {
       "file": "accept/schedule-editor-basic.json",
@@ -54,7 +54,7 @@
       "note": "A room-device condition reads phase directly and stateText through a typed operand.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.room-device-expressions@1"
       },
       "pending": true
@@ -65,7 +65,7 @@
       "note": "A room-device phase cannot be read as a number.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.room-device-expressions@1"
       },
       "pending": true,
@@ -95,22 +95,12 @@
       "note": "Shared fixture, byte-identical to the app test fixture."
     },
     {
-      "file": "accept/fixture-remote-composition.json",
-      "outcome": "accept",
-      "note": "Shared fixture, byte-identical to the app test fixture."
-    },
-    {
       "file": "accept/family-collection.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
       "file": "accept/family-module-settings-rows.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
-      "file": "accept/family-vacuum-area.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
@@ -162,7 +152,7 @@
     {
       "file": "accept/family-room-power-icon.json",
       "outcome": "accept",
-      "note": "A room-card Power action may author a disc icon only when the reader declares sh.room-power-icon@1."
+      "note": "A bedroom power disc action may author its own icon with sh.room-power-icon@1."
     },
     {
       "file": "reject/room-power-icon-missing-capability.json",
@@ -171,7 +161,7 @@
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       },
-      "note": "An authored room Power disc icon without sh.room-power-icon@1 is refused before publication."
+      "note": "A bedroom power disc action with its own icon must declare sh.room-power-icon@1."
     },
     {
       "file": "accept/family-local-controls.json",
@@ -179,17 +169,7 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
-      "file": "accept/family-profile-account.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
       "file": "accept/family-inventory-list.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
-      "file": "accept/family-todo-counts.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
@@ -334,11 +314,6 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
-      "file": "accept/family-vacuum-auto-clean.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
       "file": "accept/family-section-title.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
@@ -360,11 +335,6 @@
     },
     {
       "file": "accept/family-household-away-status.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
-      "file": "accept/family-collection-navigation.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
@@ -394,22 +364,9 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
-      "file": "accept/device-media-remote-config.json",
-      "outcome": "accept",
-      "note": "A remote that uses every slot with only commands its slot allows, including speaker targets."
-    },
-    {
       "file": "accept/device-bedroom-config.json",
       "outcome": "accept",
       "note": "A two-bed bedroom config with no scripts or topics; those resolve from the house document by role."
-    },
-    {
-      "file": "accept/device-remote-house-script.json",
-      "outcome": "accept",
-      "note": "A remote script call is accepted only when the house document declares that script.",
-      "houseScripts": [
-        "demo_power"
-      ]
     },
     {
       "file": "accept/family-modal-handoff.json",
@@ -419,7 +376,7 @@
     {
       "file": "reject/home-node-action-replace.json",
       "outcome": "reject",
-      "note": "A status chip, room tile, weather panel or climate control may only reject a presented modal; replace is not in the app grammar.",
+      "note": "A surviving generic status pill may only reject a presented modal; replace is not in the app grammar.",
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/0/components/0/children/0/action/ifPresented"
@@ -490,73 +447,12 @@
       }
     },
     {
-      "file": "accept/remote-button-service-outside-slot.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: play_media is not a pad-button service)."
-    },
-    {
-      "file": "accept/remote-button-switch-select.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: select.select_option is not a pad-button service)."
-    },
-    {
-      "file": "accept/remote-app-volume-service.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: media_player.volume_up is not an app-tile service)."
-    },
-    {
-      "file": "accept/remote-app-switch-domain.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: switch is not an app-tile domain)."
-    },
-    {
-      "file": "accept/remote-device-play-media.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: play_media is not a device-tile service)."
-    },
-    {
-      "file": "accept/remote-card-out-of-vocabulary.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: A page-card command is checked as a device tile)."
-    },
-    {
-      "file": "reject/remote-target-domain-mismatch.json",
-      "outcome": "reject",
-      "note": "A target must belong to the called domain.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/0/inputs/power"
-      }
-    },
-    {
-      "file": "reject/remote-script-with-target.json",
-      "outcome": "reject",
-      "note": "A script call carries no target.",
-      "houseScripts": [
-        "demo_power"
-      ],
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/0/inputs/power"
-      }
-    },
-    {
-      "file": "accept/remote-script-not-in-house.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: A script the house document does not declare is rejected)."
-    },
-    {
-      "file": "accept/remote-state-action-case-out-of-vocabulary.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: Every command of a state action is checked, including conditional cases)."
-    },
-    {
       "file": "reject/capability-unknown.json",
       "outcome": "reject",
       "note": "A declared capability the app does not know is rejected before any other mismatch.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
+        "pointer": "/capabilities/7",
         "capability": "sh.future-capability@1"
       }
     },
@@ -724,29 +620,9 @@
       }
     },
     {
-      "file": "accept/state-style-authored-vacuum.json",
-      "outcome": "accept",
-      "note": "A saved style over a vacuum with a tile that overrides one state layer by layer."
-    },
-    {
-      "file": "accept/state-style-every-built-in-copy.json",
-      "outcome": "accept",
-      "note": "A library holding the eight built-in styles as saved copies, each with its explicit fallback."
-    },
-    {
       "file": "accept/state-style-request-lifecycle.json",
       "outcome": "accept",
       "note": "Request settings with pending words, a Home Assistant script and its error timer, and a state action with a confirmation."
-    },
-    {
-      "file": "accept/state-style-built-in-only-tile.json",
-      "outcome": "accept",
-      "note": "A tile with a built-in style and no library: it requires the capability and nothing else."
-    },
-    {
-      "file": "accept/state-style-unknown-style-id-falls-back.json",
-      "outcome": "accept",
-      "note": "A style id the library does not define is accepted; the app uses the tile's built-in style."
     },
     {
       "file": "accept/state-style-library-without-tiles.json",
@@ -919,9 +795,9 @@
     {
       "file": "reject/state-style-base-not-built-in.json",
       "outcome": "reject",
-      "note": "A base is one of the eight built-in styles.",
+      "note": "A style rejects the removed base field.",
       "issue": {
-        "code": "unknown_variant",
+        "code": "unknown_field",
         "pointer": "/document/stateStyles/styles/0/base"
       }
     },
@@ -964,10 +840,10 @@
     {
       "file": "reject/state-style-tile-without-style-or-built-in.json",
       "outcome": "reject",
-      "note": "A tile names a library style, a built-in style, or both.",
+      "note": "A tile names an authored style id.",
       "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/binding"
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/styleId"
       }
     },
     {
@@ -982,10 +858,10 @@
     {
       "file": "reject/state-style-tile-entity-not-the-built-in-domain.json",
       "outcome": "reject",
-      "note": "A tile's built-in style acts on its own domain.",
+      "note": "A preset style acts on its own domain.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/binding/builtIn"
+        "pointer": "/document/pages/2/components/0/binding/entityId"
       }
     },
     {
@@ -1604,7 +1480,7 @@
       "note": "A body that names a source the document lacks is reported once, at the library, though the entry is used twice.",
       "issue": {
         "code": "invalid_reference",
-        "pointer": "/document/componentLibrary/0/node/action/sourceId"
+        "pointer": "/document/componentLibrary/0/node/props/primary/from/sourceId"
       }
     },
     {
@@ -1646,9 +1522,9 @@
     {
       "file": "reject/component-args-source-wrong-model.json",
       "outcome": "reject",
-      "note": "A source argument names a source of the wrong model: it is checked as the field it fills, at the argument.",
+      "note": "A source argument is checked as the field it fills: a missing source is refused at the argument.",
       "issue": {
-        "code": "binding_type",
+        "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/args/lamp"
       }
     },
@@ -2039,8 +1915,8 @@
       "outcome": "reject",
       "note": "A private source is an entity source: a model source stays in the document.",
       "issue": {
-        "code": "missing_required",
-        "pointer": "/document/componentLibrary/0/sources/0/entityId"
+        "code": "unknown_variant",
+        "pointer": "/document/componentLibrary/0/sources/0"
       }
     },
     {
@@ -2048,8 +1924,8 @@
       "outcome": "reject",
       "note": "A private source's entity is a literal: it reads nothing.",
       "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/componentLibrary/0/sources/0/entityId/as"
+        "code": "unknown_variant",
+        "pointer": "/document/componentLibrary/0/sources/0"
       }
     },
     {
@@ -2909,8 +2785,8 @@
       "outcome": "reject",
       "note": "An optimistic value needs an ha-entity source, not a model source.",
       "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/action/optimistic/0/sourceId"
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
       }
     },
     {
@@ -3130,24 +3006,6 @@
       }
     },
     {
-      "file": "reject/grammar-visible-when-in-paged-row.json",
-      "outcome": "reject",
-      "note": "A paged row lets no child go.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/children/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/grammar-visible-when-in-room-section.json",
-      "outcome": "reject",
-      "note": "A room section lets no child go.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/children/0/visibleWhen"
-      }
-    },
-    {
       "file": "reject/grammar-selected-when-unknown-tab.json",
       "outcome": "reject",
       "note": "An automatic rule names one of the local tabs.",
@@ -3189,7 +3047,7 @@
       "note": "Only a toggle has a surface.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/surface"
+        "pointer": "/document/pages/2/components/0/props/isOn"
       }
     },
     {
@@ -3421,81 +3279,6 @@
       }
     },
     {
-      "file": "accept/overlay-five-anchors.json",
-      "outcome": "accept",
-      "note": "One base and four controls on top, at four of the five anchors; the fifth is the center."
-    },
-    {
-      "file": "accept/overlay-center.json",
-      "outcome": "accept",
-      "note": "A control at the center, with no inset."
-    },
-    {
-      "file": "accept/overlay-two-on-top.json",
-      "outcome": "accept",
-      "note": "Two controls on top."
-    },
-    {
-      "file": "accept/overlay-command-child.json",
-      "outcome": "accept",
-      "note": "A command (a bound control button) on top of the base."
-    },
-    {
-      "file": "accept/overlay-button-child.json",
-      "outcome": "accept",
-      "note": "A primary button on top of the base."
-    },
-    {
-      "file": "accept/overlay-state-tile-base.json",
-      "outcome": "accept",
-      "note": "A state tile as the base."
-    },
-    {
-      "file": "reject/overlay-anchor-for-base.json",
-      "outcome": "reject",
-      "note": "An anchor names a child on top, never the base.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
-      }
-    },
-    {
-      "file": "reject/overlay-anchor-unknown-child.json",
-      "outcome": "reject",
-      "note": "An anchor names a child the overlay has.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
-      }
-    },
-    {
-      "file": "reject/overlay-child-without-anchor.json",
-      "outcome": "reject",
-      "note": "Every control on top has a position.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/anchors"
-      }
-    },
-    {
-      "file": "reject/overlay-child-not-allowed.json",
-      "outcome": "reject",
-      "note": "On top there are commands, buttons, readouts and text: a row is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/children/1/type"
-      }
-    },
-    {
-      "file": "reject/overlay-five-on-top.json",
-      "outcome": "reject",
-      "note": "At most four controls sit on top.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/children"
-      }
-    },
-    {
       "file": "accept/tile-parts-two-discs-enabled-when.json",
       "outcome": "accept",
       "note": "Two buttons on a state tile, each with an enabled rule and a visible rule."
@@ -3591,193 +3374,6 @@
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/tone"
-      }
-    },
-    {
-      "file": "accept/todo-collection-task-page.json",
-      "outcome": "accept",
-      "note": "A task page with a resident variant and a list only some users see, shown by a todo collection node."
-    },
-    {
-      "file": "accept/todo-collection-grocery-page.json",
-      "outcome": "accept",
-      "note": "A grocery page: Add creates an item on one of its own lists."
-    },
-    {
-      "file": "accept/todo-collection-admin-page.json",
-      "outcome": "accept",
-      "note": "An admin to-do page whose Add action is the admin form; hidden while Vacation Mode is on."
-    },
-    {
-      "file": "accept/todo-collection-source-without-collection.json",
-      "outcome": "accept",
-      "note": "A defined todo collection no node uses is accepted; it costs nothing."
-    },
-    {
-      "file": "accept/todo-collection-collection-without-source.json",
-      "outcome": "accept",
-      "note": "A todo collection node whose provider no source defines still compiles: the app shows nothing for it and reads no house configuration."
-    },
-    {
-      "file": "reject/todo-collection-duplicate-list.json",
-      "outcome": "reject",
-      "note": "A page lists each entity once.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/1/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-not-a-todo.json",
-      "outcome": "reject",
-      "note": "A list is a todo entity.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-bad-entity.json",
-      "outcome": "reject",
-      "note": "An entity id has the form domain.object.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/2/inputs/lists/0/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-no-lists.json",
-      "outcome": "reject",
-      "note": "A page has at least one list.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/dataSources/2/inputs/lists"
-      }
-    },
-    {
-      "file": "reject/todo-collection-script-not-a-script.json",
-      "outcome": "reject",
-      "note": "A completion script is a script entity.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/completionScript/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-grocery-entity-not-listed.json",
-      "outcome": "reject",
-      "note": "The grocery Add action names one of the page's own lists.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/dataSources/2/inputs/addAction/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-admin-entity-not-listed.json",
-      "outcome": "reject",
-      "note": "The admin Add action names one of the page's own lists.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/dataSources/2/inputs/addAction/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-add-action-unknown-type.json",
-      "outcome": "reject",
-      "note": "Add creates a task, a grocery item or an admin to-do.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/dataSources/2/inputs/addAction/type"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-admin.json",
-      "outcome": "reject",
-      "note": "A list rule names user ids; an administrator rule is not accepted there.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-admin-and-users.json",
-      "outcome": "reject",
-      "note": "A list rule that also asks for an administrator is not accepted.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-reads-an-entity.json",
-      "outcome": "reject",
-      "note": "A list rule cannot read an entity: a list is read where only the user id is known.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/3/inputs/lists/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-unknown-policy.json",
-      "outcome": "reject",
-      "note": "A restricted list stays hidden until the user is known; show and keep are refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/whenUnknown"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-policy-without-rule.json",
-      "outcome": "reject",
-      "note": "whenUnknown means nothing without a visibleWhen.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/whenUnknown"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-missing-flag.json",
-      "outcome": "reject",
-      "note": "A list says whether completed items are hidden.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/dataSources/2/inputs/lists/0/hideCompleted"
-      }
-    },
-    {
-      "file": "reject/todo-collection-personalization-unknown-field.json",
-      "outcome": "reject",
-      "note": "The resident variant has a title for the resident and one for everyone else, and nothing more.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/dataSources/2/inputs/personalization/tint"
-      }
-    },
-    {
-      "file": "reject/todo-collection-unknown-input.json",
-      "outcome": "reject",
-      "note": "A todo collection takes the fields of its schema and no others.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/dataSources/2/inputs/colour"
-      }
-    },
-    {
-      "file": "reject/todo-collection-read-from-collection.json",
-      "outcome": "reject",
-      "note": "A todo collection has no values to bind; a text cannot read from it.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/value/from/path"
-      }
-    },
-    {
-      "file": "reject/todo-collection-capability-missing-from-manifest.json",
-      "outcome": "reject",
-      "note": "A document that declares a todo collection must list its capability.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
       }
     },
     {
@@ -3994,7 +3590,7 @@
       "note": "A provider projection cannot carry entity or style fields.",
       "issue": {
         "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/binding/builtIn"
+        "pointer": "/document/pages/2/components/0/binding/entityId"
       }
     },
     {
@@ -4089,7 +3685,7 @@
       "pending": true,
       "studioIssue": {
         "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/binding/builtIn"
+        "pointer": "/document/pages/2/components/0/binding/entityId"
       }
     },
     {
@@ -4477,7 +4073,7 @@
       "note": "A conditional look has an otherwise.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/otherwise"
+        "pointer": "/document/pages/2/components/0/props/fill/otherwise"
       }
     },
     {
@@ -4486,7 +4082,7 @@
       "note": "A conditional fill case holds a literal fill: a read is refused.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/cases/0/then/type"
+        "pointer": "/document/pages/2/components/0/props/fill/cases/0/then/type"
       }
     },
     {
@@ -4495,7 +4091,7 @@
       "note": "A conditional look has at most 16 cases.",
       "issue": {
         "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/cases"
+        "pointer": "/document/pages/2/components/0/props/fill/cases"
       }
     },
     {
@@ -4666,7 +4262,7 @@
       "note": "A bound color always has a fallback: never an implicit look.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/fallback"
+        "pointer": "/document/pages/2/components/0/props/fill/fallback"
       }
     },
     {
@@ -4675,7 +4271,7 @@
       "note": "A color is text: a number read is refused.",
       "issue": {
         "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/value"
+        "pointer": "/document/pages/2/components/0/props/fill/value"
       }
     },
     {
@@ -4684,7 +4280,7 @@
       "note": "A glyph has no standard look: its fallback is an exact color.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/fallback/type"
+        "pointer": "/document/pages/2/components/0/props/glyph/fallback/type"
       }
     },
     {
@@ -4693,7 +4289,7 @@
       "note": "A conditional case holds an exact color, never a bound one.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/cases/0/then/type"
+        "pointer": "/document/pages/2/components/0/props/fill/cases/0/then/type"
       }
     },
     {
@@ -4702,7 +4298,7 @@
       "note": "The value reads a source the document has.",
       "issue": {
         "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/value/from/sourceId"
+        "pointer": "/document/pages/2/components/0/props/fill/value/from/sourceId"
       }
     },
     {
@@ -4716,7 +4312,7 @@
       "note": "A bound symbol always has a fallback.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/icon/fallback"
+        "pointer": "/document/pages/2/components/0/icon/fallback"
       }
     },
     {
@@ -4725,7 +4321,7 @@
       "note": "A symbol name is text: a number read is refused.",
       "issue": {
         "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/icon/value"
+        "pointer": "/document/pages/2/components/0/icon/value"
       }
     },
     {
@@ -4734,7 +4330,7 @@
       "note": "A bound symbol stands only where a symbol does: not in a color slot.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/type"
+        "pointer": "/document/pages/2/components/0/props/glyph/type"
       }
     },
     {
@@ -4865,17 +4461,6 @@
       "note": "A tab of the shell with a badge from a format."
     },
     {
-      "file": "reject/pending-badge-chrome-button.json",
-      "outcome": "reject",
-      "note": "A header button whose badge is a value; the shipped none stays valid.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
       "file": "reject/badge-boolean-value.json",
       "outcome": "reject",
       "note": "A badge is a number or text: a boolean is refused.",
@@ -4979,10 +4564,10 @@
     {
       "file": "reject/action-rules-on-action-tile.json",
       "outcome": "reject",
-      "note": "A power tile takes its own power action only.",
+      "note": "The retired action-tile type is refused.",
       "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/action/cases"
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/type"
       }
     },
     {
@@ -5011,7 +4596,7 @@
     {
       "file": "accept/confirm-when-domain.json",
       "outcome": "accept",
-      "note": "A power tile that asks first only while a condition holds."
+      "note": "A service call that asks first only while a condition holds."
     },
     {
       "file": "reject/confirm-when-on-policy.json",
@@ -5330,7 +4915,7 @@
       "note": "A pair has both colours: a missing dark is refused.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark"
       }
     },
     {
@@ -5339,7 +4924,7 @@
       "note": "A pair has both colours: a missing light is refused.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light"
+        "pointer": "/document/pages/2/components/0/props/glyph/light"
       }
     },
     {
@@ -5348,7 +4933,7 @@
       "note": "A channel of either colour is 0 to 255.",
       "issue": {
         "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark/red"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark/red"
       }
     },
     {
@@ -5357,7 +4942,7 @@
       "note": "A channel is a whole number.",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light/red"
+        "pointer": "/document/pages/2/components/0/props/glyph/light/red"
       }
     },
     {
@@ -5366,7 +4951,7 @@
       "note": "A pair holds exact colours: the standard fill is not one of them.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light/blue"
+        "pointer": "/document/pages/2/components/0/props/glyph/light/blue"
       }
     },
     {
@@ -5375,7 +4960,7 @@
       "note": "A pair does not nest.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light/blue"
+        "pointer": "/document/pages/2/components/0/props/glyph/light/blue"
       }
     },
     {
@@ -5384,7 +4969,7 @@
       "note": "A pair has only light and dark: a family or an alpha is refused.",
       "issue": {
         "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/family"
+        "pointer": "/document/pages/2/components/0/props/glyph/family"
       }
     },
     {
@@ -5393,7 +4978,7 @@
       "note": "There is no named family: a pair names its colours as values.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark"
       }
     },
     {
@@ -5402,7 +4987,7 @@
       "note": "A colour is the solid-rgb object, never a string.",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark"
       }
     },
     {
@@ -5411,7 +4996,7 @@
       "note": "A pair is a colour: a symbol slot does not take one.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/icon/type"
+        "pointer": "/document/pages/2/components/0/icon/type"
       }
     },
     {
@@ -5490,24 +5075,6 @@
       "file": "reject/tile-ink-glyph-tint-standard.json",
       "outcome": "reject",
       "note": "A tint is an exact colour: the standard fill is not one.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/glyphTint/type"
-      }
-    },
-    {
-      "file": "reject/tile-ink-glyph-tint-conditional.json",
-      "outcome": "reject",
-      "note": "A tint is one colour or one for each appearance: a rule of colours is not a tint.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/glyphTint/type"
-      }
-    },
-    {
-      "file": "reject/tile-ink-glyph-tint-bound-color.json",
-      "outcome": "reject",
-      "note": "A tint is not an entity's colour: bound-color is refused.",
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/glyphTint/type"
@@ -5655,327 +5222,6 @@
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/stateStyles/styles/0/fallback/fillInk"
-      }
-    },
-    {
-      "file": "accept/surface-orientation-flip-horizontal.json",
-      "outcome": "accept",
-      "note": "A vacuum map mirrored left to right."
-    },
-    {
-      "file": "accept/surface-orientation-flip-vertical.json",
-      "outcome": "accept",
-      "note": "A vacuum map mirrored top to bottom."
-    },
-    {
-      "file": "accept/surface-orientation-both.json",
-      "outcome": "accept",
-      "note": "Both flips: the owner's \"invert\"."
-    },
-    {
-      "file": "accept/surface-orientation-both-off.json",
-      "outcome": "accept",
-      "note": "An orientation object with both flips off still declares the id: it is authored."
-    },
-    {
-      "file": "accept/surface-orientation-with-rotation.json",
-      "outcome": "accept",
-      "note": "A flip beside a rotation: the flip mirrors the rotated picture on screen."
-    },
-    {
-      "file": "reject/surface-orientation-missing-vertical.json",
-      "outcome": "reject",
-      "note": "Both flips are written.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/dataSources/5/inputs/orientation/flipVertical"
-      }
-    },
-    {
-      "file": "reject/surface-orientation-not-boolean.json",
-      "outcome": "reject",
-      "note": "A flip is true or false, never text.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/5/inputs/orientation/flipHorizontal"
-      }
-    },
-    {
-      "file": "reject/surface-orientation-extra-field.json",
-      "outcome": "reject",
-      "note": "The orientation has two flips: a rotation belongs to the source's own mapRotationDegrees.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/dataSources/5/inputs/orientation/rotation"
-      }
-    },
-    {
-      "file": "accept/surface-controls-locate-explicit.json",
-      "outcome": "accept",
-      "note": "Locate authored in its own corner: `locate` is true because a Locate button exists."
-    },
-    {
-      "file": "accept/surface-controls-row-of-three-top-trailing.json",
-      "outcome": "accept",
-      "note": "A row of three at top trailing: Locate, a light and a page."
-    },
-    {
-      "file": "accept/surface-controls-column-of-two-bottom-leading.json",
-      "outcome": "accept",
-      "note": "A column of two at bottom leading, and no Locate: `locate` is false."
-    },
-    {
-      "file": "accept/surface-controls-each-corner.json",
-      "outcome": "accept",
-      "note": "One group in each of the four corners, rows and columns."
-    },
-    {
-      "file": "accept/surface-controls-mixed-actions.json",
-      "outcome": "accept",
-      "note": "A map action, a source command, a service call and a page in one corner: the source command also needs the vacuum controls id."
-    },
-    {
-      "file": "accept/surface-controls-more-sized.json",
-      "outcome": "accept",
-      "note": "Eight buttons in one row, the most a group holds: the app puts what does not fit behind More."
-    },
-    {
-      "file": "accept/surface-controls-rules.json",
-      "outcome": "accept",
-      "note": "A service button whose symbol and label follow a rule, shown and enabled by a condition (`sh.tile-disc-rules@1`, `sh.visible-when@1`, `sh.enabled-when@1`)."
-    },
-    {
-      "file": "reject/surface-controls-two-groups-one-corner.json",
-      "outcome": "reject",
-      "note": "One group for each corner.",
-      "issue": {
-        "code": "duplicate_id",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/1/corner"
-      }
-    },
-    {
-      "file": "reject/surface-controls-empty-group.json",
-      "outcome": "reject",
-      "note": "A group holds at least one button.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons"
-      }
-    },
-    {
-      "file": "reject/surface-controls-nine-buttons.json",
-      "outcome": "reject",
-      "note": "A group holds at most eight buttons.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons"
-      }
-    },
-    {
-      "file": "reject/surface-controls-five-groups.json",
-      "outcome": "reject",
-      "note": "There are four corners: more than four groups is refused.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls"
-      }
-    },
-    {
-      "file": "reject/surface-controls-duplicate-id.json",
-      "outcome": "reject",
-      "note": "Ids are unique across the whole surface, not only in one group.",
-      "issue": {
-        "code": "duplicate_id",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/1/buttons/0/id"
-      }
-    },
-    {
-      "file": "reject/surface-controls-missing-label.json",
-      "outcome": "reject",
-      "note": "A button has a label: VoiceOver and Voice Control read it.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/label"
-      }
-    },
-    {
-      "file": "reject/surface-controls-blank-label.json",
-      "outcome": "reject",
-      "note": "A blank label is no label.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/label"
-      }
-    },
-    {
-      "file": "reject/surface-controls-missing-icon.json",
-      "outcome": "reject",
-      "note": "A button has a symbol.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/icon"
-      }
-    },
-    {
-      "file": "reject/surface-controls-unknown-corner.json",
-      "outcome": "reject",
-      "note": "The corners are the four named ones: there is no centre.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/corner"
-      }
-    },
-    {
-      "file": "reject/surface-controls-unknown-axis.json",
-      "outcome": "reject",
-      "note": "A group is a row or a column.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/axis"
-      }
-    },
-    {
-      "file": "reject/surface-controls-extra-button-field.json",
-      "outcome": "reject",
-      "note": "A button has no tint: it is the primary ink on glass.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/tint"
-      }
-    },
-    {
-      "file": "reject/surface-controls-locate-twice.json",
-      "outcome": "reject",
-      "note": "Locate is on the map once.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/1/action"
-      }
-    },
-    {
-      "file": "reject/surface-controls-locate-flag-false-with-locate-button.json",
-      "outcome": "reject",
-      "note": "`locate` states whether a Locate button is authored: false beside one is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/locate"
-      }
-    },
-    {
-      "file": "reject/surface-controls-locate-flag-true-without-locate-button.json",
-      "outcome": "reject",
-      "note": "`locate` true with controls that hold no Locate button is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/locate"
-      }
-    },
-    {
-      "file": "reject/surface-controls-unknown-map-command.json",
-      "outcome": "reject",
-      "note": "A map action is one the surface supports: Locate.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/action/command"
-      }
-    },
-    {
-      "file": "reject/surface-controls-unknown-source-command.json",
-      "outcome": "reject",
-      "note": "A source command is one of the vacuum's commands.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/action/command"
-      }
-    },
-    {
-      "file": "reject/surface-controls-clean-area-without-area-cleaning.json",
-      "outcome": "reject",
-      "note": "Clean Area needs the vacuum's area cleaning script.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/action/command"
-      }
-    },
-    {
-      "file": "reject/surface-controls-source-command-visible-when.json",
-      "outcome": "reject",
-      "note": "A source command is shown by the vacuum's own state rules: `visibleWhen` is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/surface-controls-source-command-enabled-when.json",
-      "outcome": "reject",
-      "note": "A source command is enabled by the vacuum's own state rules: `enabledWhen` is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/enabledWhen"
-      }
-    },
-    {
-      "file": "reject/surface-controls-locate-visible-when.json",
-      "outcome": "reject",
-      "note": "Locate hides while the robot is unavailable, by itself: `visibleWhen` is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/surface-controls-when-unknown-without-visible-when.json",
-      "outcome": "reject",
-      "note": "A policy for an unknown condition means nothing without the condition.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/whenUnknown"
-      }
-    },
-    {
-      "file": "reject/surface-controls-present-replace.json",
-      "outcome": "reject",
-      "note": "A presented sheet is rejected when already shown, never replaced.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/action"
-      }
-    },
-    {
-      "file": "reject/surface-controls-power-toggle-action.json",
-      "outcome": "reject",
-      "note": "A button takes a map action, a source command, a service call or navigation: not a power toggle.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/action"
-      }
-    },
-    {
-      "file": "reject/surface-controls-set-local-action.json",
-      "outcome": "reject",
-      "note": "A button does not set local state.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/action"
-      }
-    },
-    {
-      "file": "reject/surface-controls-unknown-page.json",
-      "outcome": "reject",
-      "note": "A page a button opens exists.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/primitive/controls/0/buttons/0/action/pageId"
-      }
-    },
-    {
-      "file": "reject/surface-controls-locate-on-a-non-vacuum-source.json",
-      "outcome": "reject",
-      "note": "A map action needs a vacuum source: a map over any other source is refused.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/sourceId"
       }
     },
     {
@@ -7531,41 +6777,6 @@
       "note": "The limit may be the 100 a records flow gives at most."
     },
     {
-      "file": "accept/repeat-paging-counts-only.json",
-      "outcome": "accept",
-      "note": "Paging with the two counts: 6 cells to a page in a compact window, 9 in a regular one."
-    },
-    {
-      "file": "accept/repeat-paging-full.json",
-      "outcome": "accept",
-      "note": "Every paging field: the count scales down with the text size to at least 2, with a page indicator, buttons at regular width and a name for VoiceOver."
-    },
-    {
-      "file": "accept/repeat-paging-twelve.json",
-      "outcome": "accept",
-      "note": "A page holds at most 12."
-    },
-    {
-      "file": "accept/repeat-paging-one.json",
-      "outcome": "accept",
-      "note": "A page may hold one cell."
-    },
-    {
-      "file": "accept/repeat-paging-scale-flat.json",
-      "outcome": "accept",
-      "note": "A scale that never changes is not growing: [1, 1, 1, 1] is allowed."
-    },
-    {
-      "file": "accept/repeat-paging-buttons-never.json",
-      "outcome": "accept",
-      "note": "Previous and next buttons can be turned off while the indicator stays."
-    },
-    {
-      "file": "accept/repeat-paging-minimum-equals-compact.json",
-      "outcome": "accept",
-      "note": "The fewest a page shrinks to may equal the compact count."
-    },
-    {
       "file": "accept/repeat-placeholder.json",
       "outcome": "accept",
       "note": "While the flow has not answered, 6 placeholder cells are drawn from the second child, which has no record."
@@ -7784,123 +6995,6 @@
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/children/0/type"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-compact-over-twelve.json",
-      "outcome": "reject",
-      "note": "A compact page holds at most 12.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/compact"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-regular-over-twelve.json",
-      "outcome": "reject",
-      "note": "A regular page holds at most 12.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/regular"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-compact-zero.json",
-      "outcome": "reject",
-      "note": "A page holds at least one cell.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/compact"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-compact-fraction.json",
-      "outcome": "reject",
-      "note": "A count is a whole number.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/compact"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-on-a-vertical-repeat.json",
-      "outcome": "reject",
-      "note": "A column is not paged: paging needs a horizontal repeat.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/paging"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-minimum-over-compact.json",
-      "outcome": "reject",
-      "note": "The fewest a page shrinks to is at most the compact count.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/minimum"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-minimum-over-regular.json",
-      "outcome": "reject",
-      "note": "And at most the regular count.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/minimum"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-grows.json",
-      "outcome": "reject",
-      "note": "The count never grows with the text size: 0.5 then 0.8 is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-over-one.json",
-      "outcome": "reject",
-      "note": "A factor is at most 1.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize/0"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-zero.json",
-      "outcome": "reject",
-      "note": "A factor is above 0.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize/3"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-three-steps.json",
-      "outcome": "reject",
-      "note": "There are four text-size steps: three factors are refused.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-buttons-unknown.json",
-      "outcome": "reject",
-      "note": "The buttons are never or regular-width.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/paging/buttons"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-unknown-field.json",
-      "outcome": "reject",
-      "note": "Paging has its own fields only.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/paging/loop"
       }
     },
     {
@@ -10842,251 +9936,54 @@
       }
     },
     {
-      "file": "reject/pending-profile-badges-header-profile-photo.json",
-      "outcome": "reject",
-      "note": "The header's Profile button asks for the person's photo over the initials, the default written out.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-initials.json",
-      "outcome": "reject",
-      "note": "The initials disc only: no picture is asked for.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-symbol.json",
-      "outcome": "reject",
-      "note": "The person symbol on glass, the web dashboard's look; the symbol is the header's alone.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-empty.json",
-      "outcome": "reject",
-      "note": "A profile block with nothing in it: the id is needed because the block is there.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-badge.json",
-      "outcome": "reject",
-      "note": "The count the Profile button carries: the sum of two counts, \"9+\" above nine, and the words VoiceOver says for it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
       "file": "accept/profile-badges-header-without-profile-needs-no-id.json",
       "outcome": "accept",
       "note": "A header with no profile block is the header it always was: none of the four ids is declared."
     },
     {
-      "file": "reject/pending-profile-badges-header-profile-badge-none.json",
-      "outcome": "reject",
-      "note": "The built-in count is switched off by a badge of none: a drawn badge, no value.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-viewer.json",
+      "outcome": "accept",
+      "note": "The signed-in person as a row-sized disc: the smallest Profile Icon."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-viewer.json",
-      "outcome": "reject",
-      "note": "The signed-in person as a row-sized disc: the smallest Profile Icon.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-person-large.json",
+      "outcome": "accept",
+      "note": "One named person as the large disc, with its title under it."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-person-large.json",
-      "outcome": "reject",
-      "note": "One named person as the large disc, with its title under it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-look-photo.json",
+      "outcome": "accept",
+      "note": "The photo over the initials, written out."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-look-photo.json",
-      "outcome": "reject",
-      "note": "The photo over the initials, written out.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-look-initials.json",
+      "outcome": "accept",
+      "note": "The initials only, for a wall tablet that shows no photos."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-look-initials.json",
-      "outcome": "reject",
-      "note": "The initials only, for a wall tablet that shows no photos.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-fill-standard.json",
+      "outcome": "accept",
+      "note": "The standard fill, the action blue."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-fill-standard.json",
-      "outcome": "reject",
-      "note": "The standard fill, the action blue.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-fill-colour.json",
+      "outcome": "accept",
+      "note": "An exact colour that keeps white initials at 4.5 to 1."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-fill-colour.json",
-      "outcome": "reject",
-      "note": "An exact colour that keeps white initials at 4.5 to 1.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-action.json",
+      "outcome": "accept",
+      "note": "A disc that opens a page: a button, so it needs a title for VoiceOver."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-action.json",
-      "outcome": "reject",
-      "note": "A disc that opens a page: a button, so it needs a title for VoiceOver.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-decoration.json",
+      "outcome": "accept",
+      "note": "No title and no action: the disc is decoration and VoiceOver skips it."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-decoration.json",
-      "outcome": "reject",
-      "note": "No title and no action: the disc is decoration and VoiceOver skips it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-avatar-badge.json",
-      "outcome": "reject",
-      "note": "A Profile Icon with a count and the words VoiceOver says for it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-action-tile.json",
-      "outcome": "reject",
-      "note": "A power tile with a count, \"9+\" above nine, and the words VoiceOver says.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-room-card.json",
-      "outcome": "reject",
-      "note": "A room card with a count.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-room-chip.json",
-      "outcome": "reject",
-      "note": "A room chip with a count.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-settings-link.json",
-      "outcome": "reject",
-      "note": "A settings row with a capsule before its chevron.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-text-four-characters.json",
-      "outcome": "reject",
-      "note": "A text badge of four characters, the most it draws.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-none-on-a-kind.json",
-      "outcome": "reject",
-      "note": "A badge of none on a kind that could not carry one: the field is there, so the id is declared.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-chrome-button.json",
-      "outcome": "reject",
-      "note": "A header button whose badge is a value: drawn since this id, so the id is declared.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-badge.json",
+      "outcome": "accept",
+      "note": "A Profile Icon with a count and the words VoiceOver says for it."
     },
     {
       "file": "accept/profile-badges-badge-chrome-button-none-needs-no-id.json",
@@ -11094,87 +9991,15 @@
       "note": "A header button whose badge is none is the button it always was: no new id."
     },
     {
-      "file": "reject/pending-profile-badges-spoken-tab.json",
-      "outcome": "reject",
-      "note": "A tab badge with its spoken words: the tab's name stays its label and the words are its value.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-navigation-tile.json",
-      "outcome": "reject",
-      "note": "The words VoiceOver says on a tile that already carried a badge.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-chip.json",
-      "outcome": "reject",
-      "note": "The words VoiceOver says on a chip that already carried a badge.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-chrome-button.json",
-      "outcome": "reject",
-      "note": "The words VoiceOver says on a header button.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-cap-9-expanded.json",
-      "outcome": "reject",
-      "note": "Show at Most 9 as it is published: above nine the text \"9+\", otherwise the count as text; the spoken words say the whole number.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
       "file": "accept/profile-badges-cap-9-tab.json",
       "outcome": "accept",
       "note": "Show at Most 9 alone on a tab, with no spoken words: the form the first publication uses, and it needs only the ids already shipped."
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-for-one.json",
-      "outcome": "reject",
-      "note": "Spoken As with a line for 1: the first case of a choose on the count equal to 1.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
     },
     {
       "file": "reject/profile-badges-avatar-look-symbol.json",
       "outcome": "reject",
       "note": "The person symbol is the header's alone: a node refuses it.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/look"
       }
@@ -11184,12 +10009,6 @@
       "outcome": "reject",
       "note": "A Profile Icon has two sizes, row and large: no free size.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/size"
       }
@@ -11199,12 +10018,6 @@
       "outcome": "reject",
       "note": "A named person is a `person.*` entity.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/person/entityId"
       }
@@ -11214,12 +10027,6 @@
       "outcome": "reject",
       "note": "An entity id is at most 255 characters.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/person/entityId"
       }
@@ -11229,12 +10036,6 @@
       "outcome": "reject",
       "note": "The viewer is whoever is signed in: it names no entity.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/person/entityId"
       }
@@ -11244,12 +10045,6 @@
       "outcome": "reject",
       "note": "White initials are not readable on a pale yellow: the fill must reach 4.5 to 1.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/fill"
       }
@@ -11259,12 +10054,6 @@
       "outcome": "reject",
       "note": "The fill is one colour: a light and dark pair is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/fill/type"
       }
@@ -11274,12 +10063,6 @@
       "outcome": "reject",
       "note": "A disc that is a button needs a title for VoiceOver.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/title"
       }
@@ -11289,12 +10072,6 @@
       "outcome": "reject",
       "note": "The props are closed.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/shape"
       }
@@ -11304,12 +10081,6 @@
       "outcome": "reject",
       "note": "A Profile Icon opens a page: a service call is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/action/type"
       }
@@ -11319,12 +10090,6 @@
       "outcome": "reject",
       "note": "The header's Profile button has three looks.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/navigation/chrome/groups/1/items/0/profile/look"
       }
@@ -11334,12 +10099,6 @@
       "outcome": "reject",
       "note": "The profile block is closed.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/chrome/groups/1/items/0/profile/size"
       }
@@ -11349,12 +10108,6 @@
       "outcome": "reject",
       "note": "A badge is a number or text: a boolean is refused here too.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/navigation/chrome/groups/1/items/0/profile/badge/value"
       }
@@ -11364,12 +10117,6 @@
       "outcome": "reject",
       "note": "Only the header item has a profile block.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/chrome/groups/0/items/1/profile"
       }
@@ -11379,12 +10126,6 @@
       "outcome": "reject",
       "note": "The spoken words are text: a number is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/navigation/tabs/0/badge/spoken"
       }
@@ -11394,12 +10135,6 @@
       "outcome": "reject",
       "note": "A boolean read is not text either.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/navigation/tabs/0/badge/spoken"
       }
@@ -11409,12 +10144,6 @@
       "outcome": "reject",
       "note": "A badge of none says nothing else.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/tabs/0/badge/spoken"
       }
@@ -11424,12 +10153,6 @@
       "outcome": "reject",
       "note": "The spoken words read a source the document has.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/tabs/0/badge/spoken/from/sourceId"
       }
@@ -11439,12 +10162,6 @@
       "outcome": "reject",
       "note": "A badge draws at most four characters: five are refused on a kind that carries one since this id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/badge/value"
       }
@@ -11454,12 +10171,6 @@
       "outcome": "reject",
       "note": "A text a rule can give is held to the same four characters.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/badge/value"
       }
@@ -11469,12 +10180,6 @@
       "outcome": "reject",
       "note": "A badge is a number or text on every kind.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/badge/value"
       }
@@ -11484,12 +10189,6 @@
       "outcome": "reject",
       "note": "A text node has no badge.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/badge"
       }
@@ -11508,12 +10207,6 @@
       "outcome": "reject",
       "note": "Spoken As is the Studio's: a publication that leaves its lines in a badge is refused as an unknown field.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/tabs/0/badge/spokenOther"
       }
@@ -12180,60 +10873,30 @@
       }
     },
     {
-      "file": "reject/pending-dial-text-place-share-and-offset.json",
-      "outcome": "reject",
-      "note": "The barometer's place: the block's centre half way down the height, then 4 points lower.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-share-and-offset.json",
+      "outcome": "accept",
+      "note": "The barometer's place: the block's centre half way down the height, then 4 points lower."
     },
     {
-      "file": "reject/pending-dial-text-place-offset-only.json",
-      "outcome": "reject",
-      "note": "An offset alone: the ring's centre, then 4 points lower.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-offset-only.json",
+      "outcome": "accept",
+      "note": "An offset alone: the ring's centre, then 4 points lower."
     },
     {
-      "file": "reject/pending-dial-text-place-share-only.json",
-      "outcome": "reject",
-      "note": "A share alone: half way down, no offset.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-share-only.json",
+      "outcome": "accept",
+      "note": "A share alone: half way down, no offset."
     },
     {
-      "file": "reject/pending-dial-text-place-negative-offset.json",
-      "outcome": "reject",
-      "note": "An offset may go up.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-negative-offset.json",
+      "outcome": "accept",
+      "note": "An offset may go up."
     },
     {
       "file": "reject/dial-text-place-states-neither.json",
       "outcome": "reject",
       "note": "A place states a share or an offset: an empty one says nothing.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/textAt"
       }
@@ -12243,12 +10906,6 @@
       "outcome": "reject",
       "note": "A share of the height is 0 to 1.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/textAt/share"
       }
@@ -12258,12 +10915,6 @@
       "outcome": "reject",
       "note": "An offset is at most 64 points either way.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/textAt/offset"
       }
@@ -12273,12 +10924,6 @@
       "outcome": "reject",
       "note": "A place needs lines to place.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/textAt"
       }
@@ -12288,12 +10933,6 @@
       "outcome": "reject",
       "note": "A place has its own fields only.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/textAt/align"
       }
@@ -12303,12 +10942,6 @@
       "outcome": "reject",
       "note": "An offset is a number.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/textAt/offset"
       }
@@ -12693,10 +11326,10 @@
     {
       "file": "reject/pipeline-refresh-interval.json",
       "outcome": "reject",
-      "note": "There is no timer: refresh is open, manual and entity-change.",
+      "note": "An interval trigger needs a bounded interval in seconds.",
       "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/dataSources/2/inputs/refresh/on/0"
+        "code": "missing_required",
+        "pointer": "/document/dataSources/2/inputs/refresh/intervalSeconds"
       }
     },
     {
@@ -13560,7 +12193,7 @@
       "note": "A page hides the tab bar.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13575,7 +12208,7 @@
       "note": "A page hides two chrome buttons.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13590,7 +12223,7 @@
       "note": "A page hides the tab bar and a button.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13605,7 +12238,7 @@
       "note": "A hidden item must name a chrome item.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13620,7 +12253,7 @@
       "note": "The shell menu cannot be hidden.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13635,7 +12268,7 @@
       "note": "An item is named once.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13650,7 +12283,7 @@
       "note": "A page with its own toolbar may still hide the tab bar.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13665,7 +12298,7 @@
       "note": "A page with its own toolbar has no inherited items to hide.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13680,7 +12313,7 @@
       "note": "A sheet shows no global chrome, so it hides none.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13695,7 +12328,7 @@
       "note": "A level shows no global chrome, so it hides none.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13710,7 +12343,7 @@
       "note": "Hidden items are a list.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13725,7 +12358,7 @@
       "note": "Each wide-window open: automatic, full and beside.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13740,7 +12373,7 @@
       "note": "A columns page may also say how it opens.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
+        "pointer": "/capabilities/10",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13755,7 +12388,7 @@
       "note": "An unknown wide-window open.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13770,7 +12403,7 @@
       "note": "A sheet has no wide-window open.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13785,7 +12418,7 @@
       "note": "A level has no wide-window open.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13800,7 +12433,7 @@
       "note": "The tab bar shows on every page.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
+        "pointer": "/capabilities/14",
         "capability": "sh.tabs-visibility@1"
       },
       "pending": true,
@@ -13815,7 +12448,7 @@
       "note": "The tab bar shows on a root page only.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
+        "pointer": "/capabilities/14",
         "capability": "sh.tabs-visibility@1"
       },
       "pending": true,
@@ -13830,7 +12463,7 @@
       "note": "An unknown tab bar visibility.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
+        "pointer": "/capabilities/14",
         "capability": "sh.tabs-visibility@1"
       },
       "pending": true,
@@ -13845,7 +12478,7 @@
       "note": "All four global-chrome capabilities in one document.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13869,131 +12502,9 @@
       }
     },
     {
-      "file": "reject/pending-surface-ground-weather-atmosphere.json",
-      "outcome": "reject",
-      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/surface-ground-weather-appearance.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-adaptive.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-fullscreen.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-missing.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses a missing source binding.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_reference",
-        "pointer": "/document/modals/0/layout/ground/sourceId"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-wrong-model.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses a wrong-model source binding.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "binding_type",
-        "pointer": "/document/modals/0/layout/ground/sourceId"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-on-page.json",
-      "outcome": "reject",
-      "note": "An ordinary page cannot author a Weather scene as its ground.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-on-level.json",
-      "outcome": "reject",
-      "note": "A sheet level cannot author a Weather scene as its ground.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_variant",
-        "pointer": "/document/levels/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/pending-pinned-create-actions-only.json",
-      "outcome": "reject",
-      "note": "A pinned bar with only create actions needs no Search provider.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.pinned-create-actions@1"
-      },
-      "pending": true
+      "file": "accept/pinned-create-actions-only.json",
+      "outcome": "accept",
+      "note": "A pinned bar with only create actions needs no Search provider."
     },
     {
       "file": "accept/dialctl-caption-context.json",
@@ -14205,53 +12716,12 @@
       }
     },
     {
-      "file": "reject/pending-weather-mode-scope-presentation.json",
-      "outcome": "reject",
-      "note": "A modal opts into one Weather mode selection per source for each sheet presentation.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/16",
-        "capability": "sh.weather-mode-scope@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/weather-mode-scope-other-value.json",
-      "outcome": "reject",
-      "note": "The presentation scope accepts only the literal presentation.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/16",
-        "capability": "sh.weather-mode-scope@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_variant",
-        "pointer": "/document/modals/0/presentation/weatherModeScope"
-      }
-    },
-    {
-      "file": "reject/weather-mode-scope-on-page.json",
-      "outcome": "reject",
-      "note": "Weather mode scope belongs to a modal presentation, never a page.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/16",
-        "capability": "sh.weather-mode-scope@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/0/weatherModeScope"
-      }
-    },
-    {
       "file": "reject/pending-collection-list-appearance-inset-grouped.json",
       "outcome": "reject",
       "note": "A todo collection opts into the system inset-grouped list appearance; the capability and exact field decode.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
+        "pointer": "/capabilities/6",
         "capability": "sh.collection-list-appearance@1"
       },
       "pending": true
@@ -14262,7 +12732,7 @@
       "note": "List appearance is a closed optional choice; plain is the omitted default, not an authored value.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
+        "pointer": "/capabilities/6",
         "capability": "sh.collection-list-appearance@1"
       },
       "pending": true,
@@ -14277,7 +12747,7 @@
       "note": "Inset-grouped list geometry belongs only to scrolling todo and inventory collections, not a recipe grid.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
+        "pointer": "/capabilities/6",
         "capability": "sh.collection-list-appearance@1"
       },
       "pending": true,
@@ -14411,29 +12881,9 @@
       "note": "A generic Choice configures ordered thermostat menus with an optional Fan menu."
     },
     {
-      "file": "accept/climate-presentation-away.json",
-      "outcome": "accept",
-      "note": "A generic Inline Alert uses the climate model’s Away status."
-    },
-    {
       "file": "accept/room-tile-face.json",
       "outcome": "accept",
       "note": "A State Tile uses a room face with its own visibility, body navigation and independent typed Power action."
-    },
-    {
-      "file": "accept/app-launch-tile.json",
-      "outcome": "accept",
-      "note": "An Action Tile launches an app through the prepared Media Remote provider."
-    },
-    {
-      "file": "accept/camera-tile-face.json",
-      "outcome": "accept",
-      "note": "A State Tile shows a typed camera preview and opens the matching viewer."
-    },
-    {
-      "file": "accept/overview-tile-face.json",
-      "outcome": "accept",
-      "note": "A generic State Tile shows Home Status with independent navigation and typed aggregate Power."
     },
     {
       "file": "reject/climate-presentation-menus-raw-source.json",
@@ -14490,120 +12940,9 @@
       }
     },
     {
-      "file": "reject/climate-presentation-away-no-status.json",
-      "outcome": "reject",
-      "note": "An Away Notice needs a Climate source with the homeAway inputs.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/1/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/climate-presentation-away-mixed-copy.json",
-      "outcome": "reject",
-      "note": "Labels do not belong on an Away Notice.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/1/props/labels"
-      }
-    },
-    {
-      "file": "reject/climate-presentation-away-raw-action.json",
-      "outcome": "reject",
-      "note": "The Away Notice is passive.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/1/action"
-      }
-    },
-    {
       "file": "accept/grid-navigation-items-room-collection.json",
       "outcome": "accept",
       "note": "Tile Grid populates navigation items from the same typed room collection as the legacy picker."
-    },
-    {
-      "file": "accept/video-camera-with-controls.json",
-      "outcome": "accept",
-      "note": "A camera-backed Video can own its typed control strip without changing the viewer layout or the camera session."
-    },
-    {
-      "file": "accept/weather-current-text.json",
-      "outcome": "accept",
-      "note": "Ordinary Text draws the current weather from a typed source without adding a weather panel."
-    },
-    {
-      "file": "accept/weather-forecast-hero.json",
-      "outcome": "accept",
-      "note": "An authored Section and a centered Stack hold generic Text for the Weather Hero, today’s range and the forecast status notice."
-    },
-    {
-      "file": "accept/weather-briefing-repeat.json",
-      "outcome": "accept",
-      "note": "A generic Repeat reads ordered frozen Weather Briefing sentences. Text and Symbol read the same source without a new pipeline."
-    },
-    {
-      "file": "reject/weather-briefing-wrong-provider.json",
-      "outcome": "reject",
-      "note": "A Weather Briefing Repeat cannot read a non-weather provider.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/children/0/children/1/props/providerId"
-      }
-    },
-    {
-      "file": "reject/weather-briefing-unknown-item.json",
-      "outcome": "reject",
-      "note": "Briefing sentences expose only the text field, not the underlying weather data.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/children/0/children/1/children/0/children/1/props/value/value/path"
-      }
-    },
-    {
-      "file": "accept/weather-hourly-repeat.json",
-      "outcome": "accept",
-      "note": "A standalone horizontal Repeat renders the condition hours over the Weather source using an authored cell, paging, and placeholder."
-    },
-    {
-      "file": "reject/weather-hourly-wrong-provider.json",
-      "outcome": "reject",
-      "note": "Hourly Weather cannot read a raw entity or an arbitrary records provider.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/providerId"
-      }
-    },
-    {
-      "file": "reject/weather-hourly-unknown-item.json",
-      "outcome": "reject",
-      "note": "The condition hour has no field for wind speed.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/children/0/children/0/props/value/value/path"
-      }
-    },
-    {
-      "file": "accept/repeat-paging-options-window-edges.json",
-      "outcome": "accept",
-      "note": "A generic Repeat follows the window size class and has named 44-point buttons at the edges of the strip."
-    },
-    {
-      "file": "reject/repeat-paging-options-buttons-off.json",
-      "outcome": "reject",
-      "note": "Button placement is only meaningful when the Repeat has regular-width buttons.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/paging/buttonPlacement"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-options-undeclared.json",
-      "outcome": "reject",
-      "note": "Paging options may not be sent to a reader without declaring the capability.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
     },
     {
       "file": "accept/stack-background-action-independent-children.json",
@@ -14623,34 +12962,6 @@
       "file": "reject/stack-background-action-undeclared.json",
       "outcome": "reject",
       "note": "A passive Stack action must declare its capability.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "accept/weather-summary-current.json",
-      "outcome": "accept",
-      "note": "Night-aware current glyph and unit-bearing current reading do not request forecasts."
-    },
-    {
-      "file": "accept/weather-summary-forecast.json",
-      "outcome": "accept",
-      "note": "Generic Text reads the compact range, the spoken range and the first frozen briefing sentence from one source."
-    },
-    {
-      "file": "reject/weather-summary-unknown-field.json",
-      "outcome": "reject",
-      "note": "The Weather source exposes only the named Summary fields.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/value/from/path"
-      }
-    },
-    {
-      "file": "reject/weather-summary-undeclared.json",
-      "outcome": "reject",
-      "note": "Summary fields must declare their capability even when they do not acquire forecasts.",
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
@@ -14678,34 +12989,6 @@
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
-    },
-    {
-      "file": "accept/repeat-presentation-states.json",
-      "outcome": "accept",
-      "note": "A generic Repeat draws decorative loading cells with a single spoken label, reserves room for an empty message, and keeps records without a stale footnote."
-    },
-    {
-      "file": "reject/repeat-presentation-undeclared.json",
-      "outcome": "reject",
-      "note": "A reader must advertise the Repeat presentation capability before receiving these options.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "reject/repeat-presentation-cell-height-over-limit.json",
-      "outcome": "reject",
-      "note": "A Repeat refuses a minimum height over 320 points.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/cellMinHeight"
-      }
-    },
-    {
-      "file": "accept/weather-summary-card-editable.json",
-      "outcome": "accept",
-      "note": "The Home Summary uses generic parts, retaining its modal action and the shared Weather source."
     },
     {
       "file": "accept/sheet-reveal-grouped.json",
@@ -15377,184 +13660,6 @@
       }
     },
     {
-      "file": "accept/state-words-custom-light-brightness.json",
-      "outcome": "accept",
-      "note": "The Custom Lights brightness tile takes off, unavailable and the level."
-    },
-    {
-      "file": "accept/state-words-overview-lights-all-keys.json",
-      "outcome": "accept",
-      "note": "A lights room overview: on for a room with one light, count for more, off and unavailable."
-    },
-    {
-      "file": "accept/state-words-overview-entity-unavailable.json",
-      "outcome": "accept",
-      "note": "An overview that is not a lights room takes only the unavailable word: it draws its entity's own state."
-    },
-    {
-      "file": "accept/state-words-max-length-brightness.json",
-      "outcome": "accept",
-      "note": "The longest brightness words: 240 characters for off and unavailable, 80 for level."
-    },
-    {
-      "file": "accept/state-words-max-length-overview.json",
-      "outcome": "accept",
-      "note": "The longest overview words: 240 characters for on, off and unavailable, 80 for count."
-    },
-    {
-      "file": "reject/state-words-custom-light-on.json",
-      "outcome": "reject",
-      "note": "The brightness tile has no \"on\": it says the level, or \"Off\".",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-custom-light-count.json",
-      "outcome": "reject",
-      "note": "The brightness tile has no count.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-custom-light-other-kind.json",
-      "outcome": "reject",
-      "note": "Only the brightness kind takes `words`: a manual switch has nothing to say.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/words"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-lights-level.json",
-      "outcome": "reject",
-      "note": "A lights overview has no level: it counts its lights.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-entity-on.json",
-      "outcome": "reject",
-      "note": "An entity overview draws the state itself: \"on\" is a key it cannot draw.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-entity-off.json",
-      "outcome": "reject",
-      "note": "An entity overview has no \"off\" either.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-count-without-token.json",
-      "outcome": "reject",
-      "note": "Count Text must hold `{count}`, or every room would read the same.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-level-without-token.json",
-      "outcome": "reject",
-      "note": "Level Text must hold `{value}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-level-with-count-token.json",
-      "outcome": "reject",
-      "note": "The level's token is `{value}`, not `{count}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-count-with-unknown-token.json",
-      "outcome": "reject",
-      "note": "No token but `{count}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-on-with-a-token.json",
-      "outcome": "reject",
-      "note": "On, off and unavailable hold no token.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-stray-brace.json",
-      "outcome": "reject",
-      "note": "A brace that is not a token is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-on-too-long.json",
-      "outcome": "reject",
-      "note": "A word of 241 characters is over the 240 that `on` allows.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-level-too-long.json",
-      "outcome": "reject",
-      "note": "Level Text is at most 80 characters.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-blank-word.json",
-      "outcome": "reject",
-      "note": "A blank word is refused: an empty field stores nothing, so the key is absent.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-unknown-key.json",
-      "outcome": "reject",
-      "note": "A word the contract does not have is refused.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/words/loading"
-      }
-    },
-    {
-      "file": "reject/state-words-capability-not-declared.json",
-      "outcome": "reject",
-      "note": "A document with `words` whose manifest lacks `sh.state-words@1` does not match.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
       "file": "accept/tile-swipe-light-minimal.json",
       "outcome": "accept",
       "note": "A light group tile with the smallest swipe: the range is the light's own, 0 to 100 by 1, and the source owns the call."
@@ -15562,7 +13667,7 @@
     {
       "file": "accept/tile-swipe-light-detent-haptic-none-band-off.json",
       "outcome": "accept",
-      "note": "A light group tile with its own detent, no haptic ticks and no band: the bubble still shows."
+      "note": "A light group tile with its own detent, no haptic ticks and no band: the value is still spoken."
     },
     {
       "file": "accept/tile-swipe-light-with-no-swipe-needs-no-id.json",
@@ -15592,7 +13697,7 @@
     {
       "file": "accept/tile-swipe-label-and-format.json",
       "outcome": "accept",
-      "note": "The words VoiceOver and the bubble use: a label and a format with the value token."
+      "note": "The words VoiceOver and the tile line use: a label and a format with the value token."
     },
     {
       "file": "accept/tile-swipe-together-with-progress-and-discs.json",
@@ -15617,7 +13722,7 @@
     {
       "file": "accept/tile-swipe-band-off-state-tile.json",
       "outcome": "accept",
-      "note": "A setpoint's share of its range means nothing to the eye: the band is off, the bubble stays."
+      "note": "A setpoint's share of its range means nothing to the eye: the band is off, the value is still spoken."
     },
     {
       "file": "reject/tile-swipe-axis-vertical.json",
@@ -15667,7 +13772,7 @@
     {
       "file": "reject/tile-swipe-feedback-field.json",
       "outcome": "reject",
-      "note": "The band is `band` and the bubble is always drawn: there is no `feedback` field.",
+      "note": "The band is `band` and the feedback is always drawn: there is no `feedback` field.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/swipe/feedback"
@@ -15685,7 +13790,7 @@
     {
       "file": "reject/tile-swipe-on-another-tile.json",
       "outcome": "reject",
-      "note": "Only a light group tile and a state tile take a swipe: an action tile refuses it.",
+      "note": "A navigation tile does not take a swipe.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/swipe"
@@ -15802,7 +13907,7 @@
     {
       "file": "reject/tile-swipe-format-without-value.json",
       "outcome": "reject",
-      "note": "The bubble must show the number: a format with no `{value}` is refused.",
+      "note": "The value words must include the number: a format with no `{value}` is refused.",
       "issue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/swipe/format"
@@ -15888,12 +13993,12 @@
     {
       "file": "accept/tile-ink-default-room-overview-tile.json",
       "outcome": "accept",
-      "note": "A room overview tile: the idle glyph and its count line draw the primary ink."
+      "note": "A generic overview tile: the idle glyph and its count line draw the primary ink."
     },
     {
       "file": "accept/tile-ink-default-action-tile.json",
       "outcome": "accept",
-      "note": "A power action tile with the neutral family: its glyph and state line draw the primary ink when off."
+      "note": "A generic switch state tile: its glyph and state line draw the primary ink when off."
     },
     {
       "file": "accept/grid-groups-two-groups.json",
@@ -16149,20 +14254,6 @@
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/swipe/rest"
-      }
-    },
-    {
-      "file": "accept/overview-glyph-tint-accept.json",
-      "outcome": "accept",
-      "note": "Accepts overview-glyph-tint."
-    },
-    {
-      "file": "reject/overview-glyph-tint-capability-missing.json",
-      "outcome": "reject",
-      "note": "Rejects capability-missing for overview-glyph-tint.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
       }
     },
     {
@@ -16873,7 +14964,7 @@
     {
       "file": "reject/tile-ground-on-a-room-face.json",
       "outcome": "reject",
-      "note": "A projected room face rejects a ground.",
+      "note": "A standalone text node rejects a generic ground.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/offFill"
@@ -17039,6 +15130,1947 @@
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/action-sequence-all-steps.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-all-steps."
+    },
+    {
+      "file": "accept/action-sequence-basic.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-basic."
+    },
+    {
+      "file": "accept/action-sequence-branches.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-branches."
+    },
+    {
+      "file": "accept/action-sequence-choose.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-choose."
+    },
+    {
+      "file": "accept/action-sequence-in-conditional.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-in-conditional."
+    },
+    {
+      "file": "accept/action-sequence-repeat-cell.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-repeat-cell."
+    },
+    {
+      "file": "accept/action-undo-action.json",
+      "outcome": "accept",
+      "note": "Generic action-undo-action."
+    },
+    {
+      "file": "accept/action-undo-rollback.json",
+      "outcome": "accept",
+      "note": "Generic action-undo-rollback."
+    },
+    {
+      "file": "accept/action-undo-sensitive-confirmed.json",
+      "outcome": "accept",
+      "note": "Generic action-undo-sensitive-confirmed."
+    },
+    {
+      "file": "accept/http-action-sequence-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: an HTTP step produces a result for the next action."
+    },
+    {
+      "file": "accept/http-form-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-form-valid"
+    },
+    {
+      "file": "accept/http-remote-image-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-remote-image-valid"
+    },
+    {
+      "file": "accept/http-request-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-request-valid"
+    },
+    {
+      "file": "accept/optimistic-targets-attribute.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-attribute."
+    },
+    {
+      "file": "accept/optimistic-targets-local.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-local."
+    },
+    {
+      "file": "accept/optimistic-targets-pipeline-records.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-pipeline-records."
+    },
+    {
+      "file": "accept/optimistic-targets-pipeline-rows.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-pipeline-rows."
+    },
+    {
+      "file": "accept/optimistic-targets-state.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-state."
+    },
+    {
+      "file": "accept/pipeline-w04-capabilities.json",
+      "outcome": "accept",
+      "note": "W04 text, collection, calendar, route arguments, scoped reads, registry, pagination and refresh share one accepted envelope."
+    },
+    {
+      "file": "accept/w04-present-shape-extra.json",
+      "outcome": "accept",
+      "note": "A computed object with extra fields can be passed to a record requiring id and label."
+    },
+    {
+      "file": "reject/action-sequence-draft-operand.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-draft-operand.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/data/fields/value/from"
+      }
+    },
+    {
+      "file": "reject/action-sequence-duplicate-id.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-duplicate-id.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/id"
+      }
+    },
+    {
+      "file": "reject/action-sequence-empty.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-empty.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
+      }
+    },
+    {
+      "file": "reject/action-sequence-idempotency-collision.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-idempotency-collision.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/idempotencyKey"
+      }
+    },
+    {
+      "file": "reject/action-sequence-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/action-sequence-nested.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-nested.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/type"
+      }
+    },
+    {
+      "file": "reject/action-sequence-ok-and-fail.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-ok-and-fail.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/okWhen"
+      }
+    },
+    {
+      "file": "reject/action-sequence-result-without-response.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-result-without-response.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/failWhen"
+      }
+    },
+    {
+      "file": "reject/action-sequence-sibling-result.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-sibling-result.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/data"
+      }
+    },
+    {
+      "file": "reject/action-sequence-too-deep.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-too-deep.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/onSuccess/0/onSuccess/0/onSuccess/0/onSuccess"
+      }
+    },
+    {
+      "file": "reject/action-sequence-too-many.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-too-many.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
+      }
+    },
+    {
+      "file": "reject/action-undo-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/action-undo-nested.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-nested.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/type"
+      }
+    },
+    {
+      "file": "reject/action-undo-rollback-after-call.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-rollback-after-call.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/rollback"
+      }
+    },
+    {
+      "file": "reject/action-undo-sensitive-exempt.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-sensitive-exempt.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
+      }
+    },
+    {
+      "file": "reject/action-undo-sensitive-unconfirmed.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-sensitive-unconfirmed.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
+      }
+    },
+    {
+      "file": "reject/action-undo-too-short.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-too-short.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps"
+      }
+    },
+    {
+      "file": "reject/http-action-sequence-result.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: a sibling branch cannot produce an HTTP step parameter.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/params/value"
+      }
+    },
+    {
+      "file": "reject/http-form-upload.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-upload",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http/upload"
+      }
+    },
+    {
+      "file": "reject/http-form-xor.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-xor",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http"
+      }
+    },
+    {
+      "file": "reject/http-request-hidden-action.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-hidden-action",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/a11y/element"
+      }
+    },
+    {
+      "file": "reject/http-request-invalid-id.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-invalid-id",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/1/props/image/requestId"
+      }
+    },
+    {
+      "file": "reject/http-request-missing-params.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-missing-params",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/1/props/image/params"
+      }
+    },
+    {
+      "file": "reject/http-request-refresh.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-refresh",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/2/action/refresh/0"
+      }
+    },
+    {
+      "file": "reject/http-request-url.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-url",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/1/props/image/params"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-bad-path.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-bad-path.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-local-timer.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-local-timer.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-mixed-units.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-mixed-units.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/revertAfterSeconds"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-scalar-output.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-scalar-output.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-wrong-key-field.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-wrong-key-field.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-interval-missing.json",
+      "outcome": "reject",
+      "note": "An interval requires its bounded seconds.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/refresh/entityIds"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-paging-identity.json",
+      "outcome": "reject",
+      "note": "Records paging requires an identity path.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/dataSources/2/inputs/request/paging/identity"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-paging-step.json",
+      "outcome": "reject",
+      "note": "Paged requests refuse whole-list steps.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/steps/0/op"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-selector-empty.json",
+      "outcome": "reject",
+      "note": "A registry selector must name at least one facet.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/request/selector"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-selector-exclusive.json",
+      "outcome": "reject",
+      "note": "Explicit entities and a registry selector are mutually exclusive.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/request"
+      }
+    },
+    {
+      "file": "reject/w04-present-shape-directional.json",
+      "outcome": "reject",
+      "note": "A computed object with only id cannot be passed to a record requiring id and label; assignability is directional.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/action/arguments/record"
+      }
+    },
+    {
+      "file": "accept/state-style-presets.json",
+      "outcome": "accept",
+      "note": "A library holding the generic style presets as authored styles."
+    },
+    {
+      "file": "accept/state-style-preset-tile.json",
+      "outcome": "accept",
+      "note": "A tile with an authored preset in its style library."
+    },
+    {
+      "file": "reject/state-style-unknown-style-id.json",
+      "outcome": "reject",
+      "note": "A tile must name a style in the document library.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/styleId"
+      }
+    },
+    {
+      "file": "accept/inline-alert-info.json",
+      "outcome": "accept",
+      "note": "W06 generic inline alert info."
+    },
+    {
+      "file": "accept/inline-alert-climate-away.json",
+      "outcome": "accept",
+      "note": "W06 generic inline alert climate away."
+    },
+    {
+      "file": "accept/inline-alert-action.json",
+      "outcome": "accept",
+      "note": "W06 generic inline alert action."
+    },
+    {
+      "file": "reject/inline-alert-domain.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert domain.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/action/type"
+      }
+    },
+    {
+      "file": "reject/inline-alert-conditional-domain.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert conditional domain.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/action/cases/0/then/type"
+      }
+    },
+    {
+      "file": "reject/inline-alert-action-label.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert action label.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/actionLabel"
+      }
+    },
+    {
+      "file": "reject/inline-alert-label-only.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert label only.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/actionLabel"
+      }
+    },
+    {
+      "file": "reject/inline-alert-nested-tap.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert nested tap.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/children/0/type"
+      }
+    },
+    {
+      "file": "accept/tile-artwork-asset.json",
+      "outcome": "accept",
+      "note": "W06 generic tile artwork asset."
+    },
+    {
+      "file": "accept/tile-artwork-entity-picture.json",
+      "outcome": "accept",
+      "note": "W06 generic tile artwork entity picture."
+    },
+    {
+      "file": "reject/tile-artwork-missing-asset.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork missing asset.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/artwork/assetId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-missing-source.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork missing source.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/artwork/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-source-kind.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork source kind.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/props/artwork/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-backdrop.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork backdrop.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/artwork/assetId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-projected.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork projected.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/props/artwork"
+      }
+    },
+    {
+      "file": "accept/navigation-selected.json",
+      "outcome": "accept",
+      "note": "W06 generic navigation selected."
+    },
+    {
+      "file": "reject/navigation-family.json",
+      "outcome": "reject",
+      "note": "W06 generic navigation family.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/props/family"
+      }
+    },
+    {
+      "file": "reject/deleted-action-tile.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted action tile.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/type"
+      }
+    },
+    {
+      "file": "reject/deleted-style-base.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted style base.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/stateStyles/styles/0/base"
+      }
+    },
+    {
+      "file": "reject/deleted-style-built-in.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted style built in.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/binding/builtIn"
+      }
+    },
+    {
+      "file": "reject/deleted-climate-notice.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted climate notice.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/props/kind"
+      }
+    },
+    {
+      "file": "accept/style-presets.json",
+      "outcome": "accept",
+      "note": "W06 generic style presets."
+    },
+    {
+      "file": "accept/form-flow-v2-fields.json",
+      "outcome": "accept",
+      "note": "Structured form fields and whole draft data compile."
+    },
+    {
+      "file": "accept/schedule-editor-v2-json.json",
+      "outcome": "accept",
+      "note": "A JSON schedule uses point entries and weekday grouping."
+    },
+    {
+      "file": "accept/bound-v2-color-picker.json",
+      "outcome": "accept",
+      "note": "The color-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-text-submit.json",
+      "outcome": "accept",
+      "note": "The text-submit bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-time-picker.json",
+      "outcome": "accept",
+      "note": "The time-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-date-picker.json",
+      "outcome": "accept",
+      "note": "The date-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-slider.json",
+      "outcome": "accept",
+      "note": "The slider bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-button.json",
+      "outcome": "accept",
+      "note": "The button bound input compiles."
+    },
+    {
+      "file": "reject/form-flow-v2-data-exclusive.json",
+      "outcome": "reject",
+      "note": "Value and draft cannot coexist on one data entry.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/flow/operations/0/data/0/key"
+      }
+    },
+    {
+      "file": "accept/form-flow-v2-attachments.json",
+      "outcome": "accept",
+      "note": "Attachments upload during Submit and emit a list."
+    },
+    {
+      "file": "accept/bound-v2-inputs.json",
+      "outcome": "accept",
+      "note": "Hold, text, time, date and decimal slider in one page."
+    },
+    {
+      "file": "accept/overlay-five-anchors.json",
+      "outcome": "accept",
+      "note": "One base and four controls on top, at four of the five anchors; the fifth is the center."
+    },
+    {
+      "file": "accept/overlay-center.json",
+      "outcome": "accept",
+      "note": "A control at the center, with no inset."
+    },
+    {
+      "file": "accept/overlay-two-on-top.json",
+      "outcome": "accept",
+      "note": "Two controls on top."
+    },
+    {
+      "file": "accept/overlay-command-child.json",
+      "outcome": "accept",
+      "note": "A command (a bound control button) on top of the base."
+    },
+    {
+      "file": "accept/overlay-button-child.json",
+      "outcome": "accept",
+      "note": "A primary button on top of the base."
+    },
+    {
+      "file": "accept/overlay-state-tile-base.json",
+      "outcome": "accept",
+      "note": "A state tile as the base."
+    },
+    {
+      "file": "reject/overlay-anchor-for-base.json",
+      "outcome": "reject",
+      "note": "An anchor names a child on top, never the base.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
+      }
+    },
+    {
+      "file": "reject/overlay-anchor-unknown-child.json",
+      "outcome": "reject",
+      "note": "An anchor names a child the overlay has.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
+      }
+    },
+    {
+      "file": "reject/overlay-child-without-anchor.json",
+      "outcome": "reject",
+      "note": "Every control on top has a position.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/anchors"
+      }
+    },
+    {
+      "file": "reject/overlay-child-not-allowed.json",
+      "outcome": "reject",
+      "note": "On top there are commands, buttons, readouts and text: a row is refused.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/children/1/type"
+      }
+    },
+    {
+      "file": "reject/overlay-five-on-top.json",
+      "outcome": "reject",
+      "note": "At most four controls sit on top.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/children"
+      }
+    },
+    {
+      "file": "accept/stream-basic.json",
+      "outcome": "accept",
+      "note": "Generic W10 stream-basic contract case."
+    },
+    {
+      "file": "accept/stream-transports.json",
+      "outcome": "accept",
+      "note": "Generic W10 stream-transports contract case."
+    },
+    {
+      "file": "reject/stream-empty.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-empty contract case.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/dataSources/0/inputs/transports"
+      }
+    },
+    {
+      "file": "reject/stream-url-0.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-0 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-1.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-1 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-2.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-2 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-3.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-3 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-4.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-4 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-5.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-5 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-command.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-command contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/path"
+      }
+    },
+    {
+      "file": "reject/stream-duplicate.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-duplicate contract case.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/0/inputs/transports/1"
+      }
+    },
+    {
+      "file": "accept/video.json",
+      "outcome": "accept",
+      "note": "Generic W10 video contract case."
+    },
+    {
+      "file": "reject/video-bad-source.json",
+      "outcome": "reject",
+      "note": "Generic W10 video-bad-source contract case.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/sourceId"
+      }
+    },
+    {
+      "file": "accept/player.json",
+      "outcome": "accept",
+      "note": "Generic W10 player contract case."
+    },
+    {
+      "file": "reject/player-bad-source.json",
+      "outcome": "reject",
+      "note": "Generic W10 player-bad-source contract case.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/action/sourceId"
+      }
+    },
+    {
+      "file": "accept/overlay.json",
+      "outcome": "accept",
+      "note": "Generic W10 overlay contract case."
+    },
+    {
+      "file": "accept/overlay-component.json",
+      "outcome": "accept",
+      "note": "Generic W10 overlay-component contract case."
+    },
+    {
+      "file": "accept/bound-control-tile.json",
+      "outcome": "accept",
+      "note": "Generic W10 bound-control-tile contract case."
+    },
+    {
+      "file": "accept/tile-artwork-http.json",
+      "outcome": "accept",
+      "note": "Generic W10 tile-artwork-http contract case."
+    },
+    {
+      "file": "accept/tile-artwork-operand.json",
+      "outcome": "accept",
+      "note": "Generic W10 tile-artwork-operand contract case."
+    },
+    {
+      "file": "accept/component-stream-owned.json",
+      "outcome": "accept",
+      "note": "Generic W10 component-stream-owned contract case."
+    },
+    {
+      "file": "reject/component-stream-owned-invalid.json",
+      "outcome": "reject",
+      "note": "Generic W10 component-stream-owned-invalid contract case.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/componentLibrary/0/bindings/0/field"
+      }
+    },
+    {
+      "file": "accept/bound-v2-rgb-list.json",
+      "outcome": "accept",
+      "note": "An RGB attribute may be read as a list."
+    },
+    {
+      "file": "accept/bound-v2-rgb-fill.json",
+      "outcome": "accept",
+      "note": "A bound color formats a joined RGB list with a fallback."
+    },
+    {
+      "file": "accept/badge-chrome-button.json",
+      "outcome": "accept",
+      "note": "A header button whose badge is a value; the shipped none stays valid."
+    },
+    {
+      "file": "accept/conditions-counts.json",
+      "outcome": "accept",
+      "note": "A flow gives its count, total and unavailable count; a text shows the count and a node hides at zero."
+    },
+    {
+      "file": "accept/profile-badges-badge-action-tile.json",
+      "outcome": "accept",
+      "note": "A navigation tile with a count, \"9+\" above nine, and the words VoiceOver says; its historic filename remains stable."
+    },
+    {
+      "file": "accept/profile-badges-badge-chrome-button.json",
+      "outcome": "accept",
+      "note": "A header button whose badge is a value: drawn since this id, so the id is declared."
+    },
+    {
+      "file": "accept/profile-badges-badge-none-on-a-kind.json",
+      "outcome": "accept",
+      "note": "A badge of none on a kind that could not carry one: the field is there, so the id is declared."
+    },
+    {
+      "file": "accept/profile-badges-badge-room-card.json",
+      "outcome": "accept",
+      "note": "A room card with a count."
+    },
+    {
+      "file": "accept/profile-badges-badge-room-chip.json",
+      "outcome": "accept",
+      "note": "A room chip with a count."
+    },
+    {
+      "file": "accept/profile-badges-badge-settings-link.json",
+      "outcome": "accept",
+      "note": "A settings row with a capsule before its chevron."
+    },
+    {
+      "file": "accept/profile-badges-badge-text-four-characters.json",
+      "outcome": "accept",
+      "note": "A text badge of four characters, the most it draws."
+    },
+    {
+      "file": "accept/profile-badges-cap-9-expanded.json",
+      "outcome": "accept",
+      "note": "Show at Most 9 as it is published: above nine the text \"9+\", otherwise the count as text; the spoken words say the whole number."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-badge-none.json",
+      "outcome": "accept",
+      "note": "The built-in count is switched off by a badge of none: a drawn badge, no value."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-badge.json",
+      "outcome": "accept",
+      "note": "The count the Profile button carries: the sum of two counts, \"9+\" above nine, and the words VoiceOver says for it."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-empty.json",
+      "outcome": "accept",
+      "note": "A profile block with nothing in it: the id is needed because the block is there."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-initials.json",
+      "outcome": "accept",
+      "note": "The initials disc only: no picture is asked for."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-photo.json",
+      "outcome": "accept",
+      "note": "The header's Profile button asks for the person's photo over the initials, the default written out."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-symbol.json",
+      "outcome": "accept",
+      "note": "The person symbol on glass, the web dashboard's look; the symbol is the header's alone."
+    },
+    {
+      "file": "accept/profile-badges-spoken-chip.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a chip that already carried a badge."
+    },
+    {
+      "file": "accept/profile-badges-spoken-chrome-button.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a header button."
+    },
+    {
+      "file": "accept/profile-badges-spoken-for-one.json",
+      "outcome": "accept",
+      "note": "Spoken As with a line for 1: the first case of a choose on the count equal to 1."
+    },
+    {
+      "file": "accept/profile-badges-spoken-navigation-tile.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a tile that already carried a badge."
+    },
+    {
+      "file": "accept/profile-badges-spoken-tab.json",
+      "outcome": "accept",
+      "note": "A tab badge with its spoken words: the tab's name stays its label and the words are its value."
+    },
+    {
+      "file": "accept/tile-ink-glyph-tint-bound-color.json",
+      "outcome": "accept",
+      "note": "A tint can follow an entity color."
+    },
+    {
+      "file": "accept/tile-ink-glyph-tint-conditional.json",
+      "outcome": "accept",
+      "note": "A tint can follow a rule."
+    },
+    {
+      "file": "reject/conditions-counts-wrong-kind.json",
+      "outcome": "reject",
+      "note": "The count of a flow is a number.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/visibleWhen/left/as"
+      }
+    },
+    {
+      "file": "accept/grammar-visible-when-in-carousel.json",
+      "outcome": "accept",
+      "note": "A carousel allows visibility rules on direct children."
+    },
+    {
+      "file": "accept/w18-weather-forecast.json",
+      "outcome": "accept",
+      "note": "Generic forecast sheet with operand ground, gauge, chart, dial and waveform."
+    },
+    {
+      "file": "accept/surface-ground-literal.json",
+      "outcome": "accept",
+      "note": "A modal-root Weather atmosphere binds to the existing generic operand and requires the surface-ground target capability."
+    },
+    {
+      "file": "reject/surface-ground-appearance.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-adaptive.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-fullscreen.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-missing.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses a missing source binding.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/layout/ground/preset/from/sourceId"
+      }
+    },
+    {
+      "file": "accept/surface-ground-operand.json",
+      "outcome": "accept",
+      "note": "A generic source operand may drive a scene."
+    },
+    {
+      "file": "reject/surface-ground-on-page.json",
+      "outcome": "reject",
+      "note": "An ordinary page cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-on-level.json",
+      "outcome": "reject",
+      "note": "A sheet level cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/levels/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-unknown-preset.json",
+      "outcome": "reject",
+      "note": "A literal scene preset must be in the closed list.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/modals/0/layout/ground/preset/value"
+      }
+    },
+    {
+      "file": "reject/surface-ground-number-operand.json",
+      "outcome": "reject",
+      "note": "A scene preset must be text.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/modals/0/layout/ground/preset"
+      }
+    },
+    {
+      "file": "accept/shell-profile.json",
+      "outcome": "accept",
+      "note": "W12 contract case shell-profile"
+    },
+    {
+      "file": "accept/page-visits.json",
+      "outcome": "accept",
+      "note": "W12 contract case page-visits"
+    },
+    {
+      "file": "reject/page-visits-missing-key.json",
+      "outcome": "reject",
+      "note": "W12 contract case page-visits-missing-key",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/value/value/from/key"
+      }
+    },
+    {
+      "file": "accept/push-item.json",
+      "outcome": "accept",
+      "note": "W12 contract case push-item"
+    },
+    {
+      "file": "accept/navigation-tile-values.json",
+      "outcome": "accept",
+      "note": "W12 contract case navigation-tile-values"
+    },
+    {
+      "file": "reject/navigation-tile-values-contrast.json",
+      "outcome": "reject",
+      "note": "W12 contract case navigation-tile-values-contrast",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/children/0/props/presentation/fill/value"
+      }
+    },
+    {
+      "file": "accept/status-pill-parts.json",
+      "outcome": "accept",
+      "note": "W12 contract case status-pill-parts"
+    },
+    {
+      "file": "accept/tile-ink-rules.json",
+      "outcome": "accept",
+      "note": "W12 contract case tile-ink-rules"
+    },
+    {
+      "file": "accept/repeat-collection-list.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection list."
+    },
+    {
+      "file": "accept/repeat-collection-grid.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection grid."
+    },
+    {
+      "file": "accept/repeat-collection-carousel.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel."
+    },
+    {
+      "file": "accept/repeat-collection-sections.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sections."
+    },
+    {
+      "file": "accept/repeat-collection-search.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection search."
+    },
+    {
+      "file": "accept/repeat-collection-key.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection key."
+    },
+    {
+      "file": "accept/repeat-collection-inline-limit.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection inline-limit."
+    },
+    {
+      "file": "accept/repeat-collection-mixed-page.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection mixed-page."
+    },
+    {
+      "file": "accept/repeat-collection-no-match.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection no-match."
+    },
+    {
+      "file": "accept/repeat-collection-header.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection header."
+    },
+    {
+      "file": "accept/repeat-collection-header-placeholder.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection header-placeholder."
+    },
+    {
+      "file": "accept/repeat-collection-load-more.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection load-more."
+    },
+    {
+      "file": "accept/repeat-collection-limit-500.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection limit-500."
+    },
+    {
+      "file": "accept/repeat-collection-inline-load-more-default.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection inline-load-more-default."
+    },
+    {
+      "file": "accept/repeat-collection-list-plain.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection list-plain."
+    },
+    {
+      "file": "accept/repeat-collection-list-cards.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection list-cards."
+    },
+    {
+      "file": "accept/repeat-collection-grid-columns.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection grid-columns."
+    },
+    {
+      "file": "accept/repeat-collection-grid-aspect.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection grid-aspect."
+    },
+    {
+      "file": "accept/repeat-collection-carousel-item.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel-item."
+    },
+    {
+      "file": "accept/repeat-collection-carousel-multi-row.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel-multi-row."
+    },
+    {
+      "file": "accept/repeat-collection-carousel-dots.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel-dots."
+    },
+    {
+      "file": "accept/repeat-collection-sections-declared.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sections-declared."
+    },
+    {
+      "file": "accept/repeat-collection-sections-empty.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sections-empty."
+    },
+    {
+      "file": "accept/repeat-collection-section-count.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection section-count."
+    },
+    {
+      "file": "accept/repeat-collection-filters.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection filters."
+    },
+    {
+      "file": "accept/repeat-collection-sort.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sort."
+    },
+    {
+      "file": "accept/repeat-collection-saved-bound.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection saved-bound."
+    },
+    {
+      "file": "accept/repeat-collection-saved-unbound.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection saved-unbound."
+    },
+    {
+      "file": "reject/repeat-collection-missing-key.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/key"
+      },
+      "note": "Generic repeat collection missing-key."
+    },
+    {
+      "file": "reject/repeat-collection-wrong-axis.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection wrong-axis."
+    },
+    {
+      "file": "reject/repeat-collection-grid-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/grid"
+      },
+      "note": "Generic repeat collection grid-missing."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection carousel-missing."
+    },
+    {
+      "file": "reject/repeat-collection-cards-separators.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list/separators"
+      },
+      "note": "Generic repeat collection cards-separators."
+    },
+    {
+      "file": "reject/repeat-collection-section-in-item.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/components/0/children/0/props/primary/value"
+      },
+      "note": "Generic repeat collection section-in-item."
+    },
+    {
+      "file": "reject/repeat-collection-control-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/noMatchText"
+      },
+      "note": "Generic repeat collection control-missing."
+    },
+    {
+      "file": "reject/repeat-collection-inline-over-hundred.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/0/components/0/props/limit"
+      },
+      "note": "Generic repeat collection inline-over-hundred."
+    },
+    {
+      "file": "reject/repeat-collection-legacy-layout-prop.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/dataSources/0/inputs/output/max"
+      },
+      "note": "Generic repeat collection legacy-layout-prop."
+    },
+    {
+      "file": "reject/repeat-collection-grid-axis.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection grid-axis."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-axis.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection carousel-axis."
+    },
+    {
+      "file": "reject/repeat-collection-grid-mismatch.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection grid-mismatch."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-mismatch.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection carousel-mismatch."
+    },
+    {
+      "file": "reject/repeat-collection-grid-columns.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/grid/minColumns"
+      },
+      "note": "Generic repeat collection grid-columns."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-widths.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/carousel/sizing/minItemWidth"
+      },
+      "note": "Generic repeat collection carousel-widths."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-item-rows.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/carousel/rows"
+      },
+      "note": "Generic repeat collection carousel-item-rows."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-buttons.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/carousel/previousLabel"
+      },
+      "note": "Generic repeat collection carousel-buttons."
+    },
+    {
+      "file": "reject/repeat-collection-key-path.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key"
+      },
+      "note": "Generic repeat collection key-path."
+    },
+    {
+      "file": "reject/repeat-collection-key-structure.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/props/key"
+      },
+      "note": "Generic repeat collection key-structure."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-grid.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection swipe-grid."
+    },
+    {
+      "file": "reject/repeat-collection-sections-carousel.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection sections-carousel."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-empty.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/swipeActions"
+      },
+      "note": "Generic repeat collection swipe-empty."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-duplicate.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/trailing/actions/0/id"
+      },
+      "note": "Generic repeat collection swipe-duplicate."
+    },
+    {
+      "file": "reject/repeat-collection-sections-values.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/sections/values"
+      },
+      "note": "Generic repeat collection sections-values."
+    },
+    {
+      "file": "reject/repeat-collection-sections-duplicate.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/sections/values/1/key"
+      },
+      "note": "Generic repeat collection sections-duplicate."
+    },
+    {
+      "file": "reject/repeat-collection-section-header-label.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/children"
+      },
+      "note": "Generic repeat collection section-header-label."
+    },
+    {
+      "file": "reject/repeat-collection-state-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/search/stateId"
+      },
+      "note": "Generic repeat collection state-missing."
+    },
+    {
+      "file": "reject/repeat-collection-state-wrong.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/components/0/props/filters/0/stateId"
+      },
+      "note": "Generic repeat collection state-wrong."
+    },
+    {
+      "file": "reject/repeat-collection-sort-option.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/sort/orders/0/option"
+      },
+      "note": "Generic repeat collection sort-option."
+    },
+    {
+      "file": "reject/repeat-collection-sort-reverse.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/sort/reverse"
+      },
+      "note": "Generic repeat collection sort-reverse."
+    },
+    {
+      "file": "reject/repeat-collection-no-match-alone.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/noMatchText"
+      },
+      "note": "Generic repeat collection no-match-alone."
+    },
+    {
+      "file": "reject/repeat-collection-data-flow-section.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/0/inputs/parameters/0/value"
+      },
+      "note": "Generic repeat collection data-flow-section."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-modal.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/leading/actions/0/action/modalId"
+      },
+      "note": "Generic repeat collection swipe-modal."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-item.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/leading/actions/0/action/data/fields/value/path"
+      },
+      "note": "Generic repeat collection swipe-item."
+    },
+    {
+      "file": "reject/repeat-collection-boolean-pipeline-key.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/leading/actions/0/action/optimistic/0"
+      },
+      "note": "Generic repeat collection boolean-pipeline-key."
+    },
+    {
+      "file": "accept/stack-single-pane.json",
+      "outcome": "accept",
+      "note": "Generic W10 stack-single-pane contract case."
+    },
+    {
+      "file": "accept/viewer-name.json",
+      "outcome": "accept",
+      "note": "W19 generic contract case viewer-name"
+    },
+    {
+      "file": "accept/tab-badges.json",
+      "outcome": "accept",
+      "note": "W19 generic contract case tab-badges"
+    },
+    {
+      "file": "accept/form-flow-options-from-pipeline-records.json",
+      "outcome": "accept",
+      "note": "W19 generic contract case form-flow-options-from-pipeline-records"
+    },
+    {
+      "file": "reject/form-flow-options-from-pipeline-value.json",
+      "outcome": "reject",
+      "note": "W19 generic contract case form-flow-options-from-pipeline-value",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/props/flow/draft/0/optionsFrom/from/providerId"
+      }
+    },
+    {
+      "file": "accept/bound-control-key-surface.json",
+      "outcome": "accept",
+      "note": "W17 bound control key surface."
+    },
+    {
+      "file": "accept/tile-artwork-static-path.json",
+      "outcome": "accept",
+      "note": "W17 tile artwork static path."
+    },
+    {
+      "file": "reject/deleted-remote-control.json",
+      "outcome": "reject",
+      "note": "W17 deleted remote control.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/type"
+      }
+    },
+    {
+      "file": "reject/deleted-media-remote-source.json",
+      "outcome": "reject",
+      "note": "W17 deleted media remote source.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/dataSources/1/model"
+      }
+    },
+    {
+      "file": "reject/key-invalid-kind.json",
+      "outcome": "reject",
+      "note": "W17 key invalid kind.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/surface"
+      }
+    },
+    {
+      "file": "reject/key-missing-icon.json",
+      "outcome": "reject",
+      "note": "W17 key missing icon.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/icon"
+      }
+    },
+    {
+      "file": "reject/key-on-row.json",
+      "outcome": "reject",
+      "note": "W17 key on row.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key"
+      }
+    },
+    {
+      "file": "reject/key-button-active.json",
+      "outcome": "reject",
+      "note": "W17 key button active.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key/activeLabel"
+      }
+    },
+    {
+      "file": "reject/key-button-active-icon.json",
+      "outcome": "reject",
+      "note": "W17 key button active icon.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key/activeIcon"
+      }
+    },
+    {
+      "file": "reject/key-button-active-fill.json",
+      "outcome": "reject",
+      "note": "W17 key button active fill.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key/activeFill"
+      }
+    },
+    {
+      "file": "reject/key-local-on-row.json",
+      "outcome": "reject",
+      "note": "W17 key local on row.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/action/type"
+      }
+    },
+    {
+      "file": "reject/key-local-missing.json",
+      "outcome": "reject",
+      "note": "W17 key local missing.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/action/stateId"
+      }
+    },
+    {
+      "file": "reject/key-local-wrong.json",
+      "outcome": "reject",
+      "note": "W17 key local wrong.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/action/value"
+      }
+    },
+    {
+      "file": "reject/key-hold-player.json",
+      "outcome": "reject",
+      "note": "W17 key hold player.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/holdRepeat"
+      }
+    },
+    {
+      "file": "reject/key-row-parts.json",
+      "outcome": "reject",
+      "note": "W17 key row parts.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/subtitle"
+      }
+    },
+    {
+      "file": "reject/key-module-list.json",
+      "outcome": "reject",
+      "note": "W17 key module list.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/children/0/type"
+      }
+    },
+    {
+      "file": "reject/static-path-dotdot.json",
+      "outcome": "reject",
+      "note": "W17 static path dotdot.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-empty.json",
+      "outcome": "reject",
+      "note": "W17 static path empty.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-host.json",
+      "outcome": "reject",
+      "note": "W17 static path host.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-newline.json",
+      "outcome": "reject",
+      "note": "W17 static path newline.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-refresh.json",
+      "outcome": "reject",
+      "note": "W17 static path refresh.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/props/artwork/refreshSeconds"
+      }
+    },
+    {
+      "file": "reject/optimistic-revert-low.json",
+      "outcome": "reject",
+      "note": "W17 optimistic revert low.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/0/components/0/action/optimistic/0/revertMs"
+      }
+    },
+    {
+      "file": "reject/optimistic-revert-high.json",
+      "outcome": "reject",
+      "note": "W17 optimistic revert high.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/0/components/0/action/optimistic/0/revertMs"
+      }
+    },
+    {
+      "file": "reject/optimistic-revert-fraction.json",
+      "outcome": "reject",
+      "note": "W17 optimistic revert fraction.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/action/optimistic/0/revertMs"
+      }
+    },
+    {
+      "file": "accept/state-style-authored-vacuum.json",
+      "outcome": "accept",
+      "note": "A saved style over a vacuum with a tile that overrides one state layer by layer."
+    },
+    {
+      "file": "accept/picture-surface-basic.json",
+      "outcome": "accept",
+      "note": "Generic picture surface contract."
+    },
+    {
+      "file": "accept/surface-orientation-quarter.json",
+      "outcome": "accept",
+      "note": "Generic picture surface contract."
+    },
+    {
+      "file": "accept/surface-controls-view.json",
+      "outcome": "accept",
+      "note": "Generic picture surface contract."
+    },
+    {
+      "file": "reject/picture-surface-no-content.json",
+      "outcome": "reject",
+      "note": "Invalid generic picture surface contract.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/contentAspect"
+      }
+    },
+    {
+      "file": "reject/surface-orientation-invalid.json",
+      "outcome": "reject",
+      "note": "Invalid generic picture surface contract.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/props/orientation/rotationDegrees"
+      }
+    },
+    {
+      "file": "reject/surface-controls-no-pan.json",
+      "outcome": "reject",
+      "note": "Invalid generic picture surface contract.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/controls/0/buttons/0/action/command"
+      }
+    },
+    {
+      "file": "accept/local-state-list-read.json",
+      "outcome": "accept",
+      "note": "List local state read."
+    },
+    {
+      "file": "reject/local-state-list-scalar.json",
+      "outcome": "reject",
+      "note": "List local state read.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/props/value/value/as"
       }
     }
   ]

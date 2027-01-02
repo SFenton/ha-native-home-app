@@ -10,7 +10,7 @@ const library = (): J => ({
   bindings: [{ param: 'target', nodeId: 'open-template-button', field: 'action/pageId' }],
   node: { ...button(push('page-lattice')), id: 'open-template-button' },
 });
-const ground = (): J => ({ type: 'scene', preset: 'weather-atmosphere@1', sourceId: 'source-weather' });
+const ground = (): J => ({ type: 'scene', preset: lit('neutral') });
 const cases: TileCase[] = [];
 const add = (name: string, note: string, origin: 'modal' | 'level' | 'page' | 'dismiss' | 'component', reject = false, expect?: TileCase['expect'], extra?: (envelope: J) => void) => {
   cases.push({ name: `sheet-modal-push-${name}`, note, components: [], needs: [SHEET_MODAL_PUSH_CAPABILITY], reject, expect, tweak: envelope => {
@@ -40,7 +40,6 @@ cases.at(-1)!.finish = envelope => { envelope.capabilities = envelope.capabiliti
 add('ground-mismatch', 'A non-host target ground requires a dark, non-adaptive, non-full-screen host.', 'modal', true, { code: 'invalid_combination', pointer: '/document/modals/0/components/0/action/pageId' }, envelope => {
   envelope.document.modals[1].layout.ground = ground();
   envelope.document.modals[1].presentation.appearance = 'dark';
-  envelope.document.dataSources.push({ id: 'source-weather', kind: 'model', model: 'home-weather@1', inputs: { weatherEntityId: lit('weather.demo_home'), units: 'source@1' } });
 });
 add('ground-mismatch-transitive', 'A non-host target ground pushed transitively through a dark modal still fails if an ancestor host sheet is incompatible.', 'modal', true, { code: 'invalid_combination', pointer: '/document/modals/1/components/0/action/pageId' }, envelope => {
   const mid = modal(envelope, 'modal-mid');
@@ -52,7 +51,6 @@ add('ground-mismatch-transitive', 'A non-host target ground pushed transitively 
   envelope.document.modals[1].layout.ground = ground();
   envelope.document.modals[1].presentation.appearance = 'dark';
   envelope.document.modals.splice(1, 0, mid);
-  envelope.document.dataSources.push({ id: 'source-weather', kind: 'model', model: 'home-weather@1', inputs: { weatherEntityId: lit('weather.demo_home'), units: 'source@1' } });
 });
 add('unknown-id', 'A push to an unknown target remains an invalid reference.', 'modal', true, { code: 'invalid_reference', pointer: '/document/modals/0/components/0/action/pageId' }, envelope => {
   envelope.document.modals[0].components[0].action.pageId = 'missing-target';

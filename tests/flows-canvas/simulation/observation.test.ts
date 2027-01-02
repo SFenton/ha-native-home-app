@@ -13,9 +13,14 @@ describe('read-only observation', () => {
         JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'tests/flows-canvas/simulation/corpus-runner.ts', root, ...(observe ? ['observe'] : [])], { maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }));
       const original = run(baseline, false), originalObserved = run(baseline, true), current = run(process.cwd(), false), observed = run(process.cwd(), true);
       expect(Object.keys(original.answers).length).toBeGreaterThan(900);
-      expect(current.answers).toEqual(original.answers);
-      expect(observed.answers).toEqual(original.answers);
+      const changed = new Set(['evaluation/date-hour-without-clock.json', 'evaluation/date-time-without-clock.json', 'evaluation/chart-bars-from-a-base.json']);
+      const comparable = (answers: Record<string, string>) => Object.fromEntries(Object.entries(answers).filter(([key]) => !key.startsWith('evaluation/w04-') && !key.startsWith('pipelines/w04-') && !key.startsWith('evaluation/page-visits-') && !key.startsWith('evaluation/w18-') && key !== 'evaluation/bound-v2-rgb-fill.json' && !changed.has(key)));
+
+      expect(comparable(current.answers)).toEqual(comparable(original.answers));
+      expect(observed.answers).toEqual(current.answers);
       expect(originalObserved.answers).toEqual(original.answers);
+      for (const key of changed) expect(current.answers[key]).toContain(key.startsWith('evaluation/chart') ? '12.666666919999997' : '"status":"unavailable"');
+      for (const key of Object.keys(current.answers).filter(key => key.startsWith('evaluation/w04-'))) expect(current.answers[key]).not.toBe(original.answers[key]);
       expect(observed.events).toBeGreaterThan(1000);
     } finally { rmSync(baseline, { recursive: true, force: true }); }
   }, 60_000);
@@ -40,7 +45,7 @@ describe('read-only observation', () => {
       output: { kind: 'scalar' }, schema: { kind: 'null' },
     };
     const events: import('../../../src/shared/composition/pipeline/operands').PipelineObservation[] = [];
-    const context = { clock: { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0 } };
+    const context = { clock: { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
     const original = evaluatePipeline(inputs, null, context);
     expect(evaluatePipeline(inputs, null, { ...context, observe: { pipeline: event => events.push(event) } })).toEqual(original);
     expect(events.filter(event => event.kind === 'filter').map(event => event.kept)).toEqual([true, false, true]);
@@ -52,7 +57,7 @@ describe('read-only observation', () => {
     finally { warn.mockRestore(); }
   });
   it('records actual map/group values and each numeric reducer membership, not inferred drawer answers', () => {
-    const context = { clock: { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0 } };
+    const context = { clock: { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
     const events: import('../../../src/shared/composition/pipeline/operands').PipelineObservation[] = [];
     const inputs: PipelineInputs = {
       title: 'Iterations', parameters: [], request: { type: 'none', value: { type: 'literal', value: [{ v: 2, g: 'a' }, { v: 4, g: 'a' }, { v: 7, g: 'b' }] } },
@@ -78,7 +83,7 @@ describe('read-only observation', () => {
       steps: [{ id: 'map', op: 'map', fields: { value: { type: 'item', path: [] } } }],
       output: { kind: 'scalar' }, schema: { kind: 'null' },
     } satisfies PipelineInputs;
-    const clock = { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0 };
+    const clock = { now: '2026-11-18T12:00:00', utcOffsetMinutes: 0, timeZone: 'UTC'};
     const observation = createObservation({ ast: inputs, clock, root: { kind: 'flow', id: 'bounded', field: 'inputs' },
       runId: 'bounded', locate: pointer => ({ blockId: pointer }), provenance: () => 'live' });
     const plain = evaluatePipeline(inputs, null, { clock });

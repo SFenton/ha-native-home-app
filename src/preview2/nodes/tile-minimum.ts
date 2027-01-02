@@ -70,11 +70,12 @@ export function stateTileWidths(title: string, discs: number, noGlyph: boolean, 
 
 /**
  * The minimum width a grid child declares, or 0 for none (`UKGridMeasuring.gridMinimumWidth`). Only a tile with controls of its own
- * declares one: the vacuum tile (`UKServerUIVacuumView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
+ * declares one: the robot tile (`UKServerUIRobotView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
  * disc, and the chevron of a Custom Lights tile that opens details); every other node keeps its span. An overview tile and a state tile
  * without buttons are sized by their words, so they tell their grid themselves (`useMinimumReport`).
  */
 export function nodeMinimumWidth(node: CompositionNode): number {
+  if (node.type === 'bound-control' && 'surface' in node.props && node.props.surface === 'key') return node.props.key?.size === 'compact' ? 44 : 56;
   // A state tile with buttons reports the width its buttons need (`sh.tile-parts@1`); the grid then widens it when its automatic width is unset.
   if (node.type === 'state-tile') {
     const discs = (node.props.discs?.length ?? 0) + (node.props.glyphPlacement === 'leading' ? 1 : 0);
@@ -82,7 +83,8 @@ export function nodeMinimumWidth(node: CompositionNode): number {
     const carried = node.props.bodyDiscId !== undefined && node.props.glyphPlacement !== 'leading';
     return stateTileWidths(node.title, discs, !node.icon || carried, Boolean(node.action)).minimum;
   }
-  if (node.type === 'custom-light-control') return node.props.kind === 'brightness' ? lightTileWidths(node.title, Boolean(node.props.action)).minimum : 0;
-  if (node.type !== 'vacuum-control' || node.props.primitive.kind !== 'card') return 0;
-  return discTileWidths(node.title, node.props.primitive.commands.length).minimum;
+  return 0;
 }
+
+export type TileFit = 'natural' | 'ticker' | 'below';
+export function tileFit(available: number, widths: TileWidths): TileFit { if (!(available > 0) || available + .5 >= widths.minimum) return 'natural'; return available + .5 >= widths.floor ? 'ticker' : 'below'; }

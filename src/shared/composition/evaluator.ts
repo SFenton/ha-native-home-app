@@ -8,6 +8,8 @@ import { formatDuration } from './duration-format';
 import { mathArity } from './pipeline/schema';
 import { clockTime, clockToday, daysBetween, instant, progressBetween, secondsBetween, wallTime, type Clock } from './pipeline/dates';
 import { finiteNumber, formatNumber, roundHalfAwayFromZero, scalarText, textEquals, titleCase, wordsCase } from './pipeline/text';
+import { operation } from './operand-ops';
+import { resolved } from './zoned-time';
 
 /**
  * The one definition of what an operand and a condition mean, for every consumer: a Data Flow, a `visibleWhen`, a rule-based value and an
@@ -26,7 +28,7 @@ export type ReadResult = { status: 'value'; value: Json } | { status: 'loading' 
 /** The outcome of a condition: it holds, it does not, or the data to say is not there. */
 export type Tri = 'yes' | 'no' | 'unknown';
 /** The signed-in person an expression can ask about. Absent fields are not known yet. */
-export interface Viewer { userId?: string; isAdmin?: boolean; personEntityId?: string }
+export interface Viewer { userId?: string; isAdmin?: boolean; personEntityId?: string; name?: string }
 export interface ObservedRead {
   readonly sourceId: string;
   readonly access: 'read' | 'raw-state' | 'last-changed';
@@ -46,8 +48,10 @@ export function notifyEvaluation(observer: EvaluationObserver, event: Evaluation
 }
 /** The state snapshot an evaluation reads. */
 export interface Environment {
+  action?: { results: Readonly<Record<string, Json>>; states: Readonly<Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'>> };
   /** The value at `path` of a declared source (`['state']` or `['attributes', ...]` for an entity; a read field for a model). */
   read(sourceId: string, path: string[]): ReadResult;
+  readKeyed?(sourceId: string, path: string[], key: string): ReadResult;
   /** The signed-in person; undefined before the connection knows them. */
   viewer?: Viewer;
   /** The state of the viewer's `person.*` entity. */
@@ -72,10 +76,13 @@ export interface Environment {
    * preview, the app) gives it seconds that move, and a host that does not gives the minute's.
    */
   clock?: Clock;
+  localState?: Readonly<Record<string, Json>>;
+  presentArgs?: Readonly<Record<string, Json>>;
   /** The item a flow step or a repeat is looking at (`item` operands). */
   item?: Json;
   /** The 0-based position of that item (`index` operands, `sh.repeat@1`). */
   index?: number;
+  section?: { key: string | number | boolean | null; count: number; index: number };
   /** The evaluated parameters of a flow (`param` operands). */
   params?: { get(name: string): Json | undefined };
   /**
@@ -117,7 +124,8 @@ export function valueAt(v: Json | undefined, path: readonly string[]): Json {
   return current === undefined ? null : current;
 }
 /** Coerces a read to its declared kind: a Home Assistant state is text, so `"3"` reads as the number 3; anything else is undefined. */
-export function coerce(v: Json, kind: 'string' | 'number' | 'boolean' | 'entity-id'): Json | undefined {
+export function coerce(v: Json, kind: 'string' | 'number' | 'boolean' | 'entity-id' | 'list'): Json | undefined {
+  if (kind === 'list') return Array.isArray(v) ? v : undefined;
   if (kind === 'string' && typeof v === 'string') return v;
   if (kind === 'entity-id' && typeof v === 'string') return /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(v) ? v : undefined;
   if (kind === 'boolean') return typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : undefined;
@@ -192,30 +200,43 @@ export function evaluateOperand(operand: Operand | FormFlowOperand, env: Environ
 function operandResult(operand: Operand | FormFlowOperand, env: Environment): ReadResult {
   switch (operand.type) {
     case 'literal': return value(operand.value);
+    case 'present-arg': return env.presentArgs && Object.hasOwn(env.presentArgs, operand.name) ? value(valueAt(env.presentArgs[operand.name], operand.path ?? [])) : unavailable;
+    case 'text': case 'collection': case 'calendar': return operation(operand, env, evaluateOperand, evaluatePredicate);
     case 'control': {
       const sent = operand.stopper === undefined ? env.controlValue : env.controlValues?.[operand.stopper];
       return sent === undefined ? unavailable : value(sent);
     }
     case 'viewer': {
       if (!env.viewer) return loading;
-      const field = env.viewer[operand.field];
+      const field = operand.field === 'name' && typeof env.viewer.name === 'string' && !env.viewer.name.trim() ? undefined : env.viewer[operand.field];
       return field === undefined ? unavailable : value(field);
     }
     case 'read': {
       const from = operand.from;
       let result: ReadResult;
-      if (from.type === 'source') result = env.read(from.sourceId, from.path);
+      if (from.type === 'source') {
+        if (from.key) {
+          const key = from.key.type === 'literal' ? from.key.value : valueAt(env.item, from.key.path);
+          result = typeof key === 'string' ? (env.readKeyed?.(from.sourceId, from.path, key) ?? unavailable) : unavailable;
+        } else result = env.read(from.sourceId, from.path);
+      }
+      else if (from.type === 'local-state') result = env.localState && Object.hasOwn(env.localState, from.stateId) ? value(env.localState[from.stateId]) : unavailable;
       else if (from.type === 'draft') {
         const flow = typeof env.flow === 'object' ? env.flow : undefined;
         result = flow && Object.hasOwn(flow.draft, from.key) ? value(flow.draft[from.key] as Json) : unavailable;
       } else if (from.type === 'result') {
-        const flow = typeof env.flow === 'object' ? env.flow : undefined;
-        const found = flow?.ops[from.operation] === 'succeeded' ? flow.results[from.operation] : undefined;
-        result = found === undefined ? unavailable : value(valueAt(found, from.path));
-      } else {
+        if (env.action) {
+          const found = env.action.states[from.operation] === 'succeeded' ? env.action.results[from.operation] : undefined;
+          result = found === undefined ? unavailable : value(valueAt(found, from.path));
+        } else {
+          const flow = typeof env.flow === 'object' ? env.flow : undefined;
+          const found = flow?.ops[from.operation] === 'succeeded' ? flow.results[from.operation] : undefined;
+          result = found === undefined ? unavailable : value(valueAt(found, from.path));
+        }
+      } else if (from.type === 'input') {
         const found = typeof env.flow === 'object' ? env.flow.input : undefined;
         result = found === undefined ? unavailable : value(found);
-      }
+      } else result = unavailable;
       if (result.status !== 'value') return result;
       const coerced = coerce(result.value, operand.as);
       return coerced === undefined ? unavailable : value(coerced);
@@ -289,6 +310,7 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
     }
     case 'item': return env.item === undefined ? unavailable : value(valueAt(env.item, operand.path));
     case 'index': return env.index === undefined ? unavailable : value(env.index);
+    case 'section': return env.section ? value(env.section[operand.field]) : unavailable;
     case 'param': {
       const found = env.params?.get(operand.name);
       return found === undefined ? unavailable : value(found);
@@ -313,10 +335,10 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
         return fraction === undefined ? unavailable : value(fraction);
       }
       if (operand.op === 'seconds-between') {
-        const seconds = secondsBetween(from.value, to.value, env.clock?.utcOffsetMinutes ?? 0);
+        const seconds = env.clock ? secondsBetween(from.value, to.value, env.clock) : undefined;
         return seconds === undefined ? unavailable : value(seconds);
       }
-      const days = daysBetween(from.value, to.value, env.clock?.utcOffsetMinutes ?? 0);
+      const days = env.clock ? daysBetween(from.value, to.value, env.clock.timeZone) : undefined;
       return days === undefined ? unavailable : value(days);
     }
     case 'format': {
@@ -400,8 +422,7 @@ const member = (list: string[], v: Json): Tri => {
 /** The ordering key of a date or date and time text on the environment's clock, or undefined. */
 function instantOf(v: Json, env: Environment): number | undefined {
   if (typeof v !== 'string') return undefined;
-  const time = wallTime(v, env.clock?.utcOffsetMinutes ?? 0);
-  return time ? instant(time) : undefined;
+  return env.clock ? resolved(v, env.clock) : undefined;
 }
 const scalarValue = (v: Json): boolean => v !== null && typeof v !== 'object';
 
@@ -452,7 +473,7 @@ function predicateResult(predicate: Predicate | FormFlowPredicate, env: Environm
     }
     case 'operation': {
       const flow = typeof env.flow === 'object' ? env.flow : undefined;
-      const state = flow?.ops[predicate.id] ?? 'idle';
+      const state = env.action?.states[predicate.id] ?? flow?.ops[predicate.id] ?? 'idle';
       return predicate.is.includes(state) ? 'yes' : 'no';
     }
     case 'all': return all(predicate.of.map(part => evaluatePredicate(part, env)));
@@ -531,7 +552,7 @@ export type Fill = { type: 'standard' } | SolidRgb | SolidAppearance;
 /** A symbol as the document spells it. */
 export interface SymbolLook { type: 'sf-symbol'; name: string; rendering: 'canonical'; unavailable: 'fallback' }
 /** A color from an entity's text (`sh.rules@1`): clamped to read, with a required fallback for when there is no color. */
-export interface BoundColor<F> { type: 'bound-color'; value: Operand; fallback: F }
+export interface BoundColor<F> { type: 'bound-color'; value: Operand; fallback: F; exact?: true }
 /** A symbol named by an entity's text (`sh.rules@1`), with a required fallback. */
 export interface BoundSymbol { type: 'bound-symbol'; value: Operand; fallback: SymbolLook }
 
@@ -544,7 +565,7 @@ export function resolveFill<F extends Fill>(slot: F | Conditional<F> | BoundColo
   const found = evaluateOperand(slot.value, env);
   if (found.status === 'loading') return { status: 'loading' };
   const parsed = found.status === 'value' && typeof found.value === 'string' ? parseColor(found.value) : undefined;
-  return { status: 'value', look: parsed ? { type: 'solid-rgb', ...clampedColor(parsed, role) } : slot.fallback };
+  return { status: 'value', look: parsed ? { type: 'solid-rgb', ...(slot.exact ? parsed : clampedColor(parsed, role)) } : slot.fallback };
 }
 /**
  * The symbol a slot draws. A `bound-symbol` reads its value as text: loading is "not yet"; text of 1 to 80 characters the app can draw is the
@@ -561,7 +582,7 @@ export function resolveSymbol(slot: SymbolLook | Conditional<SymbolLook> | Bound
 
 /** A text slot with optional unavailable text and a policy to retain the last answered text (`sh.text-keep@1`). */
 export type TextSlot = { type: 'literal'; value: string }
-  | (Extract<Operand, { type: 'read' }> | { type: 'expr'; value: Operand }) & { fallback?: string; whenUnavailable?: 'fallback' | 'keep' };
+  | ((Extract<Operand, { type: 'read' }> & {from:{type:'source';sourceId:string;path:string[]};as:'string'|'number'|'boolean'|'entity-id'}) | { type: 'expr'; value: Operand }) & { fallback?: string; whenUnavailable?: 'fallback' | 'keep' };
 /** Applies a text slot's retention and fallback to an already evaluated result. `previous` is answered text for keep, last shown text for loading. */
 export function resolveTextResult(slot: TextSlot, result: ReadResult, previous?: string): ReadResult {
   if (result.status === 'loading') return previous === undefined ? result : value(previous);
@@ -647,12 +668,31 @@ export const pickAction = (rule: ConditionalAction<unknown>, env: Environment): 
   pickCase(rule.cases.length, index => evaluatePredicate(rule.cases[index].when, env));
 /** The action to run now: the chosen case's, `otherwise`'s, or `undefined` when it is `none` or the rule is stalled. */
 export function resolveAction<A extends { type: string }>(rule: A | ConditionalAction<A>, env: Environment): A | undefined {
-  if (rule.type !== 'conditional') return rule as A;
+  if (rule.type !== 'conditional') return resolveTarget(rule as A, env);
   const conditional = rule as ConditionalAction<A>;
   const picked = pickAction(conditional, env);
   if (picked === 'stalled') return undefined;
   const chosen = picked === 'otherwise' ? conditional.otherwise : conditional.cases[picked].then;
-  return chosen.type === 'none' ? undefined : chosen as A;
+  return chosen.type === 'none' ? undefined : resolveTarget(chosen as A, env);
+}
+function resolveTarget<A extends { type: string }>(action: A, env: Environment): A | undefined {
+  const push = action as unknown as { type: string; pageId?: unknown; destination?: unknown };
+  const target = (value: unknown): unknown => {
+    if (typeof value === 'string') return value;
+    if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'item' || !('path' in value) || !Array.isArray(value.path)) return undefined;
+    const found = valueAt(env.item, value.path as string[]);
+    return typeof found === 'string' ? found : undefined;
+  };
+  if (push.type === 'push') {
+    const pageId = target(push.pageId);
+    return typeof pageId === 'string' ? { ...action, pageId } : undefined;
+  }
+  if (push.type === 'dismiss-then-push' && push.destination && typeof push.destination === 'object') {
+    const destination = push.destination as { pageId?: unknown };
+    const pageId = target(destination.pageId);
+    return typeof pageId === 'string' ? { ...action, destination: { ...destination, pageId } } : undefined;
+  }
+  return action;
 }
 
 /**

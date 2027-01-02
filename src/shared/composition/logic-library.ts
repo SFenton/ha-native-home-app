@@ -6,6 +6,7 @@ import { observeStructuralRefusals } from './studio-logic/accounting';
 import { prepareStudioDocument } from './studio-logic/prepare';
 import type { ResolvedUseBinding } from './studio-logic/bindings';
 import { logicLibrarySchema, type LogicEntry, type LogicParamKind } from './studio-logic/library-schema';
+import { publishedBadges } from './profile-badges';
 export * from './studio-logic/library-schema';
 
 /**
@@ -498,4 +499,4 @@ export function remapLogicIssues(issues: readonly CompositionIssue[], origins: r
 }
 
 /** The document as it is published: every use worked out, no library. The input itself when it holds no logic; throws what {@link expandLogic} throws. */
-export const publishedDocument = <T>(document: T): T => expandLogic(document).document as T;
+export const publishedDocument = <T>(document: T): T => publishedBadges(expandLogic(document).document) as T;

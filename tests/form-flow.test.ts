@@ -208,9 +208,9 @@ describe('form-flow contract', () => {
     const envelope = minimal();
     envelope.document.pages[0].components.push({
       id: 'inventory', title: 'Inventory', type: 'collection', layout: { span: 1 },
-      props: { providerId: 'records-inventory-pantry', template: 'inventory', loadingText: 'Loading', emptyText: 'Empty' },
+      props: { providerId: 'records-example-items-group-a', template: 'rows', loadingText: 'Loading', emptyText: 'Empty' },
     });
-    form(envelope).props.flow.submit.refresh = [{ providerId: 'records-inventory-pantry' }];
+    form(envelope).props.flow.submit.refresh = [{ providerId: 'records-example-items-group-a' }];
     expect(firstIssue(envelope.document)).toBeUndefined();
 
     form(envelope).props.flow.submit.refresh = [{ providerId: 'source-power' }];

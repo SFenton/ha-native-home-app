@@ -58,7 +58,7 @@ export function blankSheet(document: CompositionDocument, title: string, height:
 export function linkTile(title: string, pageId: string): CompositionNode {
   return {
     id: uid('native'), title, layout: { span: 1 }, type: 'navigation-tile', icon: symbol('chevron.right'),
-    props: { family: 'neutral', selected: 'none', subtitle: { type: 'literal', value: '' } },
+    props: { selected: 'none', subtitle: { type: 'literal', value: '' } },
     action: { type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
   } as unknown as CompositionNode;
 }

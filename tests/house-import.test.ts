@@ -134,43 +134,20 @@ const appHouse = () => {
 function draft(): CompositionDocument {
   const document = createCompositionDocument('house-import');
   document.dataSources.push({
-    id: 'source-rooms', kind: 'model', model: 'room-navigation@1', ranking: 'configured', items: [],
+    id: 'source-rooms', kind: 'model', model: 'pipeline@1', inputs: { title: 'Rooms', parameters: [], request: { type: 'none', value: { type: 'literal', value: [{ id: 'seed', pageId: 'page-home', title: 'Seed', icon: 'house', fill: '#0D8457' }] } }, steps: [], output: { kind: 'records', max: 100 }, schema: { kind: 'array', of: { kind: 'object', fields: { id: { shape: { kind: 'string' } }, pageId: { shape: { kind: 'string' } }, title: { shape: { kind: 'string' } }, icon: { shape: { kind: 'string' } }, fill: { shape: { kind: 'string' } } } } } },
   } as unknown as CompositionDocument['dataSources'][number]);
   return document;
 }
 
 describe('importing house-config layout into the draft', () => {
-  it('adds chores pages as todo collections, personalises the resident page and compiles', () => {
+  it('does not import legacy chores, and keeps room import generic', () => {
     const result = importHouseLayout(draft(), house());
-    expect(result.added).toContain('records-chores');
-    expect(result.added).toContain('records-groceries');
-    const chores = result.document.dataSources.find(source => source.id === 'records-chores') as any;
-    expect(chores.model).toBe('todo-collection@1');
-    expect(chores.inputs.addAction).toEqual({ type: 'task', defaultAssignee: '' });
-    expect(chores.inputs.lists[0]).toMatchObject({ visibleWhen: { type: 'viewer', userIds: ['user-1'] }, whenUnknown: 'hide' });
-    expect(chores.inputs.lists[1].completionScript).toEqual({ type: 'literal', value: 'script.demo_done' });
-    expect(chores.inputs.personalization).toEqual({ residentId: 'resident_1', ownTitle: 'Your Chores', otherTitle: "Alex's Chores" });
-    const groceries = result.document.dataSources.find(source => source.id === 'records-groceries') as any;
-    expect(groceries.inputs).toMatchObject({ hideListHeaders: true, addAction: { type: 'grocery', entityId: { value: 'todo.demo_groceries' } } });
-    expect(compileCompositionDocument(result.document).capabilities).toContain('sh.todo-collection@1');
-  });
-
-  it('reports every behaviour it could not express by field path', () => {
-    const { dropped } = importHouseLayout(draft(), house());
-    const paths = dropped.map(note => note.path);
-    expect(paths).toEqual(expect.arrayContaining([
-      'chores.pages[0].lists[0].countBucket', 'chores.quickLinks[0].tint', 'chores.quickLinks[1].countsGroceries', 'chores.quickLinks[1].tint',
-      'chores.pages[2]', 'rooms.quickLinks', 'rooms.pages[0].extra', 'rooms.pages[0].overviewCards[0].sheet',
-      'rooms.pages[0].overviewCards[0].isFullWidth', 'rooms.pages[0].overviewCards[1].kind',
-    ]));
-    expect(dropped.every(note => note.reason.length > 0)).toBe(true);
-  });
-
-  it('rolls back a page the compiler refuses and still imports the rest', () => {
-    const result = importHouseLayout(draft(), house());
-    expect(result.added).not.toContain('records-broken');
-    expect(result.document.dataSources.some(source => source.id === 'records-broken')).toBe(false);
-    expect(result.dropped.find(note => note.path === 'chores.pages[2]')?.reason).toMatch(/compiler refused/);
+    expect(result.added).not.toContain('records-chores');
+    expect(result.added).not.toContain('records-groceries');
+    expect(result.document.dataSources.some(source => source.id.startsWith('records-'))).toBe(false);
+    expect(result.added).toContain('room-den');
+    expect(result.dropped.map(note => note.path)).toEqual(expect.arrayContaining(['rooms.quickLinks', 'rooms.pages[0].extra']));
+    expect(result.dropped.every(note => note.reason.length > 0)).toBe(true);
   });
 
   it('adds a room page with cards and its navigation item', () => {
@@ -178,10 +155,10 @@ describe('importing house-config layout into the draft', () => {
     expect(result.added).toContain('room-den');
     const page = result.document.pages.find(item => item.id === 'room-den');
     expect(page?.title).toBe('Den');
-    expect(JSON.stringify(page)).toContain('room-card');
+    expect(JSON.stringify(page)).toContain('state-tile');
     const navigation = result.document.dataSources.find(source => source.id === 'source-rooms') as any;
-    expect(navigation.items[0]).toMatchObject({ id: 'den', fill: { red: 51, green: 102, blue: 153 } });
-    expect(navigation.items[0].visitKey).toBeUndefined();
+    expect(navigation.inputs.request.value.value[0]).toMatchObject({ id: 'den', fill: '#0D8457' });
+    expect(navigation.inputs.request.value.value[0].visitKey).toBeUndefined();
     expect(result.dropped.map(note => note.path)).toContain('rooms.items[0].accessKey');
   });
 
@@ -190,7 +167,7 @@ describe('importing house-config layout into the draft', () => {
     expect(result.added).toEqual(expect.arrayContaining(['room-den', 'lights-den']));
     const room = result.document.pages.find(page => page.id === 'room-den') as any;
     const card = room.components[0].children[0];
-    expect(card.props.action).toEqual({
+    expect(card.action).toEqual({
       type: 'present', modalId: 'lights-den', arguments: {}, ifPresented: 'reject',
     });
     const modal = result.document.modals.find(item => item.id === 'lights-den') as any;
@@ -275,7 +252,7 @@ describe('importing house-config layout into the draft', () => {
     expect(result.document.modals).toEqual(authored.modals);
     expect(result.added).toEqual(['room-den']);
     expect(result.document.pages.find(page => page.id === 'room-den')).toMatchObject({
-      components: [{ children: [{ props: { kind: 'light' } }] }],
+      components: [{ children: [{ type: 'state-tile' }] }],
     });
     expect(JSON.stringify(result.document.pages.find(page => page.id === 'room-den'))).not.toContain('"action"');
     expect(result.dropped).toContainEqual({
@@ -284,7 +261,7 @@ describe('importing house-config layout into the draft', () => {
     });
   });
 
-  it('overwrites stale canonical maker templates and styles for imported light sheets', () => {
+  it('keeps and reuses customized maker templates and installs incompatible styles beside them', () => {
     const authored = draft() as any;
     authored.stateStyles = {
       type: 'state-styles@1',
@@ -316,13 +293,13 @@ describe('importing house-config layout into the draft', () => {
     expect(() => compileCompositionDocument(authored)).not.toThrow();
     const result = importHouseLayout(authored, lightHouse());
     expect(() => compileCompositionDocument(result.document)).not.toThrow();
-    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power')?.name).toBe('Light Power');
-    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile')?.name).toBe('Light Tile');
-    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power-2')).toBeUndefined();
-    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile-2')).toBeUndefined();
+    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power')?.name).toBe('Maker Custom Light Style');
+    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile')?.name).toBe('Maker Custom Tile');
+    expect(result.document.stateStyles?.styles.find(style => style.id === 'light-power-2')?.name).toBe('Light Power');
+    expect(result.document.componentLibrary?.find(entry => entry.id === 'tpl-light-tile-2')?.name).toBe('Light Tile');
     const sheet = result.document.modals.find(modal => modal.id === 'lights-den') as any;
     const refs = JSON.stringify(sheet);
-    expect(refs).toContain('"componentId":"tpl-light-tile"');
+    expect(refs).toContain('"componentId":"tpl-light-tile-2"');
   });
 
   it.each(['existing page', 'existing level', 'new room page', 'configured bed'])('keeps the light card unlinked when its sheet names a %s', kind => {
@@ -370,11 +347,10 @@ describe('importing house-config layout into the draft', () => {
   it('never overwrites what the draft already authors', () => {
     const first = importHouseLayout(draft(), house());
     const edited = structuredClone(first.document);
-    (edited.dataSources.find(source => source.id === 'records-chores') as any).inputs.title = 'Authored Title';
     edited.pages.find(item => item.id === 'room-den')!.title = 'Authored Den';
     const again = importHouseLayout(edited, house());
     expect(again.added).toEqual([]);
-    expect(again.kept).toEqual(expect.arrayContaining(['records-chores', 'records-groceries', 'room-den']));
+    expect(again.kept).toEqual(expect.arrayContaining(['room-den']));
     expect(again.document).toEqual(edited);
   });
 
@@ -452,140 +428,10 @@ describe('importing house-config layout into the draft', () => {
     expect(() => compileCompositionDocument(second.document)).not.toThrow();
   });
 
-  it('imports an app-launch-only room in provider order through one safe remote source', () => {
-    const authored = draft();
-    authored.pages[0].layout.padding.bottom = { type: 'token', name: 'l' };
-    authored.dataSources.push({
-      id: 'authored-den-remote', kind: 'model', model: 'media-remote@1',
-      inputs: { providerId: 'den-streamer' },
-    });
-    const result = importHouseLayout(authored, appHouse());
-    expect(result.added).toContain('room-den');
-    const room = result.document.pages.find(page => page.id === 'room-den') as any;
-    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'm' });
-    expect(room.components).toHaveLength(1);
-    const section = room.components[0];
-    expect(section).toMatchObject({
-      id: 'room-den-section-0', type: 'section',
-      props: {
-        header: 'Quick App Launch', footer: '', style: 'plain', density: 'thin',
-        hasGlyphs: false, spacing: { type: 'token', name: 'm' },
-      },
-    });
-    const grid = section.children[0];
-    expect(grid).toMatchObject({
-      id: 'room-den-section-0-grid', type: 'tile-grid',
-      props: {
-        minimum: 'tile-dynamic-type@1', maxColumns: 4,
-        spacing: { type: 'token', name: 'm' }, equalRowHeights: true,
-        shortRow: 'leading', fold: 'page',
-      },
-    });
-    expect(grid.children.map((node: any) => node.title)).toEqual(['Streaming A', 'Game']);
-    expect(grid.children.map((node: any) => node.props.key)).toEqual(['Streaming A', 'Game']);
-    expect(grid.children.map((node: any) => node.binding.sourceId)).toEqual(['authored-den-remote', 'authored-den-remote']);
-    expect(grid.children[0].props).toMatchObject({ kind: 'app', artwork: 'provider', whiteBackground: true });
-    expect(grid.children[1].props).toMatchObject({
-      kind: 'app', artwork: 'none', whiteBackground: false,
-      icon: { type: 'sf-symbol', name: 'gamecontroller' },
-    });
-    expect(JSON.stringify(room)).not.toContain('demo_launch_app');
-    expect(JSON.stringify(room)).not.toContain('sensor.demo_den_source');
-    expect(result.document.dataSources.filter(source =>
-      source.kind === 'model' && (source as any).model === 'media-remote@1'
-      && (source as any).inputs.providerId === 'den-streamer',
-    )).toHaveLength(1);
-    expect(() => compileCompositionDocument(result.document)).not.toThrow();
-    const again = importHouseLayout(result.document, appHouse());
-    expect(again.added).toEqual([]);
-    expect(again.document).toEqual(result.document);
-  });
-
-  it('keeps a valid app when an unrelated legacy device uses consoleState', () => {
-    const config = appHouse();
-    const remote: any = config.media.remotes[0];
-    remote.apps = [remote.apps[1]];
-    const device = {
-      title: 'TV', entityId: 'media_player.demo_den_tv', icon: 'mdi:television',
-      activeHoldResetEntityIds: [], activeStates: [], stateLabels: {},
-    };
-    remote.devices = [
-      device,
-      { ...device, title: 'Console', entityId: 'media_player.demo_den_console',
-        stateResolver: { consoleState: {} } },
-    ];
-    const result = importHouseLayout(draft(), config);
-    const room = result.document.pages.find(page => page.id === 'room-den') as any;
-    expect(room.components[0].children[0].children.map((node: any) => node.props.key)).toEqual(['Game']);
-    expect(result.document.dataSources).toContainEqual({
-      id: 'room-den-apps-source', kind: 'model', model: 'media-remote@1',
-      inputs: { providerId: 'den-streamer' },
-    });
-    expect(result.dropped.map(note => note.path)).not.toContain('media.remotes[0].devices[1].stateResolver');
-    expect(() => compileCompositionDocument(result.document)).not.toThrow();
-  });
-
-  it.each([
-    ['a duplicate app title', (remote: any) => {
-      remote.apps[1].title = remote.apps[0].title;
-    }, 'media.remotes[0]/apps', 'ambiguous or invalid'],
-    ['an app without an action', (remote: any) => {
-      delete remote.apps[0].action;
-    }, 'media.remotes[0].apps[0].action', 'malformed'],
-    ['an app with an unsafe service target', (remote: any) => {
-      remote.apps[0].action.command.call.target = 'script.demo_launch_app';
-    }, 'media.remotes[0]/apps/0', 'ambiguous or invalid'],
-  ])('rejects the provider reference for %s', (_kind, change, path, reason) => {
-    const config = appHouse();
-    change(config.media.remotes[0]);
-    const result = importHouseLayout(draft(), config);
-    const room = result.document.pages.find(page => page.id === 'room-den') as any;
-    expect(room.components[0].children[0].children).toEqual([]);
-    expect(result.document.dataSources.some(source =>
-      source.kind === 'model' && (source as any).model === 'media-remote@1',
-    )).toBe(false);
-    expect(result.dropped).toContainEqual({
-      path,
-      reason: expect.stringMatching(reason),
-    });
-    expect(() => compileCompositionDocument(result.document)).not.toThrow();
-  });
-
-  it.each([
-    ['missing', (config: any) => { config.media.remotes = []; }, 'No media provider'],
-    ['ambiguous', (config: any) => { config.media.remotes.push(structuredClone(config.media.remotes[0])); }, 'More than one media provider'],
-    ['malformed', (config: any) => { delete config.media.remotes[0].appSectionTitle; }, 'malformed'],
-  ])('keeps the native zero-tile fallback and reports a %s app provider', (_kind, change, reason) => {
-    const config = appHouse();
-    change(config);
-    const authored = draft();
-    authored.pages[0].layout.padding.bottom = { type: 'token', name: 'l' };
-    const result = importHouseLayout(authored, config);
-    const room = result.document.pages.find(page => page.id === 'room-den') as any;
-    expect(room.components[0].children[0].children).toEqual([]);
-    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'l' });
-    expect(result.document.dataSources.some(source =>
-      source.kind === 'model' && (source as any).model === 'media-remote@1',
-    )).toBe(false);
-    expect(result.dropped).toContainEqual({
-      path: expect.stringMatching(/rooms\.pages\[0\]\.sections\[0\]\.layout\.appLaunch\.remoteId|media\.remotes\[0\]/),
-      reason: expect.stringMatching(reason),
-    });
-    expect(() => compileCompositionDocument(result.document)).not.toThrow();
-  });
-
-  it('drops only an app whose exact provider title cannot name a remote key', () => {
-    const config = appHouse();
-    (config.media.remotes[0].apps[0].title as string) = 'A'.repeat(81);
-    const result = importHouseLayout(draft(), config);
-    const room = result.document.pages.find(page => page.id === 'room-den') as any;
-    expect(room.components[0].children[0].children.map((node: any) => node.title)).toEqual(['Game']);
-    expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'm' });
-    expect(result.dropped).toContainEqual({
-      path: 'media.remotes[0].apps[0].title',
-      reason: 'The exact app title cannot be represented as an app key; this tile was not imported.',
-    });
-    expect(() => compileCompositionDocument(result.document)).not.toThrow();
+  it('drops legacy app-launch sections explicitly', () => {
+    const result = importHouseLayout(draft(), appHouse());
+    expect(result.dropped).toContainEqual({ path: 'rooms.pages[0].sections[0].layout.appLaunch', reason: expect.stringContaining('generic state tiles') });
+    expect(JSON.stringify(result.document)).not.toContain('remote-control');
   });
 
   it('does not apply app-launch padding to an ordinary room page', () => {
@@ -594,7 +440,7 @@ describe('importing house-config layout into the draft', () => {
     const result = importHouseLayout(authored, house());
     const room = result.document.pages.find(page => page.id === 'room-den') as any;
     expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'l' });
-    expect(room.components[0].type).toBe('room-section');
+    expect(room.components[0].type).toBe('section');
   });
 
   it('keeps a hidden app-launch section off the newly imported room page', () => {
@@ -621,7 +467,7 @@ describe('importing house-config layout into the draft', () => {
       overviewCards: [{ kind: 'light', entityId: 'light.demo_hall', title: 'Lamp', icon: 'mdi:demo-unmapped', showState: true, activeStates: [], disabledStates: [], stateLabels: {}, subtitleEntityIds: [] }], sections: [] }] } });
     const den = JSON.stringify(result.document.pages.find(page => page.id === 'room-den'));
     expect(den).toContain('"name":"tv"');
-    expect(den).toContain('"stateColors":[{"state":"on","fill":{"type":"solid-rgb","red":255,"green":128,"blue":0}}]');
+    expect(den).toContain('"offFill":{"type":"solid-rgb","red":255,"green":128,"blue":0}');
     expect(result.dropped.map(note => note.path)).toEqual(['rooms.pages[1].overviewCards[0].icon']);
   });
 
@@ -663,11 +509,11 @@ describe('POST /native/api/import-house-config', () => {
     expect(response.status).toBe(200);
     const body = await response.json() as { revision: number; added: string[]; kept: string[]; dropped: { path: string; reason: string }[] };
     expect(body.revision).toBe(before.revision + 1);
-    expect(body.added).toEqual(expect.arrayContaining(['records-chores', 'records-groceries']));
-    expect(body.dropped.map(note => note.path)).toContain('chores.quickLinks[0].tint');
+    expect(body.added).toEqual(expect.arrayContaining(['room-den']));
+    expect(body.dropped.map(note => note.path)).toContain('rooms.quickLinks');
     const after = await f.draft();
     expect(after.revision).toBe(body.revision);
-    expect(after.document.dataSources.some(source => source.id === 'records-chores')).toBe(true);
+    expect(after.document.dataSources.some(source => source.id === 'records-chores')).toBe(false);
     expect(JSON.stringify(body)).not.toContain(haToken);
     const second = await (await f.request('/native/api/import-house-config', 'POST', { expectedRevision: after.revision })).json() as typeof body;
     expect(second.added).toEqual([]);

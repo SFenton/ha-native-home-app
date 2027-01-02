@@ -23,7 +23,7 @@ afterEach(cleanup);
 type J = Record<string, any>;
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const tile = (id: string): J => ({
-  id, title: 'Door Tile', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('info.circle'), props: { family: 'neutral', selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } },
+  id, title: 'Door Tile', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('info.circle'), props: { selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 
@@ -428,36 +428,35 @@ describe('Set Per Place', () => {
     expect(() => setPerPlace(full, entryId, first.id, FIELD)).toThrow('A template holds 16 settings.');
   });
 
-  it('an entity a tile reads through a source becomes a setting the template owns a copy of', () => {
+  it('an entity a generic tile binds becomes a setting each place owns', () => {
     const doc = compileCompositionDocument(structuredClone(homeDomains.document)).document;
     const key = 'node:hc-open-contact-0' as never;
     const found = buildDocumentIndex(doc).get(key)!;
-    const sourceId = (found.node as J).binding.sourceId as string;
-    const entity = (doc.dataSources.find(source => source.id === sourceId) as J).entityId.value as string;
+    const entity = (found.node as J).binding.entityId as string;
     const saved = saveAsComponent(doc, found.path, 'Window Card');
     const entry = saved.document.componentLibrary![0];
-    const target = rowTarget(saved.document, entry, entry.node, 'binding/sourceId');
-    expect(target).toMatchObject({ kind: 'entity-id', value: entity, binding: { sourceId, field: 'entityId/value' }, adopt: { sourceId } });
-    const next = setPerPlace(saved.document, entry.id, entry.node.id, 'binding/sourceId');
+    const target = rowTarget(saved.document, entry, entry.node, 'binding/entityId');
+    expect(target).toMatchObject({ kind: 'entity-id', value: entity, binding: { nodeId: entry.node.id, field: 'binding/entityId' } });
+    const next = setPerPlace(saved.document, entry.id, entry.node.id, 'binding/entityId');
     const written = next.componentLibrary![0];
-    expect(written.sources).toEqual([{ id: sourceId, kind: 'ha-entity', entityId: { type: 'literal', value: entity } }]);
-    expect(written.bindings).toEqual([{ param: 'entity', sourceId, field: 'entityId/value' }]);
-    expect(perPlaceParam(next, written, written.node, 'binding/sourceId')?.name).toBe('entity');
+    expect(written.sources).toBeUndefined();
+    expect(written.bindings).toEqual([{ param: 'entity', nodeId: entry.node.id, field: 'binding/entityId' }]);
+    expect(perPlaceParam(next, written, written.node, 'binding/entityId')?.name).toBe('entity');
     expect(bindingWords(written, 'entity')).toBe('Entity of Demo Window');
     expect(defaultArgs(written)).toEqual({ entity });
     const second = insertPlace(next, entry.id, endOf(next, `page:${doc.pages[0].id}`)!);
     const use = componentReferences(second.document).find(item => item.ref.id === second.key.slice(5))!;
     const other = 'binary_sensor.demo_other';
     const changed = setArgument(second.document, use.path, 'entity', other);
-    const copies = expandDocument(changed).dataSources.filter(source => source.id.includes('~')).map(source => (source as J).entityId.value);
+    const references = new Set(componentReferences(changed).map(item => item.ref.id));
+    const copies = [...buildDocumentIndex(expandDocument(changed)).entries.values()].filter(item => item.node?.type === 'state-tile' && references.has(item.node.id)).map(item => (item.node as J).binding.entityId);
     expect([...copies].sort()).toEqual([entity, other].sort());
-    // the preview reads the same copies the app does, and the very same array when no template owns a source
-    expect(previewSources(changed).filter(source => source.id.includes('~')).map(source => (source as J).entityId.value).sort()).toEqual([entity, other].sort());
+    expect(previewSources(changed).filter(source => source.id.includes('~'))).toEqual([]);
     expect(previewSources(changed).slice(0, changed.dataSources.length)).toEqual(changed.dataSources);
     expect(previewSources(doc)).toBe(doc.dataSources);
     expect(() => compileCompositionDocument(changed)).not.toThrow();
     // taking it back leaves the copy in the template, with nothing filling it
-    const back = sameEverywhere(changed, entry.id, entry.node.id, 'binding/sourceId');
+    const back = sameEverywhere(changed, entry.id, entry.node.id, 'binding/entityId');
     expect(back.componentLibrary![0].params).toBeUndefined();
     expect(() => compileCompositionDocument(back)).not.toThrow();
   });

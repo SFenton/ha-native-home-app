@@ -15,7 +15,7 @@ import { formatValue } from '../../../src/workspace2/canvas/value-format';
 import { editClock } from '../../../src/workspace2/logic-simulation/presentation';
 
 const timeZone = 'America/Los_Angeles';
-const clock = { now: '2026-11-21T12:00:00', utcOffsetMinutes: -480 };
+const clock = { now: '2026-11-21T12:00:00', utcOffsetMinutes: -480, timeZone: 'America/Los_Angeles'};
 const timestamp = '2026-11-21T10:00:00Z';
 const document = { ...createCompositionDocument('demo_clock_document'), dataSources: [
   { id: 'demo_timestamp', kind: 'ha-entity' as const, entityId: { type: 'literal' as const, value: 'sensor.demo_timestamp' } },
@@ -51,8 +51,8 @@ describe('live house dates with a Tokyo browser', () => {
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Asia/Tokyo');
     expect(result.current).toEqual({ liveClock: clock, clockTimeZone: timeZone });
     act(() => live.applySnapshot([...live.states.values()], undefined, 'Asia/Tokyo'));
-    expect(result.current.liveClock).toEqual({ now: '2026-11-22T05:00:00', utcOffsetMinutes: 540 });
-    expect(simulationClock(new Date('2026-07-21T19:00:00Z'), timeZone)).toEqual({ now: '2026-07-21T12:00:00', utcOffsetMinutes: -420 });
+    expect(result.current.liveClock).toEqual({ now: '2026-11-22T05:00:00', utcOffsetMinutes: 540, timeZone: 'Asia/Tokyo'});
+    expect(simulationClock(new Date('2026-07-21T19:00:00Z'), timeZone)).toEqual({ now: '2026-07-21T12:00:00', utcOffsetMinutes: -420, timeZone: 'America/Los_Angeles'});
   });
   it('caches a browser-rejected house zone and falls back consistently in clocks, values and drawers', async () => {
     const rejectedZone = 'America/Coyhaique', DateTimeFormat = Intl.DateTimeFormat;
@@ -63,7 +63,7 @@ describe('live house dates with a Tokyo browser', () => {
     const live = liveHouse(rejectedZone);
     const { result } = renderHook(() => useSimulationClock(document), { wrapper: ({ children }) =>
       <WorkspaceDataProvider document={document} house={live.house} live={live}>{children}</WorkspaceDataProvider> });
-    const browserClock = { now: '2026-11-22T05:00:00', utcOffsetMinutes: 540 };
+    const browserClock = { now: '2026-11-22T05:00:00', utcOffsetMinutes: 540, timeZone: 'Asia/Tokyo'};
     expect(result.current).toEqual({ liveClock: browserClock, clockTimeZone: undefined });
     expect(simulationClock(new Date(held.at), rejectedZone)).toEqual(browserClock);
     expect(editClock(browserClock, '2026-11-22', '06:00', rejectedZone)).toEqual({ ...browserClock, now: '2026-11-22T06:00:00' });
@@ -127,7 +127,7 @@ it.each(['unknown', 'unavailable', 'needs_action'])('keeps literal Text %s exact
 });
 it('distinguishes scenario cells differing only in seconds and preserves captured offsets rather than applying the live zone', () => {
   const first = captureScenario(program, held, { id: 'demo_first', name: 'First seconds' });
-  const secondHeld = { ...held, base: { ...held.base, clock: { ...clock, utcOffsetMinutes: 60 },
+  const secondHeld = { ...held, base: { ...held.base, clock: { ...clock, utcOffsetMinutes: 60, timeZone: 'Etc/GMT-1'},
     reads: [{ sourceId: 'demo_timestamp', access: 'last-changed' as const, answer: { status: 'value' as const, value: '2026-11-21T10:00:01Z' } }],
   } };
   const second = captureScenario(program, secondHeld, { id: 'demo_second', name: 'Second seconds' });
@@ -152,7 +152,7 @@ it('distinguishes scenario cells differing only in seconds and preserves capture
   }
 });
 it('uses the active clock and zone for a modified scenario output, but the captured offset for recorded inputs', () => {
-  const scenario = captureScenario(program, { ...held, base: { ...held.base, clock: { ...clock, utcOffsetMinutes: 60 } } },
+  const scenario = captureScenario(program, { ...held, base: { ...held.base, clock: { ...clock, utcOffsetMinutes: 60, timeZone: 'Etc/GMT-1'} } },
     { id: 'demo_modified', name: 'Modified clock' });
   render(<ScenariosDrawer open onClose={() => {}} program={program} scenarios={[scenario]} snapshot={held} timeZone={timeZone}
     activeClock={clock} activeTimeZone={timeZone} selectedId={scenario.id} savedVersionDiffers={false}

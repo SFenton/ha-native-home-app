@@ -20,17 +20,17 @@ type J = Record<string, any>;
 
 const header = (visibility = 'always'): J => ({
   id: 'demo_quick', type: 'shell-header', visibility,
-  quickLinksAction: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' }, profileAction: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' },
+  leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' } }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' } },
 });
 const push = (pageId: string): J => ({ type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' });
 const tile = (id: string, action: J): J => ({
   id, type: 'navigation-tile', title: id, icon: { type: 'sf-symbol', name: 'info.circle', rendering: 'canonical', unavailable: 'fallback' }, layout: { span: 1 },
-  props: { family: 'neutral', selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
+  props: { selected: 'navigation-path', subtitle: { type: 'literal', value: 'Open' } }, action,
 });
-/** The first-slice document with a Quick Links and Profile pair added to the header: tabs `page-orbit` and `page-lattice`, buttons `chrome-inspect` (first page only) and `chrome-palette`. */
+/** The first-slice document with a Header Actions pair added to the header: tabs `page-orbit` and `page-lattice`, buttons `chrome-inspect` (first page only) and `chrome-palette`. */
 function base(): J {
   const document: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
-  // The contract holds Quick Links and Profile alone in the one trailing group.
+  // The contract holds Header Actions alone in the one trailing group.
   const groups = document.navigation.chrome.groups;
   groups[0].items.push(...groups[1].items);
   groups[1].items = [header()];
@@ -47,8 +47,8 @@ const compiles = (document: J) => { try { compileCompositionDocument(document); 
 // MARK: - What a page hides
 
 describe('chrome items and what a page hides', () => {
-  it('lists the buttons and the Quick Links and Profile pair, never the shell menu', () => {
-    expect(chromeItems(as(base())).map(item => [item.id, item.name, item.shows])).toEqual([['demo_quick', 'Quick Links and Profile', 'every'], ['chrome-inspect', 'Inspect', 'first'], ['chrome-palette', 'Palette', 'every']]);
+  it('lists the buttons and the Header Actions pair, never the shell menu', () => {
+    expect(chromeItems(as(base())).map(item => [item.id, item.name, item.shows])).toEqual([['demo_quick', 'Header Actions', 'every'], ['chrome-inspect', 'Inspect', 'first'], ['chrome-palette', 'Palette', 'every']]);
   });
 
   it('writes hides, and removes the key when nothing is hidden', () => {
@@ -94,11 +94,11 @@ describe('chrome items and what a page hides', () => {
 });
 
 describe('the rows of Hide on this page', () => {
-  it('Same as app: Tabs, Quick Links and Profile, and each button', () => {
+  it('Same as app: Tabs, Header Actions, and each button', () => {
     const document = as(base());
     expect(hideRows(document, document.pages[2]).map(row => [row.id, row.label, row.on, row.disabled, row.caption])).toEqual([
       ['tabs', 'Tabs', false, false, undefined],
-      ['demo_quick', 'Quick Links and Profile', false, false, undefined],
+      ['demo_quick', 'Header Actions', false, false, undefined],
       ['chrome-inspect', 'Inspect (button)', false, true, 'First page only'],
       ['chrome-palette', 'Palette (button)', false, false, undefined],
     ]);
@@ -309,10 +309,10 @@ describe('chrome checks', () => {
     expect(tabsHiddenOnFirstPage(as(document))).toHaveLength(1);
   });
 
-  it('Custom without Quick Links and Profile is a warning; with them, or Same as app, it is not', () => {
+  it('Custom without Header Actions is a warning; with them, or Same as app, it is not', () => {
     const document = base();
     document.pages[2].toolbar = { type: 'replace', groups: [] };
-    expect(customWithoutQuickLinks(as(document)).map(check => check.sentence)).toEqual(['Sample Detail: Custom has no Quick Links and Profile, so this page will not show them. Add them, or choose Same as app.']);
+    expect(customWithoutQuickLinks(as(document)).map(check => check.sentence)).toEqual(['Sample Detail: Custom has no Header Actions, so this page will not show them. Add them, or choose Same as app.']);
     document.pages[2].toolbar = { type: 'replace', groups: [{ id: 'demo_group', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [header()] }] };
     expect(customWithoutQuickLinks(as(document))).toEqual([]);
     const none = base();
@@ -321,11 +321,11 @@ describe('chrome checks', () => {
     expect(customWithoutQuickLinks(as(none))).toEqual([]);
   });
 
-  it('Quick Links and Profile on the first page only is a note', () => {
+  it('Header Actions on the first page only is a note', () => {
     expect(quickLinksFirstPageOnly(as(base()))).toBeUndefined();
     const document = base();
     document.navigation.chrome.groups[1].items[0].visibility = 'root-only';
-    expect(quickLinksFirstPageOnly(as(document))).toBe('Quick Links and Profile show on the first page of each tab only.');
+    expect(quickLinksFirstPageOnly(as(document))).toBe('Header Actions show on the first page of each tab only.');
     expect(runChecks(as(document)).suggestions.find(row => row.id === 'quick-links-first-page')).toMatchObject({ go: { panel: 'header' } });
   });
 

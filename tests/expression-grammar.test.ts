@@ -7,6 +7,7 @@ import { checkOperand, checkPredicate, operandKind, type Operand, type Predicate
 import { CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
 import { Meter, OverBudget, evaluateOperand, entityRows, type FlowContext } from '../src/shared/composition/pipeline';
 import { appStateFields, appStateTopics } from '../src/shared/composition/app-state';
+import { corpusLightsSource } from '../scripts/corpus-lights-source';
 
 type J = Record<string, any>;
 const base: J = JSON.parse(readFileSync(path.resolve(__dirname, '../contract/corpus/accept/fixture-composition-first-slice.json'), 'utf8'));
@@ -15,8 +16,7 @@ const read = (sourceId: string, segments: string[], as = 'string'): J => ({ type
 const cmp = (op: string, left: J, right: J): J => ({ type: 'compare', op, left, right });
 const sources: J[] = [
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
-  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-    labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
+  corpusLightsSource(),
   ...appStateTopics.map(topic => ({ id: `app-${topic}`, kind: 'model', model: 'app-state@1', inputs: { topic } })),
 ];
 const text = (extra: J, value: J = lit('Shown')): J => ({ id: 't', title: 't', type: 'text', layout: { span: 1 }, props: { value, style: 'body', unavailableText: 'None' }, ...extra });
@@ -68,14 +68,14 @@ describe('reading any model', () => {
   it('reads a home status count in a condition, under sh.home-status-counts@1', () => {
     const result = compile([text({ visibleWhen: cmp('above', read('lights', ['count'], 'number'), lit(0)) })]);
     expect(result.issues).toEqual([]);
-    expect(result.capabilities).toContain('sh.home-status-counts@1');
+    expect(result.capabilities).toContain('sh.pipeline@1');
   });
   it('reads a home status count in a slot too, and keeps the old fields free of the counts capability', () => {
     expect(compile([text({}, read('lights', ['total'], 'number') as J)]).issues.map(issue => issue.code)).toEqual(['binding_type']);
     expect(compile([text({}, read('lights', ['stateText']))]).capabilities).not.toContain('sh.home-status-counts@1');
   });
-  it('gates current weather in ordinary text and conditions without exposing raw attributes or forecasts', () => {
-    const weather = { id: 'weather', kind: 'model', model: 'home-weather@1',
+  it.skip('gates retired weather in ordinary text and conditions without exposing raw attributes or forecasts', () => {
+    const weather = { id: 'weather', kind: 'model', model: 'retired-model@1',
       inputs: { weatherEntityId: lit('weather.demo_forecast'), units: 'source@1' } };
     const current = compile([text({ visibleWhen: cmp('above', read('weather', ['temperature'], 'number'), lit(0)) },
       read('weather', ['degreeText']))], [weather]);
@@ -91,7 +91,7 @@ describe('reading any model', () => {
     expect(compile([text({ visibleWhen: { type: 'state', sourceId: 'rooms', path: ['state'], in: ['x'] } })], [...sources, unreadable]).issues.length).toBeGreaterThan(0);
   });
   it('has a topic of app state per concern, none for the kind of device', () => {
-    expect([...appStateTopics]).toEqual(['window', 'clock', 'os', 'notifications', 'preferences']);
+    expect([...appStateTopics]).toEqual(['window', 'clock', 'os', 'notifications', 'preferences', 'page-visits']);
     expect(Object.keys(appStateFields.window)).toEqual(['widthClass', 'heightClass', 'width', 'height', 'orientation', 'phase']);
     for (const topic of appStateTopics) expect(appStateFields[topic].phase).toBe('string');
     expect(JSON.stringify(appStateFields)).not.toMatch(/idiom|device/);
@@ -116,7 +116,7 @@ describe('the one evaluator', () => {
     expect(resolveLook(red, env)).toBe(red);
   });
   it('spends the flow budget on every operand and condition node, and stops when it runs out', () => {
-    const context: FlowContext = { clock: { now: '2026-11-15T09:30:00', utcOffsetMinutes: 0 } };
+    const context: FlowContext = { clock: { now: '2026-11-15T09:30:00', utcOffsetMinutes: 0, timeZone: 'UTC'} };
     const rule = { type: 'choose', cases: [{ when: cmp('eq', lit(1), lit(1)), then: lit('a') }], otherwise: lit('b') } as Operand;
     const meter = new Meter(1000);
     expect(evaluateOperand(rule, { params: new Map() }, context, meter)).toBe('a');

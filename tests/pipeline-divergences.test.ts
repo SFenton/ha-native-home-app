@@ -121,8 +121,8 @@ describe('dates', () => {
     expect(daysBetween('x', '2026-11-16', 0)).toBeUndefined();
   });
   it('reads the clock, which must be a wall-clock date and time', () => {
-    expect(clockToday({ now: '2026-11-15T09:30:00', utcOffsetMinutes: 0 })).toBe('2026-11-15');
-    expect(clockToday({ now: '2026-11-15T09:30:00Z', utcOffsetMinutes: 0 })).toBeUndefined();
-    expect(clockTime({ now: '2026-11-15', utcOffsetMinutes: 0 })).toBeUndefined();
+    expect(clockToday({ now: '2026-11-15T09:30:00', utcOffsetMinutes: 0, timeZone: 'UTC'})).toBe('2026-11-15');
+    expect(clockToday({ now: '2026-11-15T09:30:00Z', utcOffsetMinutes: 0, timeZone: 'UTC'})).toBeUndefined();
+    expect(clockTime({ now: '2026-11-15', utcOffsetMinutes: 0, timeZone: 'UTC'})).toBeUndefined();
   });
 });

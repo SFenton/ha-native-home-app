@@ -16,6 +16,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { layoutCases, layoutFamilies } from './layout-corpus';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { ensureFixtureStyles } from './tilecontract-lib';
 
 type J = Record<string, any>;
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -45,6 +46,7 @@ for (const item of cases) {
   const draft = structuredClone(base);
   draft.document.pages[PAGE].components = item.components;
   item.tweak?.(draft);
+    ensureFixtureStyles(draft.document);
   const bytes = () => new TextEncoder().encode(JSON.stringify(draft));
   let compiled = true;
   try { draft.capabilities = compileCompositionDocument(draft.document).capabilities; }

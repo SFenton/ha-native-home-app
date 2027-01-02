@@ -82,6 +82,39 @@ test('on a phone, Add then Templates lists the template and a tap adds a place',
   await expect(panel(page).getByRole('heading', { name: 'Lamp Pair', exact: true })).toBeVisible();
 });
 
+test('Ready-Made previews and adds Light, Switch / Power and Security in one click each without a reload', async ({ page, request }) => {
+  await seed(request);
+  await page.route('**/api/native-home', route => route.fulfill({ json: { mode: 'live', houseConfig: { schema: 2, hash: 'a'.repeat(64), config: {} }, states: [
+    { entityId: 'light.demo_registry', name: 'Demo light', state: 'off', supportedColorModes: ['brightness'], brightness: 0 },
+    { entityId: 'switch.demo_registry', name: 'Demo switch', state: 'off' },
+    { entityId: 'alarm_control_panel.demo_registry', name: 'Demo alarm', state: 'disarmed' },
+  ] } }));
+  await openWorkspace(page);
+  const prefix = isPhone(page) ? 'phone' : 'desktop';
+  for (const [index, [name, entity]] of [['Light Tile', 'Demo light'], ['Switch / Power Tile', 'Demo switch'], ['Security System', 'Demo alarm']].entries()) {
+    if (isPhone(page)) await page.locator('.w2-bottom-add').click();
+    else await page.locator('.w2-add-slot').last().click();
+    const picker = page.getByTestId('add-picker');
+    await picker.getByRole('button', { name: 'Templates' }).click();
+    if (index === 0) await snap(page, `${prefix}-picker-templates`);
+    await picker.getByRole('list', { name: 'Ready-Made' }).getByRole('listitem').filter({ hasText: name }).click();
+    await expect(picker.getByRole('button', { name: 'Templates' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(picker.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(picker.locator('[data-preview-embed]')).toHaveCount(1);
+    await expect(page.locator('[data-preview-root]')).toHaveCount(1);
+    await snap(page, `${prefix}-template-${index + 1}-preview`);
+    await picker.getByRole('option', { name: new RegExp(entity) }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(previewRoot(page).locator('[data-linked]')).toHaveCount(index + 1);
+    await expect(page.getByText("This change can't keep its linked values, so it wasn't applied.")).toHaveCount(0);
+    if (index === 1) {
+      await snap(page, `${prefix}-08-second-template-ADDED`);
+      if (!isPhone(page)) await snap(page, '08-second-template-ADDED');
+    }
+    await clearSheet(page);
+  }
+});
+
 test('a placed template shows its settings first, under their labels, and the template row closed', async ({ page, request }) => {
   await seed(request, lampsSet.document);
   await openWorkspace(page);

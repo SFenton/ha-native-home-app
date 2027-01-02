@@ -2,8 +2,7 @@ import { boundControlShows } from './editors/boundControl';
 import { CommitPolicyRows } from './editors/CommitPolicyRows';
 import { FollowControlsRows } from './editors/FollowControlsRows';
 import { ClimateToggleMigration, ToggleControlInspector } from './toggle/ToggleControlInspector';
-import { ClimateAwayInspector, ClimatePresentationMigration } from './layout/ClimatePresentationInspector';
-import type { InlineAlertNode } from '../shared/composition/schema';
+import { ClimatePresentationMigration } from './layout/ClimatePresentationInspector';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { TemplateUsesList } from './TemplateUses';
 import { templateWords } from './templateWords';
@@ -17,22 +16,10 @@ import { ChangeListIconItem } from './ListIconPicker';
 import { ChevronRight, EyeOff, Link2, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import type { ComponentEntry, CompositionDocument, CompositionNode } from '../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
-import { authoredRoomTile } from '../shared/composition/room-tile-edit';
-import { authoredOverviewTile } from '../shared/composition/overview-tile-edit';
-import { authoredCameraTile, cameraTileTargets } from '../shared/composition/camera-tile-edit';
-import { CAMERA_PREVIEW_PROJECTION } from '../shared/composition/camera';
-import { authoredVideo } from '../shared/composition/video-edit';
-import { VideoInspector } from './controls/VideoInspector';
-import { authoredRoomSection } from '../shared/composition/room-section-edit';
-import { authoredWeatherHero } from '../shared/composition/weather-hero-edit';
-import { authoredWeatherBriefing } from '../shared/composition/weather-briefing-edit';
-import { authoredWeatherSummary } from '../shared/composition/weather-summary-edit';
-import { authoredNavigationGrid, navigationGridSources, NAVIGATION_ITEMS_PROJECTION } from '../shared/composition/navigation-grid';
+
+import { CarouselRows } from './carousel/CarouselRows';
 import { createId } from '../shared/ids';
 import { SelectField } from '../ui';
-import { authoredAppLaunchTile, canSetAppLaunchTarget, type AppLaunchTarget } from '../shared/composition/app-launch-tile-edit';
-import { APP_LAUNCH_PROJECTION } from '../shared/composition/remote';
-import AppLaunchTargetFields from './add/AppLaunchTargetFields';
 import { GlyphByName } from '../preview2/nodes/shared';
 import { ChooseRow, gatherFixed, ObjectRows, RowsProvider, useRows } from './rows';
 import AdvancedFold from './AdvancedFold';
@@ -66,20 +53,23 @@ import { useWorkspaceData } from './pickers/WorkspaceData';
 import { DataActionsProvider } from './data/dataActions';
 import { FixedTextsNote, isList, ShowStateRow } from './data/ListStates';
 import { repeatScopeOf, RepeatScopeProvider } from './data/repeatScope';
+import { LayoutRows } from './repeat-collection/LayoutRows';
+import { SectionRows } from './repeat-collection/SectionRows';
+import { ControlRows } from './repeat-collection/ControlRows';
+import { SwipeRows } from './repeat-collection/SwipeRows';
+import { CheckRows } from './repeat-collection/CheckRows';
 import { flowById, usedCount } from './data/flow';
 import { AreaInspector, OverlayPosition, TabBarGroup, TabsList } from './layout/LayoutEditors';
 import { ButtonsGroup, ProgressRow, WidthRow } from './layout/TileParts';
 import { SwipeRow } from './layout/SwipeRow';
 import { FoldSideRow } from './layout/FoldSides';
-import { StateWordsFold } from './layout/StateWordsFold';
 import { GroupsRow } from './layout/GroupsRow';
 import ToneField from './layout/ToneField';
 import ChoicesGroup from './layout/ChoicesGroup';
 import ChildPosition from './layout/ChildPosition';
 import RepeatProposal from './repeats/RepeatProposal';
 import { pieceText, repeatedText } from './repeats/repeatWords';
-import MapOrientation from './controls/MapOrientation';
-import MapButtons from './controls/MapButtons';
+import PictureSurfaceInspector from './controls/PictureSurfaceInspector';
 import { DialControlInspector, ThermostatInspector } from './dial/DialControlInspector';
 import { isThermostatDial } from '../shared/composition/dial-control-edit';
 import LogicEditor from './data/logic/LogicEditor';
@@ -126,51 +116,6 @@ function withSide(row: ReactNode, extra: Partial<Record<FieldGroup, ReactNode>> 
   return row === undefined ? extra : { ...extra, look: together ? <>{row}{extra?.look}</> : <>{extra?.look}{row}</> };
 }
 
-function AppLaunchTargetInspector({ path, saved }: { path: EditorPath; saved: AppLaunchTarget }) {
-  const { document, onChange } = useRows();
-  const [target, setTarget] = useState(saved);
-  const changed = target.sourceId !== saved.sourceId || target.key !== saved.key;
-  return <section className="w2-group" aria-label="App Launch">
-    <h3 className="w2-group-title">App Launch</h3>
-    <AppLaunchTargetFields document={document} target={target} onChange={setTarget}/>
-    <button type="button" className="add-button" disabled={!changed || !canSetAppLaunchTarget(document, target)} onClick={() => {
-      const binding = replaceAt(document, [...path, 'binding', 'sourceId'], target.sourceId);
-      onChange(replaceAt(binding, [...path, 'props', 'appFace', 'key'], target.key));
-    }}>Set App Target</button>
-  </section>;
-}
-
-function CameraTargetRow({ tile, path }: { tile: Extract<CompositionNode, { type: 'state-tile' }>; path: EditorPath }) {
-  const { document, onChange, onError } = useRows();
-  const targets = cameraTileTargets(document);
-  const saved = targets.find(target => target.sourceId === tile.binding.sourceId
-    && tile.action?.type === 'present' && target.action.modalId === tile.action.modalId);
-  return <SelectField label="Camera and Viewer" value={saved?.key ?? ''} options={[
-    ...(!saved ? [{ value: '', label: 'Choose a Camera Viewer' }] : []),
-    ...targets.map(target => ({ value: target.key, label: `${target.title} · ${target.sourceId}` })),
-  ]} disabled={!targets.length} onChange={key => {
-    const target = targets.find(item => item.key === key);
-    if (!target) { onError('Choose a camera and its viewer.'); return; }
-    onChange(replaceAt(document, path, { ...tile, binding: { projection: CAMERA_PREVIEW_PROJECTION, sourceId: target.sourceId }, action: target.action }));
-  }}/>;
-}
-
-function NavigationGridSourceRow({ grid, path }: { grid: Extract<CompositionNode, { type: 'tile-grid' }>; path: EditorPath }) {
-  const { document, onChange, onError } = useRows();
-  const sources = navigationGridSources(document);
-  const { binding, ...manual } = grid;
-  if (!binding && sources.length === 0) return null;
-  return <SelectField label="Fill Grid From" value={binding?.sourceId ?? ''} options={[
-    { value: '', label: 'Add Tiles Manually' },
-    ...sources.map(source => ({ value: source.id, label: `${sourceName(source)} · ${source.id}` })),
-  ]} onChange={sourceId => {
-    if (sourceId === '') { onChange(replaceAt(document, path, manual)); return; }
-    if (!sources.some(source => source.id === sourceId)) { onError('Choose a navigation collection.'); return; }
-    onChange(replaceAt(document, path, { ...manual, props: { ...grid.props, minimum: 'tile-dynamic-type@1' },
-      binding: { projection: NAVIGATION_ITEMS_PROJECTION, sourceId } }));
-  }}/>;
-}
-
 /** A node's own fields; its child nodes are edited by selecting them. */
 const notChildren = (at: EditorPath) => at.at(-1) === 'children';
 function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the root of a linked component: the reference's own path, which holds its Width. */ placePath?: EditorPath; /** For a node of a template: the template, and whether this is a place's root. */ template?: TemplateView }) {
@@ -182,23 +127,9 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   if (!node) return null;
   // A bound control hides the fields its kind does not use: the compiler rejects them.
   const nodeType = String((node as { type?: string }).type);
-  const roomCard = nodeType === 'room-card' ? node as Extract<CompositionNode, { type: 'room-card' }> : undefined;
-  const roomSection = !template && (path[0] === 'pages' || path[0] === 'levels') && nodeType === 'room-section'
-    ? node as Extract<CompositionNode, { type: 'room-section' }> : undefined;
   const tileGrid = nodeType === 'tile-grid' ? node as Extract<CompositionNode, { type: 'tile-grid' }> : undefined;
-  const legacyNavigationGrid = !template && nodeType === 'room-navigation-grid' ? node as Extract<CompositionNode, { type: 'room-navigation-grid' }> : undefined;
-  const overview = nodeType === 'room-overview-tile' ? node as Extract<CompositionNode, { type: 'room-overview-tile' }> : undefined;
-  const cameraTile = !template && nodeType === 'camera-tile' ? node as Extract<CompositionNode, { type: 'camera-tile' }> : undefined;
-  const legacyVideo = !template && (nodeType === 'camera-viewer' || nodeType === 'camera-video')
-    ? node as Extract<CompositionNode, { type: 'camera-viewer' | 'camera-video' }> : undefined;
-  const video = !template && nodeType === 'video' ? node as Extract<CompositionNode, { type: 'video' }> : undefined;
-  const weather = !template && nodeType === 'weather-panel' ? node as Extract<CompositionNode, { type: 'weather-panel' }> : undefined;
   const stateTile = nodeType === 'state-tile' ? node as Extract<CompositionNode, { type: 'state-tile' }> : undefined;
-  const actionTile = nodeType === 'action-tile' ? node as Extract<CompositionNode, { type: 'action-tile' }> : undefined;
-  const appFace = actionTile?.binding.projection === APP_LAUNCH_PROJECTION ? actionTile.props.appFace : undefined;
-  const remoteApp = !template && nodeType === 'remote-control' ? authoredAppLaunchTile(node as Extract<CompositionNode, { type: 'remote-control' }>) : undefined;
   const climate = nodeType === 'climate-control' ? node as Extract<CompositionNode, { type: 'climate-control' }> : undefined;
-  const climateAlert = nodeType === 'inline-alert' ? node as InlineAlertNode : undefined;
   const toggle = nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'toggle'
     ? node as { binding?: { projection?: string } }
     : undefined;
@@ -206,15 +137,12 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   // The root of a linked component edits the body for everything but its Width, which is this place's own (the reference's `layout.span`).
   // The Tabs list, the Tab Bar group and the Position group draw what these fields hold; a generic row for them would be a second copy.
   // A map draws its Orientation and Map Buttons groups itself: `locate` follows the buttons and `controls` is the list they edit.
-  const isMap = nodeType === 'vacuum-control' && (node as { props?: { primitive?: { kind?: string } } }).props?.primitive?.kind === 'map';
+  const isMap = nodeType === 'picture-surface';
   const readout = nodeType === 'status-pill';
   const projection = nodeType === 'state-tile' ? (node as { binding?: { projection?: string } }).binding?.projection : undefined;
-  const roomFace = projection === 'room-state@1';
-  const overviewFace = projection === 'status-overview@1';
-  const cameraFace = projection === CAMERA_PREVIEW_PROJECTION ? stateTile : undefined;
   const projectedFace = projection !== undefined;
   const wakeFace = projection === 'wake-tile-face@1';
-  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))); };
+  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))); };
   // A dial control draws its own groups (stoppers, between, when released...); a thermostat dial draws its range, and the model owns the rest.
   const dialRel = (at: EditorPath) => at.slice(path.length).join('.');
   const boundSlider = nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider';
@@ -229,22 +157,12 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       || (isThermostat && /^props\.(dial|kind)(\.|$)/.test(rel));
   };
   const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || dialRel(at) === 'props.visibility' || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
-    || (climateAlert !== undefined && /^(binding|icon|props)(\.|$)/.test(dialRel(at)))
-    || (tileGrid && (/^binding(\.|$)/.test(dialRel(at)) || (tileGrid.binding && ['props.minimum', 'props.minimumColumns'].includes(dialRel(at)))))
-    || (video && /^(binding|props\.controls)(\.|$)/.test(dialRel(at)))
-    || (nodeType === 'repeat' && dialRel(at) === 'props.recordSet')
+    || (tileGrid && /^binding(\.|$)/.test(dialRel(at)))
+
+    || (nodeType === 'carousel' && /^props\./.test(dialRel(at)))
     || (nodeType === 'state-tile' && !wakeFace && /^props\.providerFeedback(\.|$)/.test(dialRel(at)))
-    || (nodeType === 'state-tile' && !roomFace && /^props\.roomFace(\.|$)/.test(dialRel(at)))
-    || (nodeType === 'state-tile' && !overviewFace && /^props\.overviewFace(\.|$)/.test(dialRel(at)))
-    || ((roomFace || overviewFace) && /^(action|glyphTint|discGlyphTint|offFill|disabledFill|cellFit|enabledWhen|activeWhen|filledWhen|errorWhen|props\.subtitle)(\.|$)/.test(dialRel(at)))
     || (projectedFace && /^props\.(glyphPlacement|personalization)(\.|$)/.test(dialRel(at)))
-    || (nodeType === 'state-tile' && /^props\.words(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && dialRel(at) === 'props.openHint')
-    || (cameraFace && /^(binding|props\.(subtitle|progress|discs|swipe|providerFeedback)|action|icon|badge|glyphTint|discGlyphTint|offFill|disabledFill|cellFit|enabledWhen|activeWhen|filledWhen|errorWhen)(\.|$)/.test(dialRel(at)))
-    || (overviewFace && /^icon(\.|$)/.test(dialRel(at)))
-    || (actionTile !== undefined && (dialRel(at) === 'binding.projection'
-      || (appFace ? /^(binding|action|badge|props\.(family|bodyActionId|actionOrder|stateText|feedback|powerLabels|appFace\.key))(\.|$)/.test(dialRel(at))
-        : /^(feedback|props\.appFace)(\.|$)/.test(dialRel(at)))))
     || (placePath !== undefined && at.length > path.length && at[path.length] === 'layout');
   // A row of a template that is set per place carries its line, and an entity or state row that is not carries "Set Per Place" (Edit); in Use the line is a caption.
   const perPlace = template ? (rel: EditorPath) => {
@@ -256,81 +174,33 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     const rel = field.split('/');
     return choosing ? <ChooseRow key={field} choose={choose} rel={rel} below={perPlace?.(rel)}>{group}</ChooseRow> : <>{group}{perPlace?.(rel)}</>;
   };
-  const converted = !template ? roomCard ? authoredRoomTile(roomCard) : overview ? authoredOverviewTile(overview) : cameraTile ? authoredCameraTile(cameraTile) : undefined : undefined;
+  const converted: undefined = undefined;
   const stateTileGroups = nodeType === 'state-tile' ? {
-    what: overviewFace ? own('props/words', <StateWordsFold path={path}/>)
-      : wakeFace || roomFace || cameraFace ? undefined : <>{own('props/progress', <ProgressRow path={path}/>)}{own('props/discs', <ButtonsGroup path={path}/>)}</>,
+    what: wakeFace ? undefined : <>{own('props/progress', <ProgressRow path={path}/>)}{own('props/discs', <ButtonsGroup path={path}/>)}</>,
     look: own('layout/span', <WidthRow path={path}/>),
-    states: roomFace || overviewFace || cameraFace ? undefined : <StatesGroup path={path}/>,
-    behaviour: cameraFace ? <>
-      {!template && <CameraTargetRow tile={cameraFace} path={path}/>}
-      {own('props/openHint', <LabeledRow label="Opening Hint"><TextInput label="Opening Hint" value={cameraFace.props.openHint ?? ''} maxLength={240} onCommit={hint => {
-        if (!hint.trim()) { onError('Enter an opening hint.'); return; }
-        onChange(replaceAt(document, [...path, 'props', 'openHint'], hint));
-      }}/></LabeledRow>)}
-    </> : roomFace || overviewFace ? undefined : <><StateTapRow path={path}/>{!wakeFace && own('props/swipe', <SwipeRow path={path}/>)}</>,
+    states: <StatesGroup path={path}/>,
+    behaviour: <><StateTapRow path={path}/>{!wakeFace && own('props/swipe', <SwipeRow path={path}/>)}</>,
   } : undefined;
   const rows = <>
     {toggle && <ToggleControlInspector path={path}/>}
     {climate?.props.kind === 'toggle' && <ClimateToggleMigration path={path} node={climate}/>}
     {climate && <ClimatePresentationMigration path={path} node={climate}/>}
-    {climateAlert && <ClimateAwayInspector path={path} node={climateAlert}/>}
-    {remoteApp && <section className="w2-group" aria-label="Action Tile">
-      <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path, remoteApp))}>Convert to Action Tile</button>
-    </section>}
-    {appFace && actionTile && (!template || template.edit && !choosing) && <AppLaunchTargetInspector key={JSON.stringify([actionTile.id, actionTile.binding.sourceId, appFace.key])}
-      path={path} saved={{ sourceId: actionTile.binding.sourceId, key: appFace.key }}/>}
     {converted && <section className="w2-group" aria-label="State Tile">
       <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path, converted))}>
         Convert to State Tile
       </button>
     </section>}
-    {roomSection && roomSection.props.arrangement !== 'lead-row' && !roomSection.props.visibility &&
-      <section className="w2-group" aria-label="Section">
-        <button type="button" className="add-button" onClick={() => {
-          const section = authoredRoomSection(roomSection, createId('tile-grid'));
-          if (section) onChange(replaceAt(document, path, section));
-        }}>Convert to Section and Tile Grid</button>
-      </section>}
-    {legacyNavigationGrid && <section className="w2-group" aria-label="Tile Grid">
-      <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path, authoredNavigationGrid(legacyNavigationGrid)))}>
-        Convert to Tile Grid
-      </button>
-    </section>}
-    {legacyVideo && <section className="w2-group" aria-label="Video">
-      <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path, authoredVideo(legacyVideo)))}>
-        Convert to Video
-      </button>
-    </section>}
-    {weather && !weather.action && weather.props.panel === 'hero' && <section className="w2-group" aria-label="Weather Hero">
-      <button type="button" className="add-button" onClick={() => {
-        const converted = authoredWeatherHero(weather, part => createId(`weather-${part}`));
-        if (converted) onChange(replaceAt(document, path, converted));
-      }}>Convert to Section, Stack and Text</button>
-    </section>}
-    {weather && !weather.action && weather.props.panel === 'briefing' && <section className="w2-group" aria-label="Weather Briefing">
-      <button type="button" className="add-button" onClick={() => {
-        const converted = authoredWeatherBriefing(weather, part => createId(`briefing-${part}`));
-        if (converted) onChange(replaceAt(document, path, converted));
-      }}>Convert to Stack, Symbol, Text and Repeat</button>
-    </section>}
-    {weather?.props.panel === 'summary' && weather.action?.type === 'present' && <section className="w2-group" aria-label="Weather Summary">
-      <button type="button" className="add-button" onClick={() => {
-        const converted = authoredWeatherSummary(weather, part => createId(`weather-${part}`));
-        if (converted) onChange(replaceAt(document, path, converted));
-      }}>Convert to Editable Weather Summary</button>
-    </section>}
-    {video && <VideoInspector video={video} path={path}/>}
+
+    {nodeType === 'carousel' && <CarouselRows path={path}/>}
     {isDialControl && <DialControlInspector path={path} own={template ? own : undefined}/>}
     {nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string; range?: { min: number; max: number; step: number } } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider' && <CommitPolicyRows path={path} site="slider" range={(node as { props?: { range?: { min: number; max: number; step: number } } }).props?.range ?? { min: 0, max: 100, step: 5 }}/>}
     {boundSlider && <FollowControlsRows path={[...path, 'props', 'follow']}/>}
     {isThermostat && <ThermostatInspector path={path}/>}
     <ObjectRows path={path} owner={nodeType} skip={hidden} overrides={overrides} below={perPlace} choose={choosing ? choose : undefined} groups={nodeType === 'state-tile' ? ['what', 'look', 'states', 'behaviour'] : isList(nodeType) || nodeType === 'repeat' ? ['what', 'look', 'behaviour', 'states'] : ['what', 'look', 'behaviour']}
-      extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (nodeType === 'room-overview-tile' ? { what: own('props/words', <StateWordsFold path={path}/>) } : tileGrid ? {
-        look: !tileGrid.binding && own('props/groups', <GroupsRow path={path}/>),
-        what: !template && !tileGrid.children.length && !tileGrid.props.groups && tileGrid.props.minimumColumns === undefined && <NavigationGridSourceRow grid={tileGrid} path={path}/>,
-      } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
-    {isMap && <><MapOrientation path={path}/><MapButtons path={path}/></>}
+      extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (tileGrid ? {
+        look: own('props/groups', <GroupsRow path={path}/>),
+      } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { what: <LayoutRows path={path}/>, behaviour: <><SectionRows path={path}/><ControlRows path={path}/><SwipeRows path={path}/><CheckRows path={path}/></>, states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
+    {isMap && <PictureSurfaceInspector path={path}/>}
     <ChildPosition path={path}/>
   </>;
   // While fields are chosen the boxes form one group, named for what they do.
@@ -448,7 +318,7 @@ export function NodeMenuItems({ ws, path, selectionKey, onError, onMoveTo }: { w
       <Menu.Item className="w2-menu-item" disabled={position === 0} onClick={() => run(() => ws.studio.apply(moveNodeBy(document, path, -1)))}>Move Up</Menu.Item>
       <Menu.Item className="w2-menu-item" disabled={position >= siblings - 1} onClick={() => run(() => ws.studio.apply(moveNodeBy(document, path, 1)))}>Move Down</Menu.Item>
       {onMoveTo && <Menu.Item className="w2-menu-item" onClick={onMoveTo}>Move To…</Menu.Item>}
-      {entry?.kind === 'node' && (entry.node?.type === 'state-tile' || (entry.node as { props?: { primitive?: { kind?: string } } })?.props?.primitive?.kind === 'map') && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(putControlsOnTop(document, path)))}>Put Controls on Top</Menu.Item>}
+      {entry?.kind === 'node' && (entry.node?.type === 'state-tile' || entry.node?.type === 'picture-surface') && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(putControlsOnTop(document, path)))}>Put Controls on Top</Menu.Item>}
       {entry?.kind === 'node' && entry.node?.type === 'overlay' && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(takeOffOverlay(document, path)))}>Take Off the Overlay</Menu.Item>}
       <ChangeListIconItem rowKey={selectionKey}/>
       <Menu.Separator className="w2-menu-sep"/>
@@ -496,7 +366,7 @@ export default function PropertiesPanel({ ws, onClose, onOpenProject, notice, on
     // A place's header (templates spec 3a-B): its Name setting, else the template's name; the line says which template, then where.
     const hasName = named?.bindings?.some(binding => binding.nodeId === named.node.id && binding.field === 'title');
     title = named && !hasName ? named.name : node.title;
-    const section = index.ancestors(target.key).map(key => index.get(key)?.node).filter(Boolean).reverse().find(item => item?.type === 'section' || item?.type === 'tile-grid' || item?.type === 'status-rail' || item?.type === 'room-section');
+    const section = index.ancestors(target.key).map(key => index.get(key)?.node).filter(Boolean).reverse().find(item => item?.type === 'section' || item?.type === 'tile-grid' || item?.type === 'status-rail');
     const hidden = 'visibleWhen' in node && node.visibleWhen;
     header = <Header onClose={onClose} icon={(node as { icon?: { name: string } }).icon?.name ?? 'grid'} title={title}
       line={`${named ? (hasName ? named.name : 'Template') : typeName(node)} · ${surfaceTitle(entry.surface)}${section ? ` › ${section.title}` : ''}`}

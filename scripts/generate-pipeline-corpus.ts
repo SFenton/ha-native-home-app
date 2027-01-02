@@ -16,7 +16,7 @@ import path from 'node:path';
 import { decodeCompositionPublication } from '../server/composition';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
-import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
+import { mergeCorpusEntries, placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
 import {
   arrayOf, inferShapeFromSamples, INTEGER, newFacts, NUMBER, objectOf, orNull, STRING, text, todoItemShape, typeSteps, withoutNull, type Shape,
 } from '../src/shared/composition/pipeline';
@@ -194,11 +194,11 @@ const totalStock = (): J => ({
   steps: [step('lots', 'flatten', { path: ['stock'] }), step('total', 'sum', { value: item('qty') })],
   output: { kind: 'scalar' }, schema: NUMBER, refresh: refresh(['open', 'manual']),
 });
-/** A parameter that reads another source, one that builds on a parameter, and a filter on both. */
+/** Two parameters read external sources; a filter and a row use them. */
 const parametersFlow = (): J => ({
   title: 'Search', parameters: [
     { name: 'needle', type: 'string', value: read('source-entity', ['state']) },
-    { name: 'label', type: 'string', value: format('Matches for {needle}', { needle: param('needle') }) },
+    { name: 'label', type: 'string', value: format('Matches for {needle}', { needle: read('source-entity', ['state']) }) },
   ],
   request: { type: 'entity-attribute', entityId: lit('sensor.demo_pantry'), path: ['inventory'], responseShape: pantryShape },
   steps: [step('hits', 'filter', { where: cmp('eq', item('name'), param('needle')) }), step('shape', 'map', { fields: { id: item('name'), title: param('label') } })],
@@ -246,6 +246,30 @@ accept('every-step', 'flatten, default, unique, group and count in one flow.', [
 accept('sum', 'sum over a flattened list.', [source('stock', totalStock())]);
 accept('parameters', 'A parameter that reads another source, a parameter built on another parameter, and a filter on them.',
   [source('search', parametersFlow())], { components: [rowNode('search')] });
+accept('w04-capabilities', 'W04 text, collection, calendar, route arguments, scoped reads, registry, pagination and refresh share one accepted envelope.',
+  [source('w04-flow', {
+    title: 'W04', parameters: [{ name: 'needle', type: 'string', debounceMs: 250, value: { type: 'read', from: { type: 'local-state', stateId: 'w04-query' }, as: 'string', missing: 'unavailable' } }],
+    request: { type: 'service-response', domain: 'demo', service: 'search', timeoutSeconds: 10, data: { type: 'object', fields: { query: param('needle') } },
+      responseShape: objectOf({ items: arrayOf(objectOf({ id: STRING, title: STRING })), next: orNull(STRING) }),
+      paging: { cursorField: 'cursor', nextCursor: ['next'], identity: ['id'] } },
+    steps: [step('items', 'get', { path: ['items'] })], output: { kind: 'records', max: 200 },
+    schema: arrayOf(objectOf({ id: STRING, title: STRING })), refresh: refresh(['interval'], { intervalSeconds: 60 }),
+  }), source('w04-registry', { title: 'Registry', parameters: [{ name: 'domain', type: 'string', value: lit('light') }], request: { type: 'entities', selector: { domain: param('domain') }, attributes: [] }, steps: [step('count', 'count')], output: { kind: 'scalar' }, schema: INTEGER }),
+  source('w04-dynamic', { title: 'Dynamic', parameters: [{ name: 'entity', type: 'entity-id', value: lit('sensor.demo_pantry') }], request: { type: 'entity-attribute', entityId: param('entity'), path: ['value'], responseShape: STRING }, steps: [], output: { kind: 'scalar' }, schema: STRING, refresh: refresh(['open']) })],
+  { components: [], tweak: envelope => {
+    envelope.document.modals[0].parameters = { title: { type: 'string', optional: true } };
+    envelope.document.modals[0].components = [
+      textNode('w04-text', { type: 'text', op: 'upper', of: { type: 'present-arg', name: 'title' } }),
+      textNode('w04-list', { type: 'collection', op: 'join', of: { type: 'list', items: [lit('a')] }, separator: lit(',') }),
+      textNode('w04-calendar', { type: 'calendar', op: 'weekday', of: lit('2026-11-02') }),
+    ].map(node => ({ ...node, props: { ...node.props, value: { type: 'expr', value: node.props.value } } }));
+    envelope.document.localState = [{ id: 'w04-query', type: 'string', initial: '', maxLength: 256 }];
+  } });
+reject('w04-selector-empty', 'A registry selector must name at least one facet.', [edited(lightsOn, inputs => { inputs.request = { type: 'entities', selector: {}, attributes: [] }; })]);
+reject('w04-selector-exclusive', 'Explicit entities and a registry selector are mutually exclusive.', [edited(lightsOn, inputs => { inputs.request.selector = { domain: lit('light') }; })]);
+reject('w04-paging-identity', 'Records paging requires an identity path.', [edited(upcomingChores, inputs => { inputs.request.paging = { cursorField: 'cursor', nextCursor: ['next'] }; inputs.output = { kind: 'records', max: 100 }; })]);
+reject('w04-paging-step', 'Paged requests refuse whole-list steps.', [edited(upcomingChores, inputs => { inputs.request.paging = { cursorField: 'cursor', nextCursor: ['next'], identity: ['id'] }; inputs.output = { kind: 'records', max: 100 }; })]);
+reject('w04-interval-missing', 'An interval requires its bounded seconds.', [edited(upcomingChores, inputs => { inputs.refresh.on = ['interval']; })]);
 accept('source-without-node', 'A flow no node uses is accepted; it costs nothing.', [source('unused', expiredFood())]);
 accept('node-without-source', 'A collection naming a provider no source defines still compiles: the app has a compiled provider by that name or shows nothing.',
   [], { components: [collectionNode('compiled-provider')] });
@@ -274,7 +298,7 @@ reject('live-with-refresh', 'A live source takes no refresh: its steps run again
 reject('live-todo-entity-not-a-todo', 'A to-do subscription names a to-do entity.', [edited(overdueChores, inputs => { inputs.request.entityId = lit('light.demo_lamp'); })]);
 reject('live-weather-entity-not-weather', 'A forecast subscription names a weather entity.', [edited(forecastDays, inputs => { inputs.request.entityId = lit('sensor.demo_outdoor'); })]);
 reject('refresh-missing', 'A service or an attribute says when it runs again.', [edited(expiredFood, inputs => { delete inputs.refresh; })]);
-reject('refresh-interval', 'There is no timer: refresh is open, manual and entity-change.', [edited(expiredFood, inputs => { inputs.refresh.on = ['interval']; })]);
+reject('refresh-interval', 'An interval trigger needs a bounded interval in seconds.', [edited(expiredFood, inputs => { inputs.refresh.on = ['interval']; })]);
 reject('refresh-entity-change-without-ids', 'A service that refreshes on entity change names what to watch.', [edited(upcomingChores, inputs => { delete inputs.refresh.entityIds; })]);
 reject('refresh-ids-without-entity-change', 'Watched entities mean nothing without the entity-change trigger.', [edited(upcomingChores, inputs => { inputs.refresh.on = ['open']; })]);
 reject('refresh-too-many-entities', 'A flow watches at most 8 entities.',
@@ -385,7 +409,7 @@ reject('read-record-wrong-kind', 'A read of a number field as text is refused.',
 reject('read-rows-flow', 'A list cannot be indexed: a rows flow is shown by a node\'s provider, not read.', [source('overdue', overdueChores())], { components: [textNode('next', read('overdue', ['title']))] });
 reject('read-scalar-wrong-path', 'A scalar flow is read at ["value"].', [source('next-title', nextChoreTitle())], { components: [textNode('next', read('next-title', ['title']))] });
 reject('provider-is-a-record', 'Only a rows flow is a provider.', [source('next-chore', nextChore())], { components: [rowNode('next-chore')] });
-reject('collection-template-not-rows', 'A collection shows a flow with the rows template.', [source('overdue', overdueChores())], { components: [collectionNode('overdue', 'todo')] });
+reject('collection-template-not-rows', 'A collection shows a flow with the rows template.', [source('overdue', overdueChores())], { components: [collectionNode('overdue', 'inventory')] });
 reject('capability-missing-from-manifest', 'A document that carries a flow must list sh.pipeline@1.', [source('overdue', overdueChores())], {
   tweak: envelope => { envelope.capabilities = envelope.capabilities.filter((name: string) => name !== 'sh.pipeline@1'); },
 });
@@ -396,7 +420,7 @@ reject('operands-capability-missing-from-manifest', 'A flow that uses item, para
 // MARK: Evaluation corpus
 interface Evaluation { name: string; note: string; inputs: J; response: unknown; context?: J; budget?: number; expected: J; expectedShape?: Shape; compiles: boolean }
 const evaluations: Evaluation[] = [];
-const clock = (now = '2026-11-15T09:30:00', utcOffsetMinutes = -480): J => ({ now, utcOffsetMinutes });
+const clock = (now = '2026-11-15T09:30:00', utcOffsetMinutes = -480): J => ({ now, utcOffsetMinutes, timeZone: utcOffsetMinutes === -480 ? 'America/Los_Angeles' : utcOffsetMinutes === 0 ? 'UTC' : `Etc/GMT${utcOffsetMinutes < 0 ? '+' : '-'}${Math.abs(utcOffsetMinutes / 60)}` });
 /**
  * A flow over an attribute. The response shape is inferred from `response`, and `schema` is the shape the steps give (the Studio's own typing rules):
  * the evaluation cases hand-write the answers, not the shapes. A case that runs a step on data the compiler refuses is marked `compiles: false`.
@@ -422,6 +446,15 @@ const refused = { compiles: false };
 const ok = (output: unknown, extra: J = {}): J => ({ status: 'ok', output, ...extra });
 const held = [{ entityId: 'light.demo_study', state: 'on', brightness: 200 }, { entityId: 'light.demo_den', state: 'off', brightness: null }, { entityId: 'light.demo_hall', state: 'on', brightness: 40 }];
 const heldRequest = { type: 'entities', entityIds: entityIds('light.demo_study', 'light.demo_den', 'light.demo_hall'), attributes: ['brightness'] };
+
+evaluation('w04-present-parameter', 'A present argument reaches a parameter and then a flow result.', null, [], scalar, ok('record'), {
+  flow: { request: { type: 'none', value: param('record') }, refresh: undefined, parameters: [{ name: 'record', type: 'string', value: { type: 'present-arg', name: 'recordId' } }], schema: STRING },
+  context: { clock: clock(), presentArgs: { recordId: 'record' } },
+});
+evaluation('w04-local-parameter', 'A local-state operand reaches a parameter and then a flow result.', null, [], scalar, ok('query'), {
+  flow: { request: { type: 'none', value: param('query') }, refresh: undefined, parameters: [{ name: 'query', type: 'string', value: { type: 'read', from: { type: 'local-state', stateId: 'search' }, as: 'string', missing: 'unavailable' } }], schema: STRING },
+  context: { clock: clock(), localState: { search: 'query' } },
+});
 
 evaluation('entities-count-on', 'An entities flow starts from one row per listed entity: filter the ones that are on and count them.', held,
   [step('on', 'filter', { where: cmp('eq', item('state'), lit('on')) }), step('n', 'count')], scalar, ok(2), { flow: { request: heldRequest, refresh: undefined } });
@@ -525,12 +558,12 @@ evaluation('date-days-between', 'days-between counts calendar days on the viewer
 evaluation('clock-today-and-now', 'clock gives the viewer\'s today and now as written; a clock that does not parse gives null.', {},
   [step('m', 'map', { fields: { today, now: { type: 'clock', part: 'now' } } })], record, ok({ today: '2026-11-15', now: '2026-11-15T09:30:00' }));
 evaluation('clock-invalid', 'A clock that is not a wall-clock date and time gives no today and no now.', {},
-  [step('m', 'map', { fields: { today, now: { type: 'clock', part: 'now' } } })], record, ok({ today: null, now: null }), { context: { clock: { now: 'yesterday', utcOffsetMinutes: 0 } } });
+  [step('m', 'map', { fields: { today, now: { type: 'clock', part: 'now' } } })], record, ok({ today: null, now: null }), { context: { clock: { now: 'yesterday', utcOffsetMinutes: 0, timeZone: 'UTC'} } });
 evaluation('parameter-from-viewer-and-read', 'Parameters are evaluated in dependency order: one reads the viewer, one reads a source, one builds on both.', {},
   [step('m', 'map', { fields: { who: param('who'), level: param('level'), label: param('label') } })], record,
   ok({ who: 'user-1', level: 3, label: 'user-1 at 3' }),
   { context: { clock: clock(), viewer: { userId: 'user-1' }, reads: { 'source-entity': { attributes: { level: '3' } } } },
-    flow: { parameters: [
+    compiles: false, flow: { parameters: [
       { name: 'label', type: 'string', value: format('{who} at {level}', { who: param('who'), level: param('level') }) },
       { name: 'who', type: 'string', value: viewer() },
       { name: 'level', type: 'number', value: read('source-entity', ['attributes', 'level'], 'number') },
@@ -588,11 +621,13 @@ function envelope(item: Case): J {
   const document = value.document;
   if (item.components) document.pages[PAGE].components = item.components;
   document.dataSources.push(...item.sources);
+  if (item.outcome === 'accept') item.tweak?.(value);
   return value;
 }
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
 const ownFile = (file: unknown) => new RegExp(`/(pending-)?${PREFIX}`).test(String(file));
-index.cases = index.cases.filter(entry => !ownFile(entry.file));
+const previous = index.cases;
+index.cases = [];
 for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (ownFile(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
 const shipped = shippedCapabilities(root);
 const problems: string[] = [];
@@ -601,11 +636,11 @@ for (const item of cases) {
   const draft = envelope(item);
   let issue: J | undefined;
   if (item.outcome === 'accept') {
-    try { draft.capabilities = compileCompositionDocument(draft.document).capabilities; }
+    try { draft.capabilities = compileCompositionDocument(draft.document, { tileInkDefault: false }).capabilities; }
     catch (error) { problems.push(`${item.name} did not compile: ${JSON.stringify((error as any).issues)}`); continue; }
   } else {
     // A rejected case starts from a document that would otherwise be complete, so only the fault under test is reported.
-    try { draft.capabilities = compileCompositionDocument(draft.document).capabilities; } catch { /* the document is the fault */ }
+    try { draft.capabilities = compileCompositionDocument(draft.document, { tileInkDefault: false }).capabilities; } catch { /* the document is the fault */ }
     for (const name of ['sh.pipeline@1', 'sh.pipeline-operands@1']) if (!draft.capabilities.includes(name)) draft.capabilities = [...draft.capabilities, name].sort();
     item.tweak?.(draft);
     try { decodeCompositionPublication(new TextEncoder().encode(JSON.stringify(draft))); throw new Error(`${item.name} was accepted`); }
@@ -624,6 +659,7 @@ for (const item of cases) {
   index.cases.push(entry);
 }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+index.cases = mergeCorpusEntries(previous, index.cases, ownFile);
 writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
 
 evaluations.push(...(wgFlowPipelines as unknown as Evaluation[]));

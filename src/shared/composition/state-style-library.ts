@@ -1,7 +1,8 @@
 import { createId } from '../ids';
+import { suggestStylePreset } from './state-style-presets';
 import { compositionChildren, type CompositionDocument, type CompositionNode } from './schema';
 import {
-  arcAllowed, builtInStyle, colourAllowed, builtInStyles, defaultStateLook, overrideLayers, resolveTileStyle, suggestBuiltInStyle,
+  arcAllowed, colourAllowed, defaultStateLook, overrideLayers, resolveTileStyle,
   type OverrideLayer, type StateFallback, type StateOverride, type StateRule, type StateStyleDefinition, type StateStyleLibrary,
   type StateTileBinding, type StateTileStyleBinding,
 } from './state-styles';
@@ -35,12 +36,9 @@ export function stateTiles(document: Pick<CompositionDocument, 'pages' | 'modals
 export const usedBy = (document: Pick<CompositionDocument, 'pages' | 'modals'>, id: string): number =>
   stateTiles(document).filter(tile => tile.binding.styleId === id).length;
 
-/** The library as the panel lists it: the built-ins, then the document's saved styles, each with "Used by N tiles". */
+/** The library as the panel lists it: the document's saved styles, each with "Used by N tiles". */
 export function libraryEntries(document: Pick<CompositionDocument, 'pages' | 'modals' | 'stateStyles'>): LibraryEntry[] {
-  return [
-    ...builtInStyles.map(style => ({ style, builtIn: true, usedBy: 0 })),
-    ...(document.stateStyles?.styles ?? []).map(style => ({ style, builtIn: false, usedBy: usedBy(document, style.id) })),
-  ];
+  return (document.stateStyles?.styles ?? []).map(style => ({ style, builtIn: false, usedBy: usedBy(document, style.id) }));
 }
 
 /** The words under a style's name: "Used by 2 tiles". */
@@ -53,7 +51,6 @@ export function editWarning(count: number): string | undefined {
 
 /** Whether the saved style `id` may be deleted: only with zero uses. */
 export function deleteBlock(document: Pick<CompositionDocument, 'pages' | 'modals'>, id: string): string | undefined {
-  if (builtInStyle(id)) return 'Built-in styles are read-only.';
   const count = usedBy(document, id);
   return count > 0 ? `${usedByText(count)}. Point them at another style first.` : undefined;
 }
@@ -62,13 +59,13 @@ export function deleteBlock(document: Pick<CompositionDocument, 'pages' | 'modal
 function appended(library: StateStyleLibrary | undefined, style: StateStyleDefinition): StateStyleLibrary {
   const styles = library?.styles ?? [];
   let id = style.id, n = 2;
-  while (styles.some(existing => existing.id === id) || builtInStyle(id)) id = `${style.id}-${n++}`;
+  while (styles.some(existing => existing.id === id)) id = `${style.id}-${n++}`;
   return { type: 'state-styles@1', styles: [...styles, { ...style, id }] };
 }
 
-/** Duplicate: a saved copy of any style, built-in or saved. A copy of a built-in remembers it as its `base`. */
+/** Duplicate: a saved copy of a style. */
 export function duplicateStyle(library: StateStyleLibrary | undefined, source: StateStyleDefinition, name = `${source.name} copy`): { library: StateStyleLibrary; id: string } {
-  const copy: StateStyleDefinition = { ...structuredClone(source), id: createId('style'), name, base: builtInStyle(source.id) ? source.id as StateStyleDefinition['base'] : source.base };
+  const copy: StateStyleDefinition = { ...structuredClone(source), id: createId('style'), name };
   const next = appended(library, copy);
   return { library: next, id: next.styles.at(-1)!.id };
 }
@@ -128,7 +125,7 @@ export function saveAsNewStyle(document: Pick<CompositionDocument, 'stateStyles'
   if (binding.projection) return undefined;
   const source = resolveTileStyle(binding, document.stateStyles);
   if (!source) return undefined;
-  const copy: StateStyleDefinition = { ...structuredClone(source), id: createId('style'), name, base: builtInStyle(source.id) ? source.id as StateStyleDefinition['base'] : source.base };
+  const copy: StateStyleDefinition = { ...structuredClone(source), id: createId('style'), name };
   const layers = (target: StateRule | StateFallback, item: StateOverride) => {
     if (item.icon !== undefined) target.icon = item.icon;
     if (item.text !== undefined) target.text = item.text;
@@ -165,7 +162,7 @@ export interface StateMapDraft { rules: StateRule[]; fallback: StateFallback; un
 
 /**
  * Fills a state map from Home Assistant's own states and names. Each state gets its default class and `active` (alarm `pending`,
- * lock `open` and vacuum `paused` are warnings). States seen only in history are listed after them as unclassified. The map always
+ * lock `open` and robot `paused` are warnings). States seen only in history are listed after them as unclassified. The map always
  * ends with a fallback: `unknown`, or resting for an open-ended state (a sensor value, a select, a zone).
  */
 export function buildStateMap(entityId: string, states: HaState[], history: string[] = [], deviceClass?: string, openEnded = false): StateMapDraft {
@@ -269,13 +266,13 @@ export function styleFromEntity(entityId: string, name: string, draft: StateMapD
 export type EntityStateTileNode = StateTileNode & { binding: StateTileStyleBinding };
 
 export function newStateTile(entityId: string, name: string, deviceClass: string | undefined, library: StateStyleLibrary | undefined): EntityStateTileNode | undefined {
-  const builtIn = suggestBuiltInStyle(entityId, deviceClass);
-  const saved = builtIn ? undefined : library?.styles.find(style => style.domain === entityId.split('.')[0]);
-  if (!builtIn && !saved) return undefined;
+  const preset = suggestStylePreset({ entityId, deviceClass });
+  const saved = library?.styles.find(style => style.domain === entityId.split('.')[0] && (preset ? style.id === preset : true));
+  if (!preset && !saved) return undefined;
   return {
     id: createId('state-tile'), title: name.trim() || entityId, type: 'state-tile', layout: {},
     icon: { type: 'sf-symbol', name: 'circle', rendering: 'canonical', unavailable: 'fallback' }, props: {},
-    binding: { entityId, ...(builtIn ? { builtIn } : { styleId: saved!.id }) },
+    binding: { entityId, styleId: saved?.id ?? preset! },
   } as EntityStateTileNode;
 }
 

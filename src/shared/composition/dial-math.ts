@@ -28,7 +28,7 @@ export interface DialTicks { count: number; inner: number; outer: number; width:
 /** The pointer: a lit tick across the ticks' ring, or the needle. `value` is not known when it is `null`. */
 export type DialPointer =
   | { kind: 'tick'; value?: number | null; inner: number; outer: number; width: number }
-  | { kind: 'needle'; value?: number | null };
+  | { kind: 'needle' | 'arrow'; value?: number | null; direction?: 'toward' | 'from' };
 /** A letter round the rim: its place along the sweep (0 to 1), and whether it is drawn only while the pointer has a value. */
 export interface DialLabel { at: number; text: string; needsValue?: boolean }
 /** What a dial needs to place its parts. */
@@ -51,6 +51,8 @@ export interface DialInput {
   rtl?: boolean;
   /** Where the block of lines in the middle stands (`sh.dial-text-place@1`); absent, or stating neither, it is centred on the ring. */
   textAt?: DialTextPlace;
+  domain?: { min: number | null; max: number | null };
+  marks?: { value?: number | null; inner: number; outer: number }[];
 }
 /**
  * The place of the text in the middle (`sh.dial-text-place@1`): the centre of the block of lines stands `share` of the dial's height down (absent: the ring's
@@ -64,6 +66,7 @@ export interface DialSegment { x1: number; y1: number; x2: number; y2: number }
 export interface DialLayout {
   width: number; height: number; cx: number; cy: number; radius: number;
   ticks: DialSegment[];
+  marks: DialSegment[];
   /** The lit tick of a `tick` pointer. */
   lit: DialSegment | null;
   /** The needle's turn in degrees about the centre (0 is the head down, the dot up), for a `needle` pointer. */
@@ -129,8 +132,9 @@ export const FLAG = { tip: 0.94, base: 0.84, half: 0.06 } as const;
  * triangle that points down, the tail the narrower quad above the centre, the dot sits on top.
  */
 export const NEEDLE = {
-  head: [[0.45, 0.5], [0.55, 0.5], [0.5, 0.74]], tail: [[0.45, 0.5], [0.55, 0.5], [0.52, 0.32], [0.48, 0.32]], dot: { at: [0.5, 0.29], size: 0.07 },
+  head: [[0.45, 0.5], [0.55, 0.5], [0.5, 0.26]], tail: [[0.45, 0.5], [0.55, 0.5], [0.52, 0.68], [0.48, 0.68]], dot: { at: [0.5, 0.71], size: 0.07 },
 } as const;
+export const ARROW = { head: [[.5,.20],[.42,.38],[.58,.38]], shaft: [[.4825,.34],[.5175,.34],[.5175,.80],[.4825,.80]] } as const;
 
 /** Places every part of a dial. */
 export function layoutDial(input: DialInput): DialLayout {
@@ -156,12 +160,15 @@ export function layoutDial(input: DialInput): DialLayout {
     }
   }
   const pointer = input.pointer;
-  const share = pointer ? dialShare(pointer.value, scale, sweep) : null;
+  const invalid = input.domain && (input.domain.min === null || input.domain.max === null || !Number.isFinite(input.domain.min) || !Number.isFinite(input.domain.max) || input.domain.min >= input.domain.max);
+  const domainShare = (value: number | null | undefined) => input.domain && value !== null && value !== undefined && Number.isFinite(value) && !invalid ? (value - input.domain.min!) / (input.domain.max! - input.domain.min!) : value;
+  const share = pointer && !invalid ? dialShare(domainShare(pointer.value), input.domain ? 'unit' : scale, sweep) : null;
+  const marks = !invalid ? (input.marks ?? []).flatMap(mark => { const share = dialShare(domainShare(mark.value), input.domain ? 'unit' : scale, sweep); return share === null ? [] : [segment(dialAngle(share, sweep, mirrored), mark.inner, mark.outer)]; }) : [];
   let lit: DialSegment | null = null, needle: DialLayout['needle'] = null;
   if (pointer && share !== null) {
     const angle = dialAngle(share, sweep, mirrored);
     if (pointer.kind === 'tick') lit = segment(angle, pointer.inner, pointer.outer);
-    else needle = { rotation: round4(angle + 90), angle: round4(angle) };
+    else needle = { rotation: round4(angle + 90 + (pointer.direction === 'from' ? 180 : 0)), angle: round4(angle) };
   }
   const fontSize = labelFontSize(radius);
   const labels = (input.labels ?? []).filter(label => !label.needsValue || share !== null).map(label => {
@@ -177,5 +184,5 @@ export function layoutDial(input: DialInput): DialLayout {
     flag = [{ x: round4(tip.x), y: round4(tip.y) }, { x: round4(base.x + nx), y: round4(base.y + ny) }, { x: round4(base.x - nx), y: round4(base.y - ny) }];
   }
   const textCenterY = height * (input.textAt?.share ?? centerY) + (input.textAt?.offset ?? 0);
-  return { width: round4(width), height: round4(height), cx: round4(cx), cy: round4(cy), radius: round4(radius), ticks, lit, needle, labels, flag, share, textCenterY: round4(textCenterY) };
+  return { width: round4(width), height: round4(height), cx: round4(cx), cy: round4(cy), radius: round4(radius), ticks, marks, lit, needle, labels, flag, share, textCenterY: round4(textCenterY) };
 }

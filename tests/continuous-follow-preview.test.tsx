@@ -12,13 +12,14 @@ import { RowsProvider } from '../src/workspace2/rows';
 import { FollowControlsRows } from '../src/workspace2/editors/FollowControlsRows';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import type { FollowPolicy } from '../src/shared/composition/continuous-follow';
+import { stylePreset } from '../src/shared/composition/state-style-presets';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const range = { min: 0, max: 100, step: 1 };
 const policy = (mode: FollowPolicy['mode'] = 'scale', display: FollowPolicy['display'] = 'mean', targets = ['c1','c2']): FollowPolicy => ({ mode, display, targets });
-const context = (dispatch = vi.fn()): RenderContext => ({ mode: 'use', env: createEnvironment({ dataSources: [] }, {}, emptyOverlay), house: {}, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run: vi.fn(), dispatch, store: createSelectionStore(), previous: new Map() });
+const context = (dispatch = vi.fn()): RenderContext => ({ mode: 'use', env: createEnvironment({ dataSources: [] }, {}, emptyOverlay), stateStyles: { type: 'state-styles@1', styles: [stylePreset('switch-plain')!] }, house: {}, overlay: emptyOverlay, field: () => undefined, local: () => undefined, run: vi.fn(), dispatch, store: createSelectionStore(), previous: new Map() });
 const slider = (id: string, value: number, follow?: FollowPolicy): any => ({ id, title: id, type: 'bound-control', layout: { span: 1 }, props: { kind: 'slider', value: { type: 'literal', value }, range, unavailableText: 'Unavailable', commit: { mode: 'live', intervalMs: 300, minDelta: 5 }, ...(follow ? { follow } : {}) }, action: { type: 'call-service', domain: 'switch', service: id } });
-const tile = (id: string, value: number, follow?: FollowPolicy): any => ({ id, title: id, type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: `switch.demo_${id}`, builtIn: 'switch' }, props: { swipe: { axis: 'horizontal', range, value: { type: 'literal', value }, action: { type: 'call-service', domain: 'switch', service: id, data: { type: 'object', fields: { value: { type: 'control' } } } }, commit: 'release', label: id, format: '{value}%', ...(follow ? { follow } : {}) } } });
+const tile = (id: string, value: number, follow?: FollowPolicy): any => ({ id, title: id, type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'lightbulb', rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId: `switch.demo_${id}`, styleId: 'switch-plain' }, props: { swipe: { axis: 'horizontal', range, value: { type: 'literal', value }, action: { type: 'call-service', domain: 'switch', service: id, data: { type: 'object', fields: { value: { type: 'control' } } } }, commit: 'release', label: id, format: '{value}%', ...(follow ? { follow } : {}) } } });
 function Probe({ id, handle, follow }: { id: string; handle: FollowLaneHandle; follow?: FollowPolicy }) {
   const registry = useFollowLane(id, handle, follow);
   return <output data-testid={id}>{registry?.getPreview(id) ?? handle.displayed() ?? 'none'}:{registry?.aggregate(id, 50) ?? 'none'}</output>;

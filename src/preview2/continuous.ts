@@ -35,7 +35,7 @@ export function useContinuousCommit({ site, config, live, slots, execute, values
       complete?.(true); return;
     }
     const context = latest.current.render;
-    if (context.dispatch) context.dispatch(leaf, value, context.scope, values, complete);
+    if (context.dispatch) context.dispatch(leaf, value, context.scope, values, complete, site);
     else { context.run(leaf, value, context.scope, values); complete?.(true); }
   };
   const selected = (slot: Slot) => continuousLeaf(slot, predicate => evaluatePredicate(predicate, latest.current.render.env) === 'yes');

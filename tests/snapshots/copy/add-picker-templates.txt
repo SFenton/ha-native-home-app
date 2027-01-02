@@ -4,6 +4,44 @@ Cancel
 Tiles
 Templates
 Entities
+Ready-Made
+Light Tile
+A light with Power and a brightness swipe.
+Switch / Power Tile
+Turns a switch, input boolean or light on and off.
+Security System
+Shows the security system state and its arm and disarm controls.
+Binary Sensor Tile
+A sensor with a detector, notice, or connectivity look.
+Light Detail Sheet
+Brightness, color, temperature and effects for a light. Lists show up to 12 effects.
+Lock Tile
+A lock tile that asks before locking or unlocking.
+Garage Door Tile
+An overhead door tile that asks before opening or closing and stops immediately while moving.
+Blind / Cover Tile
+A cover tile with a position swipe and a trailing toggle.
+Camera Tile
+A generic video tile with a companion viewer sheet.
+Camera Viewer
+A responsive generic video viewer with player controls.
+Room Overview
+A generic overview of two lights and a sensor.
+Weather Summary
+An editable weather card with a current condition and hourly forecast.
+Weather Forecast Sheet
+An editable forecast sheet with hourly and daily conditions and highlights.
+Media Player Card
+Now playing, transport, volume and source for a media player.
+Remote D-Pad
+A cross-shaped remote with power, navigation and optional text entry.
+Vacuum / Robot Card
+A generic robot state tile and companion sheet.
+Robot Sheet
+Generic robot controls and a removable picture surface.
+To-Do / Checklist
+A checklist with quick add, completion and undo.
+Saved
 Lamp Row
 2
 

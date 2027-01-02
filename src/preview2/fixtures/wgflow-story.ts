@@ -63,7 +63,7 @@ const ghost = (id: string): J => node(id, 'stack', { props: { axis: 'vertical', 
 export const repeat = (id: string, providerId: string, props: J, children: J[]): J => node(id, 'repeat', { props: { providerId, axis: 'horizontal', spacing: space('s'), ...words, ...props }, children });
 
 const pages: [string, string, J[]][] = [
-  ['row', 'Row of cells', [repeat('wf-hours', 'hourly', { paging: { compact: 5, regular: 8, scaleByTextSize: [1, 0.8, 0.6, 0.4], minimum: 2, indicator: true, buttons: 'regular-width', label: '12-hour feed' } }, [cell('wf-cell')])]],
+  ['row', 'Row of cells', [repeat('wf-hours', 'hourly', { layout: 'horizontal-carousel', carousel: { sizing: { type: 'count', compact: 5, regular: 8, scaleByTextSize: [1, 0.8, 0.6, 0.4], minimum: 2 }, snap: 'page', indicator: 'dots', buttons: 'regular-width', label: '12-hour feed' } }, [cell('wf-cell')])]],
   ['column', 'Column of cells', [repeat('wf-column', 'hourly', { axis: 'vertical', limit: 4 }, [cell('wf-col-cell')])]],
   ['loading', 'Waiting for the flow', [repeat('wf-wait', 'slow', { placeholder: { count: 6 } }, [cell('wf-wait-cell'), ghost('wf-wait-ghost')])]],
   ['template', 'Template with its own flow', [
@@ -82,7 +82,7 @@ export const wgflowFeed: Json = {
 /** The sources a repeat reads in the story: the first answers, `slow` never does. A copy a template owns is `<place>~<id>`, answered like the flow it is a copy of. */
 export const wgflowRecords: UseRecords = (sourceId, inputs): RecordsAnswer => {
   if (sourceId === 'slow') return { state: 'loading', records: [] };
-  const result = evaluatePipeline(inputs, wgflowFeed, { clock: { now: '2026-11-15T18:30:00', utcOffsetMinutes: 0 } });
+  const result = evaluatePipeline(inputs, wgflowFeed, { clock: { now: '2026-11-15T18:30:00', utcOffsetMinutes: 0, timeZone: 'UTC'} });
   const output = result.status === 'ok' ? result.output as Json : null;
   return Array.isArray(output) ? { state: output.length ? 'ready' : 'empty', records: output } : { state: 'unavailable', records: [] };
 };
@@ -98,7 +98,7 @@ export function wgflowStory(): { document: CompositionDocument; house: House } {
   document.modals = [];
   document.dataSources = [flowOf('hourly', 'Hourly'), flowOf('slow', 'Slow')] as CompositionDocument['dataSources'];
   document.componentLibrary = [{
-    id: 'wf-strip', name: 'Strip', node: repeat('wf-strip-repeat', 'own', { paging: { compact: 4, regular: 8, indicator: true } }, [cell('wf-strip-cell')]),
+    id: 'wf-strip', name: 'Strip', node: repeat('wf-strip-repeat', 'own', { layout: 'horizontal-carousel', carousel: { sizing: { type: 'count', compact: 4, regular: 8 }, snap: 'page', indicator: 'dots' } }, [cell('wf-strip-cell')]),
     params: [{ name: 'place', kind: 'entity-id', label: 'Place' }], flows: [flowOf('own', 'Own hourly')],
     bindings: [{ param: 'place', sourceId: 'own', field: 'inputs/request/entityId/value' }],
   }] as unknown as CompositionDocument['componentLibrary'];

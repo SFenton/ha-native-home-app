@@ -1,6 +1,5 @@
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
-import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
 
 /**
  * Capabilities the Studio compiler knows but the Studio publisher has not enabled. They are Studio-owned:
@@ -12,8 +11,8 @@ import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
  * An id is mutable until a publication that uses it has been served: changes fold into `@1`. Afterwards a change of meaning is `@2`.
  */
 export const pendingCompositionCapabilities: readonly string[] = [
-  'sh.avatar@1', 'sh.badge-nodes@1', 'sh.badge-spoken@1', COLLECTION_LIST_APPEARANCE_CAPABILITY,
-  'sh.dial-text-place@1', FORM_PRESENTATION_CAPABILITY,
-  'sh.page-chrome-hide@1', 'sh.page-wide-open@1', 'sh.pinned-create-actions@1', 'sh.room-device-expressions@1',
-  'sh.shell-profile@1', 'sh.surface-ground@1', 'sh.tabs-visibility@1', 'sh.wake-tile-face@1', WEATHER_MODE_SCOPE_CAPABILITY,
+  COLLECTION_LIST_APPEARANCE_CAPABILITY,
+  FORM_PRESENTATION_CAPABILITY,
+  'sh.page-chrome-hide@1', 'sh.page-wide-open@1', 'sh.room-device-expressions@1',
+  'sh.tabs-visibility@1', 'sh.wake-tile-face@1',
 ];

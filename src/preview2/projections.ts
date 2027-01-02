@@ -1,22 +1,25 @@
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
-import { initialLocalValue, type LocalValue } from '../shared/composition/shell';
-import { isWeatherSource, weatherBriefingFields, weatherSummaryFields } from '../shared/composition/model-reads';
+import { initialLocalValue, runtimeLocalValue, type RuntimeLocalValue } from '../shared/composition/shell';
 import { heldEntity, type NativeCurrentUser, type NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
-import { evaluatePipeline, heldResponse, type PipelineInputs } from '../shared/composition/pipeline';
+import { evaluatePipeline, heldResponse, resolveRequest, type PipelineInputs } from '../shared/composition/pipeline';
+import { clockInZone } from '../shared/composition/zoned-time';
 import { wallClock } from './clock';
 import { isDateTimeText } from '../shared/composition/pipeline/dates';
 import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
-import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
-import {
-  isActive as roomIsActive, lightsActive, lightSubtitle, type Group,
-} from './room-overview';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
+import { revertMs } from '../shared/composition/action-schema';
+import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
+import { hsToRgb, rgbToHs } from '../shared/composition/color';
+import type { PageVisits } from '../shared/composition/page-visits';
+import { appState } from './app-state';
+import type { PreviewWindow } from './windows';
+
 
 /**
- * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity`, `power-toggle@1`,
- * `home-status@1`, and `home-light@1`; every other model is `unavailable`, which a node
+ * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity` and `home-status@1`;
+ * every other model is `unavailable`, which a node
  * draws as its own `unavailableText`. The text rules follow `RoomFormat` and `ServerUIHomeStatus` in the app; the room and
  * detail sentences are simplified (a state, not the full sentence).
  */
@@ -27,13 +30,19 @@ export interface House {
   viewer?: Viewer;
   timeZone?: string;
   houseConfig?: Readonly<Record<string, Json>>;
+  flowAnswer?(sourceId: string): FlowAnswer | undefined;
 }
+export type FlowAnswer = { status: 'loading' | 'unavailable' } | { status: 'value'; output: Json };
 /** Simulated changes laid over the house. A call updates this, never a device. */
 export interface Overlay {
   /** Entity fields that replace what the house says, by entity id. */
   entities: Readonly<Record<string, Partial<NativeState>>>;
   /** Scene values written by `set-local`, by local state id. */
-  local: Readonly<Record<string, LocalValue>>;
+  local: Readonly<Record<string, RuntimeLocalValue>>;
+  optimistic?: GenericOptimisticStore;
+  streams?: Readonly<Record<string, { phase?: string; muted?: boolean; pipActive?: boolean; pipAvailable?: boolean; snapshotState?: string }>>;
+  visits?: PageVisits;
+
 }
 export const emptyOverlay: Overlay = { entities: {}, local: {} };
 export type Phase = 'loading' | 'unavailable' | 'ready';
@@ -50,7 +59,7 @@ export function houseFrom(snapshot: {
   const user = snapshot.currentUser;
   return {
     states: new Map(snapshot.states.map(state => [state.entityId, state])),
-    viewer: user ? { userId: user.id, isAdmin: user.isAdmin, personEntityId: user.personEntityId } : undefined,
+    viewer: user ? { userId: user.id, isAdmin: user.isAdmin, personEntityId: user.personEntityId, name: user.name?.trim() || (user.personEntityId ? snapshot.states.find(state => state.entityId === user.personEntityId)?.name : undefined) } : undefined,
     timeZone: snapshot.timeZone,
     houseConfig: snapshot.houseConfig?.config,
   };
@@ -62,7 +71,28 @@ const isDead = (state: string | undefined) => !state || ['unavailable', 'unknown
 /** The entity as shown: the house's state with the overlay's fields on top. Undefined when the house lacks it. */
 export function shownEntity(house: House, overlay: Overlay, entityId: string): NativeState | undefined {
   const base = house.states?.get(entityId), change = overlay.entities[entityId];
-  return base && change ? { ...base, ...change } : base ?? (change ? { entityId, state: 'unknown', name: entityId, ...change } : undefined);
+  let shown = base && change ? { ...base, ...change } : base ?? (change ? { entityId, state: 'unknown', name: entityId, ...change } : undefined);
+  const layers = overlay.optimistic?.entityLayers(entityId) ?? [];
+  for (const layer of layers) {
+    if (layer.target.type !== 'entity') continue;
+    const path = layer.target.path;
+    if (path.length === 1 && path[0] === 'state' && typeof layer.value === 'string') shown = { ...(shown ?? { entityId, state: 'unknown', name: entityId }), state: layer.value };
+    if (path[0] === 'attributes' && path.length >= 2 && shown) {
+      const next = { ...shown.attributes };
+      if (path.length === 2) next[path[1]] = layer.value;
+      else {
+        const put = (value: Json | undefined, parts: string[]): Json => {
+          const object = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+          return { ...object, [parts[0]]: parts.length === 1 ? layer.value : put(object[parts[0]], parts.slice(1)) };
+        };
+        next[path[1]] = put(next[path[1]], path.slice(2));
+      }
+      shown = { ...shown, attributes: next };
+      const field = attributeAliases[path[1]] ?? snake(path[1]);
+      if (path.length === 2 && Object.hasOwn(shown, field)) (shown as Record<string, unknown>)[field] = layer.value;
+    }
+  }
+  return shown;
 }
 
 const jsonRecord = (value: Json | undefined): Record<string, Json> | undefined =>
@@ -94,6 +124,7 @@ export function attributeOf(entity: NativeState, name: string): Json | undefined
   if (field === 'lastChanged') return undefined;
   const found = field !== 'attributes' && Object.hasOwn(entity, field) ? (entity as Record<string, unknown>)[field] : undefined;
   if (found !== undefined) return found as Json;
+  if (field !== 'attributes' && Object.hasOwn(entity, field) && entity.attributes && Object.hasOwn(entity.attributes, name)) return entity.attributes[name];
   return entity.attributes && Object.hasOwn(entity.attributes, name) ? entity.attributes[name] : undefined;
 }
 
@@ -123,31 +154,6 @@ const result = (model: string, phase: Phase, fields: Record<string, Json>): Proj
 /** `EntityState.isUnavailable`: only a missing entity and Home Assistant's own two words. A helper that holds the text "Unknown" has an answer. */
 const noAnswer = (entity: NativeState | undefined) => !entity || entity.state === 'unavailable' || entity.state === 'unknown';
 
-/**
- * `ServerUIHomeStatus.projectState`: the state, words and activity of a status source. The `room` and `detail` formats are the overview
- * sentences (`RoomOverview.lightSubtitle`, in `room-overview.ts`); `family` is the colour family the overview tile takes.
- */
-function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: House, overlay: Overlay): Projection {
-  const { inputs, labels } = source, read = (id: string) => shownEntity(house, overlay, id);
-  const safe = (id: string | undefined) => { const found = id ? read(id) : undefined; return noAnswer(found) ? undefined : found; };
-  const family = inputs.projection === 'lights' ? 'lights' : 'neutral';
-  const done = (state: string, text: string, phase: Phase, extra: Record<string, Json> = {}, active = false) =>
-    result(source.model, phase, { stateText: text, state, isActive: active, phase, family, projection: inputs.projection, format: inputs.format, ...extra });
-  if (!house.states) return done('loading', labels.loading, 'loading');
-  const ids = inputs.entityIds.map(entry => entry.value);
-  if (!ids.length) return done('empty', labels.empty, 'ready');
-  const entities = ids.map(read), missing = entities.filter(noAnswer).length;
-  if (missing === entities.length) return done('unavailable', labels.unavailable, 'unavailable');
-  if (inputs.projection === 'entity') return entities[0] ? done(entities[0].state, entities[0].state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
-  const group: Group = { entityId: inputs.rangeEntityId?.value, items: ids };
-  const count = entities.filter(roomIsActive).length;
-  const active = inputs.format === 'summary' ? count > 0 : lightsActive(group, safe);
-  // A partial set cannot vouch for a house that is off.
-  if (missing > 0 && !active) return done('unavailable', labels.unavailable, 'unavailable');
-  const text = inputs.format === 'item' ? compactState(entities[0])
-    : inputs.format === 'summary' ? active ? `${count}${labels.countSuffix}` : labels.idle : lightSubtitle(group, safe);
-  return done(active ? 'active' : 'idle', text, 'ready', { count, total: ids.length, unavailableCount: missing, hasAggregate: Boolean(safe(group.entityId)) }, active);
-}
 
 const sourceIndexes = new WeakMap<object, ReadonlyMap<string, Source>>();
 /** The sources by id, built once per `dataSources` array: every live node builds its own environment and must not re-index. */
@@ -155,6 +161,22 @@ function sourcesById(list: readonly Source[]): ReadonlyMap<string, Source> {
   let found = sourceIndexes.get(list);
   if (!found) { found = new Map(list.map(source => [source.id, source])); sourceIndexes.set(list, found); }
   return found;
+}
+
+/** Reads an object field or a list index; a dotted path is also accepted for preview data. */
+function flowPath(value: Json | undefined, path: readonly string[]): Json | undefined {
+  let at = value;
+  for (const segment of path) {
+    if (at && typeof at === 'object' && !Array.isArray(at) && Object.hasOwn(at, segment)) { at = at[segment]; continue; }
+    for (const key of segment.split('.')) {
+      if (Array.isArray(at)) {
+        if (!/^(0|[1-9]\d*)$/.test(key) || !Number.isSafeInteger(Number(key))) return undefined;
+        at = at[Number(key)];
+      } else if (at && typeof at === 'object' && Object.hasOwn(at, key)) at = at[key];
+      else return undefined;
+    }
+  }
+  return at;
 }
 
 /**
@@ -168,27 +190,9 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
     return result('ha-entity', phaseOf(house, found), found ? { state: found.state, entityId: found.entityId } : {});
   }
   switch (source.model) {
-    case 'power-toggle@1': {
-      const found = entity(entityOf(source.inputs.entityId)), phase = phaseOf(house, found);
-      return result(source.model, phase, {
-        stateText: phase === 'loading' ? 'Loading' : stateText(found), isOn: found?.state === 'on', phase, isError: false,
-      });
-    }
-    case 'home-status@1': return homeStatus(source, house, overlay);
-    case 'home-light@1': {
-      const found = entity(literal(source.inputs.entityId)), phase = phaseOf(house, found);
-      const members = (source.inputs.memberEntityIds ?? []).map(member => entity(member.value));
-      const on = found?.state === 'on' || members.some(member => member?.state === 'on');
-      const brightness = found?.brightness;
-      return result(source.model, phase, {
-        phase, isOn: on, state: found?.state ?? 'unavailable', ...(found ? { entityId: found.entityId } : {}), stateText: phase === 'loading' ? 'Loading' : stateText(found),
-        roomPowerReady: phase === 'ready' && (!members.length || members.some(member => member && !isDead(member.state))),
-        roomPowerOn: roomIsActive(found) || members.some(roomIsActive),
-        brightnessPercent: typeof brightness === 'number' ? Math.round(brightness / 255 * 100) : null,
-        memberCount: members.length, membersOn: members.filter(member => member?.state === 'on').length,
-      });
-    }
-    default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? projectPanelSource(source, house, overlay) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});
+    case 'stream@1': { const state = overlay.streams?.[source.id]; return result(source.model, 'ready', { phase: state?.phase ?? (house.states ? 'snapshot' : 'loading'), transport: 'none', delayed: false, muted: state?.muted ?? true, pipActive: state?.pipActive ?? false, pipAvailable: state?.pipAvailable ?? false, snapshotState: state?.snapshotState ?? 'idle' }); }
+
+    default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});
   }
 }
 
@@ -199,23 +203,45 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
  * the state text, `['attributes', name]` an attribute; a model read gives the field it names (`stateText`, `isOn`, `phase`,
  * `isActive` and so on), and a Data Flow of one record or value the field of its answer. A source of a model phase 1 does not resolve reads as unavailable, or loading before the first read.
  */
-export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock): Environment {
+export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'> & Partial<Pick<CompositionDocument, 'localState'>>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>, window?: PreviewWindow): Environment {
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
-  /** The field of the one record a flow gives (a single value is read at `value`), run over the house. A flow that must ask a server has no answer here. */
-  const readFlow = (inputs: PipelineInputs, path: string[]): ReadResult => {
-    if (!house.states) return loading;
-    const response = heldResponse(inputs.request, id => heldEntity(shownEntity(house, overlay, id)));
+  /** The field of a flow's answer (a single value is read at `value`), from the house or a saved HTTP preview sample. */
+  const readFlow = (sourceId: string, inputs: PipelineInputs, path: string[]): ReadResult => {
+    const answer = house.flowAnswer?.(sourceId);
+    if (answer) {
+      if (answer.status !== 'value') return answer.status === 'loading' ? loading : unavailable;
+      const found = flowPath(inputs.output.kind === 'scalar' ? { value: answer.output } : answer.output, path);
+      return found === undefined || found === null ? unavailable : value(found);
+    }
+    if (!house.states && inputs.request.type !== 'http-request') return loading;
+    const host = clock ?? wallClock();
+    const flowClock = inputs.clock?.zone === 'home' ? house.timeZone ? clockInZone(host, house.timeZone) : undefined : host;
+    if (!flowClock) return house.timeZone ? unavailable : loading;
+    const context = { clock: flowClock, viewer: house.viewer, presentArgs, localState: env.localState };
+    const response = heldResponse(resolveRequest(inputs, context), id => heldEntity(shownEntity(house, overlay, id)));
     if (response === undefined) return unavailable;
-    const run = evaluatePipeline(inputs, response, { clock: clock ?? wallClock(), viewer: house.viewer, read: (id, at) => { const found = env.read(id, at); return found.status === 'value' ? found.value : undefined; } });
+    const run = evaluatePipeline(inputs, response, { ...context, read: (id, at) => { const found = env.read(id, at); return found.status === 'value' ? found.value : undefined; } });
     if (run.status !== 'ok') return unavailable;
-    const found = path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, inputs.output.kind === 'scalar' ? { value: run.output } : run.output);
+    const found = flowPath(inputs.output.kind === 'scalar' ? { value: run.output } : run.output, path);
     return found === undefined || found === null ? unavailable : value(found);
   };
+  const localState = Object.fromEntries([
+    ...(document.localState ?? []).map(field => [field.id, initialLocalValue(field).value] as const),
+    ...Object.entries(overlay['local']).map(([id, field]) => [id, field.value] as const),
+  ]);
   const env: Environment = {
     viewer: house.viewer,
     controlValue: control,
     clock,
+    presentArgs,
+    localState,
+    readKeyed(sourceId, path, key) {
+      const source = sources.get(sourceId);
+      if (!source) return unavailable;
+      const answer = appState(source, window, clock, overlay.visits, path, key);
+      return answer === undefined ? unavailable : value(answer);
+    },
     viewerPersonState: () => {
       const id = house.viewer?.personEntityId;
       if (!house.viewer) return loading;
@@ -223,27 +249,33 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
       return found ? value(found.state) : unavailable;
     },
     // The state as Home Assistant reports it, `unknown` and `unavailable` included; only a source with no entity at all is unavailable.
-    readRaw(sourceId) { return sources.get(sourceId)?.kind === 'ha-entity' ? env.read(sourceId, ['state']) : unavailable; },
+    readRaw(sourceId) {
+      const source = sources.get(sourceId);
+      if (source?.kind !== 'ha-entity') return unavailable;
+      if (!house.states) return loading;
+      const resolved = source.entityId.type === 'literal' ? source.entityId.value : evaluateOperand(source.entityId, env);
+      const id = typeof resolved === 'string' ? resolved : resolved.status === 'value' ? resolved.value : undefined;
+      const found = typeof id === 'string' ? house.states.get(id) : undefined;
+      return found ? value(found.state) : unavailable;
+    },
     // When the state last changed (`last-changed`, `sh.entity-time@1`): the entity's own time, which only a live or sampled house carries.
     readChanged(sourceId) {
       if (sources.get(sourceId)?.kind !== 'ha-entity') return unavailable;
       if (!house.states) return loading;
-      const id = env.read(sourceId, ['entityId']);
-      const found = id.status === 'value' && typeof id.value === 'string' ? shownEntity(house, overlay, id.value) : undefined;
+      const source = sources.get(sourceId);
+      const resolved = source?.kind === 'ha-entity' ? source.entityId.type === 'literal' ? source.entityId.value : evaluateOperand(source.entityId, env) : undefined;
+      const id = typeof resolved === 'string' ? resolved : resolved?.status === 'value' ? resolved.value : undefined;
+      const found = typeof id === 'string' ? house.states.get(id) : undefined;
       return found?.lastChanged ? value(found.lastChanged) : unavailable;
     },
     read(sourceId, path) {
       const source = sources.get(sourceId);
       if (!source) return unavailable;
-      if (source.kind === 'model' && source.model === 'pipeline@1') return readFlow(source.inputs, path);
-      if (isWeatherSource(source) && path.length === 1) {
-        const project = Object.hasOwn(weatherBriefingFields, path[0]) ? projectWeatherBriefing
-          : Object.hasOwn(weatherSummaryFields, path[0]) ? projectWeatherSummary : undefined;
-        if (project) {
-          const field = project(source, house, overlay, path[0]);
-          return field === undefined ? unavailable : value(field);
-        }
+      if (source.kind === 'model' && source.model === 'app-state@1') {
+        const answer = appState(source, window, clock, overlay.visits, path);
+        return answer === undefined ? unavailable : value(answer);
       }
+      if (source.kind === 'model' && source.model === 'pipeline@1') return readFlow(source.id, source.inputs, path);
       const projection = projectSource(source, house, overlay, entityId => {
         if (!entityId || typeof entityId !== 'object') return undefined;
         const operand = entityId as { type: string; value?: unknown };
@@ -256,8 +288,7 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
         } finally { resolving.delete(sourceId); }
       }, sources);
       if (source.kind === 'ha-entity') return readEntity(house, overlay, projection, path);
-      if (projection.phase === 'loading' && path[0] !== 'phase'
-        && !(source.model === 'home-weather@1' && ['forecastStatus', 'todayRangeText'].includes(path[0]))) return loading;
+      if (projection.phase === 'loading' && path[0] !== 'phase') return loading;
       const field = path.length === 1 ? projection.fields[path[0]] : undefined;
       return field === undefined ? projection.phase === 'loading' ? loading : unavailable : value(field);
     },
@@ -272,12 +303,15 @@ function readEntity(house: House, overlay: Overlay, projection: Projection, path
   // The entity's id, for a node that draws more of the entity than its state (a room card's colour family).
   if (path.length === 1 && path[0] === 'entityId') return value(found.entityId);
   if (path[0] !== 'attributes' || path.length < 2) return unavailable;
-  const attribute = attributeOf(found, path[1]);
-  return attribute === undefined ? unavailable : value(attribute);
+  let attribute = attributeOf(found, path[1]);
+  for (const key of path.slice(2)) attribute = attribute && typeof attribute === 'object' && !Array.isArray(attribute) ? attribute[key] : undefined;
+  return attribute === undefined || attribute === null ? unavailable : value(attribute);
 }
 /** The current value of a local state field: the overlay's write, else its initial value. */
-export function localValue(document: Pick<CompositionDocument, 'localState'>, overlay: Overlay, stateId: string): LocalValue | undefined {
+export function localValue(document: Pick<CompositionDocument, 'localState'>, overlay: Overlay, stateId: string): RuntimeLocalValue | undefined {
   const field = document.localState?.find(item => item.id === stateId);
+  const layer = overlay.optimistic?.read({ type: 'local', id: stateId });
+  if (layer !== undefined) return runtimeLocalValue(layer);
   return overlay.local[stateId] ?? (field ? initialLocalValue(field) : undefined);
 }
 
@@ -313,10 +347,23 @@ function changeFor(domain: string, service: string, entity: NativeState, data: R
     const change: Partial<NativeState> = { state: next ? 'on' : 'off' };
     const pct = finiteNumber(data.brightness_pct), raw = finiteNumber(data.brightness);
     if (next && (pct !== undefined || raw !== undefined)) change.brightness = pct !== undefined ? Math.round(pct * 255 / 100) : raw;
+    if (domain === 'light' && !next) {
+      if (entity.state === 'off' && !entity.brightness && !entity.rgbColor && !entity.hsColor && !entity.colorTempKelvin && !entity.effect && !entity.colorMode && !Object.entries(entity.attributes ?? {}).some(([key, value]) => ['brightness', 'rgb_color', 'hs_color', 'color_temp_kelvin', 'effect', 'color_mode'].includes(key) && value !== null && value !== undefined)) return undefined;
+      return { ...change, brightness: 0, rgbColor: undefined, hsColor: undefined, colorTempKelvin: undefined, effect: undefined, colorMode: undefined, attributes: { ...entity.attributes, brightness: null, rgb_color: null, hs_color: null, color_temp_kelvin: null, effect: null, color_mode: null } };
+    }
+    if (domain === 'light') {
+      const rgb = Array.isArray(data.rgb_color) && data.rgb_color.length === 3 && data.rgb_color.every(item => typeof item === 'number') ? data.rgb_color as [number, number, number] : undefined;
+      const hs = Array.isArray(data.hs_color) && data.hs_color.length === 2 && data.hs_color.every(item => typeof item === 'number') ? data.hs_color as [number, number] : undefined;
+      if (rgb || hs) { const color = rgb ?? hsToRgb(hs![0], hs![1]) as [number, number, number], hue = hs ?? rgbToHs(color) as [number, number]; change.rgbColor = color; change.hsColor = hue; change.colorMode = rgb && !hs ? 'rgb' : 'hs'; }
+      if (finiteNumber(data.color_temp_kelvin) !== undefined) { change.colorTempKelvin = finiteNumber(data.color_temp_kelvin); change.colorMode = 'color_temp'; }
+      if (typeof data.effect === 'string') change.effect = data.effect;
+    }
     return change;
   }
   if (domain === 'lock' && (service === 'lock' || service === 'unlock')) return { state: service === 'lock' ? 'locked' : 'unlocked' };
-  if (domain === 'cover' && (service === 'open_cover' || service === 'close_cover')) return { state: service === 'open_cover' ? 'open' : 'closed' };
+  if (domain === 'cover' && (service === 'open_cover' || service === 'close_cover')) return { state: service === 'open_cover' ? 'open' : 'closed', ...(entity.currentPosition !== undefined ? { currentPosition: service === 'open_cover' ? 100 : 0 } : {}) };
+  if (domain === 'cover' && service === 'stop_cover') return entity.state === 'opening' || entity.state === 'closing' ? { state: entity.currentPosition === 0 ? 'closed' : 'open' } : undefined;
+  if ((domain === 'input_select' || domain === 'select') && service === 'select_option' && typeof data.option === 'string') return { state: data.option };
   if (domain === 'alarm_control_panel' && alarmStates[service]) return { state: alarmStates[service] };
   // The swipe presets (`sh.tile-swipe@1`): a cover's position, a fan's speed and a speaker's volume move the entity the way the call asks.
   if (domain === 'cover' && service === 'set_cover_position') {
@@ -376,12 +423,13 @@ export function applyOptimistic(house: House, before: Overlay, after: Overlay, c
   let overlay = after;
   const held: OptimisticState[] = [];
   for (const entry of call.optimistic ?? []) {
+    if (!('sourceId' in entry)) continue;
     const read = env.read(entry.sourceId, ['entityId']);
     if (read.status !== 'value' || typeof read.value !== 'string') continue;
     const entityId = read.value, was = shownEntity(house, before, entityId);
     if (!was || was.state !== shownEntity(house, after, entityId)?.state || was.state === entry.value) continue;
     overlay = { ...overlay, entities: { ...overlay.entities, [entityId]: { ...overlay.entities[entityId], state: entry.value } } };
-    held.push({ entityId, value: entry.value, revertAfterMs: entry.revertAfterSeconds * 1000 });
+    held.push({ entityId, value: entry.value, revertAfterMs: revertMs(entry)! });
   }
   return { overlay, held };
 }
@@ -405,7 +453,7 @@ export function viewerResident(house: House): string | undefined {
   return typeof person?.key === 'string' ? person.key : undefined;
 }
 /** Writes a `set-local` value into the overlay. */
-export const applyLocal = (overlay: Overlay, stateId: string, next: LocalValue): Overlay =>
+export const applyLocal = (overlay: Overlay, stateId: string, next: RuntimeLocalValue): Overlay =>
   ({ ...overlay, local: { ...overlay.local, [stateId]: next } });
 /** The text a read gave, for tests and labels. */
 export const readText = (read: ReadResult) => read.status === 'value' ? scalarText(read.value) : undefined;

@@ -1,8 +1,8 @@
 import type { Json } from '../../types';
 import { compareText, scalarText } from './text';
-import { instant, wallTime } from './dates';
+import { resolved } from '../zoned-time';
 import { coerceRead, evaluateOperand, evaluateWhere, Meter, notifyPipeline, OverBudget, valueAt, type FlowContext, type Scope } from './operands';
-import type { PipelineInputs, PipelineStep } from './schema';
+import type { PipelineInputs, PipelineRequest, PipelineStep } from './schema';
 
 /**
  * The step evaluator of a Data Flow. It is pure and total: the same data, parameters and clock give the same answer in TypeScript and in
@@ -52,6 +52,26 @@ export function evaluateParameters(inputs: Pick<PipelineInputs, 'parameters'>, c
   for (const parameter of inputs.parameters) resolve(parameter.name);
   return values;
 }
+/** Resolves the request operands in parameter scope, never interpreting the result as a literal entity. */
+export function resolveRequest(inputs: PipelineInputs, context: FlowContext): PipelineRequest {
+  const request = inputs.request, meter = new Meter(PIPELINE_BUDGET);
+  const scope: Scope = { params: evaluateParameters(inputs, context, meter) };
+  const value = (operand: import('./schema').PipelineOperand) => evaluateOperand(operand, scope, context, meter);
+  if (request.type === 'entity-attribute' || request.type === 'ha-subscription') return { ...request, entityId: { type: 'literal', value: value(request.entityId) } };
+  if (request.type === 'entities' && request.entityIds) return { ...request, entityIds: request.entityIds.map(operand => ({ type: 'literal', value: value(operand) })) };
+  if (request.type === 'entities' && request.selector) {
+    const facet = (operand: typeof request.selector.domain) => {
+      if (!operand) return undefined;
+      if (Array.isArray(operand)) return operand.map(item => ({ type: 'literal' as const, value: value(item) }));
+      const result = value(operand);
+      if (Array.isArray(result)) return result.map(item => ({ type: 'literal' as const, value: item }));
+      if (result === null) return { type: 'literal' as const, value: null };
+      return { type: 'literal' as const, value: result };
+    };
+    return { ...request, selector: { ...request.selector, domain: facet(request.selector.domain), areaId: facet(request.selector.areaId), labelId: facet(request.selector.labelId) } };
+  }
+  return request;
+}
 /** The service call a `service-response` request makes: its domain, service, target and data with the parameters filled in. A target or data key whose operand is `null` is left out. */
 export function resolveServiceCall(inputs: PipelineInputs, context: FlowContext, budget = PIPELINE_BUDGET):
   { domain: string; service: string; target: Record<string, Json>; data: Record<string, Json> } | undefined {
@@ -69,17 +89,27 @@ export function resolveServiceCall(inputs: PipelineInputs, context: FlowContext,
   } catch (error) { if (error instanceof OverBudget) return undefined; throw error; }
 }
 
+/** Resolves typed request parameters without exposing any broker transport configuration. */
+export function resolveHttpParams(inputs: PipelineInputs, context: FlowContext, budget = PIPELINE_BUDGET): Record<string, Json> | undefined {
+  if (inputs.request.type !== 'http-request') return undefined;
+  const meter = new Meter(budget);
+  try {
+    const scope: Scope = { params: evaluateParameters(inputs, context, meter) };
+    return Object.fromEntries(Object.entries(inputs.request.params).map(([key, value]) => [key, evaluateOperand(value, scope, context, meter)]).filter(([, value]) => value !== null));
+  } catch (error) { if (error instanceof OverBudget) return undefined; throw error; }
+}
+
 // MARK: Steps
 
 /** The kind of ordering a `sort` key uses, as a comparable: missing or wrongly typed values have none and sort last. */
 type Key = { text: string } | { number: number } | undefined;
-function sortKey(value: Json, kind: 'text' | 'number' | 'date', context: FlowContext): Key {
+export function sortKey(value: Json, kind: 'text' | 'number' | 'date', context: FlowContext): Key {
   if (kind === 'text') return typeof value === 'string' ? { text: value } : undefined;
   if (kind === 'number') return typeof value === 'number' ? { number: value } : undefined;
-  const time = typeof value === 'string' ? wallTime(value, context.clock.utcOffsetMinutes) : undefined;
-  return time ? { number: instant(time) } : undefined;
+  const time = typeof value === 'string' ? resolved(value, context.clock) : undefined;
+  return time !== undefined ? { number: time } : undefined;
 }
-function compareKeys(a: Key, b: Key): number {
+export function compareKeys(a: Key, b: Key): number {
   if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? 1 : -1;
   if ('text' in a) return compareText(a.text, (b as { text: string }).text);
   return a.number - (b as { number: number }).number;

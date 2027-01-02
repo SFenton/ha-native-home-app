@@ -33,6 +33,8 @@ Icon placement
 None
 Button icon color
 None
+Artwork
+None
 Off color
 Default
 Disabled color
@@ -85,6 +87,7 @@ Error when: From the style.
 Add Icon color
 Add Icon placement
 Add Button icon color
+Add Artwork
 Add Off color
 Add Disabled color
 Add In a taller cell

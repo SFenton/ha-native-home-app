@@ -126,7 +126,7 @@ describe('Studio-managed entity sources', () => {
     const placed = replaceAt(without, ['pages', 0, 'components'], [{ id: 'place', type: 'component-ref', componentId: definition.id, layout: { span: 1 }, args: { which: 'legacy-actual' } }]);
     expect(sourceUses(placed).get('legacy-actual')).toBeGreaterThan(0);
     expect(pruneEntitySources(placed, without).dataSources).toEqual([]);
-    const literalTarget = replaceAt(without, ['pages', 0, 'components'], [{ ...node, props: { copySourceId: 'legacy-actual' } }]);
+    const literalTarget = replaceAt(without, ['pages', 0, 'components'], [{ ...node, props: { entityId: 'light.demo'  } }]);
     expect(sourceUses(literalTarget).get('legacy-actual')).toBe(0);
   });
 

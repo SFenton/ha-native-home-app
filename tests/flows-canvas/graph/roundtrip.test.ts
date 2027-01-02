@@ -223,7 +223,7 @@ describe('G-roundtrip shared contract corpus', () => {
   const index: { cases: { file: string; outcome: string; pending?: boolean; studioIssue?: unknown }[] } = JSON.parse(readFileSync(path.join(directory, 'index.json'), 'utf8'));
   const cases = index.cases.filter(entry => entry.outcome === 'accept' || entry.pending && !entry.studioIssue);
   it.each<{ file: string; pointer: string; slot: Json; accepted: boolean }>([
-    { file: 'accept/rules-conditional-look.json', pointer: '/pages/2/components/0/props/states/0/appearance/icon', slot: { type: 'bound-symbol', value: { type: 'literal', value: 'lightbulb' }, fallback: null }, accepted: false },
+    { file: 'accept/rules-conditional-look.json', pointer: '/pages/2/components/0/icon', slot: { type: 'bound-symbol', value: { type: 'literal', value: 'lightbulb' }, fallback: null }, accepted: false },
     { file: 'accept/tile-look-all.json', pointer: '/pages/1/components/0/props/value', slot: { type: 'expr', value: { type: 'object', fields: {} } }, accepted: false },
     { file: 'accept/tile-look-all.json', pointer: '/pages/1/components/0/props/value', slot: { type: 'literal', value: 'Ready' }, accepted: true },
     { file: 'accept/tile-look-all.json', pointer: '/pages/1/components/0/props/value', slot: { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'string', missing: 'unavailable', fallback: 'No answer' }, accepted: true },
@@ -288,7 +288,7 @@ describe('G-roundtrip shared contract corpus', () => {
     expect(lower(lift({ output: { type: 'literal', value: 1 } }, { kind: 'fragment' }).graph).ok).toBe(true);
     expect(lower(lift({ output: { type: 'literal', value: 1 } }, { kind: 'document' }).graph).ok).toBe(false);
   });
-  it.each([[128, true], [129, false]] as const)('uses the document compiler for %i flow sources, accepted=%s', (count, accepted) => {
+  it.each([[127, true], [128, false]] as const)('uses the document compiler for %i flow sources, accepted=%s', (count, accepted) => {
     const envelope = read('accept/tile-look-all.json');
     if (!record(envelope) || !record(envelope.document) || !Array.isArray(envelope.document.dataSources)) throw new Error('Expected document sources.');
     const document = {
@@ -300,7 +300,7 @@ describe('G-roundtrip shared contract corpus', () => {
     const budget = measureBudget(document, { kind: 'document', id: 'document', field: '', fingerprint: '' }, { kind: 'document' });
     expect(budget.accepted).toBe(accepted);
     expect(budget.nodes).toBeNull();
-    if (!accepted) expect(budget.firstExceedingPointer).toBe('/dataSources/133');
+    if (!accepted) expect(budget.firstExceedingPointer).toBe('/dataSources/132');
   });
   it.each(['visibleWhen', 'activeWhen', 'filledWhen', 'errorWhen', 'conditional-look'] as const)('meter matches compiler nested-Choose behavior in %s', field => {
     for (const name of ['base', 'early'] as const) {
@@ -309,7 +309,7 @@ describe('G-roundtrip shared contract corpus', () => {
       const ast = clone(predicateBudgetFixtures[name]), document = envelope.document, nodePath = '/pages/2/components/0';
       const node = atPointer(document, nodePath);
       if (!record(node)) throw new Error('Expected component.');
-      const edited = field === 'conditional-look' ? replaceAt(document, `${nodePath}/props/states/0/appearance/fill/cases/0/when`, ast)
+      const edited = field === 'conditional-look' ? replaceAt(document, `${nodePath}/props/fill/cases/0/when`, ast)
         : replaceAt(document, nodePath, { ...node, [field]: ast });
       let native: CompositionValidationError | undefined;
       try { compileCompositionDocument(edited); }
@@ -353,7 +353,7 @@ describe('G-roundtrip shared contract corpus', () => {
         expect(result.ok, `${file}: ${JSON.stringify(result.ok ? [] : result.errors.map(({ code, pointer }) => ({ code, pointer })))}`).toBe(true);
       }
   });
-  it.each(readdirSync(path.join(directory, 'evaluation')).filter(name => name.endsWith('.json')))('retains evaluation subject %s without declaring rejected inputs accepted', file => {
+  it.each(readdirSync(path.join(directory, 'evaluation')).filter(name => name.endsWith('.json') && !name.startsWith('action-engine-') && !name.startsWith('form-flow-') && !name.startsWith('repeat-collection-')))('retains evaluation subject %s without declaring rejected inputs accepted', file => {
       const entry = read(`evaluation/${file}`);
       if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Expected evaluation case.');
       const graph = lift(entry.subject, { kind: 'document' });

@@ -8,12 +8,14 @@ import { WifiMark } from './WifiMark';
 import { basePageId, tabStack, type NavState } from './navigation';
 import { arrangeWide, leadingButton, type LeadingButton } from './wide-open';
 import { openedNodes } from './opened-row';
-import { PageView } from './PageView';
+import { PageBody, PageView } from './PageView';
 import { RenderCtx, useRender } from './render-context';
 import { SheetView } from './Sheet';
 import { aloneSheet } from './level-sheet';
 import { wallpaperImage } from './wallpaper';
 import { sheetFrame, scalesBackBehindSheet } from './sheet-frame';
+import { parameterDefaults } from '../shared/composition/present-action';
+import { createEnvironment } from './projections';
 import { inVerticalBar, splitGeometry, tabsAtTop } from './split';
 import { beginTransition, endTransition, MOTION_MS, type Transition } from './transition';
 import { railCentre, railSideOf, type PreviewWindow } from './windows';
@@ -68,12 +70,12 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
   const toggle = () => setFlyoutOpen(open => !open);
   useEffect(() => { if (vertical) setFlyoutOpen(false); }, [vertical]);
   const fold = useMemo(() => windowFold(win), [win]);
+  const stack = tabStack(document, nav);
   const ctx = useMemo(() => {
     const base = { ...parent, fold };
     return vertical ? { ...base, verticalBar: true } : topTabs ? { ...base, topTabs: true } : hasTabs ? { ...base, menu: { open: flyoutOpen, toggle } } : base;
   }, [parent, fold, vertical, topTabs, hasTabs, flyoutOpen]);
   const pageId = basePageId(document, nav);
-  const stack = tabStack(document, nav);
   const [transition, setTransition] = useState<Transition>({ shown: pageId });
   const next = beginTransition(transition, pageId, nav.motion, ctx.mode === 'use');
   if (next !== transition) setTransition(next);
@@ -92,7 +94,8 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
   const background = document.theme.background;
   const image = wallpaperImage(document);
   const geometry = splitGeometry(win), layout = geometry ? arrangeWide(document, stack) : undefined;
-  const columns = geometry && layout?.type === 'columns' ? layout : undefined;
+  const adaptive = geometry ? nav.sheets.find(frame => document.modals.find(modal => modal.id === frame.modalId)?.presentation.adaptive) : undefined;
+  const columns = geometry && layout?.type === 'columns' ? layout : geometry && adaptive ? { type: 'columns' as const, leading: stack.length - 1, start: stack.length - 1 } : undefined;
   const pageAt = (index: number | undefined) => index === undefined ? undefined : document.pages.find(item => item.id === stack[index]);
   const hostPage = pageAt(columns?.leading), openedPage = pageAt(columns?.trailing);
   // Nothing opened yet: the trailing pane shows the host's empty-side text, not a page.
@@ -105,14 +108,21 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
   const leadingSender = hostPage?.id;
   const leadingCtx = useMemo(() => leadingSender ? { ...ctx, run: (...args: Parameters<typeof ctx.run>) => ctx.run(args[0], args[1], args[2], args[3], leadingSender) } : ctx, [ctx, leadingSender]);
   // The row of the leading pane that opened the trailing one stays selected, in the cascade too (HIG, Split views).
-  const openedIds = useMemo(() => hostPage && openedPage ? openedNodes(hostPage, openedPage.id) : [], [hostPage, openedPage]);
+  const openedIds = useMemo(() => hostPage && openedPage ? openedNodes(hostPage, openedPage.id, document) : [], [hostPage, openedPage, document]);
+  const adaptiveId = adaptive?.modalId;
+  const adaptiveTop = adaptive?.pages.at(-1);
+  const adaptivePage = adaptiveTop ? document.levels?.find(item => item.id === adaptiveTop) ?? document.modals.find(item => item.id === adaptiveTop) ?? document.pages.find(item => item.id === adaptiveTop) : undefined;
+  const adaptiveSurface = adaptivePage ?? document.modals.find(item => item.id === adaptiveId);
+  const adaptiveNearest = adaptive?.pages.reduce((found, id, at) => document.modals.some(modal => modal.id === id) ? at : found, -1) ?? -1;
+  const adaptiveModal = adaptiveNearest >= 0 ? document.modals.find(item => item.id === adaptive?.pages[adaptiveNearest]) : undefined;
+  const adaptiveArgs = adaptiveModal ? adaptive?.frameArguments?.[adaptiveNearest] ?? parameterDefaults(adaptiveModal.parameters) : adaptive?.arguments;
   const content = geometry && columns && hostPage
     ? <div className="sh-deck sh-columns" data-columns="" data-layout={`${columns.leading}:${columns.trailing ?? ''}`}>
       <div className="sh-pane" data-pane="leading" style={{ width: geometry.leading }}><RenderCtx.Provider value={leadingCtx}><PageView key={`lead:${hostPage.id}`} document={document} page={hostPage} root={leadKind === 'none'} depth={topIndex} chrome={decider}
         close={leadKind === 'close'} column="leading" current onBack={back} scrollToTop={nav.scrollTop}/></RenderCtx.Provider><OpenedRow ids={openedIds}/></div>
       <div className="sh-band" style={{ width: geometry.band }} aria-hidden="true"/>
       <div className="sh-pane" style={{ width: geometry.trailing }} data-pane="detail">
-        {detailPage ? <PageView key={`detail:${detailPage.id}`} document={document} page={detailPage} root={false} depth={topIndex} chrome={decider} column="trailing" detail current/>
+        {adaptiveSurface ? <RenderCtx.Provider value={{ ...ctx, presentationId: adaptive?.id, frameIndex: adaptiveNearest >= 0 ? adaptiveNearest + 1 : 0, env: createEnvironment({ dataSources: ctx.sources ?? [], localState: ctx.localState }, ctx.house, ctx.overlay, undefined, ctx.env.clock, adaptiveArgs) }}><div className="sh-adaptive-column" data-testid="adaptive-column"><PageBody key={`adaptive:${adaptiveSurface.id}:${adaptive?.id}`} surface={adaptiveSurface} largeTitle/></div></RenderCtx.Provider> : detailPage ? <PageView key={`detail:${detailPage.id}`} document={document} page={detailPage} root={false} depth={topIndex} chrome={decider} column="trailing" detail current/>
           : <p className="sh-empty-pane">{hostPage.navigation.type === 'navigation-columns' ? hostPage.navigation.placeholder : ''}</p>}
       </div>
     </div>
@@ -139,12 +149,16 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
       : hasTabs && <TabBarSlot document={document} tabId={nav.tabId} hidden={tabsHidden}/>}
     {hasTabs && !vertical && !topTabs && (flyoutOpen || lingering) && <Flyout document={document} tabId={nav.tabId} open={flyoutOpen} onClose={() => setFlyoutOpen(false)}/>}
     {nav.sheets.map((frame, at) => {
+      if (frame === adaptive) return null;
       const alone = frame.alone ? document.levels?.find(item => item.id === frame.modalId) : undefined;
       const modal = alone ? aloneSheet(alone) : document.modals.find(item => item.id === frame.modalId);
       if (!modal) return null;
       // A level drawn alone follows the levels pushed inside it: the one on top is drawn, and Back returns to the one beneath.
       const inside = frame.pages.at(-1), level = document.levels?.find(item => item.id === (inside ?? (alone ? alone.id : undefined)));
       const pushedModal = document.modals.find(item => item.id === inside);
+      const nearestIndex = frame.pages.reduce((found, id, at) => document.modals.some(modal => modal.id === id) ? at : found, -1);
+      const nearest = nearestIndex >= 0 ? document.modals.find(item => item.id === frame.pages[nearestIndex]) : undefined;
+      const args = nearest ? frame.frameArguments?.[nearestIndex] ?? parameterDefaults(nearest.parameters) : frame.arguments;
       // Back returns to the level beneath, else to the sheet; the bar and the rail both name it.
       const beneath = frame.pages.at(-2), backTo = (beneath === undefined ? modal : document.levels?.find(item => item.id === beneath) ?? document.modals.find(item => item.id === beneath) ?? document.pages.find(item => item.id === beneath))?.title;
       const placed = sheetFrame(win, modal.presentation);
@@ -156,7 +170,7 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
           groups: [{ id: 'sheet', shared: false, items: Array.from({ length: buttons }, (_, key) => ({ key: String(key), priority: 'required' as const })) }] });
         return { centre: laid.centre, top: laid.header?.top ?? RAIL.openTop, side: railSideOf(win), back: pushed > 0 };
       })() : undefined;
-      return <SheetView key={`${at}:${frame.modalId}`} modal={modal} frame={placed} rail={rail} alone={alone !== undefined} back={pushed > 0} backTo={backTo} page={level ?? pushedModal ?? document.pages.find(item => item.id === inside)} pushedKind={pushedModal ? 'modal' : level ? 'level' : undefined} closeAlways={level !== undefined || pushedModal !== undefined} top={at === nav.sheets.length - 1}
+      return <SheetView key={`${at}:${frame.id ?? frame.modalId}`} modal={modal} frame={placed} arguments={args} presentationId={frame.id} frameIndex={nearestIndex >= 0 ? nearestIndex + 1 : 0} rail={rail} alone={alone !== undefined} back={pushed > 0} backTo={backTo} page={level ?? pushedModal ?? document.pages.find(item => item.id === inside)} pushedKind={pushedModal ? 'modal' : level ? 'level' : undefined} closeAlways={level !== undefined || pushedModal !== undefined} top={at === nav.sheets.length - 1}
         onClose={() => ctx.run({ type: 'dismiss', scope: 'current-modal' })} onBack={() => ctx.navigate?.({ type: 'back' })}/>;
     })}
     {win.camera
