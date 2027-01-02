@@ -5,9 +5,9 @@ import { mapNodeAt } from './mapControls';
 import type { EditorPath } from '../../composition-editor';
 
 /**
- * The map's Orientation group: Flip Horizontally and Flip Vertically (both on is the owner's "invert") beside the vacuum's Rotation. It edits the
- * vacuum source, the one piece every map, area editor and report of that vacuum reads, so it is set once; a Linked tag names that source
- * (`sh.surface-orientation@1`, `build/design/vacuum-map-ctl.md`, Orientation).
+ * The map's Orientation group: Flip Horizontally and Flip Vertically (both on is the owner's "invert") beside the robot's Rotation. It edits the
+ * robot source, the one piece every map, area editor and report of that robot reads, so it is set once; a Linked tag names that source
+ * (`sh.surface-orientation@1`, `build/design/surface-controls.md`, Orientation).
  */
 export default function MapOrientation({ path }: { path: EditorPath }) {
   const { document, onChange } = useRows();

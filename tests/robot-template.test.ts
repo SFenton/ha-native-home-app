@@ -23,5 +23,6 @@ it('wires every fan read and action target to a non-example robot', () => {
     expect(fan?.type).toBe('bound-control');if(fan?.type!=='bound-control')throw new Error('fan');
     const props=fan.props;if (!('optionsFrom' in props)) throw new Error('options');expect(props.optionsFrom?.from).toMatchObject({sourceId:'src-entity',path:['attributes','fan_speed_list']});expect(props.optionsFrom?.current).toMatchObject({from:{sourceId:'src-entity',path:['attributes','fan_speed']}});expect(props.optionsFrom?.action).toMatchObject({domain:'vacuum',service:'set_fan_speed',data:{type:'object',fields:{fan_speed:{type:'control'}}}});
     expect(installed.installed.entry.bindings?.filter(binding=>binding.param==='entity'&&binding.nodeId==='fan').length).toBe(3);
+    const expandedFan=expandRef(ref,installed.installed.entry);const fanNode=expandedFan.type==='stack'?expandedFan.children.find(node=>node.id.endsWith('fan')):undefined; if(fanNode?.type!=='bound-control'||!('options' in fanNode.props))throw new Error('fan');for(const [i,value] of ['quiet','max'].entries()){const action=fanNode.props.options?.[i].action;expect(action).toMatchObject({domain:'vacuum',service:'set_fan_speed',target:{entity_id:{type:'literal',value:entity}},data:{type:'object',fields:{fan_speed:{type:'literal',value}}}});}
   }
 });

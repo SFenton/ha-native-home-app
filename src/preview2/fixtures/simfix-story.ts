@@ -6,8 +6,8 @@ import { deviceStates } from './device-house';
 
 /**
  * The story of the simulator-fidelity fixes (lane `lsimfix`): a made-up house and four pages added to the device-controls fixture
- * for the status chips, the vacuum tiles and sheet, the room cards and the thermostat. Synthetic `demo_` ids only. Open it at
- * `/?preview2=1&fixture=simfix&surface=page:page-sim-vacuums`.
+ * for the status chips, the robot tiles and sheet, the room cards and the thermostat. Synthetic `demo_` ids only. Open it at
+ * `/?preview2=1&fixture=simfix&surface=page:page-sim-robots`.
  */
 
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });

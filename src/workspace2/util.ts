@@ -44,7 +44,7 @@ export const typeNames: Record<string, string> = {
 const plainType = (type: string) => type.replace(/-/g, ' ').replace(/^\w/, letter => letter.toUpperCase());
 
 /**
- * The plain names of a node type's primitives: `vacuum-control` is one node type with fourteen kinds, so the tree names a node by
+ * The plain names of a node type's primitives: `legacy-control` is one node type with fourteen kinds, so the tree names a node by
  * the primitive it is. The kinds stay separate building blocks; only the words differ. `climate-control` is named the same way.
  */
 export const primitiveNames: Record<string, Record<string, string>> = {
@@ -61,7 +61,7 @@ const kindOf = (node: NodeLike): string | undefined => {
   return typeof kind === 'string' ? kind : undefined;
 };
 /**
- * The name the Studio shows for a node type, or, given the node, for the primitive it is ("Vacuum tile", not "Vacuum control").
+ * The name the Studio shows for a node type, or, given the node, for the primitive it is ("Robot tile", not "Robot control").
  * The single source of display names: the tree, the inspector, the breadcrumb and the untitled-node words all come through here.
  */
 export function typeName(type: string | NodeLike): string {

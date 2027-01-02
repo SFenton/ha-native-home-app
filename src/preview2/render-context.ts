@@ -91,7 +91,7 @@ export interface RenderContext {
    */
   live?: { store: LiveHouse; dataSources: CompositionDocument['dataSources'] };
   /**
-   * Reads a map camera's picture (`camera.<vacuum map id>_map_data`) as PNG bytes through the Studio's own server, never from a
+   * Reads a map camera's picture (`camera.<robot map id>_map_data`) as PNG bytes through the Studio's own server, never from a
    * browser to Home Assistant. Absent when the Studio is not connected to Home Assistant: a map then draws as a schematic.
    */
   mapPicture?(cameraEntityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;

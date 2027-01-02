@@ -63,7 +63,7 @@ export type DurationUnit = typeof durationUnits[number];
 export type DateStyle = typeof dateStyles[number];
 /**
  * The cases a text format asks for: `title` capitalizes after each underscore (`sh.pipeline-operands@1`), `words` after each underscore and each space
- * (`sh.text-case-words@1`, its own id so the vacuum's "Wheel Stuck" need not wait for the pipeline).
+ * (`sh.text-case-words@1`, its own id so the robot's "Wheel Stuck" need not wait for the pipeline).
  */
 export const textCases = ['title', 'words'] as const;
 export type TextCase = typeof textCases[number];

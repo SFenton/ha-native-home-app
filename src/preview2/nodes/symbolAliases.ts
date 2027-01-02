@@ -31,7 +31,7 @@ export const symbolAliases: Record<string, LucideIcon> = {
   'speaker.plus.fill': Volume2, 'square.split.2x2': Grid2X2, stairs: Layers, stop: Square, stove: Microwave, suitcase: Briefcase, 'takeoutbag.and.cup.and.straw': Utensils,
   pip: PictureInPicture2, 'pip.enter': PictureInPicture, 'pip.exit': PictureInPicture2,
   'tray.circle.fill': Inbox, 'tv.and.mediabox': Tv, videoprojector: Projector, 'windshield.front.and.heat.waves': Heater, 'xmark.circle': CircleX,
-  // The device controls (settings, vacuum, lights, climate, sprinkler, remote).
+  // The device controls (settings, robot, lights, climate, sprinkler, remote).
   'arrow.counterclockwise': RotateCcw, 'clock.arrow.circlepath': History, eyedropper: Pipette, 'eyedropper.halffull': Pipette, 'eyedropper.full': Pipette, 'lightbulb.led': Lightbulb, paintpalette: Palette, paperclip: Paperclip, 'stop.fill': Square,
   // The condition and hazard names the Weather source can give to any bound Symbol.
   'cloud.fill': Cloud, 'cloud.fog.fill': CloudFog, 'cloud.hail.fill': CloudHail, 'cloud.bolt.fill': CloudLightning, 'cloud.bolt.rain.fill': CloudLightning,

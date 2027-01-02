@@ -76,7 +76,8 @@ export function useEntityPictureResult(entityId: string | undefined, refreshSeco
   useEffect(() => () => { if (held.current.url) URL.revokeObjectURL(held.current.url); }, []);
   return { url, failed };
 }
-export function useHttpImage(reference: HttpRequestRef | undefined, refreshSeconds?: number): string | undefined {
+export function useHttpImage(reference: HttpRequestRef | undefined, refreshSeconds?: number): string | undefined { return useHttpImageResult(reference,refreshSeconds).url; }
+export function useHttpImageResult(reference: HttpRequestRef | undefined, refreshSeconds?: number): { url?: string; failed: boolean } {
   const { env, httpConnected, mode } = useRender();
   const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
   const params: Record<string, unknown> = {};
@@ -88,20 +89,23 @@ export function useHttpImage(reference: HttpRequestRef | undefined, refreshSecon
   }
   const key = reference && ready ? `${reference.requestId}:${canonicalParams(params)}` : undefined;
   const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const held = useRef<{ key?: string; url?: string }>({});
   useEffect(() => {
     let cancelled = false;
+    if (held.current.key !== key) { held.current = { key }; setFailed(false); }
     if (!reference || !key) { setUrl(undefined); return; }
     const saved = getHttpCapture(`http-request-image:${key}`) ?? (Object.keys(params).length === 0 ? getHttpCapture(`http-request-image:${reference.requestId}`) : undefined);
-    if (saved) { remember(key, saved); setUrl(saved); }
-    else if (cache.has(key)) setUrl(cache.get(key));
-    else setUrl(undefined);
+    if (saved) { remember(key, saved); held.current.url = saved; setUrl(saved); setFailed(false); }
+    else if (cache.has(key)) { const found = cache.get(key); held.current.url = found; setUrl(found); setFailed(false); }
+    else if (!held.current.url) setUrl(undefined);
     const load = () => {
       if (!httpConnected) return;
-      void requestImage(key, reference.requestId, params).then(value => { if (!cancelled && value) setUrl(value); });
+      void requestImage(key, reference.requestId, params).then(value => { if (cancelled) return; if (value) { held.current.url = value; setUrl(value); setFailed(false); } else if (!held.current.url) setFailed(true); });
     };
     if (httpConnected) load();
     const timer = mode === 'use' && refreshSeconds && httpConnected ? setInterval(load, refreshSeconds * 1000) : undefined;
     return () => { cancelled = true; if (timer) clearInterval(timer); };
   }, [key, httpConnected, mode, refreshSeconds, captureVersion]);
-  return url;
+  return { url, failed };
 }

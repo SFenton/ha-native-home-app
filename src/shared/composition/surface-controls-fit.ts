@@ -1,7 +1,7 @@
 import { type SurfaceAxis, type SurfaceControls, type SurfaceCorner } from './surface-controls';
 
 /**
- * The fit rule for corner button groups, as a pure function (`build/design/vacuum-map-ctl.md`, "Fit"). The app has the same rule in `MapControlFit`;
+ * The fit rule for corner button groups, as a pure function (`build/design/surface-controls.md`, "Fit"). The app has the same rule in `MapControlFit`;
  * the two are tested with the same inputs and must give the same counts. Everything is in points, and it never reads a device.
  */
 export const CONTROL_SIZE = 44;

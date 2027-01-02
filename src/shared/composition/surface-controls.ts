@@ -7,9 +7,9 @@ import { httpRequestAction } from './http-request';
 import { localValueSchema } from './shell';
 
 /**
- * Orientation and corner button groups for any surface that draws a picture: a vacuum's map today, an image or camera surface later.
- * The shapes are shared on purpose (`sh.surface-orientation@1`, `sh.surface-controls@1`); `vacuum.ts` only says where they sit and
- * which commands its source supports. Design: `build/design/vacuum-map-ctl.md`.
+ * Orientation and corner button groups for any surface that draws a picture: a robot's map today, an image or camera surface later.
+ * The shapes are shared on purpose (`sh.surface-orientation@1`, `sh.surface-controls@1`); `legacy module` only says where they sit and
+ * which commands its source supports. Design: `build/design/surface-controls.md`.
  */
 const object = z.strictObject;
 
@@ -33,7 +33,7 @@ export type SurfaceAxis = 'row' | 'column';
 /** The most buttons in a group; the fit rule, not this limit, decides how many show. */
 export const MAX_GROUP_BUTTONS = 8;
 
-/** The surface's own action (a vacuum's Locate): it hides while the source cannot run it. */
+/** The surface's own action (a robot's Locate): it hides while the source cannot run it. */
 const surfaceAction = object({ type: z.literal('surface'), command: z.enum(['reset-view', 'zoom-in', 'zoom-out', 'toggle-draw', 'clear-zones']) });
 /** What a button does: a map action, a source command, a plain service call, or navigation. */
 const buttonAction = z.union([surfaceAction, callServiceSchema, sequenceActionSchema, httpRequestAction, object({ type: z.literal('set-local'), stateId: id, value: localValueSchema }), navigationAction]);

@@ -77,6 +77,13 @@ export function nudge(rect: Rect, direction: Point, t: Transform, minimum: Point
   const sx = Math.max(.02, minimum[0] / 2), sy = Math.max(.02, minimum[1] / 2);
   return moveRect(rect, [v[0] * sx, v[1] * sy], editable);
 }
+/** The content edge that moves in a screen direction, after undoing flips then rotation. */
+export function resizeScreen(rect: Rect, direction: Point, t: Transform, minimum: Point = [.02, .02], editable: Rect = [0, 0, 1, 1]): Rect {
+  const o=t.orientation??defaultOrientation, v=rotate(mirror(direction,o),(360-o.rotationDegrees)%360);
+  const sx=Math.max(.02,minimum[0]/2), sy=Math.max(.02,minimum[1]/2);
+  if(v[0]) return resizeRect(rect,v[0]>0?1:0,[v[0]>0?rect[2]+sx:rect[0]-sx,rect[1]],editable,minimum);
+  return resizeRect(rect,v[1]>0?2:0,[rect[0],v[1]>0?rect[3]+sy:rect[1]-sy],editable,minimum);
+}
 export function liveZones(value: unknown, frame?: string): Zone[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is Zone => Boolean(item && typeof item === 'object' && Array.isArray(item.rect) && item.rect.length === 4 && item.rect.every(Number.isFinite) && item.rect[0] < item.rect[2] && item.rect[1] < item.rect[3] && typeof item.frameId === 'string' && (frame === undefined || item.frameId === frame)));

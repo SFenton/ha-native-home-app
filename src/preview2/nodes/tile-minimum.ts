@@ -70,7 +70,7 @@ export function stateTileWidths(title: string, discs: number, noGlyph: boolean, 
 
 /**
  * The minimum width a grid child declares, or 0 for none (`UKGridMeasuring.gridMinimumWidth`). Only a tile with controls of its own
- * declares one: the vacuum tile (`UKServerUIVacuumView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
+ * declares one: the robot tile (`UKServerUIRobotView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
  * disc, and the chevron of a Custom Lights tile that opens details); every other node keeps its span. An overview tile and a state tile
  * without buttons are sized by their words, so they tell their grid themselves (`useMinimumReport`).
  */

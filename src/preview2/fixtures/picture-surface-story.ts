@@ -11,7 +11,7 @@ const reset=button('reset','Reset View','arrow.counterclockwise',{type:'surface'
 const ink=(red:number,green:number,blue:number,alpha=1)=>alpha===1?{type:'solid-rgb' as const,red,green,blue}:{type:'rgba' as const,red,green,blue,alpha};
 const lit=<T extends string|number|boolean>(value:T)=>({type:'literal' as const,value});
 const ring=(x:number,y:number,w:number,h:number):[number,number][]=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
-const names=['Entry','Kitchen','Dining','Lounge','Study','Hall','Laundry','Bath','Bedroom','Closet','Office','Pantry','Stairs','Porch','Garage','Utility'];
+const names=['Entry','Kitchen','Dining','Lounge','Study','Hall','Laundry','Bath','Bedroom','Closet','Office','Room 12','Stairs','Porch','Garage','Utility'];
 const regions=names.map((label,i)=>{const col=i%4,row=Math.floor(i/4),x=.05+col*.225,y=.08+row*.21,w=.19,h=.16;const outer=ring(x,y,w,h);return {id:`room-${i}`,label,center:[x+w/2,y+h/2],polygons:[outer,...([1,4,8,13].includes(i)?[ring(x+w*.3,y+h*.3,w*.4,h*.4)]:[])]};});
 const trail=Array.from({length:250},(_,i)=>{const t=i/249;return [.08+t*.82,.87-.17*Math.sin(t*Math.PI*3)-.06*Math.cos(t*Math.PI*8)];});
 const pins=[{id:'robot',at:[.43,.66],angle:35,symbol:'location.north.fill',label:'Robot'},{id:'dock',at:[.84,.82],angle:145,symbol:'house',label:'Dock'}];
