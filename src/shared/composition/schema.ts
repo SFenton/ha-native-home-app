@@ -10,7 +10,6 @@ import { CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, climateMenusSchema
 import { roomDeviceControlSchema, roomDeviceSourceSchema } from './room-devices';
 import { bedroomPropsSchema, bedroomSourceSchema, bedroomTileSchemas } from './bedroom';
 import { remoteControlSchema, remoteFeedbackSchema, remoteSourceSchema } from './remote';
-import { vacuumControlSchema, vacuumDescriptorSchema, type VacuumControl } from './vacuum';
 import { playerActionSchema, streamSourceSchema } from './stream';
 import { deviceProviderSchemas, deviceControlSchemas } from './device-providers';
 import { stateStyleLibrarySchema, stateTileBindingSchema } from './state-styles';
@@ -34,6 +33,7 @@ import { presentActionSchema, presentParametersSchema } from './present-action';
 import { structuredReadSchema } from './structured-read';
 import { repeatCollectionProps } from './repeat-collection';
 import { carouselPresentationFields } from './carousel';
+import { pictureSurfaceProps, type PictureSurface } from './picture-surface';
 
 export { badgeSchema };
 
@@ -240,7 +240,7 @@ const inkAppearance = object({
  */
 export const inkSchema = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance]);
 /** An ink, or one chosen by rule (`sh.ink-rules@1`): the first case that holds, else `otherwise`. A text, a shape, a symbol, and a stack's fill and border take it. */
-const ruledInk = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance, conditional(inkSchema)]);
+export const ruledInk = z.discriminatedUnion('type', [solidFill, rgbaFill, inkAppearance, conditional(inkSchema)]);
 /** How a text is sized and set (`sh.text-style@1`): its weight, whether digits are monospaced, and a point size that scales with Dynamic Type. */
 const fontSchema = object({
   weight: z.enum(['ultra-light', 'thin', 'light', 'regular', 'medium', 'semibold', 'bold', 'heavy', 'black']).optional(),
@@ -1082,9 +1082,9 @@ export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' 
 /** One area of a tab container (`sh.tab-blocks@1`): children drawn once for `tabs` (every tab, or the listed ones), in order with the other areas. */
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
 export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | RemoteImageNode | z.infer<typeof settingsControl> | z.infer<typeof sprinklerControl>
+ | { id: string; title: string; type: 'picture-surface'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; props: PictureSurface }
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
-
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: z.infer<typeof gridProps>; children: CompositionNode[];
 } | {
@@ -1113,10 +1113,10 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
  | z.infer<typeof chartNode> | z.infer<typeof gaugeNode>
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
+  object({ ...node, type: z.literal('picture-surface'), props: pictureSurfaceProps }),
   sprinklerControl, videoNode,
-  textNode, navigationTile, stateTile, weatherPanel, settingsLink, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema,
+  textNode, navigationTile, stateTile, weatherPanel, settingsLink, roomDeviceControlSchema, bedroomControl, remoteNode,
   object({ ...node, type: z.literal('tile-grid'), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
-
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
   pinnedActions.extend({ children: z.array(compositionNodeSchema).max(1).optional() }),
   infoBox, inlineAlert, statusPill, scheduleEditor,
@@ -1297,7 +1297,6 @@ const source = z.discriminatedUnion('kind', [
     ...deviceProviderSchemas,
     bedroomSourceSchema,
     remoteSourceSchema,
-    object({ id, kind: z.literal('model'), model: z.literal('vacuum@1'), inputs: vacuumDescriptorSchema }),
     object({ id, kind: z.literal('model'), model: z.literal('profile-account@1') }),
     streamSourceSchema,
     object({ id, kind: z.literal('model'), model: z.literal('sprinkler-state@1'),

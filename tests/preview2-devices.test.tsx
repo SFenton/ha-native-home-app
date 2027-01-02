@@ -14,7 +14,7 @@ import { settingsKinds } from '../src/shared/composition/settings';
 afterEach(cleanup);
 
 const document = deviceControls.document as unknown as CompositionDocument;
-const types = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
+const types = ['settings-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
 const nodes: CompositionNode[] = [];
 const collect = (node: CompositionNode) => { nodes.push(node); compositionChildren(node).forEach(collect); };
 document.pages.forEach(page => page.components.forEach(collect));
@@ -27,21 +27,6 @@ function mount(page: string, over: Partial<Preview2Props> = {}) {
 }
 const frame = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`[data-sel="node:${id}"]`)!;
 const typeOnPage = (type: string) => document.pages.find(page => page.components.some(function has(node: CompositionNode): boolean { return node.type === type || compositionChildren(node).some(has); }))!.id;
-function vacuumChoices() {
-  const copy = structuredClone(document);
-  const page = copy.pages.find(item => item.id === 'page-vacuum')!;
-  const choice = (id: string, title: string, entityId: string): CompositionNode => ({
-    id, title, type: 'vacuum-control', layout: { span: 1 },
-    props: { sourceId: 'demo-vacuum', primitive: { kind: 'choice', entityId, selection: 'autoClean' } },
-  });
-  page.components.push(
-    choice('vac-auto-off', 'Auto Kitchen', 'switch.demo_skip_kitchen'),
-    choice('vac-auto-on', 'Auto Media', 'switch.demo_skip_media'),
-    choice('vac-auto-studio', 'Auto Studio', 'switch.demo_skip_studio'),
-  );
-  return copy;
-}
-
 describe('the device-controls fixture', () => {
   it('is a synthetic document the schema accepts, with every kind of the six types', () => {
     expect(compositionDocumentSchema.safeParse(document).success).toBe(true);
@@ -49,7 +34,6 @@ describe('the device-controls fixture', () => {
     expect(JSON.stringify(document)).not.toMatch(/"(?:light|switch|sensor|climate|vacuum|valve|select)\.(?!demo_)/);
     const kinds = (type: string) => new Set(nodes.filter(node => node.type === type).map(kindOf));
     expect(kinds('settings-control').size).toBe(settingsKinds.length);
-    expect(kinds('vacuum-control').size).toBe(14);
     expect(kinds('climate-control').size).toBe(12);
     expect(kinds('sprinkler-control').size).toBe(18);
     expect(kinds('remote-control').size).toBe(10);
@@ -76,11 +60,6 @@ describe('the device-controls fixture', () => {
 
   it('draws unavailable and loading states from the node own text, never blank', () => {
     const none: House = houseFrom({ states: [] });
-    const { container, unmount } = mount('page-vacuum', { house: none });
-    expect(frame(container, 'vac-card').textContent).toContain('Unavailable');
-    expect(frame(container, 'vac-battery').textContent).toContain('Unavailable');
-    expect(frame(container, 'vac-map').textContent).toContain('Map unavailable');
-    unmount();
     const waiting = mount('page-climate', { house: undefined });
     expect(frame(waiting.container, 'cl-st-state').textContent).toContain('Loading');
     waiting.unmount();
@@ -164,86 +143,6 @@ describe('settings-control', () => {
     expect(slot().querySelector('input, button, [role="button"]')).toBeNull();
     view.rerender(<Preview2 {...view.props} house={house('solo_trip', '')} mode="edit"/>);
     expect(slot()).not.toBeNull();
-  });
-});
-
-describe('vacuum-control', () => {
-  it('shows the robot state, battery, dock, consumables and rooms from the house', () => {
-    const { container } = mount('page-vacuum');
-    expect(frame(container, 'vac-card').textContent).toContain('Docked • 87%');
-    expect(frame(container, 'vac-status').textContent).toContain('Docked');
-    expect(frame(container, 'vac-battery').textContent).toContain('87%');
-    expect(frame(container, 'vac-dock').textContent).toContain('Idle');
-    expect(frame(container, 'vac-brush').textContent).toContain('233 h');
-    expect(frame(container, 'vac-notices').textContent).toContain('No notices');
-    expect(frame(container, 'vac-settings').textContent).toMatch(/Fan\s*Max/);
-    // One switch for the automation, not a row per room (`UKServerUIVacuumView`'s `auto-clean`).
-    expect(frame(container, 'vac-auto-list').textContent).toMatch(/Auto-Clean\s*Enabled/);
-    expect(within(frame(container, 'vac-auto-list')).getAllByRole('switch')).toHaveLength(1);
-    expect(frame(container, 'vac-choice-k').querySelector('[aria-label=Selected]')).not.toBeNull();
-    expect(frame(container, 'vac-map').querySelector('[role=img]')!.getAttribute('aria-label')).toBe('Main Floor map');
-  });
-
-  it('opens the sheet from the card in Use and toggles a room choice without a service', () => {
-    const calls: string[] = [];
-    const { container, props } = mount('page-vacuum', { mode: 'use', onSimulatedCall: summary => calls.push(summary) });
-    fireEvent.click(within(frame(container, 'vac-choice-l')).getByRole('button'));
-    expect(calls).toEqual(['input_boolean.demo_zone_living: toggle']);
-    fireEvent.click(within(frame(container, 'vac-card')).getByRole('button', { name: 'Open Main Floor' }));
-    expect(props.onSurfaceChange).toHaveBeenCalledWith({ kind: 'modal', id: 'modal-demo' });
-  });
-
-  it('round-trips Auto-Clean room choices with explicit targets and the shown overlay state', () => {
-    const choices = vacuumChoices(), calls: string[] = [], overlays: Overlay[] = [];
-    const house = deviceHouse();
-    function Held() {
-      const [overlay, setOverlay] = useState(emptyOverlay);
-      const update = (next: Overlay) => { overlays.push(next); setOverlay(next); };
-      return <><button type="button" onClick={() => setOverlay(emptyOverlay)}>Reset</button>
-        <Preview2 document={choices} mode="use" surface={{ kind: 'page', id: 'page-vacuum' }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
-          window={previewWindows[0]} bezel={false} house={house} overlay={overlay} onOverlayChange={update}
-          onSimulatedCall={summary => calls.push(summary)}/></>;
-    }
-    const { container } = render(<Held/>);
-    const tile = (id: string) => frame(container, id);
-    const button = (id: string, title: string, state: string) => {
-      const control = within(tile(id)).getByRole<HTMLButtonElement>('button', { name: title });
-      expect(control.getAttribute('aria-description')).toBe(state);
-      expect(tile(id).textContent).toContain(state);
-      return control;
-    };
-
-    const off = button('vac-auto-off', 'Auto Kitchen', 'Included');
-    expect(off.getAttribute('aria-pressed')).toBe('true');
-    expect(tile('vac-choice-k').querySelector('.sh-dv-choice-face')?.hasAttribute('data-on')).toBe(true);
-    fireEvent.click(off);
-    expect(calls).toEqual(['switch.demo_skip_kitchen: turn on']);
-    expect(overlays).toEqual([{ entities: { 'switch.demo_skip_kitchen': { state: 'on' } }, local: {} }]);
-    expect(button('vac-auto-off', 'Auto Kitchen', 'Skipped').getAttribute('aria-pressed')).toBe('false');
-    expect(tile('vac-choice-k').querySelector('.sh-dv-choice-face')?.hasAttribute('data-on')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(button('vac-auto-off', 'Auto Kitchen', 'Included').getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(button('vac-auto-off', 'Auto Kitchen', 'Included'));
-    fireEvent.click(button('vac-auto-off', 'Auto Kitchen', 'Skipped'));
-    expect(calls).toEqual(['switch.demo_skip_kitchen: turn on', 'switch.demo_skip_kitchen: turn on', 'switch.demo_skip_kitchen: turn off']);
-    expect(button('vac-auto-off', 'Auto Kitchen', 'Included').getAttribute('aria-pressed')).toBe('true');
-
-    fireEvent.click(button('vac-auto-on', 'Auto Media', 'Skipped'));
-    expect(calls.at(-1)).toBe('switch.demo_skip_media: turn off');
-    expect(button('vac-auto-on', 'Auto Media', 'Included').getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it.each([undefined, 'unknown', 'unavailable'])('disables the Auto-Clean choice without a usable skip state (%s)', state => {
-    const calls: string[] = [];
-    const house = houseFrom({ states: deviceStates.flatMap(entity => entity.entityId !== 'switch.demo_skip_studio' ? [entity] : state ? [{ ...entity, state }] : []) });
-    const { container } = mount('page-vacuum', { document: vacuumChoices(), mode: 'use', house, onSimulatedCall: summary => calls.push(summary) });
-    const blocked = within(frame(container, 'vac-auto-studio')).getByRole<HTMLButtonElement>('button', { name: 'Auto Studio' });
-    expect(blocked.disabled).toBe(true);
-    expect(blocked.getAttribute('aria-pressed')).toBeNull();
-    expect(blocked.getAttribute('aria-description')).toBe('Unavailable');
-    expect(blocked.textContent).toContain('Unavailable');
-    fireEvent.click(blocked);
-    expect(calls).toEqual([]);
   });
 });
 
@@ -449,12 +348,11 @@ describe('device projections', () => {
   it('resolves each model from its entities', () => {
     expect(project('demo-climate-whole').fields).toMatchObject({ phase: 'ready', state: 'heat', isOn: true, hvacAction: 'heating', target: 72, low: 70, high: 76 });
     expect(project('demo-sprinkler').fields).toMatchObject({ batteryPercent: 82, batteryLow: false, hubConnected: true, watering: false, next: '7:00 AM' });
-    expect(project('demo-vacuum').fields).toMatchObject({ state: 'docked', battery: 87, fan: 'max' });
     expect(project('demo-remote').fields).toMatchObject({ isOn: true, volume: .32 });
   });
 
   it('is loading before the first read and unavailable when the lead entity is missing', () => {
-    expect(project('demo-vacuum', false).phase).toBe('loading');
+    expect(project('demo-sprinkler', false).phase).toBe('loading');
     const empty = (id?: string) => id ? undefined : undefined;
     expect(projectDevice(sources.get('demo-sprinkler')!, sources, empty, true)!.phase).toBe('unavailable');
   });

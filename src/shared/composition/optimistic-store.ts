@@ -1,11 +1,11 @@
 import type { Json } from '../types';
-import type { LocalValue } from './shell';
+import { runtimeLocalValue, type RuntimeLocalValue } from './shell';
 import { rowKey } from './pipeline/paging';
 
 export type OptimisticTarget = { type: 'entity'; id: string; path: string[] } | { type: 'pipeline'; sourceId: string; field: string; key: string | number } | { type: 'local'; id: string };
 export interface OptimisticOwner { visualSite: string; controlKey: string; generation: number }
 export interface OptimisticLayer { target: OptimisticTarget; owner: OptimisticOwner; value: Json; op?: 'patch' | 'insert' | 'remove'; at?: 'start' | 'end'; clearOn?: 'confirmation' | 'liveChange'; failsOnTimeout?: boolean; revertMs?: number; holdMs?: number }
-export interface StoreHost { now(): number; later(ms: number, fn: () => void): () => void; changed?(): void; local?(id: string): LocalValue | undefined; setLocal?(id: string, value: LocalValue): void; rows?(sourceId: string): readonly Json[] }
+export interface StoreHost { now(): number; later(ms: number, fn: () => void): () => void; changed?(): void; local?(id: string): RuntimeLocalValue | undefined; setLocal?(id: string, value: RuntimeLocalValue): void; rows?(sourceId: string): readonly Json[] }
 const equal = (a: unknown, b: unknown): boolean => {
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, index) => equal(item, b[index]));
   if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
@@ -26,7 +26,7 @@ export class GenericOptimisticStore {
   private retainedOwners = new Set<string>();
   private failed = new Map<string, { at: number; cancel?: () => void }>();
   private generations = new Map<string, number>();
-  private snapshots = new Map<string, { stateId: string; before?: LocalValue; after: LocalValue }[]>();
+  private snapshots = new Map<string, { stateId: string; before?: RuntimeLocalValue; after: RuntimeLocalValue }[]>();
   constructor(private host: StoreHost) {}
   private notify() { this.host.changed?.(); }
   private same(a: OptimisticOwner, b: OptimisticOwner) { return ownerKey(a) === ownerKey(b); }
@@ -102,20 +102,20 @@ export class GenericOptimisticStore {
     }
     this.notify();
   }
-  snapshot(owner: OptimisticOwner, stateId: string, before: LocalValue, after: LocalValue) {
+  snapshot(owner: OptimisticOwner, stateId: string, before: RuntimeLocalValue, after: RuntimeLocalValue) {
     const key = ownerKey(owner), items = this.snapshots.get(key) ?? [];
     items.push({ stateId, before, after }); this.snapshots.set(key, items);
   }
   accepted(owner: OptimisticOwner) {
-    const snapshot: { stateId: string; before?: LocalValue; after: LocalValue }[] = [];
+    const snapshot: { stateId: string; before?: RuntimeLocalValue; after: RuntimeLocalValue }[] = [];
     for (const layers of this.layers.values()) for (const layer of layers) {
       if (!this.same(layer.owner, owner)) continue;
       if (layer.target.type === 'entity' && layer.target.path.length === 1 && layer.target.path[0] === 'state' && layer.holdMs) { layer.acceptedAt = this.host.now(); continue; }
       if (layer.target.type === 'pipeline') { layer.acceptedAt = this.host.now(); continue; }
       if (layer.target.type !== 'local') continue;
       const val = layer.value;
-      if (typeof val !== 'string' && typeof val !== 'number' && typeof val !== 'boolean') continue;
-      const next = { type: typeof val, value: val } as LocalValue;
+      const next = runtimeLocalValue(val);
+      if (!next) continue;
       snapshot.push({ stateId: layer.target.id, before: this.host['local']?.(layer.target.id), after: next });
       this.host.setLocal?.(layer.target.id, next);
     }

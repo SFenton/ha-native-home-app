@@ -63,7 +63,7 @@ export type DurationUnit = typeof durationUnits[number];
 export type DateStyle = typeof dateStyles[number];
 /**
  * The cases a text format asks for: `title` capitalizes after each underscore (`sh.pipeline-operands@1`), `words` after each underscore and each space
- * (`sh.text-case-words@1`, its own id so the vacuum's "Wheel Stuck" need not wait for the pipeline).
+ * (`sh.text-case-words@1`, its own id so the robot's "Wheel Stuck" need not wait for the pipeline).
  */
 export const textCases = ['title', 'words'] as const;
 export type TextCase = typeof textCases[number];
@@ -314,6 +314,7 @@ export interface ExpressionFacts {
   needs: Set<string>;
   presentArgs?: { name: string; path: string[]; pointer: string }[];
   localStates?: string[];
+  localReads?: { stateId: string; kind: ReadKind; pointer: string }[];
 }
 
 export type BudgetScopeKind = 'expression' | 'predicate' | 'flow-operand' | 'flow-condition';
@@ -381,6 +382,7 @@ class Checker implements ExpressionFacts {
   needs = new Set<string>();
   presentArgs: NonNullable<ExpressionFacts['presentArgs']> = [];
   localStates: string[] = [];
+  localReads: NonNullable<ExpressionFacts['localReads']> = [];
   private inLambda = false;
   private budget = 0;
   /** Nodes left for the condition being walked; unlimited for a document predicate, whose shipped limits are the operand ones. */
@@ -466,7 +468,8 @@ class Checker implements ExpressionFacts {
           }
           if (value.as === 'list') this.needs.add('collection-ops');
         } else if (value.from.type === 'local-state') {
-          if (value.as === 'list') this.add('invalid_combination', at('as'));
+          if (value.as === 'list') this.needs.add('local-state-list');
+          this.localReads.push({ stateId: value.from.stateId, kind: value.as, pointer: at('as') });
           this.needs.add('local-state-read'); this.localStates.push(value.from.stateId);
         } else {
           if (this.flow !== 'form' && !(this.flow === 'action' && value.from.type === 'result')) this.add('invalid_combination', at('from'));
@@ -773,6 +776,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
   needs = new Set<string>();
   presentArgs: NonNullable<ExpressionFacts['presentArgs']> = [];
   localStates: string[] = [];
+  localReads: NonNullable<ExpressionFacts['localReads']> = [];
   private inLambda = false;
   private budget = 0;
   /** Nodes left for the condition being walked; unlimited for a document predicate, whose shipped limits are the operand ones. */
@@ -843,7 +847,8 @@ const PlainChecker = class Checker implements ExpressionFacts {
           }
           if (value.as === 'list') this.needs.add('collection-ops');
         } else if (value.from.type === 'local-state') {
-          if (value.as === 'list') this.add('invalid_combination', at('as'));
+          if (value.as === 'list') this.needs.add('local-state-list');
+          this.localReads.push({ stateId: value.from.stateId, kind: value.as, pointer: at('as') });
           this.needs.add('local-state-read'); this.localStates.push(value.from.stateId);
         } else {
           if (this.flow !== 'form' && !(this.flow === 'action' && value.from.type === 'result')) this.add('invalid_combination', at('from'));

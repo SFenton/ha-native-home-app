@@ -15,3 +15,5 @@ export { doorTile } from './door-tile';
 export { coverTile } from './cover-tile';
 export { roomOverview } from './room-overview';
 export { weatherSummary } from './weather-summary';
+export { robotCard } from './robot-card';
+export { robotSheet } from './robot-sheet';

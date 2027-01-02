@@ -5,7 +5,7 @@ import { symbolUnavailable } from './symbol-unavailable';
 import { presentActionSchema } from './present-action';
 
 /**
- * The slot shapes several nodes share, kept apart from `schema.ts` so a node's own module (the vacuum, the surface controls) can use them
+ * The slot shapes several nodes share, kept apart from `schema.ts` so a node's own module (the robot, the surface controls) can use them
  * without importing the whole document schema.
  */
 const object = z.strictObject;

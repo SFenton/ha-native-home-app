@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { CompositionActionSlot, CompositionDocument, CompositionNode } from '../shared/composition/schema';
-import type { LocalField, LocalValue } from '../shared/composition/shell';
+import type { LocalField, RuntimeLocalValue } from '../shared/composition/shell';
 import type { Json } from '../shared/types';
 import type { Environment } from './evaluate';
 import type { House, Overlay } from './projections';
@@ -38,7 +38,7 @@ export interface RenderContext {
   /** The declared local field, if any. */
   field(stateId: string): LocalField | undefined;
   /** The current value of a local field: the overlay's write, else its initial value. */
-  local(stateId: string): LocalValue | undefined;
+  local(stateId: string): RuntimeLocalValue | undefined;
   /** Runs an action in Use mode; a no-op in Edit. `control` is the new value of the control that sent it; `scope` is the cell of a repeat the action is in; `sender` is the leading column of a split, so a push from it cuts the trailing column first. */
   run(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, sender?: string): void | Promise<unknown>;
   dispatch?(action: CompositionActionSlot, control?: Json, scope?: ItemScope, controlValues?: Record<string, Json>, onComplete?: (ok: boolean) => void, sender?: string): void;
@@ -91,7 +91,7 @@ export interface RenderContext {
    */
   live?: { store: LiveHouse; dataSources: CompositionDocument['dataSources'] };
   /**
-   * Reads a map camera's picture (`camera.<vacuum map id>_map_data`) as PNG bytes through the Studio's own server, never from a
+   * Reads a map camera's picture (`camera.<robot map id>_map_data`) as PNG bytes through the Studio's own server, never from a
    * browser to Home Assistant. Absent when the Studio is not connected to Home Assistant: a map then draws as a schematic.
    */
   mapPicture?(cameraEntityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;

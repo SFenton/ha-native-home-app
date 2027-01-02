@@ -71,8 +71,7 @@ import ChoicesGroup from './layout/ChoicesGroup';
 import ChildPosition from './layout/ChildPosition';
 import RepeatProposal from './repeats/RepeatProposal';
 import { pieceText, repeatedText } from './repeats/repeatWords';
-import MapOrientation from './controls/MapOrientation';
-import MapButtons from './controls/MapButtons';
+import PictureSurfaceInspector from './controls/PictureSurfaceInspector';
 import { DialControlInspector, ThermostatInspector } from './dial/DialControlInspector';
 import { isThermostatDial } from '../shared/composition/dial-control-edit';
 import LogicEditor from './data/logic/LogicEditor';
@@ -141,7 +140,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   // The root of a linked component edits the body for everything but its Width, which is this place's own (the reference's `layout.span`).
   // The Tabs list, the Tab Bar group and the Position group draw what these fields hold; a generic row for them would be a second copy.
   // A map draws its Orientation and Map Buttons groups itself: `locate` follows the buttons and `controls` is the list they edit.
-  const isMap = nodeType === 'vacuum-control' && (node as { props?: { primitive?: { kind?: string } } }).props?.primitive?.kind === 'map';
+  const isMap = nodeType === 'picture-surface';
   const readout = nodeType === 'status-pill';
   const projection = nodeType === 'state-tile' ? (node as { binding?: { projection?: string } }).binding?.projection : undefined;
   const projectedFace = projection !== undefined;
@@ -217,7 +216,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (tileGrid ? {
         look: own('props/groups', <GroupsRow path={path}/>),
       } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { what: <LayoutRows path={path}/>, behaviour: <><SectionRows path={path}/><ControlRows path={path}/><SwipeRows path={path}/><CheckRows path={path}/></>, states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
-    {isMap && <><MapOrientation path={path}/><MapButtons path={path}/></>}
+    {isMap && <PictureSurfaceInspector path={path}/>}
     <ChildPosition path={path}/>
   </>;
   // While fields are chosen the boxes form one group, named for what they do.
@@ -335,7 +334,7 @@ export function NodeMenuItems({ ws, path, selectionKey, onError, onMoveTo }: { w
       <Menu.Item className="w2-menu-item" disabled={position === 0} onClick={() => run(() => ws.studio.apply(moveNodeBy(document, path, -1)))}>Move Up</Menu.Item>
       <Menu.Item className="w2-menu-item" disabled={position >= siblings - 1} onClick={() => run(() => ws.studio.apply(moveNodeBy(document, path, 1)))}>Move Down</Menu.Item>
       {onMoveTo && <Menu.Item className="w2-menu-item" onClick={onMoveTo}>Move To…</Menu.Item>}
-      {entry?.kind === 'node' && (entry.node?.type === 'state-tile' || (entry.node as { props?: { primitive?: { kind?: string } } })?.props?.primitive?.kind === 'map') && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(putControlsOnTop(document, path)))}>Put Controls on Top</Menu.Item>}
+      {entry?.kind === 'node' && (entry.node?.type === 'state-tile' || entry.node?.type === 'picture-surface') && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(putControlsOnTop(document, path)))}>Put Controls on Top</Menu.Item>}
       {entry?.kind === 'node' && entry.node?.type === 'overlay' && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(takeOffOverlay(document, path)))}>Take Off the Overlay</Menu.Item>}
       <ChangeListIconItem rowKey={selectionKey}/>
       <Menu.Separator className="w2-menu-sep"/>

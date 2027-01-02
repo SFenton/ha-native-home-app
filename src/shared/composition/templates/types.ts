@@ -4,7 +4,7 @@ import type { Json } from '../../types';
 
 export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras' | 'layout' | 'weather';
 export interface TemplateEntity { entityId: string; deviceClass?: string }
-export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image', 'section', 'status-rail', 'carousel', 'repeat'] as const;
+export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image', 'section', 'status-rail', 'carousel', 'repeat', 'picture-surface'] as const;
 export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
 export interface TemplateQuestion {
   readonly param: string;

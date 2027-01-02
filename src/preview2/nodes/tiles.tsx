@@ -5,8 +5,8 @@ import { onGroundInk, solidColor } from '../../shared/composition/fill-css';
 import { useElementWidth } from '../useElementWidth';
 import { useMinimumReport } from '../grid-groups';
 import { TILE_CHEVRON, TILE_PADDING } from '../grid';
-import { discTileWidths, overviewTileWidths, plainStateTileMinimum, stateTileWidths } from './tile-minimum';
-import { tileFit } from './vacuum';
+import { discTileWidths, overviewTileWidths, plainStateTileMinimum, stateTileWidths, tileFit } from './tile-minimum';
+
 import { shownEntity, viewerResident } from '../projections';
 import { useRender } from '../render-context';
 import { isStateTileFaceBinding, isStateTileWakeFaceBinding, resolveTileStyle, ruleFor, type StateTileStyleBinding } from '../../shared/composition/state-styles';

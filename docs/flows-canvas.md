@@ -6,6 +6,10 @@ have shipped. Source baseline: `697f638d5e84a2d313f75be70f933c383b1a6afc`.
 The existing [design](design.md) and [composition contract](native-composition.md)
 still govern everything not changed here.
 
+Picture-surface layer items, selection operands and corner controls use the same
+logic boundary adapters as other nodes. List local state is an operand-backed
+collection; item scope is available only inside its layer or action.
+
 W04 parameter values can read local state or a presentation argument; request
 and refresh operands enter through those parameters. The Studio's `Try values`
 are local authoring inputs, never publication data. The shared clock requires

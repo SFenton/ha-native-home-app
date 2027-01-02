@@ -26,7 +26,7 @@ export interface TileType {
   /** What the picker, the palette and a drag call this entry. One node type can have several entries (a Command and a Toggle are both a `bound-control`), so it is not always the node type. */
   key: string;
   /** A model source chosen before anything is added. */
-  asks?: 'robot' | 'inline-alert' | 'status' | 'video';
+  asks?: 'inline-alert' | 'status' | 'video';
   /** The app's name for it (spec section 10, "Add picker"). */
   name: string;
   /** A Lucide icon name for the picker's grid (the Studio's own stand-in glyph). */
@@ -47,7 +47,7 @@ const makeTemplate = (template: MakerTemplate, { document, entityId = template.s
   const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
   const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
   const ref = templateRef(template, nodeId('tile'), result.installed, { entityId, deviceClass, name });
-  if (template.companion) { const companion = templateById(template.companion.templateId); if (companion) { const modalId = `viewer-${ref.id}`; const installed = installTemplate(result.document, companion, entityId); const entry = installed.installed.entry; const baseModal = document.modals[0]; const sheet = { ...document.pages[0], toolbar: { type: 'replace' as const, groups: [] }, id: modalId, title: name ?? 'Camera', icon: symbol('video'), navigation: undefined, presentation: { type: 'sheet' as const, width: 'page' as const, height: { type: 'full' as const }, appearance: 'dark' as const, placement: 'canonical-sheet@1' as const, grabber: 'canonical' as const, navigation: 'local-stack@1' as const, close: { type: 'close' as const, visibility: 'root-only' as const, placement: 'trailing' as const, rail: 'keep-horizontal-when-allowed' as const, guard: { type: 'none' as const } } }, components: [templateRef(companion, `viewer-${ref.id}`, installed.installed, { entityId, name })] }; const { navigation: _navigation, ...modal } = sheet; const own = (ref as any).args ?? {}; const linked = components.map(item => item.id === template.id ? { ...item, node: { ...item.node, action: { type: 'present' as const, modalId, arguments: {}, ifPresented: 'reject' as const } } as CompositionNode } : item); return { node: { ...ref, args: { ...own } }, sources: [], components: [...linked, ...((installed.document.componentLibrary ?? []).filter(item => !result.document.componentLibrary?.some(old => old.id === item.id)))], stateStyles, modals: [modal as any] }; } }
+  if (template.companion) { const companion = templateById(template.companion.templateId); if (companion) { const modalId = `viewer-${ref.id}`; const installed = installTemplate(result.document, companion, entityId); const entry = installed.installed.entry; const baseModal = document.modals[0]; const sheet = { ...document.pages[0], toolbar: { type: 'replace' as const, groups: [] }, id: modalId, title: name ?? 'Camera', icon: symbol('video'), navigation: undefined, presentation: { type: 'sheet' as const, width: 'page' as const, height: { type: 'full' as const }, appearance: 'dark' as const, placement: 'canonical-sheet@1' as const, grabber: 'canonical' as const, navigation: 'local-stack@1' as const, close: { type: 'close' as const, visibility: 'root-only' as const, placement: 'trailing' as const, rail: 'keep-horizontal-when-allowed' as const, guard: { type: 'none' as const } } }, components: [templateRef(companion, `viewer-${ref.id}`, installed.installed, { entityId, name })] }; const { navigation: _navigation, ...modal } = sheet; const own = (ref as any).args ?? {}; const linked = components.map(item => { if (item.id !== template.id) return item; const action = { type: 'present' as const, modalId, arguments: {}, ifPresented: 'reject' as const }; const node = item.node.type === 'stack' && template.id === 'robot-card' ? { ...item.node, children: item.node.children.map((child, index) => index === 0 ? { ...child, action } : child) } : { ...item.node, action }; return { ...item, node: node as CompositionNode }; }); return { node: { ...ref, args: { ...own } }, sources: [], components: [...linked, ...((installed.document.componentLibrary ?? []).filter(item => !result.document.componentLibrary?.some(old => old.id === item.id)))], stateStyles, modals: [modal as any] }; } }
   return { node: ref, sources: [], components, stateStyles };
 };
 const sourceFor = (document: CompositionDocument, make: (id: string) => Source, find: (source: Source) => boolean, base: string): { source: Source; created: Source[] } => {
@@ -199,24 +199,14 @@ const entries: readonly Entry[] = [
     return { sources: created, node: { ...base('readout', name ?? 'New Readout'), type: 'status-pill', icon: symbol('gauge'), props: { value, detail: literal(''), tone: 'neutral', unavailableText: 'Unavailable' } } as CompositionNode };
   } },
   // A robot's map: it asks "Map of" first, and takes its robot from the document's own model sources.
-  { type: 'vacuum-control', key: 'map', name: 'Map', glyph: 'map', asks: 'robot', make: () => { throw new Error('Choose a robot first.'); } },
+  { type: 'picture-surface', key: 'map', name: 'Picture Surface', glyph: 'map', make: () => makeMap('', 'Picture') },
 ];
 /** The catalog: every entry with its key (the node type unless it says otherwise). */
 export const tileTypes: readonly TileType[] = entries.map(entry => ({ ...entry, key: entry.key ?? entry.type }));
 
-/** The map of a robot: the primitive's starting values, over the document's model source. */
 export function makeMap(sourceId: string, title: string): Made {
-  const node = { ...base('map', `${title} map`), type: 'vacuum-control', props: { sourceId, primitive: { kind: 'map', overlay: 'rooms', height: 300, runtimeHeight: 400, label: `${title} map`, loadingText: 'Loading', unavailableText: 'Unavailable', locate: true } } } as CompositionNode;
+  const node = { ...base('map', title), type: 'picture-surface', props: { size: { type: 'height', points: 300 }, label: literal(title), ...(sourceId ? { image: { type: 'entity-picture', sourceId } } : { contentAspect: { type: 'literal', value: 1 } }), layers: [{ id: 'regions', kind: 'regions', items: { type: 'literal', value: [] }, style: {} }], loadingText: 'Loading', unavailableText: 'Unavailable' } } as CompositionNode;
   return { node, sources: [] };
-}
-
-/** The robots a document has: its `vacuum@1` sources, with the name the descriptor gives them. */
-export function robotsOf(document: CompositionDocument): { sourceId: string; title: string; entityId: string }[] {
-  return document.dataSources.flatMap(source => {
-    if (source.kind !== 'model' || (source as { model?: string }).model !== 'vacuum@1') return [];
-    const inputs = (source as unknown as { inputs: { title?: string; entityId?: string } }).inputs;
-    return [{ sourceId: source.id, title: inputs.title ?? source.id, entityId: inputs.entityId ?? '' }];
-  });
 }
 
 /**
