@@ -198,7 +198,7 @@ describe('pick 7: the States group of a state tile', () => {
     const options = await open('Show state');
     expect(options.find(item => item.textContent?.startsWith('Closed'))?.textContent).toContain('Edited');
     expect(options.find(item => item.textContent?.startsWith('Open'))?.textContent).not.toContain('Edited');
-    await act(async () => { fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' }); });
+    await act(async () => { fireEvent.keyDown(options[0].closest('[role="listbox"]')!, { key: 'Escape' }); });
     fireEvent.click(screen.getByRole('button', { name: 'Reset Closed' }));
     expect(view.binding().overrides).toBeUndefined();
     expect(screen.queryByRole('button', { name: 'Reset Closed' })).toBeNull();

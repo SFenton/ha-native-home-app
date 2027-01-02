@@ -20,12 +20,18 @@ const offset = (el: HTMLElement, child: HTMLElement, geometry: CarouselGeometry,
   if (child.offsetLeft > 0) return child.offsetLeft - el.offsetLeft;
   return geometry.snapStops[index] ?? geometry.pageStops[index] ?? 0;
 };
+const naturalHeight = (element: HTMLElement): number => {
+  const node = element.querySelector<HTMLElement>('.sh-node');
+  const measured = node?.firstElementChild as HTMLElement | null ?? element.firstElementChild as HTMLElement | null ?? element;
+  return measured.getBoundingClientRect().height || measured.offsetHeight;
+};
 export function CarouselTrack({ presentation, gap, label, children, ids, decorative, minHeight = 0, selected, staticPages }: CarouselTrackProps) {
-  const context = useRender(), host = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
+  const context = useRender(), host = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), measurement = useRef<HTMLDivElement>(null);
   const width = useElementWidth(host), regular = context.fold?.regular ?? width >= 600;
   const geometry = carouselLayout({ width, gap, itemCount: children.length, regular, textStep: textStepOf(context.textScale), presentation });
   const { pageCount, pageStops, snapStops, columns, rows, perPage, itemWidth, viewport, edgeInset } = geometry;
-  const [page, setPage] = useState(0), anchor = useRef<string | undefined>(undefined), drag = useRef(0), active = Math.min(page, Math.max(0, pageCount - 1));
+  const [page, setPage] = useState(0), anchor = useRef<string | undefined>(undefined), previousIds = useRef<readonly string[]>([]), pageRef = useRef(0), drag = useRef(0), active = Math.min(page, Math.max(0, pageCount - 1));
+  pageRef.current = active;
   const wasDecorative = useRef(decorative);
   useEffect(() => {
     if (wasDecorative.current && !decorative) { anchor.current = undefined; setPage(0); if (track.current) track.current.scrollLeft = 0; }
@@ -37,19 +43,24 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
   const start = virtual ? Math.max(0, (active - 1) * perPage) : 0;
   const end = virtual ? Math.min(children.length, (active + 2) * perPage) : children.length;
   const mounted = children.slice(start, end);
+  const measuredItems = virtual ? children.slice(0, 100).flatMap((child, index) => index >= start && index < end ? [] : [{ child, index }]) : [];
   const stops = (el: HTMLElement) => {
     const items = Array.from(el.children) as HTMLElement[];
     return current.map((fallback, index) => {
       const at = pageMode ? index * perPage : index, child = items[at - start];
-      return child ? offset(el, child, geometry, index) + (virtual ? start / perPage * geometry.stride : 0) : fallback;
+      return child ? offset(el, child, geometry, index) : fallback;
     });
   };
-  const go = (at: number) => {
+  const scrollPage = (at: number, smooth = true) => {
     const target = Math.max(0, Math.min(pageCount - 1, at)), el = track.current;
     if (!el) return;
     const position = pageMode ? stops(el)[target] ?? pageStops[target] ?? 0 : stops(el)[target * perPage] ?? pageStops[target] ?? 0;
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (typeof el.scrollTo === 'function') el.scrollTo({ left: position * direction(el), behavior: reduced ? 'auto' : 'smooth' }); else el.scrollLeft = position * direction(el);
+    if (typeof el.scrollTo === 'function') el.scrollTo({ left: position * direction(el), behavior: smooth && !reduced ? 'smooth' : 'auto' }); else el.scrollLeft = position * direction(el);
+  };
+  const go = (at: number) => {
+    const target = Math.max(0, Math.min(pageCount - 1, at));
+    scrollPage(target);
     anchor.current = ids?.[target * perPage]; setPage(target);
   };
   const scroll = () => {
@@ -64,28 +75,43 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
     if (!el) return;
     const measure = () => {
       const cells = Array.from(el.children) as HTMLElement[];
-      const heights = cells.slice(0, 100).map(child => {
-        const measured = staticPages ? child.firstElementChild as HTMLElement | null ?? child : child;
-        return measured.getBoundingClientRect().height / scale(el) || measured.offsetHeight;
-      });
-      if (heights.length) setHeight(old => Math.max(minHeight, ...heights, staticPages ? 0 : old));
+      const hidden = Array.from(measurement.current?.children ?? []) as HTMLElement[];
+      const heights = [...cells, ...hidden].slice(0, 100).map(child => naturalHeight(child) / scale(el));
+      if (heights.length) setHeight(old => Math.max(minHeight, ...heights, virtual ? old : 0));
       else setHeight(0);
     };
     measure();
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(measure);
       observer.observe(el);
-      Array.from(el.children).forEach(child => observer.observe(child));
+      const observe = (child: Element) => {
+        observer.observe(child);
+        const node = child.querySelector<HTMLElement>('.sh-node');
+        const inner = node?.firstElementChild ?? child.firstElementChild;
+        if (inner && inner !== child) observer.observe(inner);
+      };
+      Array.from(el.children).forEach(observe);
+      Array.from(measurement.current?.children ?? []).forEach(observe);
       const mutation = typeof MutationObserver !== 'undefined' ? new MutationObserver(measure) : undefined;
       mutation?.observe(el, { subtree: true, childList: true, characterData: true });
+      measurement.current?.querySelectorAll('[data-sel]').forEach(node => node.removeAttribute('data-sel'));
       return () => { observer.disconnect(); mutation?.disconnect(); };
     }
-  }, [children.length, start, end, width, context.textScale, minHeight, staticPages]);
+  }, [children.length, start, end, width, context.textScale, minHeight, staticPages, virtual]);
   useEffect(() => {
-    if (!ids?.length) return;
-    const old = anchor.current ? ids.indexOf(anchor.current) : -1;
-    if (old >= 0) setPage(Math.min(pageCount - 1, Math.floor(old / perPage)));
-    else if (anchor.current) setPage(old => Math.min(old, Math.max(0, pageCount - 1)));
+    const nextIds = ids ?? [], oldIds = previousIds.current;
+    previousIds.current = nextIds;
+    if (!nextIds.length) { anchor.current = undefined; setPage(0); return; }
+    const retained = anchor.current ?? oldIds[pageRef.current * perPage];
+    const found = retained ? nextIds.indexOf(retained) : -1;
+    let target = found >= 0 ? Math.floor(found / perPage) : Math.min(pageRef.current, Math.max(0, pageCount - 1));
+    if (found < 0 && staticPages && oldIds.length) {
+      const prior = oldIds.slice(0, pageRef.current * perPage).reverse().find(id => nextIds.includes(id));
+      if (prior) target = Math.floor(nextIds.indexOf(prior) / perPage);
+    }
+    anchor.current = nextIds[target * perPage];
+    setPage(target);
+    if (oldIds.length) scrollPage(target, false);
   }, [ids?.join('|'), perPage, pageCount]);
   useEffect(() => {
     if (context.mode !== 'edit' || !selected || !track.current) return;
@@ -111,6 +137,7 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
     <div className="sh-carousel-track" ref={track} data-carousel-track="" data-repeat-scroll="" data-testid="repeat-track" data-per={perPage} tabIndex={decorative ? -1 : 0} onKeyDown={key} onScroll={scroll} onPointerDown={() => { drag.current = active; }} onPointerUp={() => { const el = track.current; if (!el) return; const pos = el.scrollLeft * direction(el); const target = carouselSnapOffset(pos, stops(el)); if (typeof el.scrollTo === 'function') el.scrollTo({ left: target * direction(el), behavior: 'auto' }); }} style={{ gridAutoColumns: `${itemWidth}px`, gridTemplateRows: `repeat(${rows}, auto)`, scrollSnapType: `x ${pageMode ? 'mandatory' : 'proximity'}`, paddingInlineStart: virtual ? start / perPage * geometry.stride : 0, paddingInlineEnd: virtual ? (children.length - end) / perPage * geometry.stride : 0 }}>
       {mounted.map((child, local) => { const index = start + local; return <div key={ids?.[index] ?? index} className="sh-carousel-cell" data-page={Math.floor(index / perPage)} data-current={Math.floor(index / perPage) === active ? '' : undefined} data-snap={pageMode ? index % perPage === 0 ? '' : undefined : ''} style={{ gridColumn: Math.floor((index - start) / perPage) * columns + index % columns + 1, gridRow: Math.floor(index % perPage / columns) + 1 }} role="group" aria-roledescription="slide" aria-label={`Page ${Math.floor(index / perPage) + 1} of ${pageCount}`} inert={context.mode === 'use' && !decorative && Math.floor(index / perPage) !== active ? true : undefined}>{child}</div>; })}
     </div>
+    {virtual && <div ref={measurement} className="sh-carousel-measure" aria-hidden="true" inert style={{ width: viewport, gridTemplateColumns: `repeat(${columns}, ${itemWidth}px)`, gap }}>{measuredItems.map(({ child, index }) => <div key={ids?.[index] ?? index} data-carousel-measure={index}>{child}</div>)}</div>}
     {edges && <>{button(false)}{button(true)}</>}
     {(indicator || (buttons && !edges)) && <div className="sh-carousel-footer" data-carousel-chrome="">{!edges && buttons && button(false)}{indicator}{!edges && buttons && button(true)}</div>}
   </div>;

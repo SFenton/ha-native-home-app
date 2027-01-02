@@ -27,5 +27,5 @@ it('installs two numbered copies and removes the standalone status node without 
   expect(numbered.installed.entry.id).toBe('tpl-weather-summary-2');
   const second = installTemplate({ ...initial, componentLibrary: [collision, { ...collision, id: 'tpl-weather-summary-2' }] }, weatherSummary);
   expect(second.installed.entry.id).toBe('tpl-weather-summary-3');
-  expect(readFileSync('src/preview2/nodes/parts.css', 'utf8')).toContain('[data-distribution=spread] > .sh-node[data-type=symbol] + .sh-node[data-type=stack] { margin-inline-end: auto; }');
+  expect(readFileSync('src/preview2/nodes/parts.css', 'utf8')).toContain('[data-distribution=spread] > .sh-node[data-type=symbol] + .sh-node[data-type=stack] { margin-inline-start: 52px; margin-inline-end: auto; }');
 });

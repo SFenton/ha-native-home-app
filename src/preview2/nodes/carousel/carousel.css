@@ -3,6 +3,7 @@
 .sh-carousel-track::-webkit-scrollbar { display: none; }
 .sh-carousel-cell { min-width: 0; min-height: var(--carousel-height, 0px); }
 .sh-carousel-cell[data-snap] { scroll-snap-align: start; scroll-snap-stop: always; }
+.sh-carousel-measure { position: absolute; inset-inline-start: 0; top: 0; display: grid; visibility: hidden; pointer-events: none; }
 .sh-preview2 div.sh-carousel-footer { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; gap: 8px; }
 .sh-preview2 .sh-carousel-indicator { display: flex; align-items: center; justify-content: center; min-height: 44px; color: inherit; font-size: 13px; }
 .sh-preview2 .sh-carousel-indicator > button { display: grid; place-items: center; width: 30px; height: 44px; min-width: 30px; min-height: 44px; padding: 0; color: inherit; background: transparent; border: 0; }

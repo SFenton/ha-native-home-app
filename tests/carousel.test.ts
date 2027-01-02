@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { carouselCurrentPage, carouselLayout } from '../src/shared/composition/carousel-layout';
 import { checkCarouselOptions } from '../src/shared/composition/carousel';
 import type { CarouselInput } from '../src/shared/composition/carousel-layout';
@@ -11,6 +11,24 @@ import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
 import { createSelectionStore } from '../src/preview2/selection-store';
 
 const vectors = JSON.parse(readFileSync('contract/corpus/carousel-layout.json', 'utf8')).cases as (CarouselInput & { name: string; expected: ReturnType<typeof carouselLayout>; currentAtMax: number })[];
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+const context = (): RenderContext => ({ mode: 'use', env: { read: () => ({ status: 'unavailable' }) }, house: {}, overlay: { entities: {}, local: {} }, field: () => undefined, local: () => undefined, run: () => {}, previous: new Map(), store: createSelectionStore() });
+const presentation = { sizing: { type: 'count' as const, compact: 2, regular: 2 }, snap: 'page' as const, indicator: 'pill-dots' as const };
+const cell = (id: string, index: number, height = 40) => createElement('div', { key: id, 'data-index': index, 'data-height': height }, id);
+const draw = (ids: string[], heights: number[] = [], staticPages = false) => createElement(RenderCtx.Provider, { value: context() }, createElement(CarouselTrack, { presentation: staticPages ? { ...presentation, sizing: { type: 'page' } } : presentation, gap: 8, ids, staticPages, children: ids.map((id, index) => cell(id, index, heights[index] ?? 40)) }));
+function geometry() {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+    const index = Number(this.querySelector<HTMLElement>('[data-index]')?.dataset.index ?? this.dataset.index ?? 0);
+    const track = this.closest<HTMLElement>('[data-carousel-track]');
+    const left = this.classList.contains('sh-carousel-cell') ? index * 204 - (track?.scrollLeft ?? 0) : 0;
+    const width = this.classList.contains('sh-carousel-cell') ? 196 : 400;
+    const height = Number(this.querySelector<HTMLElement>('[data-height]')?.dataset.height ?? this.dataset.height ?? 0);
+    return { x: left, y: 0, left, right: left + width, top: 0, bottom: height, width, height, toJSON: () => ({}) };
+  });
+  Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn(function(this: HTMLElement, options: ScrollToOptions) { this.scrollLeft = options.left ?? 0; }) });
+}
 it('matches every shared geometry vector and the explicit last-page tie', () => {
   for (const vector of vectors) {
     const geometry = carouselLayout(vector);
@@ -45,4 +63,51 @@ it('uses round 44-point edge buttons, keyboard navigation and an isolated indica
   expect(readFileSync('src/preview2/nodes/carousel/carousel.css', 'utf8')).toMatch(/width: 44px; height: 44px;[\s\S]*border-radius: 50%/);
   expect(readFileSync('src/preview2/nodes/carousel/carousel.css', 'utf8')).toMatch(/div\.sh-carousel \{[^}]*display: block/);
   expect(readFileSync('src/preview2/nodes/carousel/carousel.css', 'utf8')).toMatch(/div\.sh-carousel-footer \{[^}]*width: 100%/);
+});
+it('scrolls a retained keyed anchor to its new page and falls back to the nearest earlier static page', () => {
+  geometry();
+  const view = render(draw(['a', 'b', 'c', 'd', 'e', 'f']));
+  const track = view.container.querySelector<HTMLElement>('[data-carousel-track]')!;
+  fireEvent.keyDown(track, { key: 'ArrowRight' });
+  view.rerender(draw(['x', 'y', 'a', 'b', 'c', 'd']));
+  expect(view.getByRole('slider').getAttribute('aria-valuenow')).toBe('3');
+  expect(track.scrollLeft).toBe(816);
+  view.unmount();
+  const staticView = render(draw(['a', 'b', 'c'], [], true));
+  const staticTrack = staticView.container.querySelector<HTMLElement>('[data-carousel-track]')!;
+  fireEvent.keyDown(staticTrack, { key: 'ArrowRight' });
+  expect(staticView.getByRole('slider').getAttribute('aria-valuenow')).toBe('2');
+  staticView.rerender(draw(['a', 'c'], [], true));
+  expect(staticView.getByRole('slider').getAttribute('aria-valuenow')).toBe('1');
+  expect(staticTrack.scrollLeft).toBe(0);
+});
+it('remeasures downward up to 100 items and measures the first 100 virtual items immediately', () => {
+  geometry();
+  const callbacks = new Set<() => void>();
+  vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { callbacks.add(callback); } observe() {} disconnect() {} });
+  const view = render(draw(['a', 'b', 'c'], [100, 80, 60]));
+  const root = view.container.querySelector<HTMLElement>('.sh-carousel')!;
+  expect(root.style.getPropertyValue('--carousel-height')).toBe('100px');
+  view.rerender(draw(['a', 'b', 'c'], [40, 30, 20]));
+  act(() => callbacks.forEach(callback => callback()));
+  expect(root.style.getPropertyValue('--carousel-height')).toBe('40px');
+  view.unmount();
+  const ids = Array.from({ length: 120 }, (_, index) => `r${index}`);
+  const heights = ids.map((_, index) => index === 4 ? 140 : 40);
+  const virtual = render(draw(ids, heights));
+  expect(virtual.container.querySelector<HTMLElement>('.sh-carousel')!.style.getPropertyValue('--carousel-height')).toBe('140px');
+  expect(virtual.container.querySelector('[data-carousel-measure="4"]')).not.toBeNull();
+  vi.unstubAllGlobals();
+});
+it('does not add a virtual leading spacer twice to measured stops', () => {
+  geometry();
+  const ids = Array.from({ length: 120 }, (_, index) => `r${index}`);
+  const view = render(draw(ids));
+  const track = view.container.querySelector<HTMLElement>('[data-carousel-track]')!;
+  fireEvent.keyDown(track, { key: 'ArrowRight' });
+  expect(track.scrollLeft).toBe(408);
+  fireEvent.keyDown(track, { key: 'ArrowRight' });
+  expect(track.scrollLeft).toBe(816);
+  fireEvent.keyDown(track, { key: 'ArrowRight' });
+  expect(track.scrollLeft).toBe(1224);
 });
