@@ -5,6 +5,7 @@ import { createFlowSession, type FlowHost } from '../src/shared/composition/form
 import type { FormFlow } from '../src/shared/composition/form-flow';
 import { evaluateOperand } from '../src/shared/composition/evaluator';
 import { CompositionValidationError } from '../src/shared/composition/json';
+import type { Json } from '../src/shared/types';
 
 const literal = (value: string | number) => ({ type: 'literal' as const, value });
 const corpus = (name: string) => JSON.parse(readFileSync(`contract/corpus/${name}.json`, 'utf8'));
@@ -31,6 +32,41 @@ describe('W19 generic fixes', () => {
     if (!ready) { ready = true; session.reconcile(); }
     expect(session.snapshot().draft.choice).toBe(expected);
     if (expected === undefined) expect(session.snapshot().structured?.invalid).toContain('choice');
+  });
+  it('buffers a source-backed initial value that resolves while its choices are still loading', () => {
+    let initial: 'loading' | 'a' = 'loading', ready = false;
+    const definition = flow();
+    definition.initialValues = { choice: { type: 'source', sourceId: 'initial', path: ['value'] } };
+    const session = createFlowSession(definition, { read: () => initial === 'loading' ? { status: 'loading' } : { status: 'value', value: initial } },
+      host(() => ({ state: ready ? 'ready' : 'loading', records: [{ id: 'a' }] })));
+    expect(session.snapshot().draft.choice).toBeUndefined();
+    initial = 'a';
+    session.reconcile();
+    expect(session.snapshot().draft.choice).toBeUndefined();
+    expect(session.snapshot().structured?.invalid).toEqual([]);
+    ready = true;
+    session.reconcile();
+    expect(session.snapshot().draft.choice).toBe('a');
+    expect(session.snapshot().structured?.invalid).toEqual([]);
+  });
+  it.each(['ready', 'loading'] as const)('records an unlisted non-user initial choice when options are %s', state => {
+    let ready = state === 'ready';
+    const definition = flow();
+    definition.draft[0].initial = literal('missing');
+    const session = createFlowSession(definition, environment, host(() => ({ state: ready ? 'ready' : 'loading', records: [{ id: 'a' }] })));
+    ready = true;
+    session.reconcile();
+    expect(session.snapshot().draft.choice).toBeUndefined();
+    expect(session.snapshot().structured?.invalid).toContain('choice');
+  });
+  it('records an unlisted source-backed initial choice without applying a fallback', () => {
+    const definition = flow();
+    definition.initialValues = { choice: { type: 'source', sourceId: 'initial', path: ['value'] } };
+    definition.draft[0].initial = literal('a');
+    const read = (value: Json) => ({ status: 'value' as const, value });
+    const session = createFlowSession(definition, { read: () => read('missing') }, host(() => ({ state: 'ready', records: [{ id: 'a' }] })));
+    expect(session.snapshot().draft.choice).toBeUndefined();
+    expect(session.snapshot().structured?.invalid).toContain('choice');
   });
   it('touches early user edits and never overwrites them with an untouched onEnter assignment', () => {
     let ready = false;

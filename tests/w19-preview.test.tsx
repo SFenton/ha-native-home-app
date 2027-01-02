@@ -5,7 +5,7 @@ import { todoList } from '../src/shared/composition/templates';
 import type { ActionToastOffer } from '../src/shared/composition/action-engine';
 
 describe('W19 Preview2 service simulation', () => {
-  it.each(['todo.add_item', 'script.complete_admin_todo_item', 'donetick.get_task'])('simulates %s without sending to HA', async service => {
+  it.each(['todo.add_item', 'script.example_action', 'demo.get_task'])('simulates %s without sending to HA', async service => {
     const [domain, name] = service.split('.');
     const onCall = vi.fn();
     const { engine } = createPreviewActionEngine({ onCall });
@@ -15,9 +15,9 @@ describe('W19 Preview2 service simulation', () => {
     expect(SEND_USE_CALLS_TO_HOME_ASSISTANT).toBe(false);
   });
   it('returns an authored response sample or an empty object', async () => {
-    localSample('todo.get_items', { items: [] });
+    localSample('todo.example_list', { items: [] });
     const { engine } = createPreviewActionEngine({});
-    expect(await engine.call({ id: 'sample', domain: 'todo', service: 'get_items', data: {}, response: true })).toMatchObject({ state: 'succeeded', result: { items: [] } });
+    expect(await engine.call({ id: 'sample', domain: 'todo', service: 'example_list', data: {}, response: true })).toMatchObject({ state: 'succeeded', result: { items: [] } });
     expect(await engine.call({ id: 'empty', domain: 'script', service: 'demo', data: {}, response: true })).toMatchObject({ state: 'succeeded', result: {} });
   });
   it('simulates quick-add, completion and swipe deletion, and offers a five-second Undo', async () => {

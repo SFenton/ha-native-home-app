@@ -42,7 +42,7 @@ export const todoList = defineTemplate({
     { uid: 'overdue', summary: 'Water plants', status: 'needs_action', due: '2026-01-01' },
     { uid: 'upcoming', summary: 'Book dentist', status: 'needs_action', due: '2027-02-01' },
     { uid: 'undated', summary: 'Read a chapter', status: 'needs_action' },
-    { uid: 'completed', summary: 'Buy groceries', status: 'completed' },
+    { uid: 'completed', summary: 'Buy supplies', status: 'completed' },
   ] } },
   entry: { id: 'tpl-todo-list', name: 'To-Do / Checklist', flows: [{ id: 'todo-items', kind: 'model', model: 'pipeline@1', inputs: {
     title: 'Open items', parameters: [], request: { type: 'ha-subscription', kind: 'todo-items', entityId: literal(entity) },

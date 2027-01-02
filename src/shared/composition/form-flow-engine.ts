@@ -210,7 +210,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       pending.delete(key); if (touched.has(key) || assigned.has(key)) continue;
       if (result.status === 'value') {
         if (result.value === null) delete draft[key];
-        else if (drafts.get(key) && coerceDraft(drafts.get(key)!, result.value) !== undefined) assignDraft(key, result.value, false);
+        else assignDraft(key, result.value, false);
       }
     }
     for (const definition of flow.draft) if (definition.optionsFrom) resolveChoices(definition.key);
@@ -309,7 +309,10 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     }
     if (byUser) bufferedChoices.delete(key);
     const coerced = definition ? coerceDraft(definition, value) : undefined;
-    if (coerced === undefined) { if (definition?.kind === 'choice' && definition.optionsFrom && byUser) invalid.add(key); return false; }
+    if (coerced === undefined) {
+      if (definition?.kind === 'choice' && definition.optionsFrom && (byUser || ['ready', 'empty'].includes(choices.get(key)?.state ?? ''))) invalid.add(key);
+      return false;
+    }
     if (definition?.kind === 'choice' && definition.optionsFrom) bufferedChoices.delete(key);
     draft[key] = coerced;
     if (byUser) invalid.delete(key);
@@ -608,12 +611,18 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       const found = readStructured(authored, typeof base === 'function' ? base() : base);
       if (found.status === 'loading') pending.add(definition.key);
       if (found.status === 'value') {
-        if (found.value !== null) assignDraft(definition.key, found.value, false);
+        if (found.value !== null) {
+          const assigned = assignDraft(definition.key, found.value, false);
+          if (definition.kind === 'choice' && definition.optionsFrom && (assigned || ['ready', 'empty'].includes(choices.get(definition.key)?.state ?? ''))) return;
+        }
         if (found.value === null || coerceDraft(definition, found.value) !== undefined) return;
       }
     } else if (authored) {
       const found = evaluate(authored);
-      if (found !== undefined && assignDraft(definition.key, found, false)) return;
+      if (found !== undefined) {
+        const assigned = assignDraft(definition.key, found, false);
+        if (assigned || definition.kind === 'choice' && definition.optionsFrom && ['ready', 'empty'].includes(choices.get(definition.key)?.state ?? '')) return;
+      }
     }
     if (definition.initial) { const initial = evaluate(definition.initial); if (initial !== undefined) assignDraft(definition.key, initial, false); }
     if (definition.kind === 'records' && definition.minItems) assignDraft(definition.key, [], false);
