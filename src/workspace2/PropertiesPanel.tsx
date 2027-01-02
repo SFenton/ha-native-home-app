@@ -19,7 +19,7 @@ import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
 import { authoredRoomSection } from '../shared/composition/room-section-edit';
 import { authoredWeatherHero } from '../shared/composition/weather-hero-edit';
 import { authoredWeatherBriefing } from '../shared/composition/weather-briefing-edit';
-import { authoredWeatherSummary } from '../shared/composition/weather-summary-edit';
+import { CarouselRows } from './carousel/CarouselRows';
 import { authoredNavigationGrid, navigationGridSources, NAVIGATION_ITEMS_PROJECTION } from '../shared/composition/navigation-grid';
 import { createId } from '../shared/ids';
 import { SelectField } from '../ui';
@@ -185,6 +185,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || dialRel(at) === 'props.visibility' || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
     || (tileGrid && (/^binding(\.|$)/.test(dialRel(at)) || (tileGrid.binding && ['props.minimum', 'props.minimumColumns'].includes(dialRel(at)))))
     || (nodeType === 'repeat' && dialRel(at) === 'props.recordSet')
+    || (nodeType === 'carousel' && /^props\./.test(dialRel(at)))
     || (nodeType === 'state-tile' && !wakeFace && /^props\.providerFeedback(\.|$)/.test(dialRel(at)))
     || (projectedFace && /^props\.(glyphPlacement|personalization)(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && /^props\.words(\.|$)/.test(dialRel(at)))
@@ -241,12 +242,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
         if (converted) onChange(replaceAt(document, path, converted));
       }}>Convert to Stack, Symbol, Text and Repeat</button>
     </section>}
-    {weather?.props.panel === 'summary' && weather.action?.type === 'present' && <section className="w2-group" aria-label="Weather Summary">
-      <button type="button" className="add-button" onClick={() => {
-        const converted = authoredWeatherSummary(weather, part => createId(`weather-${part}`));
-        if (converted) onChange(replaceAt(document, path, converted));
-      }}>Convert to Editable Weather Summary</button>
-    </section>}
+    {nodeType === 'carousel' && <CarouselRows path={path}/>}
     {isDialControl && <DialControlInspector path={path} own={template ? own : undefined}/>}
     {nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string; range?: { min: number; max: number; step: number } } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider' && <CommitPolicyRows path={path} site="slider" range={(node as { props?: { range?: { min: number; max: number; step: number } } }).props?.range ?? { min: 0, max: 100, step: 5 }}/>}
     {boundSlider && <FollowControlsRows path={[...path, 'props', 'follow']}/>}

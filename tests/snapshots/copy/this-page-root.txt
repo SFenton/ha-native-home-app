@@ -4,7 +4,7 @@ Done
 Status
 Status rail · 6 chips
 Weather
-Weather
+Button
 Conditional content
 Room section · 1 item
 Cameras

@@ -144,15 +144,6 @@ export function RoomSectionNode({ node }: { node: NodeOf<'room-section'> }) {
     {body}
   </section>;
 }
-/** `paged-row`: children in a snapping row, `perPage` to a page, with the page dots when asked. */
-export function PagedRowNode({ node }: { node: NodeOf<'paged-row'> }) {
-  const { perPage, showsIndicator } = node.props;
-  const pages = Math.max(1, Math.ceil(node.children.length / perPage));
-  return <div className="sh-paged" aria-label={node.props.pageLabel}>
-    <HorizontalScroller kind="paged" className="sh-paged-track" style={{ '--per': perPage } as CSSProperties}><Children nodes={node.children} owner={`node:${node.id}`}/></HorizontalScroller>
-    {showsIndicator && pages > 1 && <div className="sh-dots" aria-hidden="true">{Array.from({ length: pages }, (_, i) => <i key={i} data-on={i === 0 ? '' : undefined}/>)}</div>}
-  </div>;
-}
 /** The ids of every node under an area's children, for telling whether the selection is inside it. */
 function idsUnder(nodes: readonly CompositionNode[]): ReadonlySet<string> {
   const found = new Set<string>();

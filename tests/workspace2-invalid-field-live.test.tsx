@@ -56,7 +56,7 @@ const families: { family: string; type: string; id?: string; /** The field edite
   { family: 'content rows', type: 'row', id: 'hc-lights-demo-room-1-summary', edit: ['props', 'secondary', 'value'], invalid: { at: ['props', 'loadingText'], value: '' } },
   // The reported bug: Add Hint puts an empty hint on the link, which the compiler refuses until it is filled.
   { family: 'content (settings link)', type: 'settings-link', invalid: { at: ['props', 'hint'], value: '' } },
-  { family: 'panels', type: 'weather-panel', id: 'hc-weather-summary' },
+  { family: 'panels', type: 'weather-panel', id: 'hc-weather-hero' },
   { family: 'cameras', type: 'video', id: 'hc-camera-0-tile-video' },
   { family: 'climate', type: 'climate-control', id: 'hc-climate-room-demo-room-1-dial' },
   { family: 'rooms', type: 'room-overview-tile', id: 'hc-climate-demo-room-1-tile' },

@@ -98,14 +98,7 @@ acceptSeries('pending-repeat-horizontal', 'A row of cells, one for each record o
 acceptSeries('pending-repeat-vertical', 'A column of cells: a vertical repeat is not paged.', REPEAT, [repeatOf([cell()], { axis: 'vertical' })]);
 acceptSeries('pending-repeat-limit', 'At most 6 records are drawn, whatever the flow gives.', REPEAT, [repeatOf([cell()], { limit: 6 })]);
 acceptSeries('pending-repeat-limit-hundred', 'The limit may be the 100 a records flow gives at most.', REPEAT, [repeatOf([cell()], { limit: 100 })]);
-acceptSeries('pending-repeat-paging-counts-only', 'Paging with the two counts: 6 cells to a page in a compact window, 9 in a regular one.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9 } })]);
-acceptSeries('pending-repeat-paging-full', 'Every paging field: the count scales down with the text size to at least 2, with a page indicator, buttons at regular width and a name for VoiceOver.', REPEAT,
-  [repeatOf([cell()], { paging: { compact: 6, regular: 9, scaleByTextSize: [1, 0.8, 0.5, 0.34], minimum: 2, indicator: true, buttons: 'regular-width', label: '24-hour forecast' } })]);
-acceptSeries('pending-repeat-paging-twelve', 'A page holds at most 12.', REPEAT, [repeatOf([cell()], { paging: { compact: 12, regular: 12 } })]);
-acceptSeries('pending-repeat-paging-one', 'A page may hold one cell.', REPEAT, [repeatOf([cell()], { paging: { compact: 1, regular: 1, minimum: 1 } })]);
-acceptSeries('pending-repeat-paging-scale-flat', 'A scale that never changes is not growing: [1, 1, 1, 1] is allowed.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, scaleByTextSize: [1, 1, 1, 1] } })]);
-acceptSeries('pending-repeat-paging-buttons-never', 'Previous and next buttons can be turned off while the indicator stays.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, indicator: true, buttons: 'never' } })]);
-acceptSeries('pending-repeat-paging-minimum-equals-compact', 'The fewest a page shrinks to may equal the compact count.', REPEAT, [repeatOf([cell()], { paging: { compact: 4, regular: 8, minimum: 4 } })]);
+
 acceptSeries('pending-repeat-placeholder', 'While the flow has not answered, 6 placeholder cells are drawn from the second child, which has no record.', REPEAT, [repeatOf([cell(), placeholderCell()], { placeholder: { count: 6 } })]);
 acceptSeries('pending-repeat-placeholder-max', 'The placeholder count is at most 24.', REPEAT, [repeatOf([cell(), placeholderCell()], { placeholder: { count: 24 } })]);
 acceptSeries('pending-repeat-placeholder-index-only', 'The placeholder reads the position (index) but no record: it numbers its cells.', REPEAT, [repeatOf([cell(), placeholderCell()], { placeholder: { count: 3 } })]);
@@ -191,19 +184,6 @@ rejectSeries('repeat-component-ref-inside', 'A saved component inside a repeat c
   [repeatOf([{ id: 'use', type: 'component-ref', componentId: 'tile', layout: { span: 1 } }])], { code: 'invalid_combination', pointer: rpt('/children/0/type') }, envelope => {
     envelope.document.componentLibrary = [{ id: 'tile', name: 'Tile', node: exprText('body', lit('x')) }];
   });
-rejectSeries('repeat-paging-compact-over-twelve', 'A compact page holds at most 12.', REPEAT, [repeatOf([cell()], { paging: { compact: 13, regular: 9 } })], { code: 'limit_exceeded', pointer: rpt('/props/paging/compact') });
-rejectSeries('repeat-paging-regular-over-twelve', 'A regular page holds at most 12.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 13 } })], { code: 'limit_exceeded', pointer: rpt('/props/paging/regular') });
-rejectSeries('repeat-paging-compact-zero', 'A page holds at least one cell.', REPEAT, [repeatOf([cell()], { paging: { compact: 0, regular: 9 } })], { code: 'limit_exceeded', pointer: rpt('/props/paging/compact') });
-rejectSeries('repeat-paging-compact-fraction', 'A count is a whole number.', REPEAT, [repeatOf([cell()], { paging: { compact: 5.5, regular: 9 } })], { code: 'invalid_value', pointer: rpt('/props/paging/compact') });
-rejectSeries('repeat-paging-on-a-vertical-repeat', 'A column is not paged: paging needs a horizontal repeat.', REPEAT, [repeatOf([cell()], { axis: 'vertical', paging: { compact: 6, regular: 9 } })], { code: 'invalid_combination', pointer: rpt('/props/paging') });
-rejectSeries('repeat-paging-minimum-over-compact', 'The fewest a page shrinks to is at most the compact count.', REPEAT, [repeatOf([cell()], { paging: { compact: 4, regular: 9, minimum: 5 } })], { code: 'invalid_value', pointer: rpt('/props/paging/minimum') });
-rejectSeries('repeat-paging-minimum-over-regular', 'And at most the regular count.', REPEAT, [repeatOf([cell()], { paging: { compact: 9, regular: 4, minimum: 5 } })], { code: 'invalid_value', pointer: rpt('/props/paging/minimum') });
-rejectSeries('repeat-paging-scale-grows', 'The count never grows with the text size: 0.5 then 0.8 is refused.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, scaleByTextSize: [1, 0.5, 0.8, 0.3] } })], { code: 'invalid_value', pointer: rpt('/props/paging/scaleByTextSize') });
-rejectSeries('repeat-paging-scale-over-one', 'A factor is at most 1.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, scaleByTextSize: [1.2, 1, 1, 1] } })], { code: 'limit_exceeded', pointer: rpt('/props/paging/scaleByTextSize/0') });
-rejectSeries('repeat-paging-scale-zero', 'A factor is above 0.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, scaleByTextSize: [1, 1, 1, 0] } })], { code: 'limit_exceeded', pointer: rpt('/props/paging/scaleByTextSize/3') });
-rejectSeries('repeat-paging-scale-three-steps', 'There are four text-size steps: three factors are refused.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, scaleByTextSize: [1, 0.8, 0.5] } })], { code: 'limit_exceeded', pointer: rpt('/props/paging/scaleByTextSize') });
-rejectSeries('repeat-paging-buttons-unknown', 'The buttons are never or regular-width.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, buttons: 'always' } })], { code: 'unknown_variant', pointer: rpt('/props/paging/buttons') });
-rejectSeries('repeat-paging-unknown-field', 'Paging has its own fields only.', REPEAT, [repeatOf([cell()], { paging: { compact: 6, regular: 9, loop: true } })], { code: 'unknown_field', pointer: rpt('/props/paging/loop') });
 rejectSeries('repeat-placeholder-over-24', 'At most 24 placeholder cells.', REPEAT, [repeatOf([cell(), placeholderCell()], { placeholder: { count: 25 } })], { code: 'limit_exceeded', pointer: rpt('/props/placeholder/count') });
 rejectSeries('repeat-placeholder-zero', 'At least one placeholder cell.', REPEAT, [repeatOf([cell(), placeholderCell()], { placeholder: { count: 0 } })], { code: 'limit_exceeded', pointer: rpt('/props/placeholder/count') });
 rejectSeries('repeat-placeholder-without-a-child', 'A placeholder count needs the second child that is drawn.', REPEAT, [repeatOf([cell()], { placeholder: { count: 3 } })], { code: 'missing_required', pointer: rpt('/children') });

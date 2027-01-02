@@ -6,7 +6,8 @@ import type { RepeatProps } from '../src/shared/composition/schema';
 import { GenericOptimisticStore } from '../src/shared/composition/optimistic-store';
 import { createElement, useContext } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { CollectionStrip } from '../src/preview2/nodes/repeat-collection/strip';
+import { CarouselTrack } from '../src/preview2/nodes/carousel/Track';
+const CollectionStrip = ({ props, children }: any) => createElement(RenderCtx.Provider, { value: context() }, createElement(CarouselTrack, { presentation: props.carousel, gap: 8, children }));
 import { RepeatCollection } from '../src/preview2/nodes/repeat-collection';
 import * as childrenModule from '../src/preview2/nodes/Children';
 import { RenderCtx, SurfaceChildrenContext, type RenderContext } from '../src/preview2/render-context';
@@ -26,7 +27,7 @@ const geometry = () => {
   Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
   Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.classList.contains('sh-scroll') ? 50000 : 64; } });
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return this.classList.contains('sh-scroll') ? 400 : 64; } });
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('sh-scroll') || this.classList.contains('sh-repeat-strip-track') ? 400 : 64; } });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('sh-scroll') || this.classList.contains('sh-carousel-track') || this.classList.contains('sh-carousel') ? 400 : 64; } });
   HTMLElement.prototype.setPointerCapture = () => {};
   HTMLElement.prototype.getBoundingClientRect = function() { return { x: 0, y: 0, top: 0, left: 0, right: this.classList.contains('sh-scroll') ? 400 : 64, bottom: this.classList.contains('sh-scroll') ? 400 : 64, width: this.classList.contains('sh-scroll') ? 400 : 64, height: this.classList.contains('sh-scroll') ? 400 : 64, toJSON: () => ({}) }; };
 };
@@ -101,9 +102,9 @@ it('G12: one-record change renders one cell', () => {
 });
 it('G12: 500-item carousel mounts at most three pages', () => {
   geometry();
-  const carousel = { minItemWidth: 160, maxItemWidth: 240, snap: 'page' as const, rows: 1 };
+  const carousel = { sizing: { type: 'width' as const, minItemWidth: 160, maxItemWidth: 240 }, snap: 'page' as const, rows: 1 };
   const view = render(createElement(CollectionStrip, { props: { ...props, layout: 'horizontal-carousel', carousel }, children: Array.from({ length: 500 }, (_, at) => createElement('div', { key: at, 'data-cell': '' }, String(at))) }));
-  const track = view.container.querySelector<HTMLElement>('.sh-repeat-strip-track')!;
+  const track = view.container.querySelector<HTMLElement>('.sh-carousel-track')!;
   const per = Number(track.dataset.per);
   expect(per).toBeGreaterThanOrEqual(1); expect(per).toBe(2);
   expect(track.querySelectorAll(':scope > div')).toHaveLength(2 * per);
@@ -116,44 +117,45 @@ it('G12: 500-item carousel mounts at most three pages', () => {
 });
 it('G12: a nonvirtualized carousel keeps the current page aligned to its mounted items', () => {
   geometry();
-  const carousel = { minItemWidth: 160, maxItemWidth: 240, snap: 'page' as const, rows: 1 };
+  const carousel = { sizing: { type: 'width' as const, minItemWidth: 160, maxItemWidth: 240 }, snap: 'page' as const, rows: 1 };
   const view = render(createElement(CollectionStrip, { props: { ...props, layout: 'horizontal-carousel', carousel }, children: Array.from({ length: 20 }, (_, at) => createElement('div', { key: at, 'data-cell': '' }, String(at))) }));
-  const track = view.container.querySelector<HTMLElement>('.sh-repeat-strip-track')!;
+  const track = view.container.querySelector<HTMLElement>('.sh-carousel-track')!;
   fireEvent.scroll(track, { target: { scrollLeft: track.clientWidth } });
   expect([...track.querySelectorAll<HTMLElement>(':scope > [data-current]')].map(item => item.textContent)).toEqual(['2', '3']);
   view.unmount();
 });
 it('G12: a 15-page carousel keeps individually selectable pill indicators', () => {
   cleanup(); geometry();
-  const carousel = { minItemWidth: 160, maxItemWidth: 240, snap: 'page' as const, rows: 1, indicator: 'pill-dots' as const };
+  const carousel = { sizing: { type: 'width' as const, minItemWidth: 160, maxItemWidth: 240 }, snap: 'page' as const, rows: 1, indicator: 'pill-dots' as const };
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(450);
   const view = render(createElement(CollectionStrip, { props: { ...props, layout: 'horizontal-carousel', carousel }, children: Array.from({ length: 30 }, (_, at) => createElement('div', { key: at }, String(at))) }));
-  const track = view.container.querySelector<HTMLElement>('.sh-repeat-strip-track')!;
+  const track = view.container.querySelector<HTMLElement>('.sh-carousel-track')!;
   const scroll = vi.fn();
   track.scrollTo = scroll;
-  const indicators = view.container.querySelector('.sh-repeat-indicator')!;
+  const indicators = view.container.querySelector('.sh-carousel-indicator')!;
   expect(indicators.hasAttribute('data-pill')).toBe(true);
   expect(indicators.querySelectorAll('button')).toHaveLength(15);
   expect(indicators.querySelectorAll('button i')).toHaveLength(15);
   expect(view.getByRole('button', { name: 'Page 1' }).getAttribute('aria-current')).toBe('page');
   fireEvent.click(view.getByRole('button', { name: 'Page 8' }));
-  expect(scroll).toHaveBeenLastCalledWith({ left: 7 * track.clientWidth, behavior: 'auto' });
+  expect(scroll).toHaveBeenLastCalledWith({ left: 7 * 458, behavior: 'smooth' });
   expect(indicators.querySelectorAll('[aria-current]')).toHaveLength(1);
   expect(view.getByRole('button', { name: 'Page 8' }).getAttribute('aria-current')).toBe('page');
   fireEvent.click(view.getByRole('button', { name: 'Page 15' }));
-  expect(scroll).toHaveBeenLastCalledWith({ left: 14 * track.clientWidth, behavior: 'auto' });
+  expect(scroll).toHaveBeenLastCalledWith({ left: 14 * 458, behavior: 'smooth' });
   expect(view.getByRole('button', { name: 'Page 15' }).getAttribute('aria-current')).toBe('page');
   view.unmount();
 });
-it('G12: a scaled iPad carousel fits five 160-point cards in a 1024-point viewport', () => {
+it('G12: a scaled iPad carousel fits six 160-point cards in a 1162-point viewport', () => {
   geometry();
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')!;
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('sh-repeat-strip-track') ? 1162 : original.get!.call(this); } });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('sh-carousel-track') || this.classList.contains('sh-carousel') ? 1162 : original.get!.call(this); } });
   try {
-    const carousel = { minItemWidth: 160, maxItemWidth: 240, snap: 'page' as const, rows: 1 };
+    const carousel = { sizing: { type: 'width' as const, minItemWidth: 160, maxItemWidth: 240 }, snap: 'page' as const, rows: 1 };
     const view = render(createElement(CollectionStrip, { props: { ...props, layout: 'horizontal-carousel', carousel }, children: Array.from({ length: 30 }, (_, at) => createElement('div', { key: at }, String(at))) }));
-    const track = view.container.querySelector<HTMLElement>('.sh-repeat-strip-track')!;
-    expect(track.dataset.per).toBe('5');
-    expect(track.style.gridAutoColumns).toBe('226px');
+    const track = view.container.querySelector<HTMLElement>('.sh-carousel-track')!;
+    expect(track.dataset.per).toBe('6');
+    expect(track.style.gridAutoColumns).toBe('187px');
     view.unmount();
   } finally { Object.defineProperty(HTMLElement.prototype, 'clientWidth', original); }
 });

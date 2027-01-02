@@ -10,3 +10,4 @@ export { binarySensorTile, binarySensorLook } from './binary-sensor-tile';
 
 export { cameraTile } from './camera-tile';
 export { cameraViewer } from './camera-viewer';
+export { weatherSummary } from './weather-summary';

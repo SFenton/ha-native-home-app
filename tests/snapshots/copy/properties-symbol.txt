@@ -27,7 +27,7 @@ Full
 Colors
 Multicolor
 One color
-Multicolor draws the symbol’s own colors; the preview shows a stand-in glyph.
+Multicolor draws the symbol’s own colors when available.
 Color
 White
 Color opacity
@@ -93,7 +93,7 @@ Full
 Colors
 Multicolor
 One color
-Multicolor draws the symbol’s own colors; the preview shows a stand-in glyph.
+Multicolor draws the symbol’s own colors when available.
 Color
 White
 Color opacity

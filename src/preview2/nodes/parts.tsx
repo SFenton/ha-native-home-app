@@ -11,6 +11,7 @@ import { findScroller, NO_PAN_SELECTOR, NO_PAN_X_SELECTOR } from '../preview-poi
 import { useRender } from '../render-context';
 import { Children } from './Children';
 import { GlyphByName, Pressable, useOperand, useSymbol, type NodeOf } from './shared';
+import { MULTICOLOR_SYMBOLS } from '../symbols/multicolor';
 import './parts.css';
 
 /** The CSS colour of an ink now: its own, or the one its rule picks (`sh.ink-rules@1`). */
@@ -194,7 +195,7 @@ export function StackNode({ node }: { node: NodeOf<'stack'> }) {
     const { currentTarget, target } = event;
     if (!leading || event.defaultPrevented || !(target instanceof Element)) return;
     if (target.closest('[data-stack-background]') !== currentTarget) return;
-    const control = target.closest(`button, a[href], [role="button"], [role="checkbox"], [role="switch"], [data-repeat-scroll], ${NO_PAN_SELECTOR}, ${NO_PAN_X_SELECTOR}`);
+    const control = target.closest(`button, a[href], [role="button"], [role="checkbox"], [role="switch"], [role="slider"], [data-carousel-track], [data-carousel-chrome], [data-repeat-scroll], ${NO_PAN_SELECTOR}, ${NO_PAN_X_SELECTOR}`);
     if (currentTarget.contains(control) || findScroller(target, currentTarget, 'x') || findScroller(target, currentTarget, 'y')) return;
     run(backgroundAction);
   }}>{inner}</div>;
@@ -221,9 +222,12 @@ export function SymbolPartNode({ node }: { node: NodeOf<'symbol'> }) {
   const length = size.relativeTo ? (size.maxScale ? `min(${size.points * size.maxScale}px, ${scaled})` : scaled) : `${size.points}px`;
   const image = node.a11y.element === 'image';
   const label = useOperand(node.a11y.element === 'image' ? node.a11y.label : undefined, '', `${node.id}/label`);
+  const art = rendering === 'multicolor' ? MULTICOLOR_SYMBOLS[symbol.name] : undefined;
+  const inset = trim === 'leading' && art ? art.leadingInset : 0;
+  const width = inset ? `calc(${length} * ${1 - inset})` : length;
   const glyph = <span className="sh-symbol" data-rendering={rendering} data-trim={trim ?? 'none'} data-symbol={symbol.name} role={image ? 'img' : undefined} aria-label={image ? label.text : undefined} aria-hidden={image ? undefined : true}
-    style={{ width: length, height: length, color: inkNow(tint), transform: degrees ? `rotate(${degrees}deg)` : undefined }}>
-    <GlyphByName name={symbol.name} size={24}/>
+    style={{ width, height: length, marginInlineStart: inset ? `calc(${length} * ${-inset})` : undefined, color: inkNow(tint), transform: degrees ? `rotate(${degrees}deg)` : undefined }}>
+    {art ? <svg viewBox="0 0 64 64" aria-hidden="true" data-multicolor={symbol.name}>{art.art}</svg> : <GlyphByName name={symbol.name} size={24}/>}
   </span>;
   return disc ? <span className="sh-symbol-disc" style={{ width: `calc(${length} * ${disc.size / size.points})`, background: inkNow(disc.fill) }}>{glyph}</span> : glyph;
 }

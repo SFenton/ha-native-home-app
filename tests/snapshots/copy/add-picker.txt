@@ -9,6 +9,7 @@ Schedule editor
 Tabs
 Overlay
 Stack
+Carousel
 Repeat
 Shape
 Symbol

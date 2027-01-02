@@ -1,9 +1,10 @@
 import type { ComponentEntry, ComponentParamKind, ComponentRefNode, CompositionDocument, CompositionNode } from '../schema';
 import type { StateStyleDefinition } from '../state-styles';
+import type { Json } from '../../types';
 
-export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras';
+export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras' | 'weather';
 export interface TemplateEntity { entityId: string; deviceClass?: string }
-export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image'] as const;
+export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image', 'carousel', 'repeat'] as const;
 export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
 export interface TemplateQuestion {
   readonly param: string;
@@ -14,7 +15,7 @@ export interface TemplateQuestion {
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   readonly fields: readonly { readonly node?: string; readonly source?: string; readonly field: string }[];
 }
-export interface TemplateSample { readonly entityId: string; readonly name: string; readonly states: readonly string[] }
+export interface TemplateSample { readonly entityId: string; readonly name: string; readonly states: readonly string[]; readonly attributes?: Record<string, Json>; readonly responses?: Record<string, Json> }
 export interface MakerTemplate {
   readonly id: string;
   readonly category: TemplateCategory;

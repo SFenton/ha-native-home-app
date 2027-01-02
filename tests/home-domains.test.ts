@@ -12,7 +12,7 @@ describe('Home domain production recipes', () => {
     expect(legacyManifest(result.capabilities)).toEqual(legacyManifest(fixture.capabilities));
     const locations = componentLocations(result.document);
     const weather = locations.flatMap(({ node }) => node.type === 'weather-panel' ? [node.props.panel] : []);
-    expect(new Set(weather)).toEqual(new Set(['summary', 'hero', 'briefing', 'hourly', 'daily', 'highlights']));
+    expect(new Set(weather)).toEqual(new Set(['hero', 'briefing', 'hourly', 'daily', 'highlights']));
     expect(result.document.modals.filter(x => x.id.startsWith('hc-overview-'))).toHaveLength(5);
     expect(locations.some(({ node }) => node.type === 'video')).toBe(true);
     expect(locations.filter(({ node }) => node.type === 'stack' && node.action?.type === 'conditional' && node.action.cases.some(item => item.then.type === 'call-service' && item.then.domain === 'alarm_control_panel')))

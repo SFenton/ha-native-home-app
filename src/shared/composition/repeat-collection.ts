@@ -3,6 +3,7 @@ import { MAX_RULE_CASES, operandBase, predicateBase } from './expression';
 import { symbol, text } from './slots';
 import { identifierSchema } from '../validation';
 import { compositionActionSchema } from './schema';
+import { carouselPresentationSchema } from './carousel';
 
 const id = identifierSchema, object = z.strictObject, title = text(240);
 const integer = (minimum: number, maximum: number) => z.number().int().min(minimum).max(maximum);
@@ -19,7 +20,7 @@ export const repeatCollectionProps = {
   key: z.array(z.string().min(1).max(64)).min(1).max(8).optional(),
   list: object({ style: z.enum(['plain', 'inset-grouped', 'cards']), separators: z.boolean().optional() }).optional(),
   grid: object({ minItemWidth: integer(80, 600), minColumns: integer(1, 4).optional(), maxColumns: integer(1, 8), itemAspectRatio: z.number().min(0.25).max(4).optional() }).optional(),
-  carousel: object({ minItemWidth: integer(80, 600), maxItemWidth: integer(80, 600), rows: integer(1, 3).optional(), regularRows: integer(1, 3).optional(), snap: z.enum(['item', 'page']), peek: integer(0, 64).optional(), indicator: z.enum(['none', 'dots', 'pill-dots']).optional(), buttons: z.enum(['never', 'regular-width']).optional(), label: title.optional(), previousLabel: title.optional(), nextLabel: title.optional() }).optional(),
+  carousel: carouselPresentationSchema.optional(),
   where: predicateBase.optional(), order: z.array(sortKey).min(1).max(4).optional(),
   sections: object({ by: operandBase, order: z.discriminatedUnion('type', [object({ type: z.literal('first-seen') }), object({ type: z.literal('declared') }), object({ type: z.literal('key'), kind: sortKind, direction })]), values: z.array(object({ key: scalar, title })).min(1).max(32).optional(), showEmpty: z.literal(true).optional(), label: operandBase.optional(), noneText: title.optional(), showCount: z.boolean().optional(), header: z.literal(true).optional() }).optional(),
   search: object({ stateId: id, placeholder: title, clearLabel: title.optional() }).optional(),

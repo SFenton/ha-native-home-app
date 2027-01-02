@@ -1,6 +1,7 @@
 import type { CompositionIssue } from './json';
 import type { RepeatNode } from './schema';
 import { repeatChildCount } from './repeat-collection';
+import { checkCarouselOptions } from './carousel';
 
 /**
  * The rules of the `repeat` node (`sh.repeat@1`) that need only the node itself: its paging against its axis and its counts, and its placeholder against its
@@ -8,10 +9,7 @@ import { repeatChildCount } from './repeat-collection';
  * (they start at `at`, the node's own pointer).
  */
 export const REPEAT_CAPABILITY_NAME = 'repeat';
-export const REPEAT_PAGING_OPTIONS = 'repeat-paging-options';
 export const REPEAT_PRESENTATION = 'repeat-presentation';
-export const usesRepeatPagingOptions = (paging: NonNullable<RepeatNode['props']['paging']>) =>
-  paging.sizing !== undefined || paging.buttonPlacement !== undefined || paging.previousLabel !== undefined || paging.nextLabel !== undefined;
 export const usesRepeatPresentation = (props: RepeatNode['props']) =>
   props.placeholder?.presentation !== undefined || props.cellMinHeight !== undefined || props.messageMinHeight !== undefined ||
   props.messageStyle !== undefined || props.stalePresentation !== undefined;
@@ -28,24 +26,18 @@ export const usesRepeatPresentation = (props: RepeatNode['props']) =>
 export function checkRepeat(node: RepeatNode, at: string): { issues: CompositionIssue[] } {
   const issues: CompositionIssue[] = [];
   const add = (code: CompositionIssue['code'], pointer: string) => issues.push({ code, pointer });
-  const { paging, placeholder, layout } = node.props;
+  const { placeholder, layout } = node.props;
   const fields = ['key', 'list', 'grid', 'carousel', 'where', 'order', 'sections', 'search', 'filters', 'sort', 'noMatchText', 'resetLabel', 'swipeActions', 'checkable', 'pullToRefresh'] as const;
   if (!layout) for (const field of fields) if (node.props[field] !== undefined) add('invalid_combination', `${at}/props/${field}`);
   if (layout) {
     if (node.props.recordSet) add('invalid_combination', `${at}/props/recordSet`);
-    if (paging) add('invalid_combination', `${at}/props/paging`);
     if (node.props.axis !== (layout === 'horizontal-carousel' ? 'horizontal' : 'vertical')) add('invalid_combination', `${at}/props/axis`);
     for (const field of ['list', 'grid', 'carousel'] as const) if (node.props[field] && field !== (layout === 'horizontal-carousel' ? 'carousel' : layout)) add('invalid_combination', `${at}/props/${field}`);
     if (layout === 'grid' && !node.props.grid) add('missing_required', `${at}/props/grid`);
     if (layout === 'horizontal-carousel' && !node.props.carousel) add('missing_required', `${at}/props/carousel`);
     if (node.props.list?.style === 'cards' && node.props.list.separators !== undefined) add('invalid_combination', `${at}/props/list/separators`);
     if (node.props.grid && (node.props.grid.minColumns ?? 1) > node.props.grid.maxColumns) add('invalid_value', `${at}/props/grid/minColumns`);
-    if (node.props.carousel) {
-      const carousel = node.props.carousel;
-      if (carousel.minItemWidth > carousel.maxItemWidth) add('invalid_value', `${at}/props/carousel/minItemWidth`);
-      if (carousel.snap === 'item') for (const field of ['rows', 'regularRows'] as const) if ((carousel[field] ?? 1) > 1) add('invalid_combination', `${at}/props/carousel/${field}`);
-      if (carousel.buttons !== 'regular-width') for (const field of ['previousLabel', 'nextLabel'] as const) if (carousel[field] !== undefined) add('invalid_combination', `${at}/props/carousel/${field}`);
-    }
+    if (node.props.carousel) issues.push(...checkCarouselOptions(node.props.carousel, `${at}/props/carousel`, true));
     if (!node.props.key && (node.props.checkable || node.props.swipeActions || node.props.sections || node.props.loadMore || (node.props.limit ?? 0) > 100)) add('missing_required', `${at}/props/key`);
     if (layout === 'horizontal-carousel') for (const field of ['sections', 'checkable', 'swipeActions', 'pullToRefresh', 'loadMore'] as const) if (node.props[field]) add('invalid_combination', `${at}/props/${field}`);
     if (layout === 'grid' && node.props.swipeActions) add('invalid_combination', `${at}/props/swipeActions`);
@@ -70,15 +62,6 @@ export function checkRepeat(node: RepeatNode, at: string): { issues: Composition
   } else {
     if (node.props.loadMore && node.props.axis !== 'vertical') add('invalid_combination',`${at}/props/loadMore`);
     if ((node.props.limit ?? 100) > (node.props.loadMore ? 200 : 100)) add('limit_exceeded',`${at}/props/limit`);
-  }
-  if (paging) {
-    if (node.props.axis !== 'horizontal') add('invalid_combination', `${at}/props/paging`);
-    if (paging.minimum !== undefined && (paging.minimum > paging.compact || paging.minimum > paging.regular)) add('invalid_value', `${at}/props/paging/minimum`);
-    const scale = paging.scaleByTextSize;
-    if (scale && scale.some((factor, index) => index > 0 && factor > scale[index - 1])) add('invalid_value', `${at}/props/paging/scaleByTextSize`);
-    if (paging.buttons !== 'regular-width') for (const key of ['buttonPlacement', 'previousLabel', 'nextLabel'] as const) {
-      if (paging[key] !== undefined) add('invalid_combination', `${at}/props/paging/${key}`);
-    }
   }
   if (node.children.length < repeatChildCount(node.props)) add('missing_required', `${at}/children`);
   else if (node.children.length > repeatChildCount(node.props)) add(layout || node.children.length > 2 ? 'limit_exceeded' : 'invalid_combination', layout || node.children.length > 2 ? `${at}/children` : `${at}/children/1`);

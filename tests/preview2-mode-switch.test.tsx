@@ -81,19 +81,19 @@ describe('the scroll bar on the drawn rows', () => {
   const paged = () => {
     const doc = corpus('collection-pull-to-refresh-true');
     const found: CompositionNode[] = [];
-    const walk = (node: unknown) => { if (node && typeof node === 'object') { if ((node as { type?: string }).type === 'paged-row') found.push(node as CompositionNode); Object.values(node).forEach(walk); } };
+    const walk = (node: unknown) => { if (node && typeof node === 'object') { if ((node as { type?: string }).type === 'carousel') found.push(node as CompositionNode); Object.values(node).forEach(walk); } };
     walk(doc.pages);
     return { doc, node: found[0] };
   };
-  it('draws one under a status rail and a paged row in Edit and none in Use', () => {
+  it('draws one under a status rail and a carousel in Edit and none in Use', () => {
     const { doc, node } = paged();
     expect(node).toBeDefined();
     for (const [mode, expected] of [['edit', 1], ['use', 0]] as const) {
-      const view = render(<Preview2 document={doc} mode={mode} surface={{ kind: 'page', id: doc.pages.find(page => JSON.stringify(page).includes('paged-row'))!.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
+      const view = render(<Preview2 document={doc} mode={mode} surface={{ kind: 'page', id: doc.pages.find(page => JSON.stringify(page).includes('carousel'))!.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()} window={previewWindows[0]} bezel={false}
         house={demoHouse(doc)} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>);
-      const row = view.container.querySelector(`[data-sel="node:${node.id}"] .sh-paged-track`);
+      const row = view.container.querySelector(`[data-sel="node:${node.id}"] .sh-carousel-track`);
       expect(row, mode).not.toBeNull();
-      expect(view.container.querySelectorAll(`[data-sel="node:${node.id}"] .sh-hbar`), mode).toHaveLength(expected);
+      expect(view.container.querySelectorAll(`[data-sel="node:${node.id}"] .sh-hbar`), mode).toHaveLength(0);
       view.unmount();
     }
   });

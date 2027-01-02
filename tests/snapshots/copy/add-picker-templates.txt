@@ -17,6 +17,8 @@ Camera Tile
 A generic video tile with a companion viewer sheet.
 Camera Viewer
 A responsive generic video viewer with player controls.
+Weather Summary
+An editable weather card with a current condition and hourly forecast.
 Saved
 Lamp Row
 2

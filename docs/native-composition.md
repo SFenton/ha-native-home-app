@@ -45,6 +45,8 @@ positions and latest duplicate values, filters unknown conditions out, and
 sorts missing values last in either direction. Refresh retains visible rows
 until replacement succeeds; a cursor append never clears a live-change layer.
 
+Carousel (`sh.carousel@1`) supports heterogeneous `sizing: { type: "page" }` pages, count sizing, and width sizing. A horizontal Repeat uses `layout: "horizontal-carousel"` and `props.carousel`; `repeat.props.paging` and `paged-row` are retired. The shared `carousel-layout.json` corpus pins edge insets, peek reserve, page and item snap stops, and the last-page tie. Track offsets are measured in the DOM, and 44-point round buttons are shown only on regular windows. The indicator supports dots, pill-dots and a count when marks overflow; RTL and reduced motion are respected. Page visibility rules are allowed on direct children, and nested carousel, horizontal Repeat and status rail are refused, including through saved components.
+
 Paged repeats keep a non-cell footer and stable record identities; foreground
 intervals are restricted to Home Assistant services proven to return data only.
 
@@ -447,7 +449,7 @@ fields `time` (starting with `Now`), `symbol` (an SF Symbol name),
 `temperature` (with the degree sign), and `spoken` (the hour, condition and
 unit-bearing temperature). Bind the Symbol's text source to `symbol` and the
 cell Stack's accessibility label to `spoken` to read each hour once. Use
-Repeat's own placeholder, paging, and state copy. This requires
+Repeat's own placeholder and state copy. This requires
 `sh.weather-hourly-records@1` and shares the page's forecast demand. Preview
 uses the existing hourly snapshot and its time zone; it cannot tell when
 Native is showing a retained stale feed. The source does not provide wind or
@@ -462,16 +464,7 @@ returns the first frozen sentence, not the no-forecast placeholder. Those
 forecast fields share one request lifetime per visible surface with Repeat.
 Preview only uses the corresponding snapshot values.
 
-Select a legacy Home Weather Summary that opens a sheet and choose **Convert
-to Editable Weather Summary**. The conversion keeps the card's position,
-visibility and destination. Its new Stack, Text, Symbol, Shape and Repeat parts
-let you edit the header reflow, range, briefing, hour cell and loading artwork
-without changing the Weather source. The header is the only open button in the
-accessibility order; today's range and the forecast pager are separate. Tapping
-passive card space opens the same sheet without taking the pager's controls.
-The range, briefing and hour labels use explicit scales matching their Body and
-Footnote text styles to retain the native card's Dynamic Type line metrics.
-The conversion uses the pending capabilities of its parts.
+The Inbox **Weather Summary** template is entirely generic: a Stack, Symbol, Text and a Repeat over read-only `pipeline@1` flows. It owns two entity sources (Weather and Sun), a daily record and a 24-hour records flow. The optional status line is a standalone text node and can be deleted without leaving a gap or orphaned source. The header condition supports 15 states and a guarded Sun night swap; missing or unavailable Sun stays in day mode. The gallery uses fixed, synthetic forecast data and never calls Home Assistant.
 
 For a standalone Text set **When it does not fit → Slide with accessible
 wrap** and **Most lines → 1**. It slides at standard text sizes, but wraps at
@@ -1671,15 +1664,11 @@ the clock is between two moments). A document that uses none of the new fields d
 - **`sh.repeat@1`: the `records` output, the `repeat` node, `item` and `index`.**
   - A flow's `output` may be `{ kind: "records", max }` (`max` 1 to 100). The final list must hold objects (`binding_type` at `output/kind`), and the authored `schema` must be an array of one kind of object (`invalid_combination` at `schema`).
     A records flow is read only through a `repeat`: a node `read` of it is `invalid_reference`, and a `row-collection` over it is `binding_type`.
-  - `repeat` has `props: { providerId, axis, spacing, limit?, paging?, placeholder?, loadingText, emptyText, unavailableText, errorText, staleText }` and one or two `children`. `providerId` names a records flow of the
+  - `repeat` has `props: { providerId, axis, spacing, limit?, carousel?, placeholder?, loadingText, emptyText, unavailableText, errorText, staleText }` and one or two `children`. `providerId` names a records flow of the
     document (missing: `invalid_reference`; not a flow or not a records flow: `binding_type`). `spacing` and the five words are always authored. `limit` is 1 to 100.
     **Shape change from the research note:** the template is `children[0]` and the placeholder is `children[1]`, not an `item` and `placeholder.item` field, so every node keeps its ordinary id, layout and selection.
     `placeholder` is `{ count }` (1 to 24); a second child needs it (`missing_required` at `children` when the count is there without the child, `invalid_combination` at `children/1` when the child is there without the count).
-  - `paging` (a horizontal repeat only, else `invalid_combination` at `props/paging`) is `{ compact, regular, scaleByTextSize?, minimum?, indicator?, buttons?, label? }`: `compact` and `regular` are 1 to 12
-    (`limit_exceeded`), `scaleByTextSize` is four factors above 0 and at most 1 that never grow, `minimum` is at most the smaller of the two counts, `buttons` is `never` or `regular-width`.
-    By default, a page uses the row's own width and holds `floor(count * factor)` cells for the text-size step, never below `minimum` and never above the count.
-    **Measure pages by → Window size class** (`sh.repeat-paging-options@1`) writes `sizing: "window-class"`: use the inherited size class, even inside a split column, and round scaled counts to the nearest cell. The four Native steps are through Large, XL–XXXL, AX1–AX2 and AX3–AX5. Preview uses the simulated window class and approximates the steps with its text scale.
-    When **Buttons → At regular width** is on, **Button placement → Strip edges** writes `buttonPlacement: "edges"` and reserves room beside the strip for 44-point buttons. **Previous button name** and **Next button name** set `previousLabel` and `nextLabel`. Placement and names are refused without regular-width buttons. Resizing follows the record at the previous page's leading edge. With edge placement, the indicator's two halves move one page at a time; in Preview, the arrow keys also adjust the named indicator.
+  - `layout: "horizontal-carousel"` uses `props.carousel` with `sizing: { type: "count", compact, regular, minimum?, scaleByTextSize? }` or `sizing: { type: "width", minItemWidth, maxItemWidth }`; `snap` is `page` or `item`. Counts are 1 to 12, width is 44 to 600 points, and the four text factors never grow. `peek` reserves up to 64 points, `indicator` is `none`, `dots`, or `pill-dots`, and `buttons` is `never` or `regular-width`. Edge placement and spoken button names require regular-width buttons. The shared geometry pins three passes: edges, peek, and final stops.
   - Under `sh.repeat-presentation@1`, **Minimum cell height** (`cellMinHeight`) vertically centers both templates in at least the authored height. **Loading presentation → Decorative placeholders** (`placeholder.presentation: "decorative"`) keeps the authored placeholder artwork and visual pager, with one spoken loading text instead of a visible caption or accessible pager controls. Paged artwork keeps its natural width, centered even in a narrower cell. The first real records start on page one.
     **No-data message style → Leading footnote** (`messageStyle: "leading-footnote"`) uses a wrapping footnote when a message replaces the list. **Minimum message height** (`messageMinHeight`) can reserve space for this message; both height settings are whole points from 1 to 320 and do not cap growth. **Out-of-date footnote → Hide** (`stalePresentation: "hidden"`) keeps the last records without an extra line. The flow's state and default text presentation are unchanged.
   - `item` (`{ type: "item", path }`) already read the item of a flow step; inside a repeat's cell it reads the record, checked against the flow's `schema` (a path that is not there is `invalid_reference` at `.../path`).
@@ -1700,10 +1689,10 @@ the clock is between two moments). A document that uses none of the new fields d
   flow evaluation cases (`hour`, `weekday`, `progress`, `index`, `min`, `max`, `running-sum`, `annotate`, `records`), written by `scripts/wgflow-corpus.ts` through the two generators. The expected values are
   worked out by hand from the app's weather code under `apple/Sources/HassCore/Weather` and cited in each case's note.
 - **Preview.** A repeat draws its first child for each record of its flow, run by the Studio over the flow's sample, its live Data run, or demo data (the Data tab's own answer); while a live run has not answered it draws the
-  placeholder, then the five words for empty, error and unavailable, and a footnote for a later failure that kept the records. A horizontal repeat with `paging` scroll-snaps by page, with the page indicator and, at regular width,
+  placeholder, then the five words for empty, error and unavailable, and a footnote for a later failure that kept the records. A horizontal carousel repeat scroll-snaps by page, with the page indicator and, at regular width,
   the previous and next buttons. In Edit every copy is drawn but only the first is selectable; the others are inert and carry no selection.
 - **Editors.** Add offers **Repeat** (Layout), which reads the first records flow or starts one over an entity. The inspector shows **Repeat over** (records flows only, with New Data Flow and Edit Data Flow), Direction, Spacing, Most to draw,
-  Paging, Placeholder and the five words, with Show State. In a cell, the value picker adds the record's fields and Position; a flow step's picker adds Position. The Data tab's Output offers **Records** when the list holds objects,
+  Carousel, Placeholder and the five words, with Show State. In a cell, the value picker adds the record's fields and Position; a flow step's picker adds Position. The Data tab's Output offers **Records** when the list holds objects,
   and has pages for Smallest of, Largest of, Running Total and List-wide Fields.
 
 #### Data parts: chart and linear gauge (lane WG-S3)

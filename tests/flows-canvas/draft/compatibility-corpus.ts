@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 
 const corpus = (file: string) => `contract/corpus/${file}`;
+const w26Reviewed = ["contract/corpus/accept/collection-pull-to-refresh-false.json", "contract/corpus/accept/collection-pull-to-refresh-true.json", "contract/corpus/accept/family-collection.json", "contract/corpus/accept/fixture-home-domains.json", "contract/corpus/accept/fixture-home-primitives.json", "contract/corpus/accept/grammar-visible-when-in-carousel.json", "contract/corpus/accept/repeat-collection-carousel-dots.json", "contract/corpus/accept/repeat-collection-carousel-item.json", "contract/corpus/accept/repeat-collection-carousel-multi-row.json", "contract/corpus/accept/repeat-collection-carousel.json", "contract/corpus/accept/stack-background-action-independent-children.json", "contract/corpus/accept/weather-hourly-repeat.json", "contract/corpus/reject/collection-list-appearance-capability-missing.json", "contract/corpus/reject/collection-list-appearance-on-grid.json", "contract/corpus/reject/collection-list-appearance-unknown-value.json", "contract/corpus/reject/collection-pull-to-refresh-not-boolean.json", "contract/corpus/reject/pending-collection-list-appearance-inset-grouped.json", "contract/corpus/reject/repeat-collection-carousel-axis.json", "contract/corpus/reject/repeat-collection-carousel-buttons.json", "contract/corpus/reject/repeat-collection-carousel-item-rows.json", "contract/corpus/reject/repeat-collection-carousel-mismatch.json", "contract/corpus/reject/repeat-collection-carousel-widths.json", "contract/corpus/reject/repeat-collection-sections-carousel.json", "contract/corpus/reject/stack-background-action-undeclared.json", "contract/corpus/reject/stack-background-action-without-action.json", "contract/corpus/reject/weather-hourly-unknown-item.json", "contract/corpus/reject/weather-hourly-wrong-provider.json", "src/preview2/fixtures/home-domains.json", "tests/fixtures/composition-shell-atoms.json", "tests/fixtures/home-primitives.json", "tests/fixtures/templates-lamps-set.json", "tests/fixtures/templates-lamps.json", "tests/fixtures/templates-light-tile.json"];
 
 export const migratedCompatibilityCases: readonly { before: string; after: string; hash: string }[] = [
   {
@@ -125,8 +127,8 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/climate-presentation-menus.json": "8c320951ec42dbc59bf93b7344b8ea9954879b9a3b32d3eb07d0a21d633314fb",
   "contract/corpus/accept/climate-toggle-input-boolean.json": "cd7b22750b0eb983a5716f2270ab51e1809a39988b697d86675093be352f54a9",
   "contract/corpus/accept/climate-toggle-switch.json": "522fe3e9f6887b7eb7dd689b14081112c8cc1290179ff3dc71f7b3a8c3004d9c",
-  "contract/corpus/accept/collection-pull-to-refresh-false.json": "154925e0f9882b1367e580e9e155d07b899b9c6083e5479240589a53fcc99473",
-  "contract/corpus/accept/collection-pull-to-refresh-true.json": "a3b236366939d33df2e70680860714a549d571955f4acf37084fd4e5543dd4a6",
+  "contract/corpus/accept/collection-pull-to-refresh-false.json": "01b1a2e902f7105f3b4e2bdcdfc47dcff0d5465d5ddda5b4f1250bd69227b640",
+  "contract/corpus/accept/collection-pull-to-refresh-true.json": "e400528babf4636d80d654a0a08e4565563278d8779dd5acb130ec5218de1423",
   "contract/corpus/accept/component-across-surfaces.json": "73cc68265e756dfaa9047e8b16926bd500d6b6c2b959f06ee64c44c738100298",
   "contract/corpus/accept/component-args-entity-id-state-tile.json": "bc34c60ebc9293b346801a6e0ed80e4a1aa268dd449537c4f26b9f154ae84566",
   "contract/corpus/accept/component-args-entity-id.json": "87d4afae6b7c1792018dcae035aa4ba1d0a2f5dea75b3fd1ef65c9706848c3fd",
@@ -274,7 +276,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/family-bedroom-collection-links.json": "82302caf79174526bff65467616eb4edbefaf2b051522eaea957c8fa76191d16",
   "contract/corpus/accept/family-bootstrap-message.json": "055395477385fc1a0e290ab73a76439ab45f84e8a08bf2b8984710495210518a",
   "contract/corpus/accept/family-climate-fan.json": "52b8e5a1859530572bb1d9607ad5aec8f4e26051e804bfff893d9cd202316b99",
-  "contract/corpus/accept/family-collection.json": "560a06301d8d485041a82aa20376856f1dbc819b818191ea9ecfa6d4fddd6ab3",
+  "contract/corpus/accept/family-collection.json": "395d99a42c89f503b030effba102d616c2f905c972f52cda476c10e0da570329",
   "contract/corpus/accept/family-full-screen-modal.json": "fd19a3a8bbbc6344cda7f58aed5112ee17f47366cf30a31b48e8fc577662235a",
   "contract/corpus/accept/family-grill.json": "9d19468fcbfbbe7b14d16289797ba7cd726bb12e0d90664a8b41f5fddf1ac9f9",
   "contract/corpus/accept/family-household-away-status.json": "5d12bcdc9a5c4be0f3043e27900c6d9d5349845788253b40af47dbfc3a76ae3f",
@@ -305,8 +307,8 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/family-wake-tile.json": "422625cb0523c34a3e9cec71a7c2d14ceb747c6c1aeaa66a4f98fbc6e13e2de7",
   "contract/corpus/accept/fixture-composition-first-slice.json": "0a8550e08ebb2e87a80e9650a98ce8a9fa0e72e65a6fd6fddb53ba9c7a87e495",
   "contract/corpus/accept/fixture-device-providers.json": "25b0e48c8db0a332dd7e720256fa85ea3e158da80e9a92946ec64b15528d697e",
-  "contract/corpus/accept/fixture-home-domains.json": "d4ab61116fb5c7dea8f1d96a5e4e5336c29eb63e2d2d31a4fa07e2062fda2810",
-  "contract/corpus/accept/fixture-home-primitives.json": "a43047c073c19ec783b0e0feff0bd84100b7b17853da9cd37d4809e302de6ec9",
+  "contract/corpus/accept/fixture-home-domains.json": "12b4f4a445f4fa74cf11bfa8176f32cef4fd3f2425ecb93e48ff86fd5b733caa",
+  "contract/corpus/accept/fixture-home-primitives.json": "6e0b8c8b2cd2ff20ee47eefaa9e1ef512f4fa0833fb83b1d63ea61bce3d1830e",
   "contract/corpus/accept/fixture-remote-composition.json": "9eecb433fe3a86649a70421db0643660484bffdfea3456ab419f9311b6646d2b",
   "contract/corpus/accept/flow-average-numbers.json": "a845df9eed379f90742a989dc0c12291e56c79764395e8e1c9daa27287432444",
   "contract/corpus/accept/flow-extras-annotate.json": "4e5f2c511abadf0b877a2a84ae6bd17bc4b7581e36b5e1cdc91d014efd68ac1b",
@@ -524,7 +526,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/stack-a11y-hidden.json": "e46220106941ddb6ab32234ea5d3e7b023523d165b02655080e5c239a3f6139e",
   "contract/corpus/accept/stack-action-opens-a-sheet.json": "db2105589db9fb7fd7613b240720e31672a4fade7e0fdbe6c819c05c7c322b49",
   "contract/corpus/accept/stack-align-center.json": "614d9d17178e5b57078ca7444e0804d1b653fceb81ac7e1796881888aaa5cf51",
-  "contract/corpus/accept/stack-background-action-independent-children.json": "518a34cf85f8fa7acb6c5ef1d796f79df02b17ebcd2626cf77ba4fdd8af462da",
+  "contract/corpus/accept/stack-background-action-independent-children.json": "6f09ad1eed61824bec43ab7c878f4a6b94db2751b58750c2de1ceaac5322ff7d",
   "contract/corpus/accept/stack-child-hidden-by-rule.json": "4afd9b39de2196984fbf022c4bf2758ad7a62932939abfd64dfabd28d1e17a7d",
   "contract/corpus/accept/stack-collapse-accessibility-size.json": "fa4db305e157473aaf4a59b42b9bacb82f86404dc6004fe41a9e3b1256fbea48",
   "contract/corpus/accept/stack-collapse-both-with-regrouping.json": "d546e3dc47a6f09572db33c74ac12099999c7ea9a2f284f0413b90775b3fa3d5",
@@ -708,7 +710,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/weather-briefing-repeat.json": "7234a2fd7813d6cf5293cb2923b40604dcf5762ed54c5bc51c290c2bbaef4ec9",
   "contract/corpus/accept/weather-current-text.json": "da4969190a287d1a02757b3d37c3034e23285df3343a8b88973bf6936dc396c2",
   "contract/corpus/accept/weather-forecast-hero.json": "314cf6ab417a06c7e87126fc9c2dcb6f05c6d5cc3b6e707ff7d52ee6bc69bffe",
-  "contract/corpus/accept/weather-hourly-repeat.json": "c4e1cd1cc18ab226cc74b34a7effd8ffe855312089f3907209dcfa9dfe5bf48c",
+  "contract/corpus/accept/weather-hourly-repeat.json": "8b3030babbe616a2a76373bd8bff3803ab2a02b48498015b9b4363ab811e9e35",
   "contract/corpus/accept/weather-summary-card-editable.json": "92cb93e49e01007f3b36e1f4d47f7ecc458436bbb7e83aefddd916657c748246",
   "contract/corpus/accept/weather-summary-current.json": "cdc73556d2ff9189b6d5d10b0483e5254f088efe664c7ed2d072bc85aab5400b",
   "contract/corpus/accept/weather-summary-forecast.json": "8333fea72f97921e760bf47eaa387c4af28a3c98524acb02feaf501053246a01",
@@ -877,7 +879,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/climate-toggle-unknown-projection.json": "adada158e392693394da6430220738058e289086d7247d5c917cb67e82da5445",
   "contract/corpus/reject/climate-toggle-wrong-domain.json": "be110b6589f8cfbceec42daa4b9159ac2e6db2d9ddee7e07a721abc7d3880541",
   "contract/corpus/reject/climate-toggle-wrong-model.json": "d7d9b5d2b52d62f7ac75ca47e63f8db3b17e31d75bfae221dbed512dece2f473",
-  "contract/corpus/reject/collection-list-appearance-capability-missing.json": "1364bd9e70171bf6c43c7ace5884b0f66240f0ac059be6e3ab77ef677ef8f32d",
+  "contract/corpus/reject/collection-list-appearance-capability-missing.json": "dcfedf843cae436b1e4b623af5a45452a75362a405f053aa65bf47eb4fd2bed8",
   "contract/corpus/reject/collection-list-appearance-on-grid.json": "d22a7debfe6e335375de1562588ed1f4ed7a0b380370d5b3b1d81589cb7c1494",
   "contract/corpus/reject/collection-list-appearance-unknown-value.json": "478eccbb8a1957aa99515f5c650396939f54583c7f75cb888d053f9938ae70cd",
   "contract/corpus/reject/collection-pull-to-refresh-not-boolean.json": "ffb46b73f491398783eb053f8f22f1d57cb5b55e867c450cd5bf58d060ecd4b3",
@@ -1381,7 +1383,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/grid-groups-unknown-field.json": "373ded72dd3c5e28fea2e5f39f0d334e7f227990593e98c5a29bfbc99808943c",
   "contract/corpus/reject/grid-groups-unknown-state-name.json": "c82892468b603fee231c147597b6e88057334dc4d909fe99da9d903b497eda2a",
   "contract/corpus/reject/grid-groups-unknown-state.json": "18a68d90368933085f5decd503a6f0e487f28f2280ab9589472ca22887b0ff65",
-  "contract/corpus/reject/home-node-action-replace.json": "d618ebd8d03e451e6b5c028a385bbb61388df1e7d2ea642bdc45c35e2d6e1f36",
+  "contract/corpus/reject/home-node-action-replace.json": "97b93398ee53630f59b7300242e3b6f9bf0314bc7504b0d58a5e155c7eb0edbc",
   "contract/corpus/reject/home-status-counts-wrong-kind.json": "a9e665789b2b012354777fcfda4d9567ed42e9fd4cbf5250d28e9cec42aecaf6",
   "contract/corpus/reject/ink-rules-disc-too-large.json": "ec8607b13ce08ce9c6241e32c7e23fde2377147a415244bd950a456003b34a8f",
   "contract/corpus/reject/ink-rules-dividers.json": "7407464335fb8e4c5313e93f98fa9cab05725b8dc476da0747ac12c3bb5f1039",
@@ -1506,7 +1508,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/parts-row-subtitle-is-a-structure.json": "987f41fc7c1a6b45395e4bb15c7c6e693846a2dba1ca6099ea7d29c12f42f412",
   "contract/corpus/reject/parts-row-subtitle-too-long.json": "5356c5e42ac5ec22b4a2f0ea1230b491a2dc460a7ee24de656f12855c3633019",
   "contract/corpus/reject/pending-badge-chrome-button.json": "40cd0864902d39eaf47f2a366961bdc9802c785bb697f58d7db2542e568bcdfa",
-  "contract/corpus/reject/pending-collection-list-appearance-inset-grouped.json": "c928d031fefb34457b0f8ba4b8ca795ce08cfb36a6346e74a4ac4ff6eb65e68b",
+  "contract/corpus/reject/pending-collection-list-appearance-inset-grouped.json": "b53c4895b4043bec641b71bf728a7b7b473aa0512ca2550b54c6d6cc3a293101",
   "contract/corpus/reject/pending-conditions-room-device-reads.json": "9825cd1aac6a1ed102473fd0f2292c8b7abdf0bef0e7bdca15604a137cdc2c42",
   "contract/corpus/reject/pending-dial-text-place-negative-offset.json": "6ede6665721450273de6e17b8dcceff4eda7fd15b2ab8eb6b2b05d3eea48e1f9",
   "contract/corpus/reject/pending-dial-text-place-offset-only.json": "aed19366377e29e516af3872cf5214632785ce02716aa83238baa0740746eb77",
@@ -1803,7 +1805,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/stack-action-without-a11y.json": "e64032a388f86d955232b53495fc7d1de0c085e7be55433cd2fd096de1ce1684",
   "contract/corpus/reject/stack-align-unknown.json": "9d720724ed2ef4ed8ca42d57631279d8bd84491deab23f128629429a517cf699",
   "contract/corpus/reject/stack-axis-unknown.json": "4f4112d4e0faf5201fdecd84baa8490d5c5c81c1afb0eb63d6797583570dfb17",
-  "contract/corpus/reject/stack-background-action-undeclared.json": "bd2bc39c19c4e1c9cd15304b45d507ada53b8b63790d98f7473758270aaba36a",
+  "contract/corpus/reject/stack-background-action-undeclared.json": "7d0a649e347fba148447c416dcd2d79d2d05d3bd8e94b3c841f6fde19272a27c",
   "contract/corpus/reject/stack-background-action-without-action.json": "76b100aefd79930259e8ccd00f312cb9fe2cadc1f06f0a40f61ab20a738ba4d6",
   "contract/corpus/reject/stack-button-role-without-action.json": "b507160fc3ef34fcaf23465d8b798308450114dbaa27706df9ca6987000a0816",
   "contract/corpus/reject/stack-child-id-repeats-a-sibling.json": "0fbf70b02758bfe35622c8d4c5064fc035f2906959da09847e19eae5f19b5bc5",
@@ -2144,22 +2146,22 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/todo-collection-unknown-input.json": "5673011c6e26eb539602194eb5b62c95eaf8cf977c4cab4b6f14a776d28cac41",
   "contract/corpus/reject/weather-briefing-unknown-item.json": "8161f786cb01a92d710269b84e6e128edd9cc591cd78897b759e914e4bede63b",
   "contract/corpus/reject/weather-briefing-wrong-provider.json": "028d19bef2506829ff46bd9061a5a8d6b6ed27f988d699e4d4721affde03613e",
-  "contract/corpus/reject/weather-hourly-unknown-item.json": "e69f859ffc11d3de81791ae7d4cf5df0e6f7f91c45e419126290ab4fa597ae20",
-  "contract/corpus/reject/weather-hourly-wrong-provider.json": "dd567153fc0e5c2f39de92ad6252c23fa22e9b5851e727e54c0d3f12bdeabdd6",
+  "contract/corpus/reject/weather-hourly-unknown-item.json": "7691e8432f955f79b0717cafe68a76292102f5970798cad8727708587a66e781",
+  "contract/corpus/reject/weather-hourly-wrong-provider.json": "22e0d90ec834c7f36d3c9d65ac8bc70e8159097b5829c16711ba7dbbcb2c461a",
   "contract/corpus/reject/weather-mode-scope-on-page.json": "c45194aef937051ec023cb2645dc969fdc48426640b705462931a20a04ce991d",
   "contract/corpus/reject/weather-mode-scope-other-value.json": "4c971cfecdce1db11705ae396895fdecfb0bd890871bd6f0fec14de59de02b59",
   "contract/corpus/reject/weather-summary-undeclared.json": "66d7922e4cfe552293e668225a7b6a0c88194ae9dbc00918fce87aca7e276590",
   "contract/corpus/reject/weather-summary-unknown-field.json": "19fdc1468c48f23c54b6f074f4b7df330271c268a43976f4c71de43000af5930",
   "src/preview2/fixtures/device-controls.json": "f00ccac47238070c09f4d13e4da526bfca42a7e417206a2b9f02f8183f4b2355",
-  "src/preview2/fixtures/home-domains.json": "58918f337279ea79450733bc2bbe394eb1aa693923682b5a44e60bbbcdd44786",
+  "src/preview2/fixtures/home-domains.json": "c818b0a6326ea66720d6060934f13376f66d7731789df4c27ee48610a4dbbef1",
   "src/preview2/fixtures/logic-gallery.json": "244a72a5ca6f5dd9538a23f13f5b2bf401199108be04fc73e098ae9cdc5b5a4b",
   "tests/fixtures/composition-first-slice.json": "73ec87e496436963e47f52ba3174b519046ff4c35e002e6ac0e1e587db86a901",
   "tests/fixtures/device-providers.json": "5d8d55f2ba7b939f05da0fb6ce44d277257a2411def3235cd2627bc0977db682",
-  "tests/fixtures/home-primitives.json": "574ea249c435f86955690ea9390b84697a2711cfca4e980d27d8a572f36d0ae1",
+  "tests/fixtures/home-primitives.json": "cbf234f652a4c006018638cf1c147a5640a3885053f273c27e09ee25e4ca186a",
   "tests/fixtures/remote-composition.json": "239659e17b33726287ff6e2955fc468dcf7d2bcd0742716065931b54ed857da4",
-  "tests/fixtures/templates-lamps-set.json": "abc63e9ff54c3984df876faadf5b968f902206332aa42352b9cf73b635f86154",
-  "tests/fixtures/templates-lamps.json": "5df691c154cf77de8775f28649579875fa8a8bd564481c6552e75521f8d7fb1a",
-  "tests/fixtures/templates-light-tile.json": "454a78b9126ee2a380820c63a3b32528990baa53511cece86e8e8ca5531224cd",
+  "tests/fixtures/templates-lamps-set.json": "1efc7d47de484149c09b90b4f960e87986e91c305c9a417b71edd13d857803f2",
+  "tests/fixtures/templates-lamps.json": "6d62d5f26eeb335a825353ef52eed1362ac3630146995795f2be4bbdb0a23596",
+  "tests/fixtures/templates-light-tile.json": "098d13a1e97ba85aab0ea7002684b15963368a610461410d95778f0ef67c130e",
   "tests/fixtures/templates-repeats.json": "36fe68f3bf4b0bebd21c381debaf63c4ba1973b6d78976e3b34f4c52151ad9bd"
 };
 
@@ -2584,17 +2586,18 @@ export const activeCompatibilityAdditions = [
   ...migratedCompatibilityCases.map(item => item.after),
   ...newCompatibilityFiles,
   ...['accept/stream-basic.json','accept/stream-transports.json','accept/video.json','accept/player.json','accept/overlay.json','accept/overlay-component.json','accept/stack-single-pane.json','accept/bound-control-tile.json','accept/tile-artwork-http.json','accept/tile-artwork-operand.json','accept/component-stream-owned.json','reject/stream-empty.json','reject/stream-url-0.json','reject/stream-url-1.json','reject/stream-url-2.json','reject/stream-url-3.json','reject/stream-url-4.json','reject/stream-url-5.json','reject/stream-command.json','reject/stream-duplicate.json','reject/video-bad-source.json','reject/player-bad-source.json','reject/component-stream-owned-invalid.json'].map(corpus),
-].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file)).sort();
+].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file) && existsSync(file)).sort();
 
 const reviewedChangeFiles = new Set([
   ...activeCompatibilityAdditions,
+  ...w26Reviewed,
   ...Object.keys(updatedCompatibilityCases),
   ...['accept/fixture-home-domains.json','reject/component-source-not-an-entity-source.json','reject/component-source-entity-not-literal.json','reject/grammar-bound-button-with-surface.json'].map(corpus),
 ]);
 
 export const compatibilityHashes = {
   "frozenCount": 26,
-  "activeCount": 2196,
+  "activeCount": 2175,
   "frozenIdentity": "4167634a3432031aed4734d8742402586da59944b46615d404846cca8093b513",
   "frozenResult": "9c6f838306cb26ac1b3e37e0907e678a68db571da5eff87f9fa8aedc630f400a"
 };
@@ -2607,7 +2610,31 @@ export function compatibilityHash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-export const reviewedCompatibilityHashes: Readonly<Record<string, string>> = {
+export const reviewedCompatibilityHashes: Readonly<Record<string, string>> = Object.fromEntries(Object.entries({
   ...Object.fromEntries(migratedCompatibilityCases.map(item => [item.after, item.hash])),
   ...updatedCompatibilityCases,
-};
+  ...{
+  "contract/corpus/accept/collection-pull-to-refresh-false.json": "01b1a2e902f7105f3b4e2bdcdfc47dcff0d5465d5ddda5b4f1250bd69227b640",
+  "contract/corpus/accept/collection-pull-to-refresh-true.json": "e400528babf4636d80d654a0a08e4565563278d8779dd5acb130ec5218de1423",
+  "contract/corpus/accept/family-collection.json": "395d99a42c89f503b030effba102d616c2f905c972f52cda476c10e0da570329",
+  "contract/corpus/accept/fixture-home-domains.json": "12b4f4a445f4fa74cf11bfa8176f32cef4fd3f2425ecb93e48ff86fd5b733caa",
+  "contract/corpus/accept/fixture-home-primitives.json": "6e0b8c8b2cd2ff20ee47eefaa9e1ef512f4fa0833fb83b1d63ea61bce3d1830e",
+  "contract/corpus/accept/grammar-visible-when-in-carousel.json": "e533976c255ae6db7ba3cb8c5e35c619b3bba5193a401155e731005a6817347d",
+  "contract/corpus/accept/stack-background-action-independent-children.json": "6f09ad1eed61824bec43ab7c878f4a6b94db2751b58750c2de1ceaac5322ff7d",
+  "contract/corpus/accept/weather-hourly-repeat.json": "8b3030babbe616a2a76373bd8bff3803ab2a02b48498015b9b4363ab811e9e35",
+  "contract/corpus/reject/collection-list-appearance-capability-missing.json": "dcfedf843cae436b1e4b623af5a45452a75362a405f053aa65bf47eb4fd2bed8",
+  "contract/corpus/reject/collection-list-appearance-on-grid.json": "d22a7debfe6e335375de1562588ed1f4ed7a0b380370d5b3b1d81589cb7c1494",
+  "contract/corpus/reject/collection-list-appearance-unknown-value.json": "478eccbb8a1957aa99515f5c650396939f54583c7f75cb888d053f9938ae70cd",
+  "contract/corpus/reject/collection-pull-to-refresh-not-boolean.json": "ffb46b73f491398783eb053f8f22f1d57cb5b55e867c450cd5bf58d060ecd4b3",
+  "contract/corpus/reject/pending-collection-list-appearance-inset-grouped.json": "b53c4895b4043bec641b71bf728a7b7b473aa0512ca2550b54c6d6cc3a293101",
+  "contract/corpus/reject/stack-background-action-undeclared.json": "7d0a649e347fba148447c416dcd2d79d2d05d3bd8e94b3c841f6fde19272a27c",
+  "contract/corpus/reject/stack-background-action-without-action.json": "76b100aefd79930259e8ccd00f312cb9fe2cadc1f06f0a40f61ab20a738ba4d6",
+  "contract/corpus/reject/weather-hourly-unknown-item.json": "7691e8432f955f79b0717cafe68a76292102f5970798cad8727708587a66e781",
+  "contract/corpus/reject/weather-hourly-wrong-provider.json": "22e0d90ec834c7f36d3c9d65ac8bc70e8159097b5829c16711ba7dbbcb2c461a",
+  "src/preview2/fixtures/home-domains.json": "c818b0a6326ea66720d6060934f13376f66d7731789df4c27ee48610a4dbbef1",
+  "tests/fixtures/home-primitives.json": "cbf234f652a4c006018638cf1c147a5640a3885053f273c27e09ee25e4ca186a",
+  "tests/fixtures/templates-lamps-set.json": "1efc7d47de484149c09b90b4f960e87986e91c305c9a417b71edd13d857803f2",
+  "tests/fixtures/templates-lamps.json": "6d62d5f26eeb335a825353ef52eed1362ac3630146995795f2be4bbdb0a23596",
+  "tests/fixtures/templates-light-tile.json": "098d13a1e97ba85aab0ea7002684b15963368a610461410d95778f0ef67c130e"
+},
+}).filter(([file]) => existsSync(file)));

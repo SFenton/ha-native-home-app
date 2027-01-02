@@ -30,7 +30,9 @@ export interface House {
   viewer?: Viewer;
   timeZone?: string;
   houseConfig?: Readonly<Record<string, Json>>;
+  flowAnswer?(sourceId: string): FlowAnswer | undefined;
 }
+export type FlowAnswer = { status: 'loading' | 'unavailable' } | { status: 'value'; output: Json };
 /** Simulated changes laid over the house. A call updates this, never a device. */
 export interface Overlay {
   /** Entity fields that replace what the house says, by entity id. */
@@ -227,7 +229,13 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
   /** The field of a flow's answer (a single value is read at `value`), from the house or a saved HTTP preview sample. */
-  const readFlow = (inputs: PipelineInputs, path: string[]): ReadResult => {
+  const readFlow = (sourceId: string, inputs: PipelineInputs, path: string[]): ReadResult => {
+    const answer = house.flowAnswer?.(sourceId);
+    if (answer) {
+      if (answer.status !== 'value') return answer.status === 'loading' ? loading : unavailable;
+      const found = flowPath(inputs.output.kind === 'scalar' ? { value: answer.output } : answer.output, path);
+      return found === undefined || found === null ? unavailable : value(found);
+    }
     if (!house.states && inputs.request.type !== 'http-request') return loading;
     const host = clock ?? wallClock();
     const flowClock = inputs.clock?.zone === 'home' ? house.timeZone ? clockInZone(host, house.timeZone) : undefined : host;
@@ -266,7 +274,7 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
     read(sourceId, path) {
       const source = sources.get(sourceId);
       if (!source) return unavailable;
-      if (source.kind === 'model' && source.model === 'pipeline@1') return readFlow(source.inputs, path);
+      if (source.kind === 'model' && source.model === 'pipeline@1') return readFlow(source.id, source.inputs, path);
       if (isWeatherSource(source) && path.length === 1) {
         const project = Object.hasOwn(weatherBriefingFields, path[0]) ? projectWeatherBriefing
           : Object.hasOwn(weatherSummaryFields, path[0]) ? projectWeatherSummary : undefined;

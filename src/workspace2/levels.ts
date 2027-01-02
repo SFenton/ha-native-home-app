@@ -57,7 +57,7 @@ export const RULE_NOTE = 'Shown by a rule';
 export const CRUMB_SEPARATOR = '›';
 
 const units: Record<string, [string, string]> = {
-  'tile-grid': ['tile', 'tiles'], stack: ['item', 'items'], repeat: ['cell', 'cells'], 'status-rail': ['chip', 'chips'], 'local-tabs': ['tab', 'tabs'], 'local-tab': ['item', 'items'],
+  'tile-grid': ['tile', 'tiles'], stack: ['item', 'items'], repeat: ['cell', 'cells'], carousel: ['page', 'pages'], 'status-rail': ['chip', 'chips'], 'local-tabs': ['tab', 'tabs'], 'local-tab': ['item', 'items'],
 };
 /** "9 tiles", "1 item", "No tiles": the count of a container in words. */
 export function countWords(type: string, count: number): string {
@@ -129,7 +129,7 @@ export function levelRows(document: CompositionDocument, index: DocumentIndex, l
     const rule = 'visibleWhen' in node && Boolean(node.visibleWhen);
     const linked = entry.bodyPath !== undefined;
     const parent = index.get(level)?.node, role = parent?.type === 'repeat' ? repeatChildRole(parent.props, Number(entry.path.at(-1))) : undefined;
-    const title = role === 'cell' ? 'Cell' : role === 'placeholder' ? 'Placeholder' : role === 'header' ? 'Section header' : linked ? componentName(document, entry.component) ?? node.title : node.title;
+    const title = parent?.type === 'carousel' && parent.props.sizing.type === 'page' ? `Page ${Number(entry.path.at(-1)) + 1}` : role === 'cell' ? 'Cell' : role === 'placeholder' ? 'Placeholder' : role === 'header' ? 'Section header' : linked ? componentName(document, entry.component) ?? node.title : node.title;
     rows.push({ key, title, icon: (node as { icon?: { name: string } }).icon?.name, type: node.type, typeWord: typeName(node), container, count, rule, context: rowContext(node, count, container, rule),
       ...(linked ? { linked, places: entry.component ? componentUses(document, entry.component).length : 0 } : {}) });
     if (overlay && index.get(level)?.node?.type === 'overlay') {
@@ -239,7 +239,7 @@ export function searchLevel(document: CompositionDocument, index: DocumentIndex,
 export const typeGlyphs: Readonly<Record<string, string>> = {
   tab: 'Dock', 'shared-area': 'Layers', page: 'Layers', sheet: 'PanelBottom', modal: 'AppWindow',
   section: 'Rows3', stack: 'LayoutList', repeat: 'Repeat', shape: 'Circle', symbol: 'Sparkles', chart: 'ChartColumn', 'linear-gauge': 'Gauge', 'tile-grid': 'LayoutGrid', 'status-rail': 'GalleryHorizontal', 'status-chip': 'Tag', 'status-pill': 'Tag', 'local-tabs': 'PanelsTopLeft', 'local-tab': 'SquareDashed',
-  row: 'List', 'row-collection': 'ListTree', collection: 'ListTree', 'paged-row': 'ListTree', text: 'Type', 'info-box': 'Info', 'primary-button': 'RectangleHorizontal',
+  row: 'List', 'row-collection': 'ListTree', collection: 'ListTree', carousel: 'ListTree', text: 'Type', 'info-box': 'Info', 'primary-button': 'RectangleHorizontal',
   'navigation-tile': 'CircleArrowRight', 'state-tile': 'Activity', 'bound-control': 'ToggleRight', 'local-control': 'ToggleRight', 'settings-link': 'Settings', 'settings-control': 'Settings2', 'schedule-editor': 'Calendar',
   'room-card': 'Sofa', 'room-chip': 'Tag', 'room-section': 'LayoutList', 'room-overview-tile': 'LayoutDashboard', 'room-navigation-grid': 'Grid2x2',
   'climate-control': 'Thermometer', 'weather-panel': 'CloudSun',

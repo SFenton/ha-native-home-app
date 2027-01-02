@@ -8,7 +8,6 @@ const repeat: RepeatNode = {
   id: 'forecast-hours', type: 'repeat', title: 'Hourly Forecast', layout: { span: 1 },
   props: {
     providerId: 'weather-demo', recordSet: 'weather-hourly', axis: 'horizontal', spacing: { type: 'points', value: 8 }, limit: 24,
-    paging: { compact: 6, regular: 9, minimum: 2, indicator: true, buttons: 'regular-width', label: 'Forecast pages' },
     placeholder: { count: 6 }, loadingText: 'Loading hours', emptyText: 'No hourly forecast', unavailableText: 'No weather source',
     errorText: 'Hourly forecast failed', staleText: 'Saved hours',
   },

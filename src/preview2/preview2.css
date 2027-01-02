@@ -92,7 +92,7 @@
   /* Nodes, selection and rules */
   .sh-node { position: relative; min-width: 0; --ring-r: 28px; }
   .sh-node[data-type=status-chip], .sh-node[data-type=room-chip], .sh-node[data-type=status-pill], .sh-node[data-type=primary-button] { --ring-r: 999px; }
-  .sh-node[data-type=section], .sh-node[data-type=room-section], .sh-node[data-type=tile-grid], .sh-node[data-type=status-rail], .sh-node[data-type=paged-row], .sh-node[data-type=local-tabs] { --ring-r: 16px; }
+  .sh-node[data-type=section], .sh-node[data-type=room-section], .sh-node[data-type=tile-grid], .sh-node[data-type=status-rail], .sh-node[data-type=carousel], .sh-node[data-type=local-tabs] { --ring-r: 16px; }
   [data-selected] { position: relative; }
   [data-selected]::after { content: ''; position: absolute; inset: -6px; border: 3px solid var(--sel); border-radius: var(--ring-r, 24px); box-shadow: 0 0 0 1px #fff; pointer-events: none; z-index: 6; }
   .sh-sheet[data-selected]::after { inset: 0; border-radius: 38px 38px 0 0; }

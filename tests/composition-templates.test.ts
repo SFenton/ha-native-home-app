@@ -74,7 +74,7 @@ describe('the unified template registry', () => {
       const ref = doc.pages[0].components[0];
       if (ref.type !== 'component-ref') throw new Error('missing reference');
       expect(ref.args?.entity ?? ref.args?.camera).toBe(entityId);
-      if (template !== securitySystem && template.category !== 'cameras') expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });
+      if (template !== securitySystem && template.category !== 'cameras' && template.category !== 'weather') expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });
       if (template === powerTile) expect(ref.values?.styleId).toBe(domain === 'light' ? 'light-power' : domain === 'input_boolean' ? 'boolean-power' : 'switch-power');
       for (const index of template.sample.states.keys()) expect(errors(templatePreview(template, index).document)).toEqual([]);
     }

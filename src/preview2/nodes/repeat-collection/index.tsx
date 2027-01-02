@@ -8,7 +8,7 @@ import { useElementWidth } from '../../useElementWidth';
 import { spacePoints } from '../../../shared/composition/stack-layout';
 import { collectionColumns } from './grid';
 import { CollectionList, VIRTUALIZE_THRESHOLD } from './list';
-import { CollectionStrip } from './strip';
+import { CarouselTrack } from '../carousel/Track';
 import { CollectionCell } from './row';
 import { CollectionHeader } from './sections';
 import { CollectionCheck } from './check';
@@ -18,8 +18,10 @@ import { CollectionFooter } from './footer';
 import { pullRefresh } from './refresh';
 import './repeat-collection.css';
 
-export function RepeatCollection({ node, answer }: { node: NodeOf<'repeat'>; answer: RecordsAnswer }) {
+export function RepeatCollection({ node, answer: provided }: { node: NodeOf<'repeat'>; answer: RecordsAnswer }) {
   const { props, children } = node, context = useRender(), holder = useRef<HTMLDivElement>(null), width = useElementWidth(holder);
+  const forced = context.mode === 'edit' && context.statePreview?.nodeId === node.id ? context.statePreview.state : undefined;
+  const answer: RecordsAnswer = forced === 'loading' || forced === 'empty' || forced === 'error' || forced === 'unavailable' ? { ...provided, state: forced, records: [] } : forced === 'stale' ? { ...provided, stale: true } : provided;
   const surfaceChildren = useContext(SurfaceChildrenContext);
   const initial = Object.fromEntries((props.search ? [props.search.stateId] : []).concat((props.filters ?? []).map(filter => filter.stateId), props.sort ? [props.sort.stateId] : [], props.sort?.reverse ? [props.sort.reverse.stateId] : []).map(id => [id, context.field(id)?.initial ?? null]));
   const env = { ...context.env, localState: { ...initial, ...context.env.localState } };
@@ -49,10 +51,13 @@ export function RepeatCollection({ node, answer }: { node: NodeOf<'repeat'>; ans
   if (result.sections.length) for (const section of result.sections) { flat.push(<div key={`header-${section.index}`} className="sh-repeat-group">{header ? <CollectionCell child={header} row={null} index={section.index} section={section}/> : <CollectionHeader section={section} props={props}/>}</div>); add(section.rows, section.index); }
   else add(result.rows);
   const contents = flat;
-  return <div ref={holder} className="sh-repeat-collection" data-layout={props.layout} data-style={props.list?.style} data-separators={props.list?.separators} data-no-match={emptySearch || result.noMatch ? '' : undefined} style={{ '--repeat-columns': columns, '--repeat-gap': `${spacePoints(props.spacing)}px`, '--repeat-aspect': props.grid?.itemAspectRatio } as React.CSSProperties}>
+  const carousel = props.carousel, ghost = answer.state === 'loading' && placeholder ? props.placeholder : undefined;
+  const carouselCells = result.rows.length ? result.rows.map(entry => row(entry)) : ghost ? Array.from({ length: ghost.count }, (_, index) => <CollectionCell key={index} child={placeholder!} row={null} index={index}/>) : [];
+  return <div ref={holder} className="sh-repeat sh-repeat-collection" data-layout={props.layout} data-style={props.list?.style} data-separators={props.list?.separators} data-no-match={emptySearch || result.noMatch ? '' : undefined} style={{ '--repeat-columns': columns, '--repeat-gap': `${spacePoints(props.spacing)}px`, '--repeat-aspect': props.grid?.itemAspectRatio } as React.CSSProperties}>
     <RepeatControlsBar props={props} refresh={answer.refresh} refreshing={answer.refreshing} noMatch={emptySearch || result.noMatch}/>
-    {props.layout === 'horizontal-carousel' && props.carousel ? <CollectionStrip props={props}>{result.rows.map(entry => row(entry))}</CollectionStrip> : <CollectionList grid={props.layout === 'grid'} grouped={props.list?.style === 'inset-grouped'} count={result.rows.length}>{contents}</CollectionList>}
-    {(emptySearch || !result.rows.length) && (answer.state === 'loading' && placeholder ? Array.from({ length: props.placeholder?.count ?? 0 }, (_, index) => <CollectionCell key={index} child={placeholder} row={null} index={index}/>) : <div className="sh-list-state" role="status">{emptySearch || result.noMatch ? props.noMatchText : answer.state === 'loading' ? props.loadingText : answer.state === 'error' ? props.errorText : answer.state === 'unavailable' ? props.unavailableText : props.emptyText}</div>)}
+    {props.layout === 'horizontal-carousel' && carousel ? <CarouselTrack presentation={carousel} gap={spacePoints(props.spacing)} label={node.title} ids={result.rows.map(entry => entry.key ?? `#${entry.baseIndex}`)} decorative={ghost?.presentation === 'decorative'} minHeight={props.cellMinHeight}>{carouselCells}</CarouselTrack> : <CollectionList grid={props.layout === 'grid'} grouped={props.list?.style === 'inset-grouped'} count={result.rows.length}>{contents}</CollectionList>}
+    {(emptySearch || !result.rows.length) && (props.layout === 'horizontal-carousel' && ghost ? <span className={ghost.presentation === 'decorative' ? 'sh-visually-hidden' : 'sh-repeat-word'} role="status" data-testid="repeat-word">{props.loadingText}</span> : answer.state === 'loading' && placeholder ? Array.from({ length: props.placeholder?.count ?? 0 }, (_, index) => <CollectionCell key={index} child={placeholder} row={null} index={index}/>) : <div className="sh-list-state" role="status" data-testid="repeat-word" data-repeat-message={props.messageStyle} style={{ minHeight: props.messageMinHeight }}>{emptySearch || result.noMatch ? props.noMatchText : answer.state === 'loading' ? props.loadingText : answer.state === 'error' ? props.errorText : answer.state === 'unavailable' ? props.unavailableText : props.emptyText}</div>)}
+    {answer.stale && props.stalePresentation !== 'hidden' && <p className="sh-list-footnote" data-testid="repeat-stale">{props.staleText}</p>}
     {!emptySearch && !result.noMatch && <CollectionFooter answer={answer} props={props} questionKey={JSON.stringify([props.where, props.order, props.sort, env.localState])} visible={answer.visibleCount ?? result.matchedCount} truncated={truncated}/>}
     {truncated && props.truncatedText && <p className="sh-list-footnote">{props.truncatedText}</p>}
   </div>;

@@ -20,7 +20,7 @@ describe('levelRows', () => {
     expect(rows.map(row => row.title)).toEqual(['Status', 'Weather', 'Conditional content', 'Cameras']);
     expect(rows.map(row => row.container)).toEqual([true, false, true, true]);
     expect(rows[0].context).toBe('Status rail · 6 chips');
-    expect(rows[1].context).toBe('Weather');
+    expect(rows[1].context).toBe('Button');
     expect(rows[2]).toMatchObject({ key: conditional, type: 'room-section', count: 1, context: 'Room section · 1 item' });
   });
 
@@ -34,7 +34,7 @@ describe('levelRows', () => {
 
   it('says "Shown by a rule" where a Visible-when rule decides, and counts an empty container as empty', () => {
     const ruled = replaceAt(home, ['pages', 0, 'components', 1, 'visibleWhen'], { type: 'always' }) as CompositionDocument;
-    expect(levelRows(ruled, buildDocumentIndex(ruled), root)[1].context).toBe('Weather · Shown by a rule');
+    expect(levelRows(ruled, buildDocumentIndex(ruled), root)[1].context).toBe('Button · Shown by a rule');
     const emptied = replaceAt(home, ['pages', 0, 'components', 2, 'children', 0, 'children', 0, 'children'], []) as CompositionDocument;
     const rows = levelRows(emptied, buildDocumentIndex(emptied), guests);
     expect(rows[0]).toMatchObject({ container: true, count: 0, context: 'Tile grid · No tiles' });

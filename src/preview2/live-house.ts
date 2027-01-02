@@ -1,7 +1,7 @@
 import type { NativeState } from '../shared/native-state';
 import type { Json } from '../shared/types';
 import type { Viewer } from './evaluate';
-import type { House } from './projections';
+import type { FlowAnswer, House } from './projections';
 
 /** The key a reader holds when it depends on whether the first house has arrived. */
 export const READY_KEY = '\u0000ready';
@@ -12,6 +12,7 @@ export const HOUSE_CONFIG_KEY = '\u0000house-config';
 export const REGISTRY_KEY = '\u0000registry';
 /** The key a reader holds when it looked at every entity (a scan, a size or an iteration). */
 export const ALL_KEY = '\u0000all';
+export const flowKey = (id: string) => `\u0000flow:${id}`;
 
 const browserTimeZones = new Map<string, string | undefined>();
 /** The browser's time-zone database may lag behind the server's. */
@@ -58,6 +59,7 @@ export class LiveHouse {
   private houseConfigValue?: Readonly<Record<string, Json>>;
   private isReady = false;
   private global = 0;
+  private readonly flowAnswers = new Map<string, FlowAnswer>();
 
   constructor() {
     const store = this;
@@ -66,7 +68,14 @@ export class LiveHouse {
       get viewer() { return store.viewerValue; },
       get timeZone() { return store.timeZoneValue; },
       get houseConfig() { return store.houseConfigValue; },
+      flowAnswer(id: string) { return store.flowAnswers.get(id); },
     };
+  }
+  flowAnswer(id: string): FlowAnswer | undefined { return this.flowAnswers.get(id); }
+  setFlowAnswer(id: string, answer: FlowAnswer | undefined) {
+    if (JSON.stringify(this.flowAnswers.get(id)) === JSON.stringify(answer)) return;
+    if (answer) this.flowAnswers.set(id, answer); else this.flowAnswers.delete(id);
+    this.commit([flowKey(id)]);
   }
   /** Whether the first house has arrived. */
   get ready() { return this.isReady; }

@@ -127,7 +127,7 @@ describe('the Templates group', () => {
     const view = render(<PhoneHarness initial={initial} mode="use" applied={applied} closed={closed}/>);
     const ready = within(screen.getByRole('list', { name: 'Ready-Made' }));
     const buttons = ready.getAllByRole('button');
-    expect(buttons).toHaveLength(6);
+    expect(buttons).toHaveLength(7);
     for (const button of buttons) {
       expect((button as HTMLButtonElement).disabled).toBe(true);
       fireEvent.click(button);

@@ -40,6 +40,7 @@ import { markPerson } from './grid-groups';
 import { refreshFlow, rememberedRows, subscribeSourcePublishes } from '../workspace2/data/liveRun';
 import { recordsSessionKey } from '../workspace2/data/useRecords';
 import { splitGeometry } from './split';
+import { FlowAnswers } from './FlowAnswers';
 import './preview2.css';
 import './duo-rig.css';
 import './text-size.css';
@@ -301,6 +302,7 @@ export default function Preview2(props: Preview2Props) {
   const resolvedHouse = house ?? loadingHouse;
   // The sources the places of a template own are read like any other (`previewSources`).
   const dataSources = useMemo(() => previewSources(document), [document.dataSources, document.pages, document.modals, document.componentLibrary]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flows = useMemo(() => dataSources.flatMap(source => source.kind === 'model' && source.model === 'pipeline@1' && source.inputs.request.type !== 'none' && (source.inputs.output.kind === 'record' || source.inputs.output.kind === 'scalar') ? [{ id: source.id, inputs: source.inputs }] : []), [dataSources]);
   // The clock `clock` and `date` operands read; it ticks once a second only while the document reads `now-second` (`sh.countdown@1`).
   const clock = usePreviewClock(useReadsSecondClock(document));
   const displayOverlay = useMemo(() => ({ ...overlay, optimistic: executor.current?.store }), [overlay, executor.current ? revision : 0]);
@@ -437,6 +439,7 @@ export default function Preview2(props: Preview2Props) {
   const style = { '--sh-inset': `${bottomInset / zoom}px`, '--sh-zoom': zoom, ...(props.textScale && props.textScale !== 1 ? { '--sh-text-scale': props.textScale } : {}) } as CSSProperties;
   return <div ref={host} className="sh-preview2" data-preview-root data-ink={props.ink ?? ink} data-mode={mode} data-text-scale={props.textScale && props.textScale !== 1 ? props.textScale : undefined} data-bezel={bezel ? '' : undefined} style={style}>
     <RenderCtx.Provider value={context}><ComponentLibraryContext.Provider value={library}><OpenTemplateContext.Provider value={props.onOpenTemplate}>
+      {props.records && <FlowAnswers flows={flows} store={live}/>}
       <DeviceFrame width={modelWidth} height={height} zoom={zoom} pan={mode === 'use'} padding={bezel ? STAGE_PADDING : { x: 0, y: 0 }}
         stageClassName={pose ? 'sh-rig-stage' : ''} stageProps={pose ? { style: { '--sh-fold-ms': `${token.ms}ms`, '--sh-fold-ease': token.ease } as CSSProperties } : undefined}
         modelClassName={pose ? 'sh-model sh-rig-model' : `sh-model ${bezel ? 'sh-bezel' : 'sh-flat'}`} modelStyle={bodyStyle} modelProps={frame?.hingeStrip && !pose ? { 'data-strip': '' } : undefined}>

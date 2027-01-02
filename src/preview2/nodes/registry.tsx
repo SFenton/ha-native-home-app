@@ -8,7 +8,8 @@ import { ChartNode } from './chart';
 import { GaugeNode } from './gauge';
 import { ArcTrackNode, DialNode } from './dial';
 import { DialControlNode } from './dial-control';
-import { LocalTabsNode, PagedRowNode, RoomSectionNode, SectionNode, StatusRailNode, TileGridNode } from './layout';
+import { LocalTabsNode, RoomSectionNode, SectionNode, StatusRailNode, TileGridNode } from './layout';
+import { CarouselNode } from './carousel';
 import { ClimateControlNode } from './climate';
 import { CustomLightControlNode } from './custom-lights';
 import { RemoteControlNode } from './remote';
@@ -31,7 +32,7 @@ type Registry = { [T in CompositionNode['type']]?: Draw<T> };
  */
 export const registry: Registry = {
   'remote-image': RemoteImageNode,
-  'tile-grid': TileGridNode, section: SectionNode, 'status-rail': StatusRailNode, 'room-section': RoomSectionNode, 'paged-row': PagedRowNode, 'local-tabs': LocalTabsNode, overlay: OverlayNode,
+  'tile-grid': TileGridNode, section: SectionNode, 'status-rail': StatusRailNode, 'room-section': RoomSectionNode, carousel: CarouselNode, 'local-tabs': LocalTabsNode, overlay: OverlayNode,
   text: TextNode, 'info-box': InfoBoxNode, 'status-pill': StatusPillNode, row: RowNode, 'settings-link': SettingsLinkNode, 'primary-button': PrimaryButtonNode, 'account-header': AccountHeaderNode,
   'inline-alert': InlineAlertNode,
   'navigation-tile': NavigationTileNode, 'status-chip': StatusChipNode, 'room-overview-tile': RoomOverviewTileNode,

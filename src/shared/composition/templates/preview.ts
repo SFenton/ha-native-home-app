@@ -6,7 +6,10 @@ import type { MakerTemplate } from './types';
 export function templatePreview(template: MakerTemplate, stateIndex?: number): { document: ReturnType<typeof createCompositionDocument>; states: readonly NativeState[] } {
   const { document, installed } = installTemplate(createCompositionDocument('template-preview'), template, { entityId: template.sample.entityId });
   const node = templateRef(template, 'template-preview-node', installed, { entityId: template.sample.entityId, name: template.sample.name });
-  const states = template.sample.states.map(state => ({ entityId: template.sample.entityId, name: template.sample.name, state, ...(template.sample.entityId.startsWith('light.') ? { brightness: state === 'on' ? 180 : 0, supportedColorModes: ['brightness'] } : {}) }));
+  const states = template.sample.states.map(state => ({ entityId: template.sample.entityId, name: template.sample.name, state, ...(template.sample.attributes ? { attributes: template.sample.attributes } : {}), ...(template.sample.entityId.startsWith('light.') ? { brightness: state === 'on' ? 180 : 0, supportedColorModes: ['brightness'] } : {}) }));
   const state = stateIndex === undefined ? states[0] : states[stateIndex] ?? states[0];
-  return { document: { ...document, pages: [{ ...document.pages[0], components: [node] }] }, states: stateIndex === undefined ? states : state ? [state] : [] };
+  const sunQuestion = template.questions.find(question => question.param === 'sun');
+  const sunId = sunQuestion?.initial?.({ entityId: template.sample.entityId });
+  const sun = sunId ? [{ entityId: sunId, name: 'Sun', state: 'above_horizon' }] : [];
+  return { document: { ...document, pages: [{ ...document.pages[0], components: [node] }] }, states: stateIndex === undefined ? [...states, ...sun] : state ? [state, ...sun] : [] };
 }
