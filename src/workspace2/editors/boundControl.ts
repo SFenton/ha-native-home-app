@@ -15,13 +15,14 @@ export function withBoundControlKind(document: CompositionDocument, path: Editor
   const node = valueAt(document, path) as Record<string, unknown> & { props: Record<string, unknown> };
   const props = Object.fromEntries(Object.entries(node.props).filter(([key]) => !(kindDependentProps as readonly string[]).includes(key) || boundControlAllows(kind, 'props', key)));
   const rest = Object.fromEntries(Object.entries(node).filter(([key]) => !(kindDependentActions as readonly string[]).includes(key) || boundControlAllows(kind, 'node', key)));
-  const surface = kind === 'toggle' ? props.surface : undefined;
+  const surface = kind === 'toggle' || kind === 'button' ? props.surface : undefined;
   const { surface: _surface, ...withoutSurface } = props;
   // The parts that belong to one kind go with it: a row's parts stay on a toggle, optionsFrom on a choice, and face resets across kind changes.
   const kept = Object.fromEntries(Object.entries(withoutSurface).filter(([key]) =>
     !(key === 'face' && node.props.kind !== kind)
     && !(rowPartKeys.includes(key) && key !== 'face' && kind !== 'toggle')
-    && !(key === 'optionsFrom' && kind !== 'choice')));
+    && !(key === 'optionsFrom' && kind !== 'choice')
+    && !(key === 'key' && surface !== 'key')));
   return replaceAt(document, path, { ...rest, props: { ...kept, ...(surface === undefined ? {} : { surface }), kind } } as never);
 }
 
@@ -56,6 +57,7 @@ export function boundControlShows(document: CompositionDocument, path: EditorPat
       return !(node.props.face === 'check' && notOnCheck.includes(key));
     }
     if (key === 'optionsFrom') return node.props.kind === 'choice';
+    if (key === 'key') return node.props.surface === 'key' && (node.props.kind === 'toggle' || node.props.kind === 'button');
     return boundControlAllows(node.props.kind, 'props', key);
   }
   return true;

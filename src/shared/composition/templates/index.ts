@@ -15,3 +15,5 @@ export { doorTile } from './door-tile';
 export { coverTile } from './cover-tile';
 export { roomOverview } from './room-overview';
 export { weatherSummary } from './weather-summary';
+export { mediaPlayerCard, mediaPlayerStyle } from './media-player-card';
+export { remoteDpad } from './remote-dpad';

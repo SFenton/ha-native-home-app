@@ -143,9 +143,11 @@ for (const view of viewports) for (const scheme of schemes) {
     expect(spoken).toContain('Range with no reading');
     expect(spoken.match(/Unavailable/g)).toHaveLength(1);
     const partial = face(page, 'fid-ov-partial');
-    await expect(partial.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
+    const group = tile(page, 'fid-ov-partial').getByRole('group');
+    await expect(group).toHaveAttribute('aria-label', 'Lights, one missing, 1 On, 1 Unavailable');
+    await expect(group.locator('.sh-stack-body')).toHaveAttribute('aria-hidden', 'true');
     await expect(partial.getByRole('button')).toHaveCount(0);
-    expect((await partial.ariaSnapshot()).match(/1 Unavailable/g)).toHaveLength(1);
+    expect((await group.ariaSnapshot()).match(/1 Unavailable/g)).toHaveLength(1);
     await expect(partial.locator('.sh-tile-line')).toHaveText('1 On');
     await expect(face(page, 'fid-ov-range').locator('.sh-tile-line')).toHaveText('70.0°F - 73.0°F');
     await expect(face(page, 'fid-ov-sensor').locator('.sh-tile-line')).toHaveText('70.2°F');

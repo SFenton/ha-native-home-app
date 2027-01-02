@@ -1,8 +1,9 @@
 import type { ComponentEntry, ComponentParamKind, ComponentRefNode, CompositionDocument, CompositionNode } from '../schema';
 import type { StateStyleDefinition } from '../state-styles';
 import type { Json } from '../../types';
+import type { LocalField } from '../shell';
 
-export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras' | 'layout' | 'weather';
+export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras' | 'layout' | 'weather' | 'media';
 export interface TemplateEntity { entityId: string; deviceClass?: string }
 export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image', 'section', 'status-rail', 'carousel', 'repeat'] as const;
 export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
@@ -10,7 +11,7 @@ export interface TemplateQuestion {
   readonly param: string;
   readonly kind: ComponentParamKind;
   readonly label: string;
-  readonly role: 'entity' | 'title' | 'icon' | 'style' | 'option';
+  readonly role: 'entity' | 'title' | 'icon' | 'style' | 'option' | 'state';
   readonly initial?: (entity: TemplateEntity) => string;
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   readonly fields: readonly { readonly node?: string; readonly source?: string; readonly field: string }[];
@@ -29,6 +30,7 @@ export interface MakerTemplate {
   readonly quickAddExcept?: readonly string[];
   readonly questions: readonly TemplateQuestion[];
   readonly styles: readonly StateStyleDefinition[];
+  readonly localState?: readonly LocalField[];
   readonly sample: TemplateSample;
   readonly companion?: { param: string; templateId: string };
   readonly entry: ComponentEntry;

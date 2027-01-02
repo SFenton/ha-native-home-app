@@ -514,3 +514,13 @@ export function pictureWanted(entityId: string, wanted: ReadonlySet<string>, doc
   const match = /^camera\.([a-z0-9_]+)_map_data$/.exec(entityId);
   return Boolean(match && JSON.stringify(document ?? null).includes(`"${match[1]}"`));
 }
+
+export function staticArtworkWanted(path: string, document: unknown): boolean {
+  const walk = (value: unknown): boolean => {
+    if (!value || typeof value !== 'object') return false;
+    if (Array.isArray(value)) return value.some(walk);
+    if ('type' in value && value.type === 'static-path' && 'path' in value && value.path === path) return true;
+    return Object.values(value).some(walk);
+  };
+  return walk(document);
+}

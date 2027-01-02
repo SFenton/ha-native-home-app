@@ -5,7 +5,7 @@ import { z } from 'zod/v4';
 import { buildAllowedHosts, isAllowedHostHeader } from './allowed-hosts';
 import { isLoopbackHost, localDevelopment, type ServerConfig } from './config';
 import { HomeAssistantClient, PICTURE_ENTITY } from './ha';
-import { openLiveSession, pictureWanted, wantedAttributes, wantedEntities } from './ha-live';
+import { openLiveSession, pictureWanted, staticArtworkWanted, wantedAttributes, wantedEntities } from './ha-live';
 import { listEntityAreas } from './ha-entities';
 import { draftTodoIds } from './native-home';
 import { registerFlowRun } from './flow-run';
@@ -344,6 +344,16 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     const cancelled = new AbortController();
     res.once('close', () => { if (!res.writableEnded) cancelled.abort(); });
     const picture = await ha.picture(entityId, cancelled.signal);
+    res.set({ 'Content-Type': picture.contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).send(picture.body);
+  });
+  app.get('/api/live/static-artwork', async (req, res) => {
+    if (!authenticated(req)) throw new HttpError(401, 'Authentication required');
+    const path = typeof req.query.path === 'string' ? req.query.path : '';
+    if (!staticArtworkWanted(path, store.native.peekDraft().document)) throw new HttpError(404, 'Unknown artwork');
+    if (!ha.configured) throw new HttpError(503, 'Home Assistant is not configured');
+    const cancelled = new AbortController();
+    res.once('close', () => { if (!res.writableEnded) cancelled.abort(); });
+    const picture = await ha.staticArtwork(path, cancelled.signal);
     res.set({ 'Content-Type': picture.contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).send(picture.body);
   });
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Unknown API endpoint' }); });

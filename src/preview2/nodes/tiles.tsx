@@ -15,8 +15,7 @@ import { previewTile } from '../../shared/composition/state-style-preview';
 import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
-import { AppLaunchFace } from './remote';
-import { useEntityPicture, useHttpImage } from './live-image';
+import { useEntityPicture, useHttpImage, useStaticPicture } from './live-image';
 import { evaluateOperand } from '../evaluate';
 import { bandShare, SwipeFrame, swipeTrackMetrics, type SwipeSpec } from './swipe';
 import { hasContinuousCall, useContinuousCommit } from '../continuous';
@@ -32,11 +31,12 @@ function TileArtwork({ artwork, fallback, unavailable }: { artwork: NodeOf<'stat
   const source = artwork?.type === 'entity-picture' && artwork.sourceId ? env.read(artwork.sourceId, ['entityId']) : undefined;
   const operand = artwork?.type === 'entity-picture' && artwork.entity ? evaluateOperand(artwork.entity, env) : undefined;
   const entityId = operand?.status === 'value' && typeof operand.value === 'string' ? operand.value : source?.status === 'value' && typeof source.value === 'string' ? source.value : undefined;
-  const entity = useEntityPicture(entityId, artwork?.refreshSeconds);
+  const entity = useEntityPicture(entityId, artwork && 'refreshSeconds' in artwork ? artwork.refreshSeconds : undefined);
   const state = useEntity(entityId);
   const raw = !entityPicture ? state?.attributes?.entity_picture : undefined;
-  const http = useHttpImage(artwork?.type === 'http-request' ? artwork : undefined, artwork?.refreshSeconds);
-  const url = artwork?.type === 'asset' ? assetUrl?.(artwork.assetId) : artwork?.type === 'http-request' ? http : entity ?? (typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//') ? raw : undefined);
+  const http = useHttpImage(artwork?.type === 'http-request' ? artwork : undefined, artwork && 'refreshSeconds' in artwork ? artwork.refreshSeconds : undefined);
+  const staticUrl = useStaticPicture(artwork?.type === 'static-path' ? artwork.path : undefined);
+  const url = artwork?.type === 'asset' ? assetUrl?.(artwork.assetId) : artwork?.type === 'http-request' ? http : artwork?.type === 'static-path' ? staticUrl : entity ?? (typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//') ? raw : undefined);
   const [loaded, setLoaded] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const placement = artwork?.placement ?? 'icon';
@@ -285,7 +285,7 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
     grabber={showsGrabber ? { track, level: share ?? 0, dragging, restInk: groundInk?.primary, restSolidInk: onGroundInk(ground, 'sheet')?.primary, bandInk: bandGroundInk, bandSolidInk, band, showsArc } : undefined}
     ornaments={(band || (!spec && progress !== null && usable && !error)) ? <span className={`sh-tile-band${spec ? ' sh-swipe-band' : ' sh-tile-progress'}`} data-testid={spec ? 'swipe-band' : 'tile-band'} aria-hidden={spec ? 'true' : undefined}
       {...(!spec && share !== null ? { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': share, 'aria-label': 'Progress' } : {})}/> : undefined}
-    className={`sh-state-tile${look ? ` sh-class-${look.colour.class}${look.indicator === 'arc-spinner' && !showsArc ? '' : ` sh-effect-${look.indicator}`}${warmLit ? ' sh-filled' : ''}${authoredFill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}${ground ? ' sh-custom-ground' : ''}${band ? ' sh-has-band' : ''}${flat ? ' sh-flat' : ''}${error ? ' sh-ground-error' : ''}${warning ? ' sh-ground-warning' : ''}`.trim()}>
+    className={`sh-state-tile${look ? ` sh-class-${look.colour.class}${look.indicator === 'arc-spinner' && !showsArc ? '' : ` sh-effect-${look.indicator}`}${warmLit ? ' sh-filled sh-lit-warm' : ''}${authoredFill ? ` sh-fill-ink-${look.fillInk ?? 'white'}` : ''}` : ''}${glyphTint ? ' sh-glyph-tinted' : ''}${natural ? ' sh-cell-natural' : ''}${node.props.glyphPlacement === 'leading' ? ' sh-leading-glyph' : ''}${ground ? ' sh-custom-ground' : ''}${band ? ' sh-has-band' : ''}${flat ? ' sh-flat' : ''}${error ? ' sh-ground-error' : ''}${warning ? ' sh-ground-warning' : ''}`.trim()}>
     {look ? <span className="sh-state-spoken" data-testid="state-voiceover" hidden>{look.voiceOver}</span> : null}
     {line === '' && look?.text ? <span className="sh-visually-hidden" data-testid="state-spoken">{`, ${look.text}`}</span> : null}
     {showsArc ? <span className="sh-state-arc" data-testid="state-arc" data-region={arcInBand ? 'band' : 'rest'} aria-hidden="true"/> : null}

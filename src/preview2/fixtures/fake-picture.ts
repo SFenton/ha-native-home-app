@@ -1,8 +1,13 @@
 /**
  * A made-up camera still for the story page and the tests (`?picture=fake`): an SVG scene whose hue follows the entity id, so two cameras differ.
+ * Static artwork uses a transparent emblem so an authored tile ground stays visible behind and around it.
  * It stands in for `fetchPicture`, which reads Home Assistant's picture through the Studio's server; no network, no house data.
  */
 export async function fakePicture(entityId: string): Promise<ArrayBuffer> {
+  if (entityId.startsWith('/local/')) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><circle cx="200" cy="150" r="72" fill="#e5e5ea"/><path d="M180 115v70l58-35z" fill="#8e8e93"/></svg>';
+    return new TextEncoder().encode(svg).buffer as ArrayBuffer;
+  }
   let hue = 0;
   for (const letter of entityId) hue = (hue * 31 + letter.charCodeAt(0)) % 360;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">

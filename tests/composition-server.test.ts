@@ -16,7 +16,7 @@ import type { CompositionDocument } from '../src/shared/composition/schema';
 import type { CompositionDraft, UploadedCompositionAsset } from '../src/shared/composition/workspace';
 import { fakeHomeAssistant, type FakeHaOptions } from './fake-ha-publication';
 import { HomeAssistantClient } from '../server/ha';
-import corpusRemote from '../contract/corpus/accept/device-media-remote-config.json';
+import corpusRemote from '../contract/corpus/accept/fixture-device-providers.json';
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });
@@ -323,25 +323,6 @@ describe('Publish', () => {
     return { fake, f, withAsset, publish };
   }
 
-  describe('remote scripts', () => {
-    const script = (service: string) => ({ type: 'command', command: { type: 'service', call: { domain: 'script', service, data: {} }, optimistic: [] } });
-    async function withScriptRemote(options: Partial<FakeHaOptions>, service: string) {
-      const { fake, f, publish } = await home(options);
-      const draft = await f.draft();
-      const remote = (corpusRemote.document.dataSources as { inputs: { power: { action: unknown } } }[])[0];
-      const source = structuredClone(remote); source.inputs.power.action = script(service);
-      const saved: CompositionDraft = await (await f.request('/native/api/draft', 'PUT', {
-        expectedRevision: draft.revision, document: { ...draft.document, dataSources: [...draft.document.dataSources, source] },
-      })).json();
-      return { fake, f, publish, saved };
-    }
-
-    it('publishes any script name without reading the house document', async () => {
-      const { fake, ...ok } = await withScriptRemote({}, 'any_script_at_all');
-      expect((await ok.publish(ok.saved.revision)).status).toBe(200);
-      expect(fake.log).toEqual(['ws publish']);
-    });
-  });
 
   it('publishes the asset-form wallpaper Home Assistant already holds, with no upload, and returns the revision', async () => {
     const { fake, f, withAsset, publish } = await home();

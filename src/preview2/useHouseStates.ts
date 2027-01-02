@@ -43,7 +43,7 @@ const STREAMING_REFRESH_SECONDS = 30;
  * The overlay survives a poll and a stream update, so a simulated change stays until reset; a reconnect keeps the last good house.
  * Not connected, there is no stream and the preview shows what it showed before.
  */
-export function useHouseStates(document: Pick<CompositionDocument, 'dataSources'> | undefined, options: { enabled?: boolean; refreshSeconds?: number; openStream?: OpenStream } = {}): HouseStates {
+export function useHouseStates(document: Pick<CompositionDocument, 'dataSources'> & Partial<Pick<CompositionDocument, 'localState'>> | undefined, options: { enabled?: boolean; refreshSeconds?: number; openStream?: OpenStream } = {}): HouseStates {
   const { enabled = true, refreshSeconds = 10, openStream } = options;
   const live = useMemo(() => new LiveHouse(), []);
   const [streaming, setStreaming] = useState(false);

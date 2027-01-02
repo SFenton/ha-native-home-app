@@ -109,6 +109,7 @@ export interface Preview2Props {
   /** Reads a vacuum map camera's PNG for the live map (`RenderContext.mapPicture`); without it the map is a schematic. */
   mapPicture?: RenderContext['mapPicture'];
   entityPicture?: RenderContext['entityPicture'];
+  staticPicture?: RenderContext['staticPicture'];
   httpConnected?: boolean;
   streamPhase?: string;
   scheduleRequest?: RenderContext['scheduleRequest'];
@@ -268,7 +269,7 @@ export default function Preview2(props: Preview2Props) {
         if (call.entityIds.length && !target.entity_id) target.entity_id = call.entityIds.length === 1 ? call.entityIds[0] : call.entityIds;
         const optimistic = authored?.optimistic?.filter(entry => 'target' in entry || delay > 0 || echo || plan.held?.some(held => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === held.entityId; }) || call.entityIds.some(id => { const value = env.read(entry.sourceId, ['entityId']); return value.status === 'value' && value.value === id; }));
         const key = sender ?? `${call.domain}.${call.service}`;
-        void executor.current.engine.call({ id: `plain:${call.domain}.${call.service}`, domain: call.domain, service: call.service, target: Object.keys(target).length ? target : undefined, data: call.data, response: false, timeoutMs: authored?.timeoutSeconds === undefined ? undefined : authored.timeoutSeconds * 1000, optimistic }, { controlKey: key, visualSite: key.includes('/check') || key.includes('/swipe/') ? key : key.split('#')[0], policy: control !== undefined ? 'latest' : 'ignore' });
+        void executor.current.engine.call({ id: `plain:${call.domain}.${call.service}`, domain: call.domain, service: call.service, target: Object.keys(target).length ? target : undefined, data: call.data, response: false, timeoutMs: authored?.timeoutSeconds === undefined ? undefined : authored.timeoutSeconds * 1000, optimistic }, { controlKey: key, visualSite: key.includes('/check') || key.includes('/swipe/') ? key : key.split('#')[0], policy: control !== undefined ? 'latest' : 'ignore', environment: env });
       }
       deliverCall(call);
     } else lay(plan);
@@ -373,12 +374,12 @@ export default function Preview2(props: Preview2Props) {
   useEffect(() => live?.subscribe(clearLive), [live, clearLive]);
   useEffect(() => subscribeSourcePublishes((source, rows, change, complete) => { recordRows.current.set(source, rows); executor.current?.store.sourcePublished(source, rows, change, complete); }), []);
   const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
-  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock, undefined, win), [dataSources, resolvedHouse, displayOverlay, clock, captureVersion, win]); // eslint-disable-line react-hooks/exhaustive-deps
   const localState = document.localState;
+  const env = useMemo(() => createEnvironment({ dataSources, localState }, resolvedHouse, displayOverlay, undefined, clock, undefined, win), [dataSources, localState, resolvedHouse, displayOverlay, clock, captureVersion, win]); // eslint-disable-line react-hooks/exhaustive-deps
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
   const context = useMemo<RenderContext>(() => ({
-    mode, env, house: displayHouse, entityPicture: props.entityPicture, httpConnected: props.httpConnected, streamPhase: props.streamPhase, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, formFlowHttp: props.formFlowHttp, sources: dataSources, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
+    mode, env, house: displayHouse, entityPicture: props.entityPicture, staticPicture: props.staticPicture, httpConnected: props.httpConnected, streamPhase: props.streamPhase, overlay: displayOverlay, optimistic: executor.current?.store, declare, run, dispatch, deviceDelay: props.deviceDelay, navigate, store, previous, kept, stateStyles, formFlowSamples: props.formFlowSamples, formFlowHttp: props.formFlowHttp, sources: dataSources, localState, ask, note, statePreview: mode === 'edit' ? props.statePreview : undefined, mapPicture: props.mapPicture, appearance: props.appearance, largeText: (props.textScale ?? 1) >= LARGEST_TEXT, textScale: props.textScale, records: props.records ? { sources: dataSources, use: props.records } : undefined,
     assetUrl: id => { const asset = document.assets.find(item => item.id === id); return asset ? apiUrl(`/native${asset.source.path}`) : undefined; },
     isSelected: slot => {
       const action = resolveAction(slot, env); if (!action) return false;
@@ -395,7 +396,7 @@ export default function Preview2(props: Preview2Props) {
     live: displayLive ? { store: displayLive, dataSources } : undefined, scheduleRequest: props.scheduleRequest,
     field: id => localState?.find(item => item.id === id),
     local: id => localValue({ localState }, overlay, id),
-  }), [mode, env, displayHouse, displayOverlay, executor.current ? revision : 0, declare, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.entityPicture, props.httpConnected, props.streamPhase, props.scheduleRequest, props.appearance, props.textScale, props.records, props.formFlowSamples, props.formFlowHttp, displayLive, dataSources, document.dataSources, document.assets, nav]);
+  }), [mode, env, displayHouse, displayOverlay, executor.current ? revision : 0, declare, run, dispatch, props.deviceDelay, navigate, store, previous, kept, localState, stateStyles, ask, note, props.statePreview, props.mapPicture, props.entityPicture, props.staticPicture, props.httpConnected, props.streamPhase, props.scheduleRequest, props.appearance, props.textScale, props.records, props.formFlowSamples, props.formFlowHttp, displayLive, dataSources, document.dataSources, document.assets, nav]);
 
   // Selection lives in the store; a local tab that holds the selection or the reveal target must show it.
   const tabs = useMemo(() => {

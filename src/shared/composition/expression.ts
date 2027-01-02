@@ -267,7 +267,7 @@ const legacyOptimistic = object({ sourceId: id, value: text(160), revertAfterSec
 const optimisticPolicy = { revertMs: z.number().int().min(100).max(300_000), revertAfterSeconds: z.number().optional(), clearOn: z.enum(['confirmation', 'liveChange']).optional(), failsOnTimeout: z.boolean().optional() };
 const optimisticKey = object({ field: text(160), value: formFlowOperandBase });
 const optimisticTarget = object({ type: z.literal('pipeline-item'), sourceId: id, key: optimisticKey });
-export const optimisticEntrySchema = z.union([
+const optimisticEntryUnion = z.union([
   legacyOptimistic,
   object({ ...optimisticPolicy, target: object({ type: z.literal('ha-entity'), sourceId: id, path: z.array(text(160)).min(1).max(8) }), value: formFlowOperandBase }),
   object({ ...optimisticPolicy, target: optimisticTarget, op: z.literal('patch'), fields: z.record(text(160), formFlowOperandBase) }),
@@ -275,6 +275,10 @@ export const optimisticEntrySchema = z.union([
   object({ ...optimisticPolicy, target: optimisticTarget, op: z.literal('remove') }),
   object({ target: object({ type: z.literal('local-state'), stateId: id }), value: z.union([localValueSchema, formFlowOperandBase]), revertMs: z.number().optional(), revertAfterSeconds: z.number().optional() }),
 ]);
+export const optimisticEntrySchema = z.unknown().superRefine((entry, context) => {
+  if (!entry || typeof entry !== 'object' || !('target' in entry) || !entry.target || typeof entry.target !== 'object' || !('type' in entry.target) || !['ha-entity', 'pipeline-item'].includes(String(entry.target.type)) || !('revertMs' in entry) || typeof entry.revertMs !== 'number' || Number.isInteger(entry.revertMs)) return;
+  context.addIssue({ code: 'custom', path: ['revertMs'], message: 'invalid_value', params: { shCode: 'invalid_value' } });
+}).pipe(optimisticEntryUnion);
 const callServiceBase = object({
   type: z.literal('call-service'),
   domain: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), service: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),

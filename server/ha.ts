@@ -5,6 +5,7 @@ import { HttpError } from './store';
 import { HaPublicationClient, command } from './ha-publication';
 import { entityExists, entityStates, listEntities, type HaReads } from './ha-entities';
 import { isNativeTimeZone } from '../src/shared/native-state';
+import { encodeStaticArtworkPath, validStaticArtworkPath } from '../src/shared/composition/bound-control';
 
 /** The entities the picture proxy serves: `image.<name>` and `camera.<name>` only. */
 export const PICTURE_ENTITY = /^(image|camera|media_player)\.[a-z0-9_]{1,120}$/;
@@ -150,6 +151,49 @@ export class HomeAssistantClient {
   }
   /** Picture requests in flight, so one slow camera cannot hold every connection (`picture`). */
   private pictureInFlight = 0;
+  private staticOrigin?: Promise<string>;
+  private staticArtworkOrigin(): Promise<string> {
+    if (this.config.haUrl && this.config.haToken) return Promise.resolve(this.config.haUrl);
+    if (this.staticOrigin) return this.staticOrigin;
+    if (!this.config.supervisorToken) return Promise.resolve('http://homeassistant:8123');
+    const fallback = 'http://homeassistant:8123';
+    const read = fetch('http://supervisor/core/info', { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Authorization: `Bearer ${this.config.supervisorToken}` } }).then(async response => {
+      if (!response.ok) { await response.body?.cancel(); return fallback; }
+      const body = await response.json() as { data?: { url?: string; host?: string; ip_address?: string; port?: number; ssl?: boolean } };
+      const data = body.data;
+      const host = data?.host ?? data?.ip_address;
+      const url = data?.url ?? (host && data ? `${data.ssl ? 'https' : 'http'}://${host}:${data.port ?? 8123}` : undefined);
+      if (!url) return fallback;
+      const parsed = new URL(url);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return fallback;
+      return parsed.origin;
+    }).catch(() => fallback);
+    this.staticOrigin = read;
+    void read.then(origin => { if (origin === fallback && this.staticOrigin === read) this.staticOrigin = undefined; });
+    return read;
+  }
+  async staticArtwork(path: string, callerSignal?: AbortSignal): Promise<{ contentType: string; body: Buffer }> {
+    if (!validStaticArtworkPath(path)) throw new HttpError(404, 'Unknown artwork');
+    if (this.pictureInFlight >= MAX_PICTURES_IN_FLIGHT) throw new HttpError(429, 'Too many pictures are loading');
+    this.pictureInFlight++;
+    try {
+      const origin = await this.staticArtworkOrigin();
+      const signal = AbortSignal.any([AbortSignal.timeout(8000), this.shutdown.signal, ...(callerSignal ? [callerSignal] : [])]);
+      let response: Response;
+      try { response = await fetch(`${origin.replace(/\/$/, '')}${encodeStaticArtworkPath(path)}`, { method: 'GET', redirect: 'error', signal }); }
+      catch { throw new HttpError(502, 'The picture could not be loaded'); }
+      if (response.status === 404) { await response.body?.cancel(); throw new HttpError(404, 'Unknown artwork'); }
+      if (!response.ok || !response.body) { await response.body?.cancel(); throw new HttpError(502, 'The picture could not be loaded'); }
+      const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+      let bytes = 0;
+      try { for (;;) { const { done, value } = await reader.read(); if (done) break; bytes += value.byteLength; if (bytes > MAX_PICTURE_BYTES) { await reader.cancel(); throw new HttpError(502, 'The picture is too large'); } chunks.push(value); } }
+      catch (error) { if (error instanceof HttpError) throw error; throw new HttpError(502, 'The picture could not be loaded'); }
+      finally { reader.releaseLock(); }
+      const body = Buffer.concat(chunks), contentType = pictureType(body);
+      if (!contentType) throw new HttpError(502, 'The picture is not an image');
+      return { contentType, body };
+    } finally { this.pictureInFlight--; }
+  }
   /**
    * One picture of an `image` or `camera` entity through Home Assistant's own proxy route, with this client's Bearer token (which never leaves the
    * server). Redirects are refused, the request times out after 8 s, the body is capped at {@link MAX_PICTURE_BYTES}, and the first bytes must be a

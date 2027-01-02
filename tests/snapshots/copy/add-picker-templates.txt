@@ -29,6 +29,10 @@ Room Overview
 A generic overview of two lights and a sensor.
 Weather Summary
 An editable weather card with a current condition and hourly forecast.
+Media Player Card
+Now playing, transport, volume and source for a media player.
+Remote D-Pad
+A cross-shaped remote with power, navigation and optional text entry.
 Saved
 Lamp Row
 2

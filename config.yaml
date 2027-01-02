@@ -19,6 +19,7 @@ panel_icon: mdi:cellphone-cog
 panel_title: S+H Studio
 panel_admin: true
 homeassistant_api: true
+hassio_api: true
 ports:
   4800/tcp: null
 ports_description:

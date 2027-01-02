@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react';
+import { useEffect, useId, useState, type CSSProperties } from 'react';
 import { Check, Minus, Plus } from 'lucide-react';
 import {
   isClimateMenusControlNode, isClimateToggleControlNode, type CallService,
@@ -21,6 +21,8 @@ import type { FollowLaneDispatch } from '../../shared/composition/continuous-fol
 import { ColorPicker, HoldButton, TextSubmit, ClockInput } from '../controls/BoundInputs';
 import { gridValue } from '../../shared/composition/number-grid';
 import { readStructured } from '../../shared/composition/structured-read';
+import { useHoldRepeat } from '../controls/useHoldRepeat';
+import { onGroundInk } from '../../shared/composition/fill-css';
 
 /** `bound-control`: a toggle, stepper, slider, choice or button bound to a call-service action. */
 export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
@@ -30,7 +32,7 @@ export function BoundControlNode({ node }: { node: NodeOf<'bound-control'> }) {
 }
 
 function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
-  const { env, mode, run, dispatch, scope, store } = useRender();
+  const { env, mode, run, dispatch, scope, store, optimistic } = useRender();
   const { props } = node;
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   // The row's own parts (`sh.bound-row-parts@1`): a subtitle, a glyph tint, metrics, a hint and a failure caption.
@@ -38,8 +40,9 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const tint = rgb(useFill(props.glyph, 'glyph', `${node.id}/glyph`));
   const failing = useIsSelected(store, `node:${node.id}`) && mode === 'edit' && Boolean(props.failureText);
   const hintId = useId();
-  const send = (call: CallService | PlayerAction | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
-  const sendAsync = async (call: CallService | PlayerAction | undefined, control?: Json): Promise<boolean> => {
+  type ControlAction = NonNullable<LegacyBoundControlNode['action']>;
+  const send = (call: ControlAction | undefined, control?: Json) => { if (mode === 'use' && enabled && call) run(call, control, scope); };
+  const sendAsync = async (call: ControlAction | undefined, control?: Json): Promise<boolean> => {
     if (mode !== 'use' || !enabled || !call) return false;
     if (dispatch) return new Promise<boolean>(resolve => dispatch(call, control, scope, undefined, resolve));
     return (await run(call, control, scope)) !== false;
@@ -78,16 +81,31 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
   const hint = props.hint === undefined && props.face !== 'check' ? undefined : enabled ? props.hint : props.unavailableText;
   const caption = failing ? <span className="sh-control-failure" role="status" data-testid="failure-caption">{props.failureText}</span> : null;
   const tile = props.surface === 'tile';
+  const key = props.surface === 'key';
+  const [keyFailed, setKeyFailed] = useState(false);
+  useEffect(() => { if (!keyFailed) return; const timer = setTimeout(() => setKeyFailed(false), 4000); return () => clearTimeout(timer); }, [keyFailed]);
+  const toggleState = props.isOn ? evaluatePredicate(props.isOn, env) : 'unknown';
+  const on = toggleState === 'yes';
+  const definite = (value: unknown): boolean => Boolean(value && typeof value === 'object' && (('type' in value && value.type === 'count') || Object.values(value).some(definite)));
+  const keyDisabled = !enabled || (props.kind === 'toggle' && toggleState === 'unknown' && !definite(props.isOn));
+  const fireKey = (call: ControlAction | undefined, control?: Json) => { if (!key) return sendAsync(call, control); return sendAsync(call, control).then(ok => { setKeyFailed(!ok); return ok; }); };
+  const press = useHoldRepeat(props.holdRepeat, () => fireKey(node.action), keyDisabled || props.kind !== 'button');
+  const keyPress = (event: React.MouseEvent<HTMLButtonElement>) => { if (event.detail === 0 || !props.holdRepeat) { const call = props.kind === 'toggle' ? on ? node.offAction : node.onAction : node.action; if (key) void fireKey(call, props.kind === 'toggle' ? !on : undefined); else send(call); } };
+  const pressHandlers = props.holdRepeat && props.kind === 'button' ? { onPointerDown: press.start, onPointerUp: press.release, onPointerCancel: press.stop, onPointerLeave: press.stop, onBlur: press.stop } : {};
   const frame = (control: React.JSX.Element) => <div className={`sh-control sh-control-${props.surface ?? 'row'}`} data-kind={props.kind} data-state={unavailable ? 'unavailable' : undefined}
     data-metrics={props.metrics} data-tile={tile ? '' : undefined} style={tint ? { '--glyph': tint } as CSSProperties : undefined}
     data-disabled={enabled ? undefined : ''} aria-disabled={enabled ? undefined : true} inert={enabled ? undefined : true}>
     {node.icon && <span className="sh-row-glyph"><Glyph symbol={node.icon} size={20}/></span>}
-    {subtitle ? <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{subtitle}</span></span> : <span className="sh-row-primary">{node.title}</span>}
+    {props.kind !== 'text-submit' && (subtitle ? <span className="sh-row-copy"><span className="sh-row-primary">{node.title}</span><span className="sh-row-secondary">{subtitle}</span></span> : <span className="sh-row-primary">{node.title}</span>)}
     {unavailable ? <span className="sh-row-value">{props.unavailableText}</span> : control}{caption}
   </div>;
   switch (props.kind) {
     case 'toggle': {
-      const on = props.isOn ? evaluatePredicate(props.isOn, env) === 'yes' : false;
+      if (key) {
+        const fill = on ? props.key?.activeFill : undefined;
+        const ink = fill ? onGroundInk(fill, 'sheet')?.primary : undefined;
+        return <button type="button" className="sh-control sh-control-key" data-kind="toggle" data-size={props.key?.size ?? 'regular'} data-on={on ? '' : undefined} data-failed={keyFailed || optimistic?.isFailed(node.id) ? '' : undefined} role={props.key?.activeLabel ? undefined : 'switch'} aria-checked={props.key?.activeLabel ? undefined : on} aria-label={on && props.key?.activeLabel ? props.key.activeLabel : node.title} disabled={keyDisabled} style={fill ? { '--key-fill': rgb(fill), '--key-ink': ink } as CSSProperties : undefined} onClick={keyPress}><Glyph symbol={on && props.key?.activeIcon ? props.key.activeIcon : node.icon!} size={props.key?.size === 'compact' ? 18 : 24}/></button>;
+      }
       if (tile) return <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="toggle" role="switch" aria-checked={on} disabled={!enabled} onClick={() => send(on ? node.offAction : node.onAction, !on)}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button>;
       // The check face (`sh.check-face@1`): the row is one checkbox, a circle in the leading slot and the title.
       if (props.face === 'check') return <div className="sh-control sh-control-row sh-control-check" data-kind="toggle" data-face="check" data-disabled={enabled ? undefined : ''} data-checked={on ? '' : undefined}
@@ -102,8 +120,8 @@ function GenericBoundControlNode({ node }: { node: LegacyBoundControlNode }) {
         {hint && <span id={hintId} hidden>{hint}</span>}
       </>);
     }
-    case 'button': return tile ? <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="button" disabled={!enabled} onClick={() => send(node.action)}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button> : frame(props.holdRepeat ? <HoldButton label={node.title} config={props.holdRepeat} disabled={!enabled} fire={() => sendAsync(node.action)}/> : <button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
-    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => sendAsync(node.action, value)}/> : <span/>);
+    case 'button': return key ? <button type="button" className="sh-control sh-control-key" data-kind="button" data-size={props.key?.size ?? 'regular'} data-failed={keyFailed || optimistic?.isFailed(node.id) ? '' : undefined} aria-label={node.title} disabled={keyDisabled} {...pressHandlers} onClick={event => { if (event.detail === 0 || !props.holdRepeat) keyPress(event); }}><Glyph symbol={node.icon!} size={props.key?.size === 'compact' ? 18 : 24}/></button> : tile ? <button type="button" className="sh-control sh-control-tile sh-player-tile" data-kind="button" disabled={!enabled} {...pressHandlers} onClick={event => { if (event.detail === 0 || !props.holdRepeat) keyPress(event); }}>{node.icon && <Glyph symbol={node.icon} size={24}/>}<span>{node.title}</span>{subtitle && <small>{subtitle}</small>}</button> : props.holdRepeat ? <HoldButton label={node.title} disabled={!enabled} fire={() => sendAsync(node.action)} handlers={pressHandlers}/> : frame(<button type="button" className="sh-mini-button" onClick={() => send(node.action)}>{node.title}</button>);
+    case 'text-submit': return frame(props.input ? <TextSubmit config={props.input} label={node.title} value={textOrValue(evaluateOperand(props.value ?? { type: 'literal', value: '' }, env))} disabled={!enabled} send={value => sendAsync(node.action, value)}/> : <span/>);
     case 'time-picker': case 'date-picker': {
       const limit = (key: 'min' | 'max') => props.limits?.[key] ? scalarText(textOrValue(evaluateOperand(props.limits[key]!, env)) ?? null) : undefined;
       return frame(<ClockInput kind={props.kind === 'time-picker' ? 'time' : 'date'} value={props.value ? textOrValue(evaluateOperand(props.value, env)) : undefined} disabled={!enabled} min={limit('min')} max={limit('max')} quietMs={props.commit && typeof props.commit === 'object' && props.commit.mode === 'settle' ? props.commit.quietMs : 600} send={value => sendAsync(node.action, value)}/>);

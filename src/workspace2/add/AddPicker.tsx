@@ -25,6 +25,7 @@ export const lucide: Record<string, string> = { power: 'bolt', 'arrow-right-circ
 // The Add glyphs of the gauge parts (`sh.dial@1`, `sh.arc-track@1`).
 Object.assign(lucide, { dial: 'circlegauge', 'dial-control': 'circlegauge', 'arc-track': 'sunrise', video: 'video' });
 Object.assign(lucide, { lock: 'lock', 'door-closed': 'door', blinds: 'blinds', 'sliders-horizontal': 'sliders' });
+Object.assign(lucide, { music: 'music', 'gamepad-2': 'gamepad' });
 
 /** Tile types the destination accepts, most recently used first (types it cannot hold are left out, not disabled). */
 export function offeredTypes(document: CompositionDocument, destination: Destination, used: readonly string[]): TileType[] {

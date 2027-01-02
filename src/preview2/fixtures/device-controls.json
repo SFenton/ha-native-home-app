@@ -2859,632 +2859,53 @@
         },
         "components": [
           {
-            "id": "rm-pad",
-            "title": "Pad",
-            "type": "remote-control",
+            "id": "demo-media-card",
+            "type": "component-ref",
             "layout": {
               "span": 1
             },
-            "props": {
-              "kind": "keys",
-              "layout": "pad",
-              "label": "Streaming box",
-              "keys": [
-                {
-                  "position": 0,
-                  "slot": "back",
-                  "label": "Back",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "arrowtriangle.down.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 90,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 1,
-                  "slot": "up",
-                  "label": "Up",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "chevron.up",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 2,
-                  "slot": "power",
-                  "label": "Power",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "power",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 3,
-                  "slot": "left",
-                  "label": "Left",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "chevron.left",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 4,
-                  "slot": "select",
-                  "label": "Select",
-                  "icon": {
-                    "type": "none"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 5,
-                  "slot": "right",
-                  "label": "Right",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "chevron.right",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 6,
-                  "slot": "home",
-                  "label": "Home",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "circle.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 7,
-                  "slot": "down",
-                  "label": "Down",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "chevron.down",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 8,
-                  "slot": "keyboard",
-                  "label": "Text",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "keyboard",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                }
-              ]
-            },
-            "binding": {
-              "sourceId": "demo-remote"
-            },
-            "feedback": {
-              "loadingText": "Reading",
-              "errorText": "Command rejected"
+            "componentId": "tpl-media-player-card",
+            "args": {
+              "entity": "media_player.demo_unit",
+              "title": "Example Speaker",
+              "icon": "music.note"
             }
           },
           {
-            "id": "rm-vol",
-            "title": "Speaker Volume",
-            "type": "remote-control",
+            "id": "demo-remote-pad",
+            "type": "component-ref",
             "layout": {
               "span": 1
             },
-            "props": {
-              "kind": "volume",
-              "keys": [
-                {
-                  "position": 0,
-                  "slot": "volume-mute",
-                  "label": "Mute",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "speaker.slash.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 1,
-                  "slot": "volume-down",
-                  "label": "Volume Down",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "speaker.minus.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 2,
-                  "slot": "volume-up",
-                  "label": "Volume Up",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "speaker.plus.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                }
-              ],
-              "unavailableText": "Unavailable",
-              "errorText": "Command rejected"
+            "componentId": "tpl-remote-dpad",
+            "args": {
+              "entity": "remote.demo_unit",
+              "title": "Example Remote",
+              "keyboard": "tpl-remote-dpad-keyboard"
             },
-            "binding": {
-              "sourceId": "demo-remote"
-            },
-            "feedback": {
-              "loadingText": "Reading",
-              "errorText": "Command rejected"
+            "values": {
+              "keys": "dpad"
             }
           },
           {
-            "id": "rm-transport",
-            "title": "Playback",
-            "type": "remote-control",
+            "id": "demo-open-sheet",
+            "title": "Controls / Apps / Devices / Sync",
+            "type": "primary-button",
             "layout": {
               "span": 1
             },
-            "props": {
-              "kind": "keys",
-              "layout": "transport",
-              "label": "Playback",
-              "keys": [
-                {
-                  "position": 0,
-                  "slot": "pause",
-                  "label": "Pause",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "pause.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                },
-                {
-                  "position": 1,
-                  "slot": "play",
-                  "label": "Play",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "play.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "rotation": 0,
-                  "activeText": "On",
-                  "inactiveText": "Off"
-                }
-              ]
+            "props": {},
+            "icon": {
+              "type": "sf-symbol",
+              "name": "gamecontroller",
+              "rendering": "canonical",
+              "unavailable": "fallback"
             },
-            "binding": {
-              "sourceId": "demo-remote"
-            },
-            "feedback": {
-              "loadingText": "Reading",
-              "errorText": "Command rejected"
-            }
-          },
-          {
-            "id": "rm-kb",
-            "title": "Keyboard",
-            "type": "remote-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "kind": "keyboard",
-              "label": "Text",
-              "placeholder": "Enter text",
-              "sendLabel": "Send",
-              "cancelLabel": "Cancel",
-              "errorText": "Couldn't send text."
-            },
-            "binding": {
-              "sourceId": "demo-remote"
-            },
-            "feedback": {
-              "loadingText": "Reading",
-              "errorText": "Command rejected"
-            }
-          },
-          {
-            "id": "rm-apps",
-            "title": "Apps",
-            "layout": {
-              "span": 1
-            },
-            "type": "tile-grid",
-            "props": {
-              "minimum": "tile@1",
-              "maxColumns": 2,
-              "spacing": {
-                "type": "token",
-                "name": "m"
-              },
-              "equalRowHeights": false,
-              "shortRow": "share",
-              "fold": "page"
-            },
-            "children": [
-              {
-                "id": "rm-app1",
-                "title": "Plex",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "app",
-                  "key": "Plex",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "play.rectangle",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "artwork": "none",
-                  "whiteBackground": false,
-                  "activeText": "Selected"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              },
-              {
-                "id": "rm-app2",
-                "title": "Netflix",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "app",
-                  "key": "Netflix",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "play.rectangle",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "artwork": "none",
-                  "whiteBackground": false,
-                  "activeText": "Selected"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              }
-            ]
-          },
-          {
-            "id": "rm-devices",
-            "title": "Devices",
-            "layout": {
-              "span": 1
-            },
-            "type": "tile-grid",
-            "props": {
-              "minimum": "tile@1",
-              "maxColumns": 2,
-              "spacing": {
-                "type": "token",
-                "name": "m"
-              },
-              "equalRowHeights": false,
-              "shortRow": "share",
-              "fold": "page"
-            },
-            "children": [
-              {
-                "id": "rm-dev-tile",
-                "title": "Game PC",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "device",
-                  "key": "Game PC",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "desktopcomputer",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "states": [],
-                  "fallbackText": "Unknown",
-                  "unavailableText": "Unavailable",
-                  "presentation": "tile",
-                  "family": "power"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              },
-              {
-                "id": "rm-dev-row",
-                "title": "Game PC row",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "device",
-                  "key": "Game PC",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "desktopcomputer",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "states": [],
-                  "fallbackText": "Unknown",
-                  "unavailableText": "Unavailable",
-                  "presentation": "row"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              }
-            ]
-          },
-          {
-            "id": "rm-hue",
-            "title": "Light Sync",
-            "layout": {
-              "span": 1
-            },
-            "type": "section",
-            "props": {
-              "header": "Light Sync",
-              "footer": "",
-              "style": "module-list",
-              "density": "thin",
-              "hasGlyphs": true,
-              "spacing": {
-                "type": "token",
-                "name": "m"
-              }
-            },
-            "children": [
-              {
-                "id": "rm-hue-power",
-                "title": "Power",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "hue-toggle",
-                  "target": "power",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "power",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "onText": "On",
-                  "offText": "Off",
-                  "unavailableText": "Unavailable"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              },
-              {
-                "id": "rm-hue-mode",
-                "title": "Mode",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "hue-choice",
-                  "target": "mode",
-                  "options": [
-                    {
-                      "value": "video",
-                      "label": "Video"
-                    },
-                    {
-                      "value": "music",
-                      "label": "Music"
-                    },
-                    {
-                      "value": "game",
-                      "label": "Game"
-                    }
-                  ],
-                  "unavailableText": "Unavailable"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              },
-              {
-                "id": "rm-hue-bright",
-                "title": "Brightness",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "hue-brightness",
-                  "unavailableText": "Unavailable"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              },
-              {
-                "id": "rm-hue-in",
-                "title": "HDMI 1",
-                "type": "remote-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "kind": "hue-input",
-                  "option": "HDMI 1",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "cable.connector",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  },
-                  "selectedText": "Selected",
-                  "connectedText": "Connected",
-                  "disconnectedText": "Disconnected",
-                  "unavailableText": "Unavailable"
-                },
-                "binding": {
-                  "sourceId": "demo-remote"
-                },
-                "feedback": {
-                  "loadingText": "Reading",
-                  "errorText": "Command rejected"
-                }
-              }
-            ]
-          },
-          {
-            "id": "rm-card",
-            "title": "Demo Media Player",
-            "type": "remote-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "kind": "card",
-              "key": "card-shield",
-              "icon": {
-                "type": "sf-symbol",
-                "name": "tv",
-                "rendering": "canonical",
-                "unavailable": "reject"
-              },
-              "states": [],
-              "fallbackText": "Unknown",
-              "unavailableText": "Unavailable",
-              "errorText": "Didn't respond",
-              "action": {
-                "type": "present",
-                "modalId": "modal-demo",
-                "arguments": {},
-                "ifPresented": "reject"
-              },
-              "actions": [
-                {
-                  "slot": "power",
-                  "label": "Power",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "power",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  }
-                },
-                {
-                  "slot": "play",
-                  "label": "Play",
-                  "icon": {
-                    "type": "sf-symbol",
-                    "name": "play.fill",
-                    "rendering": "canonical",
-                    "unavailable": "reject"
-                  }
-                }
-              ],
-              "showsVolume": false,
-              "volumeLabel": "Volume"
-            },
-            "binding": {
-              "sourceId": "demo-remote"
-            },
-            "feedback": {
-              "loadingText": "Reading",
-              "errorText": "Command rejected"
+            "action": {
+              "type": "present",
+              "modalId": "modal-media-demo",
+              "arguments": {},
+              "ifPresented": "reject"
             }
           }
         ]
@@ -3540,6 +2961,309 @@
         "presentation": {
           "type": "sheet",
           "width": "form",
+          "height": {
+            "type": "full"
+          },
+          "appearance": "system",
+          "placement": "canonical-sheet@1",
+          "grabber": "canonical",
+          "navigation": "local-stack@1",
+          "close": {
+            "type": "close",
+            "visibility": "root-only",
+            "placement": "trailing",
+            "rail": "keep-horizontal-when-allowed",
+            "guard": {
+              "type": "none"
+            }
+          }
+        }
+      },
+      {
+        "id": "modal-media-demo",
+        "title": "Media Remote",
+        "icon": {
+          "type": "sf-symbol",
+          "name": "gamecontroller",
+          "rendering": "canonical",
+          "unavailable": "fallback"
+        },
+        "parameters": {},
+        "toolbar": {
+          "type": "replace",
+          "groups": []
+        },
+        "layout": {
+          "type": "column",
+          "padding": {
+            "top": {
+              "type": "token",
+              "name": "m"
+            },
+            "leading": {
+              "type": "token",
+              "name": "l"
+            },
+            "bottom": {
+              "type": "token",
+              "name": "m"
+            },
+            "trailing": {
+              "type": "token",
+              "name": "l"
+            }
+          },
+          "spacing": {
+            "type": "token",
+            "name": "xl"
+          },
+          "maxWidth": {
+            "type": "unbounded"
+          },
+          "scroll": "content-fit@1",
+          "chrome": "canonical-page@1",
+          "ground": "host"
+        },
+        "components": [
+          {
+            "id": "demo-media-sheet",
+            "title": "Media Remote",
+            "type": "stack",
+            "layout": {
+              "span": 1
+            },
+            "props": {
+              "axis": "vertical",
+              "spacing": {
+                "type": "token",
+                "name": "m"
+              }
+            },
+            "children": [
+              {
+                "id": "demo-remote-tabs",
+                "title": "Media Remote",
+                "type": "local-tabs",
+                "layout": {
+                  "span": 1
+                },
+                "props": {
+                  "stateId": "demo-remote-tabs",
+                  "transition": "canonical-swap@1"
+                },
+                "tabs": [
+                  {
+                    "id": "controls",
+                    "label": "Controls",
+                    "children": [
+                      {
+                        "id": "demo-sheet-pad",
+                        "type": "component-ref",
+                        "layout": {
+                          "span": 1
+                        },
+                        "componentId": "tpl-remote-dpad",
+                        "args": {
+                          "entity": "remote.demo_unit",
+                          "title": "Example Remote",
+                          "keyboard": "tpl-remote-dpad-keyboard"
+                        },
+                        "values": {
+                          "keys": "dpad"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "apps",
+                    "label": "Apps",
+                    "children": [
+                      {
+                        "id": "demo-app-grid",
+                        "title": "Apps",
+                        "type": "tile-grid",
+                        "layout": {
+                          "span": 1
+                        },
+                        "props": {
+                          "minimum": "tile-dynamic-type@1",
+                          "maxColumns": 3,
+                          "spacing": {
+                            "type": "token",
+                            "name": "m"
+                          },
+                          "equalRowHeights": true,
+                          "shortRow": "leading",
+                          "fold": "page"
+                        },
+                        "children": [
+                          {
+                            "id": "demo-app-one",
+                            "title": "Movies",
+                            "type": "state-tile",
+                            "layout": {
+                              "span": 1
+                            },
+                            "icon": {
+                              "type": "sf-symbol",
+                              "name": "play.tv",
+                              "rendering": "canonical",
+                              "unavailable": "fallback"
+                            },
+                            "binding": {
+                              "entityId": "switch.demo_sync",
+                              "styleId": "demo-switch"
+                            },
+                            "props": {
+                              "artwork": {
+                                "type": "static-path",
+                                "path": "/local/images/demo-movies.png",
+                                "placement": "fill",
+                                "fit": "contain",
+                                "background": {
+                                  "type": "solid-rgb",
+                                  "red": 255,
+                                  "green": 255,
+                                  "blue": 255
+                                }
+                              },
+                              "bodyDiscId": "demo-app-launch",
+                              "discs": [
+                                {
+                                  "id": "demo-app-launch",
+                                  "icon": {
+                                    "type": "sf-symbol",
+                                    "name": "play.fill",
+                                    "rendering": "canonical",
+                                    "unavailable": "fallback"
+                                  },
+                                  "label": "Launch",
+                                  "namesTile": true,
+                                  "action": {
+                                    "type": "call-service",
+                                    "domain": "script",
+                                    "service": "demo_launch_app"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "id": "demo-app-two",
+                            "title": "Music",
+                            "type": "state-tile",
+                            "layout": {
+                              "span": 1
+                            },
+                            "icon": {
+                              "type": "sf-symbol",
+                              "name": "music.note",
+                              "rendering": "canonical",
+                              "unavailable": "fallback"
+                            },
+                            "binding": {
+                              "entityId": "switch.demo_sync",
+                              "styleId": "demo-switch"
+                            },
+                            "props": {}
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "devices",
+                    "label": "Devices",
+                    "children": [
+                      {
+                        "id": "demo-device-one",
+                        "title": "Game Console",
+                        "type": "state-tile",
+                        "layout": {
+                          "span": 1
+                        },
+                        "icon": {
+                          "type": "sf-symbol",
+                          "name": "gamecontroller",
+                          "rendering": "canonical",
+                          "unavailable": "fallback"
+                        },
+                        "binding": {
+                          "entityId": "switch.demo_sync",
+                          "styleId": "demo-switch"
+                        },
+                        "props": {}
+                      },
+                      {
+                        "id": "demo-device-two",
+                        "title": "Computer",
+                        "type": "state-tile",
+                        "layout": {
+                          "span": 1
+                        },
+                        "icon": {
+                          "type": "sf-symbol",
+                          "name": "desktopcomputer",
+                          "rendering": "canonical",
+                          "unavailable": "fallback"
+                        },
+                        "binding": {
+                          "entityId": "switch.demo_sync",
+                          "styleId": "demo-switch"
+                        },
+                        "props": {}
+                      }
+                    ]
+                  },
+                  {
+                    "id": "sync",
+                    "label": "Sync",
+                    "children": [
+                      {
+                        "id": "demo-sync",
+                        "title": "Sync",
+                        "type": "state-tile",
+                        "layout": {
+                          "span": 1
+                        },
+                        "icon": {
+                          "type": "sf-symbol",
+                          "name": "lightbulb",
+                          "rendering": "canonical",
+                          "unavailable": "fallback"
+                        },
+                        "binding": {
+                          "entityId": "switch.demo_sync",
+                          "styleId": "demo-switch"
+                        },
+                        "props": {}
+                      },
+                      {
+                        "id": "demo-sync-note",
+                        "title": "Sync controls",
+                        "type": "text",
+                        "layout": {
+                          "span": 1
+                        },
+                        "props": {
+                          "value": {
+                            "type": "literal",
+                            "value": "Sync controls"
+                          },
+                          "style": "body",
+                          "unavailableText": "Unavailable"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "presentation": {
+          "type": "sheet",
+          "width": "page",
           "height": {
             "type": "full"
           },
@@ -3805,423 +3529,2306 @@
         }
       },
       {
-        "id": "demo-provider",
-        "kind": "model",
-        "model": "media-remote-config@1",
-        "inputs": {
-          "id": "demo-provider",
-          "title": "Demo",
-          "roomTitle": "Room",
-          "remoteTitle": "Remote",
-          "mediaEntityId": "media_player.demo_unit",
-          "controlEntityId": "remote.demo_unit",
-          "volumeTitle": "Volume",
-          "volumeEntityId": "media_player.demo_unit",
-          "showVolumeWhenOff": false,
-          "hideKeyboardWhenOff": false,
-          "appSectionTitle": "Apps",
-          "optimisticEntityIds": [],
-          "liveChangeEntityIds": [],
-          "power": {
-            "label": "Power",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "power"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "up": {
-            "label": "Up",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "up"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "left": {
-            "label": "Left",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "left"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "select": {
-            "label": "Select",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "select"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "right": {
-            "label": "Right",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "right"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "down": {
-            "label": "Down",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "down"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "back": {
-            "label": "Back",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "back"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "home": {
-            "label": "Home",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "remote",
-                  "service": "send_command",
-                  "target": "remote.demo_unit",
-                  "data": {
-                    "command": "home"
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "pause": {
-            "label": "Pause",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "media_player",
-                  "service": "media_pause",
-                  "target": "media_player.demo_unit",
-                  "data": {}
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "play": {
-            "label": "Play",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "media_player",
-                  "service": "media_play",
-                  "target": "media_player.demo_unit",
-                  "data": {}
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "volumeDown": {
-            "label": "Volume down",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "media_player",
-                  "service": "volume_down",
-                  "target": "media_player.demo_unit",
-                  "data": {}
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "volumeUp": {
-            "label": "Volume up",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "media_player",
-                  "service": "volume_up",
-                  "target": "media_player.demo_unit",
-                  "data": {}
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "volumeMute": {
-            "label": "Mute",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "state",
-              "entityId": "media_player.demo_unit",
-              "cases": [
-                {
-                  "states": [
-                    "playing"
-                  ],
-                  "command": {
-                    "type": "service",
-                    "call": {
-                      "domain": "media_player",
-                      "service": "volume_mute",
-                      "target": "media_player.demo_unit",
-                      "data": {
-                        "speakerdevice": [
-                          "media_player.demo_unit"
-                        ],
-                        "is_volume_muted": true
-                      }
-                    },
-                    "optimistic": []
-                  }
-                }
-              ],
-              "otherwise": {
-                "type": "service",
-                "call": {
-                  "domain": "media_player",
-                  "service": "volume_mute",
-                  "target": "media_player.demo_unit",
-                  "data": {
-                    "is_volume_muted": false
-                  }
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "keyboard": {
-            "label": "Keyboard",
-            "icon": "mdi:remote",
-            "iconRotationDegrees": 0,
-            "action": {
-              "type": "command",
-              "command": {
-                "type": "service",
-                "call": {
-                  "domain": "input_button",
-                  "service": "press",
-                  "target": "input_button.demo_keyboard",
-                  "data": {}
-                },
-                "optimistic": []
-              }
-            }
-          },
-          "apps": [
-            {
-              "title": "Plex",
-              "action": {
-                "type": "command",
-                "command": {
-                  "type": "service",
-                  "call": {
-                    "domain": "remote",
-                    "service": "send_command",
-                    "target": "remote.demo_unit",
-                    "data": {
-                      "command": "plex"
-                    }
-                  },
-                  "optimistic": []
-                }
-              },
-              "whiteBackground": false,
-              "stateEntityId": "sensor.demo_app",
-              "activeStates": [
-                "Plex"
-              ]
-            },
-            {
-              "title": "Netflix",
-              "action": {
-                "type": "command",
-                "command": {
-                  "type": "service",
-                  "call": {
-                    "domain": "remote",
-                    "service": "send_command",
-                    "target": "remote.demo_unit",
-                    "data": {
-                      "command": "netflix"
-                    }
-                  },
-                  "optimistic": []
-                }
-              },
-              "whiteBackground": false,
-              "stateEntityId": "sensor.demo_app",
-              "activeStates": [
-                "Netflix"
-              ]
-            }
-          ],
-          "devices": [
-            {
-              "title": "Game PC",
-              "entityId": "sensor.demo_pc",
-              "icon": "mdi:desktop-tower",
-              "activeHoldResetEntityIds": [],
-              "activeStates": [
-                "on"
-              ],
-              "stateLabels": {
-                "on": "Running",
-                "off": "Off"
-              }
-            }
-          ],
-          "cards": [
-            {
-              "key": "card-shield",
-              "configuration": {
-                "title": "Demo Media Player",
-                "entityId": "media_player.demo_unit",
-                "icon": "mdi:remote-tv",
-                "activeHoldResetEntityIds": [],
-                "activeStates": [
-                  "playing",
-                  "on"
-                ],
-                "stateLabels": {
-                  "playing": "Playing",
-                  "on": "On",
-                  "off": "Off"
-                }
-              }
-            }
-          ],
-          "lightSync": {
-            "powerEntityId": "switch.demo_hue_power",
-            "lightSyncEntityId": "switch.demo_hue_sync",
-            "syncModeEntityId": "select.demo_hue_mode",
-            "intensityEntityId": "select.demo_hue_intensity",
-            "brightnessEntityId": "number.demo_hue_brightness",
-            "hdmiInputEntityId": "select.demo_hue_input",
-            "hdmiStatusEntityIds": [
-              "binary_sensor.demo_hue_hdmi1"
-            ]
-          }
-        }
-      },
-      {
-        "id": "demo-remote",
-        "kind": "model",
-        "model": "media-remote@1",
-        "inputs": {
-          "providerId": "demo-provider"
+        "id": "demo-sync-source",
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "switch.demo_sync"
         }
       }
     ],
     "variables": {},
     "assets": [],
-    "liveActivities": []
+    "liveActivities": [],
+    "componentLibrary": [
+      {
+        "id": "tpl-media-player-card",
+        "name": "Media Player Card",
+        "params": [
+          {
+            "name": "entity",
+            "kind": "entity-id",
+            "label": "Media player"
+          },
+          {
+            "name": "title",
+            "kind": "text",
+            "label": "Name"
+          },
+          {
+            "name": "icon",
+            "kind": "symbol",
+            "label": "Icon"
+          }
+        ],
+        "sources": [
+          {
+            "id": "src-entity",
+            "kind": "ha-entity",
+            "entityId": {
+              "type": "literal",
+              "value": "media_player.example_speaker"
+            }
+          }
+        ],
+        "bindings": [
+          {
+            "param": "entity",
+            "sourceId": "src-entity",
+            "field": "entityId/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-now",
+            "field": "binding/entityId"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-previous",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-play",
+            "field": "onAction/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-play",
+            "field": "offAction/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-next",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-mute",
+            "field": "onAction/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-mute",
+            "field": "offAction/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-power",
+            "field": "onAction/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-power",
+            "field": "offAction/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-volume",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-source",
+            "field": "props/optionsFrom/action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-source",
+            "field": "props/options/0/action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "media-source",
+            "field": "props/options/1/action/target/entity_id/value"
+          },
+          {
+            "param": "title",
+            "nodeId": "media-now",
+            "field": "title"
+          },
+          {
+            "param": "icon",
+            "nodeId": "media-now",
+            "field": "icon/name"
+          }
+        ],
+        "node": {
+          "id": "media-player",
+          "title": "Media Player",
+          "type": "stack",
+          "layout": {
+            "span": 1
+          },
+          "props": {
+            "axis": "vertical",
+            "spacing": {
+              "type": "token",
+              "name": "m"
+            },
+            "padding": {
+              "top": {
+                "type": "points",
+                "value": 12
+              },
+              "bottom": {
+                "type": "points",
+                "value": 12
+              },
+              "leading": {
+                "type": "points",
+                "value": 12
+              },
+              "trailing": {
+                "type": "points",
+                "value": 12
+              }
+            },
+            "surface": {
+              "type": "module",
+              "density": "thin"
+            }
+          },
+          "children": [
+            {
+              "id": "media-now",
+              "title": "Media Player",
+              "type": "state-tile",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "sf-symbol",
+                "name": "music.note",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "binding": {
+                "entityId": "media_player.example_speaker",
+                "styleId": "media-player"
+              },
+              "props": {
+                "artwork": {
+                  "type": "entity-picture",
+                  "sourceId": "src-entity",
+                  "placement": "icon"
+                },
+                "subtitle": {
+                  "type": "expr",
+                  "value": {
+                    "type": "choose",
+                    "cases": [
+                      {
+                        "when": {
+                          "type": "all",
+                          "of": [
+                            {
+                              "type": "exists",
+                              "value": {
+                                "type": "read",
+                                "from": {
+                                  "type": "source",
+                                  "sourceId": "src-entity",
+                                  "path": [
+                                    "attributes",
+                                    "media_title"
+                                  ]
+                                },
+                                "as": "string",
+                                "missing": "unavailable"
+                              }
+                            },
+                            {
+                              "type": "exists",
+                              "value": {
+                                "type": "read",
+                                "from": {
+                                  "type": "source",
+                                  "sourceId": "src-entity",
+                                  "path": [
+                                    "attributes",
+                                    "media_artist"
+                                  ]
+                                },
+                                "as": "string",
+                                "missing": "unavailable"
+                              }
+                            }
+                          ]
+                        },
+                        "then": {
+                          "type": "format",
+                          "pattern": "{title} · {artist}",
+                          "args": {
+                            "title": {
+                              "type": "read",
+                              "from": {
+                                "type": "source",
+                                "sourceId": "src-entity",
+                                "path": [
+                                  "attributes",
+                                  "media_title"
+                                ]
+                              },
+                              "as": "string",
+                              "missing": "unavailable"
+                            },
+                            "artist": {
+                              "type": "read",
+                              "from": {
+                                "type": "source",
+                                "sourceId": "src-entity",
+                                "path": [
+                                  "attributes",
+                                  "media_artist"
+                                ]
+                              },
+                              "as": "string",
+                              "missing": "unavailable"
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "otherwise": {
+                      "type": "read",
+                      "from": {
+                        "type": "source",
+                        "sourceId": "src-entity",
+                        "path": [
+                          "attributes",
+                          "media_title"
+                        ]
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "media-keys",
+              "title": "Transport",
+              "type": "stack",
+              "layout": {
+                "span": 1
+              },
+              "props": {
+                "axis": "horizontal",
+                "spacing": {
+                  "type": "token",
+                  "name": "s"
+                },
+                "distribution": "spread"
+              },
+              "children": [
+                {
+                  "id": "media-previous",
+                  "title": "Previous",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "backward.fill",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "key": {
+                      "size": "compact"
+                    },
+                    "unavailableText": "Unavailable"
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "media_previous_track",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    }
+                  },
+                  "visibleWhen": {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "math",
+                      "op": "truncate",
+                      "args": [
+                        {
+                          "type": "math",
+                          "op": "divide",
+                          "args": [
+                            {
+                              "type": "math",
+                              "op": "subtract",
+                              "args": [
+                                {
+                                  "type": "read",
+                                  "from": {
+                                    "type": "source",
+                                    "sourceId": "src-entity",
+                                    "path": [
+                                      "attributes",
+                                      "supported_features"
+                                    ]
+                                  },
+                                  "as": "number",
+                                  "missing": "unavailable"
+                                },
+                                {
+                                  "type": "math",
+                                  "op": "multiply",
+                                  "args": [
+                                    {
+                                      "type": "math",
+                                      "op": "truncate",
+                                      "args": [
+                                        {
+                                          "type": "math",
+                                          "op": "divide",
+                                          "args": [
+                                            {
+                                              "type": "read",
+                                              "from": {
+                                                "type": "source",
+                                                "sourceId": "src-entity",
+                                                "path": [
+                                                  "attributes",
+                                                  "supported_features"
+                                                ]
+                                              },
+                                              "as": "number",
+                                              "missing": "unavailable"
+                                            },
+                                            {
+                                              "type": "literal",
+                                              "value": 32
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "literal",
+                                      "value": 32
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "literal",
+                              "value": 16
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": 1
+                    }
+                  },
+                  "whenUnknown": "show"
+                },
+                {
+                  "id": "media-play",
+                  "title": "Play",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "play.fill",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "toggle",
+                    "surface": "key",
+                    "key": {
+                      "size": "compact",
+                      "activeIcon": {
+                        "type": "sf-symbol",
+                        "name": "pause.fill",
+                        "rendering": "canonical",
+                        "unavailable": "fallback"
+                      },
+                      "activeLabel": "Pause"
+                    },
+                    "isOn": {
+                      "type": "state",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "state"
+                      ],
+                      "in": [
+                        "playing"
+                      ]
+                    },
+                    "unavailableText": "Unavailable"
+                  },
+                  "onAction": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "media_play",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    }
+                  },
+                  "offAction": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "media_pause",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "media-next",
+                  "title": "Next",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "forward.fill",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "key": {
+                      "size": "compact"
+                    },
+                    "unavailableText": "Unavailable"
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "media_next_track",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    }
+                  },
+                  "visibleWhen": {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "math",
+                      "op": "truncate",
+                      "args": [
+                        {
+                          "type": "math",
+                          "op": "divide",
+                          "args": [
+                            {
+                              "type": "math",
+                              "op": "subtract",
+                              "args": [
+                                {
+                                  "type": "read",
+                                  "from": {
+                                    "type": "source",
+                                    "sourceId": "src-entity",
+                                    "path": [
+                                      "attributes",
+                                      "supported_features"
+                                    ]
+                                  },
+                                  "as": "number",
+                                  "missing": "unavailable"
+                                },
+                                {
+                                  "type": "math",
+                                  "op": "multiply",
+                                  "args": [
+                                    {
+                                      "type": "math",
+                                      "op": "truncate",
+                                      "args": [
+                                        {
+                                          "type": "math",
+                                          "op": "divide",
+                                          "args": [
+                                            {
+                                              "type": "read",
+                                              "from": {
+                                                "type": "source",
+                                                "sourceId": "src-entity",
+                                                "path": [
+                                                  "attributes",
+                                                  "supported_features"
+                                                ]
+                                              },
+                                              "as": "number",
+                                              "missing": "unavailable"
+                                            },
+                                            {
+                                              "type": "literal",
+                                              "value": 64
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "literal",
+                                      "value": 64
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "literal",
+                              "value": 32
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": 1
+                    }
+                  },
+                  "whenUnknown": "show"
+                },
+                {
+                  "id": "media-mute",
+                  "title": "Mute",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "speaker.slash.fill",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "toggle",
+                    "surface": "key",
+                    "key": {
+                      "size": "compact"
+                    },
+                    "isOn": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "source",
+                          "sourceId": "src-entity",
+                          "path": [
+                            "attributes",
+                            "is_volume_muted"
+                          ]
+                        },
+                        "as": "boolean",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": true
+                      }
+                    },
+                    "unavailableText": "Unavailable"
+                  },
+                  "onAction": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "volume_mute",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "is_volume_muted": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    }
+                  },
+                  "offAction": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "volume_mute",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "is_volume_muted": {
+                          "type": "literal",
+                          "value": false
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "media-power",
+                  "title": "Power",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "power",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "toggle",
+                    "surface": "key",
+                    "key": {
+                      "size": "compact",
+                      "activeFill": {
+                        "type": "solid-rgb",
+                        "red": 48,
+                        "green": 209,
+                        "blue": 88
+                      }
+                    },
+                    "isOn": {
+                      "type": "compare",
+                      "op": "above",
+                      "left": {
+                        "type": "count",
+                        "of": [
+                          {
+                            "test": {
+                              "type": "state",
+                              "sourceId": "src-entity",
+                              "path": [
+                                "state"
+                              ],
+                              "in": [
+                                "playing",
+                                "paused",
+                                "idle",
+                                "on"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": 0
+                      }
+                    },
+                    "unavailableText": "Unavailable"
+                  },
+                  "onAction": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "turn_on",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    }
+                  },
+                  "offAction": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "turn_off",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "media-volume",
+              "title": "Volume",
+              "type": "bound-control",
+              "layout": {
+                "span": 1
+              },
+              "props": {
+                "kind": "slider",
+                "range": {
+                  "min": 0,
+                  "max": 100,
+                  "step": 1
+                },
+                "format": "{value}%",
+                "commit": "release",
+                "value": {
+                  "type": "math",
+                  "op": "round",
+                  "args": [
+                    {
+                      "type": "math",
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "type": "read",
+                          "from": {
+                            "type": "source",
+                            "sourceId": "src-entity",
+                            "path": [
+                              "attributes",
+                              "volume_level"
+                            ]
+                          },
+                          "as": "number",
+                          "missing": "unavailable"
+                        },
+                        {
+                          "type": "literal",
+                          "value": 100
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "unavailableText": "Unavailable"
+              },
+              "visibleWhen": {
+                "type": "exists",
+                "value": {
+                  "type": "read",
+                  "from": {
+                    "type": "source",
+                    "sourceId": "src-entity",
+                    "path": [
+                      "attributes",
+                      "volume_level"
+                    ]
+                  },
+                  "as": "number",
+                  "missing": "unavailable"
+                }
+              },
+              "action": {
+                "type": "call-service",
+                "domain": "media_player",
+                "service": "volume_set",
+                "target": {
+                  "entity_id": {
+                    "type": "literal",
+                    "value": "media_player.example_speaker"
+                  }
+                },
+                "data": {
+                  "type": "object",
+                  "fields": {
+                    "volume_level": {
+                      "type": "math",
+                      "op": "divide",
+                      "args": [
+                        {
+                          "type": "control"
+                        },
+                        {
+                          "type": "literal",
+                          "value": 100
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "media-source",
+              "title": "Source",
+              "type": "bound-control",
+              "layout": {
+                "span": 1
+              },
+              "props": {
+                "kind": "choice",
+                "face": "dropdown",
+                "unavailableText": "Unavailable",
+                "optionsFrom": {
+                  "from": {
+                    "type": "source",
+                    "sourceId": "src-entity",
+                    "path": [
+                      "attributes",
+                      "source_list"
+                    ]
+                  },
+                  "current": {
+                    "type": "read",
+                    "from": {
+                      "type": "source",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "attributes",
+                        "source"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  },
+                  "labels": "as-is",
+                  "action": {
+                    "type": "call-service",
+                    "domain": "media_player",
+                    "service": "select_source",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "media_player.example_speaker"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "source": {
+                          "type": "control"
+                        }
+                      }
+                    }
+                  }
+                },
+                "options": [
+                  {
+                    "id": "streaming",
+                    "label": "Streaming",
+                    "selectedWhen": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "source",
+                          "sourceId": "src-entity",
+                          "path": [
+                            "attributes",
+                            "source"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": "Streaming"
+                      }
+                    },
+                    "action": {
+                      "type": "call-service",
+                      "domain": "media_player",
+                      "service": "select_source",
+                      "target": {
+                        "entity_id": {
+                          "type": "literal",
+                          "value": "media_player.example_speaker"
+                        }
+                      },
+                      "data": {
+                        "type": "object",
+                        "fields": {
+                          "source": {
+                            "type": "literal",
+                            "value": "Streaming"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "tv",
+                    "label": "TV",
+                    "selectedWhen": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "source",
+                          "sourceId": "src-entity",
+                          "path": [
+                            "attributes",
+                            "source"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": "TV"
+                      }
+                    },
+                    "action": {
+                      "type": "call-service",
+                      "domain": "media_player",
+                      "service": "select_source",
+                      "target": {
+                        "entity_id": {
+                          "type": "literal",
+                          "value": "media_player.example_speaker"
+                        }
+                      },
+                      "data": {
+                        "type": "object",
+                        "fields": {
+                          "source": {
+                            "type": "literal",
+                            "value": "TV"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "visibleWhen": {
+                "type": "compare",
+                "op": "above",
+                "left": {
+                  "type": "list-count",
+                  "from": {
+                    "type": "source",
+                    "sourceId": "src-entity",
+                    "path": [
+                      "attributes",
+                      "source_list"
+                    ]
+                  }
+                },
+                "right": {
+                  "type": "literal",
+                  "value": 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "tpl-remote-dpad",
+        "name": "Remote D-Pad",
+        "params": [
+          {
+            "name": "entity",
+            "kind": "entity-id",
+            "label": "Remote"
+          },
+          {
+            "name": "title",
+            "kind": "text",
+            "label": "Name"
+          },
+          {
+            "name": "keys",
+            "kind": "value",
+            "label": "Key spelling"
+          },
+          {
+            "name": "keyboard",
+            "kind": "state-id",
+            "label": "Keyboard state"
+          }
+        ],
+        "sources": [
+          {
+            "id": "src-entity",
+            "kind": "ha-entity",
+            "entityId": {
+              "type": "literal",
+              "value": "remote.example_tv"
+            }
+          }
+        ],
+        "bindings": [
+          {
+            "param": "entity",
+            "sourceId": "src-entity",
+            "field": "entityId/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-up",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-left",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-select",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-right",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-down",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-back",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-home",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-play",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-text",
+            "field": "action/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-power",
+            "field": "onAction/target/entity_id/value"
+          },
+          {
+            "param": "entity",
+            "nodeId": "remote-power",
+            "field": "offAction/target/entity_id/value"
+          },
+          {
+            "param": "title",
+            "nodeId": "remote-name",
+            "field": "props/value/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-up",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-left",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-select",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-right",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-down",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-back",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-home",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keys",
+            "nodeId": "remote-play",
+            "field": "action/data/fields/command/of/value"
+          },
+          {
+            "param": "keyboard",
+            "nodeId": "remote-keyboard",
+            "field": "onAction/stateId"
+          },
+          {
+            "param": "keyboard",
+            "nodeId": "remote-keyboard",
+            "field": "offAction/stateId"
+          },
+          {
+            "param": "keyboard",
+            "nodeId": "remote-keyboard",
+            "field": "props/isOn/left/from/stateId"
+          },
+          {
+            "param": "keyboard",
+            "nodeId": "remote-text",
+            "field": "visibleWhen/of/0/left/from/stateId"
+          }
+        ],
+        "node": {
+          "id": "remote-pad",
+          "title": "Remote",
+          "type": "stack",
+          "layout": {
+            "span": 1
+          },
+          "props": {
+            "axis": "vertical",
+            "align": "center",
+            "spacing": {
+              "type": "token",
+              "name": "s"
+            },
+            "padding": {
+              "top": {
+                "type": "points",
+                "value": 12
+              },
+              "bottom": {
+                "type": "points",
+                "value": 12
+              },
+              "leading": {
+                "type": "points",
+                "value": 12
+              },
+              "trailing": {
+                "type": "points",
+                "value": 12
+              }
+            },
+            "surface": {
+              "type": "module",
+              "density": "thin"
+            }
+          },
+          "children": [
+            {
+              "id": "remote-head",
+              "title": "Remote",
+              "type": "stack",
+              "layout": {
+                "span": 1
+              },
+              "props": {
+                "axis": "horizontal",
+                "distribution": "spread",
+                "spacing": {
+                  "type": "token",
+                  "name": "s"
+                }
+              },
+              "children": [
+                {
+                  "id": "remote-name",
+                  "title": "Remote",
+                  "type": "text",
+                  "layout": {
+                    "span": 1
+                  },
+                  "props": {
+                    "value": {
+                      "type": "literal",
+                      "value": "Remote"
+                    },
+                    "style": "headline",
+                    "unavailableText": "Unavailable"
+                  }
+                },
+                {
+                  "id": "remote-power",
+                  "title": "Power",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "power",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "toggle",
+                    "surface": "key",
+                    "key": {
+                      "size": "compact",
+                      "activeFill": {
+                        "type": "solid-rgb",
+                        "red": 48,
+                        "green": 209,
+                        "blue": 88
+                      }
+                    },
+                    "isOn": {
+                      "type": "compare",
+                      "op": "above",
+                      "left": {
+                        "type": "count",
+                        "of": [
+                          {
+                            "test": {
+                              "type": "state",
+                              "sourceId": "src-entity",
+                              "path": [
+                                "state"
+                              ],
+                              "in": [
+                                "on"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": 0
+                      }
+                    },
+                    "unavailableText": "Unavailable"
+                  },
+                  "onAction": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "turn_on",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    }
+                  },
+                  "offAction": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "turn_off",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "remote-up",
+              "title": "Up",
+              "type": "bound-control",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "sf-symbol",
+                "name": "chevron.up",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "props": {
+                "kind": "button",
+                "surface": "key",
+                "unavailableText": "Unavailable",
+                "holdRepeat": {
+                  "initialDelayMs": 400,
+                  "repeatIntervalMs": 150
+                }
+              },
+              "action": {
+                "type": "call-service",
+                "domain": "remote",
+                "service": "send_command",
+                "target": {
+                  "entity_id": {
+                    "type": "literal",
+                    "value": "remote.example_tv"
+                  }
+                },
+                "data": {
+                  "type": "object",
+                  "fields": {
+                    "command": {
+                      "type": "map",
+                      "of": {
+                        "type": "literal",
+                        "value": "dpad"
+                      },
+                      "cases": [
+                        {
+                          "equals": "dpad",
+                          "then": {
+                            "type": "literal",
+                            "value": "DPAD_UP"
+                          }
+                        },
+                        {
+                          "equals": "words",
+                          "then": {
+                            "type": "literal",
+                            "value": "up"
+                          }
+                        },
+                        {
+                          "equals": "menu",
+                          "then": {
+                            "type": "literal",
+                            "value": "up"
+                          }
+                        }
+                      ],
+                      "otherwise": {
+                        "type": "literal",
+                        "value": "DPAD_UP"
+                      }
+                    }
+                  }
+                }
+              },
+              "enabledWhen": {
+                "condition": {
+                  "type": "state",
+                  "sourceId": "src-entity",
+                  "path": [
+                    "state"
+                  ],
+                  "in": [
+                    "on"
+                  ]
+                },
+                "whenUnknown": "disabled"
+              }
+            },
+            {
+              "id": "remote-middle",
+              "title": "Directions",
+              "type": "stack",
+              "layout": {
+                "span": 1
+              },
+              "props": {
+                "axis": "horizontal",
+                "spacing": {
+                  "type": "token",
+                  "name": "s"
+                },
+                "distribution": "spread"
+              },
+              "children": [
+                {
+                  "id": "remote-left",
+                  "title": "Left",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "chevron.left",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "unavailableText": "Unavailable",
+                    "holdRepeat": {
+                      "initialDelayMs": 400,
+                      "repeatIntervalMs": 150
+                    }
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "send_command",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "command": {
+                          "type": "map",
+                          "of": {
+                            "type": "literal",
+                            "value": "dpad"
+                          },
+                          "cases": [
+                            {
+                              "equals": "dpad",
+                              "then": {
+                                "type": "literal",
+                                "value": "DPAD_LEFT"
+                              }
+                            },
+                            {
+                              "equals": "words",
+                              "then": {
+                                "type": "literal",
+                                "value": "left"
+                              }
+                            },
+                            {
+                              "equals": "menu",
+                              "then": {
+                                "type": "literal",
+                                "value": "left"
+                              }
+                            }
+                          ],
+                          "otherwise": {
+                            "type": "literal",
+                            "value": "DPAD_LEFT"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "enabledWhen": {
+                    "condition": {
+                      "type": "state",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "state"
+                      ],
+                      "in": [
+                        "on"
+                      ]
+                    },
+                    "whenUnknown": "disabled"
+                  }
+                },
+                {
+                  "id": "remote-select",
+                  "title": "Select",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "circle",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "unavailableText": "Unavailable"
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "send_command",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "command": {
+                          "type": "map",
+                          "of": {
+                            "type": "literal",
+                            "value": "dpad"
+                          },
+                          "cases": [
+                            {
+                              "equals": "dpad",
+                              "then": {
+                                "type": "literal",
+                                "value": "DPAD_CENTER"
+                              }
+                            },
+                            {
+                              "equals": "words",
+                              "then": {
+                                "type": "literal",
+                                "value": "select"
+                              }
+                            },
+                            {
+                              "equals": "menu",
+                              "then": {
+                                "type": "literal",
+                                "value": "select"
+                              }
+                            }
+                          ],
+                          "otherwise": {
+                            "type": "literal",
+                            "value": "DPAD_CENTER"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "enabledWhen": {
+                    "condition": {
+                      "type": "state",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "state"
+                      ],
+                      "in": [
+                        "on"
+                      ]
+                    },
+                    "whenUnknown": "disabled"
+                  }
+                },
+                {
+                  "id": "remote-right",
+                  "title": "Right",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "chevron.right",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "unavailableText": "Unavailable",
+                    "holdRepeat": {
+                      "initialDelayMs": 400,
+                      "repeatIntervalMs": 150
+                    }
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "send_command",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "command": {
+                          "type": "map",
+                          "of": {
+                            "type": "literal",
+                            "value": "dpad"
+                          },
+                          "cases": [
+                            {
+                              "equals": "dpad",
+                              "then": {
+                                "type": "literal",
+                                "value": "DPAD_RIGHT"
+                              }
+                            },
+                            {
+                              "equals": "words",
+                              "then": {
+                                "type": "literal",
+                                "value": "right"
+                              }
+                            },
+                            {
+                              "equals": "menu",
+                              "then": {
+                                "type": "literal",
+                                "value": "right"
+                              }
+                            }
+                          ],
+                          "otherwise": {
+                            "type": "literal",
+                            "value": "DPAD_RIGHT"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "enabledWhen": {
+                    "condition": {
+                      "type": "state",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "state"
+                      ],
+                      "in": [
+                        "on"
+                      ]
+                    },
+                    "whenUnknown": "disabled"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "remote-down",
+              "title": "Down",
+              "type": "bound-control",
+              "layout": {
+                "span": 1
+              },
+              "icon": {
+                "type": "sf-symbol",
+                "name": "chevron.down",
+                "rendering": "canonical",
+                "unavailable": "fallback"
+              },
+              "props": {
+                "kind": "button",
+                "surface": "key",
+                "unavailableText": "Unavailable",
+                "holdRepeat": {
+                  "initialDelayMs": 400,
+                  "repeatIntervalMs": 150
+                }
+              },
+              "action": {
+                "type": "call-service",
+                "domain": "remote",
+                "service": "send_command",
+                "target": {
+                  "entity_id": {
+                    "type": "literal",
+                    "value": "remote.example_tv"
+                  }
+                },
+                "data": {
+                  "type": "object",
+                  "fields": {
+                    "command": {
+                      "type": "map",
+                      "of": {
+                        "type": "literal",
+                        "value": "dpad"
+                      },
+                      "cases": [
+                        {
+                          "equals": "dpad",
+                          "then": {
+                            "type": "literal",
+                            "value": "DPAD_DOWN"
+                          }
+                        },
+                        {
+                          "equals": "words",
+                          "then": {
+                            "type": "literal",
+                            "value": "down"
+                          }
+                        },
+                        {
+                          "equals": "menu",
+                          "then": {
+                            "type": "literal",
+                            "value": "down"
+                          }
+                        }
+                      ],
+                      "otherwise": {
+                        "type": "literal",
+                        "value": "DPAD_DOWN"
+                      }
+                    }
+                  }
+                }
+              },
+              "enabledWhen": {
+                "condition": {
+                  "type": "state",
+                  "sourceId": "src-entity",
+                  "path": [
+                    "state"
+                  ],
+                  "in": [
+                    "on"
+                  ]
+                },
+                "whenUnknown": "disabled"
+              }
+            },
+            {
+              "id": "remote-nav",
+              "title": "Navigation",
+              "type": "stack",
+              "layout": {
+                "span": 1
+              },
+              "props": {
+                "axis": "horizontal",
+                "spacing": {
+                  "type": "token",
+                  "name": "s"
+                },
+                "distribution": "spread"
+              },
+              "children": [
+                {
+                  "id": "remote-back",
+                  "title": "Back",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "arrow.left",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "unavailableText": "Unavailable"
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "send_command",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "command": {
+                          "type": "map",
+                          "of": {
+                            "type": "literal",
+                            "value": "dpad"
+                          },
+                          "cases": [
+                            {
+                              "equals": "dpad",
+                              "then": {
+                                "type": "literal",
+                                "value": "BACK"
+                              }
+                            },
+                            {
+                              "equals": "words",
+                              "then": {
+                                "type": "literal",
+                                "value": "back"
+                              }
+                            },
+                            {
+                              "equals": "menu",
+                              "then": {
+                                "type": "literal",
+                                "value": "menu"
+                              }
+                            }
+                          ],
+                          "otherwise": {
+                            "type": "literal",
+                            "value": "BACK"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "enabledWhen": {
+                    "condition": {
+                      "type": "state",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "state"
+                      ],
+                      "in": [
+                        "on"
+                      ]
+                    },
+                    "whenUnknown": "disabled"
+                  }
+                },
+                {
+                  "id": "remote-home",
+                  "title": "Home",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "house",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "unavailableText": "Unavailable"
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "send_command",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "command": {
+                          "type": "map",
+                          "of": {
+                            "type": "literal",
+                            "value": "dpad"
+                          },
+                          "cases": [
+                            {
+                              "equals": "dpad",
+                              "then": {
+                                "type": "literal",
+                                "value": "HOME"
+                              }
+                            },
+                            {
+                              "equals": "words",
+                              "then": {
+                                "type": "literal",
+                                "value": "home"
+                              }
+                            },
+                            {
+                              "equals": "menu",
+                              "then": {
+                                "type": "literal",
+                                "value": "home"
+                              }
+                            }
+                          ],
+                          "otherwise": {
+                            "type": "literal",
+                            "value": "HOME"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "enabledWhen": {
+                    "condition": {
+                      "type": "state",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "state"
+                      ],
+                      "in": [
+                        "on"
+                      ]
+                    },
+                    "whenUnknown": "disabled"
+                  }
+                },
+                {
+                  "id": "remote-play",
+                  "title": "Play / Pause",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "play.fill",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "button",
+                    "surface": "key",
+                    "unavailableText": "Unavailable"
+                  },
+                  "action": {
+                    "type": "call-service",
+                    "domain": "remote",
+                    "service": "send_command",
+                    "target": {
+                      "entity_id": {
+                        "type": "literal",
+                        "value": "remote.example_tv"
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "fields": {
+                        "command": {
+                          "type": "map",
+                          "of": {
+                            "type": "literal",
+                            "value": "dpad"
+                          },
+                          "cases": [
+                            {
+                              "equals": "dpad",
+                              "then": {
+                                "type": "literal",
+                                "value": "MEDIA_PLAY_PAUSE"
+                              }
+                            },
+                            {
+                              "equals": "words",
+                              "then": {
+                                "type": "literal",
+                                "value": "play"
+                              }
+                            },
+                            {
+                              "equals": "menu",
+                              "then": {
+                                "type": "literal",
+                                "value": "play_pause"
+                              }
+                            }
+                          ],
+                          "otherwise": {
+                            "type": "literal",
+                            "value": "MEDIA_PLAY_PAUSE"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "enabledWhen": {
+                    "condition": {
+                      "type": "state",
+                      "sourceId": "src-entity",
+                      "path": [
+                        "state"
+                      ],
+                      "in": [
+                        "on"
+                      ]
+                    },
+                    "whenUnknown": "disabled"
+                  }
+                },
+                {
+                  "id": "remote-keyboard",
+                  "title": "Keyboard",
+                  "type": "bound-control",
+                  "layout": {
+                    "span": 1
+                  },
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "keyboard",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "props": {
+                    "kind": "toggle",
+                    "surface": "key",
+                    "key": {
+                      "size": "compact"
+                    },
+                    "isOn": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "local-state",
+                          "stateId": "tpl-remote-dpad-keyboard"
+                        },
+                        "as": "boolean",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": true
+                      }
+                    },
+                    "unavailableText": "Unavailable"
+                  },
+                  "onAction": {
+                    "type": "set-local",
+                    "stateId": "tpl-remote-dpad-keyboard",
+                    "value": {
+                      "type": "boolean",
+                      "value": true
+                    }
+                  },
+                  "offAction": {
+                    "type": "set-local",
+                    "stateId": "tpl-remote-dpad-keyboard",
+                    "value": {
+                      "type": "boolean",
+                      "value": false
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "remote-text",
+              "title": "Text",
+              "type": "bound-control",
+              "layout": {
+                "span": 1
+              },
+              "props": {
+                "kind": "text-submit",
+                "input": {
+                  "placeholder": "Text or command",
+                  "submitLabel": "Send",
+                  "maxLength": 100
+                },
+                "unavailableText": "Unavailable"
+              },
+              "action": {
+                "type": "call-service",
+                "domain": "remote",
+                "service": "send_command",
+                "target": {
+                  "entity_id": {
+                    "type": "literal",
+                    "value": "remote.example_tv"
+                  }
+                },
+                "data": {
+                  "type": "object",
+                  "fields": {
+                    "command": {
+                      "type": "control"
+                    }
+                  }
+                }
+              },
+              "visibleWhen": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "local-state",
+                        "stateId": "tpl-remote-dpad-keyboard"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  },
+                  {
+                    "type": "state",
+                    "sourceId": "src-entity",
+                    "path": [
+                      "state"
+                    ],
+                    "in": [
+                      "on"
+                    ]
+                  }
+                ]
+              },
+              "enabledWhen": {
+                "condition": {
+                  "type": "state",
+                  "sourceId": "src-entity",
+                  "path": [
+                    "state"
+                  ],
+                  "in": [
+                    "on"
+                  ]
+                },
+                "whenUnknown": "disabled"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "stateStyles": {
+      "type": "state-styles@1",
+      "styles": [
+        {
+          "id": "media-player",
+          "name": "Media Player",
+          "domain": "media_player",
+          "rules": [
+            {
+              "states": [
+                "playing"
+              ],
+              "class": "resting",
+              "active": true,
+              "text": "Playing",
+              "icon": "play.fill"
+            },
+            {
+              "states": [
+                "paused"
+              ],
+              "class": "resting",
+              "active": true,
+              "text": "Paused",
+              "icon": "pause.fill"
+            },
+            {
+              "states": [
+                "idle"
+              ],
+              "class": "resting",
+              "active": false,
+              "text": "Idle",
+              "icon": "music.note"
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true,
+              "text": "On",
+              "icon": "music.note"
+            },
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false,
+              "text": "Off",
+              "icon": "music.note"
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "text": "Unavailable",
+              "icon": "music.note"
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "text": "Unavailable",
+            "icon": "music.note"
+          }
+        },
+        {
+          "id": "demo-switch",
+          "name": "Switch",
+          "domain": "switch",
+          "rules": [
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true,
+              "text": "On"
+            },
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false,
+              "text": "Off"
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "text": "Unavailable"
+          }
+        }
+      ]
+    },
+    "localState": [
+      {
+        "id": "tpl-remote-dpad-keyboard",
+        "type": "boolean",
+        "initial": false
+      },
+      {
+        "id": "demo-remote-tabs",
+        "type": "choice",
+        "initial": "controls",
+        "options": [
+          {
+            "id": "controls",
+            "label": "Controls"
+          },
+          {
+            "id": "apps",
+            "label": "Apps"
+          },
+          {
+            "id": "devices",
+            "label": "Devices"
+          },
+          {
+            "id": "sync",
+            "label": "Sync"
+          }
+        ]
+      }
+    ]
   }
 }
