@@ -82,12 +82,19 @@ describe('every compiler error names its target, its field and what to change, a
   });
 
   it('names every part of the project a pointer can start in, and goes to a panel or dialog for it', () => {
-    for (const root of ['name', 'theme/background', 'assets/0', 'navigation/chrome/groups/0', 'navigation/initialTabId', 'dataSources/0', 'localState/0', 'liveActivities/0', 'bootstrap', 'extensions/routes/0', 'extensions/linkPrefixes', 'variables', 'schemaVersion']) {
+    for (const root of ['name', 'theme/background', 'assets/0', 'navigation/chrome/groups/0', 'navigation/initialTabId', 'dataSources/0', 'localState/0', 'liveActivities/0', 'bootstrap', 'extensions/routes/0', 'extensions/media/0', 'extensions/linkPrefixes', 'variables', 'schemaVersion']) {
       const target = targetOf(home, pointerPath(`/document/${root}`));
       expect(target.place, root).not.toBe('');
       expect(Boolean(target.go), root).toBe(true);
       expect('select' in target.go || 'panel' in target.go || 'dialog' in target.go, root).toBe(true);
     }
+  });
+
+  it('routes a media notification issue to Live Activities', () => {
+    const document = { ...home, extensions: { type: 'native-extensions@1', watch: 'stub@1', routes: [], media: [{ entityId: 'sensor.demo_entry', title: 'Entry', liveLabel: 'Live', unavailableLabel: 'Unavailable' }] } } as CompositionDocument;
+    const target = targetOf(document, pointerPath('/document/extensions/media/0/entityId'));
+    expect(target.place).toBe('Media notification Entry');
+    expect(target.go).toEqual({ dialog: 'live' });
   });
 
   it('names the data source and the entity kind when a camera reads a light', () => {

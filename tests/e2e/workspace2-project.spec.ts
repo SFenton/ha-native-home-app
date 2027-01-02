@@ -15,10 +15,10 @@ const full = () => ({
       { permission: 'location', explanation: 'Choose whether to share this device location with Home Assistant.' },
     ],
   },
-  liveActivities: [{ id: 'activity-dryer', jobId: 'dryer', type: 'activity-presentation@1', title: 'Dryer', glyph: 'dryer', tint: 'cleaning', source: 'activity-engine@1', privacy: 'system-sensitive@1', updates: 'engine@1', intents: 'engine-safe@1' }],
+  liveActivities: [{ id: 'activity-dryer', jobId: 'dryer', type: 'activity-presentation@1', title: 'Dryer', symbol: 'dryer', tint: 'purple', source: 'activity-engine@1', privacy: 'system-sensitive@1', updates: 'engine@1', intents: 'engine-safe@1' }],
   extensions: {
     type: 'native-extensions@1', watch: 'stub@1', linkPrefixes: ['hc'],
-    cameras: [{ entityId: 'camera.demo_front_door', title: 'Front door', liveLabel: 'Live', unavailableLabel: 'Unavailable' }],
+    media: [{ entityId: 'camera.demo_entry', title: 'Front door', liveLabel: 'Live', unavailableLabel: 'Unavailable' }],
     routes: [{ id: 'route-home', path: 'home', pageId: 'page-home', title: 'Home', summary: 'Home', icon: 'house', tabId: 'hc-tab-home' }],
   },
 });
@@ -167,7 +167,7 @@ test('Data counts what reads each source, Local State adds a state, and the rows
   const size = isPhone(page) ? 'phone' : 'desktop';
   if (isPhone(page)) {
     await expect(page.getByText(/^Used by \d+$/).first()).toBeVisible();
-    await page.getByRole('searchbox', { name: 'Find an entity, device or area' }).fill('weather');
+    await page.getByRole('searchbox', { name: 'Find an entity, device or area' }).fill('stream');
     await expect(page.locator('[data-pushes]')).toHaveCount(1);
     await snap(page, `${size}-data`);
     await page.locator('[data-pushes]').first().click();
@@ -178,7 +178,7 @@ test('Data counts what reads each source, Local State adds a state, and the rows
     // A wide window opens Project > Data as the library's Data tab; a source row opens its fields in the inspector.
     const panel = page.getByTestId('data-panel');
     await expect(panel.getByText(/^Used by \d+$/).first()).toBeVisible();
-    await page.getByRole('searchbox', { name: 'Find an entity, device or area' }).fill('weather');
+    await page.getByRole('searchbox', { name: 'Find an entity, device or area' }).fill('stream');
     const rows = panel.getByRole('region', { name: 'Models' }).getByRole('button', { name: /, source, / });
     await expect(rows).toHaveCount(1);
     await snap(page, `${size}-data`);
@@ -209,4 +209,51 @@ test('every Project dialog and panel has a screenshot at this size', async ({ pa
     await snap(page, `${size}-${name}`);
     await page.getByRole('button', { name: 'Close', exact: true }).first().click();
   }
+});
+
+test('captures matched Live Activities, Symbol and Tint fields, and Links', async ({ page }) => {
+  const matched = async (name: string) => {
+    await page.evaluate(() => { window.scrollTo(0, 0); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0; });
+    await snap(page, name);
+  };
+  await openWorkspace(page);
+  await project(page, 'Live Activities');
+  await expect(page.getByRole('heading', { name: 'Media notifications' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add Media' })).toBeVisible();
+  await matched('after-studio-extensions');
+  await page.getByRole('button', { name: /Dryer/ }).click();
+  await expect(page.getByRole('button', { name: 'Symbol' })).toBeVisible();
+  await expect(page.getByLabel('Tint')).toBeVisible();
+  await page.getByLabel('Tint').click();
+  for (const name of ['Engine', 'Neutral', 'Teal', 'Cyan', 'Blue', 'Purple', 'Pink', 'Green', 'Orange', 'Yellow', 'Custom']) {
+    await expect(page.getByRole('option', { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole('option', { name: 'Custom', exact: true }).click();
+  await page.getByLabel('Custom color').fill('#A1b2C3');
+  await expect(page.getByLabel('Custom color')).toHaveValue('#A1b2C3');
+  await matched('after-studio-live-activity-fields');
+  await closeProject(page);
+  await project(page, 'Links');
+  await expect(page.getByRole('button', { name: /\/home/ })).toBeVisible();
+  await expect(page.getByLabel('Link prefixes')).toHaveValue('hc');
+  await matched('after-studio-links');
+});
+
+test('Link prefixes can be authored and cleared in an empty project without saving invalid entries', async ({ page, request }) => {
+  const document = full();
+  delete document.extensions;
+  await seed(request, document);
+  await openWorkspace(page);
+  await project(page, 'Links');
+  const field = page.getByLabel('Link prefixes');
+  await expect(field).toBeVisible();
+  await field.fill('demo, home');
+  await expect.poll(async () => (await (await request.get('/native/api/draft')).json()).document.extensions?.linkPrefixes, { timeout: 12000 }).toEqual(['demo', 'home']);
+  await field.fill('Bad');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect.poll(async () => (await (await request.get('/native/api/draft')).json()).document.extensions?.linkPrefixes, { timeout: 12000 }).toEqual(['demo', 'home']);
+  await field.fill('');
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveAttribute('aria-invalid', 'false');
+  await expect.poll(async () => (await (await request.get('/native/api/draft')).json()).document.extensions, { timeout: 12000 }).not.toHaveProperty('linkPrefixes');
 });

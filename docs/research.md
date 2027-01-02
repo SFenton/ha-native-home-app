@@ -222,11 +222,9 @@ new compiled native renderer is separate work.
 | Endpoint | Authentication and behavior |
 | --- | --- |
 | `GET /api/fenton_home/config` | Normal HA authenticated view. Returns `available`, `push_url`, `bundle_id`, `critical_alerts`; unavailable runtime yields false/null values |
-| `GET /api/fenton_push/config` | Legacy alias. Native client falls back only after a 404 on the current path, not after arbitrary errors |
 | `POST /api/mobile_app/registrations` | Core API, signed-in user's HA access token. Returns registration including secret webhook ID |
 | `POST /api/webhook/<webhook_id>` | Core webhook credential in the URL; used for `update_registration`, action events, and activity token lifecycle |
 | `POST /api/fenton_home/apns` | Deliberately no HA bearer requirement. Validates registration webhook ID, matching configured bundle/app ID, and nonempty push token against registered app_data using constant-time comparison |
-| `POST /api/fenton_push/apns` | Legacy relay alias |
 | `POST /api/fenton_home/devices/unregister` | Body `{webhook_id}`. Without bearer, webhook possession is proof; with a signed-in HA user, registration owner must match. Only this app's registrations are removable |
 
 The relay's configured/default push URL is intended for Core to reach it, normally

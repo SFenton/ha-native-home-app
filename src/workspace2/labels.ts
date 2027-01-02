@@ -290,14 +290,14 @@ const authored: Record<string, FieldLabel> = {
   '*.icon.name': entry('Icon', { order: 3 }),
   'project.dataSources': entry('Data', { add: 'Add Source' }), 'project.localState': entry('Local State', { add: 'Add State' }),
   'project.liveActivities': entry('Live Activities', { add: 'Add Activity' }), 'project.extensions.routes': entry('Links', { add: 'Add Link' }),
-  'project.extensions.cameras': entry('Camera notifications', { add: 'Add Camera' }),
+  'project.extensions.media': entry('Media notifications', { add: 'Add Media' }),
   'chrome.groups': entry('Header Buttons', { add: 'Add Button' }), 'chrome.groups.items': entry('Buttons', { add: 'Add Button' }),
   'tab.tabs': entry('Tabs', { add: 'Add Tab' }),
-  // Project > Live Activities and its camera notifications.
+  // Project > Live Activities and its media notifications.
   'tile-grid.props.fold': entry('Around the Fold', { group: 'look', options: { page: 'Divide Evenly', container: 'Keep Together' }, caption: 'Divide Evenly: tiles share the two sides of the fold. Keep Together: the grid ignores it. It matters for a section that spans the fold.' }),
-  'activity.jobId': entry('Job ID', { order: 1, caption: 'Matches the job’s tag without “job.”.' }),
-  'activity.glyph': entry('Glyph', { group: 'look', order: 1, options: { fan: 'Fan', dishwasher: 'Dishwasher', dryer: 'Dryer', washer: 'Washer', vacuum: 'Vacuum', hot_flash: 'Hot flash', generic: 'Generic' } }),
-  'activity.tint': entry('Tint', { group: 'look', order: 2, options: { engine: 'Engine', neutral: 'Neutral', air: 'Air', cleaning: 'Cleaning', water: 'Water', cooling: 'Cooling' } }),
+  'activity.jobId': entry('Job ID', { order: 1, caption: "Matches the activity's ID in Home Assistant." }),
+  'activity.symbol': entry('Symbol', { group: 'look', order: 1 }),
+  'activity.tint': entry('Tint', { group: 'look', order: 2, options: { engine: 'Engine', neutral: 'Neutral', teal: 'Teal', cyan: 'Cyan', blue: 'Blue', purple: 'Purple', pink: 'Pink', green: 'Green', orange: 'Orange', yellow: 'Yellow' } }),
   'background.blur': entry('Blur', { group: 'look', order: 1 }), 'background.scrim': entry('Dimming', { group: 'look', order: 2 }),
   'chrome-group.placement': advanced('Side', { options: { leading: 'Leading', trailing: 'Trailing' } }),
   'chrome-group.horizontal': advanced('Side by side', { options: { 'separate-circles@1': 'Separate circles', 'shared@1': 'One capsule' } }),
@@ -315,8 +315,8 @@ const authored: Record<string, FieldLabel> = {
   'row-collection.props.emptyMessage': entry('Empty message', { group: 'states', order: 4 }), 'row-collection.props.staleText': entry('Out-of-date text', { group: 'states', order: 5 }),
   'row-collection.props.errorText': entry('Error text', { group: 'states', order: 6 }), 'row-collection.props.unavailableText': entry('Unavailable text', { group: 'states', order: 7 }),
   'collection.props.loadingText': entry('Loading text', { group: 'states', order: 2 }), 'collection.props.emptyText': entry('Empty text', { group: 'states', order: 3 }),
-  'camera-notification.entityId': entry('Camera', { order: 1 }),
-  'camera-notification.liveLabel': entry('Live label', { order: 3 }), 'camera-notification.unavailableLabel': entry('Unavailable label', { order: 4 }),
+  'media-notification.entityId': entry('Entity', { order: 1 }), 'media-notification.title': entry('Title', { order: 2 }),
+  'media-notification.liveLabel': entry('Live label', { order: 3 }), 'media-notification.unavailableLabel': entry('Unavailable label', { order: 4 }),
 };
 
 /**

@@ -32,7 +32,7 @@ function workspace(document: CompositionDocument, target?: PropertiesTarget, stu
   } as unknown as Workspace2;
 }
 
-/** The document with something in every Project dialog: launch text, a Live Activity, a camera, a link and its prefixes. */
+/** The document with something in every Project dialog: launch text, a Live Activity, media, a link and its prefixes. */
 function withEverything(document: CompositionDocument): CompositionDocument {
   const page = document.pages[0];
   return {
@@ -41,9 +41,9 @@ function withEverything(document: CompositionDocument): CompositionDocument {
       type: 'native-bootstrap@1', arrivalAnnouncement: 'Your home is ready.',
       setup: [{ permission: 'notifications', explanation: 'Choose.' }, { permission: 'time-sensitive', explanation: 'Review.' }, { permission: 'location', explanation: 'Share.' }],
     },
-    liveActivities: [{ id: 'activity-1', jobId: 'dryer', type: 'activity-presentation@1', title: 'Dryer', glyph: 'dryer', tint: 'cleaning', source: 'activity-engine@1', privacy: 'system-sensitive@1', updates: 'engine@1', intents: 'engine-safe@1' }],
+    liveActivities: [{ id: 'activity-1', jobId: 'dryer', type: 'activity-presentation@1', title: 'Dryer', symbol: 'dryer', tint: 'purple', source: 'activity-engine@1', privacy: 'system-sensitive@1', updates: 'engine@1', intents: 'engine-safe@1' }],
     extensions: {
-      type: 'native-extensions@1', watch: 'stub@1', linkPrefixes: ['hc'], cameras: [{ entityId: 'camera.demo_front_door', title: 'Front door', liveLabel: 'Live', unavailableLabel: 'Unavailable' }],
+      type: 'native-extensions@1', watch: 'stub@1', linkPrefixes: ['hc'], media: [{ entityId: 'camera.demo_entry', title: 'Front door', liveLabel: 'Live', unavailableLabel: 'Unavailable' }],
       routes: [{ id: 'route-1', path: 'home', pageId: page.id, title: page.title, summary: page.title, icon: 'house' }],
     },
   } as CompositionDocument;

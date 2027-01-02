@@ -657,8 +657,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         refs.push({ kind: 'modal', id: anchor.modalId, path: `/document/extensions/routes/${index}/anchors/${offset}/modalId` });
       });
     });
-    document.extensions.cameras.forEach((camera, index) => {
-      register('extension-camera', camera.entityId, `/document/extensions/cameras/${index}/entityId`);
+    document.extensions.media.forEach((media, index) => {
+      register('extension-media', media.entityId, `/document/extensions/media/${index}/entityId`);
     });
   }
   if (document.stateStyles) {

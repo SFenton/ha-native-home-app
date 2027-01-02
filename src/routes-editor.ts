@@ -3,6 +3,9 @@ import type { CompositionDocument } from './shared/composition/schema';
 export type Extensions = NonNullable<CompositionDocument['extensions']>;
 export type AuthoredRoute = Extensions['routes'][number];
 
+/** The extensions block when a project first authors a link or media notification. */
+export const emptyExtensions = (): Extensions => ({ type: 'native-extensions@1', watch: 'stub@1', routes: [], media: [] });
+
 /** Every path and alias a document's routes already use, so a new alias never repeats one. */
 export function usedPaths(routes: readonly AuthoredRoute[]): Set<string> {
   return new Set(routes.flatMap(route => [route.path, ...(route.aliases ?? [])]));

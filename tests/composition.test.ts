@@ -173,13 +173,16 @@ describe('configured live adapters', () => {
   });
   it('negotiates delivered activity presentation without granting engine actions', () => {
     const activity = {
-      id: 'activity-demo', jobId: 'fan.demo_unit', type: 'activity-presentation@1', title: 'Cleaning', glyph: 'fan', tint: 'air',
+      id: 'activity-demo', jobId: 'fan.demo_unit', type: 'activity-presentation@1', title: 'Cleaning', symbol: 'fan', tint: 'teal',
       source: 'activity-engine@1', privacy: 'system-sensitive@1', updates: 'engine@1', intents: 'engine-safe@1',
     };
     expect(activityPresentationSchema.safeParse(activity).success).toBe(true);
     for (const change of [{ privacy: 'public' }, { updates: 'poll' }, { intents: 'unlock' },
-      { glyph: 'unknown' }, { title: ' ' }, { title: 'a'.repeat(33) }, { id: 'constructor' }, { unexpected: 'value' }])
+      { glyph: 'unknown' }, { symbol: 'Bad Symbol' }, { tint: 'air' }, { tint: '#12345' },
+      { title: ' ' }, { title: 'a'.repeat(33) }, { id: 'constructor' }, { unexpected: 'value' }])
       expect(activityPresentationSchema.safeParse({ ...activity, ...change }).success).toBe(false);
+    for (const tint of ['engine', 'neutral', 'teal', 'cyan', 'blue', 'purple', 'pink', 'green', 'orange', 'yellow', '#A1b2C3'])
+      expect(activityPresentationSchema.safeParse({ ...activity, tint }).success).toBe(true);
     const document = { ...fixture().document, liveActivities: [activity] };
     expect(compileCompositionDocument(document).capabilities).toContain('sh.activity-presentation@1');
     issue(() => compileCompositionDocument({ ...document, liveActivities: [activity, { ...activity, id: 'other' }] }),

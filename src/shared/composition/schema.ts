@@ -1364,12 +1364,15 @@ const background = z.discriminatedUnion('type', [
   }),
 ]);
 
+/** An SF Symbol name; the app draws a neutral one when the system has no such symbol. Neither a vacuum nor a hot flash has a dedicated glyph or tint. */
+const symbolName = text(80).regex(/^[a-z0-9][a-z0-9.-]{0,79}$/);
+export const activityTints = ['engine', 'neutral', 'teal', 'cyan', 'blue', 'purple', 'pink', 'green', 'orange', 'yellow'] as const;
 /** Delivery changes appearance only. The engine retains every state, control and update decision. */
 export const activityPresentationSchema = object({
   id, jobId: id, type: z.literal('activity-presentation@1'),
   title: text(32).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)),
-  glyph: z.enum(['fan', 'dishwasher', 'dryer', 'washer', 'vacuum', 'hot_flash', 'generic']),
-  tint: z.enum(['engine', 'neutral', 'air', 'cleaning', 'water', 'cooling']),
+  symbol: symbolName,
+  tint: z.union([z.enum(activityTints), z.string().regex(/^#[0-9A-Fa-f]{6}$/)]),
   source: z.literal('activity-engine@1'), privacy: z.literal('system-sensitive@1'),
   updates: z.literal('engine@1'), intents: z.literal('engine-safe@1'),
 });
@@ -1381,7 +1384,7 @@ export const extensionPresentationSchema = object({
     id, path: text(80).regex(/^[a-z][a-z0-9-]{0,79}$/), pageId: id,
     title: label.refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)),
     summary: title.refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)),
-    icon: text(80).regex(/^[a-z0-9][a-z0-9.-]{0,79}$/),
+    icon: symbolName,
     tabId: id.optional(), anchors: z.array(object({ fragment: id, modalId: id })).max(32).optional(),
     /** Other paths that open the route (older links); unique across every route path and alias. */
     aliases: z.array(routePath).max(8).optional(),
@@ -1392,10 +1395,10 @@ export const extensionPresentationSchema = object({
     /** Viewer predicates only: the catalog is built without entity state. The compiler rejects anything else. */
     visibleWhen: predicateSchema.optional(),
   })).max(64),
-  /** The first path segments that mark a link as the dashboard's. The app reads three legacy slugs while this is absent. */
+  /** The first path segments that mark a link as the dashboard's. Absent means no link is read as the dashboard's. */
   linkPrefixes: z.array(routePath).min(1).max(8).optional(),
-  cameras: z.array(object({
-    entityId: text(160).regex(/^camera\.[a-z0-9_]+$/),
+  media: z.array(object({
+    entityId: text(160).regex(/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/),
     title: label.refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)),
     liveLabel: text(40).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)),
     unavailableLabel: label.refine(value => !/[\p{Cc}\p{Cf}]/u.test(value)),

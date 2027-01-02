@@ -525,8 +525,11 @@ configuration-recovery boundary, never a compiled dashboard fallback.
 reads the accepted app-group copy and injects it into every `ActivityCard`.
 `jobId` is the exact engine tag minus `job.`, distinct from the stable editor
 `id`. The engine still owns controls, state, links, timers and update cadence.
-The allowed tint families include `cooling` for the existing Hot Flash job;
-`engine` preserves mode-dependent native colors such as vacuum mopping.
+`symbol` is an SF Symbol name (`^[a-z0-9][a-z0-9.-]{0,79}$`); a missing
+system symbol draws `circle.dashed`. `tint` is `engine`, `neutral`, `teal`,
+`cyan`, `blue`, `purple`, `pink`, `green`, `orange`, `yellow`, or custom
+`#RRGGBB` (six hex digits in either case). `engine` preserves the tint the
+activity started with. Studio offers the Symbol picker and a Custom color field.
 
 `sh.native-extensions@1` enables the optional document `extensions` field:
 
@@ -539,19 +542,24 @@ The allowed tint families include `cooling` for the existing Hot Flash job;
     "title": "Home", "summary": "Your house", "icon": "house.fill",
     "anchors": [{"fragment": "details", "modalId": "modal-details"}]
   }],
-  "cameras": [{
-    "entityId": "camera.demo_unit", "title": "Entry",
+  "media": [{
+    "entityId": "camera.demo_entry", "title": "Entry",
     "liveLabel": "Live", "unavailableLabel": "Stream unavailable"
   }]
 }
 ```
 
 Routes (at most 64) bind existing system paths/Spotlight to validated pages and,
-optionally, tabs and room-anchor modals. Unknown destinations remain pending
-with explicit recovery instead of opening a compiled feature. Cameras (at most
-32) change notification copy only. The generated Extensions inspector exposes
-all fields, relationship selectors and optional attachments. Duplicate jobs,
-paths, IDs, camera targets and anchor fragments are rejected. Watch is exactly
+optionally, tabs and room-anchor modals. Their `icon` uses the same symbol
+grammar. Unknown destinations remain pending with explicit recovery instead of
+opening a compiled feature. Optional `linkPrefixes` lists 1–8 plain lowercase
+path slugs; absent means no link is read as the dashboard's. Studio always
+offers it, including for an empty project. Required `media` (at most 32) changes
+notification copy only; `entityId` is any explicit HA entity matching
+`^[a-z][a-z0-9_]*\.[a-z0-9_]+$`, not only camera entities. The generated
+Extensions inspector exposes all fields, relationship selectors and optional
+attachments. Duplicate jobs, paths, IDs, media targets and anchor fragments are
+rejected. Watch is exactly
 the existing stub, and no new conventional widget is claimed.
 
 The app-group payload omits routes, credentials, house state, commands and assets,

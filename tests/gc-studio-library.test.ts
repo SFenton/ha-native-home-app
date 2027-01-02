@@ -368,7 +368,7 @@ describe('Move to Sheets', () => {
   it('refuses a page a link from outside the app opens, by its page', () => {
     const document = loose();
     const route = { id: 'demo_route', path: 'demo-echo', pageId: 'page-echo', title: 'Echo', summary: 'Echo', icon: 'house' };
-    document.extensions = { type: 'native-extensions@1', watch: 'stub@1', routes: [route], cameras: [] };
+    document.extensions = { type: 'native-extensions@1', watch: 'stub@1', routes: [route], media: [] };
     expect(moveToSheets(as(document), 'page-echo')).toEqual({ ok: false, reason: 'Sample Detail opens from outside the app, so it stays in Pages.' });
   });
 

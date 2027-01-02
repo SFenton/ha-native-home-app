@@ -249,7 +249,7 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/enabled-when-state-tile.json": "aef794a14d5d2ca59d016dff4ed8dd8399379df96970a897e96e32343eaba273",
   "contract/corpus/accept/entity-time-condition.json": "696e47cec51aa8f1446f3d3f44d657f7cba0884da273334739861ec2ff60ffbd",
   "contract/corpus/accept/entity-time-since-line.json": "63c6b8a361fdc7d0a10d62326872c405d9b5124177c300f661ed8eeb1a371fab",
-  "contract/corpus/accept/family-activity-presentation.json": "ed5d89a9476123b439be384355eb2c60478e200cf71354a66930f02e10ef0934",
+  "contract/corpus/accept/family-activity-presentation.json": "a7dc626bbd942acaa9acbdce191e3e068d3d1b67b9ab0423ed2d3a9baff9425c",
   "contract/corpus/accept/family-adaptive-presentation.json": "9f5d54c4ff45531f7be7d549181780c7719666739f1a1be3646229ec3d5ed187",
   "contract/corpus/accept/family-alarm-add.json": "29400b1775b283fca1bb950f6ef0492a0638738660fd4605afbc84e5dee33805",
   "contract/corpus/accept/family-alarm-bed-target.json": "8d26ef338cde22a3d166bce330421590010d2d78f155c786dde7a7b66fc22b92",
@@ -496,8 +496,8 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/repeat-vertical.json": "53ed4be1df2383fb8b3460ff36b0bde7c147bcf14cbffd3efd3e4ae77ab16b45",
   "contract/corpus/accept/repeat-with-a-rule.json": "daf3d2d9f2582ff44226e25fe2e7eddded442b0ddfecfb8083f862237b72d98e",
   "contract/corpus/accept/room-tile-face.json": "1631ae757511b508378bd30e70ee23c998b24227650a595bdc5563d1cf1312da",
-  "contract/corpus/accept/routes-authored-links.json": "fd299f6c35207931578f75816526a407f950a128c98fbca58a5a92b089f6bdf6",
-  "contract/corpus/accept/routes-plain.json": "bd87438af7fca8299b884d5eeb64355dce1428f6a559d43c8fd953dee74639c4",
+  "contract/corpus/accept/routes-authored-links.json": "805ed973baf4282448e29ffbe38282d967fbb7d6dd6738bfee5cb11909caecab",
+  "contract/corpus/accept/routes-plain.json": "a28528464d82deeb777ff4bc6117b4364525b7fb02faf26347f7e1006ce8168d",
   "contract/corpus/accept/rules-choose-text.json": "94f129dd54d37e3a1ceee03bb3e84871d21e7b5fc6cd115fd5ec7cb0230c2396",
   "contract/corpus/accept/rules-conditional-look.json": "f789aed34b954672f3945d6dbd5284b023e5c819cdb95749c0c290a135a833b3",
   "contract/corpus/accept/rules-conditional-navigation-fill.json": "6b9333ceddb7586ed0b890f1229cfca407e4c34894d3031d18f809d5ce8bcc22",
@@ -2520,6 +2520,11 @@ const w17NewFiles = ["accept/bound-control-key-surface.json", "accept/tile-artwo
 const w17GenericFiles = ["reject/capability-manifest-mismatch.json", "reject/capability-unknown.json", "reject/document-schema-1.json", "reject/duplicate-key-exact.json", "reject/duplicate-key-nfc-composed-then-decomposed.json", "reject/duplicate-key-nfc-decomposed-then-composed.json", "reject/duplicate-key-nfc-hangul.json", "reject/envelope-version-1.json", "reject/reserved-key-proto.json", "reject/unknown-field-not-a-duplicate.json"].map(corpus);
 
 export const activeCompatibilityAdditions = [
+  'accept/activity-presentation-rgb.json', 'accept/native-extensions-media.json',
+  'reject/activity-presentation-glyph.json', 'reject/activity-presentation-symbol.json',
+  'reject/activity-presentation-tint-domain.json', 'reject/activity-presentation-tint-short.json',
+  'reject/activity-presentation-duplicate-job.json', 'reject/native-extensions-cameras.json',
+  'reject/native-extensions-media-entity.json', 'reject/native-extensions-media-duplicate.json',
   'accept/form-flow-v2-fields.json', 'accept/form-flow-v2-attachments.json', 'accept/schedule-editor-v2-json.json',
   'accept/bound-v2-rgb-list.json', 'accept/bound-v2-rgb-fill.json', 'accept/bound-v2-button.json', 'accept/bound-v2-color-picker.json', 'accept/bound-v2-date-picker.json', 'accept/bound-v2-inputs.json', 'accept/bound-v2-slider.json', 'accept/bound-v2-text-submit.json', 'accept/bound-v2-time-picker.json', 'reject/form-flow-v2-data-exclusive.json',
   'accept/http-request-valid.json', 'accept/http-remote-image-valid.json', 'accept/http-form-valid.json',
@@ -2563,10 +2568,10 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   "frozenCount": 14,
-  "activeCount": 2160,
+  "activeCount": 2170,
 
   "frozenIdentity": "bec89dc19461d62a606b1c879ceed31821b9daaf7ca48ffa4e416a35ac7a1f00",
-  "frozenResult": "53a9120433840d355ec664d00d80f416c421f397294fb530c18834e1b1a80a1e"
+  "frozenResult": "cf99a10d5d700739d1cade98c886b34fa22fa0be6e7647f77661b8aa70de07bb"
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {
