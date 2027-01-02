@@ -14,7 +14,7 @@ import { settingsKinds } from '../src/shared/composition/settings';
 afterEach(cleanup);
 
 const document = deviceControls.document as unknown as CompositionDocument;
-const types = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
+const types = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control'] as const;
 const nodes: CompositionNode[] = [];
 const collect = (node: CompositionNode) => { nodes.push(node); compositionChildren(node).forEach(collect); };
 document.pages.forEach(page => page.components.forEach(collect));
@@ -52,7 +52,7 @@ describe('the device-controls fixture', () => {
     expect(kinds('vacuum-control').size).toBe(14);
     expect(kinds('climate-control').size).toBe(12);
     expect(kinds('sprinkler-control').size).toBe(18);
-    expect(kinds('remote-control').size).toBe(10);
+    expect(kinds('remote-control').size).toBe(0);
   });
 
   it('registers the six types as drawn', () => { for (const type of types) expect(drawnTypes).toContain(type); });
@@ -362,81 +362,11 @@ describe('sprinkler-control', () => {
   });
 });
 
-describe('remote-control', () => {
-  it('draws the pad by position with the power key lit, the volume level and the app and device state', () => {
+describe('generic media demo', () => {
+  it('draws the media card and generic remote sheet', () => {
     const { container } = mount('page-remote');
-    const pad = frame(container, 'rm-pad');
-    expect(pad.querySelectorAll('button')).toHaveLength(9);
-    expect(within(pad).getByRole('button', { name: 'Power' }).className).toContain('sh-dv-key-on');
-    expect(frame(container, 'rm-vol').textContent).toContain('32%');
-    expect(within(frame(container, 'rm-app1')).getByRole('button').classList.contains('sh-dv-app-active')).toBe(true);
-    expect(within(frame(container, 'rm-app2')).getByRole('button').classList.contains('sh-dv-app-active')).toBe(false);
-    expect(frame(container, 'rm-dev-tile').textContent).toContain('Running');
-    expect(frame(container, 'rm-card').textContent).toContain('Playing');
-    expect(within(frame(container, 'rm-hue-power')).getByRole('switch').getAttribute('aria-checked')).toBe('true');
-    expect(within(frame(container, 'rm-hue-mode')).getByRole('radio', { name: 'Video' }).getAttribute('aria-checked')).toBe('true');
-    expect(frame(container, 'rm-hue-in').textContent).toContain('Selected');
-    expect(frame(container, 'rm-kb').querySelector('input')!.getAttribute('placeholder')).toBe('Enter text');
-  });
-
-  it('uses the status of each HDMI option even when the media player is unavailable', () => {
-    const first = nodes.find(node => node.id === 'rm-hue-in');
-    if (first?.type !== 'remote-control' || first.props.kind !== 'hue-input') throw new Error('Missing fixture HDMI input');
-    const states = [...deviceHouse().states!.values()];
-    const selectId = 'select.demo_hue_input';
-    const statuses = ['on', 'off', 'unplugged', 'unknown'];
-    const options = statuses.map((_, index) => `HDMI ${index + 1}`);
-    const statusIds = statuses.map((_, index) => `binary_sensor.demo_hue_hdmi${index + 1}`);
-    const { props } = first;
-    const components: CompositionNode[] = options.map((option, index) => ({
-      ...first, id: `test-hdmi-${index + 1}`, title: option, props: { ...props, option },
-    }));
-    const preview: CompositionDocument = {
-      ...document,
-      pages: document.pages.map(page => page.id === 'page-remote' ? { ...page, components } : page),
-      dataSources: document.dataSources.map(source => source.kind === 'model' && source.model === 'media-remote-config@1' && source.inputs.lightSync
-        ? { ...source, inputs: { ...source.inputs, lightSync: { ...source.inputs.lightSync, hdmiStatusEntityIds: statusIds } } }
-        : source),
-    };
-    const baseStatus = states.find(state => state.entityId === statusIds[0])!;
-    const otherStates = states.filter(state => ![selectId, statusIds[0], 'media_player.demo_unit'].includes(state.entityId))
-      .concat(statuses.map((state, index) => ({ ...baseStatus, entityId: statusIds[index], state })));
-    const select = states.find(state => state.entityId === selectId)!;
-    const inspect = (withSelect: typeof states, expected: [string, boolean][]) => {
-      const { container, unmount } = mount('page-remote', { document: preview, mode: 'use', house: houseFrom({ states: otherStates.concat(withSelect) }) });
-      expect(components.map((node) => {
-        const row = frame(container, node.id);
-        return [row.querySelector('.sh-row-secondary')?.textContent, within(row).getByRole<HTMLButtonElement>('button').disabled];
-      })).toEqual(expected);
-      unmount();
-    };
-    inspect([{ ...select, state: 'HDMI 3', options }], [
-      ['Connected', false], ['Connected', false], ['Disconnected', true], ['Disconnected', true],
-    ]);
-    inspect([{ ...select, state: 'HDMI 1', options: options.slice(0, 3) }], [
-      ['Selected', false], ['Connected', false], ['Disconnected', true], ['Unavailable', true],
-    ]);
-    inspect([], options.map(() => ['Unavailable', true]));
-  });
-
-  it('moves the volume and types text in Use, and never calls a service', () => {
-    const calls: string[] = [];
-    const { container } = mount('page-remote', { mode: 'use', onSimulatedCall: s => calls.push(s) });
-    fireEvent.click(within(frame(container, 'rm-vol')).getByRole('button', { name: 'Volume Up' }));
-    expect(frame(container, 'rm-vol').textContent).toContain('37%');
-    const input = frame(container, 'rm-kb').querySelector('input')!;
-    fireEvent.change(input, { target: { value: 'abc' } });
-    expect(input.value).toBe('abc');
-    expect(calls).toEqual([]);
-  });
-
-  it('reads as unavailable when its provider config is missing', () => {
-    const source = document.dataSources.find(item => item.id === 'demo-remote')!;
-    const projection = projectDevice(source, new Map(), () => undefined, true);
-    expect(projection?.phase).toBe('unavailable');
-    const { container } = mount('page-remote', { house: houseFrom({ states: [] }) });
-    expect(frame(container, 'rm-dev-tile').textContent).toContain('Unavailable');
-    expect(frame(container, 'rm-vol').textContent).toContain('Unavailable');
+    expect(container.textContent).toContain('Example Speaker');
+    expect(container.textContent).toContain('Controls');
   });
 });
 
@@ -450,7 +380,6 @@ describe('device projections', () => {
     expect(project('demo-climate-whole').fields).toMatchObject({ phase: 'ready', state: 'heat', isOn: true, hvacAction: 'heating', target: 72, low: 70, high: 76 });
     expect(project('demo-sprinkler').fields).toMatchObject({ batteryPercent: 82, batteryLow: false, hubConnected: true, watering: false, next: '7:00 AM' });
     expect(project('demo-vacuum').fields).toMatchObject({ state: 'docked', battery: 87, fan: 'max' });
-    expect(project('demo-remote').fields).toMatchObject({ isOn: true, volume: .32 });
   });
 
   it('is loading before the first read and unavailable when the lead entity is missing', () => {

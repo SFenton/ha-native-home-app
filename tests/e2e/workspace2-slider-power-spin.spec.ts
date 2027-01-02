@@ -303,7 +303,8 @@ async function runSuite(page: Page, request: APIRequestContext, viewport: string
     await shot(page, `after-${viewport}-s1-01-before.png`);
     const preDrag = await sample(page);
     const dragBegin = Date.now();
-    await dragTo(page, 0.5, 0.0, 2400);
+    // The final 5% enters the zero window; leave 50 ms clear of its 500 ms dwell before release, even with timer jitter.
+    await dragTo(page, 0.5, 0.0, 2000);
     const dragEnd = Date.now();
     await pause(250); await shot(page, `after-${viewport}-s1-02-mid-drag.png`);
     await page.mouse.up();

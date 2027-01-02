@@ -4,6 +4,13 @@ import { titleCase } from './pipeline/text';
 /** The kinds of bound control. */
 export type BoundControlKind = 'toggle' | 'stepper' | 'slider' | 'choice' | 'button' | 'color-picker' | 'text-submit' | 'time-picker' | 'date-picker';
 export const BOUND_INPUT_CAPABILITY = 'sh.bound-input@1';
+export const CONTROL_KEY_CAPABILITY = 'sh.control-key@1';
+export const STATIC_ARTWORK_CAPABILITY = 'sh.static-artwork@1';
+export function validStaticArtworkPath(path: string): boolean {
+  if (path.length > 512 || !/^\/local\/[A-Za-z0-9_./ -]+$/.test(path) || /[\r\n]/.test(path)) return false;
+  return path.slice('/local/'.length).split('/').every(segment => segment !== '' && segment !== '.' && segment !== '..');
+}
+export const encodeStaticArtworkPath = (path: string): string => path.split('/').map(segment => encodeURIComponent(segment)).join('/');
 
 /**
  * The `props` fields each kind of bound control uses, and the only ones the compiler accepts (any other present is

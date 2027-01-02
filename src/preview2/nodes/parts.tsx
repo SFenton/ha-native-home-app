@@ -185,7 +185,7 @@ export function StackNode({ node }: { node: NodeOf<'stack'> }) {
       boxShadow: surface.border ? `inset 0 0 0 ${surface.border.width}px ${inkNow(surface.border.ink)}` : undefined,
     } : {}),
   };
-  const inner = <div ref={body} className="sh-stack-body" data-axis={arrangement.axis} data-distribution={props.distribution} data-collapsed={arrangement.collapsed ? arrangement.reason : undefined}
+  const inner = <div ref={body} className="sh-stack-body" data-axis={arrangement.axis} data-distribution={props.distribution ?? 'natural'} data-collapsed={arrangement.collapsed ? arrangement.reason : undefined}
     aria-hidden={mode === 'use' && node.a11y?.element === 'group' && node.a11y.role === 'text' ? true : undefined}
     data-align={props.align ?? 'start'} style={{ gap: arrangement.spacing, alignItems: alignment[props.align ?? 'start'], justifyContent: props.distribution === 'spread' ? 'space-between' : undefined }}>
     {parts}{mode === 'edit' && <Children nodes={[]} owner={`node:${node.id}`}/>}

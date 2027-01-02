@@ -110,14 +110,14 @@ describe('shared contract corpus', () => {
     const rejected = (name: string) => index.cases.find(item => item.file === `reject/${name}.json`)?.issue;
     expect(rejected('bedroom-old-bed-script-tonight')?.code).toBe('unknown_field');
     expect(rejected('bedroom-old-environment-topic')?.code).toBe('unknown_field');
-    expect(rejected('remote-script-with-target')?.code).toBe('invalid_combination');
+    expect(rejected('deleted-remote-control')?.code).toBe('unknown_variant');
     expect(rejected('duplicate-key-nfc-composed-then-decomposed')?.code).toBe('duplicate_key');
     expect(rejected('capability-unknown')?.code).toBe('unsupported_capability');
     expect(rejected('collection-pull-to-refresh-not-boolean')?.code).toBe('invalid_value');
   });
 
   it('keeps the shared fixtures identical to the Studio fixtures', () => {
-    for (const name of ['composition-first-slice', 'device-providers', 'home-domains', 'home-primitives', 'remote-composition']) {
+    for (const name of ['composition-first-slice', 'device-providers', 'home-domains', 'home-primitives']) {
       expect(read(`accept/fixture-${name}.json`).equals(readFileSync(path.resolve(__dirname, name === 'home-domains' ? '../src/preview2/fixtures/home-domains.json' : `fixtures/${name}.json`)))).toBe(true);
     }
   });

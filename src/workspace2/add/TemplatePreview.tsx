@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MakerTemplate } from '../../shared/composition/templates';
 import { templatePreview } from '../../shared/composition/templates';
-import { createEnvironment } from '../../preview2/projections';
+import { createEnvironment, localValue } from '../../preview2/projections';
 import { Children } from '../../preview2/nodes/Children';
 import { RenderCtx } from '../../preview2/render-context';
 import { ComponentLibraryContext, previewSources } from '../../preview2/component-library';
@@ -35,7 +35,7 @@ export default function TemplatePreview({ template }: { template: MakerTemplate 
   }, [preview, answers]);
   const records = useMemo(() => ({ sources, use: (id: string): RecordsAnswer => { const value = answers.get(id); return Array.isArray(value) ? { state: value.length ? 'ready' : 'empty', records: value } : { state: 'loading', records: [] }; } }), [sources, answers]);
   const overlay = useMemo(() => ({ entities: {}, local: {} }), []);
-  const context = useMemo(() => ({ mode: 'use' as const, house, overlay, env: createEnvironment({ dataSources: sources }, house, overlay, undefined, clock), store, records, field: () => undefined, local: () => undefined, run: () => {}, previous: new Map(), stateStyles: preview.document.stateStyles }), [preview, house, overlay, store, sources, clock, records]);
+  const context = useMemo(() => ({ mode: 'use' as const, house, overlay, env: createEnvironment({ dataSources: sources, localState: preview.document.localState }, house, overlay, undefined, clock), store, records, field: (id: string) => preview.document.localState?.find(field => field.id === id), local: (id: string) => localValue(preview.document, overlay, id), run: () => {}, previous: new Map(), stateStyles: preview.document.stateStyles }), [preview, house, overlay, store, sources, clock, records]);
   const card = template.entry.node.type !== 'state-tile';
   const inner = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(card ? 180 : 96);

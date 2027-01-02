@@ -2,8 +2,8 @@
  * (`--module`, `--action`, `--ok`, the tile finish); nested under `.sh-preview2` so each rule outranks the element resets.
  */
 .sh-preview2 {
-  .sh-node[data-type=settings-control], .sh-node[data-type=sprinkler-control], .sh-node[data-type=climate-control], .sh-node[data-type=vacuum-control], .sh-node[data-type=remote-control] { --ring-r: 22px; }
-  .sh-node[data-type=remote-control]:has(.sh-dv-key), .sh-node[data-type=vacuum-control]:has(.sh-dv-ctl) { --ring-r: 28px; }
+  .sh-node[data-type=settings-control], .sh-node[data-type=sprinkler-control], .sh-node[data-type=climate-control], .sh-node[data-type=vacuum-control] { --ring-r: 22px; }
+  .sh-node[data-type=vacuum-control]:has(.sh-dv-ctl) { --ring-r: 28px; }
   .sh-dv-row[data-state=unavailable] { opacity: .65; }
   /* A settings row never paints its name under its state: the name keeps its longest word, the state keeps its width (`item 16`). */
   .sh-dv-row > .sh-row-copy { min-width: min-content; } .sh-dv-row > .sh-row-value { flex: none; white-space: nowrap; }
@@ -93,18 +93,7 @@
   .sh-dv-day span[data-on] { background: var(--fill-action); color: #fff; }
 
   /* Remote */
-  .sh-dv-keys { display: grid; gap: 12px; padding: 14px; border-radius: 26px; background: var(--module); justify-items: center; } .sh-dv-keys[data-state=unavailable] { opacity: .65; }
-  .sh-dv-pad { grid-template-columns: repeat(3, 76px); justify-content: center; } .sh-dv-transport { display: flex; justify-content: space-between; padding: 12px 24px; }
-  .sh-dv-key { width: 76px; height: 76px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .1); color: #fff; } .sh-dv-transport .sh-dv-key { width: 56px; height: 56px; }
-  .sh-dv-key-on { background: rgba(255, 255, 255, .1); color: var(--ok); } .sh-dv-key-on > span { background: var(--ok); color: #000; border-radius: 50%; padding: 11px; }
-  .sh-dv-volume { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 22px; background: var(--module); } .sh-dv-volume[data-state=unavailable] { opacity: .65; }
-  .sh-dv-volume-head { display: flex; align-items: center; gap: 12px; } .sh-dv-volume-head strong { flex: 1; font-size: 20px; font-weight: 500; } .sh-dv-volume-slider { display: flex; align-items: center; gap: 12px; } .sh-dv-volume-slider .sh-slider { flex: 1; }
   .sh-dv-bare { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; color: var(--ink); }
-  .sh-dv-app { appearance: none; display: grid; justify-items: center; gap: 4px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: center; }
-  .sh-dv-app-artwork { box-sizing: border-box; display: grid; place-items: center; width: min(100%, 200px); aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--separator, var(--ink-2)); background: var(--tile-bg); color: var(--ink-2); }
-  .sh-dv-app-active .sh-dv-app-artwork { border: 3px solid #c0436f; }
-  .sh-dv-app-artwork[data-white] { background: #fff; color: #000; }
-  .sh-dv-app:disabled .sh-dv-app-artwork { opacity: .4; }
 }
 
 /* The state tile (`sh.state-style@1`): the indicator layer is a pulse or wiggle (arc and glyph colours live in `preview2.css`). */

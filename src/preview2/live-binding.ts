@@ -49,7 +49,7 @@ export function useLiveRender(base: RenderContext): RenderContext {
       get houseConfig() { note(HOUSE_CONFIG_KEY); return store.houseConfig; },
       flowAnswer(id) { note(flowKey(id)); return store.flowAnswer(id); },
     };
-    const env = { ...createEnvironment({ dataSources: live.dataSources }, house, base.overlay) };
+    const env = { ...createEnvironment({ dataSources: live.dataSources, localState: base.localState }, house, base.overlay) };
     if (base.scope) { env.item = base.scope.item; env.index = base.scope.index; }
     Object.defineProperty(env, 'viewer', { enumerable: true, get() { note(VIEWER_KEY); return store.viewer; } });
     return { ...base, house, env };

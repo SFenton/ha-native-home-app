@@ -75,6 +75,7 @@ export function stateTileWidths(title: string, discs: number, noGlyph: boolean, 
  * without buttons are sized by their words, so they tell their grid themselves (`useMinimumReport`).
  */
 export function nodeMinimumWidth(node: CompositionNode): number {
+  if (node.type === 'bound-control' && 'surface' in node.props && node.props.surface === 'key') return node.props.key?.size === 'compact' ? 44 : 56;
   // A state tile with buttons reports the width its buttons need (`sh.tile-parts@1`); the grid then widens it when its automatic width is unset.
   if (node.type === 'state-tile') {
     const discs = (node.props.discs?.length ?? 0) + (node.props.glyphPlacement === 'leading' ? 1 : 0);

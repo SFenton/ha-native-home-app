@@ -48,8 +48,8 @@ const makeTemplate = (template: MakerTemplate, { document, entityId = template.s
   const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
   const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
   const ref = templateRef(template, nodeId('tile'), result.installed, { entityId, entities, deviceClass, name });
+  const localState = result.document.localState?.filter(field => !document.localState?.some(old => old.id === field.id));
   if (template.sheet && template.id !== 'camera-viewer') {
-    const localState = (result.document.localState ?? []).filter(field => !document.localState?.some(old => old.id === field.id));
     if (targetSurfaceKind === 'modal' && targetEmpty) {
       const copy = { ...result.document, dataSources: [...result.document.dataSources] };
       const sheet = templateSheet(copy, template, ref);
@@ -61,7 +61,7 @@ const makeTemplate = (template: MakerTemplate, { document, entityId = template.s
     return { node: { ...base('weather', template.name), type: 'navigation-tile', icon: symbol(template.glyph), props: { selected: 'navigation-path', subtitle: literal('') }, action: { type: 'present', modalId: sheet.id, arguments: {}, ifPresented: 'reject' } }, sources: copy.dataSources.filter(source => !result.document.dataSources.some(old => old.id === source.id)), components, stateStyles, localState, modals: [sheet] };
   }
   if (template.companion) { const companion = templateById(template.companion.templateId); if (companion) { const modalId = `viewer-${ref.id}`; const installed = installTemplate(result.document, companion, entityId); const entry = installed.installed.entry; const baseModal = document.modals[0]; const sheet = { ...document.pages[0], toolbar: { type: 'replace' as const, groups: [] }, id: modalId, title: name ?? 'Camera', icon: symbol('video'), navigation: undefined, presentation: { type: 'sheet' as const, width: 'page' as const, height: { type: 'full' as const }, appearance: 'dark' as const, placement: 'canonical-sheet@1' as const, grabber: 'canonical' as const, navigation: 'local-stack@1' as const, close: { type: 'close' as const, visibility: 'root-only' as const, placement: 'trailing' as const, rail: 'keep-horizontal-when-allowed' as const, guard: { type: 'none' as const } } }, components: [templateRef(companion, `viewer-${ref.id}`, installed.installed, { entityId, name })] }; const { navigation: _navigation, ...modal } = sheet; const own = (ref as any).args ?? {}; const linked = components.map(item => item.id === template.id ? { ...item, node: { ...item.node, action: { type: 'present' as const, modalId, arguments: {}, ifPresented: 'reject' as const } } as CompositionNode } : item); return { node: { ...ref, args: { ...own } }, sources: [], components: [...linked, ...((installed.document.componentLibrary ?? []).filter(item => !result.document.componentLibrary?.some(old => old.id === item.id)))], stateStyles, modals: [modal as any] }; } }
-  return { node: ref, sources: [], components, stateStyles };
+  return { node: ref, sources: [], components, stateStyles, ...(localState?.length ? { localState } : {}) };
 };
 const sourceFor = (document: CompositionDocument, make: (id: string) => Source, find: (source: Source) => boolean, base: string): { source: Source; created: Source[] } => {
   const found = document.dataSources.find(find);

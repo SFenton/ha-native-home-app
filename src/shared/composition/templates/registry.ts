@@ -15,8 +15,10 @@ import type { MakerTemplate } from './types';
 import { bodyNodes, findNode, readField } from '../components';
 import { roomOverview } from './room-overview';
 import { weatherForecast } from './weather-forecast';
+import { mediaPlayerCard } from './media-player-card';
+import { remoteDpad } from './remote-dpad';
 
-export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer, roomOverview, weatherSummary, weatherForecast];
+export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer, roomOverview, weatherSummary, weatherForecast, mediaPlayerCard, remoteDpad];
 for (const template of templates) assertGenericTemplateEntry(template.entry, template.localState);
 export const templateById = (id: string): MakerTemplate | undefined => templates.find(template => template.id === id);
 export const quickAddTemplate = (domain: string, deviceClass?: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain) && (!template.quickAddClasses || template.quickAddClasses.includes(deviceClass ?? '')) && (!template.quickAddExcept || !template.quickAddExcept.includes(deviceClass ?? '')));

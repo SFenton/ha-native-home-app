@@ -45,6 +45,9 @@
   .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=row], [data-type=bound-control]) { align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=row], [data-type=bound-control], [data-type=overlay], [data-type=video], [data-type=remote-image], [data-type=carousel]) { align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-node[data-type=repeat] { align-self: stretch; width: 100%; min-width: 0; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=bound-control]:has(.sh-control-key) { align-self: auto; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=stack]:has(> .sh-stack > .sh-stack-body[data-axis=horizontal][data-distribution=spread]) { width: 100%; align-self: stretch; }
+  .sh-stack-body[data-axis=vertical] > .sh-node[data-type=local-tabs] { width: 100%; align-self: stretch; }
   .sh-stack-divider { flex: none; align-self: stretch; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-divider { align-self: stretch; }
   .sh-shape { display: block; flex: none; }

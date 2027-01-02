@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { BOUND_INPUT_CAPABILITY, boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
+import { BOUND_INPUT_CAPABILITY, CONTROL_KEY_CAPABILITY, STATIC_ARTWORK_CAPABILITY, validStaticArtworkPath, boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
 import { settingsDomain, settingsDestination, settingsItem, settingsFixedItems, type SettingsKind } from './settings';
 import { CLIMATE_MENUS_CAPABILITY, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_CAPABILITY, CLIMATE_TOGGLE_PROJECTION, climateCapabilities, climateCapability, validateClimateControl, validateClimateInputs, type ClimateProps } from './climate';
 import { bodyCount, bodyHeight, bodyNodes, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, isSourceKey, ownedSources, readField,
@@ -16,8 +16,7 @@ import { assertCompositionBounds, canonicalOfBounded, CompositionValidationError
 import { acceptsLocalValue, initialLocalValue } from './shell';
 import { deviceControlModel, isRoomDeviceSource, validateDeviceControl, validateDeviceSource, type RoomDeviceControl } from './room-devices';
 import { bedScopeProblems, bedroomCapabilities, bedroomProviders, bedroomWeekdays } from './bedroom';
-import { remoteCapabilities, remoteControlIssues } from './remote';
-import { deviceProviderCapabilities, isDeviceProvider, deviceProviderIssues, remoteUsesSpeakerTargets } from './device-providers';
+import { deviceProviderCapabilities, isDeviceProvider, deviceProviderIssues } from './device-providers';
 import { callServiceSchema, checkCallService, checkOperand, checkPredicate, operandKind, operandSchema, predicateSchema, type BudgetAccountingObserver, type CallService, type EnabledWhen, type ExpressionFacts, type ItemScope, type Operand, type Predicate, type WhenUnknown } from './expression';
 import { checkStateStyleLibrary, checkStateTileBinding, isStateTileFaceBinding, isStateTileWakeFaceBinding, usesFillInk, usesGlyphTint, usesStateFills } from './state-styles';
 import { identifierSchema } from '../validation';
@@ -168,9 +167,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.status-rail@1',
   'sh.bathroom-fan@1', 'sh.grill@1',
-  ...remoteCapabilities,
   ...deviceProviderCapabilities,
-  'sh.remote-speaker-targets@1',
   'sh.stream@1', 'sh.video@1', 'sh.player-action@1', 'sh.overlay-content@1', 'sh.stack-single-pane@1', 'sh.control-tile-parts@1', 'sh.component-stream-source@1', 'sh.dynamic-artwork@1', 'sh.image-refresh@1',
   'sh.activity-presentation@1', 'sh.native-extensions@1', 'sh.route-links@1',
   'sh.call-service@1', 'sh.bound-control@1', 'sh.visible-when@1', 'sh.selected-when@1', 'sh.operands@1',
@@ -196,6 +193,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   DIAL_BED_SIDE_TARGET_CAPABILITY, DIAL_CAPTION_CONTEXT_CAPABILITY, 'sh.dial-control@1',
   DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY,
   'sh.tile-artwork@1', 'sh.inline-alert@1',
+  CONTROL_KEY_CAPABILITY, STATIC_ARTWORK_CAPABILITY,
   TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, COMPONENT_VALUES_CAPABILITY,
   `sh.${REPEAT_PRESENTATION}@1`,
   'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
@@ -709,7 +707,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const deviceRefs: { control: RoomDeviceControl; path: string }[] = [];
   const bedroomRefs: { id: string; providers: readonly string[]; path: string }[] = [];
   const titleSourceRefs: { id: string; path: string }[] = [];
-  const remoteRefs: { id: string; path: string }[] = [];
   const providerControls: { control: Extract<CompositionNode, { type: 'sprinkler-control' }>; path: string }[] = [];
   const vacuumRefs: { control: VacuumControl; path: string }[] = [];
   const profileRefs: { id: string; path: string }[] = [];
@@ -2072,13 +2069,20 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             break;
           }
           const props = item.props, kind = props.kind;
+          if (props.surface === 'key') {
+            capabilities.add(CONTROL_KEY_CAPABILITY);
+            if (kind !== 'button' && kind !== 'toggle') add('invalid_combination', `${p}/props/surface`);
+            if (!item.icon) add('missing_required', `${p}/icon`);
+            if (props.key && kind === 'button') for (const key of ['activeIcon', 'activeLabel', 'activeFill'] as const) if (props.key[key] !== undefined) add('invalid_combination', `${p}/props/key/${key}`);
+            for (const key of ['subtitle', 'hint', 'metrics', 'failureText', 'glyph', 'face', 'checkTint'] as const) if (props[key] !== undefined) add('invalid_combination', `${p}/props/${key}`);
+          } else if (props.key !== undefined) add('invalid_combination', `${p}/props/key`);
           if (['color-picker', 'text-submit', 'time-picker', 'date-picker'].includes(kind) || props.holdRepeat || props.ticks || props.range && [props.range.min, props.range.max, props.range.step].some(value => !Number.isInteger(value))) capabilities.add(BOUND_INPUT_CAPABILITY);
           if (['color-picker', 'time-picker', 'date-picker'].includes(kind) && props.commit !== undefined) {
             if (typeof props.commit !== 'object' || props.commit.mode !== 'settle') add('invalid_combination', `${p}/props/commit`);
             else capabilities.add(CONTINUOUS_COMMIT_CAPABILITY);
           }
           if (['color-picker', 'time-picker', 'date-picker'].includes(kind) && (item.onDragChange || item.onRelease)) add('invalid_combination', `${p}/${item.onDragChange ? 'onDragChange' : 'onRelease'}`);
-          if (props.holdRepeat && item.action?.type === 'call-service' && (item.action.confirmation?.type === 'additional' || ['lock', 'alarm_control_panel', 'cover', 'valve', 'homeassistant'].includes(item.action.domain))) add('invalid_combination', `${p}/props/holdRepeat`);
+          if (props.holdRepeat && (item.action?.type !== 'call-service' || item.action.confirmation?.type === 'additional' || ['lock', 'alarm_control_panel', 'cover', 'valve', 'homeassistant'].includes(item.action.domain))) add('invalid_combination', `${p}/props/holdRepeat`);
           if (props.ticks && props.range) {
             if (!onGrid(props.range, props.range.min + props.ticks.interval) || (props.range.max - props.range.min) / props.ticks.interval + 1 > 41) add('invalid_value', `${p}/props/ticks/interval`);
             props.ticks.labels?.forEach((label, index) => { if (!onGrid(props.range!, label.value)) add('invalid_value', `${p}/props/ticks/labels/${index}/value`); });
@@ -2129,6 +2133,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             const call = item[key];
             if (call) {
               if (call.type === 'player') { if (kind !== 'toggle' && kind !== 'button') add('invalid_combination', `${p}/${key}/type`); player(call, `${p}/${key}`); }
+              else if (call.type === 'set-local') {
+                if (props.surface !== 'key') add('invalid_combination', `${p}/${key}/type`);
+                else { require('local-state'); const field = localFields.get(call.stateId); if (!field) add('invalid_reference', `${p}/${key}/stateId`); else if (!acceptsLocalValue(field, call.value)) add('binding_type', `${p}/${key}/value`); }
+              }
               else useCall(call, `${p}/${key}`, kind !== 'button');
               if (call.type === 'call-service' && ['text-submit', 'time-picker', 'date-picker'].includes(kind)) {
                 const uses = (value: unknown): boolean => value !== null && typeof value === 'object' && (Array.isArray(value) ? value.some(uses) : (value as { type?: string }).type === 'control' || Object.values(value).some(uses));
@@ -2318,12 +2326,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           }
           break;
         }
-        case 'remote-control':
-          require('bindings'); require('media-remote'); require(`remote-${item.props.kind}`);
-          remoteRefs.push({ id: item.binding.sourceId, path: `${p}/binding/sourceId` });
-          remoteControlIssues(item.props).forEach(path => add('invalid_combination', `${p}/props${path}`));
-          if (item.props.kind === 'card') action(item.props.action, `${p}/props/action`);
-          break;
         case 'vacuum-control': {
           require('vacuum'); require('bindings');
           const primitive = item.props.primitive;
@@ -2461,11 +2463,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
               else if (!artwork.sourceId && !artwork.entity) add('missing_required', `${at}/sourceId`);
               if (artwork.sourceId) { const source = collected.source(artwork.sourceId, `${at}/sourceId`); if (!source) add('invalid_reference', `${at}/sourceId`); else if (source.kind !== 'ha-entity') add('binding_type', `${at}/sourceId`); }
               if (artwork.entity) { capabilities.add('sh.dynamic-artwork@1'); require('operands'); require('bindings'); useOperand(artwork.entity, `${at}/entity`); const kind = operandKind(artwork.entity); if (kind !== undefined && kind !== 'string') add('binding_type', `${at}/entity`); }
+            } else if (artwork.type === 'static-path') {
+              capabilities.add(STATIC_ARTWORK_CAPABILITY);
+              if (!validStaticArtworkPath(artwork.path)) add('invalid_value', `${at}/path`);
             } else {
               capabilities.add('sh.dynamic-artwork@1'); capabilities.add('sh.http-request@1');
               for (const [key, operand] of Object.entries(artwork.params)) useOperand(operand, `${at}/params/${key}`);
             }
-            if (artwork.refreshSeconds !== undefined) capabilities.add('sh.image-refresh@1');
+            if ('refreshSeconds' in artwork && artwork.refreshSeconds !== undefined) capabilities.add('sh.image-refresh@1');
           }
           if (isStateTileFaceBinding(item.binding)) {
             const wake = isStateTileWakeFaceBinding(item.binding);
@@ -2768,12 +2773,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     if (isDeviceProvider(source)) {
       require(source.model.slice(0, -2));
-      if (source.model === 'media-remote-config@1' && remoteUsesSpeakerTargets(source.inputs)) require('remote-speaker-targets');
       deviceProviderIssues(source).forEach(path => add('invalid_combination', `${p}/inputs${path}`));
       return;
-    }
-    if (source.kind === 'model' && source.model === 'media-remote@1') {
-      require('media-remote'); return;
     }
     if (source.kind === 'model' && source.model === 'vacuum@1') {
       require('vacuum'); validateVacuumDescriptor(source.inputs, `${p}/inputs`, add);
@@ -3003,11 +3004,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     else if (source.kind !== 'model' || source.model !== 'bedroom-provider@1' || !ref.providers.includes(source.inputs.kind))
       add('binding_type', ref.path);
   }
-  for (const ref of remoteRefs) {
-    const source = collected.source(ref.id, ref.path);
-    if (!source) add('invalid_reference', ref.path);
-    else if (source.kind !== 'model' || source.model !== 'media-remote@1') add('binding_type', ref.path);
-  }
   for (const { control, path } of providerControls) {
     const source = collected.source(control.props.sourceId, `${path}/sourceId`);
     if (!source) { add('invalid_reference', `${path}/sourceId`); continue; }
@@ -3058,7 +3054,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     } else if (source.model === 'pipeline@1') {
       const found = checkPipelineRead(source.inputs, segments, read.as);
       if (found) add(found.code, `${path}${found.suffix}`);
-    } else if (source.model === 'media-remote@1' || isDeviceProvider(source)) {
+    } else if (isDeviceProvider(source)) {
       add('invalid_reference', `${path}/from/path`);
     } else if (source.model === 'profile-account@1' || source.model === 'settings-provider@1' || source.model === 'todo-collection@1') {
       add('invalid_reference', `${path}/from/path`);
@@ -3137,7 +3133,6 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
         && 'action' in node.props && node.props.action) own.push(node.props.action);
       if (node.type === 'room-device-control' && node.props.modalId)
         own.push({ type: 'present', modalId: node.props.modalId, arguments: {}, ifPresented: 'reject' });
-      if (node.type === 'remote-control' && node.props.kind === 'card') own.push(node.props.action);
       if (node.type === 'vacuum-control') {
         const primitive = node.props.primitive;
         if (primitive.kind === 'target' || primitive.kind === 'report' || primitive.kind === 'card') own.push(primitive.destination);

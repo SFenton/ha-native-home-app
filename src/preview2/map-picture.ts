@@ -14,3 +14,9 @@ export async function fetchPicture(entityId: string, signal: AbortSignal): Promi
   if (!response.ok) throw new Error(`The picture could not be loaded (${response.status}).`);
   return response.arrayBuffer();
 }
+export async function fetchStaticPicture(path: string, signal: AbortSignal): Promise<ArrayBuffer | undefined> {
+  const response = await fetch(apiUrl(`api/live/static-artwork?path=${encodeURIComponent(path)}`), { signal, cache: 'no-store' });
+  if (response.status === 404 || response.status === 503) return undefined;
+  if (!response.ok) throw new Error(`The picture could not be loaded (${response.status}).`);
+  return response.arrayBuffer();
+}

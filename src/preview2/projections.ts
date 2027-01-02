@@ -203,7 +203,7 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
  * the state text, `['attributes', name]` an attribute; a model read gives the field it names (`stateText`, `isOn`, `phase`,
  * `isActive` and so on), and a Data Flow of one record or value the field of its answer. A source of a model phase 1 does not resolve reads as unavailable, or loading before the first read.
  */
-export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>, window?: PreviewWindow): Environment {
+export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'> & Partial<Pick<CompositionDocument, 'localState'>>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>, window?: PreviewWindow): Environment {
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
   /** The field of a flow's answer (a single value is read at `value`), from the house or a saved HTTP preview sample. */
@@ -226,7 +226,10 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
     const found = flowPath(inputs.output.kind === 'scalar' ? { value: run.output } : run.output, path);
     return found === undefined || found === null ? unavailable : value(found);
   };
-  const localState = Object.fromEntries(Object.entries(overlay['local']).map(([id, field]) => [id, field.value]));
+  const localState = Object.fromEntries([
+    ...(document.localState ?? []).map(field => [field.id, initialLocalValue(field).value] as const),
+    ...Object.entries(overlay['local']).map(([id, field]) => [id, field.value] as const),
+  ]);
   const env: Environment = {
     viewer: house.viewer,
     controlValue: control,
@@ -246,13 +249,23 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
       return found ? value(found.state) : unavailable;
     },
     // The state as Home Assistant reports it, `unknown` and `unavailable` included; only a source with no entity at all is unavailable.
-    readRaw(sourceId) { return sources.get(sourceId)?.kind === 'ha-entity' ? env.read(sourceId, ['state']) : unavailable; },
+    readRaw(sourceId) {
+      const source = sources.get(sourceId);
+      if (source?.kind !== 'ha-entity') return unavailable;
+      if (!house.states) return loading;
+      const resolved = source.entityId.type === 'literal' ? source.entityId.value : evaluateOperand(source.entityId, env);
+      const id = typeof resolved === 'string' ? resolved : resolved.status === 'value' ? resolved.value : undefined;
+      const found = typeof id === 'string' ? house.states.get(id) : undefined;
+      return found ? value(found.state) : unavailable;
+    },
     // When the state last changed (`last-changed`, `sh.entity-time@1`): the entity's own time, which only a live or sampled house carries.
     readChanged(sourceId) {
       if (sources.get(sourceId)?.kind !== 'ha-entity') return unavailable;
       if (!house.states) return loading;
-      const id = env.read(sourceId, ['entityId']);
-      const found = id.status === 'value' && typeof id.value === 'string' ? shownEntity(house, overlay, id.value) : undefined;
+      const source = sources.get(sourceId);
+      const resolved = source?.kind === 'ha-entity' ? source.entityId.type === 'literal' ? source.entityId.value : evaluateOperand(source.entityId, env) : undefined;
+      const id = typeof resolved === 'string' ? resolved : resolved?.status === 'value' ? resolved.value : undefined;
+      const found = typeof id === 'string' ? house.states.get(id) : undefined;
       return found?.lastChanged ? value(found.lastChanged) : unavailable;
     },
     read(sourceId, path) {

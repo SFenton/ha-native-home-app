@@ -57,9 +57,9 @@ test('add a button, set it to call a service on an entity, without typing an id'
   console.log(`STEPS ${isPhone(page) ? 'phone' : 'desktop'}: ${steps}`);
 });
 
-/** The titles of the tiles the preview draws, in reading order. */
-const order = (page: Page) => page.locator('[data-preview-root] .sh-placeholder-title, [data-preview-root] .sh-tile-title, [data-preview-root] section.sh-wx[aria-label]')
-  // A weather panel draws the forecast and keeps its title as its accessible name, so that is where its title is read.
+/** The titles of the tiles and primary buttons the preview draws, in reading order. */
+const order = (page: Page) => page.locator('[data-preview-root] .sh-placeholder-title, [data-preview-root] .sh-tile-title, [data-preview-root] .sh-primary-button > span, [data-preview-root] section.sh-wx[aria-label]')
+  // A legacy weather panel draws the forecast and keeps its title as its accessible name.
   .evaluateAll(nodes => nodes.map(node => (node.matches('section.sh-wx') ? node.getAttribute('aria-label') : node.textContent)?.trim() ?? ''));
 const centre = async (locator: ReturnType<Page['locator']>) => { const box = (await locator.boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2, box }; };
 /** A control's box once two reads a frame apart agree. */
@@ -571,8 +571,8 @@ test('the Add picker has Tiles, Templates and Entities at every width', async ({
   await expect(picker.getByRole('searchbox', { name: 'Search tiles, templates and entities' })).toBeVisible();
   await picker.getByRole('button', { name: 'Templates' }).click();
   const ready = picker.getByRole('list', { name: 'Ready-Made' });
-  await expect(ready.getByRole('listitem')).toHaveCount(11);
-  await expect(ready.locator('.w2-add-choice-name')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview']);
+  await expect(ready.getByRole('listitem')).toHaveCount(14);
+  await expect(ready.locator('.w2-add-choice-name')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview', 'Weather Summary', 'Media Player Card', 'Remote D-Pad']);
 
   await expect(picker.getByTestId('saved-empty')).toHaveText('No templates yet. Choose Save as Template from a component’s More menu.');
 });

@@ -16,6 +16,7 @@ const icons: Record<string, LucideIcon> = { home: Home, house: Home, 'house.fill
 Object.assign(icons, { type: Type, alignleft: AlignLeft, zap: Bolt, arrowupright: ArrowUpRight, layoutgrid: Grid2X2, galleryhorizontal: GalleryHorizontal, userround: User, usersround: Users, toggleright: ToggleLeft, space: Space, bug: Bug, circlegauge: CircleGauge, circlecheck: CircleCheck, shieldcheck: ShieldCheck, carrot: Carrot, milk: Milk, shoppingbasket: ShoppingBasket, cookingpot: CookingPot, calendardays: CalendarDays, lamp: Lamp, washingmachine: WashingMachine, slidershorizontal: SlidersHorizontal, chevronsupdown: ChevronsUpDown, 'chevrons-up-down': ChevronsUpDown, 'chevron.up.chevron.down': ChevronsUpDown });
 Object.assign(icons, { cloudsun: CloudSun, listchecks: ListChecks, 'mdi:lightbulb-group': Lightbulb, 'mdi:lightbulb': Lightbulb, 'mdi:shield-outline': Shield, 'mdi:thermometer': Thermometer, 'mdi:motion-sensor': Activity, 'mdi:door': DoorOpen, 'mdi:door-closed': DoorOpen, 'mdi:air-filter': Wind, 'mdi:sofa': Sofa, 'mdi:bed': Bed, 'mdi:car': Car, 'mdi:lock': Lock, 'mdi:fan': Fan, 'mdi:camera': Camera, 'mdi:floor-plan': Grid2X2 });
 Object.assign(icons, {
+  gamepad: Gamepad2,
   wind: Wind, bed: Bed, sofa: Sofa, car: Car, shieldoff: ShieldOff, droplets: Droplets, sunrise: Sunrise, 'figure.walk': WalkingPerson,
   'lightbulb.2': Lightbulb, 'shield.slash': ShieldOff, 'person.walk': WalkingPerson, 'bed.double': Bed,
   'exclamationmark.triangle': TriangleAlert, 'mdi:air-purifier': AirVent, 'mdi:apple': Apple, 'mdi:bathtub': Bath,

@@ -30,8 +30,16 @@ const overview = (id: string, title: string, sourceId: string, icon: string) => 
   id, title, type: 'state-tile', layout: { span: 1 }, icon: symbol(icon),
   binding: { entityId: overviewEntities[sourceId][0], styleId: sourceId === 'fid-st-range' || sourceId === 'fid-st-missing' ? 'fid-range' : 'light-power' },
   props: { subtitle: read(sourceId, sourceId === 'fid-st-range' || sourceId === 'fid-st-missing' ? 'state' : 'text') },
+  ...(sourceId.startsWith('fid-st-') && sourceId !== 'fid-st-range' && sourceId !== 'fid-st-missing' ? { filledWhen: { type: 'state', sourceId, path: ['state'], in: ['active'] } } : {}),
   action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
+const partialOverview = () => {
+  const tile = { ...overview('fid-ov-partial-tile', 'Lights, one missing', 'fid-st-partial', 'lightbulb'), action: undefined };
+  return { id: 'fid-ov-partial', title: 'Lights, one missing', type: 'stack', layout: { span: 1 },
+    props: { axis: 'vertical', spacing: space('zero') },
+    a11y: { element: 'group', role: 'text', label: literal('Lights, one missing'), value: { type: 'format', pattern: '{lit} On, {dead} Unavailable', args: { lit: read('fid-st-partial', 'lit', 'number'), dead: read('fid-st-partial', 'dead', 'number') } } },
+    children: [tile] };
+};
 /** The Lights overview's grid: one tile per room, with the rooms' ids prefixed so the page and the sheet can both hold one. */
 const lightRooms = (prefix: string) => grid(`${prefix}-grid`, 'Lights', [
   overview(`${prefix}-living`, 'Living Room', 'fid-st-living', 'lightbulb'), overview(`${prefix}-bed`, 'Bedroom', 'fid-st-bed', 'lightbulb'),
@@ -113,7 +121,7 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
   const pages = [
     basePage('page-fid-lights', 'Lights', [lightRooms('fid-lights')]),
     basePage('page-fid-overview', 'Overviews', [grid('fid-overview-grid', 'Overviews', [
-      { ...overview('fid-ov-partial', 'Lights, one missing', 'fid-st-partial', 'lightbulb'), action: undefined },
+      partialOverview(),
       overview('fid-ov-range', 'Range', 'fid-st-range', 'thermometer.medium'),
       { ...overview('fid-ov-missing', 'Range with no reading', 'fid-st-missing', 'thermometer.medium'), action: undefined },
       sensorTile('fid-ov-sensor', 'Sensor', 'fid-temp-a', 'sensor.demo_fid_temp_a'), sensorTile('fid-ov-sensor-gone', 'Sensor with no reading', 'fid-temp-gone', 'sensor.demo_fid_temp_gone'),

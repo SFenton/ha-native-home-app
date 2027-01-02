@@ -118,17 +118,8 @@
         "done tick": {
           "docs/": 4
         },
-        "hue sync": {
-          "src/": 2
-        },
-        "netflix": {
-          "src/": 5
-        },
         "nintendo": {
           "src/": 1
-        },
-        "plex": {
-          "src/": 6
         },
         "valetudo": {
           "src/": 47,

@@ -133,7 +133,7 @@
   .sh-hbar-thumb { position: absolute; top: 1px; bottom: 1px; border-radius: 3px; background: rgba(255, 255, 255, .55); cursor: grab; }
   .sh-hbar-thumb:hover, .sh-hbar-thumb:active { background: rgba(255, 255, 255, .85); }
   .sh-dots { display: flex; justify-content: center; gap: 6px; padding: 8px 0 0; } .sh-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .3); } .sh-dots i[data-on] { background: #fff; }
-  .sh-local-tabs { display: flex; flex-direction: column; gap: 12px; } .sh-local-tab-body { display: flex; flex-direction: column; gap: var(--gap, 12px); }
+  .sh-local-tabs { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; } .sh-local-tab-body { display: flex; flex-direction: column; gap: var(--gap, 12px); width: 100%; min-width: 0; }
   /* The app's segmented control (`UKSegmentedChoice`, a `UISegmentedControl` at least 44 high): a capsule, the chosen segment grey on dark and white on light. */
   .sh-segments { display: inline-flex; padding: 2px; border-radius: 22px; background: light-dark(rgba(118, 118, 128, .12), rgba(118, 118, 128, .24)); gap: 2px; }
   .sh-local-tabs > .sh-segments { display: flex; }
@@ -184,8 +184,9 @@
   .sh-tile-artwork-image { width: 100%; height: 100%; display: block; }
   .sh-tile-artwork-preload { display: none; }
   .sh-tile-artwork-fill { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: 0; pointer-events: none; }
-  .sh-tile-artwork-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.68), rgba(0,0,0,.12)); }
+  .sh-tile-artwork-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.60) 50%, rgba(0,0,0,.12) 100%); }
   .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-body { position: relative; z-index: 2; }
+  .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-title, .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-line, .sh-tile:has(.sh-tile-artwork-fill) .sh-tile-glyph { color: #fff !important; }
   .sh-inline-alert { --sh-alert-cutout: #1c1c1e; --sh-alert-error: var(--danger); display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 0; color: var(--ink); }
   .sh-inline-alert[data-surface=wallpaper] { padding: 14px 16px; border-radius: 14px; background: var(--tile-bg); color: #fff; }
   .sh-inline-alert[data-severity=warning][data-surface=sheet] { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 14%, transparent); }

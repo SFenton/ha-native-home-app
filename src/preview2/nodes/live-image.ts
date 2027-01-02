@@ -67,6 +67,22 @@ export function useEntityPicture(entityId: string | undefined, refreshSeconds?: 
   }, [entityId, entityPicture, mapPicture, mode, refreshSeconds]);
   return url;
 }
+export function useStaticPicture(path: string | undefined): string | undefined {
+  const { staticPicture } = useRender();
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!path || !staticPicture) { setUrl(undefined); return; }
+    const abort = new AbortController();
+    let current: string | undefined;
+    void staticPicture(path, abort.signal).then(bytes => {
+      if (!bytes || abort.signal.aborted) return;
+      current = URL.createObjectURL(new Blob([bytes], { type: pictureType(new Uint8Array(bytes)) }));
+      setUrl(current);
+    }).catch(() => { if (!abort.signal.aborted) setUrl(undefined); });
+    return () => { abort.abort(); if (current) URL.revokeObjectURL(current); setUrl(undefined); };
+  }, [path, staticPicture]);
+  return url;
+}
 export function useHttpImage(reference: HttpRequestRef | undefined, refreshSeconds?: number): string | undefined {
   const { env, httpConnected, mode } = useRender();
   const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);

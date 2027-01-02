@@ -40,7 +40,7 @@ export const hasGlyph = (name: string): boolean => Boolean(sfAliases[name] ?? sy
 /** A glyph by SF symbol name: the aliases above, then the Studio's icon set, then a generic glyph. */
 export function GlyphByName({ name, size = 22 }: { name: string; size?: number }) {
   const Alias = sfAliases[name] ?? symbolAliases[name];
-  return Alias ? <Alias size={size} strokeWidth={1.8} data-icon={name} aria-hidden="true"/> : <Icon name={name} size={size}/>;
+  return Alias ? <Alias size={size} strokeWidth={1.8} fill={name === 'play.fill' ? 'currentColor' : undefined} data-icon={name} aria-hidden="true"/> : <Icon name={name} size={size}/>;
 }
 
 export function AlertGlyph({ name, size = 18 }: { name: string; size?: number }) {
