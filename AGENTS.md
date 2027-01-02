@@ -51,6 +51,11 @@ Only the six technical identifiers `com.sfenton.home`,
 `group.com.sfenton.home`, `FentonHome`, `fentonhome://`, `fenton_home`, and
 `S+H` are allowed; do not split strings to evade the guard.
 
+`stories/` is the Storybook of the Studio's panels, flyouts, flows, controls and
+templates. Add or update a story with any change to one of them, name what it
+shows in `parameters.covers`, and run `npm run test:storybook` (port 4816). Look
+at the story as well: a passing play proves its steps, not its picture.
+
 Use `node scripts/smoke-container.mjs` after building the image to test production
 authentication, persistence, and mounted-path browser routing. Stop temporary
 servers and containers. Leave a development server running only when requested.

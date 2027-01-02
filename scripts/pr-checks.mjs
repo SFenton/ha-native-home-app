@@ -43,9 +43,19 @@ const TYPECHECK_FILES = new Set([
   'vite.config.ts',
   'vitest.config.ts',
   'playwright.config.ts',
+  'playwright.storybook.config.ts',
   'package.json',
   'package-lock.json',
 ]);
+
+/** What the Storybook is built from: the whole Studio, the stories and their tools. */
+const STORYBOOK_FILES = new Set([
+  'package.json',
+  'package-lock.json',
+  'playwright.storybook.config.ts',
+]);
+
+const isStorybookPath = (file) => file.startsWith('stories/') || file.startsWith('.storybook/') || file.startsWith('tests/storybook/');
 
 const CODE_EXTENSIONS = /\.(?:[cm]?[jt]sx?|json)$/;
 const MAX_RELATED_FILES = 200;
@@ -55,7 +65,7 @@ function isCodePath(file) {
 }
 
 function isUnitTestPath(file) {
-  return file.startsWith('tests/') && !file.startsWith('tests/e2e/') && !file.startsWith('tests/snapshots/');
+  return file.startsWith('tests/') && !file.startsWith('tests/e2e/') && !file.startsWith('tests/storybook/') && !file.startsWith('tests/snapshots/');
 }
 
 function isEditBoundaryPath(file) {
@@ -86,6 +96,7 @@ export function planPrChecks(changedFiles, options = {}) {
   let runBuild = false;
   let runReleaseCheck = false;
   let runContainer = false;
+  let runStorybook = false;
   const related = new Set();
   const e2eSpecs = new Set();
   const changedE2eHelpers = [];
@@ -97,9 +108,12 @@ export function planPrChecks(changedFiles, options = {}) {
     if (RELEASE_CHECK_FILES.has(file)) runReleaseCheck = true;
     if (CONTAINER_FILES.has(file)) runContainer = true;
     if (BUILD_FILES.has(file) || file.startsWith('src/')) runBuild = true;
-    if (TYPECHECK_FILES.has(file) || file.startsWith('src/') || file.startsWith('server/') || file.startsWith('scripts/') || file.startsWith('tests/')) {
+    if (TYPECHECK_FILES.has(file) || file.startsWith('src/') || file.startsWith('server/') || file.startsWith('scripts/') || file.startsWith('tests/') || isStorybookPath(file)) {
       runTypecheck = true;
     }
+    if (STORYBOOK_FILES.has(file) || file.startsWith('src/') || isStorybookPath(file)) runStorybook = true;
+    // The coverage test reads the stories as text, so no import leads to it from them.
+    if (file.startsWith('stories/') && fileExists('tests/storybook-coverage.test.ts')) related.add('tests/storybook-coverage.test.ts');
     if (isEditBoundaryPath(file)) runEditBoundaryGates = true;
 
     if (isCodePath(file)) {
@@ -153,6 +167,7 @@ export function planPrChecks(changedFiles, options = {}) {
     runE2eChanged: sortedE2eSpecs.length > 0,
     runE2eFull: false,
     runContainer,
+    runStorybook,
     vitestRelated,
     e2eSpecs: sortedE2eSpecs,
   };
@@ -170,6 +185,7 @@ export function fullChecksPlan() {
     runE2eChanged: false,
     runE2eFull: true,
     runContainer: true,
+    runStorybook: true,
     vitestRelated: [],
     e2eSpecs: [],
   };
@@ -226,6 +242,7 @@ export function localChecksPlan(changedFiles, options = {}) {
   if (plan.runBuild) add('build', ['npm', 'run', 'build']);
   else if (plan.runTypecheck) add('typecheck', ['npm', 'run', 'typecheck']);
   if (plan.runE2eChanged) add('e2e-changed', ['npx', 'playwright', 'test', ...plan.e2eSpecs]);
+  if (plan.runStorybook) add('storybook', ['npm', 'run', 'test:storybook']);
   if (plan.runContainer) {
     add('container-build', ['docker', 'build', '--tag', 'native-home-studio:check', '.']);
     add('container-smoke', ['node', 'scripts/smoke-container.mjs']);
@@ -260,6 +277,7 @@ function writeOutputs(plan) {
     `run_e2e_changed=${plan.runE2eChanged}`,
     `run_e2e_full=${plan.runE2eFull}`,
     `run_container=${plan.runContainer}`,
+    `run_storybook=${plan.runStorybook}`,
     `vitest_related=${JSON.stringify(plan.vitestRelated)}`,
     `e2e_specs=${JSON.stringify(plan.e2eSpecs)}`,
   ];
