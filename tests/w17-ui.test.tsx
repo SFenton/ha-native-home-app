@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TextSubmit } from '../src/preview2/controls/BoundInputs';
 import { BoundControlNode } from '../src/preview2/nodes/controls';
+import { GlyphByName } from '../src/preview2/nodes/shared';
 import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
 import { emptyOverlay } from '../src/preview2/projections';
 import { createSelectionStore } from '../src/preview2/selection-store';
@@ -15,6 +16,13 @@ const context = (run = vi.fn()): RenderContext => ({ mode: 'use', env: { read: (
 const button = (surface: 'row' | 'tile' | 'key', hold = false): LegacyBoundControlNode => ({ id: 'key', title: 'Key', type: 'bound-control', layout: { span: 1 }, icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' }, props: { kind: 'button', surface, unavailableText: 'Unavailable', ...(hold ? { holdRepeat: { initialDelayMs: 400, repeatIntervalMs: 150 } } : {}) }, action: { type: 'call-service', domain: 'remote', service: 'send_command' } });
 
 describe('W17 Studio input parity', () => {
+  it('fills the play glyph without filling the neighboring pause glyph', () => {
+    const view = render(<><GlyphByName name="play.fill"/><GlyphByName name="pause.fill"/></>);
+    const play = view.container.querySelector('[data-icon="play.fill"]')!;
+    expect(play.getAttribute('fill')).toBe('currentColor');
+    expect(play.querySelector('polygon')).not.toBeNull();
+    expect(view.container.querySelector('[data-icon="pause.fill"]')?.getAttribute('fill')).not.toBe('currentColor');
+  });
   it('keeps a text draft after failure and clears it after success', async () => {
     const send = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     render(<TextSubmit config={{ placeholder: 'Text', submitLabel: 'Send', maxLength: 100 }} disabled={false} send={send}/>);

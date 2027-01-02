@@ -93,4 +93,5 @@ test('the generic remote spreads its keys across the card and gives text the ful
   await expect(app.getByRole('button', { name: 'Launch Movies' })).toBeVisible();
   await expect(app.locator('.sh-tile-title')).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect(app.locator('.sh-tile-disc')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(app.locator('.sh-tile-disc [data-icon="play.fill"]')).toHaveAttribute('fill', 'currentColor');
 });

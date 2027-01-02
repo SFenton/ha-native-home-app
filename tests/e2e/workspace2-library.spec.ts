@@ -67,7 +67,7 @@ test('the Ready-Made group lists all registry templates and filters by descripti
   await openWorkspace(page);
   await openLibrary(page, 'Components');
   const ready = page.getByRole('list', { name: 'Ready-Made' });
-  await expect(ready.getByRole('button')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview', 'Media Player Card', 'Remote D-Pad']);
+  await expect(ready.getByRole('button')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview', 'Weather Summary', 'Media Player Card', 'Remote D-Pad']);
 
   const search = page.getByRole('searchbox', { name: 'Find in components' });
   await search.fill('brightness');
