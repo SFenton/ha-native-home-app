@@ -68,6 +68,15 @@ const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-
 const deviceTypes = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
 
 describe('Preview2 node registry', () => {
+  it('keeps standalone sheet rows and color pickers on the sheet ground, but restores module cards', () => {
+    const preview = readFileSync(path.resolve(__dirname, '../src/preview2/preview2.css'), 'utf8');
+    const controls = readFileSync(path.resolve(__dirname, '../src/preview2/controls/controls.css'), 'utf8');
+    expect(preview).toContain('.sh-sheet .sh-row { background: transparent; border-radius: 0; }');
+    expect(preview).toContain('.sh-sheet .sh-stack-module .sh-row { background: var(--module); border-radius: 22px; }');
+    expect(preview).toContain('.sh-sheet .sh-section-module-list .sh-row { background: none; border-radius: 0; }');
+    expect(controls).toContain('.sh-sheet .sh-control[data-kind=color-picker]{background:transparent;border-radius:0}');
+    expect(controls).toContain('.sh-sheet .sh-stack-module .sh-control[data-kind=color-picker]{background:var(--module);border-radius:22px}');
+  });
   it('renders every eyedropper spelling as a pipette SVG rather than the fallback', () => {
     for (const name of ['eyedropper', 'eyedropper.halffull', 'eyedropper.full']) {
       expect(hasGlyph(name)).toBe(true);

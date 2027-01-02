@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clampedColor } from '../src/shared/composition/color';
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 import { tilecontractStory } from '../src/preview2/fixtures/tilecontract-story';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
@@ -22,6 +23,11 @@ const draw = (edit?: (document: CompositionDocument) => void) => {
 };
 
 describe('Preview2 tile ground', () => {
+  it('keeps Native’s exact synthetic RGB inputs and contrast-clamped sheet swatch fills', () => {
+    const colors = [[255,137,14],[255,0,0],[0,0,255],[0,255,0],[255,0,234],[130,100,40],[0,110,140]];
+    const expected = [[152,82,10],[186,0,0],[0,0,186],[0,118,0],[186,0,171],[95,73,29],[0,80,102]];
+    expect(colors.map(([red,green,blue]) => { const rgb=clampedColor({red,green,blue},'fill'); return [rgb.red,rgb.green,rgb.blue]; })).toEqual(expected);
+  });
   it('derives bounded track insets from inline discs and chevron in either direction', () => {
     for (const rtl of [false, true]) {
       for (const [inlineDiscCount, showsChevron, trailing] of [[0, false, 3], [1, false, 64], [2, false, 116], [0, true, 40], [1, true, 84]] as const) {
