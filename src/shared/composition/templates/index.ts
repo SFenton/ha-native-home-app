@@ -13,3 +13,4 @@ export { lightDetail } from './light-detail';
 export { lockTile } from './lock-tile';
 export { doorTile } from './door-tile';
 export { coverTile } from './cover-tile';
+export { roomOverview } from './room-overview';

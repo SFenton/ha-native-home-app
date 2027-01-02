@@ -11,6 +11,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
 import { stylePreset } from '../src/shared/composition/state-style-presets';
+import { migrateW12Corpus } from './corpus-lights-source';
 
 export type J = Record<string, any>;
 export interface TileCase {
@@ -87,6 +88,7 @@ export function writeFamily(family: string, cases: TileCase[], needsIds: Record<
     draft.document.pages[PAGE].components = item.components;
     draft.document.dataSources.push(...structuredClone(extraSources));
     item.tweak?.(draft);
+    migrateW12Corpus(draft);
     withDemoStyles(draft);
     ensureFixtureStyles(draft.document);
     let studioIssue: J | undefined;

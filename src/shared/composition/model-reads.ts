@@ -63,7 +63,6 @@ export function modelReadFields(source: Source): Record<string, Kind> | undefine
     case 'bathroom-fan@1': case 'grill@1':
       return { stateText: 'string', phase: 'string' };
     case 'inventory-summary@1': case 'todo-counts@1': return { stateText: 'string', phase: 'string' };
-    case 'home-status@1': return { stateText: 'string', phase: 'string', state: 'string', isActive: 'boolean', count: 'number', total: 'number', unavailableCount: 'number' };
     case 'home-weather@1': return { conditionText: 'string', degreeText: 'string', temperature: 'number', phase: 'string', ...weatherForecastFields, ...weatherBriefingFields, ...weatherSummaryFields };
     case 'climate@1': return {
       phase: 'string',
@@ -108,6 +107,5 @@ export function checkModelRead(source: Source, path: readonly string[], kind: 's
     if (Object.hasOwn(weatherBriefingFields, path[0])) return { capability: WEATHER_BRIEFING_READS_CAPABILITY };
     return { capability: Object.hasOwn(weatherForecastFields, path[0]) ? WEATHER_FORECAST_READS_CAPABILITY : WEATHER_CURRENT_READS_CAPABILITY };
   }
-  return (homeStatusCountFields as readonly string[]).includes(path[0]) && source.kind === 'model' && source.model === 'home-status@1'
-    ? { capability: HOME_STATUS_COUNTS_CAPABILITY } : undefined;
+  return undefined;
 }

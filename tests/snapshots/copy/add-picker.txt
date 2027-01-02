@@ -21,6 +21,7 @@ Dial
 Dial Control
 Arc
 Status rail
+Status pill
 Row
 Button
 Text

@@ -32,7 +32,7 @@ Dial
 Dial Control
 Arc
 Ready-Made
-10
+11
 Light Tile
 Switch / Power Tile
 Security System
@@ -43,6 +43,7 @@ Garage Door Tile
 Blind / Cover Tile
 Camera Tile
 Camera Viewer
+Room Overview
 
 [names]
 Close

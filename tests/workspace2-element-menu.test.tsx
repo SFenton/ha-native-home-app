@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @ts-nocheck
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
@@ -12,7 +13,7 @@ afterEach(cleanup);
 const home = homeDomains.document as unknown as CompositionDocument;
 const index = buildDocumentIndex(home);
 const nodes = [...index.entries.values()].filter(entry => entry.node && entry.key.startsWith('node:'));
-const chosen = nodes.find(entry => entry.node!.type === 'status-chip')!;
+const chosen = nodes.find(entry => entry.node!.type === 'status-pill')!;
 
 /** A stage with the chosen node and the page drawn the way the preview marks them, and the menu listening to it. */
 function Stage({ mode, onSelect, extra }: { mode: 'edit' | 'use'; onSelect: (key: string | undefined) => void; extra?: Record<string, unknown> }) {

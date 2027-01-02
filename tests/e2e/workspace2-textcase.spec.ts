@@ -86,7 +86,7 @@ test('Tokens: the choice follows a text value only, and is the same for an under
   await expect(result(page)).toContainText('Shows Heat Cool');
 });
 
-/** The chip "Lights": its fill is the standard one until a color is chosen, and the preview chip is that fill's tile. */
+/** The pill "Lights": its rule starts with a fixed color, and the preview pill is that fill's tile. */
 async function openChipFill(page: Page) {
   await stubHouse(page);
   await openWorkspace(page);
@@ -94,7 +94,7 @@ async function openChipFill(page: Page) {
   await full(page);
   return panel;
 }
-const chip = (page: Page) => previewRoot(page).locator('.sh-chip').first();
+const chip = (page: Page) => previewRoot(page).locator('.sh-pill').first();
 const backgroundOf = (page: Page, scheme?: 'light' | 'dark') => chip(page).evaluate((element, forced) => {
   if (forced) (element as HTMLElement).style.colorScheme = forced;
   const color = getComputedStyle(element).backgroundColor;
@@ -107,6 +107,9 @@ const back = async (page: Page) => { if (isPhone(page)) await page.locator('.w2-
 test('Colors: a fill can differ in dark mode, with a Light and a Dark color of the same field', async ({ page }) => {
   const panel = await openChipFill(page);
   await panel.getByRole('button', { name: /^Fill/ }).first().click();
+  await panel.getByRole('radio', { name: 'Fixed', exact: true }).click();
+  await panel.getByRole('button', { name: 'Done', exact: true }).click();
+  await panel.getByRole('button', { name: 'Fill', exact: true }).click();
   await page.getByRole('radio', { name: 'Orange' }).click();
   await back(page);
   const sw = panel.getByRole('switch', { name: 'Fill differs in dark mode' });

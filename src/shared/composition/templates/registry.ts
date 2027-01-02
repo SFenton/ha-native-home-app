@@ -12,8 +12,10 @@ import { coverTile } from './cover-tile';
 import { assertGenericTemplateEntry, numberedSuffix } from './parts';
 import type { MakerTemplate } from './types';
 import { bodyNodes, findNode, readField } from '../components';
+import { roomOverview } from './room-overview';
 
-export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer];
+export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer, roomOverview];
+
 for (const template of templates) assertGenericTemplateEntry(template.entry);
 export const templateById = (id: string): MakerTemplate | undefined => templates.find(template => template.id === id);
 export const quickAddTemplate = (domain: string, deviceClass?: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain) && (!template.quickAddClasses || template.quickAddClasses.includes(deviceClass ?? '')) && (!template.quickAddExcept || !template.quickAddExcept.includes(deviceClass ?? '')));
@@ -31,6 +33,14 @@ export function matchesTemplateEntry(entry: ComponentEntry, template: MakerTempl
   const entity = entityParams(entry);
   if (!entity.length) return false;
   const node = entry.node, expected = template.entry.node;
+  if (node.type === 'section' && expected.type === 'section') {
+    const flows = template.entry.flows ?? [];
+    return flows.every(flow => entry.flows?.some(item => item.id === flow.id && item.model === 'pipeline@1' && item.inputs.request.type === flow.inputs.request.type))
+      && template.questions.filter(question => question.role === 'entity').every(question => {
+        const parameter = entity.find(param => param.name === question.param);
+        return parameter && question.fields.every(field => entry.bindings?.some(binding => binding.param === parameter.name && binding.field === field.field && (field.node ? binding.nodeId === field.node || Boolean(binding.nodeId && numberedSuffix(binding.nodeId, field.node)) : binding.sourceId === field.source)));
+      });
+  }
   if (node.type === 'state-tile' && expected.type === 'state-tile') {
     const wired = entity.find(param => bound(entry, param.name, node.id, 'binding/entityId'));
     if (!wired || !node.binding.entityId) return false;

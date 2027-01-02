@@ -10,13 +10,14 @@ import { isDateTimeText } from '../shared/composition/pipeline/dates';
 import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
 import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
-import {
-  isActive as roomIsActive, lightsActive, lightSubtitle, type Group,
-} from './room-overview';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
 import { revertMs } from '../shared/composition/action-schema';
 import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
 import { hsToRgb, rgbToHs } from '../shared/composition/color';
+import type { PageVisits } from '../shared/composition/page-visits';
+import { appState } from './app-state';
+import type { PreviewWindow } from './windows';
+
 
 /**
  * Data-source models resolved from house states, for the 2.0 preview. Phase 1 resolves `ha-entity` and `home-status@1`;
@@ -40,6 +41,8 @@ export interface Overlay {
   local: Readonly<Record<string, LocalValue>>;
   optimistic?: GenericOptimisticStore;
   streams?: Readonly<Record<string, { phase?: string; muted?: boolean; pipActive?: boolean; pipAvailable?: boolean; snapshotState?: string }>>;
+  visits?: PageVisits;
+
 }
 export const emptyOverlay: Overlay = { entities: {}, local: {} };
 export type Phase = 'loading' | 'unavailable' | 'ready';
@@ -151,31 +154,6 @@ const result = (model: string, phase: Phase, fields: Record<string, Json>): Proj
 /** `EntityState.isUnavailable`: only a missing entity and Home Assistant's own two words. A helper that holds the text "Unknown" has an answer. */
 const noAnswer = (entity: NativeState | undefined) => !entity || entity.state === 'unavailable' || entity.state === 'unknown';
 
-/**
- * `ServerUIHomeStatus.projectState`: the state, words and activity of a status source. The `room` and `detail` formats are the overview
- * sentences (`RoomOverview.lightSubtitle`, in `room-overview.ts`); `family` is the colour family the overview tile takes.
- */
-function homeStatus(source: Extract<Source, { model: 'home-status@1' }>, house: House, overlay: Overlay): Projection {
-  const { inputs, labels } = source, read = (id: string) => shownEntity(house, overlay, id);
-  const safe = (id: string | undefined) => { const found = id ? read(id) : undefined; return noAnswer(found) ? undefined : found; };
-  const family = inputs.projection === 'lights' ? 'lights' : 'neutral';
-  const done = (state: string, text: string, phase: Phase, extra: Record<string, Json> = {}, active = false) =>
-    result(source.model, phase, { stateText: text, state, isActive: active, phase, family, projection: inputs.projection, format: inputs.format, ...extra });
-  if (!house.states) return done('loading', labels.loading, 'loading');
-  const ids = inputs.entityIds.map(entry => entry.value);
-  if (!ids.length) return done('empty', labels.empty, 'ready');
-  const entities = ids.map(read), missing = entities.filter(noAnswer).length;
-  if (missing === entities.length) return done('unavailable', labels.unavailable, 'unavailable');
-  if (inputs.projection === 'entity') return entities[0] ? done(entities[0].state, entities[0].state, 'ready') : done('unavailable', labels.unavailable, 'unavailable');
-  const group: Group = { entityId: inputs.rangeEntityId?.value, items: ids };
-  const count = entities.filter(roomIsActive).length;
-  const active = inputs.format === 'summary' ? count > 0 : lightsActive(group, safe);
-  // A partial set cannot vouch for a house that is off.
-  if (missing > 0 && !active) return done('unavailable', labels.unavailable, 'unavailable');
-  const text = inputs.format === 'item' ? compactState(entities[0])
-    : inputs.format === 'summary' ? active ? `${count}${labels.countSuffix}` : labels.idle : lightSubtitle(group, safe);
-  return done(active ? 'active' : 'idle', text, 'ready', { count, total: ids.length, unavailableCount: missing, hasAggregate: Boolean(safe(group.entityId)) }, active);
-}
 
 const sourceIndexes = new WeakMap<object, ReadonlyMap<string, Source>>();
 /** The sources by id, built once per `dataSources` array: every live node builds its own environment and must not re-index. */
@@ -213,7 +191,7 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
   }
   switch (source.model) {
     case 'stream@1': { const state = overlay.streams?.[source.id]; return result(source.model, 'ready', { phase: state?.phase ?? (house.states ? 'snapshot' : 'loading'), transport: 'none', delayed: false, muted: state?.muted ?? true, pipActive: state?.pipActive ?? false, pipAvailable: state?.pipAvailable ?? false, snapshotState: state?.snapshotState ?? 'idle' }); }
-    case 'home-status@1': return homeStatus(source, house, overlay);
+
     default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? projectPanelSource(source, house, overlay) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});
   }
 }
@@ -225,7 +203,7 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
  * the state text, `['attributes', name]` an attribute; a model read gives the field it names (`stateText`, `isOn`, `phase`,
  * `isActive` and so on), and a Data Flow of one record or value the field of its answer. A source of a model phase 1 does not resolve reads as unavailable, or loading before the first read.
  */
-export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>): Environment {
+export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>, window?: PreviewWindow): Environment {
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
   /** The field of a flow's answer (a single value is read at `value`), from the house or a saved HTTP preview sample. */
@@ -249,6 +227,12 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
     clock,
     presentArgs,
     localState,
+    readKeyed(sourceId, path, key) {
+      const source = sources.get(sourceId);
+      if (!source) return unavailable;
+      const answer = appState(source, window, clock, overlay.visits, path, key);
+      return answer === undefined ? unavailable : value(answer);
+    },
     viewerPersonState: () => {
       const id = house.viewer?.personEntityId;
       if (!house.viewer) return loading;
@@ -268,6 +252,10 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
     read(sourceId, path) {
       const source = sources.get(sourceId);
       if (!source) return unavailable;
+      if (source.kind === 'model' && source.model === 'app-state@1') {
+        const answer = appState(source, window, clock, overlay.visits, path);
+        return answer === undefined ? unavailable : value(answer);
+      }
       if (source.kind === 'model' && source.model === 'pipeline@1') return readFlow(source.inputs, path);
       if (isWeatherSource(source) && path.length === 1) {
         const project = Object.hasOwn(weatherBriefingFields, path[0]) ? projectWeatherBriefing

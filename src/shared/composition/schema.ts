@@ -19,7 +19,6 @@ import { conditional, label, navigationAction, push, read, symbol, symbolSlot, t
 import { swipeSchema } from './tile-swipe';
 import { commitPolicySchema, continuousActionSlotSchema } from './continuous-commit';
 import { followPolicySchema } from './continuous-follow';
-import { stateWordsSchema } from './state-words';
 import { gridGroupsSchema } from './grid-groups';
 import { avatarLooks, avatarPersonSchema, avatarSizes, badgeSchema, shellProfileSchema } from './profile-badges';
 import {
@@ -64,7 +63,7 @@ const value = (maximum: number, blank: boolean) => z.discriminatedUnion('type', 
   object({ type: z.literal('literal'), value: text(maximum, blank) }), read,
 ]);
 /** A color named by an entity's text, clamped to read; the fallback is required, never an implicit look (`sh.rules@1`). */
-const boundColor = <T extends z.ZodType>(fallback: T) => object({ type: z.literal('bound-color'), value: operandBase, fallback });
+const boundColor = <T extends z.ZodType>(fallback: T) => object({ type: z.literal('bound-color'), value: operandBase, fallback, exact: z.literal(true).optional() });
 const badgeField = { badge: badgeSchema.optional() };
 const domainAction = object({
   type: z.literal('domain'), sourceId: id, intent: z.literal('power.toggle'), feedback: z.literal('policy'), icon: symbol.optional(),
@@ -160,11 +159,20 @@ export type InlineAlertNode = z.infer<typeof inlineAlert>;
 /** The six tones of a readout (`status-pill`): the stored words; the Studio says Neutral, Good, Active, Warning, Problem and Unavailable. */
 export const readoutTones = ['neutral', 'ok', 'active', 'warning', 'danger', 'unavailable'] as const;
 const readoutTone = z.enum(readoutTones);
-const statusPillPropsSchema = object({ value: textValue(2000, true), detail: textValue(2000, true),
+const solidFill = object({
+  type: z.literal('solid-rgb'), red: integer(0, 255), green: integer(0, 255), blue: integer(0, 255),
+});
+const standardFill = object({ type: z.literal('standard') });
+const solidAppearance = object({ type: z.literal('solid-appearance'), light: solidFill, dark: solidFill });
+const standardOrSolid = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance]);
+const solidLook = z.discriminatedUnion('type', [solidFill, solidAppearance]);
+const fillSlot = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance, conditional(standardOrSolid), boundColor(standardOrSolid)]);
+const solidSlot = z.discriminatedUnion('type', [solidFill, solidAppearance, conditional(solidLook), boundColor(solidLook)]);
+const statusPillPropsSchema = object({ value: textValue(2000, true), detail: textValue(2000, true).optional(),
     /** One tone, or one chosen by rule (`sh.rules@1`): the first case that holds, each case a literal tone, else `otherwise`. */
-    tone: z.union([readoutTone, conditional(readoutTone)]), unavailableText: label });
-const statusPill = object({ ...node, type: z.literal('status-pill'), icon: symbol,
-  props: statusPillPropsSchema });
+    tone: z.union([readoutTone, conditional(readoutTone)]).optional(), unavailableText: label, fill: fillSlot.optional(), glyph: solidSlot.optional(), announcement: z.enum(['none', 'value-change']).optional() });
+const statusPill = object({ ...node, type: z.literal('status-pill'), icon: symbolSlot,
+  props: statusPillPropsSchema, action: ruledHomeNavigation.optional(), ...badgeField });
 export type StatusPillNode = z.infer<typeof statusPill>;
 const pagedRowProps = object({ perPage: integer(1, 8), pageLabel: label, showsIndicator: z.boolean() });
 const climateNode = object({ ...node, type: z.literal('climate-control'), props: climatePropsSchema, action: homeNavigationAction.optional() });
@@ -191,21 +199,12 @@ const notificationBanner = object({
   ...node, type: z.literal('notification-permission-banner'),
   props: object({ message: text(2000), enableLabel: label, dismissLabel: label }),
 });
-const solidFill = object({
-  type: z.literal('solid-rgb'), red: integer(0, 255), green: integer(0, 255), blue: integer(0, 255),
-});
-const standardFill = object({ type: z.literal('standard') });
 /**
  * One colour for each appearance (`sh.solid-appearance@1`): `light` when the device is in light mode, `dark` in dark mode. Both are exact colours, so
  * the Studio stays the author of the colour: there is no named family and no adaptive token. Allowed wherever a slot takes an exact colour.
  */
-const solidAppearance = object({ type: z.literal('solid-appearance'), light: solidFill, dark: solidFill });
-const standardOrSolid = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance]);
-const solidLook = z.discriminatedUnion('type', [solidFill, solidAppearance]);
 /** A fill that may follow a rule or an entity's color: standard or exact (one colour or a light and dark pair), a `conditional` of those, or a `bound-color` (`sh.rules@1`). */
-const fillSlot = z.discriminatedUnion('type', [standardFill, solidFill, solidAppearance, conditional(standardOrSolid), boundColor(standardOrSolid)]);
 /** The same for a slot with no standard look: an exact color or pair, a `conditional` of exact colors, or a `bound-color` whose fallback is exact. */
-const solidSlot = z.discriminatedUnion('type', [solidFill, solidAppearance, conditional(solidLook), boundColor(solidLook)]);
 /**
  * A Profile Icon (`sh.avatar@1`): the disc of the signed-in person, or of one `person.*` entity, as a node. `title` is the VoiceOver label (and what a
  * `large` icon draws under the disc). It may be blank, which says there is none; the compiler requires one when there is an `action`.
@@ -264,45 +263,16 @@ const textNode = object({
     overflow: z.enum([...textOverflowModes, 'ticker-wrap']).optional(),
   }),
 });
-const roomVisibility = object({ sourceId: id, states: z.array(text(160)).min(1).max(32) });
 /** A title that follows the viewer: the named resident reads `ownTitle`, everyone else `otherTitle`. A viewer who is not known reads the node's own title. */
 const personalizationSchema = object({ residentId: id, ownTitle: title, otherTitle: title });
-const roomCardProps = object({
-  kind: z.enum(['air', 'appliance', 'fan', 'grill', 'laundry',
-    'light', 'media', 'power', 'vacuum', 'vent', 'wake-light']),
-  showState: z.boolean(), subtitleSourceIds: z.array(id).max(16),
-  activeStates: z.array(text(160)).max(32), disabledStates: z.array(text(160)).max(32),
-  stateLabels: z.array(object({ state: text(160), label: title })).max(64),
-  visibility: roomVisibility.optional(), action: navigationAction.optional(),
-  alternate: object({ when: roomVisibility, sourceId: id, showState: z.boolean(), subtitleSourceIds: z.array(id).max(16) }).optional(),
-  personalization: personalizationSchema.optional(),
-  stateColors: z.array(object({ state: text(160), fill: solidSlot })).max(32).optional(),
-});
-const roomCard = object({
-  ...node, type: z.literal('room-card'), icon: symbol,
-  binding: object({ sourceId: id, projection: z.literal('room-state@1') }), props: roomCardProps, ...badgeField,
-});
-const roomChip = object({
-  ...node, type: z.literal('room-chip'), icon: symbol,
-  binding: object({ sourceId: id, projection: z.literal('room-state@1') }), props: roomCardProps, ...badgeField,
-});
-const roomNavigationGrid = object({
-  ...node, type: z.literal('room-navigation-grid'),
-  binding: object({ sourceId: id, projection: z.literal('room-navigation@1') }), props: empty,
-});
-const roomSectionProps = object({
-  arrangement: z.enum(['grid', 'lead-row', 'two-column-fill']), leadJoinsAtRegularWidth: z.boolean(),
-  visibility: roomVisibility.optional(),
-});
 const navigationTile = object({
-  ...node, type: z.literal('navigation-tile'), icon: symbol,
+  ...node, type: z.literal('navigation-tile'), icon: symbolSlot,
   props: object({
-    selected: z.enum(['navigation-path', 'none']), titleProviderId: id.optional(), subtitle: textValue(2000, true),
-    roomVisibility: roomVisibility.optional(),
+    selected: z.enum(['navigation-path', 'none']), titleProviderId: id.optional(), title: textValue(240, false).optional(), subtitle: textValue(2000, true),
     presentation: object({
       layout: z.enum(['standard', 'anchored-bottom']), titleLines: integer(0, 2),
       fill: fillSlot,
-      bodyHint: text(240).optional(),
+      bodyHint: z.union([text(240), textValue(240, false)]).optional(),
     }).optional(),
   }),
   action: ruledNavigation,
@@ -322,13 +292,8 @@ const tileDisc = object({
   action: ruledAction, ...visibilityFields,
   enabledWhen: enabledWhenSchema.optional(),
 });
-const statusAppearance = object({ icon: symbolSlot, glyph: solidSlot.optional(), fill: fillSlot });
-const statusFaceProps = {
-  states: z.array(object({ state: text(80), appearance: statusAppearance, text: title.optional() })).max(32),
-  fallback: statusAppearance, announcement: z.enum(['none', 'value-change']),
-};
-const overviewFaceProps = { ...statusFaceProps };
 const artworkPlacement = { placement: z.enum(['icon', 'fill']).optional(), fit: z.enum(['contain', 'cover']).optional(), background: solidLook.optional(), refreshSeconds: z.number().int().min(2).max(3600).optional() };
+
 export const tileArtworkSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('asset'), assetId: id, ...artworkPlacement }),
   object({ type: z.literal('entity-picture'), sourceId: id.optional(), entity: operandSchema.optional(), ...artworkPlacement }),
@@ -364,7 +329,7 @@ const stateTile = object({
    * The exact colour of the tile's icon on a face that is neither filled, an error nor unavailable (`sh.tile-ink@1`): one colour or one for each appearance
    * (`sh.solid-appearance@1`). Absent: the icon stays grey. An unavailable tile ignores it: the icon draws the default grey at 50% opacity.
    */
-  glyphTint: solidLook.optional(),
+  glyphTint: solidSlot.optional(),
   /** The same slot for the symbols of the tile's buttons on a dark face (`sh.tile-ink@1`). Absent: white. A filled face keeps its black 18% button with a white symbol. */
   discGlyphTint: solidLook.optional(),
   /** Off and unreached ground (`sh.tile-ground@1`): exact, or following a rule or an entity's color (`sh.rules@1`). */
@@ -411,7 +376,6 @@ const stateTile = object({
     if (tile[key] !== undefined) issue([key], 'unknown_field');
   }
 });
-const navigationGridBinding = object({ sourceId: id, projection: z.literal('navigation-items@1') });
 const gridProps = object({
   minimum: z.enum(['tile@1', 'tile-dynamic-type@1', 'section-wide@1']), maxColumns: integer(1, 4), spacing: space,
   /** The grid keeps at least this many columns, and no tile's own minimum width takes more than its share of them (`sh.grid-min-columns@1`). */
@@ -708,11 +672,6 @@ const pinnedActions = object({
   props: object({ searchProviderId: id.optional(), searchPrompt: label, style: z.enum(['floating', 'form']).optional(),
     items: z.array(object({ id, title: label, icon: symbol, prominent: z.boolean(), showsTitle: z.boolean(),
       action: compositionActionSchema, role: z.enum(['sort', 'filter', 'create']).optional(), stateProviderId: id.optional() })).max(4) }),
-});
-const statusChip = object({ ...node, type: z.literal('status-chip'), props: object({ sourceId: id, ...statusFaceProps }), action: ruledHomeNavigation.optional(), ...badgeField });
-const roomOverviewTile = object({
-  ...node, type: z.literal('room-overview-tile'),
-  props: object({ sourceId: id, ...overviewFaceProps, /** The words for its states (`sh.state-words@1`). */ words: stateWordsSchema.optional() }), action: ruledHomeNavigation.optional(), ...badgeField,
 });
 const weatherMode = z.enum(['condition', 'precipitation', 'wind']);
 const weatherPanel = object({
@@ -1136,9 +1095,10 @@ export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' 
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
 export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | RemoteImageNode | z.infer<typeof settingsControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof statusChip> | z.infer<typeof roomOverviewTile> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomCard> | z.infer<typeof roomChip> | z.infer<typeof roomNavigationGrid> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
-  binding?: z.infer<typeof navigationGridBinding>; props: z.infer<typeof gridProps>; children: CompositionNode[];
+  props: z.infer<typeof gridProps>; children: CompositionNode[];
 } | {
   id: string; title: string; type: 'section'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: z.infer<typeof sectionProps>; children: CompositionNode[];
@@ -1159,9 +1119,6 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
 } | {
   id: string; title: string; type: 'status-rail'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; props: Record<string, never>; children: CompositionNode[];
 } | {
-  id: string; title: string; type: 'room-section'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
-  props: z.infer<typeof roomSectionProps>; children: CompositionNode[];
-} | {
   id: string; title: string; type: 'stack'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: StackProps; action?: CompositionActionSlot; a11y?: StackA11y; children: CompositionNode[];
 } | z.infer<typeof shapeNode> | z.infer<typeof symbolPart> | RepeatNode
@@ -1169,8 +1126,9 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   sprinklerControl, videoNode,
-  textNode, navigationTile, stateTile, statusChip, roomOverviewTile, weatherPanel, settingsLink, roomCard, roomChip, roomNavigationGrid, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema,
-  object({ ...node, type: z.literal('tile-grid'), binding: navigationGridBinding.optional(), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
+  textNode, navigationTile, stateTile, weatherPanel, settingsLink, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema,
+  object({ ...node, type: z.literal('tile-grid'), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
+
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
   pinnedActions.extend({ children: z.array(compositionNodeSchema).max(1).optional() }),
   infoBox, inlineAlert, statusPill, scheduleEditor,
@@ -1189,7 +1147,6 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
     children: z.array(compositionNodeSchema).max(5) }),
   object({ ...node, type: z.literal('status-rail'), props: empty, children: z.array(compositionNodeSchema).max(20) }),
   climateNode,
-  object({ ...node, type: z.literal('room-section'), props: roomSectionProps, children: z.array(compositionNodeSchema).max(100) }),
   accountHeader, settingsControl,
   bootstrapMessage, notificationBanner,
   componentRef,
@@ -1200,7 +1157,7 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   dialNode, arcTrackNode, avatarNode, dialControlNode,
 ])) as unknown as z.ZodType<CompositionNode>;
 export function compositionChildren(node: CompositionNode): CompositionNode[] {
-  return node.type === 'tile-grid' || node.type === 'overlay' || node.type === 'stack' || node.type === 'repeat' || node.type === 'section' || node.type === 'status-rail' || node.type === 'room-section' || node.type === 'paged-row' ? node.children
+  return node.type === 'tile-grid' || node.type === 'overlay' || node.type === 'stack' || node.type === 'repeat' || node.type === 'section' || node.type === 'status-rail' || node.type === 'paged-row' ? node.children
     : node.type === 'local-tabs' ? [...node.tabs.flatMap(tab => tab.children), ...(node.blocks ?? []).flatMap(block => block.children)]
       : node.type === 'pinned-actions' ? node.children ?? [] : [];
 }
@@ -1340,19 +1297,6 @@ const source = z.discriminatedUnion('kind', [
     object({ id, kind: z.literal('model'), model: z.literal('settings-provider@1'),
       inputs: object({ providerId: id, domain: z.enum(['household', 'away', 'preferences', 'feedback', 'profile', 'performance']) }) }),
     object({
-      id, kind: z.literal('model'), model: z.literal('home-status@1'),
-      inputs: object({
-        projection: z.enum(['lights', 'entity']),
-        format: z.enum(['summary', 'room', 'item', 'detail']),
-        entityIds: z.array(object({ type: z.literal('literal'), value: text(160) })).max(128),
-        rangeEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-      }),
-      labels: object({
-        idle: title, active: title, countSuffix: text(80, true),
-        loading: title, unavailable: title, empty: title, hidden: title,
-      }),
-    }),
-    object({
       id, kind: z.literal('model'), model: z.literal('home-weather@1'),
       inputs: object({
         weatherEntityId: object({ type: z.literal('literal'), value: text(160) }),
@@ -1399,16 +1343,6 @@ const source = z.discriminatedUnion('kind', [
         singular: label, plural: label, expiringSuffix: label, separator: text(80, true),
         loadingText: title, unavailableText: title,
       }),
-    }),
-    object({
-      id, kind: z.literal('model'), model: z.literal('room-navigation@1'),
-      ranking: z.enum(['configured', 'visits-descending-configured-ties@1']),
-      visitScriptEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-      items: z.array(object({
-        id, title, icon: symbol, fill: solidFill,
-        counterEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        visibility: roomVisibility.optional(), visitKey: label.optional(), action: navigationAction, bodyHint: title,
-      })).max(64),
     }),
     climateSourceSchema,
     object({

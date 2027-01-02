@@ -25,6 +25,8 @@ Camera Tile
 A generic video tile with a companion viewer sheet.
 Camera Viewer
 A responsive generic video viewer with player controls.
+Room Overview
+A generic overview of two lights and a sensor.
 Saved
 Lamp Row
 2

@@ -69,7 +69,7 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput, dela
   const action = resolveAction(slot, env);
   if (!action) return {};
   if (isNavAction(action)) {
-    if (action.type !== 'present') return {nav:action};
+    if (action.type !== 'present') return {nav:action as NavAction};
     const target = 'modals' in input.document ? (input.document as CompositionDocument).modals.find(modal => modal.id === action.modalId) : undefined;
     const args: Record<string,Json> = parameterDefaults(target?.parameters);
     for (const [name,operand] of Object.entries(action.arguments)) {

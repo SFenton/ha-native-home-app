@@ -51,6 +51,7 @@ export interface Environment {
   action?: { results: Readonly<Record<string, Json>>; states: Readonly<Record<string, 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped'>> };
   /** The value at `path` of a declared source (`['state']` or `['attributes', ...]` for an entity; a read field for a model). */
   read(sourceId: string, path: string[]): ReadResult;
+  readKeyed?(sourceId: string, path: string[], key: string): ReadResult;
   /** The signed-in person; undefined before the connection knows them. */
   viewer?: Viewer;
   /** The state of the viewer's `person.*` entity. */
@@ -213,7 +214,12 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
     case 'read': {
       const from = operand.from;
       let result: ReadResult;
-      if (from.type === 'source') result = env.read(from.sourceId, from.path);
+      if (from.type === 'source') {
+        if (from.key) {
+          const key = from.key.type === 'literal' ? from.key.value : valueAt(env.item, from.key.path);
+          result = typeof key === 'string' ? (env.readKeyed?.(from.sourceId, from.path, key) ?? unavailable) : unavailable;
+        } else result = env.read(from.sourceId, from.path);
+      }
       else if (from.type === 'local-state') result = env.localState && Object.hasOwn(env.localState, from.stateId) ? value(env.localState[from.stateId]) : unavailable;
       else if (from.type === 'draft') {
         const flow = typeof env.flow === 'object' ? env.flow : undefined;
@@ -546,7 +552,7 @@ export type Fill = { type: 'standard' } | SolidRgb | SolidAppearance;
 /** A symbol as the document spells it. */
 export interface SymbolLook { type: 'sf-symbol'; name: string; rendering: 'canonical'; unavailable: 'fallback' }
 /** A color from an entity's text (`sh.rules@1`): clamped to read, with a required fallback for when there is no color. */
-export interface BoundColor<F> { type: 'bound-color'; value: Operand; fallback: F }
+export interface BoundColor<F> { type: 'bound-color'; value: Operand; fallback: F; exact?: true }
 /** A symbol named by an entity's text (`sh.rules@1`), with a required fallback. */
 export interface BoundSymbol { type: 'bound-symbol'; value: Operand; fallback: SymbolLook }
 
@@ -559,7 +565,7 @@ export function resolveFill<F extends Fill>(slot: F | Conditional<F> | BoundColo
   const found = evaluateOperand(slot.value, env);
   if (found.status === 'loading') return { status: 'loading' };
   const parsed = found.status === 'value' && typeof found.value === 'string' ? parseColor(found.value) : undefined;
-  return { status: 'value', look: parsed ? { type: 'solid-rgb', ...clampedColor(parsed, role) } : slot.fallback };
+  return { status: 'value', look: parsed ? { type: 'solid-rgb', ...(slot.exact ? parsed : clampedColor(parsed, role)) } : slot.fallback };
 }
 /**
  * The symbol a slot draws. A `bound-symbol` reads its value as text: loading is "not yet"; text of 1 to 80 characters the app can draw is the
@@ -662,12 +668,31 @@ export const pickAction = (rule: ConditionalAction<unknown>, env: Environment): 
   pickCase(rule.cases.length, index => evaluatePredicate(rule.cases[index].when, env));
 /** The action to run now: the chosen case's, `otherwise`'s, or `undefined` when it is `none` or the rule is stalled. */
 export function resolveAction<A extends { type: string }>(rule: A | ConditionalAction<A>, env: Environment): A | undefined {
-  if (rule.type !== 'conditional') return rule as A;
+  if (rule.type !== 'conditional') return resolveTarget(rule as A, env);
   const conditional = rule as ConditionalAction<A>;
   const picked = pickAction(conditional, env);
   if (picked === 'stalled') return undefined;
   const chosen = picked === 'otherwise' ? conditional.otherwise : conditional.cases[picked].then;
-  return chosen.type === 'none' ? undefined : chosen as A;
+  return chosen.type === 'none' ? undefined : resolveTarget(chosen as A, env);
+}
+function resolveTarget<A extends { type: string }>(action: A, env: Environment): A | undefined {
+  const push = action as unknown as { type: string; pageId?: unknown; destination?: unknown };
+  const target = (value: unknown): unknown => {
+    if (typeof value === 'string') return value;
+    if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'item' || !('path' in value) || !Array.isArray(value.path)) return undefined;
+    const found = valueAt(env.item, value.path as string[]);
+    return typeof found === 'string' ? found : undefined;
+  };
+  if (push.type === 'push') {
+    const pageId = target(push.pageId);
+    return typeof pageId === 'string' ? { ...action, pageId } : undefined;
+  }
+  if (push.type === 'dismiss-then-push' && push.destination && typeof push.destination === 'object') {
+    const destination = push.destination as { pageId?: unknown };
+    const pageId = target(destination.pageId);
+    return typeof pageId === 'string' ? { ...action, destination: { ...destination, pageId } } : undefined;
+  }
+  return action;
 }
 
 /**

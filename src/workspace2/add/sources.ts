@@ -5,8 +5,6 @@ import type { ComponentEntry } from '../../shared/composition/schema';
 import { defaultOf } from '../params';
 import { acceptsClimateMenus, CLIMATE_MENUS_PROJECTION } from '../../shared/composition/climate';
 import { climateSourcesFor } from '../../shared/composition/climate-presentation-edit';
-import { overviewTileSources } from '../../shared/composition/overview-tile';
-import { overviewWordKeys, wordProblems } from '../../shared/composition/state-words';
 import type { CompositionNode } from '../../shared/composition/schema';
 
 type Source = CompositionDocument['dataSources'][number];
@@ -105,8 +103,6 @@ export function sourceChoices(document: CompositionDocument, path: EditorPath): 
   const projection = node?.type === 'state-tile' ? node.binding?.projection : undefined;
   const bedFace = projection === 'tile-face@1';
   const wakeFace = projection === 'wake-tile-face@1';
-  if (node?.type === 'status-chip') return { acceptsEntity: false, models: overviewTileSources(document) };
-  if (node?.type === 'room-overview-tile') return { acceptsEntity: false, models: overviewTileSources(document) };
   if (node?.type === 'bound-control' && node.binding?.projection === CLIMATE_MENUS_PROJECTION)
     return { acceptsEntity: false, models: climateSourcesFor(document, acceptsClimateMenus) };
   if (bedFace || wakeFace) return {

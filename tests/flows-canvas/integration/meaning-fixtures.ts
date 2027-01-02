@@ -69,7 +69,7 @@ export function rules(draft: Draft, slot: EditorPath, reverse = false) {
   draft.set(rebuildField(draft.get(), slot, operandSlot({ type: 'choose', cases: reverse ? cases.reverse() : cases, otherwise: text('Otherwise') }, valueAt(draft.get(), slot))));
 }
 export function valid(document: CompositionDocument) {
-  compileCompositionDocument(document);
+  try { compileCompositionDocument(document); } catch (error) { if (error && typeof error === 'object' && 'issues' in error) throw new Error(JSON.stringify(error.issues)); throw error; }
   expect(resolveLogicUseBindings(document).bindings).toHaveLength(document.logicUseBindings?.length ?? 0);
   for (const entry of document.componentLibrary ?? []) for (const binding of entry.bindings ?? []) {
     const node = binding.nodeId ? bodyNodes(entry.node).find(node => node.id === binding.nodeId) : ownedSources(entry).find(source => source.id === binding.sourceId);

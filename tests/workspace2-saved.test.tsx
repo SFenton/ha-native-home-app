@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentEntry, CompositionDocument } from '../src/shared/composition/schema';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
-import { installTemplate, lightPower, lightTile, powerTile } from '../src/shared/composition/templates';
+import { installTemplate, lightPower, lightTile, powerTile, roomOverview } from '../src/shared/composition/templates';
+import TemplatePreview from '../src/workspace2/add/TemplatePreview';
 import LibraryPalette from '../src/workspace2/LibraryPalette';
 import SavedComponents from '../src/workspace2/SavedComponents';
 import PhoneTemplates from '../src/workspace2/PhoneTemplates';
@@ -28,6 +29,15 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('w2-vlist') ? 360 : 0; });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it('previews every Room Overview entity and keeps the first light state', () => {
+  const { container } = render(<TemplatePreview template={roomOverview}/>);
+  const preview = container.querySelector('[data-preview-embed]')!;
+  expect(preview.textContent).toContain('Room');
+  expect(preview.textContent).toContain('1 On');
+  expect(preview.textContent).toContain('21.5');
+  expect(preview.querySelectorAll('.sh-state-tile')).toHaveLength(3);
+});
 
 function documentWith(uses: number): { document: CompositionDocument; entryId: string } {
   const base: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
@@ -127,7 +137,8 @@ describe('the Templates group', () => {
     const view = render(<PhoneHarness initial={initial} mode="use" applied={applied} closed={closed}/>);
     const ready = within(screen.getByRole('list', { name: 'Ready-Made' }));
     const buttons = ready.getAllByRole('button');
-    expect(buttons).toHaveLength(10);
+    expect(buttons).toHaveLength(11);
+
     for (const button of buttons) {
       expect((button as HTMLButtonElement).disabled).toBe(true);
       fireEvent.click(button);

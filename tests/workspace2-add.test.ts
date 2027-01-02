@@ -76,7 +76,7 @@ describe('State Tile', () => {
   });
 
   it('says so when no style fits the entity, and takes a saved style of its domain', () => {
-    expect(() => insertType(doc, where(), 'state-tile', { entityId: 'binary_sensor.demo_motion', name: 'Motion' })).toThrow(NO_STYLE_FITS);
+    expect(() => insertType({ ...doc, stateStyles: undefined }, where(), 'state-tile', { entityId: 'binary_sensor.demo_motion', name: 'Motion' })).toThrow(NO_STYLE_FITS);
     expect(NO_STYLE_FITS).toBe('No style fits this entity yet.');
     const detector = stylePreset('binary-detector')!;
     const saved = { ...detector, id: 'house-motion', name: 'House motion' };

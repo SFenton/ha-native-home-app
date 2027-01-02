@@ -21,7 +21,7 @@ describe('levelRows', () => {
     expect(rows.map(row => row.container)).toEqual([true, false, true, true]);
     expect(rows[0].context).toBe('Status rail · 6 chips');
     expect(rows[1].context).toBe('Weather');
-    expect(rows[2]).toMatchObject({ key: conditional, type: 'room-section', count: 1, context: 'Room section · 1 item' });
+    expect(rows[2]).toMatchObject({ key: conditional, type: 'section', count: 1, context: 'Section · 1 item · Shown by a rule' });
   });
 
   it('lists a nested container: its children only, one level down', () => {

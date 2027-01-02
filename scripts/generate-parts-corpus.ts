@@ -19,6 +19,8 @@
 import { readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { decodeCompositionPublication } from '../server/composition';
+import { corpusLightsSource, migrateW12Corpus } from './corpus-lights-source';
+import { ensureFixtureStyles } from './tilecontract-lib';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
@@ -45,8 +47,7 @@ const sources: J[] = [
   { id: 'speed', kind: 'ha-entity', entityId: lit('select.demo_fan_speed') },
   { id: 'auto-clean', kind: 'ha-entity', entityId: lit('input_boolean.demo_auto_clean') },
   { id: 'room', kind: 'ha-entity', entityId: lit('input_boolean.demo_room') },
-  { id: 'dock', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-    labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
+  corpusLightsSource('dock'),
 ];
 
 // Options
@@ -203,6 +204,8 @@ for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.j
 const familyCapabilities = new Map<string, Set<string>>();
 for (const item of cases.filter(entry => entry.outcome === 'accept')) {
   const draft = envelope(item);
+  migrateW12Corpus(draft);
+  ensureFixtureStyles(draft.document);
   item.tweak?.(draft);
   draft.capabilities = compileCompositionDocument(draft.document).capabilities;
   const found = familyCapabilities.get(item.family) ?? new Set<string>();
@@ -212,6 +215,8 @@ for (const item of cases.filter(entry => entry.outcome === 'accept')) {
 const written: J = {};
 for (const item of cases) {
   const draft = envelope(item);
+  migrateW12Corpus(draft);
+  ensureFixtureStyles(draft.document);
   let studioIssue: J | undefined;
   if (item.outcome === 'accept') {
     item.tweak?.(draft);

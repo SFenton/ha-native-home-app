@@ -53,14 +53,13 @@ const avatar = (props: J = {}, rest: J = {}, id = 'me'): J => node(id, 'avatar',
 const roomState: J = { id: 'room-state', kind: 'ha-entity', entityId: lit('switch.demo_room') };
 const demoSources = (envelope: J, ...extra: J[]) => { envelope.document.dataSources.push(...extra); };
 const roomProps = (kind: string): J => ({ kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] });
-const roomCard = (rest: J = {}): J => node('card', 'room-card', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('power'), ...rest });
-const roomChip = (rest: J = {}): J => node('chip', 'room-chip', { icon: symbol('square.grid.2x2'), binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: roomProps('light'), ...rest });
+const roomCard = (rest: J = {}): J => node('card', 'state-tile', { icon: symbol('square.grid.2x2'), binding: { entityId: 'switch.demo_room', styleId: 'switch-plain' }, props: {}, ...rest });
+const roomChip = (rest: J = {}): J => node('chip', 'status-pill', { icon: symbol('square.grid.2x2'), props: { value: lit('On'), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable' }, ...rest });
 const actionTile = (rest: J = {}): J => node('power', 'navigation-tile', {
   icon: symbol('power'), props: { selected: 'navigation-path', subtitle: lit('Power') }, action: push(), ...rest });
 const settingsLink = (rest: J = {}): J => node('prefs', 'settings-link', { icon: symbol('gearshape'), props: { subtitle: '', showsChevron: true }, action: push(), ...rest });
 const navTile = (rest: J = {}): J => node('nav', 'navigation-tile', { icon: symbol('house'), props: { selected: 'none', subtitle: lit('x') }, action: push(), ...rest });
-const stateChip = (rest: J = {}): J => node('status', 'status-chip', { props: { sourceId: 'lights', states: [{ state: 'active', appearance: { icon: symbol('lightbulb.fill'), fill: { type: 'standard' } } }],
-  fallback: { icon: symbol('lightbulb'), fill: { type: 'standard' } }, announcement: 'none' }, ...rest });
+const stateChip = (rest: J = {}): J => node('status', 'status-pill', { icon: symbol('lightbulb'), props: { value: read('lights', ['stateText']), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable' }, ...rest });
 
 // MARK: Chrome
 const HEADER: J = { id: 'native-header', type: 'shell-header', visibility: 'always',

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import Preview2, { previewWindows } from '../src/preview2/Preview2';
@@ -86,15 +87,25 @@ describe('a badge on each kind that carries one since sh.badge-nodes@1', () => {
   const badge = value(count);
   const kinds: [string, J][] = [
     ['navigation-tile', node('k', 'navigation-tile', { icon, props: { selected: 'none', subtitle: lit('Power') }, badge, action: push(home.pages[1].id) })],
-    ['room-card', node('k', 'room-card', { icon, binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: { kind: 'power', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] }, badge })],
-    ['room-chip', node('k', 'room-chip', { icon, binding: { sourceId: 'room-state', projection: 'room-state@1' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] }, badge })],
+    ['status-pill', node('k', 'status-pill', { icon, props: { value: lit('On'), unavailableText: 'Unavailable' }, badge })],
     ['settings-link', node('k', 'settings-link', { icon, props: { subtitle: '', showsChevron: true }, action: push(home.pages[1].id), badge })],
     ['state-tile', node('k', 'state-tile', { icon, binding: { entityId: 'light.demo_entity_307', styleId: 'light-power' }, props: {}, badge })],
   ];
   it.each(kinds)('draws the count on a %s', (_name, item) => { expect(badgeOf(draw([item]))?.textContent).toBe('3'); });
   it.each(kinds)('draws nothing on a %s for 0', (_name, item) => { expect(badgeOf(draw([item], { sensor: '0' }))).toBeNull(); });
+  it('keeps a pill badge in the trailing inline flow instead of over its label', () => {
+    const style = document.createElement('style');
+    const previewCss = readFileSync('src/preview2/preview2.css', 'utf8');
+    style.textContent = previewCss.match(/\.sh-preview2 \.sh-pill > \.sh-badge \{[^}]+\}/)?.[0] ?? '';
+    document.head.append(style);
+    try {
+      const badge = badgeOf(draw([kinds.find(item => item[0] === 'status-pill')![1]])) as HTMLElement;
+      expect(getComputedStyle(badge).position).toBe('static');
+      expect(getComputedStyle(badge).marginInlineStart).toBe('2px');
+    } finally { style.remove(); }
+  });
   it('puts a settings row\'s capsule before its chevron', () => {
-    const row = el(draw([kinds[3][1]]), 'k');
+    const row = el(draw([kinds.find(item => item[0] === 'settings-link')![1]]), 'k');
     const order = [...(row.matches('button') ? row : row.querySelector('button')!).children];
     expect(order.findIndex(child => child.classList.contains('sh-badge'))).toBeGreaterThan(-1);
     expect(order.findIndex(child => child.classList.contains('sh-badge'))).toBe(order.findIndex(child => child.tagName.toLowerCase() === 'svg') - 1);
@@ -119,6 +130,18 @@ describe('the spoken words in the preview', () => {
 
 describe('the header in the preview', () => {
   const profile = (shown: HTMLElement) => shown.querySelector<HTMLElement>('button[aria-label^="Profile"]')!;
+  it('sizes a circle badge at 18px in computed CSS', () => {
+    const style = document.createElement('style');
+    const previewCss = readFileSync('src/preview2/preview2.css', 'utf8');
+    style.textContent = previewCss.match(/\.sh-preview2 \.sh-circle \.sh-badge \{[^}]+\}/)?.[0] ?? '';
+    document.head.append(style);
+    try {
+      const badge = profile(draw([], { chrome: [headerItem({ badge: value(count) })] })).querySelector<HTMLElement>('.sh-badge')!;
+      expect(badge).not.toBeNull();
+      expect(getComputedStyle(badge).height).toBe('18px');
+      expect(getComputedStyle(badge).minWidth).toBe('18px');
+    } finally { style.remove(); }
+  });
   it('draws the fixed grey stand-in when there is no profile block, as native shows the photo first', () => {
     const button = profile(draw([], { chrome: [headerItem()] }));
     const disc = button.querySelector('.sh-avatar-disc')!;

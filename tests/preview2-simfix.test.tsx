@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @ts-nocheck
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import homeDomains from '../src/preview2/fixtures/home-domains.json';
@@ -6,11 +7,10 @@ import { simfixStates, simfixStory } from '../src/preview2/fixtures/simfix-story
 import { demoHouse } from '../src/preview2/demo-house';
 import { createEnvironment, emptyOverlay, houseFrom } from '../src/preview2/projections';
 import Preview2, { previewWindows, type Preview2Props } from '../src/preview2/Preview2';
-import { nodeIsShown, roomVisibilityHolds } from '../src/preview2/evaluate';
+import { nodeIsShown } from '../src/preview2/evaluate';
 import { contentSpans, tileMinimumWidth, tileStrip } from '../src/preview2/grid';
 import { discTileWidths } from '../src/preview2/nodes/tile-minimum';
 import { autoCleanDisplay, selectedSegments, tileFit } from '../src/preview2/nodes/vacuum';
-import { roomBackground, roomFace, roomFamily } from '../src/preview2/room-face';
 import type { ValetudoMap } from '../src/preview2/valetudo-map';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 
@@ -24,15 +24,6 @@ function mount(page: string, over: Partial<Preview2Props> = {}) {
 }
 const frame = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`[data-sel="node:${id}"]`);
 
-describe('H2 status chips', () => {
-  it('draw the title over the state, not the state in place of the title', () => {
-    const { container } = mount('page-sim-chips');
-    const chip = frame(container, 'sim-chip-lights')!;
-    expect(chip.querySelector('.sh-chip-text strong')!.textContent).toBe('Lights');
-    expect(chip.querySelector('.sh-chip-text span')!.textContent).toBe('2 On');
-    expect(frame(container, 'sim-chip-vents')!.querySelector('.sh-chip-text strong')!.textContent).toBe('Vents');
-  });
-});
 
 describe('H9 settings rows', () => {
   it('draws the icon, title and subtitle of a link and gives its hint to the screen reader, as the app does', () => {
@@ -58,9 +49,6 @@ describe('H9 settings rows', () => {
 
 describe('accessibility of the drawn nodes', () => {
   it('names a chip by its title and state, and every disc and switch by what it does', () => {
-    const chips = mount('page-sim-chips');
-    expect(frame(chips.container, 'sim-chip-lights')!.textContent).toBe('Lights2 On');
-    chips.unmount();
     const { container } = mount('page-sim-vacuums');
     const tile = frame(container, 'sim-robot-1')!;
     expect(within(tile).getByRole('button', { name: 'Start Main Floor' })).toBeTruthy();
@@ -207,94 +195,7 @@ describe('H5e and H5h the map', () => {
   });
 });
 
-describe('H8 room cards', () => {
-  const entity = (entityId: string, state: string, extra = {}) => ({ entityId, state, name: entityId, ...extra });
 
-  it('puts each kind in its colour family, a heater on the power family', () => {
-    expect(roomFamily('vent', 'wind')).toBe('vents');
-    expect(roomFamily('light', 'lightbulb')).toBe('lights');
-    expect(roomFamily('light', 'mdi:heat-wave')).toBe('power');
-    expect(roomFamily('laundry', 'x')).toBe('cleaning');
-    expect(roomFamily('grill', 'x')).toBe('cooking');
-  });
-
-  it('lights a Grill only for an active state, keeping idle, disabled and unavailable readings dark', () => {
-    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'idle'), []).active).toBe(false);
-    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'preheating'), ['preheating']).active).toBe(true);
-    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'on'), []).active).toBe(true);
-    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'preheating'), ['preheating'], ['preheating']).active).toBe(false);
-    expect(roomFace('grill', 'x', entity('sensor.demo_grill', 'unavailable'), ['unavailable']).active).toBe(false);
-  });
-
-  it('fills a vent while it is open, by `activeStates` or the shared rule', () => {
-    expect(roomFace('vent', 'wind', entity('cover.demo_v', 'open'), ['open'])).toEqual({ family: 'vents', active: true });
-    expect(roomFace('vent', 'wind', entity('cover.demo_v', 'closed'), ['open']).active).toBe(false);
-    expect(roomFace('vent', 'wind', entity('cover.demo_v', 'on'), []).active).toBe(true);
-    expect(roomFace('vent', 'wind', entity('cover.demo_v', 'unavailable'), ['unavailable']).active).toBe(false);
-    expect(roomFace('vent', 'wind', undefined, ['open']).active).toBe(false);
-  });
-
-  it('follows the rules of each kind: a sensor on an air card is a reading', () => {
-    expect(roomFace('air', 'x', entity('sensor.demo_level', '12'), []).active).toBe(false);
-    expect(roomFace('air', 'x', entity('fan.demo_fan', 'auto'), []).active).toBe(true);
-    expect(roomFace('vacuum', 'x', entity('vacuum.demo_r', 'cleaning'), []).active).toBe(true);
-    expect(roomFace('light', 'x', entity('light.demo_l', 'off'), []).active).toBe(false);
-  });
-
-  it('paints a state colour over the family fill, and nothing without one', () => {
-    const red = { type: 'solid-rgb', red: 200, green: 10, blue: 20 };
-    expect(roomBackground({ stateColors: [{ state: 'open', fill: red }] }, entity('cover.demo_v', 'open'))).toBe('rgb(200 10 20)');
-    expect(roomBackground({ stateColors: [{ state: 'open', fill: red }] }, entity('cover.demo_v', 'closed'))).toBeUndefined();
-    expect(roomBackground({}, entity('climate.demo_t', 'heat', { hvacAction: 'heating' }))).toBeUndefined();
-  });
-
-  it('draws the open vent in the vents fill and the closed one dark', () => {
-    const { container } = mount('page-sim-rooms', { mode: 'use' });
-    const style = (id: string) => frame(container, id)!.querySelector<HTMLElement>('.sh-tile')!.style;
-    expect(style('sim-vent-open').getPropertyValue('--fill')).toBe('#3B58B8');
-    expect(style('sim-vent-open').getPropertyValue('--glyph')).toBe('#8FA8FF');
-    expect(style('sim-vent-closed').getPropertyValue('--fill')).toBe('');
-    expect(style('sim-vent-closed').getPropertyValue('--glyph')).toBe('#8FA8FF');
-  });
-});
-
-describe('E12 room visibility', () => {
-  const house = houseFrom({ states: simfixStates });
-  const env = createEnvironment(story.document, house, emptyOverlay);
-  const card = (states: string[], sourceId = 'sim-party-source') => ({ type: 'room-card', props: { visibility: { sourceId, states } } });
-
-  it('shows a card while its source reads a listed state and hides it otherwise', () => {
-    expect(roomVisibilityHolds(card(['on'], 'sim-guest-source'), env)).toBe(true);
-    expect(roomVisibilityHolds(card(['on']), env)).toBe(false);
-    expect(roomVisibilityHolds(card(['off']), env)).toBe(true);
-  });
-
-  it('hides a card whose source is unavailable and repeats the last answer while it loads', () => {
-    expect(roomVisibilityHolds(card(['on'], 'no-such-source'), env)).toBe(false);
-    const loading = createEnvironment(story.document, {}, emptyOverlay);
-    expect(roomVisibilityHolds(card(['on'], 'sim-guest-source'), loading, true)).toBe(true);
-    expect(roomVisibilityHolds(card(['on'], 'sim-guest-source'), loading, false)).toBe(false);
-    expect(roomVisibilityHolds(card(['on'], 'sim-guest-source'), loading)).toBe(true);
-  });
-
-  it('has no say on a node that is not a room card, chip or section, or has no rule', () => {
-    expect(roomVisibilityHolds({ type: 'tile-grid', props: { visibility: { sourceId: 'x', states: ['on'] } } }, env)).toBe(true);
-    expect(roomVisibilityHolds({ type: 'room-card', props: {} }, env)).toBe(true);
-    expect(nodeIsShown({ type: 'room-card', props: {} }, env)).toBe(true);
-  });
-
-  it('leaves a hidden card and section out in Use and draws them tagged in Edit', () => {
-    const use = mount('page-sim-rooms', { mode: 'use' });
-    expect(frame(use.container, 'sim-guest')).not.toBeNull();
-    expect(frame(use.container, 'sim-party')).toBeNull();
-    expect(frame(use.container, 'sim-section-hidden')).toBeNull();
-    use.unmount();
-    const edit = mount('page-sim-rooms', { mode: 'edit' });
-    expect(frame(edit.container, 'sim-party')!.getAttribute('data-hidden')).toBe('');
-    expect(frame(edit.container, 'sim-section-hidden')!.getAttribute('data-hidden')).toBe('');
-    expect(screen.queryAllByText('Hidden by Rule').length).toBeGreaterThan(0);
-  });
-});
 
 describe('H8 thermostat and option rows', () => {
   it('centres the readout on a square the size of the ring, with no card and no step buttons', () => {

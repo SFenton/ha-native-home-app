@@ -14,7 +14,8 @@ describe('read-only observation', () => {
       const original = run(baseline, false), originalObserved = run(baseline, true), current = run(process.cwd(), false), observed = run(process.cwd(), true);
       expect(Object.keys(original.answers).length).toBeGreaterThan(900);
       const changed = new Set(['evaluation/date-hour-without-clock.json', 'evaluation/date-time-without-clock.json']);
-      const comparable = (answers: Record<string, string>) => Object.fromEntries(Object.entries(answers).filter(([key]) => !key.startsWith('evaluation/w04-') && !key.startsWith('pipelines/w04-') && key !== 'evaluation/bound-v2-rgb-fill.json' && !changed.has(key)));
+      const comparable = (answers: Record<string, string>) => Object.fromEntries(Object.entries(answers).filter(([key]) => !key.startsWith('evaluation/w04-') && !key.startsWith('pipelines/w04-') && !key.startsWith('evaluation/page-visits-') && key !== 'evaluation/bound-v2-rgb-fill.json' && !changed.has(key)));
+
       expect(comparable(current.answers)).toEqual(comparable(original.answers));
       expect(observed.answers).toEqual(current.answers);
       expect(originalObserved.answers).toEqual(original.answers);

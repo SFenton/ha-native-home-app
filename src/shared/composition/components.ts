@@ -167,6 +167,8 @@ export function fieldKind(node: unknown, field: string): ComponentStringKind | u
   const own = readField(node, field);
   if (typeof own !== 'string') return undefined;
   const parentType = parent !== null && typeof parent === 'object' ? Reflect.get(parent, 'type') : undefined;
+  if (steps[0] === 'inputs' && steps[1] === 'request' && steps[2] === 'entityIds' && /^\d+$/.test(steps[3] ?? '') && steps[4] === 'value' && parentType === 'literal') return 'entity-id';
+  if (steps.length === 2 && steps[0] === 'props' && last === 'header' && node && typeof node === 'object' && 'type' in node && node.type === 'section') return 'text';
   if (last === 'pageId') return 'page-id';
   if (last === 'modalId') return 'modal-id';
   if (last === 'stateId') return 'state-id';

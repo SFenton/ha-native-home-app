@@ -29,5 +29,7 @@
 .w2-scope button.w2-add-back { align-self: flex-start; border-color: transparent; color: var(--w2-link); }
 .w2-add-templates h3 { margin: 8px 0; font-size: 13px; }
 .w2-add-templates { overflow-y: auto; max-height: 340px; }
-.w2-template-preview { position: relative; flex: none; overflow: hidden; align-self: center; display: grid; align-content: start; background: var(--w2-field); border-radius: 12px; }
+.w2-template-preview { position: relative; flex: none; overflow: visible; align-self: center; display: grid; align-content: start; background: #111622; color: #fff; color-scheme: dark; border-radius: 12px; }
 .w2-template-preview > * { min-width: 0; }
+.w2-template-canvas { padding: 8px; box-sizing: border-box; }
+.w2-template-preview[data-card] .w2-template-canvas { position: absolute; top: 0; left: 0; }

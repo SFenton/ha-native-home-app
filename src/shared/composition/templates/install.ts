@@ -82,7 +82,7 @@ export function installTemplate(document: CompositionDocument, template: MakerTe
   }
   if (entries.length >= COMPONENT_LIMITS.entries) throw new Error('The document can hold at most 100 component library entries.');
   const required = new Set<StateStyleDefinition>();
-  for (const style of template.styles) if (style.id === (template.entry.node.type === 'state-tile' ? template.entry.node.binding.styleId : undefined)) required.add(style);
+  for (const style of template.styles) if (bodyNodes(template.entry.node).some(node => node.type === 'state-tile' && node.binding.styleId === style.id)) required.add(style);
   const selected = styleFor(template, entity);
   if (selected) required.add(selected);
   if (!template.questions.some(question => question.role === 'style')) for (const style of template.styles) required.add(style);
@@ -97,7 +97,11 @@ export function installTemplate(document: CompositionDocument, template: MakerTe
   }
   const id = freeId(template.id, new Set(entries.map(item => item.id)));
   const node = template.entry.node;
-  const body = node.type === 'state-tile' && node.binding.styleId && styleIds[node.binding.styleId] ? { ...node, binding: { ...node.binding, styleId: styleIds[node.binding.styleId] } } : node;
+  const rewrite = (node: CompositionNode): CompositionNode => {
+    const next = mapChildren(node, rewrite);
+    return next.type === 'state-tile' && next.binding.styleId && styleIds[next.binding.styleId] ? { ...next, binding: { ...next.binding, styleId: styleIds[next.binding.styleId] } } : next;
+  };
+  const body = rewrite(node);
   const built = fallbackBody(document, { ...template.entry, id, node: body });
   return { document: { ...document, ...(next.length !== styles.length ? { stateStyles: { type: 'state-styles@1', styles: next } } : {}), componentLibrary: [...entries, built] },
     installed: { entry: built, params: built.params ?? [], styleIds } };
@@ -117,15 +121,16 @@ export function withTemplates(document: CompositionDocument, needs: readonly Tem
   return { document, installed };
 }
 
-export function templateRef(template: MakerTemplate, id: string, installed: InstalledTemplate, options: { entityId?: string; deviceClass?: string; name?: string; title?: string; icon?: string; styleId?: string; follow?: Json; values?: Record<string, Json> } = {}): ComponentRefNode {
+export function templateRef(template: MakerTemplate, id: string, installed: InstalledTemplate, options: { entityId?: string; entities?: Readonly<Record<string, string>>; deviceClass?: string; name?: string; title?: string; icon?: string; styleId?: string; follow?: Json; values?: Record<string, Json> } = {}): ComponentRefNode {
   const entry = installed.entry, params = entry.params ?? installed.params;
   const entityId = options.entityId ?? template.sample.entityId;
   const entity = { entityId, deviceClass: options.deviceClass };
   const args = defaultArgs(entry) ?? {}, values: Record<string, Json> = {};
+  const first = template.questions.find(question => question.role === 'entity');
   for (const question of template.questions) {
     const param = params.find(item => item.name === question.param);
     if (!param) continue;
-    if (question.role === 'entity' && param.kind === 'entity-id') args[param.name] = entityId;
+    if (question.role === 'entity' && param.kind === 'entity-id') args[param.name] = options.entities?.[question.param] ?? (question === first ? options.entityId ?? template.sample.entityId : undefined) ?? template.sample.entities?.[question.param]?.entityId ?? args[param.name];
     if (question.role === 'title' && param.kind !== 'value') args[param.name] = options.name?.trim() || options.title?.trim() || (typeof args[param.name] === 'string' && args[param.name] ? args[param.name] : question.initial?.(entity) || template.name);
     if (question.role === 'icon' && param.kind !== 'value') args[param.name] = options.icon ?? question.initial?.(entity) ?? args[param.name] ?? '';
     if (question.role === 'style' && param.kind === 'value') {

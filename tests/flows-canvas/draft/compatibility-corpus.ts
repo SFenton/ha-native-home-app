@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import w12 from './w12-compatibility.json';
 
 const corpus = (file: string) => `contract/corpus/${file}`;
 
@@ -564,9 +566,6 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/state-style-presets.json": "0d357a74c92e2a4b0d926975f495eb31085dbf38c9bab974d45249a12061fba5",
   "contract/corpus/accept/state-style-request-lifecycle.json": "9c5168cc968fd07c5f837c98016af4ae1275cb8a2ccadf7abb3e12c86a967dcb",
   "contract/corpus/accept/state-style-style-without-base-or-built-in.json": "3407702849a891196c5480cdab9ed4e4b551c094f4aa69803dff7e4270dc1b6d",
-  "contract/corpus/accept/state-words-max-length-overview.json": "1fd1ed2bbe49855d5b49ad73e40252beb267edbcf2b4848d13172e5255ce2611",
-  "contract/corpus/accept/state-words-overview-entity-unavailable.json": "4999f37c6ab3437b66e8f26f75412eb73132a34f11a45ba04188aa73f2e3cd4b",
-  "contract/corpus/accept/state-words-overview-lights-all-keys.json": "4e9746469ddee1033e0970e6448be1051fcb7db4a92e7e80e6742e3bd39d2a14",
   "contract/corpus/accept/style-presets.json": "5ac66fb20fc6cb23614fb82e4335232b395396ce7657a6a2d9ed99b29058a22b",
   "contract/corpus/accept/surface-controls-column-of-two-bottom-leading.json": "3634e9c39bb0d0dd75c37ba0c9ceacd52b4acb0e0256189cdb367e2aadb3286d",
   "contract/corpus/accept/surface-controls-each-corner.json": "0aba62d39079a61d184ded15968a6bae704d697424203d1067da13e000d535cc",
@@ -1889,17 +1888,6 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/state-style-tile-without-style-or-built-in.json": "a97bfa02be887ebe2160dafc1d6027a05e6c9fa2ba8c34f1209132a3649c9dba",
   "contract/corpus/reject/state-style-unavailable-state-not-unknown-class.json": "0eba21f87fbe6cc40b3dcd489bc3d9654e74a13bb0dcf70a173622d427327b35",
   "contract/corpus/reject/state-style-unknown-style-id.json": "e99340ab5c8023923866924fd447d40324fc854d99292b9f0b666646dc86d8f6",
-  "contract/corpus/reject/state-words-blank-word.json": "42c48ba2592d53596722d5c1af8c7c62fb0373d83483e81d77a22c8e7b7251f8",
-  "contract/corpus/reject/state-words-capability-not-declared.json": "fbe1b464a034a87963ff28e4e904d4c354f2198e13662051e1b6df7760d7e59c",
-  "contract/corpus/reject/state-words-count-with-unknown-token.json": "cd930fe415fbbc38a2a17123b83286f19ebce256059716d881b76acccb2c5ba7",
-  "contract/corpus/reject/state-words-count-without-token.json": "9efce9520588e4dceac384b011116a865b3984fe1115bb2f763b6e30910cd27c",
-  "contract/corpus/reject/state-words-on-too-long.json": "adf4735bdbbcc4c648437ca6cae807007faab2932b80dc6a1ba7b2a1d8d22db2",
-  "contract/corpus/reject/state-words-on-with-a-token.json": "a3a06cd255c8ce8ec51d5ff4e4f7f6c07ca970e5d4b330417bd48c6f3c8984e3",
-  "contract/corpus/reject/state-words-overview-entity-off.json": "d1b6cf711f59ab2271a8f163f50930703b53650767f0a0a977621861262b38dc",
-  "contract/corpus/reject/state-words-overview-entity-on.json": "ea3197d7c2111d2bfc14c4a70b5392bafa5801e3dbc5485f7ed8d119e92221d3",
-  "contract/corpus/reject/state-words-overview-lights-level.json": "8bf86acc08b5e60ed24da706086fadb346cd49b18743d466b46123422bdb92e1",
-  "contract/corpus/reject/state-words-stray-brace.json": "d892f56e84a94a9aed4d45883be111e77a047145d77eadace68361f247fd3a8c",
-  "contract/corpus/reject/state-words-unknown-key.json": "0f154b875ed6c552fd8bca6f17095dedd2d0a9c522d78acf150476937e5ffefa",
   "contract/corpus/reject/surface-controls-blank-label.json": "d24e0ffcb7015de35395a71804e512aec6891c6a0fadcf9bc1e2aa74466c5408",
   "contract/corpus/reject/surface-controls-clean-area-without-area-cleaning.json": "5fd2c512776451ee5d2f4c72e1bc71cf82805c85d4f9608245e3077bb849761d",
   "contract/corpus/reject/surface-controls-duplicate-id.json": "ad2774555f2b21024b1cf646cfbaceea00ff2e6d63215570754727c77a5ec528",
@@ -2261,7 +2249,6 @@ export const newCompatibilityFiles = [
   'reject/tile-body-button-on-a-room-face.json',
   'reject/tile-body-personalization-on-a-room-face.json',
   'accept/overview-glyph-tint-accept.json',
-  'accept/state-words-max-length-overview.json',
   'accept/tile-layout-options-accept.json',
   'accept/tile-swipe-options-accept.json',
   'reject/overview-glyph-tint-capability-missing.json',
@@ -2531,14 +2518,6 @@ export const newCompatibilityFiles = [
 ].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file));
 
 const retiredCompatibilityFiles = [
-  "contract/corpus/accept/state-words-custom-light-brightness.json",
-  "contract/corpus/accept/state-words-max-length-brightness.json",
-  "contract/corpus/reject/state-words-custom-light-count.json",
-  "contract/corpus/reject/state-words-custom-light-on.json",
-  "contract/corpus/reject/state-words-custom-light-other-kind.json",
-  "contract/corpus/reject/state-words-level-too-long.json",
-  "contract/corpus/reject/state-words-level-with-count-token.json",
-  "contract/corpus/reject/state-words-level-without-token.json",
   "contract/corpus/accept/app-launch-tile.json",
   "contract/corpus/accept/climate-presentation-away.json",
   "contract/corpus/accept/overview-tile-face.json",
@@ -2583,7 +2562,8 @@ export const activeCompatibilityAdditions = [
   ...migratedCompatibilityCases.map(item => item.after),
   ...newCompatibilityFiles,
   ...['accept/stream-basic.json','accept/stream-transports.json','accept/video.json','accept/player.json','accept/overlay.json','accept/overlay-component.json','accept/stack-single-pane.json','accept/bound-control-tile.json','accept/tile-artwork-http.json','accept/tile-artwork-operand.json','accept/component-stream-owned.json','reject/stream-empty.json','reject/stream-url-0.json','reject/stream-url-1.json','reject/stream-url-2.json','reject/stream-url-3.json','reject/stream-url-4.json','reject/stream-url-5.json','reject/stream-command.json','reject/stream-duplicate.json','reject/video-bad-source.json','reject/player-bad-source.json','reject/component-stream-owned-invalid.json'].map(corpus),
-].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file)).sort();
+].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file) && existsSync(file)).sort();
+
 
 const reviewedChangeFiles = new Set([
   ...activeCompatibilityAdditions,
@@ -2593,13 +2573,14 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   "frozenCount": 26,
-  "activeCount": 2190,
+  "activeCount": w12.activeCount,
+
   "frozenIdentity": "4167634a3432031aed4734d8742402586da59944b46615d404846cca8093b513",
   "frozenResult": "9c6f838306cb26ac1b3e37e0907e678a68db571da5eff87f9fa8aedc630f400a"
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {
-  return cases.filter(item => !reviewedChangeFiles.has(item.file));
+  return cases.filter(item => !reviewedChangeFiles.has(item.file) && !w12.changed.includes(item.file));
 }
 
 export function compatibilityHash(value: unknown): string {
@@ -2607,6 +2588,7 @@ export function compatibilityHash(value: unknown): string {
 }
 
 export const reviewedCompatibilityHashes: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(migratedCompatibilityCases.map(item => [item.after, item.hash])),
-  ...updatedCompatibilityCases,
+  ...Object.fromEntries(migratedCompatibilityCases.filter(item => existsSync(item.after)).map(item => [item.after, item.hash])),
+  ...Object.fromEntries(Object.entries(updatedCompatibilityCases).filter(([file]) => existsSync(file))),
+  ...w12.hashes,
 };

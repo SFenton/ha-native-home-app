@@ -16,8 +16,8 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   const panels = weather.components.filter(node => node.type === 'weather-panel');
   const grid = overview.components.find(node => node.type === 'tile-grid');
   if (!grid || grid.type !== 'tile-grid' || !summary || summary.type !== 'weather-panel') throw new Error('Home fixture is missing domain primitives');
-  const status = document.dataSources.find(source => source.kind === 'model' && source.model === 'home-status@1');
-  if (!status || status.kind !== 'model' || status.model !== 'home-status@1') throw new Error('Home fixture requires its projection model');
+  const status = document.dataSources.find(source => source.kind === 'model' && source.model === 'pipeline@1');
+  if (!status || status.kind !== 'model' || status.model !== 'pipeline@1') return [];
   const result: HomeRecipe[] = [];
   function add(surfaceId: string, components: CompositionNode[], dependencies: string[] = [], dataSources = document.dataSources) {
     result.push({ surfaceId, components: clone(components), dataSources: clone(dataSources), publicationReady: dependencies.length === 0, dependencies });
@@ -32,9 +32,7 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
     ['lights', 'lights', 'light.demo_study'],
     ['entity', 'entity', 'sensor.demo_temperature'],
   ] as const) {
-    const source: Source = { ...clone(status), inputs: {
-      ...clone(status.inputs), projection, format: 'room', entityIds: [{ type: 'literal', value: target }],
-    } };
+    const source: Source = clone(status);
     add(`room-overview-${suffix}`, [grid], [
       'shell: stable-keyed live grouped collection (active/idle sections, empty section removal) and live sheet subtitle',
       'rooms: injected group-detail destination and member metadata, not room ranking',

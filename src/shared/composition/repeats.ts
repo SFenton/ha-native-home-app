@@ -25,7 +25,8 @@ export const REPEAT_MIN_PLACES = 2;
 export const REPEAT_MIN_TILE_PLACES = 2;
 
 /** The node types that are tiles: what "tiles" and a single-tile repeat mean. */
-export const tileTypes = new Set(['navigation-tile', 'state-tile', 'room-card', 'room-overview-tile']);
+export const tileTypes = new Set(['navigation-tile', 'state-tile', 'camera-tile']);
+
 /** The longest string an argument may hold (the contract's `args` limit). */
 const ARG_MAX = 240;
 

@@ -28,6 +28,14 @@ import { WorkspaceDataProvider } from '../workspace2/pickers/WorkspaceData';
 import { createCompositionDocument } from '../shared/composition/workspace';
 import { cameraViewer } from '../shared/composition/templates/camera-viewer';
 import { cameraTile } from '../shared/composition/templates/camera-tile';
+import { houseFrom } from './projections';
+import type { UseRecords } from './flow-records';
+
+const w12Records: UseRecords = (_id, inputs) => {
+  const request = inputs.request;
+  return { state: 'ready', records: request.type === 'none' && request.value.type === 'literal' && Array.isArray(request.value.value) ? request.value.value : [] };
+};
+
 
 /**
  * A story page for the 2.0 preview, mounted only in development at `/?preview2=1` until the workspace shell hosts it. It
@@ -64,8 +72,20 @@ export default function Harness() {
   const follow = useMemo(() => query.get('fixture') === 'follow' ? followStory() : undefined, [query]);
   const w04 = useMemo(() => query.get('fixture') === 'w04' ? w04Story() : undefined, [query]);
   const w08 = useMemo(() => query.get('fixture') === 'w08' ? w08Story() : undefined, [query]);
+  const w12 = query.get('fixture') === 'w12';
   const w04Request = useMemo(() => w04 ? w04Transport() : undefined, [w04]);
   useEffect(() => {
+    if (w12) {
+      void import('../../tests/fixtures/w12-evidence.json').then(module => {
+        const next = structuredClone(module.default) as unknown as CompositionDocument;
+        const badge = query.get('badge');
+        if (badge) for (const group of next.navigation.chrome.groups) for (const item of group.items) if (item.type === 'shell-header' && item.profile) {
+          item.profile.badge = badge === 'none' ? { type: 'none' } : { type: 'value', value: { type: 'literal', value: '9+' }, spoken: { type: 'literal', value: '12 items need attention' } };
+        }
+        setDocument(next);
+      });
+      return;
+    }
     if (w08) { setDocument(w08.document); return; }
     if (query.get('fixture') === 'camera-viewer') {
       const next = createCompositionDocument('camera-viewer');
@@ -108,8 +128,17 @@ export default function Harness() {
       }
       setDocument(next);
     });
-  }, [query, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04, w08]);
+  }, [query, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04, w08, w12]);
   const house = useMemo(() => {
+    if (w12) {
+      const state = query.get('state');
+      const unavailable = state === 'unavailable', mixed = state === 'mixed';
+      return houseFrom({ states: [
+        { entityId: 'light.demo_a', name: 'First Light', state: unavailable ? 'unavailable' : 'on', brightness: 180 },
+        { entityId: 'light.demo_b', name: 'Second Light', state: unavailable ? 'unavailable' : mixed ? 'off' : 'on', brightness: 180 },
+        { entityId: 'sensor.demo_temperature', name: 'Temperature', state: unavailable ? 'unavailable' : '21.5', attributes: { unit_of_measurement: '°C' } },
+      ], currentUser: { id: 'viewer', name: 'Demo Viewer', isOwner: false, isAdmin: false } });
+    }
     const base = document ? w08 ? w08.house : w04 ? w04.house : follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined;
     if (!base || !document || query.get('schedule') !== 'grouped') return base;
     const node = document.pages[2]?.components.find(node => node.type === 'schedule-editor');
@@ -119,14 +148,16 @@ export default function Harness() {
     const id = source.entityId.value, states = new Map(base.states);
     states.set(id, { entityId: id, name: 'Schedule', state: 'on', attributes: { schedule: { version: 1, entries: [{ id: 'morning', label: 'Morning', days: ['monday', 'tuesday'], time: '07:00' }, { id: 'later', label: 'Later', days: ['monday'], time: '09:00' }] } } });
     return { ...base, states };
-  }, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04, w08, query]);
+  }, [document, devices, asks, simfix, fidtiles, mapctl, wgstyle, fidpanels, fidcamlists, wgflow, wgchart, wgchartflow, wgdial, formflow, follow, w04, w08, w12, query]);
   if (!document || !house) return <p>Loading the fixture…</p>;
   const shown = surface ?? { kind: 'page' as const, id: document.navigation.initialPageId };
   const bezel = query.get('bezel') !== '0';
   return <div style={{ display: 'grid', gridTemplateColumns: query.get('panel') === '0' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 280px', height: '100vh', background: '#e9eaee', font: '13px system-ui' }}>
     <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host" data-capture={query.get('capture') === '1' ? '' : undefined}><WorkspaceDataProvider document={document} house={house} flowRequest={w04Request} flowServices={w04 ? w04Services : undefined}><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
-      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={query.get('appearance') === 'light' ? 'light' : studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined} entityPicture={query.get('picture') === 'fake' ? fakePicture : undefined} streamPhase={query.get('phase') ?? undefined}
-      deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={w08 ? w08Records : w04 ? w04Records : wgflow || wgchartflow ? wgflowRecords : undefined}/></WorkspaceDataProvider></div>
+      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} textScale={query.has('scale') ? Number(query.get('scale')) : undefined} appearance={query.get('appearance') === 'light' ? 'light' : studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined} entityPicture={query.get('picture') === 'fake' ? fakePicture : undefined} streamPhase={query.get('phase') ?? undefined}
+      formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined}
+      deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={w12 ? w12Records : w08 ? w08Records : w04 ? w04Records : wgflow || wgchartflow ? wgflowRecords : undefined}/></WorkspaceDataProvider></div>
+
     {query.get('panel') !== '0' && <aside style={{ padding: 12, overflow: 'auto' }}>
       <button onClick={() => setMode(mode === 'edit' ? 'use' : 'edit')}>Mode: {mode}</button>
       <p data-testid="surface">{shown.kind}:{shown.id}</p><p data-testid="selection">{selection ?? 'none'}</p>

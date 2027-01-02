@@ -50,7 +50,7 @@ export interface FoldedGridOptions {
   minimums?: readonly number[];
   /** `shortRow: share` fills short rows; `leading` leaves them. */
   fill: boolean;
-  /** Whether the grid avoids the fold (`fold: page`; always for alarm modes and room-section grids). Never in a sheet or a column pane. */
+  /** Whether the grid avoids the fold (`fold: page`; always for alarm modes and section grids). Never in a sheet or a column pane. */
   follows: boolean;
 }
 

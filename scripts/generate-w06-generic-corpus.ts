@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { migrateW12Corpus } from './corpus-lights-source';
 import path from 'node:path';
 import { compositionAssetManifestHash } from '../server/composition';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
@@ -37,7 +38,7 @@ const cases: { name: string; nodes: CompositionNode[]; assets?: boolean; tweak?:
   { name: 'tile-artwork-entity-picture', nodes: [artwork({ type: 'entity-picture', sourceId: 'entity' })] },
   { name: 'tile-artwork-missing-asset', nodes: [artwork({ type: 'asset', assetId: 'missing' })], issue: { code: 'invalid_reference', pointer: '/document/pages/0/components/0/props/artwork/assetId' } },
   { name: 'tile-artwork-missing-source', nodes: [artwork({ type: 'entity-picture', sourceId: 'missing' })], issue: { code: 'invalid_reference', pointer: '/document/pages/0/components/0/props/artwork/sourceId' } },
-  { name: 'tile-artwork-source-kind', nodes: [artwork({ type: 'entity-picture', sourceId: 'model' })], tweak: doc => { doc.dataSources.push({ id: 'model', kind: 'model', model: 'home-status@1', inputs: { projection: 'entity', format: 'item', entityIds: [literal('switch.example')] }, labels: { idle: 'Idle', active: 'Active', countSuffix: '', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } }); }, issue: { code: 'binding_type', pointer: '/document/pages/0/components/0/props/artwork/sourceId' } },
+  { name: 'tile-artwork-source-kind', nodes: [artwork({ type: 'entity-picture', sourceId: 'model' })], tweak: doc => { doc.dataSources.push({ id: 'model', kind: 'model', model: 'pipeline@1', inputs: { title: 'Model', parameters: [], request: { type: 'none', value: literal('x') }, steps: [], output: { kind: 'scalar' }, schema: { kind: 'string' } } }); }, issue: { code: 'binding_type', pointer: '/document/pages/0/components/0/props/artwork/sourceId' } },
   { name: 'tile-artwork-backdrop', nodes: [artwork({ type: 'asset', assetId: 'picture' })], assets: true, tweak: doc => { doc.assets[0] = { ...asset, role: 'backdrop' }; }, issue: { code: 'invalid_combination', pointer: '/document/pages/0/components/0/props/artwork/assetId' } },
   { name: 'tile-artwork-projected', nodes: [artwork({ type: 'entity-picture', sourceId: 'entity' })], tweak: doc => { const tile = doc.pages[0].components[0] as Extract<CompositionNode, { type: 'state-tile' }>; tile.binding = { sourceId: 'entity', projection: 'tile-face@1' }; }, issue: { code: 'unknown_field', pointer: '/document/pages/0/components/0/props/artwork' } },
   { name: 'navigation-selected', nodes: [{ id: 'nav', type: 'navigation-tile', title: 'Nav', layout: { span: 1 }, icon, props: { selected: 'navigation-path', subtitle: literal('Subtitle') }, action }] },
@@ -51,6 +52,7 @@ const cases: { name: string; nodes: CompositionNode[]; assets?: boolean; tweak?:
 index.cases = index.cases.filter((item: { file: string }) => !names.some(name => item.file === `accept/${name}.json` || item.file === `reject/${name}.json`));
 for (const item of cases) {
   const doc = document(item.nodes, item.assets);
+  migrateW12Corpus(doc);
   item.tweak?.(doc);
   let issue: { code: string; pointer: string } | undefined;
   let capabilities: string[] = [];

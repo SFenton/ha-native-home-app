@@ -12,7 +12,8 @@ import { evaluateOperand } from './evaluate';
 import { resolveAction } from '../shared/composition/evaluator';
 import { attributeOf } from './projections';
 import { buildDocumentIndex, type SelectionKey } from './model';
-import { activeArguments, currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, tabStack, type NavAction, type NavState, type NavSurface } from './navigation';
+import { activeArguments, currentSurface, initialNav, navigateTo, openedPage, reduceNavigation, sameSurface, tabStack, type NavAction, type NavState, type NavSurface } from './navigation';
+import { prunePageVisits, recordPageVisit } from '../shared/composition/page-visits';
 import { apiUrl } from '../api';
 import { createPreviewActionEngine, deliverCall, type ActionOutcomeMode } from './action-executor';
 import { ActionToast } from './ActionToast';
@@ -171,8 +172,23 @@ export default function Preview2(props: Preview2Props) {
     latest.current = { ...from, nav: next };
     setNav(next);
     const before = currentSurface(from.document, from.nav), after = currentSurface(from.document, next);
-    if (!sameSurface(before, after)) { if (before.kind === 'modal' && from.overlay.streams) { const streams = Object.fromEntries(Object.entries(from.overlay.streams).map(([id, state]) => [id, { ...state, muted: true }])); from.onOverlayChange({ ...from.overlay, streams }); } from.onSurfaceChange(after); }
+    const page = openedPage(from.document, from.nav, next);
+    if (from.mode === 'use' && page && from.document.dataSources.some(source => source.kind === 'model' && source.model === 'app-state@1' && source.inputs.topic === 'page-visits')) {
+      const overlay = { ...from.overlay, visits: recordPageVisit(prunePageVisits(from.overlay.visits ?? {}, from.document.pages.map(page => page.id)), page) };
+      latest.current = { ...latest.current, overlay };
+      from.onOverlayChange(overlay);
+    }
+    if (!sameSurface(before, after)) { if (before.kind === 'modal' && from.overlay.streams) { const streams = Object.fromEntries(Object.entries(from.overlay.streams).map(([id, state]) => [id, { ...state, muted: true }])); const overlay = { ...latest.current.overlay, streams }; latest.current = { ...latest.current, overlay }; from.onOverlayChange(overlay); } from.onSurfaceChange(after); }
+
   }, []);
+  useEffect(() => {
+    if (mode !== 'use' || !document.dataSources.some(source => source.kind === 'model' && source.model === 'app-state@1' && source.inputs.topic === 'page-visits')) return;
+    const current = latest.current, surface = currentSurface(document, current.nav);
+    if (surface.kind !== 'page' || current.overlay.visits?.[surface.id]) return;
+    const overlay = { ...current.overlay, visits: recordPageVisit(prunePageVisits(current.overlay.visits ?? {}, document.pages.map(page => page.id)), surface.id) };
+    latest.current = { ...current, overlay };
+    current.onOverlayChange(overlay);
+  }, [mode, document]);
   const ensureExecutor = useCallback(() => {
     const get = () => latest.current;
     if (!executor.current) executor.current = createPreviewActionEngine({
@@ -185,7 +201,7 @@ export default function Preview2(props: Preview2Props) {
       refresh: target => { const id = target.sourceId ?? target.providerId; return id ? refreshes.current.get(id)?.() ?? refreshFlow(id) : Promise.resolve(); },
       field: id => get().document.localState?.find(field => field.id === id),
       local: id => localValue(get().document, get().overlay, id)?.value, setLocal: (id, value) => { const current = get(); if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') current.onOverlayChange({ ...current.overlay, local: { ...current.overlay.local, [id]: { type: typeof value, value } as import('../shared/composition/shell').LocalValue } }); },
-      navigate: nav => { if (nav.type === 'back' || nav.type === 'dismiss') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); else if (nav.type === 'push' || nav.type === 'present' || nav.type === 'select-tab' || nav.type === 'dismiss-then-push') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); },
+      navigate: nav => { if (nav.type === 'back' || nav.type === 'dismiss') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); else if (nav.type === 'push' || nav.type === 'present' || nav.type === 'select-tab' || nav.type === 'dismiss-then-push') commit(reduceNavigation(get().document, get().nav, nav as NavAction, execution.current.sender)); },
       confirm: (step, message) => new Promise(resolve => setPending({ alert: { title: step.title, message, confirmLabel: step.confirmLabel, cancelLabel: 'Cancel', destructive: step.destructive }, then: () => resolve(true), onComplete: ok => resolve(ok) })),
       choose: (step, message) => new Promise(resolve => setChoose({ step, message, resolve })),
       player: async (sourceId, command) => { const current = get(); const previous = current.overlay.streams?.[sourceId] ?? {}; current.onOverlayChange({ ...current.overlay, streams: { ...current.overlay.streams, [sourceId]: { ...previous, ...(command === 'mute' || command === 'unmute' ? { muted: command === 'mute' } : command === 'start-pip' || command === 'stop-pip' ? { pipActive: command === 'start-pip' } : command === 'save-frame' ? { snapshotState: 'saved' } : { phase: 'connecting' }) } } }); return { state: 'succeeded' }; },
@@ -355,7 +371,7 @@ export default function Preview2(props: Preview2Props) {
   useEffect(() => live?.subscribe(clearLive), [live, clearLive]);
   useEffect(() => subscribeSourcePublishes((source, rows, change, complete) => { recordRows.current.set(source, rows); executor.current?.store.sourcePublished(source, rows, change, complete); }), []);
   const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
-  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock), [dataSources, resolvedHouse, displayOverlay, clock, captureVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const env = useMemo(() => createEnvironment({ dataSources }, resolvedHouse, displayOverlay, undefined, clock, undefined, win), [dataSources, resolvedHouse, displayOverlay, clock, captureVersion, win]); // eslint-disable-line react-hooks/exhaustive-deps
   const localState = document.localState;
   const stateStyles = document.stateStyles;
   const library = useMemo(() => libraryById(document), [document.componentLibrary]);
@@ -369,7 +385,7 @@ export default function Preview2(props: Preview2Props) {
       if (action.type === 'push') {
         const sheet = nav.sheets.at(-1);
         const stack = sheet ? [sheet.modalId, ...sheet.pages] : tabStack(document, nav);
-        const at = stack.indexOf(action.pageId);
+        const at = typeof action.pageId === 'string' ? stack.indexOf(action.pageId) : -1;
         return at >= 0 && at > stack.indexOf(currentSurface(document, nav).id);
       }
       return false;

@@ -8,5 +8,9 @@ export function templatePreview(template: MakerTemplate, stateIndex?: number): {
   const node = templateRef(template, 'template-preview-node', installed, { entityId: template.sample.entityId, name: template.sample.name });
   const states = template.sample.states.map(state => ({ entityId: template.sample.entityId, name: template.sample.name, state, ...(template.sample.entityId.startsWith('light.') ? { brightness: state === 'on' ? 180 : 0, supportedColorModes: template.id === 'tpl-light-detail' ? ['color_temp', 'rgb'] : ['brightness'], ...(template.id === 'tpl-light-detail' ? { rgbColor: state === 'on' ? [255, 170, 60] as [number, number, number] : undefined, hsColor: state === 'on' ? [35, 75] as [number, number] : undefined, colorTempKelvin: state === 'on' ? 4000 : undefined, colorMode: state === 'on' ? 'rgb' : undefined, effect: state === 'on' ? 'None' : undefined, effectList: ['None', 'Colorloop', 'Rainbow'] } : {}) } : {}), ...(template.sample.entityId.startsWith('cover.') ? { currentPosition: state === 'open' ? 100 : state === 'closed' ? 0 : undefined, supportedFeatures: 15 } : {}) }));
   const state = stateIndex === undefined ? states[0] : states[stateIndex] ?? states[0];
-  return { document: { ...document, pages: [{ ...document.pages[0], components: [node] }] }, states: stateIndex === undefined ? states : state ? [state] : [] };
+  const others = Object.values(template.sample.entities ?? {}).flatMap(entity => {
+    const selected = stateIndex === undefined ? entity.states[0] : entity.states[stateIndex] ?? entity.states[0];
+    return selected ? [{ entityId: entity.entityId, name: entity.name, state: selected, ...(entity.entityId.startsWith('light.') ? { brightness: selected === 'on' ? 180 : 0, supportedColorModes: ['brightness'] } : {}) }] : [];
+  });
+  return { document: { ...document, pages: [{ ...document.pages[0], components: [node] }] }, states: [...(stateIndex === undefined ? states : state ? [state] : []), ...others] };
 }

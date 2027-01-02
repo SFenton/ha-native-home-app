@@ -21,15 +21,15 @@ import { deviceProviderCapabilities, isDeviceProvider, deviceProviderIssues, rem
 import { callServiceSchema, checkCallService, checkOperand, checkPredicate, operandKind, operandSchema, predicateSchema, type BudgetAccountingObserver, type CallService, type EnabledWhen, type ExpressionFacts, type ItemScope, type Operand, type Predicate, type WhenUnknown } from './expression';
 import { checkStateStyleLibrary, checkStateTileBinding, isStateTileFaceBinding, isStateTileWakeFaceBinding, usesFillInk, usesGlyphTint, usesStateFills } from './state-styles';
 import { identifierSchema } from '../validation';
-import { APP_STATE_CAPABILITY } from './app-state';
+import { APP_STATE_CAPABILITY, APP_STATE_V2_CAPABILITY } from './app-state';
 import {
   checkModelRead, isWeatherSource, modelReadFields, readsWeatherForecast, weatherForecastReadScope, weatherRecordSets,
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
   WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
 } from './model-reads';
 import { pendingCompositionCapabilities } from './pending';
-import { navigationGridSourceId, navigationItemsGridCapability } from './navigation-grid';
 import { streamIssues, type PlayerAction } from './stream';
+
 import { checkPipelineProvider, checkPipelineRead, checkPipelineSource, checkRepeatProvider } from './pipeline/compile';
 import { checkRepeat, REPEAT_PAGING_OPTIONS, REPEAT_PRESENTATION, usesRepeatPagingOptions, usesRepeatPresentation } from './repeat';
 import { repeatChildRole, repeatHost } from './repeat-collection';
@@ -37,11 +37,13 @@ import { checkChartOperandKind, checkChartSource } from './chart-source';
 import { tileInkDefault } from './tile-ink-gate';
 import { expandBounded, expandLogic, logicSampleArguments, remapLogicIssues, type LogicEntry } from './logic-library';
 import { badgeNodeKinds, expandBadgeSettings, initialsReadable, MAX_BADGE_TEXT, remapBadgeIssues } from './profile-badges';
+import { contrast, highlight, mix, packRgb, parseColor } from './color';
+import { literalRecords, itemValue } from './push-item';
 import { swipeProblems, type SwipeTile, type TileSwipe } from './tile-swipe';
 import { CONTINUOUS_COMMIT_CAPABILITY, type CommitPolicy, type ContinuousActionSlot } from './continuous-commit';
 import { ACTION_LIMITS, ACTION_SEQUENCE_CAPABILITY, ACTION_UNDO_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, localOperand, localScalar, visitActionSteps, type ActionStep, type SequenceAction } from './action-schema';
 import { CONTINUOUS_FOLLOW_CAPABILITY, type FollowPolicy } from './continuous-follow';
-import { overviewWordKeys, wordProblems, type StateWords } from './state-words';
+
 import { groupProblems } from './grid-groups';
 import { lateSpans, type FoldSide } from './fold-sides';
 import { PIPELINE_LIMITS, pipelineSourceSchema, type PipelineSource } from './pipeline/schema';
@@ -150,8 +152,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   ACTION_SEQUENCE_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, ACTION_UNDO_CAPABILITY,
   ...firstSliceCapabilities, 'sh.grid-dynamic-type@1', 'sh.sheet-fit@1', 'sh.tile-presentation@1',
   'sh.inventory-summary@1', ...climateCapabilities, 'sh.todo-counts@1',
-  'sh.settings-link@1', 'sh.settings-controls@1', 'sh.room-navigation@1', 'sh.room-card@1',
-  'sh.room-chip@1', 'sh.room-power-icon@1', 'sh.room-section@1', 'sh.room-visibility@1',
+  'sh.settings-link@1', 'sh.settings-controls@1', 'sh.room-power-icon@1',
   ...bedroomCapabilities, 'sh.sprinkler-state@1', ...vacuumCapabilities,
   'sh.inventory-list@1', 'sh.household-away-status@1', 'sh.profile-account@1',
   'sh.bootstrap-policy@1', 'sh.bootstrap-message@1', 'sh.bootstrap-notifications@1',
@@ -168,7 +169,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.info-box@1', 'sh.status-pill@1', 'sh.paged-row@1',
   'sh.schedule-date-fields@1', SCHEDULE_EDITOR_CAPABILITY,
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
-  'sh.home-status@1', 'sh.status-chip@1', 'sh.status-rail@1', 'sh.room-overview-tile@1',
+  'sh.status-rail@1',
   'sh.home-weather@1', 'sh.weather-panel@1',
   'sh.bathroom-fan@1', 'sh.grill@1',
   ...remoteCapabilities,
@@ -180,14 +181,15 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.todo-collection@1',
   // Shipped by the app (native-ingest L0 to L3, NT1 and L1b); they stay listed here so the Studio compiles them.
   'sh.action-rules@1', 'sh.app-state@1', 'sh.badges@1', 'sh.component-ref@1', 'sh.conditions@1', 'sh.confirm-when@1', 'sh.enabled-when@1',
-  'sh.home-status-counts@1', 'sh.overlay@1', 'sh.rules@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tab-fallback@1', 'sh.tile-look@1', 'sh.tile-parts@1',
+  'sh.overlay@1', 'sh.rules@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tab-fallback@1', 'sh.tile-look@1', 'sh.tile-parts@1',
+  'sh.shell-profile@1', 'sh.badge-nodes@1', 'sh.badge-spoken@1', APP_STATE_V2_CAPABILITY, 'sh.push-item@1', 'sh.navigation-tile-values@1', 'sh.status-pill-parts@1', 'sh.tile-ink-rules@1',
   'sh.list-read@1', 'sh.raw-state@1', 'sh.state-style-fills@1',
   'sh.bound-options-read@1', 'sh.tile-disc-rules@1', 'sh.grid-min-columns@1', 'sh.bound-row-parts@1', 'sh.check-face@1',
   'sh.pipeline@1', 'sh.pipeline-operands@1', 'sh.list-parts@1', 'sh.text-case-words@1', 'sh.solid-appearance@1', 'sh.tile-ink@1', 'sh.tile-ground@1', TILE_BODY_CAPABILITY,
   // Shipped at native-home ios/v2611.18.09.
   'sh.arc-track@1', 'sh.chart@1', 'sh.choice-icons@1', 'sh.count@1', 'sh.countdown@1', 'sh.dial@1',
   'sh.duration-format@1', 'sh.entity-time@1', 'sh.flow-extras@1', 'sh.grid-state-groups@1', 'sh.linear-gauge@1',
-  'sh.math-truncate@1', 'sh.repeat@1', 'sh.stack@1', 'sh.state-words@1', 'sh.surface-controls@1',
+  'sh.math-truncate@1', 'sh.repeat@1', 'sh.stack@1', 'sh.surface-controls@1',
   'sh.surface-orientation@1', 'sh.symbol-part@1', 'sh.text-style@1', 'sh.tile-swipe@1',
   // Shipped: the app build that lists them is out.
   'sh.flow-average@1', 'sh.fold-sides@1', 'sh.state-style-glyph-tint@1', 'sh.text-keep@1',
@@ -196,9 +198,9 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.bed-scope-context@1', 'sh.bedside-power-disc@1', 'sh.bedside-tile-face@1',
   CLIMATE_MENUS_CAPABILITY, CLIMATE_TOGGLE_CAPABILITY,
   DIAL_BED_SIDE_TARGET_CAPABILITY, DIAL_CAPTION_CONTEXT_CAPABILITY, 'sh.dial-control@1',
-  DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY, navigationItemsGridCapability,
+  DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY,
   'sh.tile-artwork@1', 'sh.inline-alert@1',
-  TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, 'sh.overview-glyph-tint@1', COMPONENT_VALUES_CAPABILITY,
+  TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, COMPONENT_VALUES_CAPABILITY,
   `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`,
   'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
   'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', 'sh.text-ticker-wrap@1',
@@ -707,7 +709,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const argUses: { ref: ComponentRefNode; entry: ComponentEntry; path: string }[] = [];
   const powerRefs: { id: string; path: string; code: CompositionIssue['code']; discPower: boolean }[] = [];
   const homeRefs: { id: string; model: string; path: string }[] = [];
-  const overviewWords: { sourceId: string; words: StateWords; path: string }[] = [];
   const referencedAssets = new Set<string>();
   const climateRefs: { props: ClimateProps; path: string; sourceAt?: string; menusAt?: string }[] = [];
   const roomRefs: { id: string; path: string; navigation: boolean }[] = [];
@@ -741,6 +742,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   }
   /** The records the walk is inside while it draws the template of a `repeat` (`sh.repeat@1`); `item` and `index` mean something only there. */
   let repeatScope: ItemScope | undefined;
+  let repeatRecords: readonly Record<string, unknown>[] | undefined;
   function useCall(call: CallService, path: string, control: boolean, flow: boolean | 'action' = false) {
     absorb(checkCallService(call, path, control, repeatScope, undefined, accountingObserver, flow), 'call');
     const target = call.target?.entity_id;
@@ -764,6 +766,31 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       // The text an entity gives: a number, a boolean or a structure is not a color or a symbol name.
       const kind = operandKind(operand);
       if (kind !== undefined && kind !== 'string') add('binding_type', `${path}/value`);
+      if ('exact' in value && value.exact !== undefined) {
+        if (value.type !== 'bound-color' || !repeatRecords || operand.type !== 'item') add('invalid_combination', `${path}/value`);
+        else for (const record of repeatRecords) {
+          const field = operand.path.reduce<unknown>((at, key) => at && typeof at === 'object' ? (at as Record<string, unknown>)[key] : undefined, record);
+          if (typeof field !== 'string' || !/^#[0-9a-f]{6}$/i.test(field)) add('binding_type', `${path}/value`);
+          else if (contrast(0xFFFFFF, packRgb(parseColor(field)!)) < 4.5) add('invalid_value', `${path}/value`);
+        }
+      }
+    }
+  }
+  function statusContrast(item: Extract<CompositionNode, { type: 'status-pill' }>, path: string) {
+    const fills: ReturnType<typeof packRgb>[] = [];
+    const visit = (slot: { type: string; [key: string]: unknown } | undefined): void => {
+      if (!slot) return;
+      if (slot.type === 'solid-rgb') fills.push(packRgb(slot as unknown as Parameters<typeof packRgb>[0]));
+      else if (slot.type === 'solid-appearance') { visit(slot.light as typeof slot); visit(slot.dark as typeof slot); }
+      else if (slot.type === 'conditional') { for (const entry of slot.cases as { then: typeof slot }[]) visit(entry.then); visit(slot.otherwise as typeof slot); }
+      else if (slot.type === 'bound-color') visit(slot.fallback as typeof slot);
+    };
+    visit(item.props.fill);
+    if (fills.some(fill => contrast(0xFFFFFF, mix(0xFFFFFF, fill, highlight)) < 4.5)) add('invalid_value', `${path}/props/fill`);
+    const glyph = item.props.glyph;
+    if (glyph && (glyph.type === 'solid-rgb' || glyph.type === 'solid-appearance')) {
+      const colors = glyph.type === 'solid-rgb' ? [packRgb(glyph)] : [packRgb(glyph.light), packRgb(glyph.dark)];
+      if (colors.some(color => fills.some(fill => contrast(color, fill) < 3 || contrast(color, mix(0xFFFFFF, fill, highlight)) < 3))) add('invalid_value', `${path}/props/glyph`);
     }
   }
   /** An ink that may follow a rule (`sh.ink-rules@1`). */
@@ -903,37 +930,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (modal.presentation.subtitle !== undefined)
       binding(modal.presentation.subtitle, 'string', `/document/modals/${index}/presentation/subtitle`);
   });
-  function roomVisibility(value: { sourceId: string; states: string[] } | undefined, path: string) {
-    if (!value) return;
-    require('room-visibility'); require('bindings');
-    visibilityRefs.push({ id: value.sourceId, path: `${path}/sourceId` });
-  }
-  function roomFace(sourceId: string, sourcePath: string, props: Extract<CompositionNode, { type: 'room-card' }>['props'], path: string, chip: boolean) {
-    require('bindings');
-    const source = (id: string, at: string) => roomRefs.push({ id, path: at, navigation: false });
-    const subtitles = (ids: string[], at: string) => ids.forEach((id, index) => source(id, `${at}/${index}`));
-    source(sourceId, sourcePath);
-    subtitles(props.subtitleSourceIds, `${path}/subtitleSourceIds`);
-    const alternate = props.alternate;
-    if (alternate) {
-      roomVisibility(alternate.when, `${path}/alternate/when`);
-      source(alternate.sourceId, `${path}/alternate/sourceId`);
-      subtitles(alternate.subtitleSourceIds, `${path}/alternate/subtitleSourceIds`);
-    }
-    const colors = new Set<string>();
-    props.stateColors?.forEach((value, index) => {
-      if (colors.has(value.state)) add('invalid_combination', `${path}/stateColors/${index}/state`);
-      colors.add(value.state);
-      ruleSlot(value.fill, `${path}/stateColors/${index}/fill`);
-    });
-    const states = new Set<string>();
-    props.stateLabels.forEach((value, index) => {
-      if (states.has(value.state)) add('invalid_combination', `${path}/stateLabels/${index}/state`);
-      states.add(value.state);
-    });
-    roomVisibility(props.visibility, `${path}/visibility`);
-    if (props.action) action(props.action, `${path}/action`);
-  }
   function action(value: ActionSlot, path: string, discPower = false, forbidDomain = false) {
     if (value.type === 'conditional') {
       require('action-rules');
@@ -1075,7 +1071,19 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     require('actions.navigation');
     switch (value.type) {
-      case 'push': refs.push({ kind: 'page', id: value.pageId, path: `${path}/pageId`, from: surfaceKind, origin: surfaceId }); break;
+      case 'push': {
+        if (typeof value.pageId === 'string') refs.push({ kind: 'page', id: value.pageId, path: `${path}/pageId`, from: surfaceKind, origin: surfaceId });
+        else {
+          require('push-item');
+          if (!repeatScope || repeatScope === 'lenient' || !repeatRecords) add('invalid_combination', `${path}/pageId`);
+          else for (const record of repeatRecords) {
+            const target = value.pageId.path.reduce<unknown>((at, key) => at && typeof at === 'object' ? (at as Record<string, unknown>)[key] : undefined, record);
+            if (typeof target !== 'string') add('binding_type', `${path}/pageId`);
+            else refs.push({ kind: 'page', id: target, path: `${path}/pageId`, from: surfaceKind, origin: surfaceId });
+          }
+        }
+        break;
+      }
       case 'present':
         if (value.ifPresented === 'replace') require('modal-handoff');
         if (Object.keys(value.arguments).length) require('route-arguments');
@@ -1337,7 +1345,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       else if (a11y.element !== 'group') add('invalid_combination', `${p}/a11y/element`);
       const taps = (nodes: CompositionNode[], path: string) => nodes.forEach((child, index) => {
         const shown = view(child);
-        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'state-tile', 'status-chip', 'row', 'settings-link', 'schedule-editor'].includes(shown.type)
+        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'state-tile', 'row', 'settings-link', 'schedule-editor'].includes(shown.type)
+          || (shown.type === 'status-pill' && shown.action !== undefined)
           || (shown.type === 'inline-alert' && shown.action !== undefined)
           || (shown.type === 'stack' && shown.action !== undefined)) add('invalid_combination', `${path}/${index}/type`);
         else taps(compositionChildren(shown), `${path}/${index}/children`);
@@ -1381,7 +1390,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       issues.push(...provided.issues);
       shape = provided.item;
     }
-    const outer = repeatScope;
+    const outer = repeatScope, outerRecords = repeatRecords;
+    repeatRecords = literalRecords(source);
     const operand = (value: Operand | undefined, path: string, structure = false) => {
       if (!value) return;
       useOperand(value, path);
@@ -1449,7 +1459,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (child.type === 'component-ref') { add('invalid_combination', `${p}/children/${index}/type`); return; }
       components([child], `${p}/children/${index}`, depth + 1, false, true);
     });
-    repeatScope = outer;
+    repeatScope = outer; repeatRecords = outerRecords;
   }
   // MARK: Chart and linear gauge (`sh.chart@1`, `sh.linear-gauge@1`)
   /** A number operand slot: walked like any operand, and refused (`binding_type`) when it can only give text, a yes or no, or a structure. */
@@ -1802,32 +1812,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     if (found.enabledWhen) enabled(found.enabledWhen, at);
   }
-  /** State words (`sh.state-words@1`): the capability is needed exactly when a `words` object is present; each key must be one the tile draws and hold its token. */
-  function words(found: StateWords | undefined, allowed: readonly (keyof StateWords)[], at: string) {
-    if (!found) return;
-    require('state-words');
-    for (const problem of wordProblems(found, allowed)) add(problem.code, `${at}${problem.at}`);
-  }
-  function statusFace(sourceId: string, sourcePath: string, props: Omit<Extract<CompositionNode, { type: 'status-chip' }>['props'], 'sourceId'>,
-    path: string, overview: boolean) {
-    require('home-status'); require('bindings');
-    homeRefs.push({ id: sourceId, model: 'home-status@1', path: sourcePath });
-    const states = new Set<string>();
-    props.states.forEach((state, index) => {
-      if (states.has(state.state)) add('invalid_combination', `${path}/states/${index}/state`);
-      states.add(state.state);
-      look(state.appearance, `${path}/states/${index}/appearance`);
-      if (overview && state.appearance.glyph) require('overview-glyph-tint');
-    });
-    look(props.fallback, `${path}/fallback`);
-    if (overview && props.fallback.glyph) require('overview-glyph-tint');
-  }
-  function overviewTile(sourceId: string, sourcePath: string, props: Omit<Extract<CompositionNode, { type: 'room-overview-tile' }>['props'], 'sourceId'>,
-    path: string, intent: ActionSlot | undefined, actionPath: string, copy: StateWords | undefined, wordsPath: string) {
-    statusFace(sourceId, sourcePath, props, path, true);
-    if (intent) action(intent, actionPath);
-    if (copy) { require('state-words'); overviewWords.push({ sourceId, words: copy, path: wordsPath }); }
-  }
   /** `single` makes `items` hold the one node whose own pointer is `path` (a library entry's `node`), not a list at `path`. */
   function components(items: CompositionNode[], path: string, depth = 1, grid = false, single = false) {
     if (depth === 1 && onPage && !inBody) surfaceComponents = items;
@@ -1925,8 +1909,15 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           break;
         case 'status-pill':
           require('status-pill');
+          if (item.icon.type !== 'sf-symbol' || item.props.detail === undefined || item.props.tone === undefined || item.props.fill !== undefined || item.props.glyph !== undefined || item.props.announcement !== undefined || item.action !== undefined || item.badge !== undefined) require('status-pill-parts');
+          if (item.action) action(item.action, `${p}/action`);
+          badge(item.badge, `${p}/badge`);
+          ruleSlot(item.icon, `${p}/icon`);
+          ruleSlot(item.props.fill, `${p}/props/fill`);
+          ruleSlot(item.props.glyph, `${p}/props/glyph`);
+          statusContrast(item, p);
           binding(item.props.value, 'string', `${p}/props/value`);
-          binding(item.props.detail, 'string', `${p}/props/detail`);
+          if (item.props.detail !== undefined) binding(item.props.detail, 'string', `${p}/props/detail`);
           if (typeof item.props.tone === 'object') ruleSlot(item.props.tone, `${p}/props/tone`);
           break;
         case 'paged-row':
@@ -2217,18 +2208,10 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           require('status-rail');
           item.children.forEach((original, i) => {
             const child = view(original);
-            if (child.type !== 'status-chip' && child.type !== 'room-chip') add('invalid_combination', typeAt(original, `${p}/children/${i}`));
+            if (child.type !== 'status-pill') add('invalid_combination', typeAt(original, `${p}/children/${i}`));
+            else require('status-pill-parts');
           });
           components(item.children, `${p}/children`, depth + 1, false); forbidRules(item.children, `${p}/children`); break;
-        case 'status-chip':
-          require('status-chip');
-          statusFace(item.props.sourceId, `${p}/props/sourceId`, item.props, `${p}/props`, false);
-          if (item.action) action(item.action, `${p}/action`);
-          badge(item.badge, `${p}/badge`); break;
-        case 'room-overview-tile':
-          require('room-overview-tile');
-          overviewTile(item.props.sourceId, `${p}/props/sourceId`, item.props, `${p}/props`, item.action, `${p}/action`, item.props.words, `${p}/props/words`);
-          badge(item.badge, `${p}/badge`); break;
         case 'weather-panel':
           require('weather-panel'); require('home-weather'); require('bindings');
           homeRefs.push({ id: item.props.sourceId, model: 'home-weather@1', path: `${p}/props/sourceId` });
@@ -2244,19 +2227,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.props.kind === 'room-tile') require('tiles');
           if (item.action) action(item.action, `${p}/action`);
           climateRefs.push({ props: item.props, path: `${p}/props` }); break;
-        case 'room-section':
-          require('room-section'); require('grid');
-          roomVisibility(item.props.visibility, `${p}/props/visibility`);
-          components(item.children, `${p}/children`, depth + 1, true); forbidRules(item.children, `${p}/children`); break;
-        case 'room-card':
-        case 'room-chip':
-          require(item.type);
-          if (item.type === 'room-card') require('tiles');
-          roomFace(item.binding.sourceId, `${p}/binding/sourceId`, item.props, `${p}/props`, item.type === 'room-chip');
-          break;
-        case 'room-navigation-grid':
-          require('room-navigation'); require('bindings'); require('tiles'); require('grid');
-          roomRefs.push({ id: item.binding.sourceId, path: `${p}/binding/sourceId`, navigation: true }); break;
         case 'room-device-control':
           require(deviceControlModel(item.props.control).slice(0, -2)); require('bindings');
           if (item.props.modalId) {
@@ -2407,17 +2377,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           break;
         case 'tile-grid':
           require('grid');
-          if (item.binding) {
-            require('grid-navigation-items'); require('grid-dynamic-type');
-            require('room-navigation'); require('bindings'); require('tiles');
-            roomRefs.push({ id: item.binding.sourceId, path: `${p}/binding/sourceId`, navigation: true });
-            if (item.props.minimum !== 'tile-dynamic-type@1') add('invalid_combination', `${p}/props/minimum`);
-            for (const key of ['groups', 'minimumColumns'] as const) {
-              if (item.props[key] !== undefined) add('invalid_combination', `${p}/props/${key}`);
-            }
-            if (item.children.length) add('invalid_combination', `${p}/children`);
-            break;
-          }
           if (item.props.minimum === 'section-wide@1') {
             require('section-grid');
             if (item.props.maxColumns > 2) add('invalid_combination', `${p}/props/maxColumns`);
@@ -2436,9 +2395,13 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         case 'navigation-tile':
           require('tiles');
           if (item.props.titleProviderId) require('collection-navigation');
-          roomVisibility(item.props.roomVisibility, `${p}/props/roomVisibility`);
+          if (item.props.titleProviderId && item.props.title !== undefined) add('invalid_combination', `${p}/props/title`);
+          if (item.props.title !== undefined) binding(item.props.title, 'string', `${p}/props/title`);
+          if (item.props.title !== undefined || item.icon.type !== 'sf-symbol' || typeof item.props.presentation?.bodyHint === 'object' || (item.props.presentation?.fill.type === 'bound-color' && item.props.presentation.fill.exact)) require('navigation-tile-values');
+          ruleSlot(item.icon, `${p}/icon`);
           if (item.props.presentation || item.props.selected === 'none') require('tile-presentation');
           if (item.props.presentation) ruleSlot(item.props.presentation.fill, `${p}/props/presentation/fill`);
+          if (typeof item.props.presentation?.bodyHint === 'object') binding(item.props.presentation.bodyHint, 'string', `${p}/props/presentation/bodyHint`);
           binding(item.props.subtitle, 'string', `${p}/props/subtitle`); action(item.action, `${p}/action`);
           badge(item.badge, `${p}/badge`); break;
         case 'state-tile':
@@ -2476,6 +2439,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           enabled(item.enabledWhen, p); badge(item.badge, `${p}/badge`);
           tileParts(item, p);
           if (item.glyphTint !== undefined || item.discGlyphTint !== undefined || item.cellFit !== undefined) require('tile-ink');
+          if (item.glyphTint && (item.glyphTint.type === 'conditional' || item.glyphTint.type === 'bound-color')) { require('tile-ink-rules'); ruleSlot(item.glyphTint, `${p}/glyphTint`); }
           for (const face of ['activeWhen', 'filledWhen', 'errorWhen'] as const) {
             const rule = item[face];
             if (rule) { require('tile-look'); usePredicate(rule, `${p}/${face}`); }
@@ -2743,48 +2707,22 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       return;
     }
     collected.define(source, p);
-    if (source.kind === 'model' && ['home-status@1', 'home-weather@1'].includes(source.model)) {
+    if (source.kind === 'model' && source.model === 'home-weather@1') {
       require(source.model.slice(0, -2));
       const entity = (value: string, path: string, domains: string[] = []) => {
         if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value)) add('invalid_value', `${path}/value`);
         else if (domains.length && !domains.includes(value.split('.')[0])) add('invalid_combination', `${path}/value`);
       };
-      if (source.model === 'home-status@1') {
-        const inputs = source.inputs, ids = inputs.entityIds.map(value => value.value);
-        inputs.entityIds.forEach((value, i) => entity(value.value, `${p}/inputs/entityIds/${i}`));
-        if (new Set(ids).size !== ids.length) add('invalid_combination', `${p}/inputs/entityIds`);
-        if ((inputs.projection === 'entity' || inputs.format === 'item') && ids.length !== 1) add('invalid_combination', `${p}/inputs/entityIds`);
-        if (inputs.rangeEntityId) entity(inputs.rangeEntityId.value, `${p}/inputs/rangeEntityId`);
-      } else if (source.model === 'home-weather@1') {
+      if (source.model === 'home-weather@1') {
         entity(source.inputs.weatherEntityId.value, `${p}/inputs/weatherEntityId`, ['weather']);
         if (source.inputs.sunEntityId) entity(source.inputs.sunEntityId.value, `${p}/inputs/sunEntityId`, ['sun']);
         if (source.inputs.airQualityEntityId) entity(source.inputs.airQualityEntityId.value, `${p}/inputs/airQualityEntityId`, ['sensor']);
       }
       return;
     }
-    if (source.kind === 'model' && source.model === 'app-state@1') { capabilities.add(APP_STATE_CAPABILITY); return; }
+    if (source.kind === 'model' && source.model === 'app-state@1') { capabilities.add(APP_STATE_CAPABILITY); if (source.inputs.topic === 'page-visits') capabilities.add(APP_STATE_V2_CAPABILITY); return; }
     if (source.kind === 'model' && source.model === 'climate@1') {
       require('climate-source'); validateClimateInputs(source.inputs, `${p}/inputs`, add); return;
-    }
-    if (source.kind === 'model' && source.model === 'room-navigation@1') {
-      require('room-navigation');
-      const literalEntity = (value: string, path: string, domain: string) => {
-        if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value)) add('invalid_value', `${path}/value`);
-        else if (!value.startsWith(`${domain}.`)) add('invalid_combination', `${path}/value`);
-      };
-      if (source.visitScriptEntityId) literalEntity(source.visitScriptEntityId.value, `${p}/visitScriptEntityId`, 'script');
-      const ids = new Set<string>();
-      source.items.forEach((item, index) => {
-        const path = `${p}/items/${index}`;
-        if (ids.has(item.id)) add('duplicate_id', `${path}/id`);
-        ids.add(item.id);
-        if (item.counterEntityId) literalEntity(item.counterEntityId.value, `${path}/counterEntityId`, 'counter');
-        else if (source.ranking !== 'configured') add('invalid_combination', `${path}/counterEntityId`);
-        if (Boolean(source.visitScriptEntityId) !== Boolean(item.visitKey)) add('invalid_combination', `${path}/visitKey`);
-        roomVisibility(item.visibility, `${path}/visibility`);
-        action(item.action, `${path}/action`);
-      });
-      return;
     }
     if (isRoomDeviceSource(source)) {
       require(source.model.slice(0, -2)); validateDeviceSource(source, p, add); return;
@@ -2962,19 +2900,21 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (!source) add('invalid_reference', ref.path);
     else if (source.kind !== 'model' || source.model !== ref.model) add('binding_type', ref.path);
   }
-  for (const ref of overviewWords) {
-    const source = sources.get(ref.sourceId);
-    if (source?.kind !== 'model' || source.model !== 'home-status@1') continue;
-    for (const problem of wordProblems(ref.words, overviewWordKeys(source.inputs.projection))) add(problem.code, `${ref.path}${problem.at}`);
-  }
   function requireModelRead(capability: string, at: string, path?: readonly string[]) {
     capabilities.add(capability);
     if (readsWeatherForecast(capability, path) && !weatherForecastReadScope(at)) add('invalid_combination', at);
   }
   for (const ref of expressionRefs) {
+    if (ref.key) {
+      capabilities.add(APP_STATE_V2_CAPABILITY);
+      const source = collected.source(ref.sourceId, `${ref.pointer}/from/sourceId`);
+      if (source?.kind !== 'model' || source.model !== 'app-state@1' || source.inputs.topic !== 'page-visits' || ref.path.length !== 1 || ref.path[0] !== 'lastVisitedAt') add('invalid_combination', `${ref.pointer}/from/key`);
+      if (ref.key.type === 'literal' && !document.pages.some(page => page.id === (ref.key as { value: string }).value)) add('invalid_reference', `${ref.pointer}/from/key/value`);
+    }
     const at = ref.pointer + (ref.kind === undefined ? '/sourceId' : '/from/sourceId');
     const source = collected.source(ref.sourceId, at);
     if (!source) { add('invalid_reference', at); continue; }
+    if (source.kind === 'model' && source.model === 'app-state@1' && source.inputs.topic === 'page-visits' && ref.path.length === 1 && ref.path[0] === 'lastVisitedAt' && !ref.key) add('missing_required', `${ref.pointer}/from/key`);
     // `raw-state` and the list reads stand on an entity only; a list read also needs one of its attributes.
     if (ref.entityOnly && source.kind !== 'ha-entity') { add('binding_type', at); continue; }
     if (ref.entityOnly === 'list' && (ref.path.length < 2 || ref.path[0] !== 'attributes')) { add('invalid_reference', `${ref.pointer}/from/path`); continue; }
@@ -3006,12 +2946,12 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   for (const ref of visibilityRefs) {
     const source = collected.source(ref.id, ref.path);
     if (!source) add('invalid_reference', ref.path);
-    else if (source.kind !== 'ha-entity' && !(source.kind === 'model' && source.model === 'home-status@1')) add('binding_type', ref.path);
+    else if (source.kind !== 'ha-entity') add('binding_type', ref.path);
   }
   for (const ref of roomRefs) {
     const source = collected.source(ref.id, ref.path);
     if (!source) add('invalid_reference', ref.path);
-    else if (ref.navigation ? source.kind !== 'model' || source.model !== 'room-navigation@1' : source.kind !== 'ha-entity')
+    else if (source.kind !== 'ha-entity')
       add('binding_type', ref.path);
   }
   for (const { control, path } of deviceRefs) {
@@ -3093,7 +3033,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     } else if (source.model === 'profile-account@1' || source.model === 'settings-provider@1' || source.model === 'todo-collection@1') {
       add('invalid_reference', `${path}/from/path`);
     } else {
-      if (source.model === 'room-navigation@1') { add('invalid_reference', `${path}/from/path`); continue; }
       const found = checkModelRead(source, segments, read.as);
       if (found && 'capability' in found) requireModelRead(found.capability, path, segments);
       else if (found) add(found.code, `${path}${found.suffix}`);
@@ -3163,14 +3102,9 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       const own: CompositionAction[] = 'action' in node && node.action ? plainActions(node.action as ActionSlot, '').map(entry => entry.action) : [];
       if (node.type === 'row-collection' && node.props.rowAction) own.push(...plainActions(node.props.rowAction, '').map(entry => entry.action));
       if (node.type === 'settings-control' && node.props.destination) own.push(node.props.destination);
-      if ((node.type === 'room-card' || node.type === 'room-chip') && node.props.action) own.push(node.props.action);
       if ((node.type === 'bedroom-control' || node.type === 'sprinkler-control')
+
         && 'action' in node.props && node.props.action) own.push(node.props.action);
-      const navigationSource = navigationGridSourceId(node);
-      if (navigationSource) {
-        const source = document.dataSources.find(source => source.id === navigationSource);
-        if (source?.kind === 'model' && source.model === 'room-navigation@1') own.push(...source.items.map(item => item.action));
-      }
       if (node.type === 'room-device-control' && node.props.modalId)
         own.push({ type: 'present', modalId: node.props.modalId, arguments: {}, ifPresented: 'reject' });
       if (node.type === 'remote-control' && node.props.kind === 'card') own.push(node.props.action);
@@ -3204,9 +3138,9 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       const intent = pending.pop()!;
       if (intent.type === 'dismiss-then-push') {
         const destinations = exits.get(modal.id) ?? new Set<string>();
-        destinations.add(intent.destination.pageId); exits.set(modal.id, destinations);
+        if (typeof intent.destination.pageId === 'string') { destinations.add(intent.destination.pageId); exits.set(modal.id, destinations); }
       }
-      if (intent.type !== 'push' || seen.has(intent.pageId)) continue;
+      if (intent.type !== 'push' || typeof intent.pageId !== 'string' || seen.has(intent.pageId)) continue;
       seen.add(intent.pageId);
       const entry = pages.get(intent.pageId) ?? levels.get(intent.pageId) ?? modals.get(intent.pageId);
       if (!entry) continue;
@@ -3227,7 +3161,7 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       const atRoot = id === root, groups = effective(entry.page.toolbar, document.navigation.chrome.groups);
       if (visible(groups, atRoot, true).length + (atRoot ? 0 : 1) > 12) add('limit_exceeded', `/document/pages/${entry.index}/toolbar`);
       for (const intent of [...actions(entry.page.components), ...chromeActions(groups, atRoot)]) {
-        if (intent.type === 'push') pending.push(intent.pageId);
+        if (intent.type === 'push' && typeof intent.pageId === 'string') pending.push(intent.pageId);
         else if (intent.type === 'present') pending.push(...(exits.get(intent.modalId) ?? []));
       }
     }

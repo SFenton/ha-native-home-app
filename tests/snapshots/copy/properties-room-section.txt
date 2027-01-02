@@ -5,10 +5,6 @@ Width
 Automatic
 Half
 Full
-Arrangement
-Grid
-Lead row
-Two column fill
 Partly Folded
 Automatic
 Across the Top
@@ -17,13 +13,13 @@ Trailing Side
 Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 Only show when
-Home status · lights is Active
+Always
 Advanced
 
 [names]
 More
 Close
-Only show when: Home status · lights is Active.
+Only show when: Always.
 
 [advanced]
 Conditional content
@@ -33,10 +29,6 @@ Width
 Automatic
 Half
 Full
-Arrangement
-Grid
-Lead row
-Two column fill
 Partly Folded
 Automatic
 Across the Top
@@ -45,14 +37,14 @@ Trailing Side
 Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 Only show when
-Home status · lights is Active
+Always
 Advanced
 ID
-Lead joins when wide
+Settings
 
 [names]
 More
 Close
-Only show when: Home status · lights is Active.
+Only show when: Always.
 hc-home-guests-visible
 Copy ID

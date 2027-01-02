@@ -75,7 +75,7 @@ describe('TC5: the capability', () => {
 describe('TC5: the first issues', () => {
   it('refuses a tint that is not an exact colour or a pair', () => {
     expect(compile([tile({ glyphTint: { type: 'standard' } })]).issues).toEqual(['unknown_variant ~/glyphTint/type']);
-    expect(compile([tile({ glyphTint: { type: 'conditional', cases: [], otherwise: solid(1, 2, 3) } })]).issues).toEqual(['unknown_variant ~/glyphTint/type']);
+    expect(compile([tile({ glyphTint: { type: 'conditional', cases: [], otherwise: solid(1, 2, 3) } })]).issues).toEqual(['limit_exceeded ~/glyphTint/cases']);
     expect(compile([tile({ discGlyphTint: { type: 'bound-color', value: lit('x'), fallback: solid(1, 2, 3) } })]).issues).toEqual(['unknown_variant ~/discGlyphTint/type']);
     expect(compile([tile({ glyphTint: solid(1, 256, 3) })]).issues).toEqual(['limit_exceeded ~/glyphTint/green']);
     expect(compile([tile({ glyphTint: { type: 'solid-appearance', light: solid(1, 2, 3) } })]).issues).toEqual(['missing_required ~/glyphTint/dark']);

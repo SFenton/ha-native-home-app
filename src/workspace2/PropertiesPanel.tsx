@@ -16,11 +16,10 @@ import { ChangeListIconItem } from './ListIconPicker';
 import { ChevronRight, EyeOff, Link2, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import type { ComponentEntry, CompositionDocument, CompositionNode } from '../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
-import { authoredRoomSection } from '../shared/composition/room-section-edit';
+
 import { authoredWeatherHero } from '../shared/composition/weather-hero-edit';
 import { authoredWeatherBriefing } from '../shared/composition/weather-briefing-edit';
 import { authoredWeatherSummary } from '../shared/composition/weather-summary-edit';
-import { authoredNavigationGrid, navigationGridSources, NAVIGATION_ITEMS_PROJECTION } from '../shared/composition/navigation-grid';
 import { createId } from '../shared/ids';
 import { SelectField } from '../ui';
 import { GlyphByName } from '../preview2/nodes/shared';
@@ -66,7 +65,6 @@ import { AreaInspector, OverlayPosition, TabBarGroup, TabsList } from './layout/
 import { ButtonsGroup, ProgressRow, WidthRow } from './layout/TileParts';
 import { SwipeRow } from './layout/SwipeRow';
 import { FoldSideRow } from './layout/FoldSides';
-import { StateWordsFold } from './layout/StateWordsFold';
 import { GroupsRow } from './layout/GroupsRow';
 import ToneField from './layout/ToneField';
 import ChoicesGroup from './layout/ChoicesGroup';
@@ -121,22 +119,6 @@ function withSide(row: ReactNode, extra: Partial<Record<FieldGroup, ReactNode>> 
   return row === undefined ? extra : { ...extra, look: together ? <>{row}{extra?.look}</> : <>{extra?.look}{row}</> };
 }
 
-function NavigationGridSourceRow({ grid, path }: { grid: Extract<CompositionNode, { type: 'tile-grid' }>; path: EditorPath }) {
-  const { document, onChange, onError } = useRows();
-  const sources = navigationGridSources(document);
-  const { binding, ...manual } = grid;
-  if (!binding && sources.length === 0) return null;
-  return <SelectField label="Fill Grid From" value={binding?.sourceId ?? ''} options={[
-    { value: '', label: 'Add Tiles Manually' },
-    ...sources.map(source => ({ value: source.id, label: `${sourceName(source)} · ${source.id}` })),
-  ]} onChange={sourceId => {
-    if (sourceId === '') { onChange(replaceAt(document, path, manual)); return; }
-    if (!sources.some(source => source.id === sourceId)) { onError('Choose a navigation collection.'); return; }
-    onChange(replaceAt(document, path, { ...manual, props: { ...grid.props, minimum: 'tile-dynamic-type@1' },
-      binding: { projection: NAVIGATION_ITEMS_PROJECTION, sourceId } }));
-  }}/>;
-}
-
 /** A node's own fields; its child nodes are edited by selecting them. */
 const notChildren = (at: EditorPath) => at.at(-1) === 'children';
 function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the root of a linked component: the reference's own path, which holds its Width. */ placePath?: EditorPath; /** For a node of a template: the template, and whether this is a place's root. */ template?: TemplateView }) {
@@ -148,11 +130,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   if (!node) return null;
   // A bound control hides the fields its kind does not use: the compiler rejects them.
   const nodeType = String((node as { type?: string }).type);
-  const roomCard = nodeType === 'room-card' ? node as Extract<CompositionNode, { type: 'room-card' }> : undefined;
-  const roomSection = !template && (path[0] === 'pages' || path[0] === 'levels') && nodeType === 'room-section'
-    ? node as Extract<CompositionNode, { type: 'room-section' }> : undefined;
   const tileGrid = nodeType === 'tile-grid' ? node as Extract<CompositionNode, { type: 'tile-grid' }> : undefined;
-  const legacyNavigationGrid = !template && nodeType === 'room-navigation-grid' ? node as Extract<CompositionNode, { type: 'room-navigation-grid' }> : undefined;
   const weather = !template && nodeType === 'weather-panel' ? node as Extract<CompositionNode, { type: 'weather-panel' }> : undefined;
   const stateTile = nodeType === 'state-tile' ? node as Extract<CompositionNode, { type: 'state-tile' }> : undefined;
   const climate = nodeType === 'climate-control' ? node as Extract<CompositionNode, { type: 'climate-control' }> : undefined;
@@ -168,7 +146,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   const projection = nodeType === 'state-tile' ? (node as { binding?: { projection?: string } }).binding?.projection : undefined;
   const projectedFace = projection !== undefined;
   const wakeFace = projection === 'wake-tile-face@1';
-  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))); };
+  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))); };
   // A dial control draws its own groups (stoppers, between, when released...); a thermostat dial draws its range, and the model owns the rest.
   const dialRel = (at: EditorPath) => at.slice(path.length).join('.');
   const boundSlider = nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider';
@@ -183,11 +161,11 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       || (isThermostat && /^props\.(dial|kind)(\.|$)/.test(rel));
   };
   const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || dialRel(at) === 'props.visibility' || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
-    || (tileGrid && (/^binding(\.|$)/.test(dialRel(at)) || (tileGrid.binding && ['props.minimum', 'props.minimumColumns'].includes(dialRel(at)))))
+    || (tileGrid && /^binding(\.|$)/.test(dialRel(at)))
+
     || (nodeType === 'repeat' && dialRel(at) === 'props.recordSet')
     || (nodeType === 'state-tile' && !wakeFace && /^props\.providerFeedback(\.|$)/.test(dialRel(at)))
     || (projectedFace && /^props\.(glyphPlacement|personalization)(\.|$)/.test(dialRel(at)))
-    || (nodeType === 'state-tile' && /^props\.words(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && dialRel(at) === 'props.openHint')
     || (placePath !== undefined && at.length > path.length && at[path.length] === 'layout');
   // A row of a template that is set per place carries its line, and an entity or state row that is not carries "Set Per Place" (Edit); in Use the line is a caption.
@@ -216,18 +194,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
         Convert to State Tile
       </button>
     </section>}
-    {roomSection && roomSection.props.arrangement !== 'lead-row' && !roomSection.props.visibility &&
-      <section className="w2-group" aria-label="Section">
-        <button type="button" className="add-button" onClick={() => {
-          const section = authoredRoomSection(roomSection, createId('tile-grid'));
-          if (section) onChange(replaceAt(document, path, section));
-        }}>Convert to Section and Tile Grid</button>
-      </section>}
-    {legacyNavigationGrid && <section className="w2-group" aria-label="Tile Grid">
-      <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path, authoredNavigationGrid(legacyNavigationGrid)))}>
-        Convert to Tile Grid
-      </button>
-    </section>}
 
     {weather && !weather.action && weather.props.panel === 'hero' && <section className="w2-group" aria-label="Weather Hero">
       <button type="button" className="add-button" onClick={() => {
@@ -252,9 +218,8 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     {boundSlider && <FollowControlsRows path={[...path, 'props', 'follow']}/>}
     {isThermostat && <ThermostatInspector path={path}/>}
     <ObjectRows path={path} owner={nodeType} skip={hidden} overrides={overrides} below={perPlace} choose={choosing ? choose : undefined} groups={nodeType === 'state-tile' ? ['what', 'look', 'states', 'behaviour'] : isList(nodeType) || nodeType === 'repeat' ? ['what', 'look', 'behaviour', 'states'] : ['what', 'look', 'behaviour']}
-      extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (nodeType === 'room-overview-tile' ? { what: own('props/words', <StateWordsFold path={path}/>) } : tileGrid ? {
-        look: !tileGrid.binding && own('props/groups', <GroupsRow path={path}/>),
-        what: !template && !tileGrid.children.length && !tileGrid.props.groups && tileGrid.props.minimumColumns === undefined && <NavigationGridSourceRow grid={tileGrid} path={path}/>,
+      extra={withSide(placePath === undefined ? <FoldSideRow path={path}/> : undefined, stateTileGroups ?? (tileGrid ? {
+        look: own('props/groups', <GroupsRow path={path}/>),
       } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { what: <LayoutRows path={path}/>, behaviour: <><SectionRows path={path}/><ControlRows path={path}/><SwipeRows path={path}/><CheckRows path={path}/></>, states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
     {isMap && <><MapOrientation path={path}/><MapButtons path={path}/></>}
     <ChildPosition path={path}/>
@@ -422,7 +387,7 @@ export default function PropertiesPanel({ ws, onClose, onOpenProject, notice, on
     // A place's header (templates spec 3a-B): its Name setting, else the template's name; the line says which template, then where.
     const hasName = named?.bindings?.some(binding => binding.nodeId === named.node.id && binding.field === 'title');
     title = named && !hasName ? named.name : node.title;
-    const section = index.ancestors(target.key).map(key => index.get(key)?.node).filter(Boolean).reverse().find(item => item?.type === 'section' || item?.type === 'tile-grid' || item?.type === 'status-rail' || item?.type === 'room-section');
+    const section = index.ancestors(target.key).map(key => index.get(key)?.node).filter(Boolean).reverse().find(item => item?.type === 'section' || item?.type === 'tile-grid' || item?.type === 'status-rail');
     const hidden = 'visibleWhen' in node && node.visibleWhen;
     header = <Header onClose={onClose} icon={(node as { icon?: { name: string } }).icon?.name ?? 'grid'} title={title}
       line={`${named ? (hasName ? named.name : 'Template') : typeName(node)} · ${surfaceTitle(entry.surface)}${section ? ` › ${section.title}` : ''}`}

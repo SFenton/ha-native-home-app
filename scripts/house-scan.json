@@ -45,7 +45,7 @@
           "src/": 10
         },
         "grill": {
-          "src/": 39
+          "src/": 34
         },
         "grocery": {
           "src/": 8
@@ -78,10 +78,10 @@
         },
         "vacuum": {
           "server/": 4,
-          "src/": 305
+          "src/": 301
         },
         "wake light": {
-          "src/": 24
+          "src/": 20
         }
       },
       "house": {
@@ -99,7 +99,7 @@
         "master bedroom": {
           "contract/": 9,
           "scripts/": 1,
-          "tests/": 4
+          "tests/": 3
         },
         "office pc": {
           "docs/": 25,

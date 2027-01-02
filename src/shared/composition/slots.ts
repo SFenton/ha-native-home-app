@@ -43,7 +43,7 @@ export const conditional = <T extends z.ZodType>(then: T) => object({
 export const symbolSlot = z.discriminatedUnion('type', [symbol, conditional(symbol), object({ type: z.literal('bound-symbol'), value: operandBase, fallback: symbol })]);
 /** Pushing a page. */
 export const push = object({
-  type: z.literal('push'), pageId: id, arguments: object({}),
+  type: z.literal('push'), pageId: z.union([id, object({ type: z.literal('item'), path: z.array(text(64)).min(1).max(8) })]), arguments: object({}),
   origin: z.literal('sender'), duplicate: z.literal('reuse-nearest'),
 });
 /** The navigation a node accepts: push, select a tab, present a modal, or dismiss and then push. */

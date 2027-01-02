@@ -89,7 +89,7 @@ export type CountEntry<TPredicate = Predicate> = { test: TPredicate; viewer?: { 
 
 type OperandLeaf =
   | { type: 'literal'; value: Json }
-  | { type: 'read'; from: { type: 'source'; sourceId: string; path: string[] } | { type: 'local-state'; stateId: string }; as: ReadKind; missing: 'unavailable' }
+  | { type: 'read'; from: { type: 'source'; sourceId: string; path: string[]; key?: { type: 'literal'; value: string } | { type: 'item'; path: string[] } } | { type: 'local-state'; stateId: string }; as: ReadKind; missing: 'unavailable' }
   | { type: 'present-arg'; name: string; path?: string[] }
   /** The value a control is sending. Inside a dial control's one call, `stopper` names which stopper's value (`sh.dial-control@1`). */
   | { type: 'control'; stopper?: string }
@@ -144,7 +144,7 @@ export type Predicate = PredicateLeaf
 /** A condition: the one name for a predicate, wherever it stands (`visibleWhen`, a flow's `where`, a rule's `when`). */
 export type Condition = Predicate;
 type FormFlowOperandLeaf = Exclude<OperandLeaf, { type: 'read' }> | {
-  type: 'read'; from: { type: 'source'; sourceId: string; path: string[] } | { type: 'draft'; key: string }
+  type: 'read'; from: { type: 'source'; sourceId: string; path: string[]; key?: { type: 'literal'; value: string } | { type: 'item'; path: string[] } } | { type: 'draft'; key: string }
     | { type: 'result'; operation: string; path: string[] } | { type: 'input' } | { type: 'local-state'; stateId: string };
   as: ReadKind; missing: 'unavailable';
 } | { type: 'step'; part: 'number' | 'count' | 'id' };
@@ -175,11 +175,15 @@ export type WhenUnknown = typeof whenUnknownPolicies[number];
 // MARK: Structure
 
 const sourcePath = z.array(z.string().max(160)).min(1).max(8);
+const readKey = z.discriminatedUnion('type', [
+  object({ type: z.literal('literal'), value: id }),
+  object({ type: z.literal('item'), path: z.array(z.string().max(64)).min(1).max(8) }),
+]);
 export const formFlowOperandBase: z.ZodType<FormFlowOperand> = z.lazy(() => z.discriminatedUnion('type', [
   object({ type: z.literal('literal'), value: z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.json()), z.record(z.string(), z.json())]) }),
   object({
     type: z.literal('read'), from: z.discriminatedUnion('type', [
-      object({ type: z.literal('source'), sourceId: id, path: sourcePath }),
+      object({ type: z.literal('source'), sourceId: id, path: sourcePath, key: readKey.optional() }),
       object({ type: z.literal('draft'), key: id }),
       object({ type: z.literal('result'), operation: id, path: sourcePath }),
       object({ type: z.literal('input') }),
@@ -301,6 +305,7 @@ export interface ExpressionFacts {
   issues: CompositionIssue[];
   /** Sources named by a read or a predicate, for the compiler's reference checks. */
   references: { sourceId: string; path: string[]; pointer: string; kind: ReadKind | undefined;
+    key?: { type: 'literal'; value: string } | { type: 'item'; path: string[] };
     /** Set for `raw-state`, `last-changed` and the list reads, which stand only on an `ha-entity` source; `list` also needs an attribute path. */ entityOnly?: 'raw' | 'changed' | 'list' }[];
   optimisticReferences: { sourceId: string; pointer: string; target?: 'ha-entity' | 'pipeline-item' | 'local-state'; path?: string[]; field?: string }[];
   usedOperands: boolean;
@@ -446,7 +451,19 @@ class Checker implements ExpressionFacts {
       case 'read':
         if (value.from.type === 'source') {
           this.path(value.from.path, at('from', 'path'));
-          this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
+          this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as, ...(value.from.key ? { key: value.from.key } : {}) });
+          if (value.from.key) {
+            if (this.flow) this.add('invalid_combination', at('from', 'key'));
+            if (value.from.key.type === 'item') {
+              if (!this.scope) this.add('invalid_combination', at('from', 'key'));
+              else if (this.scope !== 'lenient') {
+                this.needs.add('repeat');
+                const shape = shapeAt(this.scope.shape, value.from.key.path);
+                if (this.scope.placeholder || !shape) this.add(this.scope.placeholder ? 'invalid_combination' : 'invalid_reference', at('from', 'key', 'path'));
+                else if (shape.kind !== 'string') this.add('binding_type', at('from', 'key'));
+              }
+            }
+          }
           if (value.as === 'list') this.needs.add('collection-ops');
         } else if (value.from.type === 'local-state') {
           if (value.as === 'list') this.add('invalid_combination', at('as'));
@@ -811,7 +828,19 @@ const PlainChecker = class Checker implements ExpressionFacts {
       case 'read':
         if (value.from.type === 'source') {
           this.path(value.from.path, at('from', 'path'));
-          this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as });
+          this.references.push({ sourceId: value.from.sourceId, path: value.from.path, pointer, kind: value.as, ...(value.from.key ? { key: value.from.key } : {}) });
+          if (value.from.key) {
+            if (this.flow) this.add('invalid_combination', at('from', 'key'));
+            if (value.from.key.type === 'item') {
+              if (!this.scope) this.add('invalid_combination', at('from', 'key'));
+              else if (this.scope !== 'lenient') {
+                this.needs.add('repeat');
+                const shape = shapeAt(this.scope.shape, value.from.key.path);
+                if (this.scope.placeholder || !shape) this.add(this.scope.placeholder ? 'invalid_combination' : 'invalid_reference', at('from', 'key', 'path'));
+                else if (shape.kind !== 'string') this.add('binding_type', at('from', 'key'));
+              }
+            }
+          }
           if (value.as === 'list') this.needs.add('collection-ops');
         } else if (value.from.type === 'local-state') {
           if (value.as === 'list') this.add('invalid_combination', at('as'));

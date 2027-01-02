@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { corpusLightsSource } from '../scripts/corpus-lights-source';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { evaluateOperand, evaluatePredicate, loading, unavailable, value, type Environment } from '../src/shared/composition/evaluator';
 import { checkOperand, operandKind, operandSchema, type Operand } from '../src/shared/composition/expression';
@@ -26,8 +27,7 @@ const fmt = (pattern: string, args: J, formats?: J): J => ({ type: 'format', pat
 const sources: J[] = [
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
   { id: 'fan', kind: 'ha-entity', entityId: lit('fan.demo_bath_fan') },
-  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-    labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
+  corpusLightsSource(),
 ];
 const exprText = (operand: J): J[] => [{ id: 't', title: 't', type: 'text', layout: { span: 1 }, props: { value: { type: 'expr', value: operand }, style: 'body', unavailableText: 'None' } }];
 function compile(operand: J) {
