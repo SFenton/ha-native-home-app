@@ -10,6 +10,17 @@ invalid references and bindings, excessive input, and conflicting chrome.
 `compositionDocumentSchema` also exposes the structural JSON Schema through
 Zod; semantic compilation is still mandatory.
 
+## Picture surfaces and list local state
+
+`picture-surface` is a generic, configurable surface for an entity picture or an
+HTTP picture, normalized region/path/pin overlays, orientation, pan/zoom and
+selection. Quarter-turn rotations are `0`, `90`, `180`, `270`; the screen-space
+controls are generic and never name a device command. Selection writes a
+list-typed `localState` field of `{rect, frameId}` zones; `as: 'list'` reads
+that field and `collection` operands can edit it. List writes are operand-only
+and strict against the authored item shape. The `robot-card` and `robot-sheet`
+templates are generic HA `vacuum.*` configurations, not native primitives.
+
 ## Action sequences, optimistic targets and Undo
 
 `sequence` (`sh.action-sequence@1`) runs ordered calls, local writes, refreshes,
@@ -756,68 +767,12 @@ and non-wake draft sources are rejected. Omit the format for literal copy.
 
 In Use mode, `settings-control` / `solo-return` shows a read-only house-local return time below the traveler choices only when the Away provider's configured status sensor reports `solo_trip` and supplies a valid `ends_at`. A missing role or unavailable input draws no field or gap. Edit mode keeps the node selectable. This preview uses only attributes already available to the draft; it does not request additional data or update a schedule.
 
-### Atomic vacuums
+### Picture surface
 
-`vacuum@1` is a model source with a closed `inputs` descriptor. Targets, scripts,
-map ID/focus/rotation/scale, room membership/order, consumables, and report
-names/reconciliation entities are editable structured fields. The synthetic
-descriptor in the vacuum fixture module under `tests/fixtures` matches the native
-`ServerUIVacuumDescriptorFixture.json`; no production configuration is supplied.
-
-Each `vacuum-control` component has `props.sourceId` and an explicit
-`props.primitive`. Its `kind` selects card, map, status, notices, settings,
-command, choice, consumable, report, outcomes, target, clear-area or area-editor.
-Order, title, command/target symbols, map heights/copy/overlay and navigation
-attachments are authored. Settings have ordered role/title/hint entries.
-Choices and consumables must belong to their source descriptor.
-
-For an Auto-Clean room choice, Preview reads the room's skip switch: off
-means Included, on means Skipped, and an unavailable switch disables the
-choice. Preview simulates skip-switch changes without operating the vacuum
-or changing the manual Rooms selection.
-
-```json
-{
-  "id": "demo-map", "title": "Current Map", "type": "vacuum-control",
-  "layout": { "span": 1 },
-  "props": {
-    "sourceId": "source-robot",
-    "primitive": {
-      "kind": "map", "overlay": "rooms", "height": 300, "runtimeHeight": 460,
-      "label": "Demo map", "loadingText": "Reading map",
-      "unavailableText": "Map unavailable", "locate": false
-    }
-  }
-}
-```
-
-The source needs `sh.vacuum@1`; map needs `sh.vacuum-map@1`;
-report/outcomes need `sh.vacuum-outcomes@1`; area-editor needs both
-`sh.vacuum-area@1` and `sh.vacuum-map@1`; other primitives need
-`sh.vacuum-controls@1`. Existing navigation/binding/shell capabilities still
-come from the surrounding document. Unused or missing capabilities reject.
-
-Card `commands` are ordered distinct `start_pause` and/or `dock`, preserving
-the native page provider and optimistic rollback. A sheet command instead
-selects a canonical `VacuumController.Action.Kind`; Clean coordinates the
-committed room/area target. Card/report/target destinations must explicitly push
-or present; area-editor Use/Discard must explicitly go back or dismiss. Native
-target-switch confirmations cannot be removed by authoring and revalidate
-before applying. Unsupported services disable commands.
-
-These are atomic adapters, not a production vacuum-sheet recipe. Ordered
-local tabs, status-rail styling, shared collections/rows, split layout,
-route/draft/focus preservation and the native 130/170 ms content swap require
-the owning shell/home interfaces. Such recipes remain non-publishable until
-those capabilities exist; do not replace them with a vacuum page dispatch key.
-
-These are additional negotiated capabilities, not additions to the frozen
-`firstSliceCapabilities` or fixture. Both compilers derive the exact sorted
-closure; declaring an unused capability or omitting a used one still rejects.
-Every object below is closed. Source targets, labels, state lists, symbols,
-bounded RGB channels and status copy are generated structured inspector fields,
-not expressions or raw-JSON-only controls. Source variants retain `kind: model`;
-the fixed `model` policy identifies the selected adapter.
+A generic picture surface renders an entity or HTTP picture, normalized regions,
+paths and pins, quarter-turn orientation, pan/zoom and editable zones. It uses
+`sh.picture-surface@1`; orientation and corner controls retain their generic
+capabilities. Robot-specific configuration belongs in the W02 templates.
 
 ### Template Registry
 
@@ -1595,19 +1550,14 @@ The first three are declared only by a document that uses their field. `sh.tile-
 **Spacing.** The `section-header` spacing token is 10 points, as native `SpaceToken.sectionHeader` (`apple/Sources/HassCore/ServerUIComposition/ServerUICompositionDocument.swift:143`, native-home `fcbb4876`). The Studio
 read 20 before integ11; no recorded corpus case used the token, so no evaluation case moved.
 
-#### Map orientation and corner buttons (lane vacuum-map-ctl)
+#### Surface orientation and corner buttons
 
-Two optional additions for any surface that draws a picture, a vacuum's map today and an image or camera surface later. Two shipped ids: **`sh.surface-orientation@1`** and **`sh.surface-controls@1`**. Both are shared schemas (`surface-controls.ts`, `slots.ts`), not part of `vacuum.ts`. Design: `build/design/vacuum-map-ctl.md`.
-
-- **`orientation` (the vacuum descriptor, beside `mapRotationDegrees`).** `{ "flipHorizontal": bool, "flipVertical": bool }`, both required when the object is present. Both on is "invert". Rotation first, then the flip, in screen space. It lives on the source, the one piece every map, area editor and report of that vacuum reads, so it is set once and never copied per map. Absent, or both false, draws the map as before. Writing the object at all declares `sh.surface-orientation@1`; the Studio removes it when both flips go off.
-- **`controls` (the `map` primitive, optional).** Up to four groups, one per corner (`top-leading`, `top-trailing`, `bottom-leading`, `bottom-trailing`; leading and trailing, so a right-to-left language swaps sides). A group is `{ corner, axis: "row" | "column", buttons }` with 1 to 8 buttons. A row reads leading to trailing, a column top to bottom; the first button is the leading or top one. Declares `sh.surface-controls@1`.
-- **A button.** `{ id, icon, label, hint?, action, visibleWhen?, whenUnknown?, enabledWhen? }`. `icon` is a symbol slot and `label` a plain text or a text slot, both as a tile button's (`sh.tile-disc-rules@1` is declared when either follows a rule or an entity). `label` is required and not blank (VoiceOver and Voice Control read it). Ids are unique across the whole surface.
-- **`action`.** One of: `{ "type": "map", "command": "locate" }` (the surface's own action; the app hides it while the robot is unavailable); `{ "type": "source-command", "command": <a vacuum command> }` (the command enum the `command` primitive uses; it shares that tile's state rules: shown only when the command is offered, dimmed while blocked, the reason spoken as its VoiceOver value; declares `sh.vacuum-controls@1`; `cleanArea` needs `areaCleaning`); a plain `call-service`; or navigation (`push`, `select-tab`, `present` with `ifPresented: "reject"`, `dismiss-then-push`). `visibleWhen` and `enabledWhen` apply to a service call or navigation only: a map action and a source command have state rules of their own, so the fields are `invalid_combination` there.
-- **`locate: boolean` stays, and is truthful.** With `controls` it must equal "a Locate button is authored" (`invalid_combination` at `.../locate`). With no `controls` the app derives one group, top leading, a column, holding the default Locate (`scope`, "Locate", "Asks the robot to play a sound.", id `locate`) when `locate` is true, and none when it is false. That group draws exactly today's map: 44 pt, 8 pt from the top and leading edges. The Studio writes `controls` back in canonical form: it drops them when they hold nothing or exactly the default.
-- **Validation.** Two groups in one corner `duplicate_id` at `.../controls/<n>/corner`; a repeated button id `duplicate_id` at `.../id`; Locate twice, an unsupported command, a navigation the node does not take or a rule field on a map action or source command `invalid_combination`; an empty group, more than 8 buttons or more than 4 groups `limit_exceeded`; a missing label or symbol `missing_required`; a blank label `invalid_value`; a corner or axis outside the lists `unknown_variant`; a power toggle or local-state action `unknown_variant` at `.../action`. A Locate button on a map whose source is not a vacuum is `binding_type`.
-- **Fit (a warning, never a refusal).** The app shows as many buttons as fit and puts the rest behind a "More Map Controls" button. `fitMapControls` (`surface-controls-fit.ts`) is the rule as a pure function (44 pt buttons, 8 pt insets, 12 pt between groups; a crossing neighbour takes one button, two groups on one edge each get at least half); the app's `MapControlFit` must give the same counts for the same inputs. The Studio runs it at each family (the smallest iPhone 375 pt wide through the largest 440, the folded Duo 466, the open Duo 669, the iPad 834, each less 32 pt of margin; the map's authored `height`) and adds a Checks suggestion such as "On the smallest iPhone, 2 buttons move into More (Top Trailing)."
-- **Preview.** The simulator mirrors the live map and the schematic with the vacuum's flips (badges, markers and buttons never mirror), draws the groups with the app's numbers, the fit rule and More (a menu of the hidden buttons), dims a source command while the robot cannot take it, rings the button whose page the inspector has open (and opens its page when it is clicked in Edit), and moves the "Live map" or "Schematic" tag to the bottom centre when a bottom corner holds a group.
-- **Inspector.** The map node's page gains **Orientation** (Flip Horizontally, Flip Vertically, the existing Rotation; edits the vacuum source, with a Linked tag naming it) and **Map Buttons** (four sections in screen order; Add, a Row and Column choice from two buttons, drag by the grip or Space, arrows and Space, More with Move Up, Move Down, Move to a corner and Remove Button; a button's page with Icon, Label, Hint, Action, Corner and Order). Dragging a row across sections is not built: Move to a corner in More and the page's Corner pop-up are the path.
+`orientation` is authored on the picture surface with `rotationDegrees` (`0`,
+`90`, `180`, `270`), `flipHorizontal` and `flipVertical`. Controls accept
+`reset-view`, `zoom-in`, `zoom-out`, `toggle-draw`, `clear-zones`, service calls,
+sequences and navigation. The 44pt shared fit oracle is `fitSurfaceControls`;
+overflow is titled “More Surface Controls”. The inspector edits orientation and
+corner groups directly on the node.
 
 #### Style parts: text style, stack, symbol and choice icons (lane WG-S1)
 

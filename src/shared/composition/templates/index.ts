@@ -13,3 +13,5 @@ export { lightDetail } from './light-detail';
 export { lockTile } from './lock-tile';
 export { doorTile } from './door-tile';
 export { coverTile } from './cover-tile';
+export { robotCard } from './robot-card';
+export { robotSheet } from './robot-sheet';

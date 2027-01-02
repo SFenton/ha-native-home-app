@@ -9,7 +9,7 @@ import { fidtilesStory } from './fixtures/fidtiles-story';
 import { fidpanelsStory } from './fixtures/fidpanels-story';
 import { tilecontractStory } from './fixtures/tilecontract-story';
 import { simfixStory } from './fixtures/simfix-story';
-import { mapctlStory, mapctlScenarios, type MapctlScenario } from './fixtures/mapctl-story';
+import { pictureSurfaceStory, mapctlStory, mapctlScenarios, type MapctlScenario } from './fixtures/picture-surface-story';
 import { wgchartStory } from './fixtures/wgchart-story';
 import { wgstyleStory } from './fixtures/wgstyle-story';
 import { wgflowRecords, wgflowStory } from './fixtures/wgflow-story';
@@ -28,6 +28,8 @@ import { WorkspaceDataProvider } from '../workspace2/pickers/WorkspaceData';
 import { createCompositionDocument } from '../shared/composition/workspace';
 import { cameraViewer } from '../shared/composition/templates/camera-viewer';
 import { cameraTile } from '../shared/composition/templates/camera-tile';
+import { robotCard, robotSheet } from '../shared/composition/templates';
+import { installTemplate, templateRef } from '../shared/composition/templates/install';
 
 /**
  * A story page for the 2.0 preview, mounted only in development at `/?preview2=1` until the workspace shell hosts it. It
@@ -51,8 +53,8 @@ export default function Harness() {
   const simfix = useMemo(() => query.get('fixture') === 'simfix' ? simfixStory() : undefined, [query]);
   const fidtiles = useMemo(() => query.get('fixture') === 'fidtiles' ? fidtilesStory() : query.get('fixture') === 'tilecontract' ? tilecontractStory() : undefined, [query]);
   const [mapctlBase, setMapctlBase] = useState<CompositionDocument>();
-  useEffect(() => { if (query.get('fixture') === 'mapctl' || query.get('fixture') === 'fidcamlists') void import('./fixtures/home-domains.json').then(module => setMapctlBase(module.default.document as unknown as CompositionDocument)); }, [query]);
-  const mapctl = useMemo(() => mapctlBase && query.get('fixture') === 'mapctl' ? mapctlStory(mapctlBase, mapctlScenarios.find(item => item === query.get('scenario')) as MapctlScenario | undefined) : undefined, [query, mapctlBase]);
+  useEffect(() => { if (['mapctl', 'picture-surface'].includes(query.get('fixture') ?? '') || query.get('fixture') === 'fidcamlists') void import('./fixtures/home-domains.json').then(module => setMapctlBase(module.default.document as unknown as CompositionDocument)); }, [query]);
+  const mapctl = useMemo(() => mapctlBase && ['mapctl', 'picture-surface'].includes(query.get('fixture') ?? '') ? (query.get('fixture') === 'mapctl' ? mapctlStory : pictureSurfaceStory)(mapctlBase, mapctlScenarios.find(item => item === query.get('scenario')) as MapctlScenario | undefined) : undefined, [query, mapctlBase]);
   const fidcamlists = useMemo(() => query.get('fixture') === 'fidcamlists' && mapctlBase ? fidcamlistsStory(mapctlBase) : undefined, [query, mapctlBase]);
   const fidpanels = useMemo(() => query.get('fixture') === 'fidpanels' ? fidpanelsStory() : undefined, [query]);
   const wgstyle = useMemo(() => query.get('fixture') === 'wgstyle' ? wgstyleStory() : undefined, [query]);
@@ -67,6 +69,15 @@ export default function Harness() {
   const w04Request = useMemo(() => w04 ? w04Transport() : undefined, [w04]);
   useEffect(() => {
     if (w08) { setDocument(w08.document); return; }
+    if (query.get('fixture') === 'robot-template') {
+      const initial = createCompositionDocument('robot-template');
+      const installed = installTemplate(initial, robotCard, 'vacuum.example_robot');
+      const sheet = installTemplate(installed.document, robotSheet, 'vacuum.example_robot');
+      const ref = templateRef(robotCard, 'robot-card', installed.installed, { entityId: 'vacuum.example_robot', name: 'Robot' });
+      const modal = { ...initial.pages[0], id: 'robot-sheet', title: 'Robot', toolbar: { type: 'replace' as const, groups: [] }, presentation: { type: 'sheet' as const, width: 'page' as const, height: { type: 'full' as const }, appearance: 'dark' as const, placement: 'canonical-sheet@1' as const, grabber: 'canonical' as const, navigation: 'local-stack@1' as const, close: { type: 'close' as const, visibility: 'root-only' as const, placement: 'trailing' as const, rail: 'keep-horizontal-when-allowed' as const, guard: { type: 'none' as const } } }, components: [templateRef(robotSheet, 'sheet', sheet.installed, { entityId: 'vacuum.example_robot', name: 'Robot' })] };
+      const { navigation: _navigation, ...sheetModal } = modal;
+      setDocument({ ...sheet.document, pages: [{ ...initial.pages[0], components: [ref] }], modals: [sheetModal as never] }); return;
+    }
     if (query.get('fixture') === 'camera-viewer') {
       const next = createCompositionDocument('camera-viewer');
       next.componentLibrary = [cameraViewer.entry];

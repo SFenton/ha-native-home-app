@@ -3,25 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { bodyNodes, expandRef, expandSources } from '../src/shared/composition/components';
 import type { ComponentRefNode, CompositionDocument } from '../src/shared/composition/schema';
 import { compositionErrors } from '../src/composition-editor';
-import { makeMap, paletteGroups, paletteTypes, robotsOf, tileType, tileTypes } from '../src/workspace2/add/catalog';
+import { makeMap, paletteGroups, paletteTypes, tileType, tileTypes } from '../src/workspace2/add/catalog';
 import { endOf, insertMade, insertType, type Destination } from '../src/workspace2/add/insert';
-import { newRobotSource, robotComplete, robotDescriptor, type RobotParts } from '../src/workspace2/data/robot';
+
 import { typeName } from '../src/workspace2/util';
 
 const home = (JSON.parse(readFileSync(new URL('../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: CompositionDocument }).document;
 const where = endOf(home, 'page:page-home') as Destination;
-const parts: RobotParts = {
-  title: 'Example Robot', vacuumMapId: 'example_robot', entityId: 'vacuum.example_robot', batteryEntityId: 'sensor.example_battery', errorEntityId: 'sensor.example_error',
-  statusEntityId: 'sensor.example_status', statusFlagEntityId: 'input_text.example_flag', passesEntityId: 'input_select.example_passes', cleanScript: 'script.example_clean',
-};
-
 describe('the catalog is keyed by what an entry is', () => {
   it('has one entry per key, and Command, Choice, Readout and Map are not new node types', () => {
     const keys = tileTypes.map(entry => entry.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(['command', 'choice', 'toggle'].map(key => tileType(key)?.type)).toEqual(['bound-control', 'bound-control', undefined]);
     expect(tileType('readout')?.type).toBe('status-pill');
-    expect(tileType('map')?.type).toBe('vacuum-control');
+    expect(tileType('map')?.type).toBe('picture-surface');
   });
   it('lists every palette key in a group and every key in the catalog', () => {
     for (const key of paletteTypes.components.concat(paletteTypes.controls)) expect(tileType(key), key).toBeTruthy();
@@ -67,28 +62,7 @@ describe('the catalog is keyed by what an entry is', () => {
   });
   it('names the nodes by what they are', () => {
     const map = makeMap('s', 'Rosie').node;
-    expect(typeName(map)).toBe('Map');
+    expect(typeName(map)).toBe('Picture Surface');
   });
 });
 
-describe('Map of a robot', () => {
-  it('needs every part and a map id of lowercase words before a robot exists', () => {
-    expect(robotComplete(parts)).toBe(true);
-    expect(robotComplete({ ...parts, cleanScript: '' })).toBe(false);
-    expect(robotComplete({ ...parts, vacuumMapId: 'Example Robot' })).toBe(false);
-    expect(robotComplete({ ...parts, title: ' ' })).toBe(false);
-  });
-  it('adds the robot and its map in one document that compiles, and lists the robot afterwards', () => {
-    const source = newRobotSource(home, parts);
-    const made = makeMap(source.id, parts.title);
-    const { document } = insertMade(home, where, { ...made, sources: [source] });
-    expect(compositionErrors(document)).toEqual([]);
-    expect(robotsOf(document)).toEqual([{ sourceId: source.id, title: 'Example Robot', entityId: 'vacuum.example_robot' }]);
-    expect(robotDescriptor(parts).mapScale).toBe(1);
-  });
-  it('gives a second robot with the same map id its own source id', () => {
-    const first = newRobotSource(home, parts);
-    const second = newRobotSource({ ...home, dataSources: [...home.dataSources, first] }, parts);
-    expect(second.id).not.toBe(first.id);
-  });
-});

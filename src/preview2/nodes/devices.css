@@ -2,8 +2,8 @@
  * (`--module`, `--action`, `--ok`, the tile finish); nested under `.sh-preview2` so each rule outranks the element resets.
  */
 .sh-preview2 {
-  .sh-node[data-type=settings-control], .sh-node[data-type=sprinkler-control], .sh-node[data-type=climate-control], .sh-node[data-type=vacuum-control], .sh-node[data-type=remote-control] { --ring-r: 22px; }
-  .sh-node[data-type=remote-control]:has(.sh-dv-key), .sh-node[data-type=vacuum-control]:has(.sh-dv-ctl) { --ring-r: 28px; }
+  .sh-node[data-type=settings-control], .sh-node[data-type=sprinkler-control], .sh-node[data-type=climate-control], .sh-node[data-type=picture-surface], .sh-node[data-type=remote-control] { --ring-r: 22px; }
+  .sh-node[data-type=remote-control]:has(.sh-dv-key), .sh-node[data-type=picture-surface]:has(.sh-dv-ctl) { --ring-r: 28px; }
   .sh-dv-row[data-state=unavailable] { opacity: .65; }
   /* A settings row never paints its name under its state: the name keeps its longest word, the state keeps its width (`item 16`). */
   .sh-dv-row > .sh-row-copy { min-width: min-content; } .sh-dv-row > .sh-row-value { flex: none; white-space: nowrap; }

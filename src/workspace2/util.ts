@@ -36,7 +36,7 @@ export function cloneNode(node: CompositionNode): CompositionNode {
 
 /** The app's name for a node type (the glossary in the spec), else the type in words. */
 export const typeNames: Record<string, string> = {
-  'navigation-tile': 'Navigation tile', 'status-chip': 'Status chip', 'status-rail': 'Status rail', section: 'Section',
+  'picture-surface': 'Picture Surface', 'navigation-tile': 'Navigation tile', 'status-chip': 'Status chip', 'status-rail': 'Status rail', section: 'Section',
   'tile-grid': 'Tile grid', row: 'Row', 'primary-button': 'Button', text: 'Text', 'climate-control': 'Climate',
   'weather-panel': 'Weather', stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'room-card': 'Room card', 'settings-link': 'Settings link', 'account-header': 'Account header', 'local-tabs': 'Tabs', overlay: 'Overlay',
   dial: 'Dial', 'arc-track': 'Arc', 'dial-control': 'Dial Control', 'inline-alert': 'Inline Alert', 'schedule-editor': 'Schedule editor',
@@ -48,11 +48,6 @@ const plainType = (type: string) => type.replace(/-/g, ' ').replace(/^\w/, lette
  * the primitive it is. The kinds stay separate building blocks; only the words differ. `climate-control` is named the same way.
  */
 export const primitiveNames: Record<string, Record<string, string>> = {
-  'vacuum-control': {
-    card: 'Vacuum tile', map: 'Map', status: 'Readout', notices: 'Vacuum notices', 'auto-clean': 'Auto-clean switch', settings: 'Cleaning settings',
-    command: 'Command', choice: 'Choice', consumable: 'Consumable', report: 'Cleaning report', outcomes: 'Cleaning outcomes', target: 'Cleaning target',
-    'clear-area': 'Clear area', 'area-editor': 'Area editor',
-  },
   'climate-control': {
     dial: 'Dial Control', toggle: 'Climate switch', 'explicit-switch': 'Climate switch', check: 'Climate check', mode: 'Mode picker', fan: 'Fan picker', preset: 'Preset picker',
     options: 'Climate options', hub: 'Climate hub', notice: 'Climate notice', status: 'Climate status', link: 'Climate link', 'room-tile': 'Room climate tile',
@@ -62,7 +57,7 @@ export const primitiveNames: Record<string, Record<string, string>> = {
 export interface NodeLike { type: string; props?: unknown }
 const kindOf = (node: NodeLike): string | undefined => {
   const props = node.props as { kind?: unknown; primitive?: { kind?: unknown } } | undefined;
-  const kind = node.type === 'vacuum-control' ? props?.primitive?.kind : props?.kind;
+  const kind = props?.kind;
   return typeof kind === 'string' ? kind : undefined;
 };
 /**

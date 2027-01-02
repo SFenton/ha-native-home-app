@@ -110,13 +110,13 @@ describe('GET /api/live/picture/:entityId', () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(PNG)).toBe(true);
     expect(ha.seen).toEqual([{ url: '/api/image_proxy/image.example_floor', authorization: `Bearer ${haToken}` }]);
   });
-  it('serves a vacuum map camera for a map id the draft carries', async () => {
+  it('refuses a camera named only by a legacy map id', async () => {
     const ha = await fakeHa(() => ({}));
     const { base, store } = await studio(ha.url);
     const draft = store.native.peekDraft();
     store.native.peekDraft = () => ({ ...draft, document: { ...(draft.document as object), source: { mapId: 'example_robot' } } }) as never;
-    expect((await fetch(`${base}/api/live/picture/camera.example_robot_map_data`, { headers: auth })).status).toBe(200);
-    expect(ha.seen[0].url).toBe('/api/camera_proxy/camera.example_robot_map_data');
+    expect((await fetch(`${base}/api/live/picture/camera.example_robot_map_data`, { headers: auth })).status).toBe(404);
+    expect(ha.seen).toHaveLength(0);
   });
   async function named(ha: { url: string }, id: string) {
     const { base, store } = await studio(ha.url);

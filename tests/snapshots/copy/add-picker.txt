@@ -30,7 +30,7 @@ Dropdown
 Command
 Choice
 Readout
-Map
+Picture Surface
 
 [names]
 Search tiles, templates and entities

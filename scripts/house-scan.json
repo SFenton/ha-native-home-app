@@ -78,7 +78,7 @@
         },
         "vacuum": {
           "server/": 4,
-          "src/": 305
+          "src/": 48
         },
         "wake light": {
           "src/": 24
@@ -129,10 +129,6 @@
         },
         "plex": {
           "src/": 6
-        },
-        "valetudo": {
-          "src/": 47,
-          "tests/": 33
         },
         "xbox": {
           "src/": 2

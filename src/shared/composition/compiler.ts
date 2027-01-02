@@ -13,7 +13,7 @@ import type { Shape } from './pipeline/shape';
 import { shapeAt } from './pipeline/shape';
 import { assertCompositionBounds, canonicalOfBounded, CompositionValidationError, MAX_COMPOSITION_BYTES,
   pointer, reject, type CompositionIssue } from './json';
-import { acceptsLocalValue, initialLocalValue } from './shell';
+import { acceptsLocalValue, initialLocalValue, runtimeLocalValue } from './shell';
 import { deviceControlModel, isRoomDeviceSource, validateDeviceControl, validateDeviceSource, type RoomDeviceControl } from './room-devices';
 import { bedScopeProblems, bedroomCapabilities, bedroomProviders, bedroomWeekdays } from './bedroom';
 import { remoteCapabilities, remoteControlIssues } from './remote';
@@ -49,7 +49,6 @@ import {
   DIAL_BED_SIDE_TARGET_CAPABILITY, DIAL_CAPTION_CONTEXT_CAPABILITY, DIAL_SYSTEM_INK_CAPABILITY,
   DIAL_TEMPERATURE_COMMAND_CAPABILITY, captionTemplateProblem, dialControlProblems, tokenProblem,
 } from './dial-control';
-import { vacuumCapabilities, vacuumPrimitiveCapabilities, validateVacuumControl, validateVacuumDescriptor, type VacuumControl } from './vacuum';
 import { CompositionReferences, type CompositionDependencies } from './dependencies';
 import { emitSchemaAccounting, expandSchemaIssues, isAccountingObserverFailure, observeSchemaRefusal, rethrowAccountingObserverFailure, withSchemaAccounting } from './studio-logic/accounting';
 import { readStudioCanvas, type DraftCanvasLayout } from './studio-logic/layout';
@@ -66,8 +65,9 @@ import { checkStructuredRead } from './structured-read';
 import { HTTP_REQUEST_CAPABILITY, REMOTE_IMAGE_CAPABILITY, httpBindingTarget } from './http-request';
 import { httpDocumentIssues } from './http-request-compile';
 import { fitsParameter, parameterProblems, parameterShape } from './present-action';
-import { isAssignable } from './pipeline/shape';
+import { isAssignable, matchesShape, shapeProblem } from './pipeline/shape';
 import { newFacts, typeOperand } from './pipeline/typing';
+import { pictureSurfaceIssues } from './picture-surface';
 export { SHEET_MODAL_PUSH_CAPABILITY } from './global-chrome';
 
 const referenceCache = new WeakMap<object, CompositionDependencies>();
@@ -152,7 +152,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.inventory-summary@1', ...climateCapabilities, 'sh.todo-counts@1',
   'sh.settings-link@1', 'sh.settings-controls@1', 'sh.room-navigation@1', 'sh.room-card@1',
   'sh.room-chip@1', 'sh.room-power-icon@1', 'sh.room-section@1', 'sh.room-visibility@1',
-  ...bedroomCapabilities, 'sh.sprinkler-state@1', ...vacuumCapabilities,
+  ...bedroomCapabilities, 'sh.sprinkler-state@1',
   'sh.inventory-list@1', 'sh.household-away-status@1', 'sh.profile-account@1',
   'sh.bootstrap-policy@1', 'sh.bootstrap-message@1', 'sh.bootstrap-notifications@1',
   'sh.section@1', 'sh.rows@1', 'sh.local-tabs@1', 'sh.local-state@1',
@@ -188,7 +188,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.arc-track@1', 'sh.chart@1', 'sh.choice-icons@1', 'sh.count@1', 'sh.countdown@1', 'sh.dial@1',
   'sh.duration-format@1', 'sh.entity-time@1', 'sh.flow-extras@1', 'sh.grid-state-groups@1', 'sh.linear-gauge@1',
   'sh.math-truncate@1', 'sh.repeat@1', 'sh.stack@1', 'sh.state-words@1', 'sh.surface-controls@1',
-  'sh.surface-orientation@1', 'sh.symbol-part@1', 'sh.text-style@1', 'sh.tile-swipe@1',
+  'sh.surface-orientation@1', 'sh.symbol-part@1', 'sh.text-style@1', 'sh.tile-swipe@1', 'sh.picture-surface@1', 'sh.local-state-list@1',
   // Shipped: the app build that lists them is out.
   'sh.flow-average@1', 'sh.fold-sides@1', 'sh.state-style-glyph-tint@1', 'sh.text-keep@1',
   INK_DEFAULT_CAPABILITY,
@@ -717,7 +717,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const titleSourceRefs: { id: string; path: string }[] = [];
   const remoteRefs: { id: string; path: string }[] = [];
   const providerControls: { control: Extract<CompositionNode, { type: 'sprinkler-control' }>; path: string }[] = [];
-  const vacuumRefs: { control: VacuumControl; path: string }[] = [];
   const profileRefs: { id: string; path: string }[] = [];
   const settingsRefs: { id: string; kind: SettingsKind; path: string }[] = [];
   const streamRefs: { id: string; path: string }[] = [];
@@ -737,6 +736,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     issues.push(...facts.issues);
     expressionRefs.push(...facts.references);
     optimisticRefs.push(...facts.optimisticReferences);
+    for (const ref of facts.localReads ?? []) {
+      const field = localFields.get(ref.stateId);
+      if (!field) add('invalid_reference', ref.pointer.replace(/\/as$/, '/from/stateId'));
+      else if ((field.type === 'list') !== (ref.kind === 'list') || field.type !== 'list' && ref.kind !== 'entity-id' && ref.kind !== (field.type === 'choice' ? 'string' : field.type)) add('binding_type', ref.pointer);
+    }
     absorbCompositionExpressionCapabilities(facts, capabilities, kind);
   }
   /** The records the walk is inside while it draws the template of a `repeat` (`sh.repeat@1`); `item` and `index` mean something only there. */
@@ -861,6 +865,15 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       const p = `/document/localState/${index}`;
       register('local-state', field.id, `${p}/id`);
       if (field.type === 'number' && field.minimum > field.maximum) add('invalid_combination', `${p}/maximum`);
+      if (field.type === 'list') {
+        require('local-state-list');
+        const problem = shapeProblem(field.item, `${p}/item`);
+        if (problem && (problem.pointer.includes('/of') || problem.pointer.includes('/fields'))) add(problem.code, problem.pointer);
+        if (new TextEncoder().encode(JSON.stringify(field.item)).length > 16384) add('limit_exceeded', `${p}/item`);
+        if ((field.item as Shape).kind === 'any' || (field.item as Shape).kind === 'never') add('invalid_value', `${p}/item`);
+        const depth = (shape: Shape, n = 1): boolean => n > 4 || shape.kind === 'array' && depth(shape.of, n + 1) || shape.kind === 'object' && Object.values(shape.fields).some(value => depth(value.shape, n + 1)) || shape.kind === 'union' && shape.of.some(value => depth(value, n + 1));
+        if (depth(field.item)) add('limit_exceeded', `${p}/item`);
+      }
       if (!acceptsLocalValue(field, initialLocalValue(field))) add('invalid_value', `${p}/initial`);
       if (field.type === 'choice' && new Set(field.options.map(option => option.id)).size !== field.options.length)
         add('duplicate_id', `${p}/options`);
@@ -966,7 +979,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (localScalar(value)) { if (!acceptsLocalValue(definition, value)) add('binding_type', at); }
           else if (localOperand(value)) {
             const kind = operandKind(value);
-            if (kind && (kind !== (definition.type === 'choice' ? 'string' : definition.type))) add('binding_type', at);
+            if (definition.type === 'list') {
+              if (kind && kind !== 'structure') add('binding_type', at);
+              const array = value.type === 'literal' && Array.isArray(value.value) ? value.value : value.type === 'list' ? value.items.map(item => item.type === 'literal' ? item.value : undefined) : undefined;
+              if (array && (array.length > definition.maxItems || array.some(item => item !== undefined && !matchesShape(item, definition.item)))) add('binding_type', at);
+            } else if (kind && (kind !== (definition.type === 'choice' ? 'string' : definition.type))) add('binding_type', at);
           }
         };
         const check = (operand: import('./expression').FormFlowOperand | undefined, at: string, allowed: Set<string>) => {
@@ -2314,29 +2331,59 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           remoteControlIssues(item.props).forEach(path => add('invalid_combination', `${p}/props${path}`));
           if (item.props.kind === 'card') action(item.props.action, `${p}/props/action`);
           break;
-        case 'vacuum-control': {
-          require('vacuum'); require('bindings');
-          const primitive = item.props.primitive;
-          vacuumPrimitiveCapabilities(primitive).forEach(require);
-          if (primitive.kind === 'target' || primitive.kind === 'report' || primitive.kind === 'card') action(primitive.destination, `${p}/props/primitive/destination`);
-          if (primitive.kind === 'area-editor') {
-            action(primitive.onUse, `${p}/props/primitive/onUse`); action(primitive.onDiscard, `${p}/props/primitive/onDiscard`);
+        case 'picture-surface': {
+          if (repeatScope) add('invalid_combination', `${p}/type`);
+          require('picture-surface');
+          const props = item.props, base = `${p}/props`;
+          pictureSurfaceIssues(props, base, add, props.selection ? localFields.get(props.selection.stateId) : undefined);
+          if (props.selection) require('local-state');
+          if (props.orientation) require('surface-orientation');
+          if (props.controls) require('surface-controls');
+          if (props.image?.refreshSeconds !== undefined) require('image-refresh');
+          if (props.image?.type === 'entity-picture') {
+            if (props.image.sourceId) {
+              const source = collected.source(props.image.sourceId, `${base}/image/sourceId`);
+              if (!source) add('invalid_reference', `${base}/image/sourceId`);
+              else if (source.kind !== 'ha-entity') add('binding_type', `${base}/image/sourceId`);
+            }
+            if (props.image.entity) { require('dynamic-artwork'); useOperand(props.image.entity, `${base}/image/entity`); }
+            if (props.image.revision) useOperand(props.image.revision, `${base}/image/revision`);
+          } else if (props.image?.type === 'http-request') { capabilities.add(HTTP_REQUEST_CAPABILITY); for (const [key, value] of Object.entries(props.image.params)) useOperand(value, `${base}/image/params/${key}`); }
+          binding(props.label, 'string', `${base}/label`);
+          if (props.contentAspect) useOperand(props.contentAspect, `${base}/contentAspect`);
+          if (props.unavailableWhen) usePredicate(props.unavailableWhen, `${base}/unavailableWhen`);
+          if (props.dimmedWhen) usePredicate(props.dimmedWhen, `${base}/dimmedWhen`);
+          inkSlot(props.background, `${base}/background`);
+          props.layers.forEach((layer, index) => {
+            const at = `${base}/layers/${index}`;
+            useOperand(layer.items, `${at}/items`);
+            if (layer.visibleWhen) visibility(layer, at);
+            if (layer.kind === 'regions') {
+              if (layer.selected) useOperand(layer.selected, `${at}/selected`);
+              const outer = repeatScope; repeatScope = { shape: { kind: 'any' } };
+              if (layer.badge?.type === 'value') useOperand(layer.badge.value, `${at}/badge/value`);
+              if (layer.tapEnabledWhen) usePredicate(layer.tapEnabledWhen, `${at}/tapEnabledWhen`);
+              if (layer.onRegionTap) { repeatScope = { shape: { kind: 'object', fields: { id: { shape: { kind: 'string' } }, label: { shape: { kind: 'string' } } } } }; action(layer.onRegionTap, `${at}/onRegionTap`); }
+              repeatScope = outer;
+            } else if (layer.kind === 'pins' && layer.style.symbol) {
+              const outer = repeatScope; repeatScope = { shape: { kind: 'any' } }; ruleSlot(layer.style.symbol, `${at}/style/symbol`); repeatScope = outer;
+            }
+          });
+          if (props.selection) {
+            const selection = props.selection, at = `${base}/selection`;
+            for (const key of ['editable', 'minimumSize', 'frameId'] as const) if (selection[key]) useOperand(selection[key], `${at}/${key}`);
+            if (selection.onZonesChange) {
+              const outer = repeatScope; repeatScope = { shape: { kind: 'object', fields: { change: { shape: { kind: 'string' } }, index: { shape: { kind: 'number', integer: true } }, rect: { shape: { kind: 'array', of: { kind: 'number' } } }, frameId: { shape: { kind: 'string' } }, count: { shape: { kind: 'number', integer: true } } } } };
+              action(selection.onZonesChange, `${at}/onZonesChange`); repeatScope = outer;
+            }
           }
-          if (primitive.kind === 'map') primitive.controls?.forEach((group, gi) => group.buttons.forEach((button, bi) => {
-            const at = `${p}/props/primitive/controls/${gi}/buttons/${bi}`;
-            // A symbol by rule or entity and a label by rule or expression follow the tile buttons' rules (`sh.tile-disc-rules@1`).
+          props.controls?.forEach((group, gi) => group.buttons.forEach((button, bi) => {
+            const at = `${base}/controls/${gi}/buttons/${bi}`;
             ruleSlot(button.icon, `${at}/icon`);
-            if (button.icon.type !== 'sf-symbol' || typeof button.label !== 'string') require('tile-disc-rules');
             if (typeof button.label !== 'string') binding(button.label, 'string', `${at}/label`);
-            if (button.action.type !== 'map' && button.action.type !== 'source-command') action(button.action, `${at}/action`);
-            visibility(button, at);
-            enabled(button.enabledWhen, at);
+            if (button.action.type !== 'surface') action(button.action, `${at}/action`);
+            visibility(button, at); enabled(button.enabledWhen, at);
           }));
-          if (primitive.kind === 'card' && new Set(primitive.commands).size !== primitive.commands.length)
-            add('invalid_combination', `${p}/props/primitive/commands`);
-          if (primitive.kind === 'settings' && new Set(primitive.rows.map(row => row.role)).size !== primitive.rows.length)
-            add('invalid_combination', `${p}/props/primitive/rows`);
-          vacuumRefs.push({ control: item, path: `${p}/props` });
           break;
         }
         case 'video': {
@@ -2801,11 +2848,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (source.kind === 'model' && source.model === 'media-remote@1') {
       require('media-remote'); return;
     }
-    if (source.kind === 'model' && source.model === 'vacuum@1') {
-      require('vacuum'); validateVacuumDescriptor(source.inputs, `${p}/inputs`, add);
-      if (source.inputs.orientation) require('surface-orientation');
-      return;
-    }
     if (source.kind === 'model' && source.model === 'settings-provider@1') {
       require('settings-controls'); return;
     }
@@ -3047,12 +3089,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         add('invalid_reference', `${path}/zone`);
     } else add('binding_type', `${path}/sourceId`);
   }
-  for (const { control, path } of vacuumRefs) {
-    const source = collected.source(control.props.sourceId, `${path}/sourceId`);
-    if (!source) add('invalid_reference', `${path}/sourceId`);
-    else if (source.kind !== 'model' || source.model !== 'vacuum@1') add('binding_type', `${path}/sourceId`);
-    else validateVacuumControl(control, source.inputs, path, add);
-  }
   for (const ref of profileRefs) {
     const source = collected.source(ref.id, ref.path);
     if (!source) add('invalid_reference', ref.path);
@@ -3174,13 +3210,6 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       if (node.type === 'room-device-control' && node.props.modalId)
         own.push({ type: 'present', modalId: node.props.modalId, arguments: {}, ifPresented: 'reject' });
       if (node.type === 'remote-control' && node.props.kind === 'card') own.push(node.props.action);
-      if (node.type === 'vacuum-control') {
-        const primitive = node.props.primitive;
-        if (primitive.kind === 'target' || primitive.kind === 'report' || primitive.kind === 'card') own.push(primitive.destination);
-        if (primitive.kind === 'area-editor') own.push(primitive.onUse, primitive.onDiscard);
-        if (primitive.kind === 'map') for (const group of primitive.controls ?? []) for (const button of group.buttons)
-          if (button.action.type !== 'map' && button.action.type !== 'source-command') own.push(button.action);
-      }
       return [...own, ...actions(compositionChildren(node))];
     });
   }

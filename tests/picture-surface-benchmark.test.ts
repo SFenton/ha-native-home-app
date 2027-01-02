@@ -1,0 +1,3 @@
+import { expect, it } from 'vitest';
+import { surfaceRecords } from '../src/shared/composition/picture-surface-geometry';
+it('scales region records under 3x', () => { const data = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), polygons: [Array.from({ length: 64 }, (_, j) => [j / 64, i / n])] })); const timed = (n: number) => { const a = data(n), start = performance.now(); for (let i = 0; i < 101; i++) surfaceRecords(a, 'regions'); return performance.now() - start; }; const values = Array.from({ length: 11 }, () => timed(128) / Math.max(.01, timed(64))).sort((a, b) => a - b); expect(values[5]).toBeLessThan(3); });

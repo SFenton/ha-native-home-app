@@ -21,7 +21,7 @@ Row
 Text
 Readout
 Video
-Map
+Picture Surface
 Symbol
 Shape
 Chart
@@ -30,7 +30,7 @@ Dial
 Dial Control
 Arc
 Ready-Made
-10
+12
 Light Tile
 Switch / Power Tile
 Security System
@@ -41,6 +41,8 @@ Garage Door Tile
 Blind / Cover Tile
 Camera Tile
 Camera Viewer
+Vacuum / Robot Card
+Robot Sheet
 Drag onto the page, or click to add after the selection.
 
 [names]

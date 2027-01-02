@@ -1,10 +1,7 @@
-import { Link2 } from 'lucide-react';
 import { replaceAt } from '../../composition-editor';
 import { LabeledRow, Switch, TextInput } from '../editors/controls';
-import { Tag } from '../kit';
-import { useEntityNames, useRows } from '../rows';
-import { sourceName } from '../dialogs/sources';
-import { mapNodeAt, vacuumSourceOf, withFlips } from './mapControls';
+import { useRows } from '../rows';
+import { mapNodeAt } from './mapControls';
 import type { EditorPath } from '../../composition-editor';
 
 /**
@@ -14,18 +11,18 @@ import type { EditorPath } from '../../composition-editor';
  */
 export default function MapOrientation({ path }: { path: EditorPath }) {
   const { document, onChange } = useRows();
-  const names = useEntityNames();
-  const map = mapNodeAt(document, path), source = map && vacuumSourceOf(document, map);
-  if (!map || !source) return null;
-  const flip = source.inputs.orientation;
+  const map = mapNodeAt(document, path);
+  if (!map) return null;
+  const flip = map.primitive.orientation;
   const horizontal = flip?.flipHorizontal === true, vertical = flip?.flipVertical === true;
-  const rotationPath: EditorPath = ['dataSources', map.sourceIndex, 'inputs', 'mapRotationDegrees'];
+  const rotation = flip?.rotationDegrees ?? 0;
+  const orientation = (rotationDegrees: number, flipHorizontal: boolean, flipVertical: boolean) => onChange(replaceAt(document, [...map.primitivePath, 'orientation'], { rotationDegrees, flipHorizontal, flipVertical } as never));
   return <section className="w2-group" data-group="orientation" aria-label="Orientation">
-    <h3 className="w2-group-title">Orientation <Tag className="w2-mc-linked"><Link2 size={12} aria-hidden/> Linked: {sourceName(source, names)}</Tag></h3>
-    <div className="w2-row"><Switch label="Flip Horizontally" checked={horizontal} onChange={on => onChange(withFlips(document, map, on, vertical))}/></div>
-    <div className="w2-row"><Switch label="Flip Vertically" checked={vertical} onChange={on => onChange(withFlips(document, map, horizontal, on))}/></div>
-    <div className="w2-row"><LabeledRow label="Rotation"><TextInput number label="Rotation" value={String(source.inputs.mapRotationDegrees)}
-      onCommit={text => { const value = Number(text); if (text.trim() !== '' && Number.isFinite(value) && value >= -360 && value <= 360) onChange(replaceAt(document, rotationPath, value)); }}/></LabeledRow></div>
-    <p className="w2-caption">Applies everywhere this vacuum's map shows. Badges and buttons never mirror.</p>
+    <h3 className="w2-group-title">Orientation</h3>
+    <div className="w2-row"><Switch label="Flip Horizontally" checked={horizontal} onChange={on => orientation(rotation, on, vertical)}/></div>
+    <div className="w2-row"><Switch label="Flip Vertically" checked={vertical} onChange={on => orientation(rotation, horizontal, on)}/></div>
+    <div className="w2-row"><LabeledRow label="Rotation"><TextInput number label="Rotation" value={String(rotation)}
+      onCommit={text => { const value = Number(text); if ([0, 90, 180, 270].includes(value)) orientation(value, horizontal, vertical); }}/></LabeledRow></div>
+    <p className="w2-caption">Badges and buttons never mirror.</p>
   </section>;
 }

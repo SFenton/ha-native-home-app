@@ -13,7 +13,7 @@ import { ClimateControlNode } from './climate';
 import { RemoteControlNode } from './remote';
 import { SettingsControlNode } from './settings';
 import { SprinklerControlNode } from './sprinkler';
-import { VacuumControlNode } from './vacuum';
+import { PictureSurfaceNode } from './picture-surface';
 import { VideoNode } from './video';
 import { AvatarNode } from './avatar';
 import { StateTileNode, NavigationTileNode, RoomCardNode, RoomChipNode, RoomOverviewTileNode, StatusChipNode } from './tiles';
@@ -37,7 +37,7 @@ export const registry: Registry = {
   'room-card': RoomCardNode, 'room-chip': RoomChipNode, 'state-tile': StateTileNode,
   'bound-control': BoundControlNode, 'local-control': LocalControlNode,
   'schedule-editor': ScheduleEditorNode,
-  'settings-control': SettingsControlNode, 'vacuum-control': VacuumControlNode,
+  'settings-control': SettingsControlNode, 'picture-surface': PictureSurfaceNode,
   'climate-control': ClimateControlNode, 'sprinkler-control': SprinklerControlNode, 'remote-control': RemoteControlNode,
   // Panels, rooms, cameras and records (lane nodesb); the notification banner is the app's own and stays hidden (`hiddenNodeTypes`).
   'weather-panel': WeatherPanelNode, 'room-navigation-grid': RoomNavigationGridNode, 'room-device-control': RoomDeviceControlNode,

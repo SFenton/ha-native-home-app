@@ -1,0 +1,8 @@
+.sh-surface { position:relative; height:var(--surface-height, 300px); width:100%; overflow:hidden; border-radius:22px; isolation:isolate; background:#262628; touch-action:pan-y; }
+.sh-surface-stage { position:absolute; inset:0; }
+.sh-surface-svg { position:absolute; inset:0; overflow:visible; pointer-events:none; }
+.sh-surface img { object-fit:fill; pointer-events:none; user-select:none; }
+.sh-surface-scrim { position:absolute; inset:0; background:rgba(38,38,40,.28); pointer-events:none; z-index:2; }
+.sh-surface-note { position:absolute; inset:0; display:grid; place-items:center; color:#fff; pointer-events:none; }
+.sh-surface .sh-dv-ctl-layer { z-index:3; }
+.sh-surface[data-drag] { touch-action:none; }

@@ -1,4 +1,4 @@
-import { effectiveControls, type SurfaceAxis, type SurfaceControls, type SurfaceCorner } from './surface-controls';
+import { type SurfaceAxis, type SurfaceControls, type SurfaceCorner } from './surface-controls';
 
 /**
  * The fit rule for corner button groups, as a pure function (`build/design/vacuum-map-ctl.md`, "Fit"). The app has the same rule in `MapControlFit`;
@@ -37,7 +37,7 @@ function across(group: FitGroup): SurfaceCorner {
  * when it crosses it. When both do not fit, a crossing neighbour takes its one button, two groups on one edge each get at least half, and a
  * group that needs less than half gives the remainder to the other.
  */
-export function fitMapControls(size: { width: number; height: number }, groups: readonly FitGroup[]): FitResult[] {
+export function fitSurfaceControls(size: { width: number; height: number }, groups: readonly FitGroup[]): FitResult[] {
   return groups.map(group => {
     const edge = edgeOf(group), length = axisOf(group) === 'row' ? size.width : size.height;
     const neighbour = groups.find(other => other.corner === across(group));
@@ -80,17 +80,17 @@ const MARGIN = 16;
 export const cornerWords: Record<SurfaceCorner, string> = { 'top-leading': 'Top Leading', 'top-trailing': 'Top Trailing', 'bottom-leading': 'Bottom Leading', 'bottom-trailing': 'Bottom Trailing' };
 
 /** The fit of a map's groups on each family: only the families where something moves into More. */
-export function overflowByFamily(map: { locate: boolean; controls?: SurfaceControls; height: number }): { family: string; name: string; groups: FitResult[]; hidden: number }[] {
-  const groups = fitGroups(effectiveControls(map));
+export function overflowByFamily(map: { controls?: SurfaceControls; height: number }): { family: string; name: string; groups: FitResult[]; hidden: number }[] {
+  const groups = fitGroups(map.controls ?? []);
   return controlFamilies.flatMap(family => {
-    const fit = fitMapControls({ width: family.width - 2 * MARGIN, height: map.height }, groups).filter(result => result.more);
+    const fit = fitSurfaceControls({ width: family.width - 2 * MARGIN, height: map.height }, groups).filter(result => result.more);
     const hidden = fit.reduce((sum, result) => sum + result.hidden, 0);
     return hidden > 0 ? [{ family: family.id, name: family.name, groups: fit, hidden }] : [];
   });
 }
 
 /** The notices for a map: "On the smallest iPhone, 2 buttons move into More (Top Trailing)." Never an error. */
-export function overflowNotices(map: { locate: boolean; controls?: SurfaceControls; height: number }): string[] {
+export function overflowNotices(map: { controls?: SurfaceControls; height: number }): string[] {
   return overflowByFamily(map).map(item => {
     const where = item.groups.map(result => cornerWords[result.corner]).join(', ');
     return `On ${item.name}, ${item.hidden} ${item.hidden === 1 ? 'button moves' : 'buttons move'} into More (${where}).`;

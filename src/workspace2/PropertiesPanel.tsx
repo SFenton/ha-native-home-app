@@ -73,8 +73,7 @@ import ChoicesGroup from './layout/ChoicesGroup';
 import ChildPosition from './layout/ChildPosition';
 import RepeatProposal from './repeats/RepeatProposal';
 import { pieceText, repeatedText } from './repeats/repeatWords';
-import MapOrientation from './controls/MapOrientation';
-import MapButtons from './controls/MapButtons';
+import PictureSurfaceInspector from './controls/PictureSurfaceInspector';
 import { DialControlInspector, ThermostatInspector } from './dial/DialControlInspector';
 import { isThermostatDial } from '../shared/composition/dial-control-edit';
 import LogicEditor from './data/logic/LogicEditor';
@@ -163,12 +162,12 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   // The root of a linked component edits the body for everything but its Width, which is this place's own (the reference's `layout.span`).
   // The Tabs list, the Tab Bar group and the Position group draw what these fields hold; a generic row for them would be a second copy.
   // A map draws its Orientation and Map Buttons groups itself: `locate` follows the buttons and `controls` is the list they edit.
-  const isMap = nodeType === 'vacuum-control' && (node as { props?: { primitive?: { kind?: string } } }).props?.primitive?.kind === 'map';
+  const isMap = nodeType === 'picture-surface';
   const readout = nodeType === 'status-pill';
   const projection = nodeType === 'state-tile' ? (node as { binding?: { projection?: string } }).binding?.projection : undefined;
   const projectedFace = projection !== undefined;
   const wakeFace = projection === 'wake-tile-face@1';
-  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (isMap && (rel === 'props.primitive.controls' || rel === 'props.primitive.locate')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))); };
+  const drawn = (at: EditorPath) => { const rel = at.slice(path.length).join('.'); return (nodeType === 'local-tabs' && (rel === 'tabs' || rel === 'blocks' || rel === 'props.pinned' || rel.startsWith('props.tabBar'))) || (nodeType === 'overlay' && rel.startsWith('props.anchors')) || (nodeType === 'state-tile' && (rel === 'props.progress' || rel === 'props.discs' || rel === 'layout.span' || rel.startsWith('props.swipe') || rel === 'binding.projection' || (projectedFace ? rel === 'binding.entityId' : rel === 'binding.sourceId') || (wakeFace && ['props.subtitle', 'badge', 'glyphTint', 'discGlyphTint', 'offFill', 'disabledFill', 'cellFit', 'enabledWhen', 'activeWhen', 'filledWhen', 'errorWhen'].includes(rel)))) || (nodeType === 'room-overview-tile' && rel.startsWith('props.words')) || (nodeType === 'tile-grid' && rel.startsWith('props.groups')) || (readout && rel === 'props.tone') || (isMap && (rel === 'props.controls' || rel === 'props.orientation')) || (nodeType === 'bound-control' && (rel === 'props.options' || rel === 'props.optionsFrom' || rel.startsWith('props.optionsFrom.'))); };
   // A dial control draws its own groups (stoppers, between, when released...); a thermostat dial draws its range, and the model owns the rest.
   const dialRel = (at: EditorPath) => at.slice(path.length).join('.');
   const boundSlider = nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider';
@@ -256,7 +255,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
         look: !tileGrid.binding && own('props/groups', <GroupsRow path={path}/>),
         what: !template && !tileGrid.children.length && !tileGrid.props.groups && tileGrid.props.minimumColumns === undefined && <NavigationGridSourceRow grid={tileGrid} path={path}/>,
       } : readout ? { what: own('props/tone', <ToneField path={path}/>) } : nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'choice' ? { what: own('props/options', <ChoicesGroup path={path}/>) } : nodeType === 'local-tabs' ? { what: <><TabsList path={path}/>{own('props/tabBar', <TabBarGroup path={path}/>)}</> } : nodeType === 'overlay' ? { what: <OverlayPosition path={path}/> } : isList(nodeType) ? { states: <><ShowStateRow path={path}/><FixedTextsNote path={path}/></> } : nodeType === 'repeat' ? { what: <LayoutRows path={path}/>, behaviour: <><SectionRows path={path}/><ControlRows path={path}/><SwipeRows path={path}/><CheckRows path={path}/></>, states: <ShowStateRow path={path}/> } : undefined), nodeType === 'tile-grid')}/>
-    {isMap && <><MapOrientation path={path}/><MapButtons path={path}/></>}
+    {isMap && <PictureSurfaceInspector path={path}/>}
     <ChildPosition path={path}/>
   </>;
   // While fields are chosen the boxes form one group, named for what they do.
@@ -374,7 +373,7 @@ export function NodeMenuItems({ ws, path, selectionKey, onError, onMoveTo }: { w
       <Menu.Item className="w2-menu-item" disabled={position === 0} onClick={() => run(() => ws.studio.apply(moveNodeBy(document, path, -1)))}>Move Up</Menu.Item>
       <Menu.Item className="w2-menu-item" disabled={position >= siblings - 1} onClick={() => run(() => ws.studio.apply(moveNodeBy(document, path, 1)))}>Move Down</Menu.Item>
       {onMoveTo && <Menu.Item className="w2-menu-item" onClick={onMoveTo}>Move To…</Menu.Item>}
-      {entry?.kind === 'node' && (entry.node?.type === 'state-tile' || (entry.node as { props?: { primitive?: { kind?: string } } })?.props?.primitive?.kind === 'map') && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(putControlsOnTop(document, path)))}>Put Controls on Top</Menu.Item>}
+      {entry?.kind === 'node' && (entry.node?.type === 'state-tile' || entry.node?.type === 'picture-surface') && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(putControlsOnTop(document, path)))}>Put Controls on Top</Menu.Item>}
       {entry?.kind === 'node' && entry.node?.type === 'overlay' && <Menu.Item className="w2-menu-item" onClick={() => run(() => ws.studio.apply(takeOffOverlay(document, path)))}>Take Off the Overlay</Menu.Item>}
       <ChangeListIconItem rowKey={selectionKey}/>
       <Menu.Separator className="w2-menu-sep"/>

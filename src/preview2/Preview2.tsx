@@ -15,6 +15,7 @@ import { buildDocumentIndex, type SelectionKey } from './model';
 import { activeArguments, currentSurface, initialNav, navigateTo, reduceNavigation, sameSurface, tabStack, type NavAction, type NavState, type NavSurface } from './navigation';
 import { apiUrl } from '../api';
 import { createPreviewActionEngine, deliverCall, type ActionOutcomeMode } from './action-executor';
+import { runtimeLocalValue } from '../shared/composition/shell';
 import { ActionToast } from './ActionToast';
 import { ChooseSheetOverlay } from './ChooseSheetOverlay';
 import type { ActionToastOffer } from '../shared/composition/action-engine';
@@ -184,7 +185,7 @@ export default function Preview2(props: Preview2Props) {
       pipelineKey: id => { const current = get(), sources = previewSources(current.document), source = sources.find(item => item.id === id); return source?.kind === 'model' && source.model === 'pipeline@1' ? recordsSessionKey(id, source.inputs, sources, execution.current.presentationId, execution.current.frameIndex) : id; },
       refresh: target => { const id = target.sourceId ?? target.providerId; return id ? refreshes.current.get(id)?.() ?? refreshFlow(id) : Promise.resolve(); },
       field: id => get().document.localState?.find(field => field.id === id),
-      local: id => localValue(get().document, get().overlay, id)?.value, setLocal: (id, value) => { const current = get(); if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') current.onOverlayChange({ ...current.overlay, local: { ...current.overlay.local, [id]: { type: typeof value, value } as import('../shared/composition/shell').LocalValue } }); },
+      local: id => localValue(get().document, get().overlay, id)?.value, setLocal: (id, value) => { const current = get(); const next = runtimeLocalValue(value); if (next) current.onOverlayChange({ ...current.overlay, local: { ...current.overlay.local, [id]: next } }); },
       navigate: nav => { if (nav.type === 'back' || nav.type === 'dismiss') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); else if (nav.type === 'push' || nav.type === 'present' || nav.type === 'select-tab' || nav.type === 'dismiss-then-push') commit(reduceNavigation(get().document, get().nav, nav, execution.current.sender)); },
       confirm: (step, message) => new Promise(resolve => setPending({ alert: { title: step.title, message, confirmLabel: step.confirmLabel, cancelLabel: 'Cancel', destructive: step.destructive }, then: () => resolve(true), onComplete: ok => resolve(ok) })),
       choose: (step, message) => new Promise(resolve => setChoose({ step, message, resolve })),

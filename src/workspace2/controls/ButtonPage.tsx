@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { valueAt, type EditorPath } from '../../composition-editor';
 import { SelectField } from '../../ui';
 import { focusMapControl } from '../../preview2/map-control-focus';
-import { vacuumCommands, vacuumCommandLooks } from '../../shared/composition/vacuum';
 import { buttonOf, moveToCorner, nudge, placeOf, removeButton, updateButton } from '../../shared/composition/surface-controls-edit';
 import { cornerWords } from '../../shared/composition/surface-controls-fit';
 import type { SurfaceButton, SurfaceCorner } from '../../shared/composition/surface-controls';
@@ -19,9 +18,9 @@ import { AddressedField } from '../logic-fields/AddressedField';
 import { useLogicFields } from '../logic-fields/LogicFields';
 
 /** What a button does, as the page's choice. */
-type Does = 'locate' | 'command' | 'service' | 'page';
-const doesOf = (button: SurfaceButton): Does => button.action.type === 'map' ? 'locate' : button.action.type === 'source-command' ? 'command' : button.action.type === 'call-service' ? 'service' : 'page';
-const doesWords: Record<Does, string> = { locate: 'Locate', command: 'Robot Command', service: 'Service Call', page: 'Go to Page or Sheet' };
+type Does = 'command' | 'service' | 'page';
+const doesOf = (button: SurfaceButton): Does => button.action.type === 'surface' ? 'command' : button.action.type === 'call-service' ? 'service' : 'page';
+const doesWords: Record<Does, string> = { command: 'Surface Command', service: 'Service Call', page: 'Go to Page or Sheet' };
 
 /**
  * One button's page (pushed from its row): Icon, Label (required), Hint; the Action; where it sits (Corner and Order); When shown and When enabled for a
@@ -45,13 +44,11 @@ export default function ButtonPage({ path, buttonId, focusLabel }: { path: Edito
   // The button's own paths exist in the document only once `controls` is authored; every edit above writes it, so the editors below wait for it.
   const choose = (next: Does) => {
     if (next === does) return;
-    const action = next === 'locate' ? { type: 'map' as const, command: 'locate' as const } : next === 'command' ? { type: 'source-command' as const, command: 'dock' }
+    const action = next === 'command' ? { type: 'surface' as const, command: 'reset-view' as const }
       : next === 'service' ? defaultAction('call-service', document) : defaultAction('push', document);
-    const looks = next === 'command' ? { icon: { ...button.icon, name: vacuumCommandLooks.dock.symbol } as never, label: vacuumCommandLooks.dock.label } : {};
-    change({ action: action as never, visibleWhen: undefined, whenUnknown: undefined, enabledWhen: undefined, ...(next === 'locate' ? { label: 'Locate', hint: 'Asks the robot to play a sound.' } : looks) });
+    change({ action: action as never, visibleWhen: undefined, whenUnknown: undefined, enabledWhen: undefined });
   };
-  const takenLocate = groups.some(group => group.buttons.some(item => item.id !== buttonId && item.action.type === 'map'));
-  const choices = (['locate', 'command', 'service', 'page'] as const).filter(item => item !== 'locate' || !takenLocate || does === 'locate').map(item => ({ value: item, label: doesWords[item] }));
+  const choices = (['command', 'service', 'page'] as const).map(item => ({ value: item, label: doesWords[item] }));
   const symbol = button.icon.type === 'sf-symbol' ? button.icon.name : undefined;
   return <div className="w2-editor-page w2-mc-page" data-testid="map-button-page">
     {symbol !== undefined ? <IconField label="Icon" symbol={symbol} onPick={name => change({ icon: { ...button.icon, name } as never })}/> : canvas && authored ? <AddressedField path={at('icon')} kind="slot" label="Icon"/> : <p className="w2-caption">The symbol follows a rule.</p>}
@@ -62,13 +59,10 @@ export default function ButtonPage({ path, buttonId, focusLabel }: { path: Edito
     <div className="w2-row"><label className="w2-field-row"><span className="w2-field-label">Hint</span><div className="w2-field-control"><TextInput label="Hint" value={button.hint ?? ''} onCommit={text => change({ hint: text === '' ? undefined : text })}/></div></label></div>
     <section className="w2-group" aria-label="Action"><h3 className="w2-group-title">Action</h3>
       <SelectField label="Does" value={does} options={choices} onChange={next => choose(next as Does)}/>
-      {does === 'locate' && <p className="w2-caption">Asks the robot to play a sound. It hides while the robot is unavailable.</p>}
-      {does === 'command' && button.action.type === 'source-command' && <>
-        <SelectField label="Command" value={button.action.command} options={vacuumCommands.map(command => ({ value: command, label: vacuumCommandLooks[command].label }))}
-          onChange={command => change({ action: { type: 'source-command', command }, icon: { ...button.icon, name: vacuumCommandLooks[command as keyof typeof vacuumCommandLooks].symbol } as never, label: typeof button.label === 'string' ? vacuumCommandLooks[command as keyof typeof vacuumCommandLooks].label : button.label })}/>
-        <p className="w2-caption">Shown only when the robot offers it, dimmed while it is blocked, and the reason is read as its value.</p></>}
+      {does === 'command' && button.action.type === 'surface' && <SelectField label="Command" value={button.action.command} options={['reset-view', 'zoom-in', 'zoom-out', 'toggle-draw', 'clear-zones'].map(command => ({ value: command, label: command.replace(/-/g, ' ') }))}
+        onChange={command => change({ action: { type: 'surface', command: command as 'reset-view' } })}/>}
       {authored && (does === 'service' || does === 'page') && <ActionRow label="Action" path={at('action')} schema={schemaAt(document, at('action'))} optional={false} itemName={typeof button.label === 'string' ? button.label : button.id}/>}
-      {authored && (does === 'service' || does === 'page') && <>
+      {authored && <>
         <ConditionField label="Only show when" path={at('visibleWhen')} place="show" policy="show" itemName={button.id}/>
         <ConditionField label="Only enable when" path={at('enabledWhen', 'condition')} place="enable" policy="enable" itemName={button.id}/></>}
     </section>

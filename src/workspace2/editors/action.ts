@@ -46,7 +46,7 @@ export function defaultAction(kind: ActionKind, document: CompositionDocument, b
     case 'set-local': {
       const field = document.localState?.[0];
       const value: { type: 'string'; value: string } | { type: 'boolean'; value: boolean } | { type: 'number'; value: number } = !field ? { type: 'string', value: '' }
-        : field.type === 'boolean' ? { type: 'boolean', value: field.initial } : field.type === 'number' ? { type: 'number', value: field.initial } : { type: 'string', value: field.initial };
+        : field.type === 'boolean' ? { type: 'boolean', value: field.initial } : field.type === 'number' ? { type: 'number', value: field.initial } : field.type === 'list' ? { type: 'string', value: '' } : { type: 'string', value: field.initial };
       return { type: 'set-local', stateId: field?.id ?? '', value };
     }
     case 'domain': return { type: 'domain', sourceId: boundSourceId ?? '', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } };

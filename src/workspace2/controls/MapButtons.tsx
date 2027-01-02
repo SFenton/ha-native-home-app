@@ -3,7 +3,7 @@ import { Menu } from '@base-ui/react/menu';
 import { ChevronRight, GripVertical, Plus } from 'lucide-react';
 import { type EditorPath, valueAt } from '../../composition-editor';
 import { focusMapControl, useMapControlRequest } from '../../preview2/map-control-focus';
-import { hasLocate, type SurfaceCorner } from '../../shared/composition/surface-controls';
+import { type SurfaceCorner } from '../../shared/composition/surface-controls';
 import { addButton, freshId, moveToCorner, moveWithin, placeOf, removeButton, setAxis } from '../../shared/composition/surface-controls-edit';
 import { cornerWords, overflowNotices } from '../../shared/composition/surface-controls-fit';
 import { GlyphByName } from '../../preview2/nodes/shared';
@@ -73,8 +73,7 @@ export default function MapButtons({ path }: { path: EditorPath }) {
     }
     if (event.key === 'Escape') { setLifted(undefined); setSaid(`${titleOf(id)} put back.`); }
   };
-  const notices = overflowNotices({ locate: map.primitive.locate, controls: map.primitive.controls, height: map.primitive.height });
-  const locateOn = hasLocate(groups);
+  const notices = overflowNotices({ controls: map.primitive.controls, height: map.primitive.size.type === 'height' ? map.primitive.size.points : 300 });
   return <section className="w2-group w2-mc" data-group="map-buttons" aria-label="Map Buttons">
     <h3 className="w2-group-title">Map Buttons</h3>
     {cornerOrder.map(corner => {
@@ -84,8 +83,7 @@ export default function MapButtons({ path }: { path: EditorPath }) {
           {group && count >= 2 && <Segmented label={`${name} direction`} value={group.axis} options={[{ value: 'row', label: 'Row' }, { value: 'column', label: 'Column' }]} onChange={axis => write(setAxis(groups, corner, axis))}/>}
           <Menu.Root><Menu.Trigger className="w2-icon-button" aria-label={`Add a button to ${name}`}><Plus size={16} aria-hidden/></Menu.Trigger>
             <Menu.Portal><Menu.Positioner sideOffset={4} align="end" className="w2-positioner"><Menu.Popup className="w2-scope w2-menu">
-              <Menu.Item className="w2-menu-item" disabled={locateOn} onClick={() => add(corner, 'locate')}>Locate{locateOn ? ' (Already on the map)' : ''}</Menu.Item>
-              <Menu.Item className="w2-menu-item" onClick={() => add(corner, 'command')}>Robot Command</Menu.Item>
+              <Menu.Item className="w2-menu-item" onClick={() => add(corner, 'surface')}>Surface Command</Menu.Item>
               <Menu.Item className="w2-menu-item" onClick={() => add(corner, 'service')}>Service Call</Menu.Item>
               <Menu.Item className="w2-menu-item" onClick={() => add(corner, 'page')}>Go to Page or Sheet</Menu.Item>
             </Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root></div>

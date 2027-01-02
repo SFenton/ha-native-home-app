@@ -82,6 +82,8 @@ export function nodeMinimumWidth(node: CompositionNode): number {
     const carried = node.props.bodyDiscId !== undefined && node.props.glyphPlacement !== 'leading';
     return stateTileWidths(node.title, discs, !node.icon || carried, Boolean(node.action)).minimum;
   }
-  if (node.type !== 'vacuum-control' || node.props.primitive.kind !== 'card') return 0;
-  return discTileWidths(node.title, node.props.primitive.commands.length).minimum;
+  return 0;
 }
+
+export type TileFit = 'natural' | 'ticker' | 'below';
+export function tileFit(available: number, widths: TileWidths): TileFit { if (!(available > 0) || available + .5 >= widths.minimum) return 'natural'; return available + .5 >= widths.floor ? 'ticker' : 'below'; }

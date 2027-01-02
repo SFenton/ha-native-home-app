@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Operand } from '../../shared/composition/expression';
 import type { HttpRequestRef } from '../../shared/composition/http-request';
 import { evaluateOperand } from '../evaluate';
@@ -43,29 +43,38 @@ function requestImage(key: string, requestId: string, params: Record<string, unk
   return job;
 }
 const remember = (key: string, value: string) => { if (!cache.has(key) && cache.size >= 64) cache.delete(cache.keys().next().value!); cache.set(key, value); };
-export function useEntityPicture(entityId: string | undefined, refreshSeconds?: number): string | undefined {
-  const { entityPicture, mapPicture, mode } = useRender();
+export function useEntityPicture(entityId: string | undefined, refreshSeconds?: number, revision?: string): string | undefined {
+  return useEntityPictureResult(entityId, refreshSeconds, revision).url;
+}
+export function useEntityPictureResult(entityId: string | undefined, refreshSeconds?: number, revision?: string): { url?: string; failed: boolean } {
+  const { entityPicture, mode } = useRender();
   const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const held = useRef<{ entity?: string; url?: string }>({});
   useEffect(() => {
-    if (!entityId || (!entityPicture && !mapPicture)) { setUrl(undefined); return; }
+    if (held.current.entity !== entityId) { if (held.current.url) URL.revokeObjectURL(held.current.url); held.current = { entity: entityId }; setUrl(undefined); setFailed(false); }
+    if (!entityId || !entityPicture) return;
     const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined, current: string | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
-      if (typeof document !== 'undefined' && document.hidden && current) { schedule(); return; }
+      if (typeof document !== 'undefined' && document.hidden && held.current.url) { schedule(); return; }
       try {
-        const bytes = await (entityPicture ?? mapPicture)!(entityId, abort.signal);
-        if (abort.signal.aborted || !bytes) { schedule(); return; }
+        const bytes = await entityPicture(entityId, abort.signal);
+        if (abort.signal.aborted) return;
+        if (!bytes) { if (!held.current.url) setFailed(true); schedule(); return; }
         const next = URL.createObjectURL(new Blob([bytes], { type: pictureType(new Uint8Array(bytes)) }));
-        if (current) URL.revokeObjectURL(current);
-        current = next; setUrl(next);
-      } catch { /* retain last picture */ }
+        if (typeof Image !== 'undefined' && bytes.byteLength > 8) { try { await new Promise<void>((resolve, reject) => { const image = new Image(); image.onload = () => resolve(); image.onerror = reject; image.src = next; }); } catch { URL.revokeObjectURL(next); if (!held.current.url) setFailed(true); schedule(); return; } }
+        if (abort.signal.aborted) { URL.revokeObjectURL(next); return; }
+        const old = held.current.url; held.current.url = next; setUrl(next); setFailed(false); if (old) URL.revokeObjectURL(old);
+      } catch { if (!held.current.url) setFailed(true); }
       schedule();
     };
     const schedule = () => { if (mode === 'use' && refreshSeconds && !abort.signal.aborted) timer = setTimeout(() => { void load(); }, refreshSeconds * 1000); };
     void load();
-    return () => { abort.abort(); if (timer) clearTimeout(timer); if (current) URL.revokeObjectURL(current); setUrl(undefined); };
-  }, [entityId, entityPicture, mapPicture, mode, refreshSeconds]);
-  return url;
+    return () => { abort.abort(); if (timer) clearTimeout(timer); };
+  }, [entityId, entityPicture, mode, refreshSeconds, revision]);
+  useEffect(() => () => { if (held.current.url) URL.revokeObjectURL(held.current.url); }, []);
+  return { url, failed };
 }
 export function useHttpImage(reference: HttpRequestRef | undefined, refreshSeconds?: number): string | undefined {
   const { env, httpConnected, mode } = useRender();

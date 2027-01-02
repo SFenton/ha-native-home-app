@@ -67,7 +67,7 @@ const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-
   'navigation-tile', 'state-tile', 'inline-alert', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'bound-control', 'local-control'] as const;
 
 /** The device controls, drawn from `fixtures/device-controls.json` (see `preview2-devices.test.tsx`). */
-const deviceTypes = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
+const deviceTypes = ['settings-control', 'picture-surface', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
 
 describe('Preview2 node registry', () => {
   it('resolves component-owned stream sources and loads each camera reference picture', async () => {
