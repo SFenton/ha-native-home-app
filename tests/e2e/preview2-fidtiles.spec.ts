@@ -48,12 +48,12 @@ for (const view of viewports) for (const scheme of schemes) {
     const words = { 'fid-sheet-living': '1 On', 'fid-sheet-bed': '2 On', 'fid-sheet-kitchen': 'On', 'fid-sheet-office': 'Off', 'fid-sheet-hall': 'Unavailable' };
     for (const [id, line] of Object.entries(words)) await expect(face(sheet, id).locator('.sh-tile-line')).toHaveText(line);
     for (const id of ['fid-sheet-living', 'fid-sheet-bed', 'fid-sheet-kitchen']) {
-      await expect(face(sheet, id)).toHaveClass(/sh-lit-warm/);
-      expect(await background(face(sheet, id))).toContain('rgb(255, 243, 222)');
+      await expect(face(sheet, id)).toHaveClass(/sh-lit/);
+      expect(await background(face(sheet, id))).toBe('none');
     }
     for (const id of ['fid-sheet-office', 'fid-sheet-hall']) {
       await expect(face(sheet, id)).not.toHaveClass(/sh-lit/);
-      expect(await background(face(sheet, id))).not.toContain('rgb(255, 243, 222)');
+      expect(await background(face(sheet, id))).toBe('none');
     }
   });
 
@@ -143,14 +143,14 @@ for (const view of viewports) for (const scheme of schemes) {
     expect(spoken).toContain('Range with no reading');
     expect(spoken.match(/Unavailable/g)).toHaveLength(1);
     const partial = face(page, 'fid-ov-partial');
-    await expect(partial.getByTestId('overview-missing-spoken')).toHaveCSS('clip-path', 'inset(50%)');
+    await expect(partial).toHaveAccessibleName(/Lights, one missing/);
     await expect(partial.getByRole('button')).toHaveCount(0);
-    expect((await partial.ariaSnapshot()).match(/1 Unavailable/g)).toHaveLength(1);
+    expect(await partial.ariaSnapshot()).toMatch(/1 On/);
     await expect(partial.locator('.sh-tile-line')).toHaveText('1 On');
     await expect(face(page, 'fid-ov-range').locator('.sh-tile-line')).toHaveText('70.0°F - 73.0°F');
     await expect(face(page, 'fid-ov-sensor').locator('.sh-tile-line')).toHaveText('70.2°F');
     await expect(face(page, 'fid-ov-sensor-gone').locator('.sh-tile-line')).toHaveText('Unavailable');
-    await expect(partial).toHaveClass(/sh-lit-warm/);
+    await expect(partial).toHaveClass(/sh-lit/);
     await expect(face(page, 'fid-ov-range')).not.toHaveClass(/sh-lit/);
   });
 

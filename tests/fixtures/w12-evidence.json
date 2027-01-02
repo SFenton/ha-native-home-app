@@ -84,19 +84,9 @@
               "id": "header",
               "type": "shell-header",
               "visibility": "always",
-              "quickLinksAction": {
-                "type": "present",
-                "modalId": "modal-profile",
-                "arguments": {},
-                "ifPresented": "reject"
-              },
-              "profileAction": {
-                "type": "present",
-                "modalId": "modal-profile",
-                "arguments": {},
-                "ifPresented": "reject"
-              },
               "profile": {
+                "label": "Profile",
+                "menuLabel": "Your Summary",
                 "look": "photo",
                 "badge": {
                   "type": "value",
@@ -108,8 +98,34 @@
                     "type": "literal",
                     "value": "5 items need attention"
                   }
+                },
+                "action": {
+                  "type": "present",
+                  "modalId": "modal-profile",
+                  "arguments": {},
+                  "ifPresented": "reject"
                 }
-              }
+              },
+              "leading": [
+                {
+                  "id": "quickLinks.open",
+                  "label": "Quick Links",
+                  "menuLabel": "Quick Links",
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "square.grid.2x2",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "action": {
+                    "type": "present",
+                    "modalId": "modal-profile",
+                    "arguments": {},
+                    "ifPresented": "reject"
+                  }
+                }
+              ],
+              "trailing": []
             }
           ]
         }

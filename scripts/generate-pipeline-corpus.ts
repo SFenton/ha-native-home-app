@@ -409,7 +409,7 @@ reject('read-record-wrong-kind', 'A read of a number field as text is refused.',
 reject('read-rows-flow', 'A list cannot be indexed: a rows flow is shown by a node\'s provider, not read.', [source('overdue', overdueChores())], { components: [textNode('next', read('overdue', ['title']))] });
 reject('read-scalar-wrong-path', 'A scalar flow is read at ["value"].', [source('next-title', nextChoreTitle())], { components: [textNode('next', read('next-title', ['title']))] });
 reject('provider-is-a-record', 'Only a rows flow is a provider.', [source('next-chore', nextChore())], { components: [rowNode('next-chore')] });
-reject('collection-template-not-rows', 'A collection shows a flow with the rows template.', [source('overdue', overdueChores())], { components: [collectionNode('overdue', 'todo')] });
+reject('collection-template-not-rows', 'A collection shows a flow with the rows template.', [source('overdue', overdueChores())], { components: [collectionNode('overdue', 'inventory')] });
 reject('capability-missing-from-manifest', 'A document that carries a flow must list sh.pipeline@1.', [source('overdue', overdueChores())], {
   tweak: envelope => { envelope.capabilities = envelope.capabilities.filter((name: string) => name !== 'sh.pipeline@1'); },
 });

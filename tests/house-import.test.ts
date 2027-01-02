@@ -140,37 +140,14 @@ function draft(): CompositionDocument {
 }
 
 describe('importing house-config layout into the draft', () => {
-  it('adds chores pages as todo collections, personalises the resident page and compiles', () => {
+  it('does not import legacy chores, and keeps room import generic', () => {
     const result = importHouseLayout(draft(), house());
-    expect(result.added).toContain('records-chores');
-    expect(result.added).toContain('records-groceries');
-    const chores = result.document.dataSources.find(source => source.id === 'records-chores') as any;
-    expect(chores.model).toBe('todo-collection@1');
-    expect(chores.inputs.addAction).toEqual({ type: 'task', defaultAssignee: '' });
-    expect(chores.inputs.lists[0]).toMatchObject({ visibleWhen: { type: 'viewer', userIds: ['user-1'] }, whenUnknown: 'hide' });
-    expect(chores.inputs.lists[1].completionScript).toEqual({ type: 'literal', value: 'script.demo_done' });
-    expect(chores.inputs.personalization).toEqual({ residentId: 'resident_1', ownTitle: 'Your Chores', otherTitle: "Alex's Chores" });
-    const groceries = result.document.dataSources.find(source => source.id === 'records-groceries') as any;
-    expect(groceries.inputs).toMatchObject({ hideListHeaders: true, addAction: { type: 'grocery', entityId: { value: 'todo.demo_groceries' } } });
-    expect(compileCompositionDocument(result.document).capabilities).toContain('sh.todo-collection@1');
-  });
-
-  it('reports every behaviour it could not express by field path', () => {
-    const { dropped } = importHouseLayout(draft(), house());
-    const paths = dropped.map(note => note.path);
-    expect(paths).toEqual(expect.arrayContaining([
-      'chores.pages[0].lists[0].countBucket', 'chores.quickLinks[0].tint', 'chores.quickLinks[1].countsGroceries', 'chores.quickLinks[1].tint',
-      'chores.pages[2]', 'rooms.quickLinks', 'rooms.pages[0].extra', 'rooms.pages[0].overviewCards[0].sheet',
-      'rooms.pages[0].overviewCards[0].isFullWidth', 'rooms.pages[0].overviewCards[1].kind',
-    ]));
-    expect(dropped.every(note => note.reason.length > 0)).toBe(true);
-  });
-
-  it('rolls back a page the compiler refuses and still imports the rest', () => {
-    const result = importHouseLayout(draft(), house());
-    expect(result.added).not.toContain('records-broken');
-    expect(result.document.dataSources.some(source => source.id === 'records-broken')).toBe(false);
-    expect(result.dropped.find(note => note.path === 'chores.pages[2]')?.reason).toMatch(/compiler refused/);
+    expect(result.added).not.toContain('records-chores');
+    expect(result.added).not.toContain('records-groceries');
+    expect(result.document.dataSources.some(source => source.id.startsWith('records-'))).toBe(false);
+    expect(result.added).toContain('room-den');
+    expect(result.dropped.map(note => note.path)).toEqual(expect.arrayContaining(['rooms.quickLinks', 'rooms.pages[0].extra']));
+    expect(result.dropped.every(note => note.reason.length > 0)).toBe(true);
   });
 
   it('adds a room page with cards and its navigation item', () => {
@@ -370,11 +347,10 @@ describe('importing house-config layout into the draft', () => {
   it('never overwrites what the draft already authors', () => {
     const first = importHouseLayout(draft(), house());
     const edited = structuredClone(first.document);
-    (edited.dataSources.find(source => source.id === 'records-chores') as any).inputs.title = 'Authored Title';
     edited.pages.find(item => item.id === 'room-den')!.title = 'Authored Den';
     const again = importHouseLayout(edited, house());
     expect(again.added).toEqual([]);
-    expect(again.kept).toEqual(expect.arrayContaining(['records-chores', 'records-groceries', 'room-den']));
+    expect(again.kept).toEqual(expect.arrayContaining(['room-den']));
     expect(again.document).toEqual(edited);
   });
 
@@ -663,11 +639,11 @@ describe('POST /native/api/import-house-config', () => {
     expect(response.status).toBe(200);
     const body = await response.json() as { revision: number; added: string[]; kept: string[]; dropped: { path: string; reason: string }[] };
     expect(body.revision).toBe(before.revision + 1);
-    expect(body.added).toEqual(expect.arrayContaining(['records-chores', 'records-groceries']));
-    expect(body.dropped.map(note => note.path)).toContain('chores.quickLinks[0].tint');
+    expect(body.added).toEqual(expect.arrayContaining(['room-den']));
+    expect(body.dropped.map(note => note.path)).toContain('rooms.quickLinks');
     const after = await f.draft();
     expect(after.revision).toBe(body.revision);
-    expect(after.document.dataSources.some(source => source.id === 'records-chores')).toBe(true);
+    expect(after.document.dataSources.some(source => source.id === 'records-chores')).toBe(false);
     expect(JSON.stringify(body)).not.toContain(haToken);
     const second = await (await f.request('/native/api/import-house-config', 'POST', { expectedRevision: after.revision })).json() as typeof body;
     expect(second.added).toEqual([]);

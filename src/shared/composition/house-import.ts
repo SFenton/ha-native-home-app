@@ -59,7 +59,7 @@ const channel = (value: unknown) => Math.max(0, Math.min(255, Math.round(Number(
 const solidRgb = (color: J) => ({ type: 'solid-rgb', red: channel(color.red), green: channel(color.green), blue: channel(color.blue) });
 
 /**
- * Adds the layout house configuration used to carry to `draft`: chores pages as `todo-collection@1` sources and the rooms the
+ * Adds the layout house configuration used to carry to `draft`: the rooms the
  * draft does not yet author as pages of room cards. An exact generic light-group sheet is composed from its authored group and
  * member entities; other sheet references remain unlinked. Nothing the draft already authors is changed: a source or page whose
  * id (or, for a room, whose room id) is present is left alone and listed in `kept`. A part the publication cannot express is
@@ -68,7 +68,6 @@ const solidRgb = (color: J) => ({ type: 'solid-rgb', red: channel(color.red), gr
  */
 export function importHouseLayout(draft: CompositionDocument, houseConfig: Record<string, unknown>): HouseImportResult {
   const result: HouseImportResult = { document: structuredClone(draft), added: [], kept: [], dropped: [] };
-  importChores(result, isRecord(houseConfig.chores) ? houseConfig.chores : {});
   const bedroom = isRecord(houseConfig.bedroom) ? houseConfig.bedroom : {};
   const bedIds = new Set(list(bedroom.beds).flatMap(bed => typeof bed.id === 'string' ? [bed.id] : []));
   importRooms(result, isRecord(houseConfig.rooms) ? houseConfig.rooms : {}, bedIds, isRecord(houseConfig.media) ? houseConfig.media : {});
@@ -85,65 +84,6 @@ function attempt(result: HouseImportResult, path: string, apply: (document: Comp
   }
   result.document = candidate;
   return true;
-}
-
-// MARK: Chores
-
-function importChores(result: HouseImportResult, chores: J) {
-  const people = list(chores.people);
-  const links = list(chores.quickLinks);
-  list(chores.pages).forEach((page, index) => {
-    const path = `chores.pages[${index}]`;
-    const sourceId = `records-${page.id}`;
-    if (typeof page.id !== 'string' || !identifier.test(sourceId)) {
-      result.dropped.push({ path: `${path}.id`, reason: 'The id cannot name a publication source.' }); return;
-    }
-    if (result.document.dataSources.some(source => source.id === sourceId)) { result.kept.push(sourceId); return; }
-    const notes: HouseImportNote[] = [];
-    const link = links.find(item => item.pageId === page.id);
-    const linkIndex = link ? links.indexOf(link) : -1;
-    if (link?.tint) notes.push({ path: `chores.quickLinks[${linkIndex}].tint`, reason: 'Tiles are coloured by their family, not a stored colour.' });
-    if (link?.countsGroceries) notes.push({ path: `chores.quickLinks[${linkIndex}].countsGroceries`, reason: 'The count subtitle is authored on the navigation tile.' });
-    const lists = list(page.lists).map((item, listIndex) => {
-      if (item.countBucket) notes.push({ path: `${path}.lists[${listIndex}].countBucket`, reason: 'Count buckets are not part of a todo collection.' });
-      const entry: J = {
-        title: item.title, entityId: literal(item.entityId),
-        hideCompleted: item.hideCompleted !== false, hideWhenNoOpenItems: item.hideWhenNoOpenItems === true,
-      };
-      if (typeof item.completionScript === 'string') entry.completionScript = literal(item.completionScript);
-      if (Array.isArray(item.userIds) && item.userIds.length > 0) {
-        entry.visibleWhen = { type: 'viewer', userIds: item.userIds };
-        entry.whenUnknown = 'hide';
-      }
-      return entry;
-    });
-    const action = isRecord(page.addAction) ? page.addAction : {};
-    let addAction: J | undefined;
-    if (isRecord(action.assignedTask)) addAction = { type: 'task', defaultAssignee: String(action.assignedTask.defaultAssignee ?? '') };
-    else if (isRecord(action.groceryItem)) addAction = { type: 'grocery', entityId: literal(action.groceryItem.entityId) };
-    else if (isRecord(action.adminTodo)) addAction = { type: 'admin', entityId: literal(action.adminTodo.entityId) };
-    if (!addAction) { result.dropped.push({ path: `${path}.addAction`, reason: 'Unknown add action; the page was not imported.' }); return; }
-    if (Boolean(page.hasTaskForm) !== (addAction.type === 'task')) {
-      notes.push({ path: `${path}.hasTaskForm`, reason: 'The task form follows the add action; the stored flag disagrees and is ignored.' });
-    }
-    const inputs: J = {
-      title: page.title, lists, addAction,
-      hideListHeaders: page.hideListHeaders === true, hiddenByVacation: page.hiddenByVacation === true,
-      empty: { title: page.emptyTitle ?? '', description: page.emptyDescription ?? '' },
-    };
-    const residentKey = page.resident ?? link?.resident;
-    const person = people.find(item => item.key === residentKey);
-    if (typeof residentKey === 'string' && person) {
-      inputs.personalization = { residentId: residentKey, ownTitle: 'Your Chores', otherTitle: `${person.name}'s Chores` };
-    } else if (residentKey !== undefined) {
-      notes.push({ path: `${path}.resident`, reason: 'The resident is not among chores.people; the page is not personalised.' });
-    }
-    const source = { id: sourceId, kind: 'model', model: 'todo-collection@1', inputs } as unknown as CompositionDocument['dataSources'][number];
-    if (attempt(result, path, document => { document.dataSources.push(source); })) {
-      result.added.push(sourceId);
-      result.dropped.push(...notes);
-    }
-  });
 }
 
 // MARK: Rooms

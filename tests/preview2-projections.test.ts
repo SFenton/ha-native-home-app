@@ -133,7 +133,7 @@ describe('viewer', () => {
   it('comes from the snapshot user, and the person state from the person entity', () => {
     const h = house(entity('person.demo', 'home'));
     const e = createEnvironment(document, h);
-    expect(e.viewer).toEqual({ userId: 'user-1', isAdmin: true, personEntityId: 'person.demo' });
+    expect(e.viewer).toEqual({ userId: 'user-1', isAdmin: true, personEntityId: 'person.demo', name: 'Demo' });
     expect(evaluatePredicate({ type: 'viewer-person', in: ['home'] }, e)).toBe('yes');
     expect(evaluatePredicate({ type: 'viewer-person', in: ['home'] }, createEnvironment(document, house()))).toBe('unknown');
     expect(createEnvironment(document, {}).viewerPersonState!()).toEqual(loading);

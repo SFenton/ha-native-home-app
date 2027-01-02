@@ -22,7 +22,7 @@ const result = installed.document;
 const present = { type: 'present' as const, modalId: 'modal-profile', arguments: {}, ifPresented: 'reject' as const };
 result.navigation.chrome.groups = [
   { id: 'shell', placement: 'leading', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'menu', type: 'shell-menu', label: 'Sections', icon: symbol('line.3.horizontal'), visibility: 'root-when-menu-available' }, { id: 'alerts', type: 'button', label: 'Alerts', menuLabel: 'Alerts', icon: symbol('bell'), visibility: 'always', priority: 'normal', rail: 'eligible', action: present, badge: { type: 'value', value: { type: 'literal', value: 3 } } }] },
-  { id: 'profile', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'header', type: 'shell-header', visibility: 'always', quickLinksAction: present, profileAction: present, profile: { look: 'photo', badge: { type: 'value', value: { type: 'literal', value: 5 }, spoken: { type: 'literal', value: '5 items need attention' } } } }] },
+  { id: 'profile', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: symbol('square.grid.2x2'), action: present }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present, look: 'photo', badge: { type: 'value', value: { type: 'literal', value: 5 }, spoken: { type: 'literal', value: '5 items need attention' } } } }] },
 ];
 const modal = page('modal-profile', 'Profile');
 const { navigation: _navigation, ...modalFields } = modal;

@@ -110,6 +110,7 @@ const ruled = <T extends z.ZodType>(base: T) => z.union([base, conditionalAction
 const ruledAction = ruled(compositionActionSchema);
 const ruledNavigation = ruled(navigationAction);
 const ruledHomeNavigation = ruled(homeNavigationAction);
+const shellHeaderSlot = object({ id, label, menuLabel: label, icon: symbol, badge: badgeSchema.optional(), action: compositionActionSchema });
 /** What a slot that takes an action holds: one action, or an action chosen by rule (`sh.action-rules@1`). */
 export type CompositionActionSlot = z.infer<typeof ruledAction>;
 const groups = z.array(object({
@@ -128,9 +129,8 @@ const groups = z.array(object({
     }),
     object({
       id, type: z.literal('shell-header'), visibility: z.enum(['always', 'root-only']),
-      quickLinksAction: compositionActionSchema, profileAction: compositionActionSchema,
-      /** The look and badge of the Profile button (`sh.shell-profile@1`); absent, the app draws what it draws today. */
-      profile: shellProfileSchema.optional(),
+      leading: z.array(shellHeaderSlot).max(3), trailing: z.array(shellHeaderSlot).max(3),
+      profile: shellProfileSchema.extend({ action: compositionActionSchema }).optional(),
     }),
   ])).max(12),
 })).max(3);
@@ -186,11 +186,6 @@ const settingsLink = object({
   action: navigationAction,
   /** A capsule before the chevron (`sh.badge-nodes@1`). */
   ...badgeField,
-});
-const accountHeader = object({
-  ...node, type: z.literal('account-header'),
-  binding: object({ sourceId: id, projection: z.literal('profile-account@1') }),
-  props: object({ fallbackName: title, loadingText: title, unavailableText: title }),
 });
 const bootstrapMessage = object({
   ...node, type: z.literal('bootstrap-message'), icon: symbol,
@@ -269,7 +264,7 @@ const personalizationSchema = object({ residentId: id, ownTitle: title, otherTit
 const navigationTile = object({
   ...node, type: z.literal('navigation-tile'), icon: symbolSlot,
   props: object({
-    selected: z.enum(['navigation-path', 'none']), titleProviderId: id.optional(), title: textValue(240, false).optional(), subtitle: textValue(2000, true),
+    selected: z.enum(['navigation-path', 'none']), title: textValue(240, false).optional(), subtitle: textValue(2000, true),
     presentation: object({
       layout: z.enum(['standard', 'anchored-bottom']), titleLines: integer(0, 2),
       fill: fillSlot,
@@ -523,7 +518,7 @@ const rowCollection = object({
 });
 const collection = object({
   ...node, type: z.literal('collection'),
-  props: object({ providerId: id, template: z.enum(['rows', 'todo', 'inventory', 'recipes', 'carousel']),
+  props: object({ providerId: id, template: z.enum(['rows', 'inventory', 'recipes', 'carousel']),
     loadingText: title, emptyText: title,
     /** Offers pull-to-refresh on the page. Off unless the document opts in; adds no capability beyond `sh.collection@1`. */
     pullToRefresh: z.boolean().optional(),
@@ -1082,7 +1077,7 @@ export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' 
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
 export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | RemoteImageNode | z.infer<typeof settingsControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
 
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: z.infer<typeof gridProps>; children: CompositionNode[];
@@ -1097,7 +1092,7 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
   props: { stateId: string; transition: 'canonical-swap@1'; resetOnPresentation?: boolean; pinned?: boolean;
     scopeProviderId?: string; showsSelector?: boolean; retainsAutomaticSelection?: boolean;
     automatic?: { tabId: string; selectedWhen: Predicate }[]; fallbackTabId?: string; tabBar?: TabBar };
-  tabs: { id: string; label: string; children: CompositionNode[]; icon?: z.infer<typeof symbol>; centerWhenFits?: boolean; visibleWhen?: Predicate; whenUnknown?: WhenUnknown }[];
+  tabs: { id: string; label: string; children: CompositionNode[]; icon?: z.infer<typeof symbol>; centerWhenFits?: boolean; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; badge?: z.infer<typeof badgeSchema> }[];
   /** The areas, in draw order (`sh.tab-blocks@1`); when present every tab's own `children` is empty. */
   blocks?: TabBlock[];
 } | {
@@ -1128,13 +1123,13 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
     fallbackTabId: id.optional(),
     /** Where the bar sits and how it labels its tabs (`sh.tab-bar@1`). */
     tabBar: object({ placement: z.enum(['bottom', 'top']), labels: z.enum(['by-size', 'icons', 'titles', 'icons-and-titles']) }).optional() }),
-    tabs: z.array(object({ id, label, children: z.array(compositionNodeSchema).max(100), icon: symbol.optional(), centerWhenFits: z.boolean().optional(), ...visibilityFields })).min(2).max(5),
+    tabs: z.array(object({ id, label, children: z.array(compositionNodeSchema).max(100), icon: symbol.optional(), centerWhenFits: z.boolean().optional(), ...visibilityFields, ...badgeField })).min(2).max(5),
     blocks: z.array(object({ id, tabs: z.union([z.literal('all'), z.array(id).min(1).max(5)]), ...visibilityFields, children: z.array(compositionNodeSchema).max(100) })).max(40).optional() }),
   object({ ...node, type: z.literal('overlay'), props: object({ anchors: z.array(object({ childId: id, anchor: z.enum(overlayAnchors), inset: space, width: z.enum(['natural', 'fill']).optional() })).max(4) }),
     children: z.array(compositionNodeSchema).max(5) }),
   object({ ...node, type: z.literal('status-rail'), props: empty, children: z.array(compositionNodeSchema).max(20) }),
   climateNode,
-  accountHeader, settingsControl,
+  settingsControl,
   bootstrapMessage, notificationBanner,
   componentRef,
   object({ ...node, type: z.literal('stack'), props: stackProps, action: ruledAction.optional(), a11y: stackA11y.optional(), children: z.array(compositionNodeSchema).max(100) }),
@@ -1252,31 +1247,6 @@ const modal = object({
     }),
   }),
 });
-/**
- * One record page of todo lists: the definition the app used to read from house configuration's `chores.pages`. A `collection`
- * node with the `todo` template names this source's id as its provider; its forms are `<id>-add` and `<id>-edit`.
- * A list's `visibleWhen` accepts only a viewer rule naming user ids, hidden until the user is known (a list is read where
- * only the user id is known).
- */
-const todoEntity = object({ type: z.literal('literal'), value: text(160) });
-export const todoCollectionSource = object({
-  id, kind: z.literal('model'), model: z.literal('todo-collection@1'),
-  inputs: object({
-    title,
-    lists: z.array(object({
-      title: label, entityId: todoEntity, completionScript: todoEntity.optional(),
-      hideCompleted: z.boolean(), hideWhenNoOpenItems: z.boolean(), ...visibilityFields,
-    })).min(1).max(32),
-    addAction: z.discriminatedUnion('type', [
-      object({ type: z.literal('task'), defaultAssignee: text(160, true) }),
-      object({ type: z.literal('grocery'), entityId: todoEntity }),
-      object({ type: z.literal('admin'), entityId: todoEntity }),
-    ]),
-    hideListHeaders: z.boolean(), hiddenByVacation: z.boolean(),
-    empty: object({ title, description: text(2000, true) }),
-    personalization: object({ residentId: id, ownTitle: title, otherTitle: title, ownEmptyDescription: text(2000, true).optional() }).optional(),
-  }),
-});
 const source = z.discriminatedUnion('kind', [
   object({ id, kind: z.literal('ha-entity'), entityId: z.union([value(160,false), object({type:z.literal('present-arg'),name:z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,31}$/),path:z.array(z.string().max(64)).max(8).default([])})]) }),
   z.discriminatedUnion('model', [
@@ -1287,7 +1257,6 @@ const source = z.discriminatedUnion('kind', [
     bedroomSourceSchema,
     remoteSourceSchema,
     object({ id, kind: z.literal('model'), model: z.literal('vacuum@1'), inputs: vacuumDescriptorSchema }),
-    object({ id, kind: z.literal('model'), model: z.literal('profile-account@1') }),
     streamSourceSchema,
     object({ id, kind: z.literal('model'), model: z.literal('sprinkler-state@1'),
       inputs: object({
@@ -1322,19 +1291,8 @@ const source = z.discriminatedUnion('kind', [
       }),
     }),
     climateSourceSchema,
-    object({
-      id, kind: z.literal('model'), model: z.literal('todo-counts@1'),
-      inputs: object({
-        lists: z.array(object({ entityId: object({ type: z.literal('literal'), value: text(160) }), overdue: z.boolean() })).min(1).max(64),
-      }),
-      labels: object({
-        openSuffix: label, overdueSuffix: label, separator: text(80, true),
-        zeroText: title, loadingText: title, unavailableText: title,
-      }),
-    }),
     object({ id, kind: z.literal('model'), model: z.literal('inventory-list@1'),
       inputs: object({ space: z.enum(['all-food', 'pantry', 'fridge', 'freezer', 'spice-rack', 'cabinet']) }) }),
-    todoCollectionSource,
     pipelineSourceSchema,
     appStateSourceSchema,
   ]),

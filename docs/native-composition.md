@@ -911,28 +911,29 @@ The picker reads Home Assistant through three read-only endpoints (`GET /native/
 with their translated names plus the states of the last ten days of history, and whether a `script.*` or `timer.*` exists. Nothing
 is written or installed.
 
-### Todo counts (`sh.todo-counts@1`)
+### Viewer, header and checklist
 
-An authored `todo-counts@1` model sums the states of one to 64 distinct literal
-`todo.*` entities. Mark each list `overdue` to include it in the overdue subtotal;
-list order and all displayed copy are authored. Example:
+`viewer.name` (`sh.viewer-name@1`) is a nullable signed-in display name. The
+Studio falls back to the viewer's person entity name; Native omits it during
+redaction. `avatar` (`sh.avatar@1`) draws a viewer or `person.*` disc; an
+action requires a title and a solid fill must keep white initials readable.
 
-```json
-{
-  "id": "chores-counts", "kind": "model", "model": "todo-counts@1",
-  "inputs": { "lists": [
-    { "entityId": { "type": "literal", "value": "todo.demo_late" }, "overdue": true },
-    { "entityId": { "type": "literal", "value": "todo.demo_other" }, "overdue": false }
-  ] },
-  "labels": { "openSuffix": "open", "overdueSuffix": "overdue", "separator": " · ",
-    "zeroText": "Nothing open", "loadingText": "Loading", "unavailableText": "Unavailable" }
-}
-```
+`shell-header@2` is an authored trailing chrome group with `leading` and
+`trailing` action slots (up to three each), and an optional `profile`. Every
+slot has `id`, `label`, `menuLabel`, `icon` and a present action; `profile`
+has `label`, `menuLabel` and a present action, plus optional `look` and `badge`.
+The latter derives `sh.shell-profile@1`. Slot and profile badges derive
+`sh.badge-nodes@1` and optionally `sh.badge-spoken@1`.
 
-Read `stateText` or `phase` as a string from the source in a text node or tile
-subtitle. A missing, unavailable, malformed or unsafe count produces the
-authored unavailable text; zero produces `zeroText`. This capability does not
-provide lists, row mutations, forms, attachment pickers or a tab badge.
+`local-tabs.tabs[].badge` (`sh.tab-badges@1`) uses the same badge grammar.
+The segmented bar hides when only one tab is visible. `pinned-actions`
+supports create-only bars (`sh.pinned-create-actions@1`) without Search.
+
+A form choice's `optionsFrom.from: {type:'records',providerId}` names a
+`pipeline@1` source whose output is `records`. Unresolved choices retain
+initial and early user assignments, and a user edit is touched immediately.
+The generic `tpl-todo-list` template ("To-Do / Checklist") combines quick-add,
+a W08 checkable repeat, five-second Undo and confirmed swipe deletion.
 
 ### Form presentation (`sh.form-presentation@1`)
 

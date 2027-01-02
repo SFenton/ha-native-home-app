@@ -319,7 +319,7 @@ export function captureScenario(program: SimulationProgram, held: HeldSnapshot, 
       const cut = trimSample(copy(flow.response));
       return { ...flow, response: cut.json, trimmed: flow.trimmed || Boolean(cut.trimmed) };
     }),
-    ...(base.viewer ? { viewer: Object.fromEntries(Object.entries(base.viewer).filter(([field]) => program.viewerFields.has(field as 'userId' | 'isAdmin' | 'personEntityId'))) } : {}),
+    ...(base.viewer ? { viewer: Object.fromEntries(Object.entries(base.viewer).filter(([field]) => program.viewerFields.has(field as 'userId' | 'isAdmin' | 'personEntityId' | 'name'))) } : {}),
   };
   const run = runSimulation(program, { ...held, base: bounded }, { pins: input.pins, clock: input.clock, observe: false });
   const expected: SimulationCase['expected'][number][] = run.outputs.flatMap(output => output.result ? [{ ...output.result, output: output.output }] : []);

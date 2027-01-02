@@ -28,7 +28,7 @@ export type ReadResult = { status: 'value'; value: Json } | { status: 'loading' 
 /** The outcome of a condition: it holds, it does not, or the data to say is not there. */
 export type Tri = 'yes' | 'no' | 'unknown';
 /** The signed-in person an expression can ask about. Absent fields are not known yet. */
-export interface Viewer { userId?: string; isAdmin?: boolean; personEntityId?: string }
+export interface Viewer { userId?: string; isAdmin?: boolean; personEntityId?: string; name?: string }
 export interface ObservedRead {
   readonly sourceId: string;
   readonly access: 'read' | 'raw-state' | 'last-changed';
@@ -208,7 +208,7 @@ function operandResult(operand: Operand | FormFlowOperand, env: Environment): Re
     }
     case 'viewer': {
       if (!env.viewer) return loading;
-      const field = env.viewer[operand.field];
+      const field = operand.field === 'name' && typeof env.viewer.name === 'string' && !env.viewer.name.trim() ? undefined : env.viewer[operand.field];
       return field === undefined ? unavailable : value(field);
     }
     case 'read': {

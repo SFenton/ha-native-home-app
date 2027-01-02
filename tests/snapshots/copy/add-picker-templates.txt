@@ -31,6 +31,8 @@ Weather Summary
 An editable weather card with a current condition and hourly forecast.
 Weather Forecast Sheet
 An editable forecast sheet with hourly and daily conditions and highlights.
+To-Do / Checklist
+A checklist with quick add, completion and undo.
 Saved
 Lamp Row
 2

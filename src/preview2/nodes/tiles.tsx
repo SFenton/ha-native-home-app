@@ -23,7 +23,7 @@ import { hasContinuousCall, useContinuousCommit } from '../continuous';
 import { holdMsFor, isHolding } from '../../shared/composition/continuous-commit';
 import { useContinuousFollow, useFollowLane } from '../continuous-follow';
 import type { FollowLaneDispatch } from '../../shared/composition/continuous-follow';
-import { Badge, isTrue, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceRead, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
+import { Badge, isTrue, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSourceText, useSymbol, type NodeOf, type SfSymbol } from './shared';
 
 /** The state ids a room card reads as having no value yet or none at all (`EntityState.isUnavailable`). */
 const isGone = (state: unknown) => state === 'unavailable' || state === 'unknown';
@@ -52,11 +52,9 @@ function TileArtwork({ artwork, fallback, unavailable }: { artwork: NodeOf<'stat
  * `navigation-tile`: opens a page or sheet. With an action it draws the app's trailing chevron, centred (`UKGlassTileView`); no action is the skeleton.
  */
 export function NavigationTileNode({ node }: { node: NodeOf<'navigation-tile'> }) {
-  const { isSelected, sources, env } = useRender();
-  const provider = sources?.find(source => source.id === node.props.titleProviderId);
-  const provided = useSourceRead(node.props.titleProviderId, ['title']);
+  const { isSelected } = useRender();
   const own = useOperand(node.props.title, '', `${node.id}/title`);
-  const title = own.text || (provider && provided.status === 'value' && typeof provided.value === 'string' && provided.value ? provided.value : node.title);
+  const title = own.text || node.title;
   const subtitle = useOperand(node.props.subtitle, '', `${node.id}/subtitle`);
   const hint = typeof node.props.presentation?.bodyHint === 'object' ? useOperand(node.props.presentation.bodyHint, '', `${node.id}/hint`).text : node.props.presentation?.bodyHint;
   const fill = rgb(useFill(node.props.presentation?.fill, 'fill', `${node.id}/fill`));

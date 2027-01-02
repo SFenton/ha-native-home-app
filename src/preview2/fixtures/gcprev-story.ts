@@ -66,7 +66,7 @@ export function demoDocument(options: Partial<Record<string, DemoPageOptions>> =
       button('demo_btn_always', 'always'), button('demo_btn_first', 'root-only'), button('demo_btn_hidden', 'always'),
     ] },
     { id: 'demo_trailing', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [
-      { id: 'demo_header', type: 'shell-header', visibility: 'always', quickLinksAction: present, profileAction: present },
+      { id: 'demo_header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: present }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present } },
     ] },
   ];
   return {

@@ -31,8 +31,8 @@ interface ListNode {
 const nodeAt = (document: Parameters<typeof valueAt>[0], path: EditorPath) => valueAt(document, path) as ListNode | undefined;
 
 /** The lists the app builds in: sources of a list model, named by the app. */
-const builtInModels = ['todo-collection', 'inventory-list', 'inventory-summary'] as const;
-const modelWords: Record<string, string> = { 'todo-collection': 'To-do Lists', 'inventory-list': 'Inventory', 'inventory-summary': 'Inventory Summary' };
+const builtInModels = ['inventory-list', 'inventory-summary'] as const;
+const modelWords: Record<string, string> = { 'inventory-list': 'Inventory', 'inventory-summary': 'Inventory Summary' };
 
 /** Points the list at `path` at another source of rows. */
 export const withListProvider = (document: CompositionDocument, path: EditorPath, providerId: string) =>

@@ -25,7 +25,7 @@ const dataRoot = path.resolve(process.env.STUDIO_E2E_DATA_DIR ?? './test-results
 const authToken = 'synthetic-w2-d-studio-token', haToken = 'synthetic-w2-d-ha-token';
 const hash = (document: unknown) => createHash('sha256').update(canonicalCompositionJSON(document)).digest('hex');
 const tileReads = (publication: CompositionPublication) => expandDocument(publication.document).pages[0].components.map(node => ({
-  tileSource: atPointer(node, '/props/titleProviderId'),
+  tileSource: atPointer(node, '/props/title/from/sourceId'),
   logicSource: atPointer(node, '/props/subtitle/value/from/sourceId'),
 }));
 const expectedTileReads = [{ tileSource: 'source-a', logicSource: 'source-a' }, { tileSource: 'source-b', logicSource: 'source-b' }];
@@ -323,7 +323,7 @@ describe('D-layout / D-binding / D-strip: mounted real draft and publication rou
     expect(await readFile(path.join(f.directory, 'native-v2/state.json'), 'utf8')).toContain('"draft"');
   });
 
-  it.each(['props//titleProviderId', '/props/titleProviderId/'])('publishes the correct source read for every component use with field %s', async field => {
+  it.each(['props//title/from/sourceId', '/props/title/from/sourceId/'])('publishes the correct source read for every component use with field %s', async field => {
     const f = await lab(), initial = await f.draft(), document = componentDocument(initial.document.id, field);
     const savedResponse = await f.request('native/api/draft', 'PUT', { expectedRevision: initial.revision, document });
     expect(savedResponse.status).toBe(200);
@@ -465,7 +465,7 @@ describe('D-layout / D-binding / D-strip: mounted real draft and publication rou
     expect(prepared.layout.warnings).toEqual([expect.objectContaining({ code: 'invalid_layout' })]);
     expect(prepared.sourceMap).toContainEqual(expect.objectContaining({
       authoredPointer: '/pages/0/components/1/props/subtitle/value/args/source',
-      sourcePointer: '/pages/0/components/1/props/titleProviderId',
+      sourcePointer: '/pages/0/components/1/props/title/from/sourceId',
     }));
     const validation = await f.request('native/api/validate', 'POST', { document });
     expect(await validation.json()).toEqual({ valid: true, capabilities: saved.capabilities });
@@ -527,7 +527,7 @@ describe('D-layout / D-binding / D-strip: mounted real draft and publication rou
     const f = await lab(), initial = await f.draft();
     expect((await f.request('native/api/publish', 'POST', { expectedRevision: initial.revision })).status).toBe(200);
     const published = f.store.native.getPublished(), disk = await readFile(path.join(f.directory, 'native-v2/state.json'), 'utf8');
-    const invalid = replacePointer(draftDocument(initial.document.id), '/pages/0/components/1/props/titleProviderId', 7);
+    const invalid = replacePointer(draftDocument(initial.document.id), '/pages/0/components/1/props/title/from/sourceId', 7);
     for (const [endpoint, body] of [
       ['native/api/draft/prepare', { document: invalid }],
       ['native/api/draft', { document: invalid, expectedRevision: initial.revision }],

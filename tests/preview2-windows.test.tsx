@@ -174,7 +174,7 @@ describe('Preview2 windows', () => {
       const present = { type: 'present', modalId: base.modals[0].id, arguments: {}, ifPresented: 'reject' };
       return { ...base, navigation: { ...base.navigation, chrome: { groups: [
         ...base.navigation.chrome.groups,
-        { id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', quickLinksAction: present, profileAction: present }] },
+        { id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: present }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present }}] },
       ] } } } as unknown as CompositionDocument;
     };
     const names = (container: HTMLElement) => [...container.querySelectorAll('.sh-page[data-current] .sh-header button')].map(button => button.getAttribute('aria-label'));

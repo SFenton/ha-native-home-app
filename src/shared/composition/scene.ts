@@ -1,7 +1,7 @@
 export const scenePresets = ['sunny', 'night', 'clouds', 'fog', 'rain', 'storm', 'snow', 'wind', 'exceptional', 'neutral'] as const;
 export type ScenePreset = typeof scenePresets[number];
 export interface ScenePalette { top: [number, number, number]; bottom: [number, number, number] }
-import palettes from '../../../contract/corpus/scene/palettes.json';
+import palettes from '../../../contract/corpus/scene/palettes.json' with { type: 'json' };
 export const scenePalettes = palettes as Record<ScenePreset, ScenePalette>;
 export const resolveScenePreset = (value: unknown, previous: ScenePreset = 'neutral'): ScenePreset =>
   typeof value === 'string' && (scenePresets as readonly string[]).includes(value) ? value as ScenePreset : value === undefined ? previous : 'neutral';

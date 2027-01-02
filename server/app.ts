@@ -5,9 +5,8 @@ import { z } from 'zod/v4';
 import { buildAllowedHosts, isAllowedHostHeader } from './allowed-hosts';
 import { isLoopbackHost, localDevelopment, type ServerConfig } from './config';
 import { HomeAssistantClient, PICTURE_ENTITY } from './ha';
-import { openLiveSession, pictureWanted, wantedAttributes, wantedEntities } from './ha-live';
+import { documentEntityIds, openLiveSession, pictureWanted, wantedAttributes, wantedEntities } from './ha-live';
 import { listEntityAreas } from './ha-entities';
-import { draftTodoIds } from './native-home';
 import { registerFlowRun } from './flow-run';
 import { registerHttpConnections } from './http-connections';
 import { HttpError, StudioStore } from './store';
@@ -302,7 +301,7 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     const cancelled = new AbortController();
     const close = () => { if (!res.writableEnded) cancelled.abort(); };
     res.once('close', close);
-    try { res.json(await ha.nativeHome(cancelled.signal, draftTodoIds(store.native.peekDraft().document))); }
+    try { res.json(await ha.nativeHome(cancelled.signal, documentEntityIds(store.native.peekDraft().document))); }
     finally { res.removeListener('close', close); }
   });
   /**

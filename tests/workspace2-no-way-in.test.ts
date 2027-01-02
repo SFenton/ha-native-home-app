@@ -13,7 +13,7 @@ function document() {
   const base = structuredClone(fixture.document) as unknown as Record<string, any>;
   base.modals.push(sheet('demo_quick_links'), sheet('demo_profile'), sheet('demo_fan'), sheet('demo_source_sheet'), sheet('demo_anchor_sheet'), sheet('demo_orphan'));
   base.navigation.chrome.groups.push({ id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'separate@1',
-    items: [{ id: 'demo_header', type: 'shell-header', visibility: 'root-only', quickLinksAction: present('demo_quick_links'), profileAction: present('demo_profile') }] });
+    items: [{ id: 'demo_header', type: 'shell-header', visibility: 'root-only', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: present('demo_quick_links') }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present('demo_profile') }}] });
   base.pages[0].components.push(
     { id: 'demo_fan_control', title: 'Fan', type: 'room-device-control', layout: { span: 1 }, props: { modalId: 'demo_fan' } },
     { id: 'demo_rooms', title: 'Rooms', type: 'room-navigation-grid', layout: { span: 2 }, binding: { sourceId: 'demo_rooms_source' } });

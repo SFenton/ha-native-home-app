@@ -33,7 +33,7 @@ Dial
 Dial Control
 Arc
 Ready-Made
-13
+14
 Light Tile
 Switch / Power Tile
 Security System
@@ -47,6 +47,7 @@ Camera Viewer
 Room Overview
 Weather Summary
 Weather Forecast Sheet
+To-Do / Checklist
 
 [names]
 Close

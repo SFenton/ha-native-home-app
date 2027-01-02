@@ -62,7 +62,7 @@ export function collectLinks(document: CompositionDocument): Link[] {
         return;
       }
     }
-    const own = typeof record.id === 'string' && ('title' in record || 'label' in record || record.type === 'shell-header') ? { id: record.id, title: String(record.title ?? record.label ?? 'Quick Links and Profile') } : holder;
+    const own = typeof record.id === 'string' && ('title' in record || 'label' in record || record.type === 'shell-header') ? { id: record.id, title: String(record.title ?? record.label ?? 'Header Actions') } : holder;
     if (record.type === 'push' && typeof record.pageId === 'string') {
       const targetIsModal = document.modals.some(modal => modal.id === record.pageId);
       links.push({ from, holder, to: { kind: targetIsModal ? 'modal' : 'page', id: record.pageId }, ...(targetIsModal ? { pushed: true as const } : {}) });

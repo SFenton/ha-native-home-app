@@ -1,7 +1,7 @@
 import { ChevronLeft, Ellipsis, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import type { CompositionActionSlot, CompositionDocument, CompositionGroups } from '../shared/composition/schema';
-import { ButtonItem, Circle, ProfileCircle, railItems, TabBarSlot, useShownTabCount } from './Chrome';
+import { ButtonItem, HeaderSlot, ProfileCircle, railItems, TabBarSlot, useShownTabCount } from './Chrome';
 import { FOLD_POSE } from './fold-motion';
 import { GlyphByName } from './nodes/shared';
 import { BADGE, RAIL } from './rail-constants';
@@ -18,7 +18,8 @@ interface Entry {
   priority: RailPriority;
   /** Absent for the leading Back or Close, which is not an item of the app's chrome. */
   item?: Item;
-  part: 'links' | 'profile' | 'button' | 'nav';
+  part: 'slot' | 'profile' | 'button' | 'nav';
+  slot?: Extract<Item, { type: 'shell-header' }>['leading'][number];
   /** The menu row's words, glyph and action when it is folded. */
   label: string;
   glyph: string;
@@ -28,8 +29,9 @@ interface Entry {
 /** The entries of an item: the `shell-header` is two (Quick Links, Your Summary), a button is one. */
 function entriesOf(item: Item): Entry[] {
   if (item.type === 'shell-header') return [
-    { key: `${item.id}/links`, priority: 'normal', item, part: 'links', label: 'Quick Links', glyph: 'square.grid.2x2', action: item.quickLinksAction },
-    { key: `${item.id}/profile`, priority: 'normal', item, part: 'profile', label: 'Your Summary', glyph: 'person.crop.circle', action: item.profileAction },
+    ...item.leading.map(slot => ({ key: `${item.id}/${slot.id}`, priority: 'normal' as const, item, part: 'slot' as const, slot, label: slot.menuLabel, glyph: slot.icon.name, action: slot.action })),
+    ...(item.profile ? [{ key: `${item.id}/profile`, priority: 'normal' as const, item, part: 'profile' as const, label: item.profile.menuLabel, glyph: 'person.crop.circle', action: item.profile.action }] : []),
+    ...item.trailing.map(slot => ({ key: `${item.id}/${slot.id}`, priority: 'normal' as const, item, part: 'slot' as const, slot, label: slot.menuLabel, glyph: slot.icon.name, action: slot.action })),
   ];
   if (item.type === 'button') return [{ key: item.id, priority: item.priority, item, part: 'button', label: item.menuLabel, glyph: item.icon.name, action: item.action }];
   return [];
@@ -44,7 +46,7 @@ function EntryView({ entry, leading, onLeading }: { entry: Entry; leading: 'back
       onClick={() => { if (ctx.mode === 'use') onLeading?.(); }}>{leading === 'close' ? <X size={RAIL.glyph.more}/> : <ChevronLeft size={RAIL.glyph.more + 2}/>}</button>;
   }
   if (!item) return null;
-  if (entry.part === 'links' && item.type === 'shell-header') return <Circle selKey={`chrome-item:${item.id}`} label="Quick Links" icon="square.grid.2x2" action={item.quickLinksAction} glyph={RAIL.glyph.quickLinks}/>;
+  if (entry.part === 'slot' && entry.slot && item.type === 'shell-header') return <HeaderSlot slot={entry.slot} header={item.id} rail/>;
   if (entry.part === 'profile' && item.type === 'shell-header') return <ProfileCircle item={item} rail/>;
   return item.type === 'button' ? <ButtonItem item={item}/> : null;
 }

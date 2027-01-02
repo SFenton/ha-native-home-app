@@ -31,7 +31,7 @@ export { PAGE_CHROME_HIDE_CAPABILITY, PAGE_WIDE_OPEN_CAPABILITY, SHEET_LEVELS_CA
 
 // MARK: Chrome items
 
-/** A button's name in the "Hide on this page" group and the app panel: "Alerts (button)"; Tabs and Quick Links and Profile are named as they are. */
+/** A button's name in the "Hide on this page" group and the app panel: "Alerts (button)"; Tabs and Header Actions are named as they are. */
 export const itemRowName = (item: ChromeItem): string => item.type === 'button' ? `${item.name} (button)` : item.name;
 
 // MARK: What a page hides
@@ -105,7 +105,7 @@ export function hideRows(document: CompositionDocument, page: Page): HideRow[] {
 
 /** What the app panel's result line counts. */
 export interface ChromeSummary {
-  /** Rows (Tabs, Quick Links and Profile, each button) shown on every page. */
+  /** Rows (Tabs, Header Actions, each button) shown on every page. */
   every: number;
   /** Rows shown on the first page only. */
   first: number;
@@ -237,16 +237,16 @@ export function tabsHiddenOnFirstPage(document: CompositionDocument): ChromeChec
   }));
 }
 
-/** The warning for a page with Custom header buttons and no Quick Links and Profile among them. Sheets and modals never show it, so they are not asked. */
+/** The warning for a page with Custom header buttons and no Header Actions among them. Sheets and modals never show it, so they are not asked. */
 export function customWithoutQuickLinks(document: CompositionDocument): ChromeCheck[] {
   if (!chromeItems(document).some(item => item.type === 'shell-header')) return [];
   return document.pages.filter(page => page.toolbar.type === 'replace' && !page.toolbar.groups.some(group => group.items.some(item => item.type === 'shell-header'))).map(page => ({
     id: `custom-no-quick-links-${page.id}`, page,
-    sentence: `${page.title}: Custom has no Quick Links and Profile, so this page will not show them. Add them, or choose Same as app.`,
+    sentence: `${page.title}: Custom has no Header Actions, so this page will not show them. Add them, or choose Same as app.`,
   }));
 }
 
-/** The note for the app showing Quick Links and Profile on the first page of each tab only. */
+/** The note for the app showing Header Actions on the first page of each tab only. */
 export function quickLinksFirstPageOnly(document: CompositionDocument): string | undefined {
-  return chromeItems(document).some(item => item.type === 'shell-header' && item.shows === 'first') ? 'Quick Links and Profile show on the first page of each tab only.' : undefined;
+  return chromeItems(document).some(item => item.type === 'shell-header' && item.shows === 'first') ? 'Header Actions show on the first page of each tab only.' : undefined;
 }

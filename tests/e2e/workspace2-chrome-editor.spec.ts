@@ -15,7 +15,7 @@ test.use({ actionTimeout: 10_000 });
 const symbol = { type: 'sf-symbol', name: 'bell', rendering: 'canonical', unavailable: 'fallback' };
 const present = (modalId: string) => ({ type: 'present', modalId, arguments: {}, ifPresented: 'reject' });
 
-/** The project with a header of Alerts (first page only) and Quick Links and Profile, Security hiding two things, and Home a level inside its Lights sheet. */
+/** The project with a header of Alerts (first page only) and Header Actions, Security hiding two things, and Home a level inside its Lights sheet. */
 function project() {
   const document = structuredClone(fixture);
   document.navigation.chrome.groups = [
@@ -25,7 +25,7 @@ function project() {
       { id: 'demo_more', type: 'button', label: 'Lamps', menuLabel: 'Lamps', icon: symbol, visibility: 'always', priority: 'normal', rail: 'eligible', badge: { type: 'none' }, action: present('hc-overview-lights') },
     ] },
     { id: 'demo_trail', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [
-      { id: 'demo_quick', type: 'shell-header', visibility: 'always', quickLinksAction: present('hc-overview-lights'), profileAction: present('hc-overview-lights') },
+      { id: 'demo_quick', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: present('hc-overview-lights') }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present('hc-overview-lights') }},
     ] },
   ];
   const security = document.pages.find((item: { id: string }) => item.id === 'page-security');
@@ -91,7 +91,7 @@ test('the app panel: Show rows, the changed footer and the result line; the coun
   await shoot(page, 'app-panel-pages-that-hide');
 });
 
-test('Hide on this page: Same as app on a tab first page, Quick Links and Profile first, every switch usable', async ({ page }) => {
+test('Hide on this page: Same as app on a tab first page, Header Actions first, every switch usable', async ({ page }) => {
   await openWorkspace(page);
   const panel = await openPageSettings(page, 'Climate');
   const group = panel.getByRole('region', { name: 'Hide on this page' });
@@ -196,16 +196,17 @@ test('link result: a tile in a sheet to a level stays in the sheet', async ({ pa
   await shoot(page, 'link-result-level');
 });
 
-test('checks: a tab\'s first page that hides Tabs, and Custom without Quick Links and Profile', async ({ page, request }) => {
+test('checks: a tab\'s first page that hides Tabs, and Custom without Header Actions', async ({ page, request }) => {
   const document = project();
   const security = document.pages.find((item: { id: string }) => item.id === 'page-security');
   security.components = security.components.filter((node: { type: string }) => node.type === 'text').slice(0, 1);
+  security.toolbar = { type: 'replace', groups: [{ ...document.navigation.chrome.groups[0], id: 'demo-custom-leading', items: [{ ...document.navigation.chrome.groups[0].items[0], id: 'demo-custom-menu' }] }] }; security.hides = { tabs: true };
   await seed(request, document);
   await openWorkspace(page);
   await page.getByRole('button', { name: /^(No Problems|\d+ Problems?)$/ }).first().click();
   const checks = page.getByRole('region', { name: 'Suggestions' });
   await expect(checks.getByText(/Tabs are hidden on Security, the first page of a tab, so nothing on it leads to another tab\. Show Tabs there, or add a button that goes to another page\./)).toBeVisible();
-  await expect(checks.getByText(/Custom has no Quick Links and Profile, so this page will not show them\. Add them, or choose Same as app\./).first()).toBeVisible();
+  await expect(checks.getByText(/Custom has no Header Actions, so this page will not show them\. Add them, or choose Same as app\./).first()).toBeVisible();
   await shoot(page, 'checks');
 });
 

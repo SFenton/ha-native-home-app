@@ -12,9 +12,9 @@ export type Source = CompositionDocument['dataSources'][number];
 const modelWords: Record<string, string> = {
   'home-status': 'Home status', stream: 'Stream', climate: 'Climate',
 
-  vacuum: 'Vacuum', 'profile-account': 'Account',
+  vacuum: 'Vacuum',
   'sprinkler-state': 'Sprinkler', 'household-away-status': 'Away status', 'inventory-summary': 'Inventory summary', 'inventory-list': 'Inventory list',
-  'todo-counts': 'To-do counts', 'settings-provider': 'Settings',
+  'settings-provider': 'Settings',
 };
 
 /** The words for a model id such as `home-status@1`. */

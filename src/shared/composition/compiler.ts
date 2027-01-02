@@ -148,10 +148,10 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.repeat-collection@1',
   ACTION_SEQUENCE_CAPABILITY, OPTIMISTIC_TARGETS_CAPABILITY, ACTION_UNDO_CAPABILITY,
   ...firstSliceCapabilities, 'sh.grid-dynamic-type@1', 'sh.sheet-fit@1', 'sh.tile-presentation@1',
-  'sh.inventory-summary@1', ...climateCapabilities, 'sh.todo-counts@1',
+  'sh.inventory-summary@1', ...climateCapabilities,
   'sh.settings-link@1', 'sh.settings-controls@1', 'sh.room-power-icon@1',
   ...bedroomCapabilities, 'sh.sprinkler-state@1', ...vacuumCapabilities,
-  'sh.inventory-list@1', 'sh.household-away-status@1', 'sh.profile-account@1',
+  'sh.inventory-list@1', 'sh.household-away-status@1',
   'sh.bootstrap-policy@1', 'sh.bootstrap-message@1', 'sh.bootstrap-notifications@1',
   'sh.section@1', 'sh.rows@1', 'sh.local-tabs@1', 'sh.local-state@1',
   'sh.local-controls@1', 'sh.primary-button@1', 'sh.row-collection@1',
@@ -161,8 +161,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.navigation-columns@1',
   'sh.adaptive-presentation@1',
   'sh.pinned-tabs@1', 'sh.supporting-text-styles@1', 'sh.section-title@1', 'sh.surface-title-source@1',
-  'sh.shell-header@1',
-  'sh.collection-navigation@1',
+  'sh.shell-header@2', 'sh.viewer-name@1', 'sh.avatar@1', 'sh.pinned-create-actions@1', 'sh.tab-badges@1',
   'sh.info-box@1', 'sh.status-pill@1', 'sh.carousel@1',
   'sh.schedule-date-fields@1', SCHEDULE_EDITOR_CAPABILITY,
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
@@ -174,7 +173,6 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.stream@1', 'sh.video@1', 'sh.player-action@1', 'sh.overlay-content@1', 'sh.stack-single-pane@1', 'sh.control-tile-parts@1', 'sh.component-stream-source@1', 'sh.dynamic-artwork@1', 'sh.image-refresh@1',
   'sh.activity-presentation@1', 'sh.native-extensions@1', 'sh.route-links@1',
   'sh.call-service@1', 'sh.bound-control@1', 'sh.visible-when@1', 'sh.selected-when@1', 'sh.operands@1',
-  'sh.todo-collection@1',
   // Shipped by the app (native-ingest L0 to L3, NT1 and L1b); they stay listed here so the Studio compiles them.
   'sh.action-rules@1', 'sh.app-state@1', 'sh.badges@1', 'sh.component-ref@1', 'sh.conditions@1', 'sh.confirm-when@1', 'sh.enabled-when@1',
   'sh.overlay@1', 'sh.rules@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tab-fallback@1', 'sh.tile-look@1', 'sh.tile-parts@1',
@@ -712,7 +710,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const remoteRefs: { id: string; path: string }[] = [];
   const providerControls: { control: Extract<CompositionNode, { type: 'sprinkler-control' }>; path: string }[] = [];
   const vacuumRefs: { control: VacuumControl; path: string }[] = [];
-  const profileRefs: { id: string; path: string }[] = [];
   const settingsRefs: { id: string; kind: SettingsKind; path: string }[] = [];
   const streamRefs: { id: string; path: string }[] = [];
   const player = (value: PlayerAction, path: string) => { capabilities.add('sh.player-action@1'); streamRefs.push({ id: value.sourceId, path: `${path}/sourceId` }); };
@@ -720,6 +717,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   /** Nodes that name a source as their provider; a Data Flow (`pipeline@1`) must be a rows flow. */
   const providerRefs: { id: string; node: { type: 'row-collection' | 'collection'; template?: string; refreshable?: boolean }; path: string }[] = [];
   const flowProviderRefs: { id: string; path: string }[] = [];
+  const flowRecordsRefs: { id: string; path: string }[] = [];
   const repeatConsumers = new Map<string, boolean[]>();
   let surfaceComponents: CompositionNode[] = [];
   let pipelines = 0;
@@ -1143,13 +1141,22 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.badge.type !== 'none') badge(item.badge, `${path}/${i}/items/${j}/badge`, true);
         }
         if (item.type === 'shell-header') {
-          require('shell-header');
-          if (item.quickLinksAction.type !== 'present') add('invalid_combination', `${path}/${i}/items/${j}/quickLinksAction`);
-          if (item.profileAction.type !== 'present') add('invalid_combination', `${path}/${i}/items/${j}/profileAction`);
-          action(item.quickLinksAction, `${path}/${i}/items/${j}/quickLinksAction`);
-          action(item.profileAction, `${path}/${i}/items/${j}/profileAction`);
-          // The look and badge of the Profile button (`sh.shell-profile@1`); the badge is the one every bar item has, authored here.
-          if (item.profile) { require('shell-profile'); badge(item.profile.badge, `${path}/${i}/items/${j}/profile/badge`, true); }
+          capabilities.add('sh.shell-header@2');
+          const base = `${path}/${i}/items/${j}`;
+          if (!item.leading.length && !item.trailing.length && !item.profile) add('missing_required', base);
+          for (const side of ['leading', 'trailing'] as const) item[side].forEach((slot, index) => {
+            const at = `${base}/${side}/${index}`;
+            register('item', slot.id, `${at}/id`);
+            if (slot.action.type !== 'present') add('invalid_combination', `${at}/action`);
+            action(slot.action, `${at}/action`);
+            badge(slot.badge, `${at}/badge`, true);
+          });
+          if (item.profile) {
+            require('shell-profile');
+            if (item.profile.action.type !== 'present') add('invalid_combination', `${base}/profile/action`);
+            action(item.profile.action, `${base}/profile/action`);
+            badge(item.profile.badge, `${base}/profile/badge`, true);
+          }
         }
       });
     });
@@ -1157,7 +1164,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   let nodes = 0;
   /** Whether the body root `type` may not sit at `depth`, in a grid or not: the rules a plain node of that type meets where it stands. */
   function placementRefused(root: CompositionNode, depth: number, grid: boolean): boolean {
-    if (grid && (root.type === 'settings-link' || root.type === 'account-header')) return true;
+    if (grid && root.type === 'settings-link') return true;
     if (depth > 1 && (root.type === 'form' || root.type === 'pinned-actions')) return true;
     const forbidden = (node: CompositionNode, seen = new Set<string>()): boolean => {
       if (node.type === 'carousel' || node.type === 'status-rail' || node.type === 'repeat' && node.props.axis === 'horizontal') return true;
@@ -1263,6 +1270,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const tabIds = item.tabs.map(tab => tab.id);
     item.tabs.forEach((tab, index) => {
       if (tab.visibleWhen !== undefined || tab.whenUnknown !== undefined) { require('tab-blocks'); visibility(tab, `${p}/tabs/${index}`); }
+      if (tab.badge !== undefined) { capabilities.add('sh.tab-badges@1'); badge(tab.badge, `${p}/tabs/${index}/badge`, true); }
     });
     const bar = item.props.tabBar;
     if (bar) {
@@ -2177,7 +2185,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           providerRefs.push({ id: item.props.providerId, node: { type: 'collection', template: item.props.template }, path: `${p}/props` });
           if (item.props.listAppearance !== undefined) {
             capabilities.add(COLLECTION_LIST_APPEARANCE_CAPABILITY);
-            if (item.props.template !== 'todo' && item.props.template !== 'inventory')
+            if (item.props.template !== 'inventory')
               add('invalid_combination', `${p}/props/listAppearance`);
           }
           if (item.selection) action(item.selection, `${p}/selection`);
@@ -2197,6 +2205,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
               sources,
               refreshSourceIds,
               providerReference: (id, path) => flowProviderRefs.push({ id, path }),
+              recordsReference: (id, path) => { flowRecordsRefs.push({ id, path }); collected.source(id, path); },
               sourceReference: (id, path) => { collected.source(id, path); },
               expression: facts => absorb(facts), accountingObserver,
             });
@@ -2410,11 +2419,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           // A push row always wears its chevron; a presented modal may; tab selection never does.
           if (item.props.showsChevron !== (item.action.type === 'push') && item.action.type !== 'present') add('invalid_combination', `${p}/props/showsChevron`);
           action(item.action, `${p}/action`); break;
-        case 'account-header':
-          require('profile-account'); require('bindings');
-          if (grid) add('invalid_combination', `${p}/type`);
-          profileRefs.push({ id: item.binding.sourceId, path: `${p}/binding/sourceId` });
-          break;
         case 'tile-grid':
           require('grid');
           if (item.props.minimum === 'section-wide@1') {
@@ -2434,8 +2438,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           components(item.children, `${p}/children`, depth + 1, true); break;
         case 'navigation-tile':
           require('tiles');
-          if (item.props.titleProviderId) require('collection-navigation');
-          if (item.props.titleProviderId && item.props.title !== undefined) add('invalid_combination', `${p}/props/title`);
           if (item.props.title !== undefined) binding(item.props.title, 'string', `${p}/props/title`);
           if (item.props.title !== undefined || item.icon.type !== 'sf-symbol' || typeof item.props.presentation?.bodyHint === 'object' || (item.props.presentation?.fill.type === 'bound-color' && item.props.presentation.fill.exact)) require('navigation-tile-values');
           ruleSlot(item.icon, `${p}/icon`);
@@ -2708,6 +2710,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   const collectionProviderIds = new Set(providerRefs.map(ref => ref.id));
   for (const ref of flowProviderRefs)
     if (!collectionProviderIds.has(ref.id)) add('invalid_reference', ref.path);
+  for (const ref of flowRecordsRefs) {
+    const source = collected.source(ref.id, ref.path);
+    if (!source) add('invalid_reference', ref.path);
+    else if (source.kind !== 'model' || source.model !== 'pipeline@1' || source.inputs.output.kind !== 'records') add('binding_type', ref.path);
+  }
   if (document.pages.length + document.modals.length + (document.levels?.length ?? 0) > 512) add('limit_exceeded', '/document/pages');
   if (document.modals.length) require('sheet');
   if (document.modals.some(modal => modal.presentation.height.type === 'fitted')) require('sheet-fit');
@@ -2783,10 +2790,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (source.kind === 'model' && source.model === 'settings-provider@1') {
       require('settings-controls'); return;
     }
-    if (source.kind === 'model' && source.model === 'profile-account@1') {
-      require('profile-account');
-      return;
-    }
     if (source.kind === 'model') {
       if (source.model === 'inventory-list@1') { require('inventory-list'); return; }
       require(source.model.split('@')[0]);
@@ -2821,34 +2824,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
         literalEntity(source.inputs.totalEntityId.value, `${p}/inputs/totalEntityId`, 'sensor');
         if (source.inputs.expiringEntityId) literalEntity(source.inputs.expiringEntityId.value, `${p}/inputs/expiringEntityId`, 'sensor');
         source.inputs.spaceEntityIds.forEach((value, index) => literalEntity(value.value, `${p}/inputs/spaceEntityIds/${index}`, 'sensor'));
-      } else if (source.model === 'todo-counts@1') {
-        const seen = new Set<string>();
-        source.inputs.lists.forEach((entry, index) => {
-          const path = `${p}/inputs/lists/${index}/entityId`;
-          literalEntity(entry.entityId.value, path, 'todo');
-          if (seen.has(entry.entityId.value)) add('invalid_combination', `${path}/value`);
-          seen.add(entry.entityId.value);
-        });
-      } else if (source.model === 'todo-collection@1') {
-        const seen = new Set<string>();
-        source.inputs.lists.forEach((entry, index) => {
-          const base = `${p}/inputs/lists/${index}`;
-          literalEntity(entry.entityId.value, `${base}/entityId`, 'todo');
-          if (seen.has(entry.entityId.value)) add('invalid_combination', `${base}/entityId/value`);
-          seen.add(entry.entityId.value);
-          if (entry.completionScript) literalEntity(entry.completionScript.value, `${base}/completionScript`, 'script');
-          visibility(entry, base);
-          if (entry.visibleWhen !== undefined) {
-            const rule = entry.visibleWhen;
-            if (rule.type !== 'viewer' || rule.isAdmin !== undefined || !rule.userIds?.length) add('invalid_combination', `${base}/visibleWhen`);
-            if (entry.whenUnknown !== 'hide') add('invalid_combination', `${base}/whenUnknown`);
-          }
-        });
-        const action = source.inputs.addAction;
-        if (action.type !== 'task') {
-          literalEntity(action.entityId.value, `${p}/inputs/addAction/entityId`, 'todo');
-          if (!seen.has(action.entityId.value)) add('invalid_reference', `${p}/inputs/addAction/entityId/value`);
-        }
       }
       return;
     }
@@ -3023,11 +2998,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     else if (source.kind !== 'model' || source.model !== 'vacuum@1') add('binding_type', `${path}/sourceId`);
     else validateVacuumControl(control, source.inputs, path, add);
   }
-  for (const ref of profileRefs) {
-    const source = collected.source(ref.id, ref.path);
-    if (!source) add('invalid_reference', ref.path);
-    else if (source.kind !== 'model' || source.model !== 'profile-account@1') add('binding_type', ref.path);
-  }
   for (const ref of settingsRefs) {
     const source = collected.source(ref.id, ref.path);
     if (!source) add('invalid_reference', ref.path);
@@ -3060,7 +3030,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       if (found) add(found.code, `${path}${found.suffix}`);
     } else if (source.model === 'media-remote@1' || isDeviceProvider(source)) {
       add('invalid_reference', `${path}/from/path`);
-    } else if (source.model === 'profile-account@1' || source.model === 'settings-provider@1' || source.model === 'todo-collection@1') {
+    } else if (source.model === 'settings-provider@1') {
       add('invalid_reference', `${path}/from/path`);
     } else {
       const found = checkModelRead(source, segments, read.as);
@@ -3124,9 +3094,10 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
     toolbar.type === 'replace' ? toolbar.groups : inherited;
   const visible = (groups: CompositionGroups, root: boolean, shell: boolean) => groups.flatMap(group => group.items)
     .filter(item => item.type === 'shell-menu' ? root && shell : root || item.visibility === 'always');
+  const weight = (items: CompositionGroups[number]['items']) => items.reduce((total, item) => total + (item.type === 'shell-header' ? item.leading.length + item.trailing.length + (item.profile ? 1 : 0) : 1), 0);
   const chromeActions = (groups: CompositionGroups, root: boolean): CompositionAction[] => groups.flatMap(group => group.items)
     .flatMap(item => item.type === 'shell-header' && (root || item.visibility === 'always')
-      ? [item.quickLinksAction, item.profileAction] : item.type === 'button' && (root || item.visibility === 'always') ? plainActions(item.action, '').map(entry => entry.action) : []);
+      ? [...item.leading.map(slot => slot.action), ...(item.profile ? [item.profile.action] : []), ...item.trailing.map(slot => slot.action)] : item.type === 'button' && (root || item.visibility === 'always') ? plainActions(item.action, '').map(entry => entry.action) : []);
   function actions(nodes: CompositionNode[]): CompositionAction[] {
     return nodes.flatMap(node => {
       const own: CompositionAction[] = 'action' in node && node.action ? plainActions(node.action as ActionSlot, '').map(entry => entry.action) : [];
@@ -3149,20 +3120,20 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
     });
   }
   document.pages.forEach((page, i) => {
-    if (page.toolbar.type === 'replace' && visible(page.toolbar.groups, true, true).length > 12) add('limit_exceeded', `/document/pages/${i}/toolbar`);
+    if (page.toolbar.type === 'replace' && weight(visible(page.toolbar.groups, true, true)) > 12) add('limit_exceeded', `/document/pages/${i}/toolbar`);
   });
   const roots = new Set([document.navigation.initialPageId, ...document.navigation.tabs.map(tab => tab.pageId)]);
   for (const id of roots) {
     const entry = pages.get(id);
     if (!entry) continue;
     const items = effective(entry.page.toolbar, document.navigation.chrome.groups).flatMap(group => group.items);
-    if (items.length > 12) add('limit_exceeded', `/document/pages/${entry.index}/toolbar`);
+    if (weight(items) > 12) add('limit_exceeded', `/document/pages/${entry.index}/toolbar`);
     if (items.filter(item => item.type === 'shell-menu').length !== 1) add('invalid_combination', `/document/pages/${entry.index}/toolbar`);
   }
   const exits = new Map<string, Set<string>>();
   document.modals.forEach((modal, index) => {
     const groups = effective(modal.toolbar, []);
-    if (visible(groups, true, false).length + 1 > 12) add('limit_exceeded', `/document/modals/${index}/toolbar`);
+    if (weight(visible(groups, true, false)) + 1 > 12) add('limit_exceeded', `/document/modals/${index}/toolbar`);
     const pending = [...actions(modal.components), ...chromeActions(groups, true)], seen = new Set<string>([modal.id]);
     while (pending.length) {
       const intent = pending.pop()!;
@@ -3176,7 +3147,7 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       if (!entry) continue;
       const childGroups = effective(entry.page.toolbar, groups);
       const hostItems = modal.presentation.close.visibility === 'all-depths' ? 2 : 1;
-      if (visible(childGroups, false, false).length + hostItems > 12) add('limit_exceeded', `/document/${entry.kind}/${entry.index}/toolbar`);
+      if (weight(visible(childGroups, false, false)) + hostItems > 12) add('limit_exceeded', `/document/${entry.kind}/${entry.index}/toolbar`);
       pending.push(...actions(entry.page.components), ...chromeActions(childGroups, false));
     }
   });
@@ -3189,7 +3160,7 @@ function validateChromeContexts(document: CompositionDocument, add: (code: Compo
       const entry = pages.get(id);
       if (!entry) continue;
       const atRoot = id === root, groups = effective(entry.page.toolbar, document.navigation.chrome.groups);
-      if (visible(groups, atRoot, true).length + (atRoot ? 0 : 1) > 12) add('limit_exceeded', `/document/pages/${entry.index}/toolbar`);
+      if (weight(visible(groups, atRoot, true)) + (atRoot ? 0 : 1) > 12) add('limit_exceeded', `/document/pages/${entry.index}/toolbar`);
       for (const intent of [...actions(entry.page.components), ...chromeActions(groups, atRoot)]) {
         if (intent.type === 'push' && typeof intent.pageId === 'string') pending.push(intent.pageId);
         else if (intent.type === 'present') pending.push(...(exits.get(intent.modalId) ?? []));

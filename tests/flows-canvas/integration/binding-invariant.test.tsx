@@ -447,7 +447,7 @@ describe('exhaustive subtree-operation meaning matrix: stale A / resolved B, fal
     if (operation === 'save repeated pieces') {
       for (const at of [0, 1]) {
         document = replaceAt(document, ['pages', 0, 'components', at, 'title'], 'Repeated tile');
-        document = replaceAt(document, ['pages', 0, 'components', at, 'props', 'titleProviderId'], 'source-b');
+        document = replaceAt(document, ['pages', 0, 'components', at, 'props', 'title', 'from', 'sourceId'], 'source-b');
         document = replaceAt(document, ['pages', 0, 'components', at, 'props', 'subtitle', 'fallback'], 'Repeated fallback');
       }
     }
@@ -652,7 +652,7 @@ it.each(['save as Logic Template', 'delete template'] as const)('round 3 regress
   valid(draft.get());
   history(draft, document, operation !== 'delete template');
   if (operation === 'save as Logic Template') {
-    draft.set(replaceAt(draft.get(), ['pages', 0, 'components', 0, 'props', 'titleProviderId'], 'source-a'));
+    draft.set(replaceAt(draft.get(), ['pages', 0, 'components', 0, 'props', 'title', 'from', 'sourceId'], 'source-a'));
     expect(meaning(draft.get()).nodes['tile-a'].values[0]).toEqual({ status: 'value', value: 'sensor.demo_0' });
   }
 });
@@ -666,7 +666,7 @@ it('round 3 regression: Duplicate Rule keeps both Then values bound to B and fut
   ]);
   expect(draft.get().logicUseBindings!.filter(binding => 'nodeId' in binding.use && binding.use.nodeId === 'tile-a')).toHaveLength(2);
   history(draft, before);
-  draft.set(replaceAt(draft.get(), ['pages', 0, 'components', 0, 'props', 'titleProviderId'], 'source-a'));
+  draft.set(replaceAt(draft.get(), ['pages', 0, 'components', 0, 'props', 'title', 'from', 'sourceId'], 'source-a'));
   expect(meaning(draft.get()).nodes['tile-a'].thens.slice(0, 2)).toEqual([
     { status: 'value', value: 'sensor.demo_0' }, { status: 'value', value: 'sensor.demo_0' },
   ]);
@@ -690,7 +690,7 @@ it('round 3 regression: simultaneous id and type arguments are not composition-n
 it('resolved binding authority is shared by inspector evaluation, sentences and extraction without rewriting authored caches', () => {
   const { document, slot } = meaningFixture('page tile');
   const raw = valueAt(document, [...slot, 'value']) as Operand;
-  for (const [current, expected] of [[document, 'source-b'], [replaceAt(document, ['pages', 0, 'components', 0, 'props', 'titleProviderId'], 'source-a'), 'source-a']] as const) {
+  for (const [current, expected] of [[document, 'source-b'], [replaceAt(document, ['pages', 0, 'components', 0, 'props', 'title', 'from', 'sourceId'], 'source-a'), 'source-a']] as const) {
     const resolve = (value: unknown) => resolvedLogicValue(current, value);
     const env = registerFill({ read: id => ({ status: 'value', value: id }) }, { library: current.logicLibrary!, resolve });
     expect(editorValue(raw, env)).toEqual({ status: 'value', value: expected });
@@ -763,7 +763,8 @@ it('the workspace apply boundary refuses undeclared structural edits without rec
   act(() => result.current.apply(replaceAt(document, slot, { type: 'expr', value: { type: 'format', pattern: 'Before {a}', args: { a: use } } })));
   const next = result.current.document!;
   valid(next);
-  expect(next).toBe(document);
+  expect(next).not.toBe(document);
+  expect(next.logicUseBindings?.[0].use).toMatchObject({ field: '/props/subtitle/value/args/a' });
   act(() => result.current.undo());
   expect(result.current.document).toEqual(document);
   valid(result.current.document!);
@@ -1222,7 +1223,7 @@ it.each([3, 18, 66, 256])('gates dependency-scoped per-edit overhead independent
         continue;
       }
       const proposed = edit === 'rename' ? { ...before, name: `Rename ${index}` }
-        : replaceAt(before, [...root, ...edit === 'unbound text' ? ['title'] : ['props', 'titleProviderId']],
+        : replaceAt(before, [...root, ...edit === 'unbound text' ? ['title'] : ['props', 'title', 'from', 'sourceId']],
           edit === 'unbound text' ? `Typed ${index}` : index % 2 ? 'source-a' : 'source-b');
       const constructed = performance.now(), result = documentEdit(before, proposed), elapsed = performance.now() - constructed;
       expect(result).toBe(proposed);
@@ -1244,7 +1245,7 @@ it.each([3, 18, 66, 256])('gates dependency-scoped per-edit overhead independent
     for (let index = -5; index < 15; index++) {
       const from = edit === 'first edit of an unindexed revision' ? { ...before, name: `Unindexed ${index}` } : before;
       const proposed = edit === 'first edit of an unindexed revision' ? { ...from, name: `Edited ${index}` }
-        : replaceAt(from, ['pages', 0, 'components'], [{ ...tile(`spacer-${index}`, 'source-a'), props: { selected: 'navigation-path', titleProviderId: 'source-a' } }, ...from.pages[0].components]);
+        : replaceAt(from, ['pages', 0, 'components'], [{ ...tile(`spacer-${index}`, 'source-a'), props: { selected: 'navigation-path', title: { type: 'read', from: { type: 'source', sourceId: 'source-a', path: ['state'] }, as: 'string', missing: 'unavailable' } } }, ...from.pages[0].components]);
       const start = performance.now(), result = documentEdit(from, proposed), elapsed = performance.now() - start;
       expect(result).toBe(proposed);
       expect(result.logicUseBindings).toBe(from.logicUseBindings);
@@ -1392,7 +1393,7 @@ describe('retention evidence outside the watched paths, committed-only caches an
   it('refuses rebuilding a canvas root\'s ancestors while the same root object is placed in another field', () => {
     for (const before of revisions(withCanvas({ ...automatic(), logicUseBindings: [] }))) {
       const held = valueAt(before, slot);
-      let proposed = replaceAt(before, [...root, 'props', 'titleProviderId'], 'source-b');
+      let proposed = replaceAt(before, [...root, 'props', 'title', 'from', 'sourceId'], 'source-b');
       proposed = replaceAt(proposed, ['pages', 0, 'components', 1, 'props', 'subtitle'], held);
       refuses(before, proposed);
     }
@@ -1401,7 +1402,7 @@ describe('retention evidence outside the watched paths, committed-only caches an
   it('refuses rebuilding a component parameter target\'s ancestors while the same target object is placed elsewhere', () => {
     let document = compileCompositionDocument(componentDocument()).document;
     document = { ...document, logicUseBindings: [], componentLibrary: document.componentLibrary!.map(entry => ({
-      ...entry, bindings: [{ param: 'source', nodeId: 'inner-tile', field: 'props/titleProviderId' }],
+      ...entry, bindings: [{ param: 'source', nodeId: 'inner-tile', field: 'props/title/from/sourceId' }],
     })) };
     compileCompositionDocument(document);
     for (const before of revisions(document)) {
@@ -1677,7 +1678,7 @@ it('reuses dependency indexes across unbound typing and validates only the affec
   try {
     for (let index = 0; index < 3; index++) before = documentEdit(before, replaceAt(before, ['pages', 0, 'components', 0, 'title'], `Typing ${index}`));
     expect(resolve).not.toHaveBeenCalled();
-    const next = documentEdit(before, replaceAt(before, ['pages', 0, 'components', 0, 'props', 'titleProviderId'], 'source-a'));
+    const next = documentEdit(before, replaceAt(before, ['pages', 0, 'components', 0, 'props', 'title', 'from', 'sourceId'], 'source-a'));
     expect(next).not.toBe(before);
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve.mock.calls[0][0]).toMatchObject({ logicUseBindings: [before.logicUseBindings![0]] });

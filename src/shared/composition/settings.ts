@@ -5,7 +5,7 @@ export const settingsKinds = [
   'away-status', 'solo-traveler', 'solo-toggle', 'solo-dates', 'solo-return', 'solo-confirm', 'away-restore',
   'background-blur', 'reset-background-blur', 'app-badge', 'app-icon-choice', 'app-version',
   'feedback-field', 'feedback-media', 'feedback-submit', 'feedback-status', 'feedback-stop',
-  'location-account', 'location-status', 'location-action', 'profile-person', 'profile-people', 'sign-out', 'ha-settings', 'ha-value', 'ha-web',
+  'location-account', 'location-status', 'location-action', 'profile-person', 'sign-out', 'ha-settings', 'ha-value', 'ha-web',
   'performance-recording', 'performance-action',
 ] as const;
 export type SettingsKind = typeof settingsKinds[number];
@@ -13,7 +13,7 @@ export function settingsDomain(kind: SettingsKind) {
   if (['household-toggle', 'household-recovery', 'household-relay-warning', 'household-read-only', 'presence-room', 'presence-choice'].includes(kind)) return 'household';
   if (['background-blur', 'reset-background-blur', 'app-badge', 'app-icon-choice', 'app-version'].includes(kind)) return 'preferences';
   if (kind.startsWith('feedback-')) return 'feedback';
-  if (kind.startsWith('location-') || kind.startsWith('ha-') || ['profile-person', 'profile-people', 'sign-out'].includes(kind)) return 'profile';
+  if (kind.startsWith('location-') || kind.startsWith('ha-') || ['profile-person', 'sign-out'].includes(kind)) return 'profile';
   if (kind.startsWith('performance-')) return 'performance';
   return 'away';
 }

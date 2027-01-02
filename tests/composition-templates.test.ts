@@ -76,7 +76,7 @@ describe('the unified template registry', () => {
       expect(errors(doc)).toEqual([]);
       const ref = doc.pages[0].components[0];
       if (ref.type !== 'component-ref') throw new Error('missing reference');
-      expect(ref.args?.[template.id === 'tpl-room-overview' ? 'first' : 'entity'] ?? ref.args?.camera).toBe(entityId);
+      expect(ref.args?.[template.id === 'tpl-room-overview' ? 'first' : template.id === 'tpl-todo-list' ? 'list' : 'entity'] ?? ref.args?.camera).toBe(entityId);
       if (template === lightDetail) expect(ref.args).toMatchObject({ title: 'Light' });
       if (template === lockTile || template === doorTile || template === coverTile) expect(ref.args).toHaveProperty('title');
       if ([lightTile, powerTile].includes(template) || template.id === 'binary-sensor-tile') expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });

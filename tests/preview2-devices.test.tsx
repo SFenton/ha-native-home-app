@@ -97,7 +97,6 @@ describe('settings-control', () => {
     expect(within(frame(container, 'set-household-toggle-input_boolean-demo_garage_close')).getByRole('switch').getAttribute('aria-checked')).toBe('false');
     expect(frame(container, 'set-household-read-only-sensor-demo_charge').textContent).toContain('Charging');
     expect(frame(container, 'set-household-relay-warning').textContent).toContain('Guest mode is active');
-    expect(frame(container, 'set-profile-people').textContent).toContain('A');
     expect(frame(container, 'set-ha-value-connection').textContent).toContain('Connected');
     expect(frame(container, 'set-sign-out').textContent).toContain('Sign Out');
     expect(frame(container, 'set-app-icon-choice-navySky').querySelector('[aria-label=Selected]')).not.toBeNull();

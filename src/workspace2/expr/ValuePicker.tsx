@@ -187,7 +187,7 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
         out.push({ group: 'person', label: 'Is one of…', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text', predicate: { type: 'viewer', userIds: ['user'] } }) });
         for (const person of entities.filter(row => row.domain === 'person').slice(0, 20))
           out.push({ group: 'person', label: `Is ${person.name}`, make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'personEntityId' }, kind: 'text', predicate: { type: 'viewer-person', in: [person.entityId] } }) });
-      } else out.push({ group: 'person', label: 'Person Using the App', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text' }) });
+      } else { out.push({ group: 'person', label: 'Person Using the App', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'userId' }, kind: 'text' }) }); out.push({ group: 'person', label: 'Name', make: () => ({ document: draft.get(), operand: { type: 'viewer', field: 'name' }, kind: 'text' }) }); }
     }
     return out.filter(row => match(row.label));
   }, [document, groups, text, entities, conditions, flow, form, repeat, scope, canvas, itemKind]); // eslint-disable-line react-hooks/exhaustive-deps

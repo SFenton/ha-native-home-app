@@ -59,7 +59,7 @@ export function houseFrom(snapshot: {
   const user = snapshot.currentUser;
   return {
     states: new Map(snapshot.states.map(state => [state.entityId, state])),
-    viewer: user ? { userId: user.id, isAdmin: user.isAdmin, personEntityId: user.personEntityId } : undefined,
+    viewer: user ? { userId: user.id, isAdmin: user.isAdmin, personEntityId: user.personEntityId, name: user.name?.trim() || (user.personEntityId ? snapshot.states.find(state => state.entityId === user.personEntityId)?.name : undefined) } : undefined,
     timeZone: snapshot.timeZone,
     houseConfig: snapshot.houseConfig?.config,
   };

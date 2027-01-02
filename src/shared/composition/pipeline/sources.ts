@@ -80,6 +80,10 @@ export function heldResponse(request: PipelineRequest, held: (entityId: string) 
   if (request.type === 'none') return null;
   if (request.type === 'entities') return entityRows(request, held);
   if (request.type === 'http-request') return localSample(request.requestId);
+  if (request.type === 'ha-subscription' && request.kind === 'todo-items' && request.entityId.type === 'literal' && typeof request.entityId.value === 'string') {
+    const items = held(request.entityId.value)?.attributes.items;
+    return Array.isArray(items) ? { items } : undefined;
+  }
   if (request.type !== 'entity-attribute') return undefined;
   const id = request.entityId.type === 'literal' ? request.entityId.value : undefined;
   return request.path.reduce<Json | undefined>((at, key) => at && typeof at === 'object' && !Array.isArray(at) ? at[key] : undefined, typeof id === 'string' ? held(id)?.attributes : undefined);

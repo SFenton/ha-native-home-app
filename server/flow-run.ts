@@ -25,7 +25,7 @@ export { REFUSED_DOMAINS } from '../src/shared/composition/form-flow-services';
 export const FLOW_RUN_LIMITS = { concurrent: 3, listItems: 200, responseBytes: 512 * 1024, servicesTtlMs: 60_000, connectMs: 8000 } as const;
 /** Domains whose services answer with data but also act (a voice command runs an intent), so no run may call them. */
 const clockSchema = z.strictObject({ now: z.string().max(40), utcOffsetMinutes: z.number().int().min(-1440).max(1440), timeZone: z.string().max(128) });
-const viewerSchema = z.strictObject({ userId: z.string().max(128).optional(), isAdmin: z.boolean().optional(), personEntityId: z.string().max(160).optional() });
+const viewerSchema = z.strictObject({ userId: z.string().max(128).optional(), isAdmin: z.boolean().optional(), personEntityId: z.string().max(160).optional(), name: z.string().optional() });
 /** The body of a run: the draft flow's inputs, and the clock and viewer its operands read (the browser's own, else the server's). */
 export const flowRunBodySchema = z.strictObject({ inputs: pipelineInputsSchema, clock: clockSchema.optional(), viewer: viewerSchema.optional(), localState: z.record(z.string(),z.json()).optional(), presentArgs: z.record(z.string(),z.json()).optional(), sources: compositionDocumentSchema.shape.dataSources.optional(), cursor: z.union([z.string().max(2000),z.number().finite()]).optional() });
 export const serviceRunBodySchema = z.strictObject({

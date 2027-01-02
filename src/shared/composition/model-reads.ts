@@ -26,7 +26,7 @@ export function modelReadFields(source: Source): Record<string, Kind> | undefine
   switch (source.model) {
     case 'bathroom-fan@1': case 'grill@1':
       return { stateText: 'string', phase: 'string' };
-    case 'inventory-summary@1': case 'todo-counts@1': return { stateText: 'string', phase: 'string' };
+    case 'inventory-summary@1': return { stateText: 'string', phase: 'string' };
     case 'climate@1': return {
       phase: 'string',
       ...(source.inputs.tracking ? {

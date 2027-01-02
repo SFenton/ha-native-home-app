@@ -46,6 +46,7 @@ export const textOperations = ['trim', 'lower', 'upper', 'length', 'contains', '
 export const collectionOperations = ['map', 'flat-map', 'filter', 'some', 'every', 'find', 'at', 'join', 'concat', 'toggle-member'] as const;
 export const calendarOperations = ['start-of-day', 'add-days', 'parse-time', 'format-pattern', 'weekday'] as const;
 export type ReadKind = 'string' | 'number' | 'boolean' | 'entity-id' | 'list';
+export type ViewerField = 'userId' | 'isAdmin' | 'personEntityId' | 'name';
 interface TextOperation<T> { type: 'text'; op: typeof textOperations[number]; of: T; search?: T; with?: T; separator?: T; start?: T; end?: T }
 interface CollectionOperation<T,P> { type: 'collection'; op: typeof collectionOperations[number]; of?: T; select?: T; where?: P; path?: string[]; index?: T; separator?: T; lists?: T[]; value?: T }
 interface CalendarOperation<T> { type: 'calendar'; op: typeof calendarOperations[number]; of: T; days?: T; on?: T; pattern?: string }
@@ -93,7 +94,7 @@ type OperandLeaf =
   | { type: 'present-arg'; name: string; path?: string[] }
   /** The value a control is sending. Inside a dial control's one call, `stopper` names which stopper's value (`sh.dial-control@1`). */
   | { type: 'control'; stopper?: string }
-  | { type: 'viewer'; field: 'userId' | 'isAdmin' | 'personEntityId' }
+  | { type: 'viewer'; field: ViewerField }
   // Reads of an entity that the plain `read` cannot give. Never inside a flow.
   /** The state text of an `ha-entity` source exactly as Home Assistant reports it, `unknown` and `unavailable` included (`sh.raw-state@1`). */
   | { type: 'raw-state'; sourceId: string }
@@ -196,7 +197,7 @@ export const formFlowOperandBase: z.ZodType<FormFlowOperand> = z.lazy(() => z.di
   object({ type: z.literal('collection'), op: z.enum(collectionOperations), of: z.lazy(() => formFlowOperandBase).optional(), select: z.lazy(() => formFlowOperandBase).optional(), where: z.lazy(() => formFlowPredicateBase).optional(), path: z.array(z.string().max(64)).min(1).max(8).optional(), index: z.lazy(() => formFlowOperandBase).optional(), separator: z.lazy(() => formFlowOperandBase).optional(), lists: z.array(z.lazy(() => formFlowOperandBase)).min(2).max(8).optional(), value: z.lazy(() => formFlowOperandBase).optional() }),
   object({ type: z.literal('calendar'), op: z.enum(calendarOperations), of: z.lazy(() => formFlowOperandBase), days: z.lazy(() => formFlowOperandBase).optional(), on: z.lazy(() => formFlowOperandBase).optional(), pattern: z.string().min(1).max(64).optional() }),
   object({ type: z.literal('control'), stopper: id.optional() }),
-  object({ type: z.literal('viewer'), field: z.enum(['userId', 'isAdmin', 'personEntityId']) }),
+  object({ type: z.literal('viewer'), field: z.enum(['userId', 'isAdmin', 'personEntityId', 'name']) }),
   object({
     type: z.literal('format'), pattern: z.string().max(2000), args: z.record(z.string(), formFlowOperandBase),
     formats: z.record(z.string(), z.union([
@@ -484,7 +485,7 @@ class Checker implements ExpressionFacts {
           else if (!this.controlStoppers.includes(value.stopper)) this.add('invalid_reference', at('stopper'));
         }
         break;
-      case 'viewer': break;
+      case 'viewer': if (value.field === 'name') this.needs.add('viewer-name'); break;
       case 'format': {
         const names = Object.keys(value.args);
         if (names.length > 16) this.add('limit_exceeded', at('args'));
@@ -861,7 +862,7 @@ const PlainChecker = class Checker implements ExpressionFacts {
           else if (!this.controlStoppers.includes(value.stopper)) this.add('invalid_reference', at('stopper'));
         }
         break;
-      case 'viewer': break;
+      case 'viewer': if (value.field === 'name') this.needs.add('viewer-name'); break;
       case 'format': {
         const names = Object.keys(value.args);
         if (names.length > 16) this.add('limit_exceeded', at('args'));

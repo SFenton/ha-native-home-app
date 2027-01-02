@@ -38,6 +38,7 @@ export function assertGenericTemplateEntry(entry: ComponentEntry, localState?: M
     if ('binding' in node && node.binding && typeof node.binding === 'object' && 'projection' in node.binding) throw new Error(`Template node ${node.id} has a model projection.`);
     if (node.type === 'state-tile') for (const [key, value] of Object.entries(node.props)) if (key.toLowerCase().includes('action') || key === 'swipe' || key === 'discs') action(value);
     if (node.type === 'bound-control') for (const key of ['onAction', 'offAction', 'color', 'options', 'optionsFrom'] as const) action(key in node ? (node as unknown as Record<string, unknown>)[key] : (node.props as unknown as Record<string, unknown>)[key]);
+    if (node.type === 'repeat') { action(node.props.checkable); action(node.props.swipeActions); }
     if ('action' in node) action(node.action);
     if (node.type === 'local-tabs' && !localState?.some(field => field.id === node.props.stateId) && !(entry.id === 'tpl-weather-forecast' && node.props.stateId === 'weather-mode')) throw new Error(`Template tab state ${node.props.stateId} is not declared.`);
     compositionChildren(node).forEach(walk);

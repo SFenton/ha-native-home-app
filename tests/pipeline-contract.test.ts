@@ -189,7 +189,7 @@ describe('what a flow gives, and what reads and nodes may ask of it', () => {
     const rows = inputsOf('overdue-chores'), record = inputsOf('record-read');
     expect(checkPipelineProvider(rows, { type: 'row-collection' }, '/p')).toEqual([]);
     expect(checkPipelineProvider(rows, { type: 'collection', template: 'rows' }, '/p')).toEqual([]);
-    expect(checkPipelineProvider(rows, { type: 'collection', template: 'todo' }, '/p')).toEqual([{ code: 'invalid_combination', pointer: '/p/template' }]);
+    expect(checkPipelineProvider(rows, { type: 'collection', template: 'inventory' }, '/p')).toEqual([{ code: 'invalid_combination', pointer: '/p/template' }]);
     expect(checkPipelineProvider(record, { type: 'row-collection' }, '/p')).toEqual([{ code: 'binding_type', pointer: '/p/providerId' }]);
   });
   it('proves the steps produce the authored schema, and reports nothing else when they do not', () => {

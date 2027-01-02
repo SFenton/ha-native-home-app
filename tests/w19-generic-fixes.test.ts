@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { compileCompositionDocument } from '../src/shared/composition/compiler';
+import { createFlowSession, type FlowHost } from '../src/shared/composition/form-flow-engine';
+import type { FormFlow } from '../src/shared/composition/form-flow';
+import { evaluateOperand } from '../src/shared/composition/evaluator';
+import { CompositionValidationError } from '../src/shared/composition/json';
+
+const literal = (value: string | number) => ({ type: 'literal' as const, value });
+const corpus = (name: string) => JSON.parse(readFileSync(`contract/corpus/${name}.json`, 'utf8'));
+const flow = (): FormFlow => corpus('accept/form-flow-options-from-pipeline-records').document.pages[2].components[0].props.flow;
+const environment = { read: () => ({ status: 'unavailable' as const }) };
+const host = (records: FlowHost['records']): FlowHost => ({ records, call: vi.fn(async () => ({})), now: () => new Date(), timeZone: 'UTC', uuid: () => 'id', refresh: async () => {} });
+
+describe('W19 generic fixes', () => {
+  it('compiles viewer name and tab badges, and rejects a scalar choice provider at the exact pointer', () => {
+    expect(compileCompositionDocument(corpus('accept/viewer-name').document).capabilities).toContain('sh.viewer-name@1');
+    expect(evaluateOperand({ type: 'viewer', field: 'name' }, { ...environment, viewer: { name: '  ' } })).toEqual({ status: 'unavailable' });
+    expect(evaluateOperand({ type: 'viewer', field: 'name' }, { ...environment, viewer: { name: 'Alex' } })).toEqual({ status: 'value', value: 'Alex' });
+    expect(compileCompositionDocument(corpus('accept/tab-badges').document).capabilities).toEqual(expect.arrayContaining(['sh.tab-badges@1', 'sh.badge-nodes@1']));
+    expect(() => compileCompositionDocument(corpus('reject/form-flow-options-from-pipeline-value').document)).toThrow(CompositionValidationError);
+    try { compileCompositionDocument(corpus('reject/form-flow-options-from-pipeline-value').document); } catch (error) {
+      expect((error as CompositionValidationError).issues[0].pointer).toBe('/document/pages/2/components/0/props/flow/draft/0/optionsFrom/from/providerId');
+    }
+  });
+  it.each([['ready-before', 'a', 'a'], ['ready-after', 'a', 'a'], ['not-listed', 'missing', undefined], ['numeric', 2, '2']])('buffers dynamic choice %s', (mode, value, expected) => {
+    let ready = mode !== 'ready-after' && mode !== 'not-listed';
+    const records = () => ({ state: ready ? 'ready' as const : 'loading' as const, records: [{ id: 'a' }, { id: 2 }] });
+    const definition = flow(); definition.draft[0].initial = literal(value);
+    const session = createFlowSession(definition, environment, host(records));
+    if (!ready) { ready = true; session.reconcile(); }
+    expect(session.snapshot().draft.choice).toBe(expected);
+    if (expected === undefined) expect(session.snapshot().structured?.invalid).toContain('choice');
+  });
+  it('touches early user edits and never overwrites them with an untouched onEnter assignment', () => {
+    let ready = false;
+    const definition = flow();
+    definition.operations![0].assign = [{ key: 'choice', policy: 'untouched', value: literal('server') }];
+    definition.steps[0].onEnter = [{ type: 'run', operation: 'save' }];
+    const session = createFlowSession(definition, environment, host(() => ({ state: ready ? 'ready' : 'loading', records: [{ id: 'server' }, { id: 'user' }] })));
+    session.set('choice', 'user');
+    expect(session.snapshot().touched).toContain('choice');
+    ready = true; session.reconcile();
+    expect(session.snapshot().draft.choice).toBe('user');
+    session.clear('choice');
+    expect(session.snapshot().draft.choice).toBeUndefined();
+  });
+});

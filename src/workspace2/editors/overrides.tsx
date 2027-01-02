@@ -67,7 +67,7 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
   return {
     'props.swipe.follow': ({ path: at }) => <FollowControlsRows path={at}/>,
     'props.follow': ({ path: at }) => <FollowControlsRows path={at}/>,
-    action, onAction: action, offAction: action, quickLinksAction: action, profileAction: action,
+    action, onAction: action, offAction: action,
     visibleWhen: ({ path: at, label }) => allowsStateVisibility(document, path)
       ? <VisibilityField label={label} path={path} itemName={itemName}/>
       : <ConditionField label={label} path={at} place="show" policy="show" itemName={itemName}/>,
