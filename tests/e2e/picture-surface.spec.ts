@@ -23,3 +23,10 @@ test('selected and unselected region labels keep exact computed inks in dark and
     await expect.poll(() => unselected.evaluate(el => getComputedStyle(el).fill)).toBe('rgb(255, 255, 255)');
   }
 });
+
+test('the map controls fixture supplies its floorplan without a fake picture override', async ({ page }) => {
+  await page.goto('/?preview2=1&fixture=mapctl&scenario=more&mode=use&panel=0&bezel=0');
+  const image=page.getByTestId('picture-surface').locator('img');
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate(el => el instanceof HTMLImageElement ? [el.naturalWidth, el.naturalHeight] : [])).toEqual([640, 360]);
+});
