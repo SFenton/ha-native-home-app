@@ -340,7 +340,7 @@ export function createApp(store: StudioStore, config: ServerConfig) {
     if (!ha.configured) throw new HttpError(503, 'Home Assistant is not configured');
     const draft = store.native.peekDraft();
     const references = await ha.liveReferences();
-    if (!pictureWanted(entityId, wantedEntities(() => references, () => draft)(), draft.document)) throw new HttpError(404, 'Unknown picture');
+    if (!pictureWanted(entityId, wantedEntities(() => references, () => draft)(), draft.document, ha.live?.cache)) throw new HttpError(404, 'Unknown picture');
     const cancelled = new AbortController();
     res.once('close', () => { if (!res.writableEnded) cancelled.abort(); });
     const picture = await ha.picture(entityId, cancelled.signal);

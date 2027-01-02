@@ -81,7 +81,6 @@ export function writeFamily(family: string, cases: TileCase[], needsIds: Record<
   const place = index.cases.findIndex(entry => own(entry.file));
   index.cases = index.cases.filter(entry => !own(entry.file));
   const written: J[] = [];
-  for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
   const problems: string[] = [];
   for (const item of cases) {
     const draft = structuredClone(base);
@@ -110,6 +109,8 @@ export function writeFamily(family: string, cases: TileCase[], needsIds: Record<
     written.push(entry);
   }
   if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  const kept = new Set(written.map(entry => entry.file));
+  for (const folder of ['accept', 'reject']) for (const name of readdirSync(path.join(root, folder))) if (own(`${folder}/${name}`) && !kept.has(`${folder}/${name}`)) unlinkSync(path.join(root, folder, name));
   index.cases.splice(place < 0 ? index.cases.length : place, 0, ...written);
   writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   console.log(`${family}: wrote ${cases.length} cases (${cases.filter(item => !item.reject).length} compile)`);

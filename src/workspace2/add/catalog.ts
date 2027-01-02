@@ -4,11 +4,8 @@ import { stylePresets, stylePreset, type StateStyleDefinition } from '../../shar
 import { newStateTile } from '../../shared/composition/state-style-library';
 import { newRepeat } from './repeat';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
-import { templates, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
+import { templates, templateById, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
 import { authoredOverviewTile, overviewTileSources } from '../../shared/composition/overview-tile';
-import { authoredCameraTile, cameraTileTargets } from '../../shared/composition/camera-tile-edit';
-import { cameraStreamSources } from '../../shared/composition/video-edit';
-import { CAMERA_LIVE_PROJECTION } from '../../shared/composition/camera';
 
 /** An SF Symbol reference as the document stores it. */
 export const symbol = (name: string) => ({ type: 'sf-symbol' as const, name, rendering: 'canonical' as const, unavailable: 'fallback' as const });
@@ -17,9 +14,9 @@ const literal = (value: string) => ({ type: 'literal' as const, value });
 const spacing = { type: 'token' as const, name: 'm' as const };
 
 /** What a factory is given: the document it adds to and, for entity-bound types, the entity and its friendly name. */
-export interface MakeContext { document: CompositionDocument; entityId?: string; sourceId?: string; name?: string; appKey?: string; cameraTargetKey?: string; /** Home Assistant's device class for the entity, which picks a state tile's style. */ deviceClass?: string }
+export interface MakeContext { document: CompositionDocument; entityId?: string; sourceId?: string; name?: string; appKey?: string; /** Home Assistant's device class for the entity, which picks a state tile's style. */ deviceClass?: string }
 /** A node and the data sources it needs (added to the document in the same undo step). */
-export interface Made { node: CompositionNode; sources: Source[]; /** Saved styles the node needs, added to the document's library in the same undo step. */ stateStyles?: StateStyleDefinition[]; components?: NonNullable<CompositionDocument['componentLibrary']>; /** Choice fields of the document's local state the node needs (a tab container's selected tab), added in the same undo step. */ localState?: NonNullable<CompositionDocument['localState']> }
+export interface Made { node: CompositionNode; sources: Source[]; /** Saved styles the node needs, added to the document's library in the same undo step. */ stateStyles?: StateStyleDefinition[]; components?: NonNullable<CompositionDocument['componentLibrary']>; /** Choice fields of the document's local state the node needs (a tab container's selected tab), added in the same undo step. */ modals?: CompositionDocument['modals']; localState?: NonNullable<CompositionDocument['localState']> }
 
 /** One kind of thing the Add picker offers. */
 export interface TileType {
@@ -28,7 +25,7 @@ export interface TileType {
   /** What the picker, the palette and a drag call this entry. One node type can have several entries (a Command and a Toggle are both a `bound-control`), so it is not always the node type. */
   key: string;
   /** A model source chosen before anything is added. */
-  asks?: 'robot' | 'inline-alert' | 'status' | 'camera-preview' | 'video';
+  asks?: 'robot' | 'inline-alert' | 'status' | 'video';
   /** The app's name for it (spec section 10, "Add picker"). */
   name: string;
   /** A Lucide icon name for the picker's grid (the Studio's own stand-in glyph). */
@@ -48,7 +45,9 @@ const makeTemplate = (template: MakerTemplate, { document, entityId = template.s
   const result = installTemplate(document, template, { entityId, deviceClass }, saved);
   const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
   const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
-  return { node: templateRef(template, nodeId('tile'), result.installed, { entityId, deviceClass, name }), sources: [], components, stateStyles };
+  const ref = templateRef(template, nodeId('tile'), result.installed, { entityId, deviceClass, name });
+  if (template.companion) { const companion = templateById(template.companion.templateId); if (companion) { const modalId = `viewer-${ref.id}`; const installed = installTemplate(result.document, companion, entityId); const entry = installed.installed.entry; const baseModal = document.modals[0]; const sheet = { ...document.pages[0], toolbar: { type: 'replace' as const, groups: [] }, id: modalId, title: name ?? 'Camera', icon: symbol('video'), navigation: undefined, presentation: { type: 'sheet' as const, width: 'page' as const, height: { type: 'full' as const }, appearance: 'dark' as const, placement: 'canonical-sheet@1' as const, grabber: 'canonical' as const, navigation: 'local-stack@1' as const, close: { type: 'close' as const, visibility: 'root-only' as const, placement: 'trailing' as const, rail: 'keep-horizontal-when-allowed' as const, guard: { type: 'none' as const } } }, components: [templateRef(companion, `viewer-${ref.id}`, installed.installed, { entityId, name })] }; const { navigation: _navigation, ...modal } = sheet; const own = (ref as any).args ?? {}; const linked = components.map(item => item.id === template.id ? { ...item, node: { ...item.node, action: { type: 'present' as const, modalId, arguments: {}, ifPresented: 'reject' as const } } as CompositionNode } : item); return { node: { ...ref, args: { ...own } }, sources: [], components: [...linked, ...((installed.document.componentLibrary ?? []).filter(item => !result.document.componentLibrary?.some(old => old.id === item.id)))], stateStyles, modals: [modal as any] }; } }
+  return { node: ref, sources: [], components, stateStyles };
 };
 const sourceFor = (document: CompositionDocument, make: (id: string) => Source, find: (source: Source) => boolean, base: string): { source: Source; created: Source[] } => {
   const found = document.dataSources.find(find);
@@ -103,12 +102,6 @@ const entries: readonly Entry[] = [
       props: { sourceId: source.id, states: [], fallback: { icon: symbol('circle'), fill: { type: 'standard' } },
         announcement: 'none' } }), sources: [] };
   } },
-  { type: 'camera-tile', key: 'camera-preview-tile', name: 'Camera preview', glyph: 'activity', asks: 'camera-preview', make({ document, cameraTargetKey }) {
-    const target = cameraTileTargets(document).find(item => item.key === cameraTargetKey);
-    if (!target) throw new Error('Choose a camera and its viewer.');
-    return { sources: [], node: authoredCameraTile({ ...base('tile', target.title), type: 'camera-tile',
-      props: { sourceId: target.sourceId, openHint: 'Opens the camera' }, action: target.action }) };
-  } },
   { type: 'local-tabs', name: 'Tabs', glyph: 'panels-top-left', make({ document }) {
     const taken = new Set((document.localState ?? []).map(field => field.id));
     let stateId = 'tabs', count = 1;
@@ -134,10 +127,9 @@ const entries: readonly Entry[] = [
     track: { type: 'rgba', red: 142, green: 142, blue: 147, alpha: 0.3 }, marker: { size: 12, ink: { type: 'solid-rgb', red: 255, green: 255, blue: 255 } } }, a11y: { element: 'hidden' } } }) },
   { type: 'section', name: 'Section', glyph: 'rows-3', make: () => ({ sources: [], node: { ...base('section', 'New section'), type: 'section', props: { header: 'New section', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing }, children: [] } }) },
   { type: 'video', name: 'Video', glyph: 'video', asks: 'video', make({ document, sourceId, name }) {
-    const source = cameraStreamSources(document).find(item => item.id === sourceId);
+    const source = document.dataSources.find(item => item.kind === 'model' && item.model === 'stream@1' && item.id === sourceId);
     if (!source) throw new Error('Choose a video source.');
-    return { sources: [], node: { ...base('video', name ?? 'Video'), type: 'video',
-      binding: { sourceId: source.id, projection: CAMERA_LIVE_PROJECTION }, props: {} } };
+    return { sources: [], node: { ...base('video', name ?? 'Video'), type: 'video', props: { sourceId: source.id } } };
   } },
   { type: 'tile-grid', name: 'Tile grid', glyph: 'layout-grid', make: () => ({ sources: [], node: { ...base('grid', 'New grid'), type: 'tile-grid',
     props: { minimum: 'tile@1', maxColumns: 2, spacing, equalRowHeights: true, shortRow: 'share', fold: 'page' }, children: [] } }) },
@@ -241,12 +233,11 @@ export function robotsOf(document: CompositionDocument): { sourceId: string; tit
  * What a tile can do, asked when one is added ("What should this tile do?"). An action tile is one action, switching its entity on
  * or off; a toggle drawn as a tile runs one service on and another off; a navigation tile opens a page.
  */
-export const tileChoices: readonly { type: 'bound-control' | 'navigation-tile' | 'state-tile' | 'overview-state-tile' | 'camera-preview-tile'; name: string; detail: string }[] = [
+export const tileChoices: readonly { type: 'bound-control' | 'navigation-tile' | 'state-tile' | 'overview-state-tile'; name: string; detail: string }[] = [
   { type: 'bound-control', name: 'Run On and Off Services', detail: 'Calls one service when it turns on and another when it turns off.' },
   { type: 'navigation-tile', name: 'Open a Page', detail: 'Goes to another page.' },
   { type: 'state-tile', name: 'Show a Device’s State', detail: 'Follows a door, lock, sensor or robot through its states. Can have buttons.' },
   { type: 'overview-state-tile', name: 'Show a Status Overview', detail: 'Shows combined state, with optional navigation.' },
-  { type: 'camera-preview-tile', name: 'Show a Camera Preview', detail: 'Shows a camera and opens its existing viewer.' },
 ];
 /** The catalog types the one "Tile" entry of the Add picker stands for. */
 export const tileKinds: readonly string[] = tileChoices.map(item => item.type);

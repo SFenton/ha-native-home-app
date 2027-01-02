@@ -16,9 +16,6 @@ import { ChangeListIconItem } from './ListIconPicker';
 import { ChevronRight, EyeOff, Link2, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import type { ComponentEntry, CompositionDocument, CompositionNode } from '../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
-import { cameraTileTargets } from '../shared/composition/camera-tile-edit';
-import { authoredVideo } from '../shared/composition/video-edit';
-import { VideoInspector } from './controls/VideoInspector';
 import { authoredRoomSection } from '../shared/composition/room-section-edit';
 import { authoredWeatherHero } from '../shared/composition/weather-hero-edit';
 import { authoredWeatherBriefing } from '../shared/composition/weather-briefing-edit';
@@ -124,25 +121,6 @@ function withSide(row: ReactNode, extra: Partial<Record<FieldGroup, ReactNode>> 
   return row === undefined ? extra : { ...extra, look: together ? <>{row}{extra?.look}</> : <>{extra?.look}{row}</> };
 }
 
-function CameraTargetRow({ tile, path }: { tile: Extract<CompositionNode, { type: 'camera-tile' }>; path: EditorPath }) {
-  const { document, onChange, onError } = useRows();
-  const targets = cameraTileTargets(document);
-  const saved = targets.find(target => target.sourceId === tile.props.sourceId
-    && tile.action?.type === 'present' && target.action.modalId === tile.action.modalId);
-  return <div>
-    <span hidden data-field-path={[...path, 'props', 'sourceId'].join('/')}/>
-    <span hidden data-field-path={[...path, 'action'].join('/')}/>
-    <SelectField label="Camera and Viewer" value={saved?.key ?? ''} options={[
-      ...(!saved ? [{ value: '', label: 'Choose a Camera Viewer' }] : []),
-      ...targets.map(target => ({ value: target.key, label: `${target.title} · ${target.sourceId}` })),
-    ]} disabled={!targets.length} onChange={key => {
-      const target = targets.find(item => item.key === key);
-      if (!target) { onError('Choose a camera and its viewer.'); return; }
-      onChange(replaceAt(document, path, { ...tile, props: { ...tile.props, sourceId: target.sourceId }, action: target.action }));
-    }}/>
-  </div>;
-}
-
 function NavigationGridSourceRow({ grid, path }: { grid: Extract<CompositionNode, { type: 'tile-grid' }>; path: EditorPath }) {
   const { document, onChange, onError } = useRows();
   const sources = navigationGridSources(document);
@@ -175,10 +153,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
     ? node as Extract<CompositionNode, { type: 'room-section' }> : undefined;
   const tileGrid = nodeType === 'tile-grid' ? node as Extract<CompositionNode, { type: 'tile-grid' }> : undefined;
   const legacyNavigationGrid = !template && nodeType === 'room-navigation-grid' ? node as Extract<CompositionNode, { type: 'room-navigation-grid' }> : undefined;
-  const cameraTile = !template && nodeType === 'camera-tile' ? node as Extract<CompositionNode, { type: 'camera-tile' }> : undefined;
-  const legacyVideo = !template && (nodeType === 'camera-viewer' || nodeType === 'camera-video')
-    ? node as Extract<CompositionNode, { type: 'camera-viewer' | 'camera-video' }> : undefined;
-  const video = !template && nodeType === 'video' ? node as Extract<CompositionNode, { type: 'video' }> : undefined;
   const weather = !template && nodeType === 'weather-panel' ? node as Extract<CompositionNode, { type: 'weather-panel' }> : undefined;
   const stateTile = nodeType === 'state-tile' ? node as Extract<CompositionNode, { type: 'state-tile' }> : undefined;
   const climate = nodeType === 'climate-control' ? node as Extract<CompositionNode, { type: 'climate-control' }> : undefined;
@@ -210,13 +184,11 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   };
   const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || dialRel(at) === 'props.visibility' || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
     || (tileGrid && (/^binding(\.|$)/.test(dialRel(at)) || (tileGrid.binding && ['props.minimum', 'props.minimumColumns'].includes(dialRel(at)))))
-    || (video && /^(binding|props\.controls)(\.|$)/.test(dialRel(at)))
     || (nodeType === 'repeat' && dialRel(at) === 'props.recordSet')
     || (nodeType === 'state-tile' && !wakeFace && /^props\.providerFeedback(\.|$)/.test(dialRel(at)))
     || (projectedFace && /^props\.(glyphPlacement|personalization)(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && /^props\.words(\.|$)/.test(dialRel(at)))
     || (nodeType === 'state-tile' && dialRel(at) === 'props.openHint')
-    || (cameraTile && /^(binding|props\.sourceId|action)(\.|$)/.test(dialRel(at)))
     || (placePath !== undefined && at.length > path.length && at[path.length] === 'layout');
   // A row of a template that is set per place carries its line, and an entity or state row that is not carries "Set Per Place" (Edit); in Use the line is a caption.
   const perPlace = template ? (rel: EditorPath) => {
@@ -256,11 +228,7 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
         Convert to Tile Grid
       </button>
     </section>}
-    {legacyVideo && <section className="w2-group" aria-label="Video">
-      <button type="button" className="add-button" onClick={() => onChange(replaceAt(document, path, authoredVideo(legacyVideo)))}>
-        Convert to Video
-      </button>
-    </section>}
+
     {weather && !weather.action && weather.props.panel === 'hero' && <section className="w2-group" aria-label="Weather Hero">
       <button type="button" className="add-button" onClick={() => {
         const converted = authoredWeatherHero(weather, part => createId(`weather-${part}`));
@@ -279,8 +247,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
         if (converted) onChange(replaceAt(document, path, converted));
       }}>Convert to Editable Weather Summary</button>
     </section>}
-    {video && <VideoInspector video={video} path={path}/>}
-    {cameraTile && <CameraTargetRow tile={cameraTile} path={path}/>}
     {isDialControl && <DialControlInspector path={path} own={template ? own : undefined}/>}
     {nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string; range?: { min: number; max: number; step: number } } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider' && <CommitPolicyRows path={path} site="slider" range={(node as { props?: { range?: { min: number; max: number; step: number } } }).props?.range ?? { min: 0, max: 100, step: 5 }}/>}
     {boundSlider && <FollowControlsRows path={[...path, 'props', 'follow']}/>}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,8 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import deviceControls from '../src/preview2/fixtures/device-controls.json';
 import { deviceHouse } from '../src/preview2/fixtures/device-house';
 import { compositionChildren } from '../src/shared/composition/schema';
+import { cameraTile } from '../src/shared/composition/templates/camera-tile';
+import { cameraViewer } from '../src/shared/composition/templates/camera-viewer';
 
 afterEach(() => { cleanup(); renderProbe.onNode = undefined; });
 
@@ -61,12 +63,34 @@ function Shell({ document, mode = 'edit', start, house, onCall }: { document: Co
 }
 
 const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-row', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
-  'navigation-tile', 'state-tile', 'inline-alert', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'camera-tile', 'bound-control', 'local-control'] as const;
+  'navigation-tile', 'state-tile', 'inline-alert', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'bound-control', 'local-control'] as const;
 
 /** The device controls, drawn from `fixtures/device-controls.json` (see `preview2-devices.test.tsx`). */
 const deviceTypes = ['settings-control', 'vacuum-control', 'custom-light-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
 
 describe('Preview2 node registry', () => {
+  it('resolves component-owned stream sources and loads each camera reference picture', async () => {
+    let count = 0;
+    const create = vi.fn(() => `blob:stream-${++count}`);
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
+    try {
+      const refs: CompositionNode[] = [
+        { id: 'tile', type: 'component-ref', componentId: 'camera-tile', layout: { span: 1 }, args: { camera: 'camera.demo_tile_feed', name: 'Tile' } },
+        { id: 'viewer', type: 'component-ref', componentId: 'camera-viewer', layout: { span: 1 }, args: { camera: 'camera.demo_viewer_feed', name: 'Viewer' } },
+      ];
+      const document = pageOf(home, refs, { componentLibrary: [cameraTile.entry, cameraViewer.entry], dataSources: [] });
+      const picture = vi.fn(async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer);
+      const view = mount(document, { entityPicture: picture });
+      await waitFor(() => expect(picture).toHaveBeenCalledTimes(2));
+      expect(picture).toHaveBeenCalledWith('camera.demo_tile_feed', expect.anything());
+      expect(picture).toHaveBeenCalledWith('camera.demo_viewer_feed', expect.anything());
+      await waitFor(() => expect(nodeEl(view.container, 'tile~video').querySelector('img')).not.toBeNull());
+      await waitFor(() => expect(nodeEl(view.container, 'viewer~video').querySelector('img')).not.toBeNull());
+      expect(nodeEl(view.container, 'tile~video').querySelector('img')?.getAttribute('src')).toMatch(/^blob:stream-/);
+      expect(nodeEl(view.container, 'viewer~video').querySelector('img')?.getAttribute('src')).toMatch(/^blob:stream-/);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('draws every phase-1 node type from a fixture node, and no placeholder for it', () => {
     expect([...drawnTypes]).toEqual(expect.arrayContaining([...phaseOne, 'account-header', ...deviceTypes]));
     for (const type of phaseOne) {
@@ -178,6 +202,26 @@ describe('Preview2 node registry', () => {
     fireEvent.error(badge!.querySelector('img')!);
     expect(root.querySelector('.sh-tile-artwork-badge')).toBeNull();
     expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
+  });
+
+  it('never uses raw entity_picture while an authenticated artwork provider is pending or returns null', async () => {
+    const node = { id: 'w10-art', title: 'Front', type: 'state-tile', layout: {}, icon: { type: 'sf-symbol', name: 'lock', rendering: 'canonical', unavailable: 'fallback' },
+      binding: { entityId: 'lock.demo_front', styleId: 'lock' }, props: { artwork: { type: 'entity-picture', sourceId: 'w10-camera', placement: 'icon' } } } satisfies CompositionNode;
+    const document = pageOf(home, [node], { dataSources: [...home.dataSources, { id: 'w10-camera', kind: 'ha-entity', entityId: { type: 'literal', value: 'camera.demo' } }] });
+    const house = { states: new Map([['lock.demo_front', { entityId: 'lock.demo_front', name: 'Front', state: 'locked' }],
+      ['camera.demo', { entityId: 'camera.demo', name: 'Camera', state: 'idle', attributes: { entity_picture: '/private-camera.png' } }]]) };
+    let resolve!: (value: ArrayBuffer | undefined) => void;
+    const provider = vi.fn(() => new Promise<ArrayBuffer | undefined>(done => { resolve = done; }));
+    const view = mount(document, { house, entityPicture: provider });
+    const root = nodeEl(view.container, node.id);
+    expect(provider).toHaveBeenCalledWith('camera.demo', expect.anything());
+    expect(root.querySelector('img')).toBeNull();
+    await act(async () => { resolve(undefined); });
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('.sh-tile-glyph')).not.toBeNull();
+    view.unmount();
+    const empty = mount(document, { house, entityPicture: vi.fn(async () => undefined) });
+    expect(nodeEl(empty.container, node.id).querySelector('img')).toBeNull();
   });
 });
 

@@ -49,6 +49,11 @@ export function followChildren(props: StackProps, before: readonly { id: string 
   return { ...grouped(props), ...(collapse ? { collapse: { ...grouped(collapse), ...(collapse.fits ? { fits: renamed(collapse.fits) } : {}) } } : {}) };
 }
 
+export function followOverlay<T extends { anchors: { childId: string }[] }>(props: T, before: readonly { id: string }[], after: readonly { id: string }[]): T {
+  const ids = new Map(before.map((child, index) => [child.id, after[index].id]));
+  return { ...props, anchors: props.anchors.map(anchor => ({ ...anchor, childId: ids.get(anchor.childId) ?? anchor.childId })) };
+}
+
 /** `node` with each child run through `visit` (every tab's and every area's children too), and a stack's own names for them kept; the same object when it has no children. */
 export function mapChildren(node: CompositionNode, visit: (child: CompositionNode) => CompositionNode): CompositionNode {
   const holder = node as unknown as { children?: CompositionNode[]; tabs?: { children: CompositionNode[] }[]; blocks?: { children: CompositionNode[] }[] };
@@ -56,7 +61,7 @@ export function mapChildren(node: CompositionNode, visit: (child: CompositionNod
     ...(holder.blocks ? { blocks: holder.blocks.map(block => ({ ...block, children: block.children.map(visit) })) } : {}) } as CompositionNode;
   if (!holder.children) return node;
   const children = holder.children.map(visit);
-  return { ...node, children, ...(node.type === 'stack' ? { props: followChildren(node.props, holder.children, children) } : {}) } as CompositionNode;
+  return { ...node, children, ...(node.type === 'stack' ? { props: followChildren(node.props, holder.children, children) } : node.type === 'overlay' ? { props: followOverlay(node.props, holder.children, children) } : {}) } as CompositionNode;
 }
 
 /** How many nodes a body holds, itself included. */

@@ -97,6 +97,7 @@ export function planAction(slot: CompositionActionSlot, input: ActionInput, dela
     if (alert && asksFirst(action.confirmation?.type === 'additional' ? action.confirmation.when : undefined, env)) return { confirm: alert };
   }
   switch (action.type) {
+    case 'player': return { simulated: `Player: ${action.command}` };
     case 'http-request': return { kind: 'simulate-http', simulated: `HTTP request: ${action.requestId}`, simulateHttp: action.requestId };
     case 'call-service': {
       const resolved = resolveCall(action, env);

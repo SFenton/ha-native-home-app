@@ -15,12 +15,11 @@ import { RemoteControlNode } from './remote';
 import { SettingsControlNode } from './settings';
 import { SprinklerControlNode } from './sprinkler';
 import { VacuumControlNode } from './vacuum';
-import { CameraTileNode } from './camera-tile';
-import { VideoNode } from './panels/camera';
+import { VideoNode } from './video';
 import { AvatarNode } from './avatar';
 import { StateTileNode, NavigationTileNode, RoomCardNode, RoomChipNode, RoomOverviewTileNode, StatusChipNode } from './tiles';
 import { InlineAlertNode } from './inline-alert';
-import { BedroomControlNode, BootstrapMessageNode, CameraControlsNode, CameraVideoNode, CameraViewerNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RoomNavigationGridNode, RowCollectionNode, WeatherPanelNode } from './panels';
+import { BedroomControlNode, BootstrapMessageNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RoomNavigationGridNode, RowCollectionNode, WeatherPanelNode } from './panels';
 import { ScheduleEditorNode } from './schedule-editor';
 import { RemoteImageNode } from './remote-image';
 
@@ -36,14 +35,14 @@ export const registry: Registry = {
   text: TextNode, 'info-box': InfoBoxNode, 'status-pill': StatusPillNode, row: RowNode, 'settings-link': SettingsLinkNode, 'primary-button': PrimaryButtonNode, 'account-header': AccountHeaderNode,
   'inline-alert': InlineAlertNode,
   'navigation-tile': NavigationTileNode, 'status-chip': StatusChipNode, 'room-overview-tile': RoomOverviewTileNode,
-  'room-card': RoomCardNode, 'room-chip': RoomChipNode, 'camera-tile': CameraTileNode, 'state-tile': StateTileNode,
+  'room-card': RoomCardNode, 'room-chip': RoomChipNode, 'state-tile': StateTileNode,
   'bound-control': BoundControlNode, 'local-control': LocalControlNode,
   'schedule-editor': ScheduleEditorNode,
   'settings-control': SettingsControlNode, 'vacuum-control': VacuumControlNode, 'custom-light-control': CustomLightControlNode,
   'climate-control': ClimateControlNode, 'sprinkler-control': SprinklerControlNode, 'remote-control': RemoteControlNode,
   // Panels, rooms, cameras and records (lane nodesb); the notification banner is the app's own and stays hidden (`hiddenNodeTypes`).
   'weather-panel': WeatherPanelNode, 'room-navigation-grid': RoomNavigationGridNode, 'room-device-control': RoomDeviceControlNode,
-  'bedroom-control': BedroomControlNode, 'camera-video': CameraVideoNode, 'camera-controls': CameraControlsNode, 'camera-viewer': CameraViewerNode, video: VideoNode, 'row-collection': RowCollectionNode,
+  'bedroom-control': BedroomControlNode, video: VideoNode, 'row-collection': RowCollectionNode,
   stack: StackNode, shape: ShapeNode, symbol: SymbolPartNode, repeat: RepeatNode,
   chart: ChartNode, 'linear-gauge': GaugeNode, dial: DialNode, 'dial-control': DialControlNode, 'arc-track': ArcTrackNode, avatar: AvatarNode,
   collection: CollectionNode, form: FormNode, 'recipe-part': RecipePartNode, 'pinned-actions': PinnedActionsNode, 'bootstrap-message': BootstrapMessageNode,

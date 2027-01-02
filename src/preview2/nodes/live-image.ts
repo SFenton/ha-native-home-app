@@ -1,0 +1,98 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { Operand } from '../../shared/composition/expression';
+import type { HttpRequestRef } from '../../shared/composition/http-request';
+import { evaluateOperand } from '../evaluate';
+import { useRender } from '../render-context';
+import { broker } from '../../workspace2/connections/api';
+import { getHttpCapture, subscribeHttpCapture, httpCaptureVersion } from '../../shared/http-preview';
+
+export function pictureType(bytes: Uint8Array): string {
+  const at = (index: number) => bytes[index];
+  if (at(0) === 0x89 && at(1) === 0x50) return 'image/png';
+  if (at(0) === 0xff && at(1) === 0xd8) return 'image/jpeg';
+  if (at(0) === 0x47 && at(1) === 0x49) return 'image/gif';
+  if (at(0) === 0x52 && at(1) === 0x49 && at(8) === 0x57) return 'image/webp';
+  return 'image/svg+xml';
+}
+export const canonicalParams = (params: Record<string, unknown>): string => JSON.stringify(Object.keys(params).sort().map(key => [key, params[key]]));
+const cache = new Map<string, string>(), inFlight = new Map<string, Promise<string | undefined>>();
+const waiting: (() => void)[] = [];
+let active = 0;
+const drain = () => { while (active < 4 && waiting.length) waiting.shift()!(); };
+function requestImage(key: string, requestId: string, params: Record<string, unknown>): Promise<string | undefined> {
+  const current = inFlight.get(key);
+  if (current) return current;
+  const job = new Promise<string | undefined>(resolve => {
+    const start = () => {
+      active++;
+      const request = broker<{ image?: { mimeType: string; base64: string } }>(`requests/${requestId}/test`, 'POST', { params })
+        .then(result => result.image ? `data:${result.image.mimeType};base64,${result.image.base64}` : undefined)
+        .catch(() => undefined);
+      void request.then(value => {
+        if (value) remember(key, value);
+        inFlight.delete(key);
+        active--;
+        drain();
+        resolve(value);
+      });
+    };
+    if (active < 4) start();
+    else waiting.push(start);
+  });
+  inFlight.set(key, job);
+  return job;
+}
+const remember = (key: string, value: string) => { if (!cache.has(key) && cache.size >= 64) cache.delete(cache.keys().next().value!); cache.set(key, value); };
+export function useEntityPicture(entityId: string | undefined, refreshSeconds?: number): string | undefined {
+  const { entityPicture, mapPicture, mode } = useRender();
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!entityId || (!entityPicture && !mapPicture)) { setUrl(undefined); return; }
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined, current: string | undefined;
+    const load = async () => {
+      if (typeof document !== 'undefined' && document.hidden && current) { schedule(); return; }
+      try {
+        const bytes = await (entityPicture ?? mapPicture)!(entityId, abort.signal);
+        if (abort.signal.aborted || !bytes) { schedule(); return; }
+        const next = URL.createObjectURL(new Blob([bytes], { type: pictureType(new Uint8Array(bytes)) }));
+        if (current) URL.revokeObjectURL(current);
+        current = next; setUrl(next);
+      } catch { /* retain last picture */ }
+      schedule();
+    };
+    const schedule = () => { if (mode === 'use' && refreshSeconds && !abort.signal.aborted) timer = setTimeout(() => { void load(); }, refreshSeconds * 1000); };
+    void load();
+    return () => { abort.abort(); if (timer) clearTimeout(timer); if (current) URL.revokeObjectURL(current); setUrl(undefined); };
+  }, [entityId, entityPicture, mapPicture, mode, refreshSeconds]);
+  return url;
+}
+export function useHttpImage(reference: HttpRequestRef | undefined, refreshSeconds?: number): string | undefined {
+  const { env, httpConnected, mode } = useRender();
+  const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
+  const params: Record<string, unknown> = {};
+  let ready = true;
+  for (const [key, operand] of Object.entries(reference?.params ?? {})) {
+    const result = evaluateOperand(operand as Operand, env);
+    if (result.status !== 'value' || result.value === null) { ready = false; continue; }
+    params[key] = result.value;
+  }
+  const key = reference && ready ? `${reference.requestId}:${canonicalParams(params)}` : undefined;
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    let cancelled = false;
+    if (!reference || !key) { setUrl(undefined); return; }
+    const saved = getHttpCapture(`http-request-image:${key}`) ?? (Object.keys(params).length === 0 ? getHttpCapture(`http-request-image:${reference.requestId}`) : undefined);
+    if (saved) { remember(key, saved); setUrl(saved); }
+    else if (cache.has(key)) setUrl(cache.get(key));
+    else setUrl(undefined);
+    const load = () => {
+      if (!httpConnected) return;
+      void requestImage(key, reference.requestId, params).then(value => { if (!cancelled && value) setUrl(value); });
+    };
+    if (httpConnected) load();
+    const timer = mode === 'use' && refreshSeconds && httpConnected ? setInterval(load, refreshSeconds * 1000) : undefined;
+    return () => { cancelled = true; if (timer) clearInterval(timer); };
+  }, [key, httpConnected, mode, refreshSeconds, captureVersion]);
+  return url;
+}

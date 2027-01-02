@@ -249,8 +249,8 @@ export function unlinkPlace(document: CompositionDocument, path: EditorPath): Co
   const copied = [{ from, to: path }, ...expansion.sourceMap.flatMap(location => location.authoredPointer.startsWith(`${base}/`) && location.pointer.startsWith(`${base}/`)
     ? [{ from: pointerPath(location.authoredPointer), to: pointerPath(`${to}${location.pointer.slice(base.length)}`) }] : [])];
   for (const [at, source] of ownedSources(entry).entries()) {
-    const collection = source.kind === 'ha-entity' ? 'sources' : 'flows';
-    const index = (source.kind === 'ha-entity' ? entry.sources?.indexOf(source) : entry.flows?.indexOf(source)) ?? -1;
+    const collection = source.kind === 'ha-entity' || source.model === 'stream@1' ? 'sources' : 'flows';
+    const index = (source.kind === 'ha-entity' || source.model === 'stream@1' ? entry.sources?.indexOf(source) : entry.flows?.indexOf(source as never)) ?? -1;
     if (index >= 0) copied.push({ from: [...from.slice(0, -1), collection, index], to: ['dataSources', document.dataSources.length + at] });
   }
   return editSubtrees(document, next, { copied, fields: new Map([[to, [to]]]) });

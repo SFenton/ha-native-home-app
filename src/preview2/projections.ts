@@ -38,6 +38,7 @@ export interface Overlay {
   /** Scene values written by `set-local`, by local state id. */
   local: Readonly<Record<string, LocalValue>>;
   optimistic?: GenericOptimisticStore;
+  streams?: Readonly<Record<string, { phase?: string; muted?: boolean; pipActive?: boolean; pipAvailable?: boolean; snapshotState?: string }>>;
 }
 export const emptyOverlay: Overlay = { entities: {}, local: {} };
 export type Phase = 'loading' | 'unavailable' | 'ready';
@@ -209,6 +210,7 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
     return result('ha-entity', phaseOf(house, found), found ? { state: found.state, entityId: found.entityId } : {});
   }
   switch (source.model) {
+    case 'stream@1': { const state = overlay.streams?.[source.id]; return result(source.model, 'ready', { phase: state?.phase ?? (house.states ? 'snapshot' : 'loading'), transport: 'none', delayed: false, muted: state?.muted ?? true, pipActive: state?.pipActive ?? false, pipAvailable: state?.pipAvailable ?? false, snapshotState: state?.snapshotState ?? 'idle' }); }
     case 'home-status@1': return homeStatus(source, house, overlay);
     default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? projectPanelSource(source, house, overlay) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});
   }

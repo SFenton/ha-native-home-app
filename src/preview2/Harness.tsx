@@ -25,6 +25,9 @@ import Preview2, { previewWindows, type PreviewSurface } from './Preview2';
 import { useAppearance } from '../workspace2/appearance';
 import { emptyOverlay, type Overlay } from './projections';
 import { WorkspaceDataProvider } from '../workspace2/pickers/WorkspaceData';
+import { createCompositionDocument } from '../shared/composition/workspace';
+import { cameraViewer } from '../shared/composition/templates/camera-viewer';
+import { cameraTile } from '../shared/composition/templates/camera-tile';
 
 /**
  * A story page for the 2.0 preview, mounted only in development at `/?preview2=1` until the workspace shell hosts it. It
@@ -38,7 +41,7 @@ export default function Harness() {
   const [document, setDocument] = useState<CompositionDocument>();
   const [mode, setMode] = useState<'edit' | 'use'>(query.get('mode') === 'use' ? 'use' : 'edit');
   const [selection, setSelection] = useState<SelectionKey | undefined>((query.get('select') ?? undefined) as SelectionKey | undefined);
-  const [overlay, setOverlay] = useState<Overlay>(emptyOverlay);
+  const [overlay, setOverlay] = useState<Overlay>(() => query.get('fixture') === 'camera-viewer' ? { ...emptyOverlay, streams: { 'viewer~stream': { pipAvailable: true } } } : emptyOverlay);
   const [log, setLog] = useState<string[]>([]);
   const uploads = useRef(new Map<string, number>());
   const first = query.get('surface')?.split(':');
@@ -64,6 +67,18 @@ export default function Harness() {
   const w04Request = useMemo(() => w04 ? w04Transport() : undefined, [w04]);
   useEffect(() => {
     if (w08) { setDocument(w08.document); return; }
+    if (query.get('fixture') === 'camera-viewer') {
+      const next = createCompositionDocument('camera-viewer');
+      next.componentLibrary = [cameraViewer.entry];
+      next.pages[0].components = [{ id: 'viewer', type: 'component-ref', componentId: 'camera-viewer', layout: { span: 1 }, args: { camera: 'camera.example_feed', name: 'Camera' } }];
+      setDocument(next); return;
+    }
+    if (query.get('fixture') === 'camera-tile') {
+      const next = createCompositionDocument('camera-tile');
+      next.componentLibrary = [cameraTile.entry];
+      next.pages[0].components = [{ id: 'tile', type: 'component-ref', componentId: 'camera-tile', layout: { span: 1 }, args: { camera: 'camera.example_feed', name: 'Camera' } }];
+      setDocument(next); return;
+    }
     if (w04) { setDocument(w04.document); return; }
     if (follow) { setDocument(follow.document); return; }
     if (asks) { setDocument(asks.document); return; }
@@ -110,8 +125,7 @@ export default function Harness() {
   const bezel = query.get('bezel') !== '0';
   return <div style={{ display: 'grid', gridTemplateColumns: query.get('panel') === '0' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 280px', height: '100vh', background: '#e9eaee', font: '13px system-ui' }}>
     <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host" data-capture={query.get('capture') === '1' ? '' : undefined}><WorkspaceDataProvider document={document} house={house} flowRequest={w04Request} flowServices={w04 ? w04Services : undefined}><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
-      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={query.get('appearance') === 'light' ? 'light' : studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined}
-      formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined}
+      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} appearance={query.get('appearance') === 'light' ? 'light' : studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined} entityPicture={query.get('picture') === 'fake' ? fakePicture : undefined} streamPhase={query.get('phase') ?? undefined}
       deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={w08 ? w08Records : w04 ? w04Records : wgflow || wgchartflow ? wgflowRecords : undefined}/></WorkspaceDataProvider></div>
     {query.get('panel') !== '0' && <aside style={{ padding: 12, overflow: 'auto' }}>
       <button onClick={() => setMode(mode === 'edit' ? 'use' : 'edit')}>Mode: {mode}</button>

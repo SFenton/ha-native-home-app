@@ -95,6 +95,9 @@ export interface RenderContext {
    * browser to Home Assistant. Absent when the Studio is not connected to Home Assistant: a map then draws as a schematic.
    */
   mapPicture?(cameraEntityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
+  entityPicture?(entityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
+  httpConnected?: boolean;
+  streamPhase?: string;
   /** Explicit live schedule WebSocket callback. Absent in preview/mock mode; never a service call. */
   scheduleRequest?(message: { type: 'schedule/list' } | HassScheduleUpdatePayload): Promise<unknown>;
   /** Whether the simulator's text size is one of the largest, where a tab bar becomes a menu of titles (`ModalTabBar`). */

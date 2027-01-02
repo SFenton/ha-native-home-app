@@ -3,11 +3,13 @@ import { lightTile } from './light-tile';
 import { powerTile } from './power-tile';
 import { securitySystem } from './security-system';
 import { binarySensorTile } from './binary-sensor-tile';
+import { cameraTile } from './camera-tile';
+import { cameraViewer } from './camera-viewer';
 import { assertGenericTemplateEntry, numberedSuffix } from './parts';
 import type { MakerTemplate } from './types';
 import { bodyNodes, findNode, readField } from '../components';
 
-export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile];
+export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, cameraTile, cameraViewer];
 for (const template of templates) assertGenericTemplateEntry(template.entry);
 export const templateById = (id: string): MakerTemplate | undefined => templates.find(template => template.id === id);
 export const quickAddTemplate = (domain: string, deviceClass?: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain) && (template.id !== binarySensorTile.id || ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'problem', 'tamper', 'safety', 'connectivity', 'battery', 'heat', 'cold', 'update'].includes(deviceClass ?? '')));
@@ -38,6 +40,9 @@ export function matchesTemplateEntry(entry: ComponentEntry, template: MakerTempl
     if (!style) return false;
     return Boolean(node.binding.styleId && entry.params?.some(param => param.name === style.param && param.kind === 'value' && bound(entry, param.name, node.id, 'binding/styleId'))
       && (!expected.filledWhen || node.filledWhen?.type === 'state' && node.filledWhen.path.length === 1 && node.filledWhen.path[0] === 'state' && node.filledWhen.in.includes('on')));
+  }
+  if (expected.type === 'stack' && expected.children.some(child => child.type === 'overlay')) {
+    return node.type === 'stack' && node.children.some(child => child.type === 'overlay') && Boolean(entry.sources?.some(source => source.kind === 'model' && source.model === 'stream@1'));
   }
   if (expected.type === 'stack') {
     const bindings = template.entry.bindings?.filter(binding => binding.nodeId && binding.field.startsWith('action/')) ?? [];

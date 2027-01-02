@@ -1,9 +1,9 @@
 import type { ComponentEntry, ComponentParamKind, ComponentRefNode, CompositionDocument, CompositionNode } from '../schema';
 import type { StateStyleDefinition } from '../state-styles';
 
-export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning';
+export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras';
 export interface TemplateEntity { entityId: string; deviceClass?: string }
-export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile'] as const;
+export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image'] as const;
 export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
 export interface TemplateQuestion {
   readonly param: string;
@@ -27,9 +27,11 @@ export interface MakerTemplate {
   readonly questions: readonly TemplateQuestion[];
   readonly styles: readonly StateStyleDefinition[];
   readonly sample: TemplateSample;
+  readonly companion?: { param: string; templateId: string };
   readonly entry: ComponentEntry;
 }
 export interface InstalledTemplate {
+  readonly companion?: { param: string; templateId: string };
   readonly entry: ComponentEntry;
   readonly params: readonly NonNullable<ComponentEntry['params']>[number][];
   readonly styleIds: Readonly<Record<string, string>>;

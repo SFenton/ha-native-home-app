@@ -1271,149 +1271,30 @@ read at `["phase"]` reports `loading`, `ready`, or `unavailable`. No other outpu
 entity-id outputs, executable expressions, second sockets or REST polling are
 supported. All live reads use only the selected `EntityStore` boxes.
 
-### Camera streams and controls
+### Generic streams and video
 
-`camera-stream@1` is an explicit native attachment to the app's existing
-`CameraStreamPool`, not Studio's browser media proxy. Its closed shape is:
+`stream@1` is a generic model source. Its ordered `transports` accept WebRTC
+(go2rtc or WHEP), RTSP with an optional go2rtc gateway, HLS and MJPEG. A
+camera entity is optional when a transport or poster supplies the picture.
+`aspectRatio` defaults to 16/9; `poster` accepts an entity picture or an
+HTTP request; `snapshotRefreshSeconds` is 2 through 3600.
 
-```json
-{
-  "id": "entry-source", "kind": "model", "model": "camera-stream@1",
-  "inputs": {
-    "entityId": { "type": "literal", "value": "camera.demo_entry" },
-    "snapshotEntityId": { "type": "literal", "value": "camera.demo_still" },
-    "rtcStreamId": "demo_entry", "aspectRatio": 1.7777777777777777,
-    "recording": {
-      "type": "script",
-      "stateEntityId": { "type": "literal", "value": "input_boolean.demo_recording" },
-      "scriptEntityId": { "type": "literal", "value": "script.demo_recording" }
-    }
-  },
-  "labels": {
-    "loading": "Reading camera", "unavailable": "Camera unavailable",
-    "hidden": "Private camera", "connecting": "Connecting", "live": "Live",
-    "delayed": "Live, a few seconds behind", "snapshot": "Snapshot",
-    "retry": "Retry Live Video", "recordFailed": "Could not change recording.",
-    "photosTitle": "Allow Photos Access",
-    "photosMessage": "Allow S+H to add snapshots to Photos in Settings.",
-    "settings": "Open Settings", "cancel": "Cancel"
-  }
-}
-```
+`video` is a pure picture surface: `props.sourceId`, optional `aspect`, `fit`,
+`corner` and `placeholderSymbol`, and optional remote-image accessibility.
+Parent stacks own taps and accessibility. `player` commands are `mute`,
+`unmute`, `save-frame`, `start-pip`, `stop-pip` and `retry`; they can be
+standalone, sequence steps or bound tile/button controls. Record remains a
+standard call-service action and optimistic state, not a stream primitive.
 
-Entity targets are literal-only, domain checked and bounded to 160 UTF-16 units.
-The RTC ID matches `[A-Za-z0-9_][A-Za-z0-9_.-]*` (maximum 160), never a URL.
-Aspect ratio is 0.25 through 8. Use `recording: { "type": "disabled" }` to omit
-recording; a record control without script support rejects. Required label
-strings are nonblank and bounded to 240 UTF-16 units. Duplicate camera entity
-identities reject. During a native session a pooled entity cannot silently
-attach to a different RTC stream ID; that candidate must remain last-good
-until an explicit session reset.
+The generic overlay supports stack, symbol and shape children and fill-width
+anchors. Stacks collapse at accessibility size, single-pane or overflow in
+that precedence. Bound toggle and button tiles may show subtitles. Remote
+artwork supports assets, entity-picture operands and authenticated HTTP
+request parameters in repeat scope; refresh is optional and visibility-gated.
 
-The generated source/node inspector exposes all fields and ordered controls,
-including reference selectors, disabled/script support and native symbol
-policies; raw JSON is not required.
+The Camera Tile and Camera Viewer Inbox Templates compose these generic
+parts; their synthetic camera is `camera.example_feed`.
 
-| Node | Required properties |
-|---|---|
-| `state-tile` with `camera-preview@1` | `binding.sourceId`, `props.openHint`; a `present` action with `ifPresented: reject` targeting a matching camera video/viewer modal |
-| `camera-tile` (compatibility) | `sourceId`, `openHint`; ordinary `present` action targeting a matching camera video/viewer modal |
-| `camera-video` | `sourceId`; native shared video surface |
-| `camera-controls` | `sourceId`, ordered `controls`; no independent stream lease |
-| `camera-viewer` | `sourceId`, ordered `controls`; canonical stacked/split video and controls content, not a feature controller |
-
-Every node also has ordinary `id`, `title` and `layout.span`. A control is:
-
-```json
-{
-  "intent": "snapshot", "title": "Snapshot", "activeTitle": "Saved to Photos",
-  "busyTitle": "Saving", "failureTitle": "Not Saved", "tint": "action",
-  "icon": { "type": "sf-symbol", "name": "camera.fill", "rendering": "canonical", "unavailable": "fallback" },
-  "activeIcon": { "type": "sf-symbol", "name": "checkmark.circle.fill", "rendering": "canonical", "unavailable": "fallback" },
-  "failureIcon": { "type": "sf-symbol", "name": "exclamationmark.triangle.fill", "rendering": "canonical", "unavailable": "fallback" }
-}
-```
-
-`controls` has 1–3 unique `snapshot`, `sound` or `record` intents; `tint` is
-`action` or `danger`. Titles, state symbols, tint and ordering are explicit.
-The native SF Symbol preparation gate checks even inactive/failure symbols.
-Use existing `tile-grid` children for a grid of camera tiles. `camera-viewer`
-contains its canonical internal margins; the surface can author zero padding
-to avoid adding another margin.
-
-Capabilities are `sh.camera-stream@1`, `sh.camera-tile@1`,
-`sh.camera-video@1`, `sh.camera-controls@1`, `sh.camera-viewer@1`, plus the
-ordinary bindings, symbols, navigation, grid and modal capabilities actually
-used by the document. Viewer requires video and controls capabilities too.
-Both compilers compute exact closure; none are added to the frozen first slice.
-The Camera Preview State Tile uses `sh.camera-tile-face@1` instead of
-`sh.camera-tile@1`. In Studio use **Add → Tile → Show a Camera Preview**, or
-**Convert to State Tile** on an existing camera tile. The inspector changes the
-camera and viewer as a pair and leaves the viewer's source and controls alone.
-Use **Add → Video** for a camera stream, then enable Snapshot, Sound and
-Record individually in the inspector. Record is offered only for a model with
-recording configured. **Convert to Video** preserves an existing viewer's
-identity, source and control order. A `camera-live@1` Video without controls
-lowers into the video-only presentation; with controls it keeps the shared
-aspect-fitting viewer. The typed binding requires
-`sh.video-camera-source@1`, not the legacy `sh.camera-viewer@1`.
-See matching synthetic fragments in `tests/fixtures/camera-composition.json`
-and native `apple/Tests/HassCoreTests/ServerUICameraFixture.json`.
-
-Camera video/viewer modals require page width, full height and dark appearance.
-They use the normal native modal route with **no extra zoom**; the historical
-atlas name `zoom-transition` is not a wire policy or a redesign. Source/control
-attachments remain pinned through recording calls, saving and denied-Photos
-recovery; publication cannot retarget, remove or reparent them in that interval.
-The source exposes only a string `["phase"]` read (`loading`, `hidden`, `ready`,
-`inFlight`, `unavailable`), not arbitrary service actions or stream URLs.
-
-Native owns muted audio on viewer exit, the script toggle (`script.turn_on`),
-optimistic confirmation/failure, visibility leases, retry/fallback and Photos
-`.addOnly` authorization on snapshot intent. A denied save presents the native
-alert using authored copy; it does not fabricate a saved result. Configured
-privacy conceals the video, last frame and still, disables intents and releases
-visible presence. This workspace does not open streams, record or request
-Photos access merely by editing or validating the descriptor. Parent device
-comparison, permissions and live-session integration remain separate evidence.
-
-## Navigation Items in a Tile Grid
-
-In Studio, add a **Tile grid**, then use **Fill Grid From** on an empty grid
-to choose a Rooms collection already in Data. On an existing Rooms picker,
-**Convert to Tile Grid** keeps its identity, layout and source. The grid's
-spacing, column limit, equal heights, short rows and fold policy are editable;
-ranking, live visibility, action destinations and visit logging stay on the
-collection. Preview draws the authored order, not the app's visit-ranked order.
-
-The `navigation-items@1` binding requires a `room-navigation@1` source and
-`sh.grid-navigation-items@1`. It uses the Dynamic Type minimum and cannot mix
-collection items with manual tiles, state groups or a minimum column count.
-Readers that lack the capability still need the legacy `room-navigation-grid`.
-
-## Validation
-
-The native debug preview can bind these sources to an isolated Home Assistant
-`HassConnection`/`EntityStore` session instead of snapshot fixtures. Connection
-metadata and one-time credentials are provisioned outside the composition
-document; Studio never authors access tokens into a publication. Live design
-receives state only: native service commands, presence, registration and Live
-Activities are disabled. The preview receipt identifies `live-read-only` and
-connection freshness. Successful command and transition comparisons still use
-fixture callers, not the live house. Model choices in the structured source
-inspector use their distinct `model` names, such as
-`inventory-summary@1`.
-
-Use isolated temporary data through the tests:
-
-```sh
-npx vitest run tests/composition.test.ts tests/composition-live-contract.test.tsx tests/composition-camera.test.tsx tests/composition-server.test.ts tests/composition-editor.test.tsx
-npm test
-npm run typecheck
-npx vite build --outDir test-results/native-composition-dist
-```
-
-The alternate Vite output preserves the hosted server's live `dist/`.
 
 ### Data Flow (`sh.pipeline@1`)
 

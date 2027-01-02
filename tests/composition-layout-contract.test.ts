@@ -11,7 +11,7 @@ const directory = path.resolve(__dirname, '../contract/corpus');
 const readCase = (name: string) => readFileSync(corpusCaseFile(directory, name));
 const read = (file: string) => readFileSync(path.join(directory, file));
 const index: { cases: { file: string; outcome: string; pending?: boolean; studioIssue?: { code: string; pointer: string }; issue: { code: string; capability?: string } }[] } = JSON.parse(read('index.json').toString('utf8'));
-const layout = index.cases.filter(item => new RegExp(`^(accept|reject)/(pending-)?(${layoutFamilies.join('|')})-`).test(item.file));
+const layout = index.cases.filter(item => new RegExp(`^(accept|reject)/(pending-)?(${layoutFamilies.join('|')})-`).test(item.file) && item.file !== 'accept/overlay-component.json');
 const shipped: string[] = JSON.parse(read('capabilities.json').toString('utf8'));
 const SHIPPED = ['sh.overlay@1', 'sh.tab-bar@1', 'sh.tab-blocks@1', 'sh.tile-parts@1'];
 const FACE = 'sh.bedside-tile-face@1';

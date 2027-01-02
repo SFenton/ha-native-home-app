@@ -28,7 +28,7 @@ import ScheduleEditorFields from './ScheduleEditorFields';
 import BoundInputFields from './BoundInputFields';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
-const domainsFor: Record<string, readonly string[]> = { 'camera-tile': ['camera'], 'weather-panel': ['weather'] };
+const domainsFor: Record<string, readonly string[]> = { 'weather-panel': ['weather'] };
 
 /**
  * The deep editors for the rows every node and page shares (spec section 8): the icon picker, the entity picker for a node's
@@ -152,6 +152,7 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
       'props.flow': ({ path: at, label }) => <FormFlowRow nodePath={path} fieldPath={at} label="Form Flow"/>,
       'props.fallback': ({ path: at, label }) => <FormFlowFallbackRow nodePath={path} fieldPath={at} label={label}/>,
     } : {}),
+    ...(node?.type === 'state-tile' ? { 'props.artwork.requestId': ({ path: at, value }) => <HttpRequestPicker value={String(value ?? '')} onChange={requestId => onChange(replaceAt(document, at, requestId))}/>, 'props.artwork.params': ({ path: at, value }) => <HttpOperands label="Parameters (operand JSON)" value={(value as Record<string, import('../../shared/composition/schema').Operand>) ?? {}} onChange={params => onChange(replaceAt(document, at, params))}/> } : {}),
     ...(node?.type === 'remote-image' ? { 'props.image': ({ path: at, value }) => <><HttpRequestPicker value={String((value as { requestId?: string })?.requestId ?? '')}
       onChange={requestId => onChange(replaceAt(document, at, { type: 'http-request', requestId, params: (value as { params?: unknown })?.params ?? {} }))}/>
       <HttpOperands label="Parameters (operand JSON)" value={(value as { params?: Record<string, import('../../shared/composition/schema').Operand> })?.params ?? {}}

@@ -33,7 +33,7 @@ describe('Data', () => {
   it('names models in the app\'s words and counts what reads each source', () => {
     expect(modelName('home-status@1')).toBe('Home status');
     expect(modelName('home-weather@1')).toBe('Weather');
-    expect(modelName('camera-stream@1')).toBe('Camera');
+    expect(modelName('stream@1')).toBe('Stream');
     expect(modelName('some-new-model@2')).toBe('Some new model');
     const document = sample('unused');
     const uses = sourceUses(document);

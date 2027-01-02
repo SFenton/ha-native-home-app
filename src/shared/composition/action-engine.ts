@@ -25,6 +25,7 @@ export interface ActionHost {
   http?(call: { id: string; requestId: string; params: Json; body?: Json; upload?: UploadPayload; timeoutMs: number; response: boolean }): Promise<Json>;
   now?(): number; later?(ms: number, callback: () => void): () => void; sleep?(ms: number): Promise<void>;
   uuid?(): string; revision?(): number; environment?(): Environment; liveEnvironment?(): Environment;
+  player?(sourceId: string, command: string): Promise<ActionOutcome>;
   refresh?(target: { sourceId?: string; providerId?: string }): Promise<void>;
   pipelineKey?(sourceId: string): string;
   confirm?(step: Extract<ActionStep, { type: 'confirm' }>, message?: string): Promise<boolean>;
@@ -253,6 +254,7 @@ export class ActionEngine {
         const id = step.id ?? `${depth}:${index}`;
         if (!predicate(step.when)) { states[id] = 'skipped'; continue; }
         if (step.type === 'sequence') return fail(step);
+        if (step.type === 'player') { const outcome = await this.host.player?.(step.sourceId, step.command) ?? { state: 'succeeded' as const }; states[id] = outcome.state === 'ignored' ? 'skipped' : outcome.state === 'succeeded' ? 'succeeded' : 'failed'; if (outcome.state === 'failed' || outcome.state === 'cancelled') return outcome; continue; }
         if (step.type === 'http-request') {
           states[id] = 'running';
           if (step.confirmation?.type === 'additional' && asksFirst(step.confirmation.when, environment())) {

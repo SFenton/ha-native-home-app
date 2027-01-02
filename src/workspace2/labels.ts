@@ -34,6 +34,7 @@ const unknownPolicy = { show: 'Show', hide: 'Hide', keep: 'Keep last' };
 
 /** Entries by `<owner type>.<path>` or `*.<path>` / `*.<last key>`. */
 const authored: Record<string, FieldLabel> = {
+  'video.props.aspect': entry('Aspect'), 'video.props.fit': entry('Fit'), 'video.props.corner': entry('Corners'), 'video.props.placeholderSymbol': entry('Placeholder Symbol'), 'video.a11y': entry('Accessibility'), 'remote-image.props.refreshSeconds': entry('Refresh Seconds'),
   'remote-image.props.image': entry('HTTP Request', { group: 'what', order: 2 }),
   'remote-image.props.image.requestId': entry('Request ID', { hidden: true }),
   'remote-image.props.image.params': entry('Parameters', { hidden: true }),

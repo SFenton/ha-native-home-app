@@ -6,6 +6,7 @@ import type { LocalValue } from './shell';
 import { navigationAction } from './slots';
 import type { Json } from '../types';
 import { httpRequestAction } from './http-request';
+import { playerActionSchema } from './stream';
 
 const object = z.strictObject;
 const text = (max: number) => z.string().min(1).max(max);
@@ -65,10 +66,10 @@ const chooseStep: z.ZodType<ChooseStep> = object({ ...stepBase, type: z.literal(
 const actionStepSchema: z.ZodType<ActionStep> = z.lazy(() => z.union([
   callStepSchema, httpStepSchema, localStep, object({ ...stepBase, type: z.literal('navigate'), action: z.union([navigationAction, object({ type: z.literal('back') }), object({ type: z.literal('dismiss'), scope: z.literal('current-modal') })]) }),
   refreshStep, object({ ...stepBase, type: z.literal('capture'), id, value: object({ type: z.literal('object'), fields: z.record(text(160), formFlowOperandBase) }) }), showStep, confirmStep, chooseStep,
-  object({ ...stepBase, type: z.literal('sequence'), steps: z.array(z.json()) }),
+  playerActionSchema.extend(stepBase), object({ ...stepBase, type: z.literal('sequence'), steps: z.array(z.json()) }),
 ]));
 export type ActionStep = CallStep | HttpStep | z.infer<typeof localStep> | { type: 'navigate'; id?: string; when?: FormFlowPredicate; action: z.infer<typeof navigationAction> | { type: 'back' } | { type: 'dismiss'; scope: 'current-modal' } }
-  | z.infer<typeof refreshStep> | { type: 'capture'; id: string; when?: FormFlowPredicate; value: Extract<FormFlowOperand, { type: 'object' }> } | z.infer<typeof showStep> | z.infer<typeof confirmStep> | ChooseStep | { type: 'sequence'; id?: string; when?: FormFlowPredicate; steps: Json[] };
+  | z.infer<typeof refreshStep> | { type: 'capture'; id: string; when?: FormFlowPredicate; value: Extract<FormFlowOperand, { type: 'object' }> } | z.infer<typeof showStep> | z.infer<typeof confirmStep> | ChooseStep | (z.infer<typeof playerActionSchema> & { id?: string; when?: FormFlowPredicate }) | { type: 'sequence'; id?: string; when?: FormFlowPredicate; steps: Json[] };
 export const undoSchema = z.union([
   object({ message: formFlowOperandBase, label: text(24).optional(), durationMs: bounded(3000, 30000).optional(), action: object({ steps: z.array(actionStepSchema).min(1).max(8) }) }),
   object({ message: formFlowOperandBase, label: text(24).optional(), durationMs: bounded(3000, 30000).optional(), rollback: z.literal(true) }),

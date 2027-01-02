@@ -172,7 +172,7 @@ export function rowTarget(document: CompositionDocument, entry: ComponentEntry, 
   if (kind === 'source-id' && sourceFields.has(field)) {
     const id = readField(node, field) as string;
     const owned = entry.sources?.find(source => source.id === id);
-    if (owned) return { kind: 'entity-id', label: 'Entity', binding: { sourceId: owned.id, field: 'entityId/value' }, value: owned.entityId.value };
+    if (owned) return { kind: 'entity-id', label: 'Entity', binding: { sourceId: owned.id, field: 'entityId/value' }, value: owned.kind === 'ha-entity' ? owned.entityId.value : owned.inputs.entityId?.value };
     const shared = document.dataSources.find(source => source.id === id);
     if (shared?.kind !== 'ha-entity' || shared.entityId.type !== 'literal') return undefined;
     return { kind: 'entity-id', label: 'Entity', binding: { sourceId: id, field: 'entityId/value' }, value: shared.entityId.value, adopt: { sourceId: id } };

@@ -498,18 +498,7 @@
   .sh-dial-value { font: 200 44px/1 -apple-system, "SF Pro Display", system-ui, sans-serif; } .sh-dial-title { font-size: 13px; color: var(--ink-3); }
   .sh-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(118, 118, 128, .24); font-weight: 600; width: 100%; }
   .sh-primary-button.sh-destructive { background: #D93025; color: #fff; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }
-  .sh-cam-viewer { display: flex; flex-direction: column; gap: 12px; }
-  .sh-cam-poster { position: relative; aspect-ratio: 4 / 3; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #2a3342, #151a23); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
-  .sh-cam-mark { position: absolute; inset: 0; margin: auto; opacity: .3; color: #fff; }
-  .sh-cam-name { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 99px; background: rgba(0, 0, 0, .75); color: #fff; font: 600 12px/1.25 var(--sh-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sh-cam-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .6); }
-  .sh-cam-state { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 99px; background: rgba(0, 0, 0, .55); color: #fff; font: 600 11px/1.3 var(--sh-font); }
-  .sh-cam-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* The camera card (`CameraTile.aspectRatio`, 1 : 0.78): the picture alone; the name sits over it. */
-  .sh-cam-tile { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-  .sh-cam-picture { position: relative; aspect-ratio: 1 / .78; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #2a3342, #151a23); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
-  .sh-cam-controls { display: flex; justify-content: center; gap: 24px; padding: 4px 0; color: #fff; } .sh-cam-control { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 72px; }
-  .sh-cam-circle { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #2C2C2E; color: var(--action); } .sh-cam-control[data-tint=danger] .sh-cam-circle { color: var(--danger); } .sh-cam-label { font-size: 13px; font-weight: 500; }
   .sh-skel { display: block; height: 10px; border-radius: 99px; background: rgba(128, 128, 128, .28); } .sh-skel-disc { flex: none; width: 28px; height: 28px; border-radius: 50%; } .sh-skel-ring { flex: none; width: 24px; height: 24px; border-radius: 50%; background: none; border: 2px solid rgba(128, 128, 128, .4); }
   .sh-skel-row .sh-row-copy { gap: 8px; } .sh-collection { display: flex; flex-direction: column; gap: 12px; }
   /* A to-do list: a heading and a module of task rows, each with the open ring (a filled disc with a check when done). */

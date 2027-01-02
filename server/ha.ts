@@ -7,7 +7,7 @@ import { entityExists, entityStates, listEntities, type HaReads } from './ha-ent
 import { isNativeTimeZone } from '../src/shared/native-state';
 
 /** The entities the picture proxy serves: `image.<name>` and `camera.<name>` only. */
-export const PICTURE_ENTITY = /^(image|camera)\.[a-z0-9_]{1,120}$/;
+export const PICTURE_ENTITY = /^(image|camera|media_player)\.[a-z0-9_]{1,120}$/;
 /** The most bytes of one picture the proxy reads (16 MiB). */
 export const MAX_PICTURE_BYTES = 16 * 1024 * 1024;
 const MAX_PICTURES_IN_FLIGHT = 8;
@@ -162,7 +162,7 @@ export class HomeAssistantClient {
     if (this.pictureInFlight >= MAX_PICTURES_IN_FLIGHT) throw new HttpError(429, 'Too many pictures are loading');
     this.pictureInFlight += 1;
     try {
-      const route = match[1] === 'image' ? 'image_proxy' : 'camera_proxy';
+      const route = match[1] === 'image' ? 'image_proxy' : match[1] === 'media_player' ? 'media_player_proxy' : 'camera_proxy';
       const signal = AbortSignal.any([AbortSignal.timeout(8000), this.shutdown.signal, ...(callerSignal ? [callerSignal] : [])]);
       let response: Response;
       try {
