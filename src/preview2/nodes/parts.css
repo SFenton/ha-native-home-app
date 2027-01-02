@@ -56,16 +56,16 @@
   .sh-theme-light .sh-symbol[data-rendering=multicolor],
   [data-theme=light] .sh-symbol[data-rendering=multicolor] {
     --sh-mc-cloud-top: #8fa3bc; --sh-mc-cloud-bottom: #64748b; --sh-mc-cloud-stroke: #52637a;
-    --sh-mc-moon-top: #d97706; --sh-mc-moon-bottom: #b45309; --sh-mc-moon-edge: #92400e;
-    --sh-mc-bolt: #d97706; --sh-mc-bolt-edge: #92400e; --sh-mc-star: #b45309;
-    --sh-mc-precip: #087bb5; --sh-mc-fog: #64748b; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
+    --sh-mc-moon-top: #8fa3bc; --sh-mc-moon-bottom: #64748b; --sh-mc-moon-edge: #52637a;
+    --sh-mc-bolt: #73859e; --sh-mc-bolt-edge: #52637a; --sh-mc-star: #73859e; --sh-mc-frost: #73859e;
+    --sh-mc-precip: #087bb5; --sh-mc-fog: #73859e; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
   }
   @media (prefers-color-scheme: light) {
     .sh-sheet:not([data-appearance=dark]) .sh-symbol[data-rendering=multicolor] {
       --sh-mc-cloud-top: #8fa3bc; --sh-mc-cloud-bottom: #64748b; --sh-mc-cloud-stroke: #52637a;
-      --sh-mc-moon-top: #d97706; --sh-mc-moon-bottom: #b45309; --sh-mc-moon-edge: #92400e;
-      --sh-mc-bolt: #d97706; --sh-mc-bolt-edge: #92400e; --sh-mc-star: #b45309;
-      --sh-mc-precip: #087bb5; --sh-mc-fog: #64748b; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
+      --sh-mc-moon-top: #8fa3bc; --sh-mc-moon-bottom: #64748b; --sh-mc-moon-edge: #52637a;
+      --sh-mc-bolt: #73859e; --sh-mc-bolt-edge: #52637a; --sh-mc-star: #73859e; --sh-mc-frost: #73859e;
+      --sh-mc-precip: #087bb5; --sh-mc-fog: #73859e; --sh-mc-sun: #f59e0b; --sh-mc-sun-ray: #d97706; --sh-mc-sun-edge: #b45309;
     }
   }
 }
