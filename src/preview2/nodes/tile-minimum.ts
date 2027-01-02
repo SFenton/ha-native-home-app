@@ -70,7 +70,7 @@ export function stateTileWidths(title: string, discs: number, noGlyph: boolean, 
 
 /**
  * The minimum width a grid child declares, or 0 for none (`UKGridMeasuring.gridMinimumWidth`). Only a tile with controls of its own
- * declares one: the vacuum tile (`UKServerUIVacuumView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
+ * declares one: the robot tile (`UKServerUIRobotView`'s two discs and chevron), a state tile with buttons, and the light tiles (their power
  * disc, and the chevron of a Custom Lights tile that opens details); every other node keeps its span. An overview tile and a state tile
  * without buttons are sized by their words, so they tell their grid themselves (`useMinimumReport`).
  */
@@ -83,6 +83,8 @@ export function nodeMinimumWidth(node: CompositionNode): number {
     const carried = node.props.bodyDiscId !== undefined && node.props.glyphPlacement !== 'leading';
     return stateTileWidths(node.title, discs, !node.icon || carried, Boolean(node.action)).minimum;
   }
-  if (node.type !== 'vacuum-control' || node.props.primitive.kind !== 'card') return 0;
-  return discTileWidths(node.title, node.props.primitive.commands.length).minimum;
+  return 0;
 }
+
+export type TileFit = 'natural' | 'ticker' | 'below';
+export function tileFit(available: number, widths: TileWidths): TileFit { if (!(available > 0) || available + .5 >= widths.minimum) return 'natural'; return available + .5 >= widths.floor ? 'ticker' : 'below'; }

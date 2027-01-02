@@ -118,22 +118,6 @@ export function projectDevice(source: Source, sources: ReadonlyMap<string, Sourc
         watering: zones.some(zone => zone.valve === 'open'), stateText: read(c.stateEntityId)?.state, zones, last: zones.find(zone => zone.last)?.last,
       });
     }
-    case 'vacuum@1': {
-      const d = source.inputs, entity = read(d.entityId), battery = read(d.batteryEntityId), pick = (id?: string) => live(read(id)) ? read(id)!.state : undefined;
-      const text = (id: string) => { const found = read(id); return live(found) ? `${found!.state}${found!.unit ? ` ${found!.unit}` : ''}` : null; };
-      return done(source.model, phaseFor(loaded, entity), {
-        state: entity?.state, battery: numericState(battery) ?? (live(entity) ? entity!.batteryLevel : undefined), status: pick(d.statusEntityId), error: pick(d.errorEntityId),
-        mode: pick(d.modeTextEntityId) ?? pick(d.modeEntityId), fan: pick(d.fanEntityId), water: pick(d.waterEntityId), passes: pick(d.passesEntityId),
-        // The `options` of each select, for the pull-down menus (`VacuumController.setting`).
-        modeOptions: optionsOf(read(d.modeEntityId)), fanOptions: optionsOf(read(d.fanEntityId)), waterOptions: optionsOf(read(d.waterEntityId)), passesOptions: optionsOf(read(d.passesEntityId)),
-        dock: pick(d.dockControls?.dockStatusEntityId),
-        consumables: d.consumables.map(item => ({ title: item.title, text: text(item.entityId) })),
-        autoRooms: d.autoCleanDisabledRooms.map(room => ({ title: room.title, on: read(room.entityId)?.state === 'on' })),
-        zones: d.zones.map(zone => ({ title: zone.title, icon: zone.icon, mapName: zone.mapName ?? zone.title, on: read(zone.entityId)?.state === 'on' })),
-        mapId: d.vacuumMapId,
-        autoTitle: d.autoCleanControl?.title, autoEntityId: d.autoCleanControl?.entityId, autoKind: d.autoCleanControl?.kind,
-      });
-    }
     default: return undefined;
   }
 }

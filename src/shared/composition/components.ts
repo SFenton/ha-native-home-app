@@ -1,5 +1,4 @@
 import { COMPONENT_ENTRY_LIMITS, type ComponentEntry, type ComponentStringKind, type ComponentRefNode, type CompositionDocument, type CompositionNode, type StackProps } from './schema';
-import { omitFoldSide } from './fold-sides';
 import type { FollowPolicy } from './continuous-follow';
 
 /**
@@ -286,7 +285,7 @@ export function expandRef(ref: ComponentRefNode, entry: ComponentEntry): Composi
     next = mapChildren(next, child => rename(child, false));
     const id = instanceNodeId(ref.id, node.id, root);
     // The root takes the reference's width and its side of the hinge (`sh.fold-sides@1`); a body's own side is not read, the place says where it sits.
-    const layout = root ? { ...omitFoldSide(next.layout), span: ref.layout.span, ...(ref.layout.foldSide !== undefined ? { foldSide: ref.layout.foldSide } : {}) } : next.layout;
+    const layout = root ? { ...(ref.layout.span !== undefined ? { span: ref.layout.span } : {}), ...(ref.layout.foldSide !== undefined ? { foldSide: ref.layout.foldSide } : {}) } : next.layout;
     return next.id === id && layout === next.layout ? next : { ...next, id, layout } as CompositionNode;
   };
   // Private source names are rewritten first, so an argument that happens to equal one (a `source-id` parameter) is never rewritten.

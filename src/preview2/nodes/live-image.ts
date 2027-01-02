@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Operand } from '../../shared/composition/expression';
 import type { HttpRequestRef } from '../../shared/composition/http-request';
 import { evaluateOperand } from '../evaluate';
@@ -43,29 +43,39 @@ function requestImage(key: string, requestId: string, params: Record<string, unk
   return job;
 }
 const remember = (key: string, value: string) => { if (!cache.has(key) && cache.size >= 64) cache.delete(cache.keys().next().value!); cache.set(key, value); };
-export function useEntityPicture(entityId: string | undefined, refreshSeconds?: number): string | undefined {
+export function useEntityPicture(entityId: string | undefined, refreshSeconds?: number, revision?: string): string | undefined {
+  return useEntityPictureResult(entityId, refreshSeconds, revision).url;
+}
+export function useEntityPictureResult(entityId: string | undefined, refreshSeconds?: number, revision?: string): { url?: string; failed: boolean } {
   const { entityPicture, mapPicture, mode } = useRender();
   const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const held = useRef<{ entity?: string; url?: string }>({});
   useEffect(() => {
-    if (!entityId || (!entityPicture && !mapPicture)) { setUrl(undefined); return; }
+    if (held.current.entity !== entityId) { if (held.current.url) URL.revokeObjectURL(held.current.url); held.current = { entity: entityId }; setUrl(undefined); setFailed(false); }
+    const picture = entityPicture ?? mapPicture;
+    if (!entityId || !picture) return;
     const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined, current: string | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
-      if (typeof document !== 'undefined' && document.hidden && current) { schedule(); return; }
+      if (typeof document !== 'undefined' && document.hidden && held.current.url) { schedule(); return; }
       try {
-        const bytes = await (entityPicture ?? mapPicture)!(entityId, abort.signal);
-        if (abort.signal.aborted || !bytes) { schedule(); return; }
+        const bytes = await picture(entityId, abort.signal);
+        if (abort.signal.aborted) return;
+        if (!bytes) { if (!held.current.url) setFailed(true); schedule(); return; }
         const next = URL.createObjectURL(new Blob([bytes], { type: pictureType(new Uint8Array(bytes)) }));
-        if (current) URL.revokeObjectURL(current);
-        current = next; setUrl(next);
-      } catch { /* retain last picture */ }
+        if (typeof Image !== 'undefined' && bytes.byteLength > 8) { try { await new Promise<void>((resolve, reject) => { const image = new Image(); image.onload = () => resolve(); image.onerror = reject; image.src = next; }); } catch { URL.revokeObjectURL(next); if (!held.current.url) setFailed(true); schedule(); return; } }
+        if (abort.signal.aborted) { URL.revokeObjectURL(next); return; }
+        const old = held.current.url; held.current.url = next; setUrl(next); setFailed(false); if (old) URL.revokeObjectURL(old);
+      } catch { if (!held.current.url) setFailed(true); }
       schedule();
     };
     const schedule = () => { if (mode === 'use' && refreshSeconds && !abort.signal.aborted) timer = setTimeout(() => { void load(); }, refreshSeconds * 1000); };
     void load();
-    return () => { abort.abort(); if (timer) clearTimeout(timer); if (current) URL.revokeObjectURL(current); setUrl(undefined); };
-  }, [entityId, entityPicture, mapPicture, mode, refreshSeconds]);
-  return url;
+    return () => { abort.abort(); if (timer) clearTimeout(timer); };
+  }, [entityId, entityPicture, mapPicture, mode, refreshSeconds, revision]);
+  useEffect(() => () => { if (held.current.url) URL.revokeObjectURL(held.current.url); }, []);
+  return { url, failed };
 }
 export function useStaticPicture(path: string | undefined): string | undefined {
   const { staticPicture } = useRender();
@@ -83,7 +93,8 @@ export function useStaticPicture(path: string | undefined): string | undefined {
   }, [path, staticPicture]);
   return url;
 }
-export function useHttpImage(reference: HttpRequestRef | undefined, refreshSeconds?: number): string | undefined {
+export function useHttpImage(reference: HttpRequestRef | undefined, refreshSeconds?: number): string | undefined { return useHttpImageResult(reference,refreshSeconds).url; }
+export function useHttpImageResult(reference: HttpRequestRef | undefined, refreshSeconds?: number): { url?: string; failed: boolean } {
   const { env, httpConnected, mode } = useRender();
   const captureVersion = useSyncExternalStore(subscribeHttpCapture, httpCaptureVersion, () => 0);
   const params: Record<string, unknown> = {};
@@ -95,20 +106,23 @@ export function useHttpImage(reference: HttpRequestRef | undefined, refreshSecon
   }
   const key = reference && ready ? `${reference.requestId}:${canonicalParams(params)}` : undefined;
   const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const held = useRef<{ key?: string; url?: string }>({});
   useEffect(() => {
     let cancelled = false;
+    if (held.current.key !== key) { held.current = { key }; setFailed(false); }
     if (!reference || !key) { setUrl(undefined); return; }
     const saved = getHttpCapture(`http-request-image:${key}`) ?? (Object.keys(params).length === 0 ? getHttpCapture(`http-request-image:${reference.requestId}`) : undefined);
-    if (saved) { remember(key, saved); setUrl(saved); }
-    else if (cache.has(key)) setUrl(cache.get(key));
-    else setUrl(undefined);
+    if (saved) { remember(key, saved); held.current.url = saved; setUrl(saved); setFailed(false); }
+    else if (cache.has(key)) { const found = cache.get(key); held.current.url = found; setUrl(found); setFailed(false); }
+    else if (!held.current.url) setUrl(undefined);
     const load = () => {
       if (!httpConnected) return;
-      void requestImage(key, reference.requestId, params).then(value => { if (!cancelled && value) setUrl(value); });
+      void requestImage(key, reference.requestId, params).then(value => { if (cancelled) return; if (value) { held.current.url = value; setUrl(value); setFailed(false); } else if (!held.current.url) setFailed(true); });
     };
     if (httpConnected) load();
     const timer = mode === 'use' && refreshSeconds && httpConnected ? setInterval(load, refreshSeconds * 1000) : undefined;
     return () => { cancelled = true; if (timer) clearInterval(timer); };
   }, [key, httpConnected, mode, refreshSeconds, captureVersion]);
-  return url;
+  return { url, failed };
 }

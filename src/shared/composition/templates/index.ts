@@ -19,3 +19,5 @@ export { templateSheet } from './sheet';
 export { weatherForecast } from './weather-forecast';
 export { mediaPlayerCard, mediaPlayerStyle } from './media-player-card';
 export { remoteDpad } from './remote-dpad';
+export { robotCard } from './robot-card';
+export { robotSheet } from './robot-sheet';

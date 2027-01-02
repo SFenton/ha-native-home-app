@@ -30,7 +30,6 @@ const sfAliases: Record<string, LucideIcon> = {
   'info.circle.fill': AlertInfo, 'exclamationmark.circle.fill': AlertError,
   'speaker.wave.2.fill': Volume2, 'record.circle': CircleDot, 'square.stack': Layers, 'battery.100percent': BatteryFull, 'arrow.up.right': ArrowUpRight, drop: Droplet,
   checkmark: Check, circle: Circle, 'sensor.fill': Radio, 'cloud.sun': CloudSun, 'chevron.up': ChevronUp, keyboard: Keyboard, 'pause.fill': Pause, minus: Minus, 'play.tv': Tv, 'backward.fill': SkipBack, 'forward.fill': SkipForward,
-  // The map buttons: Locate's `scope` was the preview's crosshair, and the vacuum commands' own symbols.
   scope: Crosshair, 'play.fill': Play, 'stop.fill': Square,
   // The filled spellings the style-parts corpus (`sh.symbol-part@1`) and story use for weather.
   'cloud.sun.fill': CloudSun, 'drop.fill': Droplet, 'location.north.fill': Navigation, 'moon.stars.fill': MoonStar,

@@ -141,8 +141,8 @@ export function compositionWarnings(document: unknown, options: WarningOptions =
     // A choose or map case with an empty Otherwise text (a Logic Template's count cases write one).
     warnings.push(...emptyOtherwiseWarnings(record, pointer));
     // A map whose buttons do not all fit a family: a note, never a refusal (the app puts the rest behind More).
-    if (record.kind === 'map' && Array.isArray(record.controls) && typeof record.height === 'number' && typeof record.locate === 'boolean')
-      for (const message of overflowNotices(record as unknown as Parameters<typeof overflowNotices>[0])) warnings.push({ pointer: `${pointer}/controls`, message });
+    if (record.type === 'picture-surface' && record.props && typeof record.props === 'object' && 'controls' in record.props && Array.isArray(record.props.controls))
+      for (const message of overflowNotices({ controls: record.props.controls as never, height: 300 })) warnings.push({ pointer: `${pointer}/controls`, message });
     // A dial control (`sh.dial-control@1`): the notes that need no house (a stopper with no value, a rim under 3 to 1, a first stopper above the second).
     if (record.type === 'dial-control' && record.props && typeof record.props === 'object' && 'range' in record.props && 'stoppers' in record.props)
       warnings.push(...dialControlWarnings(record as unknown as Parameters<typeof dialControlWarnings>[0], pointer));

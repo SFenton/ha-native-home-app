@@ -24,7 +24,7 @@ Row
 Text
 Readout
 Video
-Map
+Picture Surface
 Symbol
 Shape
 Chart
@@ -33,7 +33,7 @@ Dial
 Dial Control
 Arc
 Ready-Made
-15
+17
 Light Tile
 Switch / Power Tile
 Security System
@@ -49,6 +49,8 @@ Weather Summary
 Weather Forecast Sheet
 Media Player Card
 Remote D-Pad
+Vacuum / Robot Card
+Robot Sheet
 
 [names]
 Close

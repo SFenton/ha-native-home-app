@@ -35,6 +35,10 @@ Media Player Card
 Now playing, transport, volume and source for a media player.
 Remote D-Pad
 A cross-shaped remote with power, navigation and optional text entry.
+Vacuum / Robot Card
+A generic robot state tile and companion sheet.
+Robot Sheet
+Generic robot controls and a removable picture surface.
 Saved
 Lamp Row
 2

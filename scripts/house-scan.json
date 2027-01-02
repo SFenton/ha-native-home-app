@@ -77,8 +77,8 @@
           "src/": 55
         },
         "vacuum": {
-          "server/": 4,
-          "src/": 301
+          "server/": 2,
+          "src/": 33
         },
         "wake light": {
           "src/": 20
@@ -120,10 +120,6 @@
         },
         "nintendo": {
           "src/": 1
-        },
-        "valetudo": {
-          "src/": 47,
-          "tests/": 33
         },
         "xbox": {
           "src/": 2

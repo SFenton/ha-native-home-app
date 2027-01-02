@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GenericOptimisticStore } from '../src/shared/composition/optimistic-store';
-import type { LocalValue } from '../src/shared/composition/shell';
+import type { RuntimeLocalValue } from '../src/shared/composition/shell';
 
 describe('generic optimistic store', () => {
   it('only clears liveChange when the live value changes and a confirmation only on equality', () => {
@@ -59,7 +59,7 @@ describe('generic optimistic store', () => {
     expect(store.isPending('tile')).toBe(false);
   });
   it('isolates snapshots, entity layers and pipeline layers for distinct controls on one site', () => {
-    const values = new Map<string, LocalValue>([['a', { type: 'boolean', value: false }], ['b', { type: 'boolean', value: false }]]);
+    const values = new Map<string, RuntimeLocalValue>([['a', { type: 'boolean', value: false }], ['b', { type: 'boolean', value: false }]]);
     const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {}, local: id => values.get(id), setLocal: (id, value) => values.set(id, value) });
     const a = { visualSite: 'site', controlKey: 'a', generation: 1 }, b = { visualSite: 'site', controlKey: 'b', generation: 1 };
     const entity = { type: 'entity' as const, id: 'light.demo_lamp', path: ['state'] };
@@ -99,7 +99,7 @@ describe('generic optimistic store', () => {
     expect(store.isFailed('site')).toBe(true);
   });
   it('rolls repeated snapshots back in reverse order without crossing an intervening change', () => {
-    let value: LocalValue = { type: 'boolean', value: true };
+    let value: RuntimeLocalValue = { type: 'boolean', value: true };
     const store = new GenericOptimisticStore({ now: () => 0, later: () => () => {}, local: () => value, setLocal: (_id, next) => { value = next; } });
     const owner = { visualSite: 'site', controlKey: 'a', generation: 1 };
     store.snapshot(owner, 'a', { type: 'boolean', value: true }, { type: 'boolean', value: false });

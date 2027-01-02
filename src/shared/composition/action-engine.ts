@@ -4,7 +4,7 @@ import type { FormFlowOperation } from './form-flow';
 import type { CallService } from './expression';
 import { ACTION_LIMITS, localOperand, localScalar, revertMs, type ActionStep, type SequenceAction, type UndoSpec } from './action-schema';
 import type { GenericOptimisticStore, OptimisticOwner, OptimisticTarget } from './optimistic-store';
-import { acceptsLocalValue, type LocalField } from './shell';
+import { acceptsLocalValue, runtimeLocalValue, type LocalField } from './shell';
 import type { HttpRequestRef } from './http-request';
 
 export interface UploadPayload { id: string; identity: string; data: Uint8Array; contentType: string; filename: string }
@@ -308,13 +308,13 @@ export class ActionEngine {
           if (step.onSuccess) { const next = await run(step.onSuccess, depth + 1); if (next.state !== 'succeeded') return next; }
         } else if (step.type === 'set-local') {
           const value = localScalar(step.value) ? step.value.value : evaluate(step.value);
-          if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') return fail(step);
+          if (value === undefined || !runtimeLocalValue(value)) return fail(step);
           const field = this.host.field?.(step.stateId);
-          const local = { type: typeof value, value } as import('./shell').LocalValue;
+          const local = runtimeLocalValue(value)!;
           if (field && !acceptsLocalValue(field, local)) return fail(step);
           const before = this.host['local']?.(step.stateId);
           this.host.setLocal?.(step.stateId, value);
-          if (sequence.undo && 'rollback' in sequence.undo && (typeof before === 'string' || typeof before === 'number' || typeof before === 'boolean')) this.store?.snapshot(stepOwner(), step.stateId, { type: typeof before, value: before } as import('./shell').LocalValue, local);
+          if (sequence.undo && 'rollback' in sequence.undo && runtimeLocalValue(before)) this.store?.snapshot(stepOwner(), step.stateId, runtimeLocalValue(before)!, local);
           states[id] = 'succeeded';
         } else if (step.type === 'show') {
           for (const entry of step.optimistic) if ('target' in entry && entry.target.type !== 'ha-entity') this.commit(entry, stepOwner(), environment());

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request } from '../api';
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
-import type { LocalValue } from '../shared/composition/shell';
+import type { RuntimeLocalValue } from '../shared/composition/shell';
 import type { NativeSnapshot } from '../shared/native-state';
 import { createEnvironment, emptyOverlay, applyLocal, houseFrom, type House, type Overlay } from './projections';
 import { LiveHouse } from './live-house';
@@ -18,7 +18,7 @@ export interface HouseStates {
   /** The evaluation environment over the document's sources, the house and the overlay. */
   environment: Environment;
   /** Simulates a `set-local` action. */
-  setLocal(stateId: string, value: LocalValue): void;
+  setLocal(stateId: string, value: RuntimeLocalValue): void;
   /** Replaces the overlay with one the preview computed (a simulated tap in Use). */
   setOverlay(next: Overlay): void;
   /** Drops every simulated change. */
@@ -94,7 +94,7 @@ export function useHouseStates(document: Pick<CompositionDocument, 'dataSources'
   }, [enabled, connectedOnce, live, openStream]);
 
   const environment = useMemo(() => createEnvironment(document ?? { dataSources: [] }, house, overlay), [document, house, overlay]);
-  const setLocal = useCallback((stateId: string, value: LocalValue) => setOverlay(current => applyLocal(current, stateId, value)), []);
+  const setLocal = useCallback((stateId: string, value: RuntimeLocalValue) => setOverlay(current => applyLocal(current, stateId, value)), []);
   const resetOverlay = useCallback(() => setOverlay(emptyOverlay), []);
   const refresh = useCallback(() => setTick(value => value + 1), []);
   return { house, overlay, status, error, environment, setLocal, setOverlay, resetOverlay, refresh, live, streaming };

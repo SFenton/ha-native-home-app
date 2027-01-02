@@ -5,7 +5,7 @@ import {
 } from '../src/shared/composition/components';
 import { compileCompositionDocument, supportedCompositionCapabilities } from '../src/shared/composition/compiler';
 import { decodeCompositionPublication } from '../server/composition';
-import { CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
+import { assertCompositionBounds, CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
 import type { ComponentEntry, ComponentRefNode, CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
 type J = Record<string, any>;
 const lit = <T>(value: T) => ({ type: 'literal' as const, value });
@@ -46,6 +46,44 @@ describe('expandRef', () => {
     const children = (out as J).children as CompositionNode[];
     expect(children.map(child => child.id)).toEqual([derivedId('home-guests', 'copy'), derivedId('home-guests', 'open')]);
     expect(children[0].id).toBe('home-guests~copy');
+  });
+
+  it('omits an unspecified reference width and still compiles capabilities from its bound values', () => {
+    const picture = node('map', 'picture-surface', { layout: { span: 1 }, props: {
+      size: { type: 'height', points: 300 }, label: lit('Map'), contentAspect: lit(1),
+      layers: [{ id: 'regions', kind: 'regions', items: lit([]), style: {} }], loadingText: 'Loading', unavailableText: 'Unavailable',
+    } });
+    const bound = entry('map', picture, {
+      params: [{ name: 'orientation', kind: 'value' }],
+      bindings: [{ param: 'orientation', nodeId: 'map', field: 'props/orientation' }],
+    }) as ComponentEntry;
+    const use = ref('home-map', 'map', { layout: {}, values: { orientation: { rotationDegrees: 180, flipHorizontal: false, flipVertical: false } } }) as ComponentRefNode;
+    expect(expandRef(use, bound).layout).toEqual({});
+    const document = fixture([use], [bound]);
+    expect(issuesOf(document)).toEqual([]);
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.surface-orientation@1');
+  });
+
+  it('checks bound fields without applying the authored wire budgets to repeated component expansions', () => {
+    const layers = Array.from({ length: 8 }, (_, index) => ({ id: `regions-${index}`, kind: 'regions', items: lit(Array.from({ length: 64 }, (_, i) => i)), style: {} }));
+    const picture = node('map', 'picture-surface', { props: {
+      size: { type: 'height', points: 300 }, label: lit('Map'), contentAspect: lit(1),
+      layers, loadingText: 'Loading', unavailableText: 'Unavailable',
+    } });
+    const bound = entry('map', picture, {
+      params: [{ name: 'orientation', kind: 'value' }],
+      bindings: [{ param: 'orientation', nodeId: 'map', field: 'props/orientation' }],
+    }) as ComponentEntry;
+    const uses = (prefix: string) => Array.from({ length: 75 }, (_, index) => ref(`${prefix}-${index}`, 'map', {
+      layout: {}, values: { orientation: { rotationDegrees: 180, flipHorizontal: false, flipVertical: false } },
+    }));
+    const document = fixture(uses('one'), [bound]);
+    document.pages.push({ ...document.pages[2], id: 'more', components: uses('two') as CompositionNode[] });
+    document.pages.push({ ...document.pages[2], id: 'last', components: uses('three') as CompositionNode[] });
+    expect(() => assertCompositionBounds(document)).not.toThrow();
+    expect(() => assertCompositionBounds(expandDocument(document))).toThrow(expect.objectContaining({ issues: [expect.objectContaining({ code: 'limit_exceeded' })] }));
+    expect(issuesOf(document)).toEqual([]);
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.surface-orientation@1');
   });
 
   it('changes nothing else: ids that name something outside the body stay as written', () => {
