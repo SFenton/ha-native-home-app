@@ -65,4 +65,3 @@ describe('the catalog is keyed by what an entry is', () => {
     expect(typeName(map)).toBe('Picture Surface');
   });
 });
-

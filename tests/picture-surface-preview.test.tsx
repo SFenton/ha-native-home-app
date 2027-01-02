@@ -43,3 +43,10 @@ it('shows unavailable for unresolved dynamic entity IDs and failed HTTP images',
   const http=render(<Preview2 document={story.document} house={story.house} overlay={emptyOverlay} onOverlayChange={()=>{}} mode="use" surface={{kind:'page',id:story.document.pages[0].id}} onSurfaceChange={()=>{}} onSelect={()=>{}} window={previewWindows[0]} bezel={false} httpConnected/>);
   await waitFor(()=>expect(http.container.querySelector('.sh-surface-note')?.textContent).toBe('Unavailable'));
 });
+
+it('uses appearance-aware badge inks and the exact 22px label offset', () => {
+  const story=pictureSurfaceStory(home.document as unknown as CompositionDocument);const node=story.document.pages[0].components[0];if(node.type!=='picture-surface')throw new Error('surface');node.props.image=undefined;
+  const overlay={...emptyOverlay,local:{selected:{type:'list' as const,value:['room-1']}}};
+  const view=render(<Preview2 document={story.document} house={story.house} overlay={overlay} onOverlayChange={()=>{}} mode="use" surface={{kind:'page',id:story.document.pages[0].id}} onSurfaceChange={()=>{}} onSelect={()=>{}} window={previewWindows[0]} bezel={false}/>);
+  expect(view.container.querySelector('[data-badge="room-1"] .sh-surface-badge-disc')).not.toBeNull();expect(view.container.querySelector('[data-badge="room-1"] .sh-surface-badge-text')?.getAttribute('font-weight')).toBe('700');expect(view.container.querySelector('[data-label="room-1"]')?.getAttribute('y')).toBe('22');expect(view.container.querySelector('[data-label="room-0"]')?.getAttribute('y')).toBe('0');
+});

@@ -143,4 +143,3 @@ describe('pull-down menus in Use', () => {
     expect(globalThis.document.activeElement).toBe(screen.getAllByRole('menuitemradio').at(-1));
   });
 });
-
