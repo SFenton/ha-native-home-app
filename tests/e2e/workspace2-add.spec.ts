@@ -571,8 +571,8 @@ test('the Add picker has Tiles, Templates and Entities at every width', async ({
   await expect(picker.getByRole('searchbox', { name: 'Search tiles, templates and entities' })).toBeVisible();
   await picker.getByRole('button', { name: 'Templates' }).click();
   const ready = picker.getByRole('list', { name: 'Ready-Made' });
-  await expect(ready.getByRole('listitem')).toHaveCount(14);
-  await expect(ready.locator('.w2-add-choice-name')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview', 'Weather Summary', 'Media Player Card', 'Remote D-Pad']);
+  await expect(ready.getByRole('listitem')).toHaveCount(15);
+  await expect(ready.locator('.w2-add-choice-name')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview', 'Weather Summary', 'Weather Forecast Sheet', 'Media Player Card', 'Remote D-Pad']);
 
   await expect(picker.getByTestId('saved-empty')).toHaveText('No templates yet. Choose Save as Template from a component’s More menu.');
 });
