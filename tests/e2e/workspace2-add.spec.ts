@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { isPhone, openChecksFromBar, openLibrary, openPagesList, openWorkspace, previewOrder, previewTile, seed, selectTile, snap } from './workspace2-helpers';
+import { isPhone, openChecksFromBar, openLibrary, openPagesList, openWorkspace, previewTile, seed, selectTile, snap } from './workspace2-helpers';
 
 test.beforeEach(async ({ request }) => { await seed(request); });
 
@@ -57,7 +57,9 @@ test('add a button, set it to call a service on an entity, without typing an id'
   console.log(`STEPS ${isPhone(page) ? 'phone' : 'desktop'}: ${steps}`);
 });
 
-const order = previewOrder;
+/** The titles the preview draws in reading order, including primary buttons and weather panels whose visible copy is not their title. */
+const order = (page: Page) => page.locator('[data-preview-root] .sh-placeholder-title, [data-preview-root] .sh-tile-title, [data-preview-root] section.sh-wx[aria-label], [data-preview-root] [data-type="primary-button"] > .sh-primary-button > span')
+  .evaluateAll(nodes => nodes.map(node => (node.matches('section.sh-wx') ? node.getAttribute('aria-label') : node.textContent)?.trim() ?? ''));
 const centre = async (locator: ReturnType<Page['locator']>) => { const box = (await locator.boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2, box }; };
 /** A control's box once two reads a frame apart agree. */
 const stable = async (locator: ReturnType<Page['locator']>) => {
