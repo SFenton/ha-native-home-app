@@ -31,7 +31,7 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
   const geometry = carouselLayout({ width, gap, itemCount: children.length, regular, textStep: textStepOf(context.textScale), presentation });
   const { pageCount, pageStops, snapStops, columns, rows, perPage, itemWidth, viewport, edgeInset } = geometry;
   const [page, setPage] = useState(0), anchor = useRef<string | undefined>(undefined), previousIds = useRef<readonly string[]>([]), pageRef = useRef(0), drag = useRef(0), active = Math.min(page, Math.max(0, pageCount - 1));
-  pageRef.current = active;
+  pageRef.current = page;
   const wasDecorative = useRef(decorative);
   useEffect(() => {
     if (wasDecorative.current && !decorative) { anchor.current = undefined; setPage(0); if (track.current) track.current.scrollLeft = 0; }

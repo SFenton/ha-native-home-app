@@ -22,8 +22,9 @@ function geometry() {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
     const index = Number(this.querySelector<HTMLElement>('[data-index]')?.dataset.index ?? this.dataset.index ?? 0);
     const track = this.closest<HTMLElement>('[data-carousel-track]');
-    const left = this.classList.contains('sh-carousel-cell') ? index * 204 - (track?.scrollLeft ?? 0) : 0;
-    const width = this.classList.contains('sh-carousel-cell') ? 196 : 400;
+    const cellWidth = track?.dataset.per === '1' ? 400 : 196;
+    const left = this.classList.contains('sh-carousel-cell') ? index * (cellWidth + 8) - (track?.scrollLeft ?? 0) : 0;
+    const width = this.classList.contains('sh-carousel-cell') ? cellWidth : 400;
     const height = Number(this.querySelector<HTMLElement>('[data-height]')?.dataset.height ?? this.dataset.height ?? 0);
     return { x: left, y: 0, left, right: left + width, top: 0, bottom: height, width, height, toJSON: () => ({}) };
   });
@@ -80,6 +81,18 @@ it('scrolls a retained keyed anchor to its new page and falls back to the neares
   staticView.rerender(draw(['a', 'c'], [], true));
   expect(staticView.getByRole('slider').getAttribute('aria-valuenow')).toBe('1');
   expect(staticTrack.scrollLeft).toBe(0);
+});
+it('falls back to the nearest earlier visible page when the last static page is hidden', () => {
+  geometry();
+  const view = render(draw(['a', 'b', 'c'], [], true));
+  const track = view.container.querySelector<HTMLElement>('[data-carousel-track]')!;
+  fireEvent.keyDown(track, { key: 'End' });
+  expect(view.getByRole('slider').getAttribute('aria-valuenow')).toBe('3');
+  expect(track.scrollLeft).toBe(816);
+  view.rerender(draw(['a', 'b'], [], true));
+  expect(view.getByRole('slider').getAttribute('aria-valuenow')).toBe('2');
+  expect(track.querySelector('[data-current]')?.textContent).toBe('b');
+  expect(track.scrollLeft).toBe(408);
 });
 it('remeasures downward up to 100 items and measures the first 100 virtual items immediately', () => {
   geometry();
