@@ -15,6 +15,7 @@ import homeDomains from '../src/preview2/fixtures/home-domains.json';
 import deviceControls from '../src/preview2/fixtures/device-controls.json';
 import { deviceHouse } from '../src/preview2/fixtures/device-house';
 import { compositionChildren } from '../src/shared/composition/schema';
+import { GlyphByName, hasGlyph } from '../src/preview2/nodes/shared';
 
 afterEach(() => { cleanup(); renderProbe.onNode = undefined; });
 
@@ -67,6 +68,22 @@ const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-
 const deviceTypes = ['settings-control', 'vacuum-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
 
 describe('Preview2 node registry', () => {
+  it('renders every eyedropper spelling as a pipette SVG rather than the fallback', () => {
+    for (const name of ['eyedropper', 'eyedropper.halffull', 'eyedropper.full']) {
+      expect(hasGlyph(name)).toBe(true);
+      const view = render(<GlyphByName name={name}/>);
+      const svg = view.container.querySelector('svg')!;
+      expect(svg.getAttribute('data-icon')).toBe(name);
+      expect(svg.getAttribute('data-icon-missing')).toBeNull();
+      expect(svg.classList.contains('lucide-pipette')).toBe(true);
+      view.unmount();
+    }
+  });
+  it('stretches rows and bound controls in vertical stacks without changing horizontal stacks', () => {
+    const css = readFileSync(path.resolve(__dirname, '../src/preview2/nodes/parts.css'), 'utf8');
+    expect(css).toContain('.sh-stack-body[data-axis=vertical] > .sh-node:is([data-type=state-tile], [data-type=tile-grid], [data-type=row], [data-type=bound-control]) { align-self: stretch; }');
+    expect(css).not.toContain('.sh-stack-body[data-axis=horizontal] > .sh-node:is([data-type=row], [data-type=bound-control])');
+  });
   it('draws every phase-1 node type from a fixture node, and no placeholder for it', () => {
     expect([...drawnTypes]).toEqual(expect.arrayContaining([...phaseOne, 'account-header', ...deviceTypes]));
     for (const type of phaseOne) {
