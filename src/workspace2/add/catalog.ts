@@ -3,6 +3,7 @@ import { createId as uid } from '../../shared/ids';
 import { stylePresets, stylePreset, type StateStyleDefinition } from '../../shared/composition/state-styles';
 import { newStateTile } from '../../shared/composition/state-style-library';
 import { newRepeat } from './repeat';
+import { newCarousel } from './carousel';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
 import { templates, templateById, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
 
@@ -106,6 +107,7 @@ const entries: readonly Entry[] = [
   { type: 'overlay', name: 'Overlay', glyph: 'layers', make: () => ({ sources: [], node: { ...base('overlay', 'New overlay'), type: 'overlay', props: { anchors: [] }, children: [{ ...base('text', 'Base'), type: 'text', props: { value: literal('Base'), style: 'body', unavailableText: 'Unavailable' } }] } }) },
   // The generic parts (`sh.stack@1`, `sh.symbol-part@1`): a row or column, a plain shape and a symbol. No kit: each starts as the smallest useful part.
   { type: 'stack', name: 'Stack', glyph: 'layout-list', make: () => ({ sources: [], node: { ...base('stack', 'New stack'), type: 'stack', props: { axis: 'vertical', spacing }, children: [] } }) },
+  { type: 'carousel', name: 'Carousel', glyph: 'panels-top-left', make: () => ({ sources: [], node: newCarousel() }) },
   // A template drawn once for each record of a records flow (`sh.repeat@1`).
   { type: 'repeat', name: 'Repeat', glyph: 'repeat', make: ({ document, entityId }) => newRepeat(document, entityId) },
   { type: 'shape', name: 'Shape', glyph: 'shapes', make: () => ({ sources: [], node: { ...base('shape', 'New shape'), type: 'shape', props: { form: 'capsule', width: 48, height: 8, fill: { type: 'solid-rgb', red: 142, green: 142, blue: 147 } } } }) },
@@ -235,7 +237,7 @@ export type PaletteKind = 'components' | 'controls';
 /** What each palette offers, in order. */
 export const paletteGroups: Record<PaletteKind, readonly { id: string; title: string; keys: readonly string[] }[]> = {
   components: [
-    { id: 'layout', title: 'Layout', keys: ['section', 'tile-grid', 'status-rail', 'local-tabs', 'overlay', 'stack', 'repeat'] },
+    { id: 'layout', title: 'Layout', keys: ['section', 'tile-grid', 'status-rail', 'local-tabs', 'overlay', 'stack', 'carousel', 'repeat'] },
     { id: 'tiles', title: 'Tiles', keys: ['navigation-tile', 'state-tile'] },
     { id: 'content', title: 'Content', keys: ['row', 'text', 'readout', 'video', 'map', 'symbol', 'shape', 'chart', 'linear-gauge', 'dial', 'dial-control', 'arc-track'] },
     { id: 'ready-made', title: 'Ready-Made', keys: templates.map(template => template.id) },

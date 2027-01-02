@@ -3,13 +3,14 @@ Templates
 0
 No templates yet. Choose Save as Template from a component’s More menu.
 Layout
-7
+8
 Section
 Tile grid
 Status rail
 Tabs
 Overlay
 Stack
+Carousel
 Repeat
 Tiles
 2
@@ -30,7 +31,7 @@ Dial
 Dial Control
 Arc
 Ready-Made
-11
+12
 Light Tile
 Switch / Power Tile
 Security System
@@ -42,6 +43,7 @@ Blind / Cover Tile
 Camera Tile
 Camera Viewer
 Room Overview
+Weather Summary
 Drag onto the page, or click to add after the selection.
 
 [names]

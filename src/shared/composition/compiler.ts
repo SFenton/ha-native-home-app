@@ -2,7 +2,7 @@ import { z } from 'zod/v4';
 import { BOUND_INPUT_CAPABILITY, boundControlActions, boundControlProps, boundControlRequiredActions, boundControlRequiredProps, kindDependentActions, kindDependentProps } from './bound-control';
 import { settingsDomain, settingsDestination, settingsItem, settingsFixedItems, type SettingsKind } from './settings';
 import { CLIMATE_MENUS_CAPABILITY, CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_CAPABILITY, CLIMATE_TOGGLE_PROJECTION, climateCapabilities, climateCapability, validateClimateControl, validateClimateInputs, type ClimateProps } from './climate';
-import { bodyCount, bodyHeight, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, isSourceKey, ownedSources, readField,
+import { bodyCount, bodyHeight, bodyNodes, checkedBody, childLists, COMPONENT_LIMITS, COMPONENT_REF_CAPABILITY, COMPONENT_VALUES_CAPABILITY, derivedId, fieldsOverlap, expandDocument, expandRef, expandSources, fieldKind, findNode, findNodePath, isSourceKey, ownedSources, readField,
   type DocumentSource } from './components';
 import { baseTextStyles, compositionChildren, compositionDocumentSchema, type CompositionAction, type CompositionDocument, type CompositionGroups,
   climateMenusControlNodeSchema, climateToggleControlNodeSchema, isBedSideDialControlNode,
@@ -31,7 +31,8 @@ import { pendingCompositionCapabilities } from './pending';
 import { streamIssues, type PlayerAction } from './stream';
 
 import { checkPipelineProvider, checkPipelineRead, checkPipelineSource, checkRepeatProvider } from './pipeline/compile';
-import { checkRepeat, REPEAT_PAGING_OPTIONS, REPEAT_PRESENTATION, usesRepeatPagingOptions, usesRepeatPresentation } from './repeat';
+import { checkRepeat, REPEAT_PRESENTATION, usesRepeatPresentation } from './repeat';
+import { checkCarouselOptions } from './carousel';
 import { repeatChildRole, repeatHost } from './repeat-collection';
 import { checkChartOperandKind, checkChartSource } from './chart-source';
 import { tileInkDefault } from './tile-ink-gate';
@@ -166,7 +167,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.pinned-tabs@1', 'sh.supporting-text-styles@1', 'sh.section-title@1', 'sh.surface-title-source@1',
   'sh.shell-header@1',
   'sh.collection-navigation@1',
-  'sh.info-box@1', 'sh.status-pill@1', 'sh.paged-row@1',
+  'sh.info-box@1', 'sh.status-pill@1', 'sh.carousel@1',
   'sh.schedule-date-fields@1', SCHEDULE_EDITOR_CAPABILITY,
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.status-rail@1',
@@ -201,7 +202,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   DIAL_SYSTEM_INK_CAPABILITY, DIAL_TEMPERATURE_COMMAND_CAPABILITY,
   'sh.tile-artwork@1', 'sh.inline-alert@1',
   TILE_LAYOUT_OPTIONS_CAPABILITY, TILE_SWIPE_OPTIONS_CAPABILITY, SHEET_MODAL_PUSH_CAPABILITY, COMPONENT_VALUES_CAPABILITY,
-  `sh.${REPEAT_PAGING_OPTIONS}@1`, `sh.${REPEAT_PRESENTATION}@1`,
+  `sh.${REPEAT_PRESENTATION}@1`,
   'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
   'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', 'sh.text-ticker-wrap@1',
   WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
@@ -221,7 +222,7 @@ const unsupported: Record<string, string> = {
   'info-box': 'info-box', 'content-unavailable': 'content-unavailable', 'arc-spinner': 'arc-spinner',
   'pending-value-bar': 'pending-value-bar', 'modal-tab-bar': 'modal-tab-bar', 'sheet-edit-toolbar': 'forms',
   'floating-action-bar': 'floating-action-bar', 'schedule-date-fields': 'schedule-date-fields',
-  'paged-row': 'paged-row', 'content-image': 'content-image',
+  'content-image': 'content-image',
 };
 /** The texts an operand is certain to be able to draw: a literal text, or any such text a rule can give. A text read from an entity cannot be told ahead. */
 function literalTexts(value: Operand): string[] {
@@ -1166,6 +1167,15 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   function placementRefused(root: CompositionNode, depth: number, grid: boolean): boolean {
     if (grid && (root.type === 'settings-link' || root.type === 'account-header')) return true;
     if (depth > 1 && (root.type === 'form' || root.type === 'pinned-actions')) return true;
+    const forbidden = (node: CompositionNode, seen = new Set<string>()): boolean => {
+      if (node.type === 'carousel' || node.type === 'status-rail' || node.type === 'repeat' && node.props.axis === 'horizontal') return true;
+      if (node.type === 'component-ref' && !seen.has(node.componentId)) {
+        seen.add(node.componentId); const entry = library.get(node.componentId);
+        return Boolean(entry && forbidden(entry.node, seen));
+      }
+      return compositionChildren(node).some(child => forbidden(child, new Set(seen)));
+    };
+    if (carouselContext && forbidden(root)) return true;
     return root.type === 'local-tabs' && depth !== 1 && Boolean(root.props.scopeProviderId || root.props.pinned);
   }
   /** The pointer of what makes a child the wrong kind for its container: the reference's `componentId` when the body decides, else the node's `type`. */
@@ -1345,8 +1355,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       else if (a11y.element !== 'group') add('invalid_combination', `${p}/a11y/element`);
       const taps = (nodes: CompositionNode[], path: string) => nodes.forEach((child, index) => {
         const shown = view(child);
-        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'state-tile', 'row', 'settings-link', 'schedule-editor'].includes(shown.type)
-          || (shown.type === 'status-pill' && shown.action !== undefined)
+        if (shown.type === 'carousel' || shown.type === 'repeat') return;
+        if (['primary-button', 'bound-control', 'local-control', 'navigation-tile', 'state-tile', 'status-pill', 'row', 'settings-link', 'schedule-editor'].includes(shown.type)
           || (shown.type === 'inline-alert' && shown.action !== undefined)
           || (shown.type === 'stack' && shown.action !== undefined)) add('invalid_combination', `${path}/${index}/type`);
         else taps(compositionChildren(shown), `${path}/${index}/children`);
@@ -1367,11 +1377,11 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const props = item.props, base = `${p}/props`;
     const host = repeatHost({ children: surfaceComponents }, item);
     if (props.layout) require('repeat-collection');
+    if (props.layout === 'horizontal-carousel') require('carousel');
     if (props.layout && props.limit && props.limit > (host === 'page' || host === 'strip' && props.key ? 500 : 100)) add('limit_exceeded', `${base}/limit`);
     if (props.limit && props.limit > (props.loadMore ? 200 : 100) && !props.layout) require('repeat-collection');
     if (props.layout && host === 'strip' && !props.key && (props.limit ?? 100) > 100) add('limit_exceeded', `${base}/limit`);
     const consumers = repeatConsumers.get(props.providerId) ?? []; consumers.push(Boolean(props.layout)); repeatConsumers.set(props.providerId, consumers);
-    if (item.props.paging && usesRepeatPagingOptions(item.props.paging)) require(REPEAT_PAGING_OPTIONS);
     if (usesRepeatPresentation(item.props)) require(REPEAT_PRESENTATION);
     if (repeatScope) add('invalid_combination', `${p}/type`);
     const found = checkRepeat(item, p);
@@ -1813,6 +1823,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (found.enabledWhen) enabled(found.enabledWhen, at);
   }
   /** `single` makes `items` hold the one node whose own pointer is `path` (a library entry's `node`), not a list at `path`. */
+  let carouselContext = false;
   function components(items: CompositionNode[], path: string, depth = 1, grid = false, single = false) {
     if (depth === 1 && onPage && !inBody) surfaceComponents = items;
     if (depth === 1) {
@@ -1829,6 +1840,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     items.forEach((item, index) => {
       const p = single ? path : `${path}/${index}`;
+      if (carouselContext && (item.type === 'carousel' || item.type === 'status-rail' || item.type === 'repeat' && item.props.axis === 'horizontal')) add('invalid_combination', `${p}/type`);
+      if (repeatScope && item.type === 'carousel') add('invalid_combination', `${p}/type`);
       if (++nodes > 4096 || depth > 12) add('limit_exceeded', p);
       register('node', item.id, `${p}/id`);
       visibility(item as Visibility, p);
@@ -1920,8 +1933,14 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (item.props.detail !== undefined) binding(item.props.detail, 'string', `${p}/props/detail`);
           if (typeof item.props.tone === 'object') ruleSlot(item.props.tone, `${p}/props/tone`);
           break;
-        case 'paged-row':
-          require('paged-row'); components(item.children, `${p}/children`, depth + 1); forbidRules(item.children, `${p}/children`); break;
+        case 'carousel': {
+          require('carousel');
+          issues.push(...checkCarouselOptions(item.props, `${p}/props`));
+          const previous = carouselContext; carouselContext = true;
+          components(item.children, `${p}/children`, depth + 1);
+          carouselContext = previous;
+          break;
+        }
         case 'section':
           require('section');
           if (item.props.presentationProviderId) require('presentation-providers');
@@ -2218,7 +2237,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           if (new Set(item.props.modes).size !== item.props.modes.length) add('invalid_combination', `${p}/props/modes`);
           if (!item.props.modes.includes(item.props.initialMode)) add('invalid_combination', `${p}/props/initialMode`);
           if (new Set(item.props.highlights).size !== item.props.highlights.length) add('invalid_combination', `${p}/props/highlights`);
-          if (item.action && item.props.panel !== 'summary') add('invalid_combination', `${p}/action`);
+          if (item.action) add('invalid_combination', `${p}/action`);
           if (item.action) action(item.action, `${p}/action`);
           break;
         case 'climate-control':

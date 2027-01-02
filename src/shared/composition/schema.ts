@@ -33,6 +33,7 @@ import { httpRequestAction, httpRequestRef, remoteImageA11y, remoteImageProps } 
 import { presentActionSchema, presentParametersSchema } from './present-action';
 import { structuredReadSchema } from './structured-read';
 import { repeatCollectionProps } from './repeat-collection';
+import { carouselPresentationFields } from './carousel';
 
 export { badgeSchema };
 
@@ -174,7 +175,7 @@ const statusPillPropsSchema = object({ value: textValue(2000, true), detail: tex
 const statusPill = object({ ...node, type: z.literal('status-pill'), icon: symbolSlot,
   props: statusPillPropsSchema, action: ruledHomeNavigation.optional(), ...badgeField });
 export type StatusPillNode = z.infer<typeof statusPill>;
-const pagedRowProps = object({ perPage: integer(1, 8), pageLabel: label, showsIndicator: z.boolean() });
+const carouselProps = object({ ...carouselPresentationFields, spacing: space });
 const climateNode = object({ ...node, type: z.literal('climate-control'), props: climatePropsSchema, action: homeNavigationAction.optional() });
 const bedroomControl = object({ ...node, type: z.literal('bedroom-control'),
   props: z.discriminatedUnion('control', [...bedroomPropsSchema.options, ...bedroomTileSchemas(navigationAction)]) });
@@ -677,7 +678,7 @@ const weatherMode = z.enum(['condition', 'precipitation', 'wind']);
 const weatherPanel = object({
   ...node, type: z.literal('weather-panel'),
   props: object({
-    sourceId: id, panel: z.enum(['summary', 'hero', 'briefing', 'hourly', 'daily', 'highlights']),
+    sourceId: id, panel: z.enum(['hero', 'briefing', 'hourly', 'daily', 'highlights']),
     modes: z.array(weatherMode).min(1).max(3), initialMode: weatherMode,
     highlights: z.array(z.enum(['aqi', 'precipitation', 'accumulation', 'humidity', 'cloud',
       'feels', 'uv', 'wind', 'sun', 'visibility', 'pressure'])).max(11),
@@ -783,18 +784,6 @@ export type ShapeNode = z.infer<typeof shapeNode>;
 // MARK: Repeat (`sh.repeat@1`)
 
 /**
- * How a horizontal repeat is cut into pages (`sh.repeat@1`): how many items a page holds in a compact and in a regular-width window (at most 12), the factor
- * the count is scaled by at each of four text sizes (default, large, extra large and the accessibility sizes, each no larger than the one before) down to
- * `minimum` items, whether a page indicator and previous and next buttons show (buttons only in a regular-width window), and the name VoiceOver gives the pager.
- */
-const repeatPaging = object({
-  compact: integer(1, 12), regular: integer(1, 12),
-  scaleByTextSize: z.array(z.number().gt(0).max(1)).length(4).optional(),
-  minimum: integer(1, 12).optional(), indicator: z.boolean().optional(), buttons: z.enum(['never', 'regular-width']).optional(), label: title.optional(),
-  sizing: z.literal('window-class').optional(), buttonPlacement: z.literal('edges').optional(),
-  previousLabel: title.optional(), nextLabel: title.optional(),
-});
-/**
  * A list drawn from a flow or a model record set (`sh.repeat@1`): one copy of its first child for every record from `providerId`, up to `limit`. Inside that child
  * `item` reads a field of the record and `index` its position, checked against the provider's schema. The optional second child is drawn `placeholder.count`
  * times while the flow has not answered; it has no record, so only `index` is allowed in it. The five words say what shows with no list: loading, nothing in
@@ -805,7 +794,7 @@ const repeatProps = object({
   ...repeatCollectionProps,
   providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 500).optional(),
   recordSet: z.enum(weatherRecordSetKinds).optional(),
-  paging: repeatPaging.optional(), loadMore: object({ label:z.string().max(240).optional(),loadingLabel:z.string().max(240).optional(),retryLabel:z.string().max(240).optional(),trigger:z.enum(['button','near-end']) }).optional(), truncatedText:z.string().max(240).optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
+  loadMore: object({ label:z.string().max(240).optional(),loadingLabel:z.string().max(240).optional(),retryLabel:z.string().max(240).optional(),trigger:z.enum(['button','near-end']) }).optional(), truncatedText:z.string().max(240).optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
   cellMinHeight: integer(1, 320).optional(), messageMinHeight: integer(1, 320).optional(),
   messageStyle: z.enum(['leading-footnote']).optional(), stalePresentation: z.enum(['hidden']).optional(),
   loadingText: title, emptyText: title, unavailableText: title, errorText: title, staleText: title,
@@ -814,7 +803,6 @@ export type RepeatProps = z.infer<typeof repeatProps>;
 export type RepeatNode = {
   id: string; title: string; type: 'repeat'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; props: RepeatProps; children: CompositionNode[];
 };
-export type RepeatPaging = z.infer<typeof repeatPaging>;
 
 // MARK: Chart and linear gauge (`sh.chart@1`, `sh.linear-gauge@1`)
 /** One point of an inline series: the label under it and its value, which is `null` where it is not known. */
@@ -1103,8 +1091,8 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
   id: string; title: string; type: 'section'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: z.infer<typeof sectionProps>; children: CompositionNode[];
 } | {
-  id: string; title: string; type: 'paged-row'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
-  props: z.infer<typeof pagedRowProps>; children: CompositionNode[];
+  id: string; title: string; type: 'carousel'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
+  props: z.infer<typeof carouselProps>; children: CompositionNode[];
 } | {
   id: string; title: string; type: 'local-tabs'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: { stateId: string; transition: 'canonical-swap@1'; resetOnPresentation?: boolean; pinned?: boolean;
@@ -1132,7 +1120,7 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
   pinnedActions.extend({ children: z.array(compositionNodeSchema).max(1).optional() }),
   infoBox, inlineAlert, statusPill, scheduleEditor,
-  object({ ...node, type: z.literal('paged-row'), props: pagedRowProps, children: z.array(compositionNodeSchema).max(100) }),
+  object({ ...node, type: z.literal('carousel'), props: carouselProps, children: z.array(compositionNodeSchema).min(1).max(100) }),
   object({ ...node, type: z.literal('section'), props: sectionProps, children: z.array(compositionNodeSchema).max(100) }),
   object({ ...node, type: z.literal('local-tabs'), props: object({ stateId: id, transition: z.literal('canonical-swap@1'), resetOnPresentation: z.boolean().optional(), pinned: z.boolean().optional(),
     scopeProviderId: id.optional(), showsSelector: z.boolean().optional(), retainsAutomaticSelection: z.boolean().optional(),
@@ -1157,7 +1145,7 @@ export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   dialNode, arcTrackNode, avatarNode, dialControlNode,
 ])) as unknown as z.ZodType<CompositionNode>;
 export function compositionChildren(node: CompositionNode): CompositionNode[] {
-  return node.type === 'tile-grid' || node.type === 'overlay' || node.type === 'stack' || node.type === 'repeat' || node.type === 'section' || node.type === 'status-rail' || node.type === 'paged-row' ? node.children
+  return node.type === 'tile-grid' || node.type === 'overlay' || node.type === 'stack' || node.type === 'repeat' || node.type === 'section' || node.type === 'status-rail' || node.type === 'carousel' ? node.children
     : node.type === 'local-tabs' ? [...node.tabs.flatMap(tab => tab.children), ...(node.blocks ?? []).flatMap(block => block.children)]
       : node.type === 'pinned-actions' ? node.children ?? [] : [];
 }

@@ -27,6 +27,8 @@ Camera Viewer
 A responsive generic video viewer with player controls.
 Room Overview
 A generic overview of two lights and a sensor.
+Weather Summary
+An editable weather card with a current condition and hourly forecast.
 Saved
 Lamp Row
 2

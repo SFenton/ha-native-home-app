@@ -242,67 +242,6 @@ it('converts Weather Briefing atomically and allows the Repeat source to be insp
   inspector.unmount();
 });
 
-it('converts only the selected Summary and previews its loading and ready states from one Weather source', () => {
-  const { document }: { document: CompositionDocument } = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-summary-current.json'), 'utf8'));
-  const original: CompositionNode = {
-    id: 'weather-summary', type: 'weather-panel', title: 'Weather', layout: { span: 1, foldSide: 'leading' },
-    visibleWhen: { type: 'exists', value: { type: 'literal', value: true } }, whenUnknown: 'keep',
-    action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' },
-    props: { sourceId: 'weather-demo', panel: 'summary', modes: ['condition'], initialMode: 'condition', highlights: [], compactHours: 6, regularHours: 9,
-      labels: { loading: 'Fetching hours', empty: 'No hours', stale: 'Saved hours', error: 'Hours unavailable', open: 'Open forecast.' } },
-  };
-  document.pages[2].components.unshift(original);
-  let draft = document;
-  const inspector = render(<Project.Live document={document} seen={next => { draft = next; }}>{ws => {
-    const entry = ws.index!.entries.get(`node:${original.id}`)!;
-    return <PropertiesPanel ws={{ ...ws, target: { kind: 'node', key: entry.key, path: entry.path } }}
-      onClose={() => {}} onOpenProject={() => {}} onError={message => { throw Error(message); }}/>;
-  }}</Project.Live>);
-  fireEvent.click(screen.getByRole('button', { name: 'Convert to Editable Weather Summary' }));
-  inspector.unmount();
-  const [summary, ...siblings] = draft.pages[2].components;
-  expect(summary).toMatchObject({ id: original.id, title: original.title, layout: original.layout, type: 'stack',
-    visibleWhen: original.visibleWhen, whenUnknown: original.whenUnknown, action: original.action,
-    children: [{ type: 'stack' }, { type: 'text' }, { type: 'repeat', props: { providerId: 'weather-demo', recordSet: 'weather-hourly' } }] });
-  expect(siblings).toEqual(document.pages[2].components.slice(1));
-  expect(draft.dataSources).toEqual(document.dataSources);
-  expect(draft.modals).toEqual(document.modals);
-  expect(compileCompositionDocument(draft).capabilities).toEqual(expect.arrayContaining([
-    'sh.repeat-paging-options@1', 'sh.repeat-presentation@1', 'sh.stack-background-action@1',
-    'sh.text-ticker-wrap@1', 'sh.weather-hourly-records@1', 'sh.weather-summary-reads@1',
-  ]));
-
-  const house = (hourlyForecast: NativeForecast[] | undefined, dailyForecast?: NativeForecast[], weatherBriefing?: NativeWeatherBriefing) =>
-    houseFrom({ states: [{ entityId: 'weather.demo_forecast', name: 'Forecast', state: 'partlycloudy', temperature: -2.5,
-      unit: '°C', hourlyForecast, dailyForecast, weatherBriefing }] });
-  const shown = mount(draft, summary, 'use', {});
-  const card = shown.container.querySelector('[data-stack-background]')!;
-  expect(screen.getByRole('button', { name: 'Open forecast. Weather Unavailable, --' })).toBeTruthy();
-  expect(within(card as HTMLElement).getByRole('status').textContent).toBe('Fetching hours');
-  expect(card.querySelectorAll('[data-form="capsule"]')).toHaveLength(72);
-  expect(card.querySelectorAll('.sh-stack-divider')).toHaveLength(1);
-  expect(screen.queryByRole('group', { name: /^Today / })).toBeNull();
-
-  const datetime = '2026-11-25T12:00:00Z';
-  const hours = [{ datetime, condition: 'sunny', temperature: 19 }];
-  const today = [{ datetime, condition: 'rainy', temperature: 16.5, templow: -2.5 }];
-  shown.updateHouse(house(hours, today, { headline: 'Rain', symbol: 'cloud.rain.fill', symbolRole: 'condition', sentences: ['Rain this afternoon.'] }));
-  expect(screen.getByRole('button', { name: 'Open forecast. Partly Cloudy, -2°C' })).toBeTruthy();
-  expect(screen.getByText('-2°').closest('[aria-hidden=true]')).toBeTruthy();
-  expect(screen.getByRole('group', { name: 'Today Rain H:17° L:-2°' })).toBeTruthy();
-  expect(screen.getByRole('group', { name: 'Now Sunny 19°C' })).toBeTruthy();
-  expect(screen.getByText('Rain this afternoon.')).toBeTruthy();
-  expect(card.querySelectorAll('.sh-stack-divider')).toHaveLength(2);
-  expect(screen.queryByText('Fetching hours')).toBeNull();
-
-  shown.updateHouse(house([], []));
-  expect(within(card as HTMLElement).getByRole('status').textContent).toBe('No hours');
-  expect(card.querySelectorAll('.sh-stack-divider')).toHaveLength(1);
-  shown.updateHouse(house(undefined, []));
-  expect(within(card as HTMLElement).getByRole('status').textContent).toBe('Unable to load Pirate Weather hourly forecast.');
-  expect(shown.calls).toEqual([]);
-});
-
 it('renders only a supplied frozen forecast narrative, ordered and read once, without running a flow', () => {
   const envelope = JSON.parse(readFileSync(path.join(corpus, '../accept/weather-briefing-repeat.json'), 'utf8'));
   const document: CompositionDocument = envelope.document;

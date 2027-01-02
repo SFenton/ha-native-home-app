@@ -32,17 +32,17 @@ describe('Home primitives and exact closure', () => {
       catch (error) { expect(error).toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ pointer })]) }); }
     };
     invalid(value => {
-      const summary = value.pages[0].components[1];
+      const summary = value.modals[1].components[0];
       if (summary.type === 'weather-panel') summary.props.sourceId = 'fixture-status';
-    }, '/document/pages/0/components/1/props/sourceId');
+    }, '/document/modals/1/components/0/props/sourceId');
     invalid(value => {
-      const summary = value.pages[0].components[1];
+      const summary = value.modals[1].components[0];
       if (summary.type === 'weather-panel') summary.props.modes = ['wind'];
-    }, '/document/pages/0/components/1/props/initialMode');
+    }, '/document/modals/1/components/0/props/initialMode');
     invalid(value => {
-      const summary = value.pages[0].components[1];
+      const summary = value.modals[1].components[0];
       if (summary.type === 'weather-panel') summary.props.modes = ['condition', 'condition'];
-    }, '/document/pages/0/components/1/props/modes');
+    }, '/document/modals/1/components/0/props/modes');
     invalid(value => {
       const highlights = value.modals[1].components[2];
       if (highlights.type === 'weather-panel') highlights.props.highlights = ['wind', 'wind'];

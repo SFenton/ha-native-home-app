@@ -42,8 +42,7 @@ export function assertGenericTemplateEntry(entry: ComponentEntry): void {
   };
   walk(entry.node);
   if (entry.sources?.some(source => source.kind !== 'ha-entity' && source.model !== 'stream@1')) throw new Error('Template sources must be ha-entity or stream@1.');
-  if (entry.flows?.some(source => source.kind !== 'model' || source.model !== 'pipeline@1' || !['entities', 'none'].includes(source.inputs.request.type))) throw new Error('Template flows must be generic pipeline entities or none.');
-
+  if (entry.flows?.some(source => source.kind !== 'model' || source.model !== 'pipeline@1' || !['ha-subscription', 'entity-attribute', 'entities', 'none'].includes(source.inputs.request.type))) throw new Error('Template flows must be read-only.');
 }
 
 /** The first bound field is the argument's default, as for any other saved component. */

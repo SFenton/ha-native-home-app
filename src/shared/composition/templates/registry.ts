@@ -9,13 +9,13 @@ import { lightDetail } from './light-detail';
 import { lockTile } from './lock-tile';
 import { doorTile } from './door-tile';
 import { coverTile } from './cover-tile';
+import { weatherSummary } from './weather-summary';
 import { assertGenericTemplateEntry, numberedSuffix } from './parts';
 import type { MakerTemplate } from './types';
 import { bodyNodes, findNode, readField } from '../components';
 import { roomOverview } from './room-overview';
 
-export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer, roomOverview];
-
+export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer, roomOverview, weatherSummary];
 for (const template of templates) assertGenericTemplateEntry(template.entry);
 export const templateById = (id: string): MakerTemplate | undefined => templates.find(template => template.id === id);
 export const quickAddTemplate = (domain: string, deviceClass?: string): MakerTemplate | undefined => templates.find(template => template.quickAdd.includes(domain) && (!template.quickAddClasses || template.quickAddClasses.includes(deviceClass ?? '')) && (!template.quickAddExcept || !template.quickAddExcept.includes(deviceClass ?? '')));
@@ -61,8 +61,10 @@ export function matchesTemplateEntry(entry: ComponentEntry, template: MakerTempl
     return node.type === 'stack' && node.children.some(child => child.type === 'overlay') && Boolean(entry.sources?.some(source => source.kind === 'model' && source.model === 'stream@1'));
   }
   if (expected.type === 'stack') {
-    const bindings = template.entry.bindings?.filter(binding => binding.nodeId && binding.field.includes('/target/')) ?? [];
-    if (!bindings.length) return false;
+    const bindings = template.entry.bindings?.filter(binding => binding.nodeId && binding.field.startsWith('action/')) ?? [];
+    if (!bindings.length) {
+      return Boolean(template.entry.sources?.length && template.entry.sources.every(source => entry.sources?.some(owned => owned.id === source.id))) && Boolean(template.entry.flows?.every(flow => entry.flows?.some(owned => owned.id === flow.id))) && Boolean(template.entry.bindings?.every(binding => entry.bindings?.some(own => own.param === binding.param && own.sourceId === binding.sourceId && own.field === binding.field)));
+    }
     const currentBindings = new Map<string, string>();
     for (const binding of bindings) {
       if (!binding.nodeId) return false;

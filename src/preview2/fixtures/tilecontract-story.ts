@@ -89,7 +89,7 @@ const swipePage = () => page('page-tc-swipe', 'Swipe', [
     })),
     stateTile('tc-garage', 'Garage', 'cover.demo_tc_garage', 'door.garage.closed', null, { styleId: doorStyle.id }),
   ]),
-  { id: 'tc-row', title: 'Sideways', type: 'paged-row', layout: { span: 1 }, props: { perPage: 2, pageLabel: 'Page', showsIndicator: true }, children: [
+  { id: 'tc-row', title: 'Sideways', type: 'carousel', layout: { span: 1 }, props: { sizing: { type: 'count', compact: 2, regular: 2 }, spacing: { type: 'token', name: 'm' }, snap: 'page', label: 'Page', indicator: 'dots' }, children: [
     stateTile('tc-row-cover', 'Row Blinds', 'cover.demo_tc_blinds', 'blinds.horizontal.open', swipeOf(percent, {
       value: read('tc-e-blinds', ['attributes', 'current_position']), action: service('cover', 'set_cover_position', 'cover.demo_tc_blinds', 'position'), label: 'position', format: '{value}%',
     }), { styleId: 'blind' }),

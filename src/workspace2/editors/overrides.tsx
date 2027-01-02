@@ -19,7 +19,7 @@ import { FallbackTab, OpensOn } from '../expr/OpensOn';
 import { EmptyMessageRow, isList, RefreshableRow, RowsFromRow, StateText } from '../data/ListStates';
 import { RecordsFromRow } from '../data/RecordsFrom';
 import { FormPresentationRow } from '../FormPresentationRow';
-import type { CompositionNode, RepeatNode, RepeatPaging } from '../../shared/composition/schema';
+import type { CompositionNode } from '../../shared/composition/schema';
 import { FormFlowFallbackRow, FormFlowRow } from '../flow-form/FormFlowRow';
 import { FollowControlsRows } from './FollowControlsRows';
 import { HttpRequestPicker } from '../connections/HttpRequestPicker';
@@ -39,17 +39,7 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
   const { document, onChange } = useRows();
   const node = valueAt(document, path) as { type?: string; title?: string; binding?: { sourceId?: string } } | undefined;
   const names = useEntityNames();
-  const paging = node?.type === 'repeat' ? (node as RepeatNode).props.paging : undefined;
   const stack = node?.type === 'stack' ? node as Extract<CompositionNode, { type: 'stack' }> : undefined;
-  const setPaging = (value: RepeatPaging) => onChange(replaceAt(document, [...path, 'props', 'paging'], value));
-  const pagingButtonName = (key: 'previousLabel' | 'nextLabel', fallback: string): RowOverride => ({ label }) => {
-    if (paging?.buttons !== 'regular-width') return null;
-    return <LabeledRow label={label}><TextInput label={label} value={paging[key] ?? ''} placeholder={fallback} maxLength={240} onCommit={raw => {
-      const { [key]: _name, ...rest } = paging;
-      const name = raw.trim();
-      setPaging(name ? { ...rest, [key]: name } : rest);
-    }}/></LabeledRow>;
-  };
   const optionalChoice = (fallback: string, choice: { value: string; label: string }): RowOverride => ({ path: at, value, label }) => {
     const parent = at.slice(0, -1);
     const key = String(at.at(-1));
@@ -117,33 +107,13 @@ export function useDeepRows(path: EditorPath): Record<string, RowOverride> {
     } : {}),
     // The Repeat (`sh.repeat@1`): the records flow it draws, and the five words of its states.
     ...(node?.type === 'repeat' ? {
-      'props.layout': () => null,
+      'props.layout': () => null, 'props.carousel': () => null,
       'props.sections': () => null, 'props.search': () => null, 'props.filters': () => null, 'props.sort': () => null, 'props.swipeActions': () => null, 'props.checkable': () => null,
       'props.noMatchText': () => null, 'props.resetLabel': () => null,
       'props.providerId': ({ label }: { label: string }) => <RecordsFromRow path={path} label={label}/>,
       'props.placeholder.presentation': optionalChoice('Visible loading caption', { value: 'decorative', label: 'Decorative placeholders (spoken loading text)' }),
       'props.messageStyle': optionalChoice('Centered body', { value: 'leading-footnote', label: 'Leading footnote' }),
       'props.stalePresentation': optionalChoice('Show', { value: 'hidden', label: 'Hide' }),
-      ...(paging ? {
-        'props.paging.sizing': ({ label }: { label: string }) => <SelectField label={label} value={paging.sizing ?? ''}
-          options={[{ value: '', label: 'Row width' }, { value: 'window-class', label: 'Window size class' }]} onChange={value => {
-            const { sizing: _sizing, ...rest } = paging;
-            setPaging(value === 'window-class' ? { ...rest, sizing: value } : rest);
-          }}/>,
-        'props.paging.buttons': ({ label }: { label: string }) => <SelectField label={label} value={paging.buttons ?? 'never'}
-          options={[{ value: 'never', label: 'Never' }, { value: 'regular-width', label: 'At regular width' }]} onChange={value => {
-            const { buttons: _buttons, buttonPlacement: _placement, previousLabel: _previous, nextLabel: _next, ...rest } = paging;
-            setPaging(value === 'regular-width' ? { ...paging, buttons: value } : rest);
-          }}/>,
-        'props.paging.buttonPlacement': ({ label }: { label: string }) => paging.buttons !== 'regular-width' ? null
-          : <SelectField label={label} value={paging.buttonPlacement ?? ''} options={[{ value: '', label: 'Beside the indicator' }, { value: 'edges', label: 'Strip edges' }]}
-            onChange={value => {
-              const { buttonPlacement: _placement, ...rest } = paging;
-              setPaging(value === 'edges' ? { ...rest, buttonPlacement: value } : rest);
-            }}/>,
-        'props.paging.previousLabel': pagingButtonName('previousLabel', 'Previous page'),
-        'props.paging.nextLabel': pagingButtonName('nextLabel', 'Next page'),
-      } : {}),
       ...Object.fromEntries(['loadingText', 'emptyText', 'staleText', 'errorText', 'unavailableText'].map(key => [`props.${key}`, ({ path: at, value, label }: { path: EditorPath; value: Json; label: string }) =>
         <StateText node={String((valueAt(document, path) as { id: string }).id)} field={key} label={label} path={at} value={String(value ?? '')}/>])),
     } : {}),

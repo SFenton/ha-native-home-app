@@ -161,7 +161,7 @@ const needsIds: Record<string, string> = {
 };
 const shipped = shippedCapabilities(root);
 // `tile-ink-default-` belongs to its own generator: the grammar2 family `tile-ink` must not claim it by prefix.
-const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-collection|repeat-paging-options|repeat-presentation|stack-background-action)-/.test(String(file));
+const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-presentation|stack-background-action)-/.test(String(file));
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
 const previous = index.cases;
 index.cases = [];

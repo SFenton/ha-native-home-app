@@ -12,12 +12,12 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   const overview = document.modals[0], weather = document.modals[1];
   const rail = root.components.find(node => node.type === 'status-rail');
   if (!rail || rail.type !== 'status-rail') throw new Error('Home fixture requires its typed status rail');
-  const summary = root.components.find(node => node.type === 'weather-panel');
+  const summary = root.components.find(node => node.id === 'fixture-summary');
   const panels = weather.components.filter(node => node.type === 'weather-panel');
   const grid = overview.components.find(node => node.type === 'tile-grid');
-  if (!grid || grid.type !== 'tile-grid' || !summary || summary.type !== 'weather-panel') throw new Error('Home fixture is missing domain primitives');
-  const status = document.dataSources.find(source => source.kind === 'model' && source.model === 'pipeline@1');
-  if (!status || status.kind !== 'model' || status.model !== 'pipeline@1') return [];
+  if (!grid || grid.type !== 'tile-grid' || !summary || summary.type !== 'primary-button') throw new Error('Home fixture is missing domain primitives');
+  const status = document.dataSources.find(source => source.kind === 'model' && source.model === 'pipeline@1' && source.id === 'fixture-status');
+  if (!status || status.kind !== 'model' || status.model !== 'pipeline@1') throw new Error('Home fixture requires its projection model');
   const result: HomeRecipe[] = [];
   function add(surfaceId: string, components: CompositionNode[], dependencies: string[] = [], dataSources = document.dataSources) {
     result.push({ surfaceId, components: clone(components), dataSources: clone(dataSources), publicationReady: dependencies.length === 0, dependencies });
@@ -39,8 +39,10 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
       ...(projection === 'lights' ? ['lights: canonical RoomLightsPowerActions disc attachment; no generic toggle substitution'] : []),
     ], [source]);
   }
+  const panelProps = panels[0]?.props;
+  if (!panelProps) throw new Error('Home fixture requires weather panels');
   const header = (id: string, panel: 'hero' | 'briefing', title: string): CompositionNode => ({
-    id, title, type: 'weather-panel', layout: { span: 1 }, props: { ...clone(summary.props), panel },
+    id, title, type: 'weather-panel', layout: { span: 1 }, props: { ...clone(panelProps), panel },
   });
   add('weather-sheet', [header('fixture-hero', 'hero', 'Weather'), header('fixture-briefing', 'briefing', 'Today'), ...panels], [
     'shell: condition-gradient modal backdrop, shared motion/scroll behavior and expand/collapse attachment',

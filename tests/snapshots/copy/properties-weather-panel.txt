@@ -1,6 +1,6 @@
 Weather
-Weather · Home
-Convert to Editable Weather Summary
+Weather · Weather
+Convert to Section, Stack and Text
 Title
 Entity
 Weather
@@ -14,7 +14,6 @@ Automatic
 Half
 Full
 Panel
-Summary
 Hero
 Briefing
 Hourly
@@ -30,15 +29,9 @@ Highlights
 None
 Hours, compact
 Hours, regular
-Partly Folded
-Automatic
-Across the Top
-Leading Side
-Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 When tapped
-Opens Weather
+Nothing
 Only show when
 Always
 Advanced
@@ -46,13 +39,13 @@ Advanced
 [names]
 More
 Close
-Weather Summary
+Weather Hero
 Only show when: Always.
 
 [advanced]
 Weather
-Weather · Home
-Convert to Editable Weather Summary
+Weather · Weather
+Convert to Section, Stack and Text
 Title
 Entity
 Weather
@@ -66,7 +59,6 @@ Automatic
 Half
 Full
 Panel
-Summary
 Hero
 Briefing
 Hourly
@@ -82,15 +74,9 @@ Highlights
 None
 Hours, compact
 Hours, regular
-Partly Folded
-Automatic
-Across the Top
-Leading Side
-Trailing Side
-Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 When tapped
-Opens Weather
+Nothing
 Only show when
 Always
 Advanced
@@ -99,7 +85,7 @@ ID
 [names]
 More
 Close
-Weather Summary
+Weather Hero
 Only show when: Always.
-hc-weather-summary
+hc-weather-hero
 Copy ID

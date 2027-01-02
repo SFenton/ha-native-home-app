@@ -7,7 +7,7 @@ import { RenderCtx, type RenderContext } from '../src/preview2/render-context';
 afterEach(cleanup);
 
 /** The scroll bars of every row that scrolls sideways (`src/preview2/nodes/HorizontalScroller.tsx`): in Edit only, draggable, never selecting. */
-function mount(mode: 'edit' | 'use', kind: 'rail' | 'paged' = 'rail') {
+function mount(mode: 'edit' | 'use', kind: 'rail' = 'rail') {
   const view = render(<RenderCtx.Provider value={{ mode } as RenderContext}><HorizontalScroller kind={kind} className={kind === 'rail' ? 'sh-rail' : 'sh-paged-track'} role="list" label="Overview"><i/><i/><i/></HorizontalScroller></RenderCtx.Provider>);
   const row = view.container.querySelector<HTMLElement>('.sh-rail, .sh-paged-track')!;
   Object.defineProperty(row, 'clientWidth', { configurable: true, value: 300 });
@@ -21,7 +21,7 @@ const settle = (row: HTMLElement) => act(() => { fireEvent.scroll(row); });
 
 describe('the horizontal scroll bar', () => {
   it('draws nothing in Use, so the row keeps the app look', () => {
-    for (const kind of ['rail', 'paged'] as const) {
+    for (const kind of ['rail'] as const) {
       const { container, unmount } = mount('use', kind);
       expect(container.querySelector('.sh-hbar'), kind).toBeNull();
       expect(container.querySelector('[role=scrollbar]')).toBeNull();
@@ -29,8 +29,8 @@ describe('the horizontal scroll bar', () => {
     }
   });
 
-  it('draws a thumb in Edit for a rail and for a paged row, sized by the share of the row that shows', () => {
-    for (const kind of ['rail', 'paged'] as const) {
+  it('draws a thumb in Edit for a rail, sized by the share of the row that shows', () => {
+    for (const kind of ['rail'] as const) {
       const { row, bar, unmount } = mount('edit', kind);
       settle(row);
       const thumb = screen.getByRole('scrollbar');

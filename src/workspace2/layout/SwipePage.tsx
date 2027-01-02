@@ -20,7 +20,7 @@ type Tile = { type?: string; title?: string; binding?: { entityId?: string; proj
 function inSidewaysRow(document: CompositionDocument, path: EditorPath): boolean {
   for (let depth = 1; depth < path.length; depth++) {
     const ancestor = valueAt(document, path.slice(0, depth)) as { type?: string } | undefined;
-    if (ancestor?.type === 'paged-row' || ancestor?.type === 'status-rail') return true;
+    if (ancestor?.type === 'carousel' || ancestor?.type === 'status-rail') return true;
   }
   return false;
 }

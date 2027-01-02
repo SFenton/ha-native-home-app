@@ -79,11 +79,11 @@ describe('record composition contracts', () => {
     if (form.type !== 'form' || isFlowFormProps(form.props)) throw Error('Expected provider form');
     form.props.fields.push({ key: 'start', label: 'Starts', control: 'schedule-date-time' });
     expect(compileCompositionDocument(document).capabilities).toEqual(expect.arrayContaining([
-      'sh.info-box@1', 'sh.status-pill@1', 'sh.paged-row@1', 'sh.schedule-date-fields@1',
+      'sh.info-box@1', 'sh.status-pill@1', 'sh.carousel@1', 'sh.schedule-date-fields@1',
     ]));
     const pager = atoms[1];
-    if (pager.type !== 'paged-row') throw Error('Expected pager');
-    pager.props.perPage = 0;
+    if (pager.type !== 'carousel') throw Error('Expected pager');
+    pager.props.sizing = { type: 'count', compact: 0, regular: 2 };
     expect(() => compileCompositionDocument(document)).toThrow();
   });
   it('derives all four capabilities and validates selection actions', () => {
@@ -226,7 +226,7 @@ describe('record composition contracts', () => {
     const document = fixture();
     const schema = nodeDefinition();
     const variants = fieldVariants(schema);
-    for (const kind of ['collection', 'form', 'recipe-part', 'pinned-actions', 'info-box', 'status-pill', 'paged-row']) {
+    for (const kind of ['collection', 'form', 'recipe-part', 'pinned-actions', 'info-box', 'status-pill', 'carousel']) {
       const variant = variants.find(item => item.properties?.type?.const === kind)!;
       expect(variant).toBeDefined();
       const value = defaultField(variant, document) as unknown as CompositionNode;

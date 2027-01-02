@@ -270,7 +270,7 @@ export type ChildSlot = { path: EditorPath; parent: string; nodes: CompositionNo
  */
 export function childSlots(node: CompositionNode): ChildSlot[] {
   switch (node.type) {
-    case 'tile-grid': case 'section': case 'status-rail': case 'paged-row': case 'overlay': case 'stack': case 'repeat':
+    case 'tile-grid': case 'section': case 'status-rail': case 'carousel': case 'overlay': case 'stack': case 'repeat':
       return [{ path: ['children'], parent: node.id, nodes: node.children }];
     case 'pinned-actions':
       return node.children ? [{ path: ['children'], parent: node.id, nodes: node.children }] : [];
@@ -308,7 +308,7 @@ export function moveCompositionNode(document: CompositionDocument, id: string, p
   siblings.splice(Number(entry.path.at(-1)), 1);
   const surface = parent.kind === 'surface' ? [...next.pages, ...next.modals, ...(next.levels ?? [])].find(surface => surface.id === parent.id) : undefined;
   const container = parent.kind !== 'surface' ? componentLocations(next).find(item => item.node.id === parent.id)?.node : undefined;
-  const children = surface?.components ?? (container?.type === 'tile-grid' || container?.type === 'section' || container?.type === 'status-rail' || container?.type === 'stack' || container?.type === 'repeat' ? container.children
+  const children = surface?.components ?? (container?.type === 'tile-grid' || container?.type === 'section' || container?.type === 'status-rail' || container?.type === 'stack' || container?.type === 'repeat' || container?.type === 'carousel' ? container.children
     : container?.type === 'local-tabs' ? (container.blocks ? container.blocks.find(block => block.id === parent.tabId)?.children : container.tabs.find(tab => tab.id === parent.tabId)?.children)
     : container?.type === 'overlay' ? container.children : undefined);
   if (!children) throw new Error('Choose a page, modal, grid, section or local tab as the parent');

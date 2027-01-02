@@ -124,12 +124,12 @@ describe('the story and the paging arithmetic', () => {
     expect(wgflowFeed).toBeTruthy();
   });
   it('counts a page by the window and the text size, never below the minimum', () => {
-    const paging = { compact: 6, regular: 9, scaleByTextSize: [1, 0.8, 0.5, 0.34], minimum: 2 };
+    const paging = { sizing: { type: 'count' as const, compact: 6, regular: 9, scaleByTextSize: [1, 0.8, 0.5, 0.34] as [number,number,number,number], minimum: 2 }, snap: 'page' as const };
     expect(pageSizeOf(paging, false, 0)).toBe(6);
     expect(pageSizeOf(paging, true, 0)).toBe(9);
     expect(pageSizeOf(paging, false, 2)).toBe(3);
     expect(pageSizeOf(paging, false, 3)).toBe(2);
-    expect(pageSizeOf({ compact: 6, regular: 9 }, false, 3)).toBe(6);
+    expect(pageSizeOf({ sizing: { type: 'count', compact: 6, regular: 9 }, snap: 'page' }, false, 3)).toBe(6);
   });
   it('reads the text size as a step from 0 to 3', () => {
     expect([1, 1.15, 1.3, 1.42, undefined].map(textStepOf)).toEqual([0, 1, 2, 3, 0]);

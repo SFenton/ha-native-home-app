@@ -63,7 +63,7 @@ function Shell({ document, mode = 'edit', start, house, onCall }: { document: Co
   </>;
 }
 
-const phaseOne = ['tile-grid', 'section', 'status-rail', 'paged-row', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
+const phaseOne = ['tile-grid', 'section', 'status-rail', 'carousel', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
   'navigation-tile', 'state-tile', 'inline-alert', 'video', 'bound-control', 'local-control'] as const;
 
 

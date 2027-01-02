@@ -117,10 +117,13 @@ import { addDays as addCalendarDays } from '../../shared/composition/zoned-time'
 const addDays = (today: string, days: number) => addCalendarDays(today, days, { now: '', utcOffsetMinutes: 0, timeZone: 'UTC' }) ?? '';
 const CHORES = ['Take Out the Trash', 'Water the Plants', 'Change the Furnace Filter', 'Wipe the Counters', 'Sweep the Porch', 'Wash the Towels'];
 /** Made-up chores and a made-up forecast for the live lists. */
-export function demoLive(request: Extract<PipelineInputs['request'], { type: 'ha-subscription' }>, today = '2026-11-12'): Json {
+export function demoLive(request: Extract<PipelineInputs['request'], { type: 'ha-subscription' }>, today = '2026-11-12', hour = new Date().getHours()): Json {
   if (request.kind === 'todo-items') return { items: CHORES.map((summary, at) => ({ uid: `demo-${at + 1}`, summary, status: at === 5 ? 'completed' : 'needs_action', due: addDays(today, at - 3), description: null })) };
   const conditions = ['sunny', 'cloudy', 'rainy', 'sunny', 'partlycloudy'];
-  return { type: request.forecastType, forecast: conditions.map((condition, at) => ({ datetime: `${addDays(today, at)}T12:00:00`, condition, temperature: 60 + at * 2, templow: 45 + at })) };
+  if (request.forecastType === 'hourly') {
+    return { type: request.forecastType, forecast: Array.from({ length: 24 }, (_, at) => ({ datetime: `${addDays(today, Math.floor((hour + at) / 24))}T${String((hour + at) % 24).padStart(2, '0')}:00:00`, condition: conditions[at % conditions.length], temperature: 58 + (at * 7 % 21), precipitation_probability: at % 4 * 15 })) };
+  }
+  return { type: request.forecastType, forecast: Array.from({ length: 7 }, (_, at) => ({ datetime: `${addDays(today, at)}T12:00:00`, condition: conditions[at % conditions.length], temperature: 78, templow: 58, precipitation_probability: at % 4 * 15 })) };
 }
 
 // MARK: Running over what is held
