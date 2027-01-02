@@ -112,6 +112,30 @@ it('remeasures downward up to 100 items and measures the first 100 virtual items
   expect(virtual.container.querySelector('[data-carousel-measure="4"]')).not.toBeNull();
   vi.unstubAllGlobals();
 });
+it('remeasures the tail of the first 100 virtual items after navigating beyond them', () => {
+  geometry();
+  const callbacks = new Set<() => void>();
+  vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { callbacks.add(callback); } observe() {} disconnect() {} });
+  try {
+    const ids = Array.from({ length: 120 }, (_, index) => `r${index}`);
+    const heights = ids.map(() => 40);
+    const view = render(draw(ids, heights));
+    const track = view.container.querySelector<HTMLElement>('[data-carousel-track]')!;
+    const root = view.container.querySelector<HTMLElement>('.sh-carousel')!;
+    fireEvent.keyDown(track, { key: 'End' });
+    expect(view.getByRole('slider').getAttribute('aria-valuenow')).toBe('60');
+    expect(root.style.getPropertyValue('--carousel-height')).toBe('40px');
+    expect(view.container.querySelector('[data-carousel-measure="99"]')).not.toBeNull();
+    expect(track.querySelector('[data-index="99"]')).toBeNull();
+    heights[99] = 200;
+    view.rerender(draw(ids, heights));
+    expect(root.style.getPropertyValue('--carousel-height')).toBe('40px');
+    act(() => callbacks.forEach(callback => callback()));
+    expect(root.style.getPropertyValue('--carousel-height')).toBe('200px');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 it('does not add a virtual leading spacer twice to measured stops', () => {
   geometry();
   const ids = Array.from({ length: 120 }, (_, index) => `r${index}`);

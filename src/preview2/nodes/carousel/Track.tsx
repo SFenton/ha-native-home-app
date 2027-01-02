@@ -82,7 +82,7 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
     const measure = () => {
       const cells = Array.from(el.children) as HTMLElement[];
       const hidden = Array.from(measurement.current?.children ?? []) as HTMLElement[];
-      const heights = [...cells, ...hidden].slice(0, 100).map(child => naturalHeight(child) / scale(el));
+      const heights = [...cells, ...hidden].map(child => naturalHeight(child) / scale(el));
       if (heights.length) setHeight(old => Math.max(minHeight, ...heights, virtual ? old : 0));
       else setHeight(0);
     };
