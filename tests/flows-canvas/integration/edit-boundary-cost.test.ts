@@ -10,10 +10,10 @@
  * `Edit boundary cost: ...`. Gated (on the lower quartile): a rename as the first edit after a single-tile insert at 256 bindings (<= 5 ms), and the
  * field editor's first declared typing keystroke after one at 66 (<= 8 ms); everything else reports.
  *
- * The gates assert only with `EDIT_BOUNDARY_GATES=1`, on a runner doing nothing else: CI runs this file on its own, serially,
- * after `npm test`, with
- * `EDIT_BOUNDARY_GATES=1 npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts`. Inside the parallel
- * suite the gated medians are reported (marked report-only) and every correctness assertion still runs.
+ * The gates assert only with `EDIT_BOUNDARY_GATES=1`, on a runner doing nothing else: CI runs this file serially alongside
+ * the canvas performance gate after `npm test`, with
+ * `EDIT_BOUNDARY_GATES=1 npx vitest run --no-file-parallelism tests/flows-canvas/graph/canvas-performance.test.ts tests/flows-canvas/integration/edit-boundary-cost.test.ts`.
+ * Inside the parallel suite the gated medians are reported (marked report-only) and every correctness assertion still runs.
  * `EDIT_BOUNDARY_SLOWDOWN` scales both gates for slower hardware.
  *
  * A gate asserts the lower quartile of its 15 samples, not the median. A noisy neighbour on a shared runner only ever adds time to a sample, so it

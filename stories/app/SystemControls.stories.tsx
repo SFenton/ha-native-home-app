@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Studio } from '../support/Studio';
 import { mode, press, ready, see, tap } from '../support/steps';
 import { deviceHouse } from '../../src/preview2/fixtures/device-house';
-import { askDocument, devicesDocument, mapDocument, startingAt, swipeDocument } from '../support/documents';
+import { askDocument, devicesDocument, mapDocument, serviceDocument, startingAt, swipeDocument } from '../support/documents';
 
 /** The controls of the simulated app, live in Use. Nothing here reaches a device. */
 const meta = { title: 'App/System controls', component: Studio } satisfies Meta<typeof Studio>;
@@ -54,7 +54,7 @@ export const MapButtons: Story = {
 /** Buttons that do not fit go into More. */
 export const MapMoreMenu: Story = {
   parameters: { studio: { document: () => mapDocument('more') } },
-  play: async () => { await ready(); await mode('Use'); await press('More Map Controls', '.sh-screen'); },
+  play: async () => { await ready(); await mode('Use'); await press('More Surface Controls', '.sh-screen'); await see('[role=menu]', 'More Surface Controls'); },
 };
 
 /** The system tab bar. */
@@ -64,5 +64,6 @@ export const TabBar: Story = {
 
 /** A tap in Use is a note in the Studio, never a call to a device. */
 export const SimulatedCall: Story = {
+  parameters: { studio: { document: () => serviceDocument() } },
   play: async () => { await ready(); await mode('Use'); await tap('node:hc-home-guest-0'); await see('.w2-pill-note'); },
 };

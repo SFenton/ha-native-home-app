@@ -64,8 +64,8 @@ export function levelsDocument(presentation: Loose = {}): CompositionDocument {
 }
 
 /** A tile a finger drags to set a cover's position; `live` sends while the finger is down. */
-const coverTile = (id: string, title: string, entityId: string, icon: string, builtIn: string, live: boolean) => ({
-  id, title, type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: icon, rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId, builtIn },
+const coverTile = (id: string, title: string, entityId: string, icon: string, styleId: string, live: boolean) => ({
+  id, title, type: 'state-tile', layout: { span: 1 }, icon: { type: 'sf-symbol', name: icon, rendering: 'canonical', unavailable: 'fallback' }, binding: { entityId, styleId },
   props: { swipe: {
     axis: 'horizontal', range: { min: 0, max: 100, step: 1 }, value: { type: 'literal', value: 50 }, label: 'position', format: '{value}%', commit: live ? { mode: 'live', intervalMs: 300 } : 'release',
     action: { type: 'call-service', domain: 'cover', service: 'set_cover_position', target: { entity_id: { type: 'literal', value: entityId } }, data: { type: 'object', fields: { position: { type: 'control' } } } },
@@ -159,14 +159,26 @@ export const startingAt = (document: CompositionDocument, pageId: string): Compo
 /** Home with a picture surface and its corner buttons in place of the page. */
 export const mapDocument = (scenario: MapctlScenario = 'row-of-three'): CompositionDocument => mapctlStory(homeDocument(), scenario).document;
 
-/** Home with a question before the first guest tile switches. */
-export function askDocument(): CompositionDocument {
-  const document = homeDocument() as Loose;
-  const tile = document.pages[0].components.flatMap((item: Loose) => item.children ?? []).flatMap((item: Loose) => item.children ?? []).flatMap((item: Loose) => item.children ?? [])
-    .find((item: Loose) => item.id === 'hc-home-guest-0');
-  tile.action = { ...tile.action, confirmation: { type: 'additional', style: 'alert', title: 'Switch the demo tile?', message: 'Someone may be asleep.', confirmLabel: 'Switch', cancelLabel: 'Cancel', destructive: false } };
-  return document as CompositionDocument;
+/** The first guest tile becomes a generic button that calls a demo service; navigation tiles cannot ask first or call services. */
+export function serviceDocument(confirmation = false): CompositionDocument {
+  const document = homeDocument();
+  const replace = (nodes: CompositionNode[]): CompositionNode[] => nodes.map(node => {
+    if (node.id === 'hc-home-guest-0') {
+      if (node.type !== 'navigation-tile') throw new Error('The story guest tile is no longer a navigation tile.');
+      return {
+        id: node.id, title: node.title, type: 'primary-button', layout: node.layout,
+        icon: { type: 'sf-symbol', name: 'power', rendering: 'canonical', unavailable: 'fallback' }, props: {},
+        action: { type: 'call-service', domain: 'light', service: 'toggle', target: { entity_id: { type: 'literal', value: 'light.demo_guest' } },
+          ...(confirmation ? { confirmation: { type: 'additional', style: 'alert', title: 'Switch the demo tile?', message: 'Someone may be asleep.', confirmLabel: 'Switch', cancelLabel: 'Cancel', destructive: false } } : {}) },
+      };
+    }
+    if (node.type === 'section' || node.type === 'tile-grid') return { ...node, children: replace(node.children) };
+    return node;
+  });
+  return { ...document, pages: document.pages.map((page, index) => index === 0 ? { ...page, components: replace(page.components) } : page) };
 }
+/** Home with a question before the first guest button switches. */
+export const askDocument = () => serviceDocument(true);
 
 /** A weekly schedule with one of each kind of field an activity can have. */
 export function scheduleDocument(): CompositionDocument {

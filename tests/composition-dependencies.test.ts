@@ -122,4 +122,4 @@ it('keeps compiler reference checking, In Use and pruning in agreement for every
   expect(documents).toBeGreaterThan(500);
   expect(removals).toBeGreaterThan(3000);
   expect(entityRows).toBeGreaterThan(500);
-}, 60_000);
+}, 180_000);

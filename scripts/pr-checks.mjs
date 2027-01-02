@@ -69,7 +69,8 @@ function isUnitTestPath(file) {
 }
 
 function isEditBoundaryPath(file) {
-  return file === 'tests/flows-canvas/integration/edit-boundary-cost.test.ts'
+  return file === 'tests/flows-canvas/graph/canvas-performance.test.ts'
+    || file === 'tests/flows-canvas/integration/edit-boundary-cost.test.ts'
     || file.startsWith('src/shared/composition/graph/')
     || file.startsWith('src/shared/composition/studio-logic/')
     || file.startsWith('tests/flows-canvas/integration/');
@@ -238,7 +239,7 @@ export function localChecksPlan(changedFiles, options = {}) {
   if (plan.runReleaseCheck) add('release', ['npm', 'run', 'check:release']);
   if (plan.runAllUnitTests) add('unit', ['npm', 'test']);
   else if (plan.vitestRelated.length) add('unit-related', ['npx', 'vitest', 'related', ...plan.vitestRelated, '--run', '--passWithNoTests']);
-  if (plan.runEditBoundaryGates) add('edit-boundary', ['npx', 'vitest', 'run', 'tests/flows-canvas/integration/edit-boundary-cost.test.ts']);
+  if (plan.runEditBoundaryGates) add('edit-boundary', ['npx', 'vitest', 'run', '--no-file-parallelism', 'tests/flows-canvas/graph/canvas-performance.test.ts', 'tests/flows-canvas/integration/edit-boundary-cost.test.ts']);
   if (plan.runBuild) add('build', ['npm', 'run', 'build']);
   else if (plan.runTypecheck) add('typecheck', ['npm', 'run', 'typecheck']);
   if (plan.runE2eChanged) add('e2e-changed', ['npx', 'playwright', 'test', ...plan.e2eSpecs]);

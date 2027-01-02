@@ -82,6 +82,10 @@ describe('PR check planner', () => {
     const graphPlan = planPrChecks(['src/shared/composition/graph/edit.ts'], { existsSync: alwaysExists, listE2eSpecs: () => [] });
     expect(graphPlan.runEditBoundaryGates).toBe(true);
     expect(graphPlan.runBuild).toBe(true);
+
+    const performancePlan = planPrChecks(['tests/flows-canvas/graph/canvas-performance.test.ts'], { existsSync: alwaysExists, listE2eSpecs: () => [] });
+    expect(performancePlan.runEditBoundaryGates).toBe(true);
+    expect(performancePlan.vitestRelated).toEqual(['tests/flows-canvas/graph/canvas-performance.test.ts']);
   });
 
   it('runs only changed e2e specs and specs importing a changed e2e helper', () => {
@@ -168,7 +172,7 @@ describe('PR check planner', () => {
 
     it('matches workflow commands and runs selected commands sequentially, stopping at failure', () => {
       const workflow = parse(readFileSync('.github/workflows/ci.yml', 'utf8'));
-      const steps = workflow.jobs.checks.steps as Array<{ name?: string; run?: string; if?: string }>;
+      const steps = workflow.jobs.checks.steps as Array<{ name?: string; run?: string; if?: string; env?: Record<string, string> }>;
       const commands = steps.flatMap((step) => step.run ? [step.run] : []);
       const house = workflow.jobs['house-scan'];
       expect(house.needs).toBe('author');
@@ -187,12 +191,13 @@ describe('PR check planner', () => {
       });
       expect(plan.commands.map((item) => item.cmd.join(' '))).toEqual([
         'npm run scan:house -- --base origin/main', 'npm run check:release', 'npm test',
-        'npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts',
+        'npx vitest run --no-file-parallelism tests/flows-canvas/graph/canvas-performance.test.ts tests/flows-canvas/integration/edit-boundary-cost.test.ts',
         'npm run build', 'npx playwright test tests/e2e/example.spec.ts', 'npm run test:storybook',
       ]);
       expect(commands).not.toContain('npm run scan:house');
       for (const command of ['npm run check:release', 'npm test', 'npm run build',
-        'npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts']) expect(commands).toContain(command);
+        'npx vitest run --no-file-parallelism tests/flows-canvas/graph/canvas-performance.test.ts tests/flows-canvas/integration/edit-boundary-cost.test.ts']) expect(commands).toContain(command);
+      expect(steps.find((step) => step.name === 'edit boundary timing gates')?.env).toEqual({ EDIT_BOUNDARY_GATES: '1' });
       expect((workflow.jobs.storybook.steps as Array<{ run?: string }>).map((step) => step.run)).toContain('npm run test:storybook');
       expect(workflow.jobs.studio.needs).toContain('storybook');
       expect(commands).toContain('node scripts/pr-checks.mjs run-vitest');
@@ -206,7 +211,11 @@ describe('PR check planner', () => {
       const code = runLocalChecks(plan, { run: (cmd, args, _cwd, env) => {
         calls.push(`${cmd} ${args.join(' ')}`);
         const boundary = args.some((arg) => arg.endsWith('edit-boundary-cost.test.ts'));
-        if (boundary) expect(env.EDIT_BOUNDARY_GATES).toBe('1');
+        if (boundary) {
+          expect(args).toContain('tests/flows-canvas/graph/canvas-performance.test.ts');
+          expect(args).toContain('--no-file-parallelism');
+          expect(env.EDIT_BOUNDARY_GATES).toBe('1');
+        }
         return { status: boundary ? 9 : 0 };
       } });
       expect(code).toBe(9);
