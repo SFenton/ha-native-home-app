@@ -91,6 +91,8 @@ jobs:
       - if: needs.plan.outputs.run_release_check == 'true'
         run: npm run check:release
       - if: needs.plan.outputs.run_all_unit_tests == 'true'
+        env:
+          VITEST_MAX_WORKERS: '4'
         run: npm test
       - name: related unit tests
         if: needs.plan.outputs.run_all_unit_tests != 'true' && needs.plan.outputs.vitest_related != '[]'

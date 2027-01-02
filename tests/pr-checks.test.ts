@@ -197,6 +197,7 @@ describe('PR check planner', () => {
       expect(commands).not.toContain('npm run scan:house');
       for (const command of ['npm run check:release', 'npm test', 'npm run build',
         'npx vitest run --no-file-parallelism tests/flows-canvas/graph/canvas-performance.test.ts tests/flows-canvas/integration/edit-boundary-cost.test.ts']) expect(commands).toContain(command);
+      expect(steps.find((step) => step.run === 'npm test')?.env).toEqual({ VITEST_MAX_WORKERS: '4' });
       expect(steps.find((step) => step.name === 'edit boundary timing gates')?.env).toEqual({ EDIT_BOUNDARY_GATES: '1' });
       expect((workflow.jobs.storybook.steps as Array<{ run?: string }>).map((step) => step.run)).toContain('npm run test:storybook');
       expect(workflow.jobs.studio.needs).toContain('storybook');

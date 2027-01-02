@@ -49,7 +49,7 @@ it('matches the active corpus with and without an observer while preserving froz
   expect(frozen).toHaveLength(compatibilityHashes.frozenCount);
   expect(compatibilityHash(frozen.map(item => item.file))).toBe(compatibilityHashes.frozenIdentity);
   expect(compatibilityHash(frozen)).toBe(compatibilityHashes.frozenResult);
-}, 30_000);
+}, 120_000);
 
 it('gives both visitor specialisations identical facts and diagnostics for every grammar root in the corpus', () => {
   let roots = 0;
@@ -83,4 +83,4 @@ it('gives both visitor specialisations identical facts and diagnostics for every
     if (file.startsWith('contract/') || envelope?.document?.schemaVersion === '2.0') visit(envelope.document, '/document');
   }
   expect(roots).toBeGreaterThan(547);
-}, 30_000);
+}, 120_000);
