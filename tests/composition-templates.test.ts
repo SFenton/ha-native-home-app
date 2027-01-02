@@ -73,8 +73,8 @@ describe('the unified template registry', () => {
       expect(errors(doc)).toEqual([]);
       const ref = doc.pages[0].components[0];
       if (ref.type !== 'component-ref') throw new Error('missing reference');
-      expect(ref.args?.entity).toBe(entityId);
-      if (template !== securitySystem) expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });
+      expect(ref.args?.[template.id === 'tpl-room-overview' ? 'first' : 'entity']).toBe(entityId);
+      if (template !== securitySystem && template.id !== 'tpl-room-overview') expect(ref.args).toMatchObject({ title: template === lightTile ? 'Light' : template === powerTile ? 'Power' : 'Sensor', icon: domain === 'light' ? 'lightbulb' : domain === 'binary_sensor' ? 'sensor.fill' : 'power' });
       if (template === powerTile) expect(ref.values?.styleId).toBe(domain === 'light' ? 'light-power' : domain === 'input_boolean' ? 'boolean-power' : 'switch-power');
       for (const index of template.sample.states.keys()) expect(errors(templatePreview(template, index).document)).toEqual([]);
     }

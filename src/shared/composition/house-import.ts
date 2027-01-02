@@ -401,14 +401,16 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
       const stateColors = Object.entries(isRecord(card.stateColors) ? card.stateColors : {}).filter(([, color]) => isRecord(color));
       if (stateColors.length > 0) props.stateColors = stateColors.map(([state, color]) => ({ state, fill: solidRgb(color as J) }));
       return [{
-        id: `room-${roomId}-card-${position}`, title: String(card.title ?? 'Card'), type: 'room-card', layout: { span: 1 },
-        icon: compositionSymbol(symbolName), binding: { sourceId, projection: 'room-state@1' }, props,
+        id: `room-${roomId}-card-${position}`, title: String(card.title ?? 'Card'), type: 'state-tile', layout: { span: 1 },
+        icon: compositionSymbol(symbolName), binding: { entityId: String(card.entityId), styleId: `imported-${String(card.entityId).split('.')[0]}` }, props: {},
+        ...(props.action ? { action: props.action } : {}),
+        ...(props.stateColors?.length ? { offFill: props.stateColors[0].fill } : {}),
       }];
     });
     const sections: J[] = [];
     const overview = cardsOf(list(room.overviewCards), `${path}.overviewCards`, 'o');
-    if (overview.length > 0) sections.push({ id: `room-${roomId}-overview`, title: 'Overview', type: 'room-section', layout: { span: 1 },
-      props: { arrangement: 'grid', leadJoinsAtRegularWidth: false }, children: overview });
+    if (overview.length > 0) sections.push({ id: `room-${roomId}-overview`, title: 'Overview', type: 'section', layout: { span: 1 },
+      props: { header: 'Overview', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: { type: 'token', name: 'm' } }, children: overview });
     list(room.sections).forEach((section, sectionIndex) => {
       const sectionPath = `${path}.sections[${sectionIndex}]`;
       if (isRecord(section.layout) && Object.hasOwn(section.layout, 'appLaunch')) {
@@ -417,12 +419,25 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
         return;
       }
       const children = cardsOf(list(section.cards), `${sectionPath}.cards`, `s${sectionIndex}`);
-      if (children.length > 0) sections.push({ id: `room-${roomId}-section-${sectionIndex}`, title: String(section.title ?? 'Devices'), type: 'room-section',
-        layout: { span: 1 }, props: { arrangement: 'grid', leadJoinsAtRegularWidth: false }, children });
+      if (children.length > 0) sections.push({ id: `room-${roomId}-section-${sectionIndex}`, title: String(section.title ?? 'Devices'), type: 'section',
+        layout: { span: 1 }, props: { header: String(section.title ?? 'Devices'), footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: { type: 'token', name: 'm' } }, children });
     });
     if (sections.length === 0) { result.dropped.push({ path, reason: 'The room has no card the publication can express; the page was not imported.' }); return; }
     const added = attempt(result, path, document => {
       if (modals.length) Object.assign(document, withTemplates(document, needs).document);
+      const styles = [...(document.stateStyles?.styles ?? [])];
+      const visit = (value: unknown) => {
+        if (!value || typeof value !== 'object') return;
+        if (Array.isArray(value)) { value.forEach(visit); return; }
+        const node = value as J;
+        if (node.type === 'state-tile' && node.binding?.styleId?.startsWith('imported-')) {
+          const id = node.binding.styleId, domain = id.slice('imported-'.length);
+          if (!styles.some(style => style.id === id)) styles.push({ id, name: id, domain, rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false }], fallback: { class: 'resting', active: false } } as never);
+        }
+        Object.values(node).forEach(visit);
+      };
+      visit(sections);
+      if (styles.length) document.stateStyles = { type: 'state-styles@1', styles };
       document.dataSources.push(...(sources as unknown as CompositionDocument['dataSources']));
       document.modals.push(...(modals as unknown as CompositionDocument['modals']));
       const page = { ...structuredClone(document.pages[0]), id: pageId, title: String(room.title ?? roomId), icon: compositionSymbol('house'), components: sections } as J;
@@ -434,10 +449,11 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
     result.dropped.push(...notes);
     // The room's entry in the navigation grid, only where the draft already has a room-navigation source to hold it.
     const item = items.find(entry => entry.path === roomId);
-    const navigation = result.document.dataSources.find(source => source.kind === 'model' && (source as J).model === 'room-navigation@1') as J | undefined;
-    if (item && navigation && !navigation.items.some((existing: J) => existing.id === roomId)) {
+    const navigation = result.document.dataSources.find(source => source.id === 'source-rooms' && source.kind === 'model' && (source as J).model === 'pipeline@1') as J | undefined;
+    const records = navigation?.inputs?.request?.value?.value as J[] | undefined;
+    if (item && navigation && records && !records.some((existing: J) => existing.id === roomId)) {
       const color = isRecord(item.color) ? item.color : {};
-      const ranked = navigation.ranking !== 'configured';
+      const ranked = false;
       if (!ranked && (item.accessCounterEntityId || item.accessKey)) {
         result.dropped.push({ path: `rooms.items[${items.indexOf(item)}].accessKey`, reason: 'The draft ranks rooms as configured; visit counting is not carried.' });
       }
@@ -445,13 +461,11 @@ function importRooms(result: HouseImportResult, rooms: J, bedIds: ReadonlySet<st
       if (!symbolName) result.dropped.push({ path: `rooms.items[${items.indexOf(item)}].icon`, reason: `Icon "${item.icon}" has no symbol mapping; a generic symbol was used.` });
       attempt(result, `rooms.items[${items.indexOf(item)}]`, document => {
         const target = document.dataSources.find(source => source.id === navigation.id) as J;
-        target.items.push({
-          id: roomId, title: String(item.title ?? roomId), icon: compositionSymbol(symbolName),
-          fill: solidRgb(color),
-          ...(ranked && typeof item.accessCounterEntityId === 'string' ? { counterEntityId: literal(item.accessCounterEntityId) } : {}),
-          ...(ranked && typeof item.accessKey === 'string' ? { visitKey: item.accessKey } : {}),
-          bodyHint: `Opens ${String(item.title ?? roomId)}`,
-          action: { type: 'dismiss-then-push', destination: { type: 'push', pageId, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } },
+        const values = target.inputs.request.value.value;
+        if (values.length === 1 && values[0].id === 'seed') values.splice(0, 1);
+        values.push({
+          id: roomId, pageId, title: String(item.title ?? roomId), icon: symbolName ?? 'house',
+          fill: '#0D8457',
         });
       });
     } else if (item && !navigation) {

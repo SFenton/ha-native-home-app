@@ -29,27 +29,9 @@ export function isShown(rule: VisibilityRule, env: Environment, previous?: boole
   return policy === 'show' ? true : policy === 'hide' ? false : previous ?? true;
 }
 
-/** The nodes whose `props.visibility` hides them while a room source reports another state. */
-const roomVisibilityTypes = new Set(['room-card', 'room-chip', 'room-section']);
-
-/**
- * `ServerUIBindings.roomVisible`: a room card, chip or section with `props.visibility` is shown while its source reads one of the
- * listed states, and hidden when the source is unavailable or reads another. While the source is loading it repeats `previous`, so a
- * reconnect never blanks a section. Nodes without the rule are always shown.
- */
-export function roomVisibilityHolds(node: { type: string; props?: unknown }, env: Environment, previous?: boolean): boolean {
-  type RoomVisibility = { visibility?: { sourceId: string; states: string[] } };
-  const props = node.props as RoomVisibility | undefined;
-  const rule = roomVisibilityTypes.has(node.type) ? props?.visibility : undefined;
-  if (!rule) return true;
-  const state = env.read(rule.sourceId, ['state']);
-  if (state.status === 'loading') return previous ?? true;
-  return state.status === 'value' && rule.states.includes(String(state.value));
-}
-
 /** Whether a node is shown: its own `visibleWhen` rule and, for a room card, chip or section, its room `visibility`. */
 export function nodeIsShown(node: VisibilityRule & { type: string; props?: unknown }, env: Environment, previous?: boolean): boolean {
-  return isShown(node, env, previous) && roomVisibilityHolds(node, env, previous);
+  return isShown(node, env, previous);
 }
 
 /** Whether a `selectedWhen` option is selected: unknown counts as not selected. */

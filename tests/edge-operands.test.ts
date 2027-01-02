@@ -21,6 +21,7 @@ import { knownAttributes } from '../src/workspace2/expr/appState';
 import { attributeOf } from '../src/preview2/projections';
 import { newToken, parseLine, writeLine } from '../src/workspace2/expr/tokens';
 import { environmentFor } from '../src/workspace2/expr/useTryValues';
+import { corpusLightsSource } from '../scripts/corpus-lights-source';
 
 /**
  * The four edge-logic ids of `ne-operands`: `sh.entity-time@1` (`last-changed`), `sh.countdown@1` (`seconds-between`, `now-second`), `sh.duration-format@1`
@@ -36,8 +37,7 @@ const read = (sourceId: string, segments: string[], as = 'string'): J => ({ type
 const fmt = (pattern: string, args: J, formats?: J): J => ({ type: 'format', pattern, args, ...(formats ? { formats } : {}) });
 const sources: J[] = [
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
-  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-    labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
+  corpusLightsSource(),
 ];
 const exprText = (operand: J): J[] => [{ id: 't', title: 't', type: 'text', layout: { span: 1 }, props: { value: { type: 'expr', value: operand }, style: 'body', unavailableText: 'None' } }];
 function compile(operand: J) {

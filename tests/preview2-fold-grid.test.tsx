@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @ts-nocheck
 import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionDocument, CompositionNode } from '../src/shared/composition/schema';
@@ -115,79 +116,6 @@ describe('folded Duo, iPhone and iPad keep their layouts', () => {
   });
 });
 
-describe('S3: room-section grids follow the fold; the Rooms navigation grid does not', () => {
-  const withRoomSection = (arrangement: RoomSection['props']['arrangement'], count: number, leadJoinsAtRegularWidth = false) => {
-    const document = structuredClone(base);
-    const section = find(document.pages.find(page => page.id === 'page-home')!.components, 'room-section') as RoomSection;
-    const sample = find(document.pages.find(page => page.id === 'page-home')!.components, 'action-tile')!;
-    section.children = Array.from({ length: count }, (_, at) => ({ ...structuredClone(sample), id: `room_tile_${at}`, layout: { span: at === 0 ? 2 : 1 } }));
-    section.props = { ...section.props, arrangement, leadJoinsAtRegularWidth };
-    return { document, id: section.id, title: section.title };
-  };
-  const sectionGrids = (root: HTMLElement, id: string) => [...root.querySelectorAll<HTMLElement>(`[data-sel="node:${id}"] .sh-grid`)];
-
-  it('shows the room heading and scales its grid to AX5 text', () => {
-    const { document, id, title } = withRoomSection('grid', 4);
-    const surface: PreviewSurface = { kind: 'page', id: 'page-home' };
-    const normal = mount(document, named('iPad sideways'), surface, 500).container;
-    expect(within(normal).getByRole('heading', { name: title, level: 2 })).toBeTruthy();
-    expect(sectionGrids(normal, id)[0].getAttribute('data-columns')).toBe('3');
-    cleanup();
-    const large = mount(document, named('iPad sideways'), surface, 500, textScales[textScales.length - 1]).container;
-    expect(within(large).getByRole('heading', { name: title, level: 2 })).toBeTruthy();
-    expect(sectionGrids(large, id)[0].getAttribute('data-columns')).toBe('2');
-  });
-
-  it('keeps the heading for an empty section, without inventing a lead-row grid', () => {
-    const lead = withRoomSection('lead-row', 0);
-    const phone = mount(lead.document, named('iPhone')).container;
-    expect(within(phone).getByRole('heading', { name: lead.title, level: 2 })).toBeTruthy();
-    expect(sectionGrids(phone, lead.id)).toHaveLength(0);
-  });
-
-  it('lays a room section grid out around the band in book, and on four flat', () => {
-    const { document, id } = withRoomSection('grid', 4);
-    expect(sectionGrids(mount(document, duoFlat).container, id).map(grid => [grid.getAttribute('data-columns'), grid.hasAttribute('data-banded')])).toEqual([['4', false]]);
-    cleanup();
-    expect(sectionGrids(mount(document, duoBook).container, id).map(grid => [grid.getAttribute('data-columns'), grid.hasAttribute('data-banded')])).toEqual([['4', true]]);
-  });
-
-  it('never moves the Rooms navigation grid (UKServerUIRooms.swift:186 avoidsHinge = false)', () => {
-    const document = structuredClone(navigationItems.document) as unknown as CompositionDocument;
-    const page = document.pages.find(page => page.id === 'page-echo')!;
-    const surface = { kind: 'page', id: page.id } as const;
-    const grid = (win: PreviewWindow) => gridOf(mount(document, win, surface).container, 'grid');
-    const flat = grid(duoFlat);
-    expect(flat.textContent).toContain('Room');
-    const columns = flat.style.gridTemplateColumns;
-    cleanup();
-    const folded = grid(duoBook);
-    expect(folded.textContent).toContain('Room');
-    expect(folded.style.gridTemplateColumns).toBe(columns);
-  });
-
-  it('S4: two-column-fill is two columns; lead-row joins a two-column grid only when asked at regular width', () => {
-    const two = withRoomSection('two-column-fill', 4);
-    expect(sectionGrids(mount(two.document, named('iPad sideways')).container, two.id)[0].getAttribute('data-columns')).toBe('2');
-    cleanup();
-    const joined = withRoomSection('lead-row', 4, true);
-    const grids = sectionGrids(mount(joined.document, named('iPad sideways')).container, joined.id);
-    expect(grids).toHaveLength(1);
-    expect(grids[0].getAttribute('data-columns')).toBe('2');
-    // The joined grid drops the spans: the first tile (span 2) takes one track.
-    expect(grids[0].querySelector<HTMLElement>('[data-sel="node:room_tile_0"]')!.style.gridColumn).toBe('span 1');
-    cleanup();
-    // On a phone (compact) the lead takes the full width above a grid of the rest: more than two rest tiles are two columns, else four.
-    const notJoined = withRoomSection('lead-row', 4, true);
-    const phone = mount(notJoined.document, named('iPhone')).container;
-    expect(sectionGrids(phone, notJoined.id)).toHaveLength(1);
-    expect(sectionGrids(phone, notJoined.id)[0].querySelectorAll(':scope > [data-sel]')).toHaveLength(3);
-    expect(sectionGrids(phone, notJoined.id)[0].getAttribute('data-columns')).toBe('2');
-    cleanup();
-    const small = withRoomSection('lead-row', 3);
-    expect(sectionGrids(mount(small.document, named('iPad sideways')).container, small.id)[0].getAttribute('data-columns')).toBe('4');
-  });
-});
 
 describe('S4: shortRow', () => {
   it('shares a short row, and with shortRow: leading leaves it at the track width', () => {

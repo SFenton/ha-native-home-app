@@ -231,6 +231,11 @@
   .sh-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-radius: 18px; background: var(--module); }
   .sh-pill span { color: var(--ink-2); font-size: 13px; }
   .sh-pill > .sh-tone-neutral { color: var(--ink-2); }
+  .sh-rail .sh-pill { min-height: 48px; border-radius: 24px; padding: 4px 16px 4px 12px; }
+  .sh-pill-copy { display: flex; flex-direction: column; align-items: flex-start; }
+  .sh-pill-copy > strong { color: inherit; }
+  .sh-pill.sh-colored { background: linear-gradient(to bottom, rgba(255,255,255,.12), rgba(255,255,255,0)), var(--fill); color: var(--glyph, white); }
+  .sh-pill.sh-colored span { color: inherit; }
   .sh-tone-ok, .sh-tone-success { color: var(--ok); } .sh-tone-warning { color: var(--warn); } .sh-tone-danger { color: var(--danger); } .sh-tone-active { color: var(--action); } .sh-tone-unavailable { color: var(--ink-3); }
   .sh-info { padding: 14px 16px; border-radius: 22px; background: var(--module); font-size: 15px; } .sh-info.sh-tone-success { color: var(--ink); box-shadow: inset 3px 0 0 var(--ok); }
   .sh-text { color: var(--ink); } .sh-text-headline { font-weight: 600; } .sh-text-caption1 { font-size: 12px; color: var(--ink-2); } .sh-text-subheadline { font-size: 15px; color: var(--ink-2); }

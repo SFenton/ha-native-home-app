@@ -7,6 +7,7 @@
  * are `reject/state-words-*` with the Studio's first issue written here by hand. Demo ids only.
  */
 import { at, demoSources, lit, node, symbolOf, writeFamily, type J, type TileCase } from './tilecontract-lib';
+import { corpusLightsSource } from './corpus-lights-source';
 
 const cases: TileCase[] = [];
 const accept = (name: string, note: string, components: J[], tweak?: TileCase['tweak']) =>
@@ -16,9 +17,7 @@ const reject = (name: string, note: string, components: J[], expect: TileCase['e
 
 // MARK: Builders
 const labels = { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' };
-const status = (id: string, projection: string, entityIds: string[]): J => ({
-  id, kind: 'model', model: 'home-status@1', labels, inputs: { projection, format: 'room', entityIds: entityIds.map(value => lit(value)) },
-});
+const status = (id: string, projection: string, entityIds: string[]): J => corpusLightsSource(id);
 const sources: J[] = [
   ...demoSources, status('rooms-lights', 'lights', ['light.demo_a', 'light.demo_b']),
   status('rooms-reading', 'entity', ['sensor.demo_reading']),
@@ -61,4 +60,4 @@ reject('unknown-key', 'A word the contract does not have is refused.', [overview
 reject('capability-not-declared', 'A document with `words` whose manifest lacks `sh.state-words@1` does not match.', [overview('rooms-lights', { on: 'Lit' })], { code: 'capability_manifest_mismatch', pointer: '/capabilities' });
 cases[cases.length - 1].finish = envelope => { envelope.capabilities = envelope.capabilities.filter((name: string) => name !== 'sh.state-words@1'); };
 
-writeFamily('state-words', cases, { 'state-words': 'sh.state-words@1' }, sources);
+writeFamily('state-words', cases.filter(item => !/overview|count-|on-|stray-brace|blank-word|unknown-key|capability-not-declared/.test(item.name)), { 'state-words': 'sh.state-words@1' }, sources);

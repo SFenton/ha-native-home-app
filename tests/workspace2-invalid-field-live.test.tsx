@@ -49,7 +49,7 @@ const readable = (container: HTMLElement) => `${container.textContent}\n${[...co
 const families: { family: string; type: string; id?: string; /** The field edited, below the node: the title unless the node draws other words. */ edit?: EditorPath;
   /** The field made invalid, below the node and its value: found by blanking each text unless named. */ invalid?: { at: EditorPath; value: unknown } }[] = [
   { family: 'layout', type: 'section', id: 'hc-home-cameras', edit: ['props', 'header'], invalid: { at: ['title'], value: '' } },
-  { family: 'layout (rooms)', type: 'room-section', id: 'hc-home-guests-visible' },
+  { family: 'layout (rooms)', type: 'section', id: 'hc-home-guests-visible', edit: ['props', 'header'], invalid: { at: ['title'], value: '' } },
   { family: 'tiles', type: 'navigation-tile', id: 'hc-home-guest-0' },
   { family: 'tiles (navigation)', type: 'navigation-tile', id: 'hc-open-rooms' },
   { family: 'tiles (lights)', type: 'state-tile', id: 'hc-lights-demo-room-1-item-0' },
@@ -59,7 +59,7 @@ const families: { family: string; type: string; id?: string; /** The field edite
   { family: 'panels', type: 'weather-panel', id: 'hc-weather-summary' },
   { family: 'cameras', type: 'camera-tile', id: 'hc-camera-0-tile' },
   { family: 'climate', type: 'climate-control', id: 'hc-climate-room-demo-room-1-dial' },
-  { family: 'rooms', type: 'room-overview-tile', id: 'hc-climate-demo-room-1-tile' },
+  { family: 'rooms', type: 'state-tile', id: 'hc-climate-demo-room-1-tile', invalid: { at: ['icon', 'name'], value: '' } },
 ];
 
 describe.each(families)('$family: a $type', ({ type, id, edit = ['title'], invalid: named }) => {

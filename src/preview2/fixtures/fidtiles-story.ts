@@ -4,6 +4,7 @@ import { withTemplates, lightTile as lightTemplate, powerTile } from '../../shar
 import { houseFrom, type House } from '../projections';
 import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
+import { migrateW12Corpus } from '../../../scripts/corpus-lights-source';
 
 /**
  * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and six pages
@@ -190,5 +191,5 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
       customMode: 'Custom', fallbackModes: ['Warm White', 'Custom'], palettes: [], resetKelvin: 2700, resetBrightness: 255, resetTransition: 1,
       lights: [['Living Room Lamp', 'light.demo_fid_dimmer'], ['Bedroom Reading Light', 'light.demo_fid_bed_a'], ['Office Lamp', 'light.demo_fid_office'], ['Hall Sconce', 'light.demo_fid_dead']].map(([title, entityId]) => ({ title, entityId })) } },
   ] as CompositionDocument['dataSources'];
-  return { document, house: houseFrom({ states: [...deviceStates, ...fidtilesStates] }) };
+  return { document: migrateW12Corpus({ document }).document, house: houseFrom({ states: [...deviceStates, ...fidtilesStates] }) };
 }

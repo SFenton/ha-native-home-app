@@ -1,9 +1,9 @@
-Guests Staying Over
-Section · Home › Conditional content
+Conditional content
+Section · Home
+Hidden by Rule
 Title
 Header
 Footer
-Guest mode skips some away automations. Review security, climate, and auto-clean controls before leaving.
 Width
 Automatic
 Half
@@ -20,24 +20,25 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Only a page’s top-level sections take a side.
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 Only show when
-Always
+?
+Hc guests status is active
 Advanced
 
 [names]
 More
 Close
-Only show when: Always.
+Only show when: Hc guests status is active.
 
 [advanced]
-Guests Staying Over
-Section · Home › Conditional content
+Conditional content
+Section · Home
+Hidden by Rule
 Title
 Header
 Footer
-Guest mode skips some away automations. Review security, climate, and auto-clean controls before leaving.
 Width
 Automatic
 Half
@@ -54,10 +55,11 @@ Automatic
 Across the Top
 Leading Side
 Trailing Side
-Only a page’s top-level sections take a side.
+Where this section sits when iPhone Duo is partly folded sideways. Other windows are unchanged.
 Behavior
 Only show when
-Always
+?
+Hc guests status is active
 Advanced
 ID
 Spacing
@@ -68,7 +70,7 @@ None
 [names]
 More
 Close
-Only show when: Always.
-hc-home-guests
+Only show when: Hc guests status is active.
+hc-home-guests-visible
 Copy ID
 Add Presented by

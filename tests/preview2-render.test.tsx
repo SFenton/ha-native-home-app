@@ -60,8 +60,8 @@ function Shell({ document, mode = 'edit', start, house, onCall }: { document: Co
   </>;
 }
 
-const phaseOne = ['tile-grid', 'section', 'status-rail', 'room-section', 'paged-row', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
-  'navigation-tile', 'state-tile', 'inline-alert', 'status-chip', 'room-overview-tile', 'room-card', 'room-chip', 'camera-tile', 'bound-control', 'local-control'] as const;
+const phaseOne = ['tile-grid', 'section', 'status-rail', 'paged-row', 'local-tabs', 'text', 'info-box', 'status-pill', 'row', 'settings-link', 'primary-button',
+  'navigation-tile', 'state-tile', 'inline-alert', 'camera-tile', 'bound-control', 'local-control'] as const;
 
 /** The device controls, drawn from `fixtures/device-controls.json` (see `preview2-devices.test.tsx`). */
 const deviceTypes = ['settings-control', 'vacuum-control', 'custom-light-control', 'climate-control', 'sprinkler-control', 'remote-control'] as const;
@@ -119,7 +119,7 @@ describe('Preview2 node registry', () => {
   });
 
   it('shows the state of a status chip and the title of a tile from the house', () => {
-    const hit = find('status-chip')!;
+    const hit = find('status-pill')!;
     const { container } = mount(pageOf(hit.document, [hit.node]));
     expect(nodeEl(container, hit.node.id).textContent).not.toBe('');
   });
@@ -182,7 +182,7 @@ describe('Preview2 node registry', () => {
 });
 
 describe('Preview2 selection', () => {
-  const chips = () => { const hit = find('status-chip')!; return { document: home, id: hit.node.id }; };
+  const chips = () => { const hit = find('status-pill')!; return { document: home, id: hit.node.id }; };
 
   it('a click in Edit selects the data-sel key and does not run the node', () => {
     const { document, id } = chips();

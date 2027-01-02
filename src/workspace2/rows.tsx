@@ -145,8 +145,8 @@ export function summarize(document: CompositionDocument, name: string, value: Js
     if (!action) return 'Nothing';
     const page = (id: Json) => document.pages.find(item => item.id === id)?.title ?? (document.levels ?? []).find(item => item.id === id)?.title ?? String(id);
     switch (action.type) {
-      case 'push': return `Opens ${page(action.pageId)}`;
-      case 'dismiss-then-push': return `Opens ${page((action.destination as Record<string, Json>)?.pageId)}`;
+      case 'push': return typeof action.pageId === 'string' ? `Opens ${page(action.pageId)}` : 'Opens the item’s page';
+      case 'dismiss-then-push': return typeof (action.destination as Record<string, Json>)?.pageId === 'string' ? `Opens ${page((action.destination as Record<string, Json>)?.pageId)}` : 'Opens the item’s page';
       case 'present': return `Opens ${document.modals.find(item => item.id === action.modalId)?.title ?? action.modalId}`;
       case 'select-tab': return `Switches to ${document.navigation.tabs.find(item => item.id === action.tabId)?.label ?? action.tabId}`;
       case 'call-service': {

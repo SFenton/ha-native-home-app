@@ -2,7 +2,8 @@ import { ChevronRight } from 'lucide-react';
 import { resolveTone } from '../../shared/composition/evaluator';
 import { useRender } from '../render-context';
 import { isStyledText, StyledText } from './parts';
-import { Badge, Glyph, Pressable, useBadge, useEnabled, useOperand, type NodeOf } from './shared';
+import { Badge, Glyph, Pressable, rgb, useBadge, useEnabled, useFill, useOperand, useSymbol, type NodeOf } from './shared';
+import type { CSSProperties } from 'react';
 
 /** `text`: a styled paragraph from an operand. */
 export function TextNode({ node }: { node: NodeOf<'text'> }) {
@@ -22,10 +23,14 @@ export function StatusPillNode({ node }: { node: NodeOf<'status-pill'> }) {
   const value = useOperand(node.props.value, node.props.unavailableText, `${node.id}/value`);
   const detail = useOperand(node.props.detail, '', `${node.id}/detail`);
   const { env } = useRender();
-  const tone = resolveTone(node.props.tone, env);
-  return <div className={`sh-pill sh-tone-${tone}`} data-state={value.state} data-tone={tone}>
-    <Glyph symbol={node.icon} size={18}/><strong>{value.text || node.title}</strong>{detail.text && <span>{detail.text}</span>}
-  </div>;
+  const tone = resolveTone(node.props.tone ?? 'neutral', env);
+  const symbol = useSymbol(node.icon, `${node.id}/icon`);
+  const fill = rgb(useFill(node.props.fill, 'fill', `${node.id}/fill`));
+  const glyph = rgb(useFill(node.props.glyph, 'glyph', `${node.id}/glyph`));
+  const badge = useBadge(node.badge, `${node.id}/badge`);
+  return <Pressable action={node.action} className={`sh-pill sh-tone-${tone}${fill ? ' sh-colored' : ''}`} style={{ ...(fill ? { '--fill': fill, backgroundColor: fill } : {}), ...(glyph ? { '--glyph': glyph } : {}) } as CSSProperties}>
+    <Glyph symbol={symbol} size={18}/><span className="sh-pill-copy"><span className="sh-pill-label">{node.title}</span><strong data-state={value.state} data-tone={tone}>{value.text}</strong>{detail.text && <span>{detail.text}</span>}</span><Badge badge={badge}/>
+  </Pressable>;
 }
 /** `row`: primary, secondary and trailing value, with an optional chevron. */
 export function RowNode({ node }: { node: NodeOf<'row'> }) {

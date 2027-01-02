@@ -8,7 +8,7 @@ import { ChartNode } from './chart';
 import { GaugeNode } from './gauge';
 import { ArcTrackNode, DialNode } from './dial';
 import { DialControlNode } from './dial-control';
-import { LocalTabsNode, PagedRowNode, RoomSectionNode, SectionNode, StatusRailNode, TileGridNode } from './layout';
+import { LocalTabsNode, PagedRowNode, SectionNode, StatusRailNode, TileGridNode } from './layout';
 import { ClimateControlNode } from './climate';
 import { CustomLightControlNode } from './custom-lights';
 import { RemoteControlNode } from './remote';
@@ -18,9 +18,9 @@ import { VacuumControlNode } from './vacuum';
 import { CameraTileNode } from './camera-tile';
 import { VideoNode } from './panels/camera';
 import { AvatarNode } from './avatar';
-import { StateTileNode, NavigationTileNode, RoomCardNode, RoomChipNode, RoomOverviewTileNode, StatusChipNode } from './tiles';
+import { StateTileNode, NavigationTileNode } from './tiles';
 import { InlineAlertNode } from './inline-alert';
-import { BedroomControlNode, BootstrapMessageNode, CameraControlsNode, CameraVideoNode, CameraViewerNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RoomNavigationGridNode, RowCollectionNode, WeatherPanelNode } from './panels';
+import { BedroomControlNode, BootstrapMessageNode, CameraControlsNode, CameraVideoNode, CameraViewerNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RowCollectionNode, WeatherPanelNode } from './panels';
 import { ScheduleEditorNode } from './schedule-editor';
 import { RemoteImageNode } from './remote-image';
 
@@ -32,17 +32,16 @@ type Registry = { [T in CompositionNode['type']]?: Draw<T> };
  */
 export const registry: Registry = {
   'remote-image': RemoteImageNode,
-  'tile-grid': TileGridNode, section: SectionNode, 'status-rail': StatusRailNode, 'room-section': RoomSectionNode, 'paged-row': PagedRowNode, 'local-tabs': LocalTabsNode, overlay: OverlayNode,
+  'tile-grid': TileGridNode, section: SectionNode, 'status-rail': StatusRailNode, 'paged-row': PagedRowNode, 'local-tabs': LocalTabsNode, overlay: OverlayNode,
   text: TextNode, 'info-box': InfoBoxNode, 'status-pill': StatusPillNode, row: RowNode, 'settings-link': SettingsLinkNode, 'primary-button': PrimaryButtonNode, 'account-header': AccountHeaderNode,
   'inline-alert': InlineAlertNode,
-  'navigation-tile': NavigationTileNode, 'status-chip': StatusChipNode, 'room-overview-tile': RoomOverviewTileNode,
-  'room-card': RoomCardNode, 'room-chip': RoomChipNode, 'camera-tile': CameraTileNode, 'state-tile': StateTileNode,
+  'navigation-tile': NavigationTileNode, 'camera-tile': CameraTileNode, 'state-tile': StateTileNode,
   'bound-control': BoundControlNode, 'local-control': LocalControlNode,
   'schedule-editor': ScheduleEditorNode,
   'settings-control': SettingsControlNode, 'vacuum-control': VacuumControlNode, 'custom-light-control': CustomLightControlNode,
   'climate-control': ClimateControlNode, 'sprinkler-control': SprinklerControlNode, 'remote-control': RemoteControlNode,
   // Panels, rooms, cameras and records (lane nodesb); the notification banner is the app's own and stays hidden (`hiddenNodeTypes`).
-  'weather-panel': WeatherPanelNode, 'room-navigation-grid': RoomNavigationGridNode, 'room-device-control': RoomDeviceControlNode,
+  'weather-panel': WeatherPanelNode, 'room-device-control': RoomDeviceControlNode,
   'bedroom-control': BedroomControlNode, 'camera-video': CameraVideoNode, 'camera-controls': CameraControlsNode, 'camera-viewer': CameraViewerNode, video: VideoNode, 'row-collection': RowCollectionNode,
   stack: StackNode, shape: ShapeNode, symbol: SymbolPartNode, repeat: RepeatNode,
   chart: ChartNode, 'linear-gauge': GaugeNode, dial: DialNode, 'dial-control': DialControlNode, 'arc-track': ArcTrackNode, avatar: AvatarNode,

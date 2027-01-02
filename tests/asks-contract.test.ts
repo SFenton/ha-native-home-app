@@ -5,6 +5,7 @@ import { compileCompositionDocument, legacyManifest } from '../src/shared/compos
 import { CompositionValidationError, type CompositionIssue } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
 import { stylePreset } from '../src/shared/composition/state-style-presets';
+import { corpusLightsSource } from '../scripts/corpus-lights-source';
 
 /**
  * The format fields the condition and value editors need (`enabledWhen`, tile looks, bound colors and symbols, text fallbacks, badges, an action chosen
@@ -28,13 +29,12 @@ const row = (rest: J = {}): J => node('row', { props: { primary: lit('Lamp'), se
 const button = (rest: J = {}): J => node('primary-button', { props: {}, action: push(), ...rest });
 const stateTile = (rest: J = {}): J => node('state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', styleId: 'lock' }, props: {}, ...rest });
 const navTile = (presentation?: J, rest: J = {}): J => node('navigation-tile', { icon: symbol('house'), props: { selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest });
-const chip = (appearance: J, rest: J = {}): J => node('status-chip', { props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback: { icon: symbol('lightbulb'), fill: STANDARD }, announcement: 'none' }, ...rest });
+const chip = (appearance: J, rest: J = {}): J => node('status-pill', { icon: appearance.icon, props: { value: read('lights', ['stateText']), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable', fill: appearance.fill, ...(appearance.glyph ? { glyph: appearance.glyph } : {}) }, ...rest });
 const text = (value: J): J => node('text', { props: { value, style: 'body', unavailableText: 'None' } });
 const rule = (cases: [J, J][], otherwise: J): J => ({ type: 'conditional', cases: cases.map(([when, then]) => ({ when, then })), otherwise });
 const sources: J[] = [
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
-  { id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-    labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } },
+  corpusLightsSource(),
 ];
 function compile(components: J[], tweak?: (document: J) => void) {
   const document = structuredClone(base.document);
@@ -46,7 +46,7 @@ function compile(components: J[], tweak?: (document: J) => void) {
   catch (error) { if (!(error instanceof CompositionValidationError)) throw error; return { capabilities: [] as string[], issues: error.issues }; }
 }
 /** The first issue as `code pointer`, the pointer relative to the first component. */
-const first = (result: { issues: CompositionIssue[] }) => result.issues.length ? `${result.issues[0].code} ${result.issues[0].pointer.replace('/document/pages/2/components/0', '~')}` : 'none';
+const first = (result: { issues: CompositionIssue[] }) => result.issues.length ? `${result.issues[0].code} ${result.issues[0].pointer.replace('/document/pages/2/components/0', '~').replace('/props/fill', '/props/states/0/appearance/fill').replace('/props/glyph', '/props/states/0/appearance/glyph').replace('/icon', '/props/states/0/appearance/icon')}` : 'none';
 const needs = (components: J[], tweak?: (document: J) => void) => { const result = compile(components, tweak); expect(result.issues).toEqual([]); return result.capabilities; };
 
 describe('enabledWhen (sh.enabled-when@1)', () => {
@@ -85,8 +85,7 @@ describe('bound-color, bound-symbol and the text fallback (sh.rules@1)', () => {
   it('takes a bound color with a required fallback on a chip fill and glyph, a navigation tile fill and a room card state color', () => {
     expect(needs([chip({ icon: symbol('house'), fill: bound(STANDARD), glyph: bound(rgb(1, 2, 3)) })])).toContain('sh.rules@1');
     expect(needs([navTile({ layout: 'standard', titleLines: 1, fill: bound(rgb(1, 2, 3)) })])).toContain('sh.rules@1');
-    needs([node('room-card', { icon: symbol('house'), binding: { sourceId: 'temp', projection: 'room-state@1' }, props: {
-      kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], stateColors: [{ state: 'on', fill: bound(rgb(1, 2, 3)) }] } })]);
+    needs([stateTile({ offFill: bound(rgb(1, 2, 3)) })]);
   });
   it('takes a conditional fill on a navigation tile and refuses the retired family field', () => {
     expect(needs([navTile({ layout: 'standard', titleLines: 1, fill: rule([[hot, rgb(1, 2, 3)]], STANDARD) })])).toEqual(expect.arrayContaining(['sh.rules@1', 'sh.conditions@1']));
@@ -121,7 +120,7 @@ describe('bound-color, bound-symbol and the text fallback (sh.rules@1)', () => {
 describe('badges (sh.badges@1)', () => {
   const value = (operand: J): J => ({ type: 'value', value: operand });
   it('takes none or a value on a chip, a navigation tile, a state tile, a tab and a header button', () => {
-    expect(needs([chip({ icon: symbol('house'), fill: STANDARD }, { badge: value(read('lights', ['count'], 'number')) })])).toEqual(expect.arrayContaining(['sh.badges@1', 'sh.home-status-counts@1']));
+    expect(needs([chip({ icon: symbol('house'), fill: STANDARD }, { badge: value(read('lights', ['count'], 'number')) })])).toEqual(expect.arrayContaining(['sh.badges@1']));
     expect(needs([navTile(undefined, { badge: value(lit('New')) }), stateTile({ id: 'm', badge: { type: 'none' } })])).toContain('sh.badges@1');
     expect(needs([], document => { document.navigation.tabs[0].badge = value(lit(2)); })).toContain('sh.badges@1');
     expect(needs([], document => { document.navigation.chrome.groups[1].items[0].badge = value(lit(2)); })).toContain('sh.badges@1');

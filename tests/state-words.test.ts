@@ -5,8 +5,8 @@ import { decodeCompositionPublication } from '../server/composition';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import { pendingCompositionCapabilities } from '../src/shared/composition/pending';
-import { overviewWordKeys, wordProblems } from '../src/shared/composition/state-words';
-import { lightLine, overviewLine } from '../src/preview2/state-words';
+import { wordProblems } from '../src/shared/composition/state-words';
+import { lightLine } from '../src/preview2/state-words';
 import { wordLine, wordRowsFor, wordsSummary } from '../src/workspace2/layout/StateWordsFold';
 
 const corpus = path.resolve(import.meta.dirname, '../contract/corpus');
@@ -19,8 +19,8 @@ describe('sh.state-words@1 corpus', () => {
   it('is shipped and sorted, with compile cases and refusals that each carry an expect', () => {
     expect(pendingCompositionCapabilities).not.toContain('sh.state-words@1');
     expect([...pendingCompositionCapabilities]).toEqual([...pendingCompositionCapabilities].sort());
-    expect(ours.filter(item => item.outcome === 'reject').length).toBe(17);
-    expect(ours.filter(item => item.outcome === 'accept').length).toBe(5);
+    expect(ours.filter(item => item.outcome === 'reject').length).toBe(5);
+    expect(ours.filter(item => item.outcome === 'accept').length).toBe(2);
     for (const item of ours.filter(entry => entry.outcome === 'reject')) expect(item.issue).toMatchObject({ code: expect.any(String), pointer: expect.any(String) });
   });
   it.each(ours.filter(item => item.outcome === 'accept' && !item.file.includes('without-words')))('compiles $file and declares the id', item => {
@@ -49,10 +49,6 @@ describe('word problems', () => {
     expect(wordProblems({ on: '{count}' }, ['on'])).toEqual([{ code: 'invalid_value', at: '/on' }]);
     expect(wordProblems({ level: '{value}%' }, ['on', 'off'])).toEqual([{ code: 'invalid_combination', at: '/level' }]);
   });
-  it('gives each overview projection its keys', () => {
-    expect(overviewWordKeys('lights')).toEqual(['on', 'off', 'unavailable', 'count']);
-    expect(overviewWordKeys('entity')).toEqual(['unavailable']);
-  });
 });
 
 describe('what the sim says', () => {
@@ -69,23 +65,12 @@ describe('what the sim says', () => {
     expect(lightLine({ unavailable: 'Gone' }, { ...lit, dead: true })).toBe('Gone');
     expect(lightLine({ on: 'Lit' }, { ...lit, dims: false })).toBe('Lit');
   });
-  it('says a room overview its words, and keeps the source line where it has none', () => {
-    const lights = { projection: 'lights', format: 'room' };
-    expect(overviewLine(undefined, { ...lights, count: 3, total: 4 }, '3 On')).toBe('3 On');
-    expect(overviewLine({ count: '{count} Lit' }, { ...lights, count: 3, total: 4 }, '3 On')).toBe('3 Lit');
-    expect(overviewLine({ on: 'One Lit' }, { ...lights, count: 1, total: 1 }, 'On')).toBe('One Lit');
-    expect(overviewLine({ off: 'All Dark' }, { ...lights, count: 0, total: 4 }, 'Off')).toBe('All Dark');
-    expect(overviewLine({ off: 'All Dark' }, { ...lights, count: 0, total: 4, hasAggregate: true }, 'Off')).toBe('Off');
-    expect(overviewLine({ unavailable: 'Gone' }, { ...lights, phase: 'unavailable' }, 'Unavailable')).toBe('Gone');
-    expect(overviewLine({ on: 'x' }, { projection: 'lights', format: 'summary', count: 1, total: 1 }, 'Keep')).toBe('Keep');
-  });
 });
 
 describe('the State Words fold', () => {
   it('lists the keys a tile can draw, in the table order', () => {
-    expect(wordRowsFor('state-tile')).toEqual(['unavailable']);
-    expect(wordRowsFor('room-overview-tile', 'lights')).toEqual(['on', 'off', 'unavailable', 'count']);
-    expect(wordRowsFor('room-overview-tile', 'entity')).toEqual(['unavailable']);
+    expect(wordRowsFor('state-tile')).toEqual([]);
+    expect(wordRowsFor('custom-light-control')).toEqual(['off', 'unavailable', 'level']);
   });
   it('summarises as Default or N Changed', () => {
     expect(wordsSummary(undefined)).toBe('Default');

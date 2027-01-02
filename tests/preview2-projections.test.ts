@@ -92,51 +92,6 @@ describe('raw guest entity', () => {
   });
 });
 
-describe('home-status', () => {
-  const lights = ['light.demo_entity_308', 'light.demo_entity_309', 'light.demo_entity_310', 'light.demo_entity_311', 'light.demo_entity_313', 'light.demo_entity_314'];
-  it('counts active lights, shows the idle label, and does not vouch for a partial set', () => {
-    const some = house(...lights.map((id, i) => entity(id, i < 2 ? 'on' : 'off')));
-    expect(project('hc-status-lights', some)).toMatchObject({ phase: 'ready', fields: { stateText: '2 On', state: 'active', isActive: true } });
-    expect(project('hc-status-lights', house(...lights.map(id => entity(id, 'off'))))).toMatchObject({ fields: { stateText: 'All Off', state: 'idle', isActive: false } });
-    const partial = house(entity(lights[0], 'off'), entity(lights[1], 'unavailable'));
-    expect(project('hc-status-lights', partial)).toMatchObject({ phase: 'unavailable', fields: { stateText: 'Unavailable', state: 'unavailable' } });
-    expect(project('hc-status-lights', house(entity(lights[0], 'on'), entity(lights[1], 'unavailable'))).fields).toMatchObject({ stateText: '1 On', isActive: true });
-    expect(project('hc-status-lights', house())).toMatchObject({ phase: 'unavailable' });
-    expect(project('hc-status-lights', {})).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading', state: 'loading' } });
-  });
-  it('gives an entity projection its state as it is', () => {
-    expect(project('hc-status-occupancy', house(entity('binary_sensor.demo_entity_128', 'on'))).fields).toMatchObject({ stateText: 'on', state: 'on', family: 'neutral' });
-    expect(project('hc-status-security', house(entity('alarm_control_panel.demo_entity_125', 'armed_home'))).fields).toMatchObject({ stateText: 'armed_home', state: 'armed_home' });
-  });
-  it('says the text of a range helper as Home Assistant wrote it, and has no reading without one', () => {
-    const helper = 'input_text.demo_entity_127';
-    expect(project('hc-status-climate', house(entity(helper, '68.0°F - 72.9°F')))).toMatchObject({ phase: 'ready', fields: { stateText: '68.0°F - 72.9°F', family: 'neutral', isActive: false } });
-    expect(project('hc-climate-demo-room-1-source', house(entity('input_text.demo_entity_272', '70.1°F'))).fields).toMatchObject({ stateText: '70.1°F', format: 'room' });
-    for (const states of [house(), house(entity(helper, 'unknown')), house(entity(helper, 'unavailable'))]) {
-      expect(project('hc-status-climate', states)).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Unavailable' } });
-    }
-  });
-  it('takes the words "Unknown" and "Unavailable" a helper holds as its text, as the app does', () => {
-    for (const text of ['Unknown', 'Unavailable', 'UNKNOWN']) {
-      expect(project('hc-status-climate', house(entity('input_text.demo_entity_127', text)))).toMatchObject({ phase: 'ready', fields: { state: text, stateText: text } });
-    }
-  });
-  it('keeps loading and empty words, and an authored unavailable word, for every format', () => {
-    const base = structuredClone(source('hc-status-climate'));
-    if (base.kind !== 'model' || base.model !== 'home-status@1') throw new Error('Expected the range source');
-    for (const format of ['room', 'item', 'summary'] as const) {
-      const configured = (ids: string[]) => ({ ...base, labels: { ...base.labels, unavailable: 'Offline' },
-        inputs: { ...base.inputs, format, entityIds: ids.map(value => ({ type: 'literal' as const, value })) } });
-      expect(projectSource(configured(['sensor.demo_only']), {}, emptyOverlay, literalOf)).toMatchObject({ phase: 'loading', fields: { stateText: 'Loading' } });
-      expect(projectSource(configured([]), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'ready', fields: { state: 'empty', stateText: 'No configured sensors' } });
-      expect(projectSource(configured(['sensor.demo_only']), house(), emptyOverlay, literalOf)).toMatchObject({ phase: 'unavailable', fields: { state: 'unavailable', stateText: 'Offline' } });
-    }
-  });
-  it('counts the members that have no reading', () => {
-    const some = house(entity(lights[0], 'on'), entity(lights[1], 'unavailable'));
-    expect(project('hc-status-lights', some).fields).toMatchObject({ stateText: '1 On', count: 1, total: 6, unavailableCount: 5 });
-  });
-});
 
 describe('raw light entity', () => {
   const id = 'hc-light-light-demo-entity-307';

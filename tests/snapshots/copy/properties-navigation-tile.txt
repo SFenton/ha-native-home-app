@@ -1,6 +1,8 @@
 Demo Guests 1
 Navigation tile · Home › Guests
 Title
+Tile title
+None
 Subtitle
 Icon
 Power
@@ -29,13 +31,17 @@ Advanced
 [names]
 More
 Close
+Add Tile title
 Subtitle value: Fixed
+Icon value: Fixed
 Only show when: Always.
 
 [advanced]
 Demo Guests 1
 Navigation tile · Home › Guests
 Title
+Tile title
+None
 Subtitle
 Icon
 Power
@@ -63,8 +69,6 @@ Advanced
 ID
 Title from
 None
-Room visibility
-None
 Presentation
 None
 Set by the app: how it is drawn, the unavailable look.
@@ -72,10 +76,11 @@ Set by the app: how it is drawn, the unavailable look.
 [names]
 More
 Close
+Add Tile title
 Subtitle value: Fixed
+Icon value: Fixed
 Only show when: Always.
 hc-home-guest-0
 Copy ID
 Add Title from
-Add Room visibility
 Add Presentation

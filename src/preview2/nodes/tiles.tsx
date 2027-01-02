@@ -12,15 +12,12 @@ import { useRender } from '../render-context';
 import { isStateTileFaceBinding, isStateTileWakeFaceBinding, resolveTileStyle, ruleFor, type StateTileStyleBinding } from '../../shared/composition/state-styles';
 import { bubbleText } from '../tile-swipe';
 import { previewTile } from '../../shared/composition/state-style-preview';
-import { families, familyLook, roomBackground, roomFace, type FamilyName } from '../room-face';
-import { cardState, withUnit } from '../room-overview';
 import type { NativeState } from '../../shared/native-state';
 import { useEntity, UseButton } from './device-shared';
 import { Face } from './tile-face';
 import { AppLaunchFace } from './remote';
 import { CameraTileFace } from './camera-tile';
 import { evaluateOperand } from '../evaluate';
-import { overviewLine } from '../state-words';
 import { bandShare, SwipeFrame, swipeTrackMetrics, type SwipeSpec } from './swipe';
 import { hasContinuousCall, useContinuousCommit } from '../continuous';
 import { holdMsFor, isHolding } from '../../shared/composition/continuous-commit';
@@ -51,15 +48,18 @@ function TileArtwork({ artwork, fallback, unavailable }: { artwork: NodeOf<'stat
  * `navigation-tile`: opens a page or sheet. With an action it draws the app's trailing chevron, centred (`UKGlassTileView`); no action is the skeleton.
  */
 export function NavigationTileNode({ node }: { node: NodeOf<'navigation-tile'> }) {
-  const { isSelected, sources } = useRender();
+  const { isSelected, sources, env } = useRender();
   const provider = sources?.find(source => source.id === node.props.titleProviderId);
   const provided = useSourceRead(node.props.titleProviderId, ['title']);
-  const title = provider && provided.status === 'value' && typeof provided.value === 'string' && provided.value ? provided.value : node.title;
+  const own = useOperand(node.props.title, '', `${node.id}/title`);
+  const title = own.text || (provider && provided.status === 'value' && typeof provided.value === 'string' && provided.value ? provided.value : node.title);
   const subtitle = useOperand(node.props.subtitle, '', `${node.id}/subtitle`);
+  const hint = typeof node.props.presentation?.bodyHint === 'object' ? useOperand(node.props.presentation.bodyHint, '', `${node.id}/hint`).text : node.props.presentation?.bodyHint;
   const fill = rgb(useFill(node.props.presentation?.fill, 'fill', `${node.id}/fill`));
+  const icon = useSymbol(node.icon, `${node.id}/icon`);
   const badge = useBadge(node.badge, `${node.id}/badge`);
   const selected = node.props.selected === 'navigation-path' && isSelected?.(node.action);
-  return <Face icon={node.icon} title={title} line={subtitle.text} action={node.action} badge={badge} selected={selected} lit={selected || Boolean(fill)}
+  return <Face icon={icon} title={title} line={subtitle.text || hint} action={node.action} badge={badge} selected={selected} lit={selected || Boolean(fill)}
     className={`${node.props.presentation?.layout === 'anchored-bottom' ? 'sh-anchored' : ''} ${fill ? 'sh-colored' : ''}`.trim()}
     style={{ ...(fill ? { '--fill': fill } : {}) } as CSSProperties}>
     {node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>}
@@ -211,13 +211,14 @@ function StyledStateTileNode({ node }: { node: NodeOf<'state-tile'> & { binding:
   const heldAtZero = swipe && shown === swipe.range.min && (held || (continuous.state.zeroFired && continuous.state.phase !== 'idle'));
   const actionLabel = request.inFlight && heldAtZero && style ? ruleFor(style, state ?? 'unavailable').action?.verb ?? ruleAction?.verb : ruleAction?.verb;
   const overriding = followPreview !== undefined || continuousActive || (shown !== undefined && effectiveLive !== undefined && Math.abs(shown - effectiveLive) > (swipe?.range.step ?? 1) / 2) || aggregated;
+  const authoredGlyph = useFill(node.glyphTint?.type === 'conditional' || node.glyphTint?.type === 'bound-color' ? node.glyphTint : undefined, 'glyph', `${node.id}/glyphTint`);
   const liveLook = (shown?: number, dragging = false) => {
     const liveFill = Boolean(shown !== undefined && swipe && swipe.band !== false && node.filledWhen && (dragging || overriding || shown <= swipe.range.min));
     const active = liveFill && shown !== undefined && swipe ? shown > swipe.range.min : undefined;
     const zero = spec && shown !== undefined && bandShare(spec, shown) === 0;
     const filled = usable && !error && !warning && !zero && (active === undefined ? Boolean(look?.filled) : active);
     const hasFill = usable && !error && !warning && !zero && (filled || Boolean(look?.fill));
-    const glyphTint = usable && !hasFill && look?.stateClass !== 'error' && look?.stateClass !== 'unknown' ? rgb(look?.glyphTint ?? node.glyphTint) : undefined;
+    const glyphTint = usable && !hasFill && look?.stateClass !== 'error' && look?.stateClass !== 'unknown' ? rgb(look?.glyphTint ?? (node.glyphTint?.type === 'conditional' || node.glyphTint?.type === 'bound-color' ? authoredGlyph : node.glyphTint)) : undefined;
     const discTint = !hasFill ? rgb(node.discGlyphTint) : undefined;
     return { active: !zero && (active === undefined ? usable && Boolean(look?.colour.active) : active && usable), filled, hasFill, glyphTint, discTint, liveFill };
   };
@@ -324,127 +325,4 @@ function TileProgress({ operand }: { operand: NodeOf<'state-tile'>['props']['pro
   const fraction = tileProgress(operand, env);
   if (fraction === null) return null;
   return <span className="sh-tile-band sh-tile-progress" role="progressbar" aria-valuemin={0} aria-valuemax={1} aria-valuenow={fraction} aria-label="Progress" style={{ '--share': fraction } as CSSProperties}/>;
-}
-/**
- * How a room card or chip is coloured (`RoomTileFace.resolve`, `RoomFormat.background`, `TileFaceStyle.resolve`): the kind's colour family on the
- * glyph, and the family's face while the entity is active (`activeStates`, else `RoomFormat.isActive`): the lights family is the warm lit tile,
- * any other family its fill with white ink. A `stateColors` entry paints the fill instead.
- */
-function useRoomLook(props: NodeOf<'room-card'>['props'], bindingSourceId: string, icon: string): { style: CSSProperties; lit: boolean; className: string; entity: NativeState | undefined } {
-  const entityId = useSourceRead(bindingSourceId, ['entityId']);
-  const entity = useEntity(entityId.status === 'value' && typeof entityId.value === 'string' ? entityId.value : undefined);
-  const face = roomFace(props.kind, icon, entity, props.activeStates, props.disabledStates), look = familyLook(face.family, face.active);
-  const own = face.active ? roomBackground(props, entity) : undefined, fill = own ?? look.fill;
-  return { entity, lit: Boolean(fill) || look.className === 'sh-lit-warm', className: own ? 'sh-lit-filled' : look.className,
-    style: { '--glyph': look.glyph, ...(fill ? { '--fill': fill } : {}) } as CSSProperties };
-}
-/** The entities of a list of sources, as the house shows them. One hook however many sources, so a card with more or fewer sources keeps its hooks. */
-function useSourceEntities(sourceIds: readonly string[]): (NativeState | undefined)[] {
-  const { env, house, overlay } = useRender();
-  return sourceIds.map(id => {
-    const read = env.read(id, ['entityId']);
-    return read.status === 'value' && typeof read.value === 'string' ? shownEntity(house, overlay, read.value) : undefined;
-  });
-}
-/**
- * The state line of a room card (`UKServerUIRooms.bind`): the sources' states with their units joined by " • ", else the card's state when it
- * asks for it (`RoomFormat.cardState`).
- */
-export function roomCardLine(props: NodeOf<'room-card'>['props'], entity: NativeState | undefined, sources: readonly (NativeState | undefined)[]): string {
-  if (sources.length) return sources.map(withUnit).join(' • ');
-  return props.showState ? cardState(props.stateLabels, entity) : '';
-}
-/** `room-card`: a room with its glyph and its state line, in its kind's colour family. */
-export function RoomCardNode({ node }: { node: NodeOf<'room-card'> }) {
-  const look = useRoomLook(node.props, node.binding.sourceId, node.icon.name);
-  const sources = useSourceEntities(node.props.subtitleSourceIds);
-  const badge = useBadge(node.badge, `${node.id}/badge`);
-  const { action } = node.props;
-  const unavailable = !look.entity || isGone(look.entity.state);
-  const enabled = !unavailable && !node.props.disabledStates.includes(look.entity?.state ?? '');
-  const frame = useRef<HTMLDivElement>(null);
-  const width = useElementWidth(frame);
-  const face = <Face icon={node.icon} title={node.title} line={roomCardLine(node.props, look.entity, sources)}
-    action={action} enabled={enabled} unavailable={unavailable || Boolean(action && !enabled)}
-    badge={badge} lit={look.lit} style={look.style} className={look.className}/>;
-  return face;
-}
-/** `room-chip`: the compact form of a room card. */
-export function RoomChipNode({ node }: { node: NodeOf<'room-chip'> }) {
-  const line = useSourceText(node.props.subtitleSourceIds[0], '');
-  const look = useRoomLook(node.props, node.binding.sourceId, node.icon.name);
-  const badge = useBadge(node.badge, `${node.id}/badge`);
-  // The chip has no lit face of its own: the lights family fills it with its amber.
-  const fill = (look.style as Record<string, string>)['--fill'] ?? (look.className === 'sh-lit-warm' ? families.lights.fill : undefined);
-  return <Pressable action={node.props.action} className={`sh-chip ${node.props.action ? 'sh-pressable' : ''}`}
-    style={{ ...look.style, ...(fill ? { background: fill } : {}) }}><span className="sh-chip-glyph"><Glyph symbol={node.icon} size={18}/></span><span className="sh-chip-text"><strong>{node.title}</strong>{line.text && <span>{line.text}</span>}</span><Badge badge={badge}/></Pressable>;
-}
-/** The state a chip or overview tile shows: the matching `states` entry, else the fallback appearance. */
-function useAppearance(nodeId: string, props: NodeOf<'status-chip'>['props']) {
-  const state = useSourceRead(props.sourceId, ['state']);
-  const text = useSourceText(props.sourceId, '');
-  const match = state.status === 'value' ? props.states.find(item => item.state === String(state.value)) : undefined;
-  const chosen = match?.appearance ?? props.fallback;
-  // A slot that follows a rule or an entity keeps what it showed while its value is loading; a color is clamped to read (`sh.rules@1`).
-  const appearance = {
-    icon: useSymbol(chosen.icon, `${nodeId}/icon`), glyph: useFill(chosen.glyph, 'glyph', `${nodeId}/glyph`),
-    fill: useFill(chosen.fill, 'fill', `${nodeId}/fill`) ?? { type: 'standard' as const },
-  };
-  return { appearance, text: text.text, override: match?.text, loading: state.status === 'loading' };
-}
-/**
- * `status-chip`: one chip of the status rail. The title sits over the state, as the app's chip stacks them (`UKStatusChipView.layoutValues`);
- * the capsule is at least 48 points tall (`StatusChipStyle.minHeight`) and grows with its text.
- */
-export function StatusChipNode({ node }: { node: NodeOf<'status-chip'> }) {
-  const { appearance, text, override, loading } = useAppearance(node.id, node.props);
-  const badge = useBadge(node.badge, `${node.id}/badge`);
-  const fill = rgb(appearance.fill), glyph = rgb(appearance.glyph);
-  return <Pressable action={node.action} className={`sh-chip ${node.action ? 'sh-pressable' : ''}`} style={{ ...(fill ? { background: fill } : {}), ...(glyph ? { '--glyph': glyph } : {}) } as CSSProperties}>
-    <span className="sh-chip-glyph"><Glyph symbol={appearance.icon} size={16}/></span>
-    <span className="sh-chip-text"><strong>{node.title}</strong><span data-state={loading ? 'loading' : undefined}>{override ?? text}</span></span>
-    <Badge badge={badge}/>
-  </Pressable>;
-}
-/**
- * `room-overview-tile`: a room's overview as a tile with its state line, in the colour family its source's projection names, lit while the source is active or an authored fill is set (`UKServerUIPage` `.roomOverviewTile`,
- * `UKGlassTileModel.isActive`). An authored solid fill is the coloured face.
- */
-export function RoomOverviewTileNode({ node }: { node: NodeOf<'room-overview-tile'> }) {
-  const { run, sources, textScale } = useRender();
-  const status = sources?.find(source => source.id === node.props.sourceId);
-  const frame = useRef<HTMLDivElement>(null);
-  const width = useElementWidth(frame);
-  const { appearance, text, override } = useAppearance(node.id, node.props);
-  const badge = useBadge(node.badge, `${node.id}/badge`);
-  const familyName = useSourceRead(node.props.sourceId, ['family']);
-  const active = useSourceRead(node.props.sourceId, ['isActive']), phase = useSourceRead(node.props.sourceId, ['phase']);
-  const facts = { projection: useSourceRead(node.props.sourceId, ['projection']), format: useSourceRead(node.props.sourceId, ['format']), count: useSourceRead(node.props.sourceId, ['count']), total: useSourceRead(node.props.sourceId, ['total']),
-    unavailableCount: useSourceRead(node.props.sourceId, ['unavailableCount']) };
-  const hasAggregate = isTrue(useSourceRead(node.props.sourceId, ['hasAggregate']));
-  const said = (read: { status: string; value?: unknown }) => read.status === 'value' ? read.value : undefined;
-  const words = override ?? overviewLine(node.props.words, { projection: said(facts.projection), format: said(facts.format), count: said(facts.count), total: said(facts.total), phase: said(phase), hasAggregate }, text);
-  const missing = said(facts.unavailableCount);
-  const unavailableWord = node.props.words?.unavailable ?? (status?.kind === 'model' && status.model === 'home-status@1' ? status.labels.unavailable : 'Unavailable');
-  // Members that cannot be read are said, not shown (`ServerUIHomeStatus.projectState`, `spoken`).
-  const missingNote = said(phase) === 'ready' && typeof missing === 'number' && missing > 0
-    ? `${missing} ${unavailableWord}` : undefined;
-  const name = (familyName.status === 'value' && typeof familyName.value === 'string' && familyName.value in families ? familyName.value : 'neutral') as FamilyName;
-  const unavailable = phase.status === 'value' && phase.value === 'unavailable';
-  const fill = unavailable ? undefined : rgb(appearance.fill), glyph = unavailable ? undefined : rgb(appearance.glyph);
-  const lit = !unavailable && (isTrue(active) || Boolean(fill));
-  const look = familyLook(name, lit && !fill);
-  const paint = fill ?? look.fill;
-  // An Automatic width (`layout.span` unset) is sized by the words the tile shows, and they stay on one line (`UKGlassTileView.isContentAware`).
-  const automatic = node.layout.span === undefined;
-  const widths = overviewTileWidths(node.title, words, { chevron: Boolean(node.action), power: false, textScale });
-  useMinimumReport(widths.minimum);
-  const chevron = node.action && <ChevronRight className="sh-tile-chevron" size={14} aria-hidden="true"/>;
-  const face = <Face icon={appearance.icon} title={node.title} line={words} action={node.action} badge={badge} unavailable={unavailable} lit={Boolean(paint) || look.className === 'sh-lit-warm'}
-    className={`${fill ? 'sh-colored' : look.className} ${automatic ? 'sh-one-line' : ''}`.trim()}
-    style={{ ...(!unavailable ? { '--glyph': glyph ?? look.glyph } : {}), ...(paint ? { '--fill': paint } : {}) } as CSSProperties}>
-    {missingNote && <span className="sh-visually-hidden" data-testid="overview-missing-spoken">{`, ${missingNote}`}</span>}
-    {chevron}
-  </Face>;
-  return face;
 }

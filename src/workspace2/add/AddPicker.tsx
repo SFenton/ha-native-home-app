@@ -3,7 +3,6 @@ import { Search } from 'lucide-react';
 import { request } from '../../api';
 import { buildStateMap, newStateTile, styleFromEntity } from '../../shared/composition/state-style-library';
 import type { CompositionDocument } from '../../shared/composition/schema';
-import { overviewTileSources } from '../../shared/composition/overview-tile';
 import { cameraTileTargets } from '../../shared/composition/camera-tile-edit';
 import { cameraStreamSources } from '../../shared/composition/video-edit';
 import { Icon } from '../../ui';
@@ -119,25 +118,6 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
           }}><span className="w2-add-choice-name">{name}</span><span className="w2-add-choice-detail">{source.id}</span></button>;
         })}
       </div> : <p className="w2-caption">Add a camera stream in Data first.</p>}
-      <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
-    </div>;
-  }
-  if (modelAsk?.asks === 'status') {
-    const sources = overviewTileSources(document);
-    const label = 'Home Status';
-    return <div className="w2-add" data-testid="add-picker">
-      <header className="w2-add-head"><h2>Add to {title}</h2><button type="button" onClick={onClose}>Cancel</button></header>
-      <h3 className="w2-add-question">Choose a {label} Source</h3>
-      {sources.length ? <div className="w2-add-choices" role="group" aria-label={`${label} sources`}>
-        {sources.map(source => {
-          const entityId = sourceEntity(source);
-          const name = sourceName(source);
-          return <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
-            remember('tiles', modelAsk.key);
-            onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId: source.id, name }) });
-          }}><span className="w2-add-choice-name">{name}</span><span className="w2-add-choice-detail">{source.id}</span></button>;
-        })}
-      </div> : <p className="w2-caption">Add a {label} model in Data first.</p>}
       <button type="button" className="w2-add-back" onClick={() => setModelAsk(undefined)}>Back</button>
     </div>;
   }

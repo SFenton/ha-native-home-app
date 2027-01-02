@@ -40,7 +40,7 @@ function digest(value: unknown): string {
 }
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes('--record')) {
   const previous: { snapshots: Record<string, string> } = JSON.parse(readFileSync(new URL('performance-baseline.json', import.meta.url), 'utf8'));
-  const files = [...corpusCases.map(test => test.file).filter(file => !/\/(?:action-sequence|optimistic-targets|action-undo)-/.test(file)), 'large-flow', 'large-flow-edited'];
+  const files = [...corpusCases.map(test => test.file).filter(file => !/\/(?:action-sequence|optimistic-targets|action-undo|repeat-collection)-/.test(file)), 'large-flow', 'large-flow-edited'];
   const snapshots = Object.fromEntries(files.map(file => [file, file === 'accept/form-flow-add-item.json' ? previous.snapshots[file] : performanceParitySnapshot(file)]));
   writeFileSync(new URL('performance-baseline.json', import.meta.url), JSON.stringify({ head: '196cac8', snapshots }, null, 2) + '\n');
 }

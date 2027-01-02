@@ -2,8 +2,8 @@ import { z } from 'zod/v4';
 import { text } from './slots';
 
 /**
- * `sh.state-words@1`: the words a tile says for its states. An optional `props.words` object on `custom-light-control` (kind `brightness`)
- * and `room-overview-tile`. An absent key draws the app's word (production's), so a document without `words` is byte-identical and draws production's text
+ * `sh.state-words@1`: the words a tile says for its states. An optional `props.words` object on `custom-light-control` (kind `brightness`).
+ * An absent key draws the app's word (production's), so a document without `words` is byte-identical and draws production's text
  * (`build/design/sim-fidelity-contract.md`, section 2).
  */
 const object = z.strictObject;
@@ -28,12 +28,7 @@ export const stateWordKeys: readonly StateWordKey[] = ['on', 'off', 'unavailable
 /** What a tile can draw: the keys it takes. A key it cannot draw is refused, so no document holds a dead word. */
 export const wordKeysFor = {
   'custom-light-control': ['off', 'unavailable', 'level'],
-  /** A `room-overview-tile` by its source's projection: lights say `on` for one light and `count` for more; the rest only the unavailable one. */
-  lights: ['on', 'off', 'unavailable', 'count'],
-  other: ['unavailable'],
 } as const satisfies Record<string, readonly StateWordKey[]>;
-/** The room overview's key set for a `home-status@1` projection. */
-export const overviewWordKeys = (projection: string): readonly StateWordKey[] => projection === 'lights' ? wordKeysFor.lights : wordKeysFor.other;
 
 /** The token a word must hold, and the tokens it may not: `on`, `off` and `unavailable` hold none. */
 const required: Partial<Record<StateWordKey, string>> = { count: '{count}', level: '{value}' };

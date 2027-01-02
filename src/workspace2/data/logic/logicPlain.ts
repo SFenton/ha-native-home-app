@@ -1,5 +1,6 @@
 import type { CompositionDocument } from '../../../shared/composition/schema';
 import { expandLogic, usesLogic } from '../../../shared/composition/logic-library';
+import { publishedBadges } from '../../../shared/composition/profile-badges';
 
 const cache = new WeakMap<object, unknown>();
 /**
@@ -7,11 +8,11 @@ const cache = new WeakMap<object, unknown>();
  * draft whose logic cannot be worked out (a half-made template) is handed back as it is, so the preview never blanks (the guard falls back to the last good one).
  */
 export function plainDocument<T extends CompositionDocument | undefined>(document: T): T {
-  if (!document || !usesLogic(document)) return document;
+  if (!document) return document;
   const held = cache.get(document);
   if (held) return held as T;
   let plain: unknown = document;
-  try { plain = expandLogic(document).document; } catch { plain = document; }
+  try { plain = publishedBadges(usesLogic(document) ? expandLogic(document).document : document); } catch { plain = document; }
   cache.set(document, plain);
   return plain as T;
 }

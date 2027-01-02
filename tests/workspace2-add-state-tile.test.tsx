@@ -68,10 +68,10 @@ const house = { states: new Map([
 ]) } as never;
 
 /** The picker, drawn against a house, with the choices it reports. */
-function mount() {
+function mount(document = home) {
   const chosen: AddChoice[] = [];
-  render(<WorkspaceDataProvider document={home} house={house}>
-    <AddPicker document={home} destination={endOf(home, 'page:page-home')!} onChoose={choice => chosen.push(choice)} onClose={() => {}} onError={vi.fn()}/></WorkspaceDataProvider>);
+  render(<WorkspaceDataProvider document={document} house={house}>
+    <AddPicker document={document} destination={endOf(document, 'page:page-home')!} onChoose={choice => chosen.push(choice)} onClose={() => {}} onError={vi.fn()}/></WorkspaceDataProvider>);
   return chosen;
 }
 const toEntities = async () => {
@@ -80,20 +80,6 @@ const toEntities = async () => {
 };
 
 describe('Add picker: Show a Device’s State', () => {
-  it('starts an Overview from a Home Status source without implicitly adding Power or navigation', async () => {
-    const chosen = mount();
-    fireEvent.click(window.document.querySelector('[data-type="tile"]')!);
-    fireEvent.click(await screen.findByText('Show a Status Overview'));
-    const model = screen.getAllByRole('button', { name: /Home status · lights/ })[0];
-    expect(screen.queryByRole('button', { name: /Demo lamp|Siren|Front door/ })).toBeNull();
-    fireEvent.click(model);
-    const [{ made }] = chosen;
-    expect(made.node).toMatchObject({ type: 'room-overview-tile', props: { sourceId: expect.any(String) } });
-    expect(made.node).not.toHaveProperty('props.powerSourceId');
-    expect(made.node).not.toHaveProperty('action');
-    expect(made.sources).toEqual([]);
-    expect(compositionErrors(insertMade(home, endOf(home, 'page:page-home')!, made).document)).toEqual([]);
-  });
   it('sits in "What should this tile do?" with its sentence, and is found by searching for a lock', () => {
     mount();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search tiles, templates and entities' }), { target: { value: 'sensor' } });
@@ -113,7 +99,7 @@ describe('Add picker: Show a Device’s State', () => {
 
   it('says no style fits a sensor with no device class, and makes one from the entity’s states', async () => {
     request.mockResolvedValue({ entityId: 'binary_sensor.demo_motion', states: [{ state: 'on' }, { state: 'off' }], history: ['on', 'off', 'detected'], openEnded: false });
-    const chosen = mount();
+    const chosen = mount({ ...home, stateStyles: { ...home.stateStyles!, styles: home.stateStyles!.styles.filter(style => style.id !== 'demo-binary_sensor') } });
     await toEntities();
     fireEvent.click(await screen.findByRole('option', { name: /Motion/ }));
     expect(await screen.findByText('No style fits this entity yet.')).toBeTruthy();

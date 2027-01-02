@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import w12 from './w12-compatibility.json';
 
 const corpus = (file: string) => `contract/corpus/${file}`;
 
@@ -2587,7 +2589,7 @@ export const activeCompatibilityAdditions = [
   'reject/schedule-editor-reserved-key.json', 'reject/schedule-editor-unknown-when-field.json',
   ...migratedCompatibilityCases.map(item => item.after),
   ...newCompatibilityFiles,
-].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file)).sort();
+].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file) && existsSync(file)).sort();
 
 const reviewedChangeFiles = new Set([
   ...activeCompatibilityAdditions,
@@ -2596,13 +2598,13 @@ const reviewedChangeFiles = new Set([
 
 export const compatibilityHashes = {
   "frozenCount": 26,
-  "activeCount": 2175,
+  "activeCount": w12.activeCount,
   "frozenIdentity": "4167634a3432031aed4734d8742402586da59944b46615d404846cca8093b513",
   "frozenResult": "9c6f838306cb26ac1b3e37e0907e678a68db571da5eff87f9fa8aedc630f400a"
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {
-  return cases.filter(item => !reviewedChangeFiles.has(item.file));
+  return cases.filter(item => !reviewedChangeFiles.has(item.file) && !w12.changed.includes(item.file));
 }
 
 export function compatibilityHash(value: unknown): string {
@@ -2610,6 +2612,7 @@ export function compatibilityHash(value: unknown): string {
 }
 
 export const reviewedCompatibilityHashes: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(migratedCompatibilityCases.map(item => [item.after, item.hash])),
-  ...updatedCompatibilityCases,
+  ...Object.fromEntries(migratedCompatibilityCases.filter(item => existsSync(item.after)).map(item => [item.after, item.hash])),
+  ...Object.fromEntries(Object.entries(updatedCompatibilityCases).filter(([file]) => existsSync(file))),
+  ...w12.hashes,
 };

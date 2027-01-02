@@ -154,9 +154,9 @@ export type NativeSnapshot = {
 /** What Home Assistant holds about an entity as a flow reads it: the state and the attributes by their snake-case names. */
 export function heldEntity(state: NativeState | undefined): { state: string; attributes: { [key: string]: Json } } | undefined {
   if (!state) return undefined;
-  const attributes: { [key: string]: Json } = {};
+  const attributes: { [key: string]: Json } = { ...state.attributes };
   for (const [key, value] of Object.entries(state)) {
-    if (['entityId', 'state', 'name'].includes(key) || value === undefined || typeof value === 'function') continue;
+    if (['entityId', 'state', 'name', 'attributes'].includes(key) || value === undefined || typeof value === 'function') continue;
     attributes[key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)] = value as Json;
   }
   return { state: state.state, attributes };

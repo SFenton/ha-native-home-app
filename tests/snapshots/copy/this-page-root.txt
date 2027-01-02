@@ -6,7 +6,7 @@ Status rail · 6 chips
 Weather
 Weather
 Conditional content
-Room section · 1 item
+Section · 1 item · Shown by a rule
 Cameras
 Section · 1 item
 Add Here

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { idsOf, main, refusalFor } from '../scripts/convert-tiles';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 import { ConversionError, convertTiles, workedOut } from '../src/workspace2/repeats/convertTiles';
+import { lightPower } from '../src/shared/composition/templates';
 
 type J = Record<string, any>;
 const lit = (value: unknown) => ({ type: 'literal', value });
@@ -15,9 +16,10 @@ const nav = (id: string, title: string): J => ({
   props: { selected: 'navigation-path', subtitle: lit('Open') },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
-const light = (id: string, title: string, sourceId: string): J => ({ id, title, layout: { span: 1 }, type: 'room-card', icon: symbol('lightbulb'), binding: { sourceId, projection: 'room-state@1' }, props: { kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [] } });
+const light = (id: string, title: string, sourceId: string): J => ({ id, title, layout: { span: 1 }, type: 'state-tile', icon: symbol('lightbulb'), binding: { entityId: 'light.demo_shared', styleId: 'light-power' }, props: { subtitle: { type: 'read', from: { type: 'source', sourceId, path: ['state'] }, as: 'string', missing: 'unavailable' } } });
 function fixture(children: J[], sources: J[] = []): CompositionDocument {
   const document: J = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
+  document.stateStyles = { type: 'state-styles@1', styles: [...(document.stateStyles?.styles ?? []), lightPower] };
   document.dataSources.push(...sources);
   document.pages[2].components = [{
     id: 'grid', title: 'Grid', layout: { span: 1 }, type: 'tile-grid',
@@ -39,7 +41,7 @@ describe('convertTiles extra settings', () => {
 
   it('adds a Source setting for a source the places share, each place keeping it', () => {
     const before = fixture([light('a', 'Alpha', 'src-shared'), light('b', 'Beta', 'src-shared')], [lightSource('src-shared', 'light.demo_shared')]);
-    const saved = convertTiles(before, { name: 'Light', nodeIds: ['a', 'b'], labels: { title: 'Name' }, also: [{ label: 'Light', fields: ['binding/sourceId'] }] });
+    const saved = convertTiles(before, { name: 'Light', nodeIds: ['a', 'b'], labels: { title: 'Name' }, also: [{ label: 'Light', fields: ['props/subtitle/from/sourceId'] }] });
     expect(saved.document.componentLibrary![0].params?.map(param => [param.label, param.kind])).toEqual([['Name', 'text'], ['Light', 'source-id']]);
     expect(saved.document.pages[2].components[0]).toMatchObject({ children: [{ args: { light: 'src-shared' } }, { args: { light: 'src-shared' } }] });
     expect(workedOut(saved.document)).toBe(workedOut(before));
@@ -74,7 +76,7 @@ describe('convert-tiles script', () => {
     expect(idsOf(document, 'navigation-tile', /^hc-a$/)).toEqual(['hc-a']);
     expect(idsOf(document, 'navigation-tile', /^hc-/, { 'props/selected': 'navigation-path' })).toEqual(['hc-a', 'hc-b']);
     expect(idsOf(document, 'navigation-tile', /./, { 'props/selected': 'none' })).toEqual([]);
-    expect(idsOf(document, 'room-card', /./)).toEqual(['other']);
+    expect(idsOf(document, 'state-tile', /^other$/)).toEqual(['other']);
   });
 
   function setup() {

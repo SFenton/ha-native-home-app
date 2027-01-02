@@ -3,6 +3,7 @@ import type { NativeState } from '../../shared/native-state';
 import { houseFrom, type House } from '../projections';
 import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
+import { migrateW12Corpus } from '../../../scripts/corpus-lights-source';
 
 /**
  * The story of the simulator-fidelity fixes (lane `lsimfix`): a made-up house and four pages added to the device-controls fixture
@@ -101,5 +102,5 @@ export function simfixStory(): { document: CompositionDocument; house: House } {
     entitySource('sim-grill-idle-source', 'sensor.demo_grill_idle'), entitySource('sim-grill-preheating-source', 'sensor.demo_grill_preheating'),
   ] as CompositionDocument['dataSources'];
   document.localState = [...(document.localState ?? []), { id: 'sim-tab', type: 'choice', initial: 'controls', options: [{ id: 'controls', label: 'Controls' }, { id: 'rooms', label: 'Rooms' }, { id: 'to-clean', label: 'To Clean' }] }] as CompositionDocument['localState'];
-  return { document, house: houseFrom({ states: [...deviceStates, ...simfixStates] }) };
+  return { document: migrateW12Corpus({ document }).document, house: houseFrom({ states: [...deviceStates, ...simfixStates] }) };
 }

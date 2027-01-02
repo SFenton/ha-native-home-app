@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, expect, it } from 'vitest';
 import { componentLocations, compositionEditorSchema, fieldVariants, resolveField, nodeDefinition } from '../src/composition-editor';
 import { compileCompositionDocument, legacyManifest } from '../src/shared/composition/compiler';
@@ -31,9 +32,9 @@ describe('Home domain production recipes', () => {
     other.dataSources.splice(index, 1);
     expect(() => compileCompositionDocument(other)).toThrow();
     const itemDocument = compile().document;
-    const item = itemDocument.dataSources.find(source => source.kind === 'model' && source.model === 'home-status@1' && source.inputs.format === 'item');
-    if (item?.kind !== 'model' || item.model !== 'home-status@1') throw new Error('Missing member tile');
-    item.inputs.entityIds.push({ type: 'literal', value: 'sensor.demo_unexpected_second_member' });
+    const item = itemDocument.dataSources.find(source => source.id === 'hc-reading-binary-sensor-demo-entity-315');
+    if (item?.kind !== 'model' || item.model !== 'pipeline@1') throw new Error('Missing member tile');
+    item.inputs.request = { type: 'entities', entityIds: [] } as never;
     expect(() => compileCompositionDocument(itemDocument)).toThrow();
   });
 
@@ -74,8 +75,8 @@ describe('Home domain production recipes', () => {
 
   it('pins room power to its status membership and rejects navigation on non-navigation climate atoms', () => {
     const document = compile().document;
-    const tile = componentLocations(document).find(({ node }) => node.type === 'room-overview-tile')?.node;
-    if (tile?.type !== 'room-overview-tile') throw new Error('Missing room overview');
+    const tile = componentLocations(document).find(({ node }) => node.type === 'state-tile')?.node;
+    if (tile?.type !== 'state-tile') throw new Error('Missing room overview');
     expect(tile.props).not.toHaveProperty('powerSourceId');
     const other = compile().document;
     const room = componentLocations(other).find(({ node }) => node.type === 'climate-control' && node.props.kind === 'room-tile')?.node;

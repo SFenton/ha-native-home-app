@@ -226,7 +226,8 @@ test('acceptance 2: every editable field of the project is reachable from the Pr
   const doc = withLaunch();
   const parts: { item: string; scope: () => Locator; value: unknown; path: Path; skip: (key: string) => boolean; close: () => Promise<void> }[] = [
     { item: 'Rename', value: doc.name, path: ['name'], skip: () => false },
-    { item: 'Data', value: isPhone(page) ? doc.dataSources : doc.dataSources.map((source: CompositionDocument['dataSources'][number]) => source.kind === 'ha-entity' ? {} : source), path: ['dataSources'], skip: () => false },
+    // Pipelines belong to the Flows surface, not the Data source inspector; their literal records are authored in that editor.
+    { item: 'Data', value: doc.dataSources.map((source: CompositionDocument['dataSources'][number]) => (source.kind === 'model' && source.model === 'pipeline@1') || (!isPhone(page) && source.kind === 'ha-entity') ? {} : source), path: ['dataSources'], skip: () => false },
     { item: 'Local State', value: doc.localState, path: ['localState'], skip: () => false },
     { item: 'Live Activities', value: doc.liveActivities, path: ['liveActivities'], skip: () => false },
     { item: 'App Launch', value: doc.bootstrap, path: ['bootstrap'], skip: () => false },

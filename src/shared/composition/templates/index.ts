@@ -7,3 +7,4 @@ export { lightTile } from './light-tile';
 export { powerTile } from './power-tile';
 export { securitySystem } from './security-system';
 export { binarySensorTile, binarySensorLook } from './binary-sensor-tile';
+export { roomOverview } from './room-overview';

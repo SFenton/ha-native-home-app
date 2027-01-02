@@ -29,12 +29,13 @@ import { countCases, countEvaluations, countFamilies, countNeeds } from './count
 import { foldSidesEvaluations } from './fold-sides-evaluations';
 import { mergeCorpusEntries, placeCase, shippedCapabilities, shippedIssue } from './corpus-handshake';
 import { ensureFixtureStyles } from './tilecontract-lib';
+import { corpusLightsSource } from './corpus-lights-source';
 
 type J = Record<string, any>;
 const root = path.resolve(import.meta.dirname, '../contract/corpus');
 const base: J = JSON.parse(readFileSync(path.join(root, 'accept/fixture-composition-first-slice.json'), 'utf8'));
 const PAGE = 2;
-const FAMILIES = ['conditions', 'rules', 'app-state', 'home-status', 'w04-present', ...askFamilies, ...grammar2Families, ...wgStyleFamilies, ...wgFlowFamilies, ...wgChartFamilies, ...wgDialFamilies, ...neFamilies, ...pbFamilies, ...dialCtlFamilies, ...countFamilies];
+const FAMILIES = ['conditions', 'rules', 'app-state', 'w04-present', ...askFamilies, ...grammar2Families, ...wgStyleFamilies, ...wgFlowFamilies, ...wgChartFamilies, ...wgDialFamilies, ...neFamilies, ...pbFamilies, ...dialCtlFamilies, ...countFamilies];
 
 // MARK: Builders
 const lit = (value: unknown): J => ({ type: 'literal', value });
@@ -49,18 +50,14 @@ const text = (id: string, value: J, extra: J = {}): J => node(id, 'text', { prop
 const when = (predicate: J): J[] => [text('t', lit('Shown'), { visibleWhen: predicate })];
 const exprText = (operand: J): J[] => [text('t', { type: 'expr', value: operand })];
 const appState = (topic: string): J => ({ id: `app-${topic}`, kind: 'model', model: 'app-state@1', inputs: { topic } });
-const homeStatus: J = {
-  id: 'lights', kind: 'model', model: 'home-status@1',
-  inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-  labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' },
-};
+const homeStatus: J = corpusLightsSource();
 const sources: J[] = [
   { id: 'guest-fan', kind: 'ha-entity', entityId: lit('fan.demo_bath_fan') },
   { id: 'temp', kind: 'ha-entity', entityId: lit('sensor.demo_bath_temperature') },
   homeStatus, ...['window', 'clock', 'os', 'notifications', 'preferences'].map(appState),
 ];
-const chip = (appearance: J, fallback: J = { icon: symbol('lightbulb'), fill: { type: 'standard' } }): J => node('chip', 'status-chip', {
-  props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback, announcement: 'none' },
+const chip = (appearance: J, fallback: J = { icon: symbol('lightbulb'), fill: { type: 'standard' } }): J => node('chip', 'status-pill', {
+  icon: appearance.icon, props: { value: read('lights', ['stateText']), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable', fill: appearance.fill, ...(appearance.glyph ? { glyph: appearance.glyph } : {}) },
 });
 const conditional = (cases: [J, J][], otherwise: J): J => ({ type: 'conditional', cases: cases.map(([w, t]) => ({ when: w, then: t })), otherwise });
 const hot: J = cmp('above', read('temp', ['state'], 'number'), lit(75));
@@ -117,7 +114,7 @@ accept('pending-app-state-condition', 'A node shown only in a regular-width wind
   when(cmp('eq', read('app-window', ['widthClass']), lit('regular'))));
 accept('pending-app-state-phase', 'A condition reads the phase of a topic, so it can wait for the first answer.', ['app-state', 'conditions'],
   when(cmp('eq', read('app-clock', ['phase']), lit('ready'))));
-accept('pending-home-status-counts', 'A home status gives its count, total and unavailable count; a chip text shows the count and a node hides at zero.', ['home-status-counts', 'conditions', 'rules'],
+accept('conditions-counts', 'A flow gives its count, total and unavailable count; a text shows the count and a node hides at zero.', ['conditions', 'rules'],
   [text('count', { type: 'expr', value: fmt('{n} of {m} on', { n: read('lights', ['count'], 'number'), m: read('lights', ['total'], 'number') }) }),
     text('any', lit('Some on'), { visibleWhen: cmp('above', read('lights', ['count'], 'number'), lit(0)) })]);
 
@@ -152,7 +149,7 @@ reject('app-state-device-topic', 'There is no device topic: layout follows windo
 reject('app-state-extra-input', 'The source takes no input besides its topic.', ['app-state'], [], envelope => { envelope.document.dataSources.push({ id: 'bad', kind: 'model', model: 'app-state@1', inputs: { topic: 'clock', zone: 'home' } }); });
 reject('app-state-field-not-in-topic', 'A read names a field its topic has.', ['app-state', 'conditions'], when(cmp('eq', read('app-window', ['hour']), lit('1'))));
 reject('app-state-wrong-kind', 'A read of a number field as text is refused.', ['app-state', 'conditions'], when(cmp('eq', read('app-clock', ['hour'], 'string'), lit('1'))));
-reject('home-status-counts-wrong-kind', 'The count of a home status is a number.', ['home-status-counts', 'conditions'], when(cmp('eq', read('lights', ['count'], 'string'), lit('1'))));
+reject('conditions-counts-wrong-kind', 'The count of a flow is a number.', ['conditions'], when(cmp('eq', read('lights', ['count'], 'string'), lit('1'))));
 
 cases.push(...askCases, ...grammar2Cases, ...wgStyleCases, ...(wgFlowCases as unknown as typeof wgStyleCases), ...wgChartCases, ...wgDialCases, ...neCases, ...(pbCases as unknown as typeof wgStyleCases), ...dialCtlCases, ...countCases);
 
@@ -164,7 +161,7 @@ const needsIds: Record<string, string> = {
 };
 const shipped = shippedCapabilities(root);
 // `tile-ink-default-` belongs to its own generator: the grammar2 family `tile-ink` must not claim it by prefix.
-const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-paging-options|repeat-presentation|stack-background-action)-/.test(String(file));
+const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-collection|repeat-paging-options|repeat-presentation|stack-background-action)-/.test(String(file));
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
 const previous = index.cases;
 index.cases = [];
@@ -313,7 +310,7 @@ evaluations.push(...countEvaluations as Evaluation[]);
 evaluations.push(...foldSidesEvaluations as Evaluation[]);
 const evaluationRoot = path.join(root, 'evaluation');
 mkdirSync(evaluationRoot, { recursive: true });
-for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json') && !name.startsWith('form-flow-') && !name.startsWith('action-engine-')) unlinkSync(path.join(evaluationRoot, name));
+for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json') && !name.startsWith('form-flow-') && !name.startsWith('action-engine-') && !name.startsWith('repeat-collection-') && !name.startsWith('page-visits-')) unlinkSync(path.join(evaluationRoot, name));
 const seen = new Set<string>();
 for (const entry of evaluations) {
   if (seen.has(entry.name)) throw new Error(`duplicate evaluation ${entry.name}`);

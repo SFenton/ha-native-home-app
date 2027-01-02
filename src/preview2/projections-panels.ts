@@ -239,13 +239,6 @@ export function projectPanelSource(source: Source, house: House, overlay: Overla
       }
       return { model: source.model, phase, fields };
     }
-    case 'room-navigation@1': {
-      const items: Json = source.items.map(item => ({
-        id: item.id, title: item.title, icon: item.icon.name, fill: rgb(item.fill), bodyHint: item.bodyHint,
-        visibilitySourceId: item.visibility?.sourceId ?? null, visibleStates: item.visibility?.states ?? null,
-      }));
-      return { model: source.model, phase: house.states ? 'ready' : 'loading', fields: { phase: house.states ? 'ready' : 'loading', items } };
-    }
     default: return undefined;
   }
 }

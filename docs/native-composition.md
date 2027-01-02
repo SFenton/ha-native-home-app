@@ -1,5 +1,35 @@
 # Native composition 2.0
 
+## W12: authored status and navigation
+
+Shell badges are authored on `shell-header.profile`, header buttons, settings
+links and avatars; `spoken` gives an accessibility value and draft-only `cap`,
+`spokenOne` and `spokenOther` are expanded before publication. `status-pill`
+is the only status-rail child: it has a label, value, optional detail/tone,
+symbol slot, fill/glyph, announcement, badge and a home navigation action.
+Unconditional glyphs must contrast against every literal fill and its 12%
+highlight; ruled or bound glyphs are not statically checked.
+
+`app-state@1` topic `page-visits` needs `sh.app-state@2`. `lastVisitedAt`
+requires a literal page key or an item key inside a repeat; the other topics
+remain unkeyed. Visits are whole-second UTC, monotonic across skew and taps,
+and record only new top pages (including pages in sheets), not Back, reveals,
+tab returns or edit-mode selection. `repeat.order` can sort these dates
+descending; unvisited values sort last and ties preserve authored order.
+
+`push.pageId` and `dismiss-then-push.destination.pageId` may take an item
+path in a repeat with a literal records flow; every candidate must name a
+page. `navigation-tile` accepts a title text value, symbol slot and body
+hint text value. `bound-color.exact` is available only for literal record
+colors that pass raw white-on-fill 4.5:1 contrast. `repeat` grid cells with
+an authored aspect ratio stretch to at least that height and grow for text.
+Top-level `state-tile.glyphTint` accepts a solid slot and ruled/bound variants
+require `sh.tile-ink-rules@1`.
+
+`tpl-room-overview` is a generic layout template for two lights and a sensor.
+It owns a pipeline that distinguishes lit, all off and unavailable records;
+its `status-rail` and state tiles are ordinary editable primitives.
+
 The first-slice compiler lives in `src/shared/composition`. It describes one
 editable tree with explicit shell, chrome, page, tile, binding, action, sheet and
 downloaded-asset policies. It does not dispatch page names to feature screens.
@@ -663,10 +693,6 @@ Rules the corpus pins down:
   Away notices are authored on a generic `inline-alert`: use Studio logic and an explicit state condition
   (`visibleWhen`) for the Away rule, choose severity, and author title/message independently. The removed
   Climate notice projection and command-free legacy notice wire are not accepted.
-- **Room Power disc** (`room-card.props.power`) may carry an authored `icon`; when absent the app keeps the room card's
-  body icon. An icon requires `sh.room-power-icon@1`; an iconless action stays in the older room-card capability closure.
-  The disc still has its own source, policy and confirmation, while the body retains its separately authored navigation or
-  state behavior.
 - **Remote commands** (`media-remote-config@1`) may call any domain, service or script. Only the shape is checked
   (`src/shared/composition/service-vocabulary.ts`, mirroring the app's `ServerUIServiceVocabulary.allows`): a target must
   start with the called domain and a `script` call has no target. The per-slot service tables and the publish-time
@@ -695,8 +721,7 @@ Rules the corpus pins down:
   own call), `viewer`, `format`, `map`, `math`, `object` and `list`; the published grammar has no template language (the Studio's draft has one, below). Predicates are `state`,
   `numeric`, `viewer`, `viewer-person`, `all`, `any` and `not`. Limits: depth 8, 64 nodes per expression (128 per call),
   texts 2,000 characters. `visibleWhen` (`sh.visible-when@1`) with `whenUnknown` (`show`, `hide`, `keep`, default `keep`) sits
-  on nodes and navigation tabs, never on children of a module list, paged row, status rail or room section, and never on a
-  room device control. `selectedWhen` (`sh.selected-when@1`) is on choice options and `local-tabs.props.automatic`. Reads in
+  on nodes and navigation tabs, never on children of a module list, paged row or status rail. `selectedWhen` (`sh.selected-when@1`) is on choice options and `local-tabs.props.automatic`. Reads in
   expressions name an `ha-entity` source with path `["state"]` or `["attributes", ...]`. `visibleWhen` is presentation, not
   access control: every signed-in person receives the whole publication, so no secret belongs in `data`.
 - **Warnings**, never blocks (`src/shared/composition/lints.ts`): a `lock`, `alarm_control_panel` or `cover` call without an
@@ -1511,16 +1536,15 @@ Refusal-only events are buffered until the Checker finishes. If malformed fields
   a value, null or of the wrong kind, gives no. A flow never has `loading` or `unavailable`: a gap is null and a condition is yes or no, and an
   `object` or `list` keeps a null part as null. `visibleWhen` keeps `whenUnknown`. A `choose` whose first undecided case is unknown is `loading`:
   a later case cannot stand in for it, and the slot keeps what it showed.
-- **Read path.** An operand or a condition leaf can read any source that has read fields: `ha-entity`, `home-status@1`, `climate@1`, the other
+- **Read path.** An operand or a condition leaf can read any source that has read fields: `ha-entity`, `climate@1`, the other
   models with fields, a flow (a record by field name, a scalar at `["value"]`) and `app-state@1`. The table is `src/shared/composition/model-reads.ts`,
-  shared with slot reads. Reading a model in an operand or a condition needs `sh.conditions@1`. `home-status@1` gains `count`, `total` and
-  `unavailableCount` (`sh.home-status-counts@1`).
+  shared with slot reads. Reading a model in an operand or a condition needs `sh.conditions@1`.
 - **Strings and looks.** A text slot (`info-box` message, `status-pill` value and detail, `text` value, `row` primary, secondary and value,
   `navigation-tile` subtitle) takes `{ "type": "expr", "value": <operand> }` as well as a literal or a read (`sh.rules@1`); the operand gives
-  text, a number or a boolean, never a list or an object. A status chip's `icon`, `glyph` and `fill` take
+  text, a number or a boolean, never a list or an object. A status pill's `icon`, `glyph` and `fill` take
   `{ "type": "conditional", "cases": [{ "when", "then": <literal look> }], "otherwise": <literal look> }`, up to 16 cases; a case holds an exact
   literal, so the author's color is never clamped. The form editor does not author `expr` or `conditional` yet and leaves them out of its fields.
-- **App state** (`sh.app-state@1`). `{ "id", "kind": "model", "model": "app-state@1", "inputs": { "topic": "window" | "clock" | "os" | "notifications" | "preferences" } }`,
+- **App state** (`sh.app-state@1`). `{ "id", "kind": "model", "model": "app-state@1", "inputs": { "topic": "window" | "clock" | "os" | "notifications" | "preferences" | "page-visits" } }`,
   one source per topic and no other input. Window gives `widthClass`, `heightClass`, `width`, `height` and `orientation`; clock gives `hour`,
   `minute`, `weekday` (1 Monday to 7), `minuteOfDay` and `today`; os gives `major`, `supportsAlternateIcons`, `reduceMotion`,
   `reduceTransparency` and `canSendMail`; notifications gives `permission` and `timeSensitive`; preferences gives `showCountOnIcon` and
@@ -1562,11 +1586,11 @@ shipped id's cases are `accept/` files or plain `reject/` files; so is a case th
 |---|---|---|---|
 | `enabledWhen { condition, whenUnknown }` | bound control, `primary-button`, `row` with an action, `state-tile` | `sh.enabled-when@1` | `whenUnknown` is `enabled`, `disabled` or `keep` (missing: `missing_required`); a row without an action: `invalid_combination` at `/enabledWhen`; `keep` repeats the last answer |
 | `activeWhen`, `filledWhen`, `errorWhen` | `state-tile` | `sh.tile-look@1` | conditions over the document's sources (`invalid_reference` for a missing one); error beats lit; a request in flight or an unknown tile ignores them |
-| `bound-color { value, fallback }` | chip fill and glyph, navigation tile fill, room card `stateColors[].fill` | `sh.rules@1` | `fallback` required (a glyph fallback is exact); value must be text (`binding_type` at `<path>/value`); the text goes through the tier 1 parser and the app's clamp (`color.ts`); text that is not a color draws the fallback |
-| `conditional` fill | `navigation-tile.presentation.fill`, `room-card.stateColors[].fill` | `sh.rules@1` | cases hold literal fills, never clamped; the retired navigation `family` field is `unknown_field` |
+| `bound-color { value, fallback }` | status pill fill and glyph, navigation tile fill | `sh.rules@1` | `fallback` required (a glyph fallback is exact); value must be text (`binding_type` at `<path>/value`); the text goes through the tier 1 parser and the app's clamp (`color.ts`); text that is not a color draws the fallback |
+| `conditional` fill | `navigation-tile.presentation.fill` | `sh.rules@1` | cases hold literal fills, never clamped; the retired navigation `family` field is `unknown_field` |
 | `bound-symbol { value, fallback }` | status appearance icon only | `sh.rules@1` | value text is a symbol name the app draws, else the fallback; elsewhere `unknown_variant` |
 | `fallback` on `expr` and `read` text | text slots | `sh.rules@1` | 1 to 16384 characters; drawn only when the value is unavailable, not while loading (loading keeps what was shown) |
-| Badge `none` or `value` | status chip, navigation tile, state tile, overview tile, navigation tab, header button (drawn: `sh.badge-nodes@1`, see Profile Icon and badges) | `sh.badges@1` | value kind is string or number (`binding_type` at `/badge/value`); None, empty text and 0 draw nothing; the shipped header button `none` needs no new capability |
+| Badge `none` or `value` | status pill, navigation tile, state tile, navigation tab, header button (drawn: `sh.badge-nodes@1`, see Profile Icon and badges) | `sh.badges@1` | value kind is string or number (`binding_type` at `/badge/value`); None, empty text and 0 draw nothing; the shipped header button `none` needs no new capability |
 | `conditional` action | any action slot of a row, button, tile, header button, `rowAction` | `sh.action-rules@1` | 1 to 16 cases, `otherwise` an action or `none`, one level only; every case is checked like a plain action; a power action stays off a row or button, also inside a case |
 | `confirmation.when` | `additional` confirmation of a service call or power action | `sh.confirm-when@1` | the question is asked unless the answer is `no`, so an unknown answer asks; `policy` takes no `when` (`unknown_field`) |
 | `fallbackTabId` | `local-tabs` props | `sh.tab-fallback@1` | must name a tab of the container (`invalid_reference`); used when the stored choice names no tab |
@@ -1648,8 +1672,8 @@ are optional: a document that uses neither needs nothing new.
   A flow that uses `words` needs the same id.
 - **TC4c, `solid-appearance { light, dark }`.** A colour for each appearance: `{ "type": "solid-appearance", "light": <solid-rgb>, "dark": <solid-rgb> }`, both
   members the document's own `solid-rgb` object (`red`, `green`, `blue`, whole numbers 0 to 255), both required, no other key. The device draws `light` in Light
-  Mode and `dark` in Dark Mode. It is allowed wherever a slot takes an exact colour: a glyph and a fill slot (`status-chip`; the fill of a `room-overview-tile`,
-  which takes no glyph; a `navigation-tile` presentation; a toggle row's `glyph`), a `room-card` state colour, every case and `otherwise` of a `conditional` of such a slot, the fallback of a
+  Mode and `dark` in Dark Mode. It is allowed wherever a slot takes an exact colour: a glyph and a fill slot (`status-pill`;
+  a `navigation-tile` presentation; a toggle row's `glyph`), every case and `otherwise` of a `conditional` of such a slot, the fallback of a
   `bound-color`, and a state style's `fill` (rule and fallback, which also need `sh.state-style-fills@1`). It is not allowed on a symbol, in a text value or where the
   contract takes a bare `solid-rgb` object (the navigation item fills). **There is no named-family token**: the Studio stays the author of both colours, so
   the cleaning glyph is `{ light: 0x9C6DC3, dark: 0xC88CFA }` as values. The two colours may be equal. **Id: new, `sh.solid-appearance@1`**, declared by any document that
@@ -1893,13 +1917,12 @@ first, then `scripts/generate-layout-corpus.ts`.
 | state tile `props.subtitle`, `props.progress`, `props.discs[]` (up to 2), `action` | `state-tile` | `sh.tile-parts@1` | progress must read a number (`binding_type`), drawn from the leading edge and clamped to 0 to 1; a disc carries an icon, an unseen label for VoiceOver, a rule-able action and the usual visibility and enabled rules; `domain` is `invalid_combination` except for the typed Power action below |
 | direct `domain` action with `intent: "power.toggle"` | `state-tile` disc only | `sh.bedside-power-disc@1` | `sourceId` names a `bedroom-provider@1` with `kind: "bed-side"`; `feedback` and `confirmation.type` must both be `policy`. The attached provider supplies the Power face and intent. On is immediate; Off uses the provider's destructive confirmation. A refusal restores live Power and briefly shows "Didn't Respond" on the submitting tile. The tile body still follows its separately authored action. |
 | exact binding `{ "sourceId": "<bed-side model source>", "projection": "tile-face@1" }` | `state-tile.binding` alternative | `sh.bedside-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "bed-side"`. Wake, other or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`; entity/style fields mixed with the projection are `unknown_field`, and an unknown projection is `unknown_variant` at `binding/projection`. The provider owns family, fill and availability. The authored title, icon, subtitle, presentation, body navigation and typed Power parts remain independent. Studio marks the face as native-only instead of reconstructing signed level, power, availability or Hot Flash policy from fixture entities. |
-| exact binding `{ "sourceId": "<wake-light model source>", "projection": "wake-tile-face@1" }`, `props.providerFeedback { label, unavailableText }` and a navigation `action` | `state-tile` alternative | `sh.wake-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "wake-light"`; Bed, draft, entity or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`. Feedback uses the legacy nonblank 240-character limits and is required only here. The authored title, sunrise icon, existing modal/page action policy and optional `layout.span` stay generic Studio fields. No subtitle, progress, discs, swipe, badge, enabled/read/look override or tile ink fields are accepted (`unknown_field`). Studio previews only the authored face and navigation marker, never runtime Wake words. The legacy `wake-tile`, raw-state room-card/chip and importer remain unchanged. |
-| retired room face projection | `state-tile` | none | The room-face binding and `roomFace` are no longer published. Standalone room cards, chips, sections and navigation grids remain; compose an ordinary state tile with an authored style and generic navigation instead. |
+| exact binding `{ "sourceId": "<wake-light model source>", "projection": "wake-tile-face@1" }`, `props.providerFeedback { label, unavailableText }` and a navigation `action` | `state-tile` alternative | `sh.wake-tile-face@1` (pending) | The source must be a `bedroom-provider@1` with `kind: "wake-light"`; Bed, draft, entity or missing sources are `binding_type` or `invalid_reference` at `binding/sourceId`. Feedback uses the legacy nonblank 240-character limits and is required only here. The authored title, sunrise icon, existing modal/page action policy and optional `layout.span` stay generic Studio fields. No subtitle, progress, discs, swipe, badge, enabled/read/look override or tile ink fields are accepted (`unknown_field`). Studio previews only the authored face and navigation marker, never runtime Wake words. The legacy `wake-tile` and importer remain unchanged. |
+| retired room face projection | `state-tile` | none | The room-face binding and `roomFace` are no longer published. Compose an ordinary state tile with an authored style and generic navigation instead. |
 | `state-tile` with `props.bodyDiscId`, `props.discs[].holdsProgress` or `props.personalization` | ordinary state tile | `sh.tile-body@1` | See [Tile bodies](#tile-bodies-shtile-body1). Not accepted on projected faces. |
 | `state-tile` with `props.glyphPlacement` | ordinary state tile | `sh.tile-layout-options@2` | `glyphPlacement` is `disc` (the default) or `leading`. This generic field is not accepted on projected faces. Studio's **Light Tile** and **Switch / Power Tile** templates compose ordinary state tiles with a leading glyph and an action disc. |
 | `state-tile.props.swipe.rest`, `zeroWord`, `zeroAction`, `enabledWhen` | ordinary state tile | `sh.tile-swipe-options@2` | Rest is `none` (the default) or `grabber`; a grabber requires a band. `zeroWord` replaces the bubble and live subtitle at minimum; `zeroAction` sends a call without `control` at minimum and rejects an additional confirmation. `enabledWhen` uses `sh.enabled-when@1`. |
-| `room-overview-tile` state and fallback `appearance.glyph` | room overview or projected status overview | `sh.overview-glyph-tint@1` | Authored glyph colors are used while available; unavailable rooms retain the muted neutral glyph. |
-| retired overview and app launch projections | `state-tile` / `action-tile` | none | The projected overview, app launch and standalone `action-tile` are retired. The standalone `room-overview-tile` remains without `powerSourceId`. Compose generic state/navigation tiles and use a document style or an authored generic action instead. |
+| retired overview and app launch projections | `state-tile` / `action-tile` | none | The projected overview, app launch and standalone `action-tile` are retired. Compose generic state/navigation tiles and use a document style or an authored generic action instead. |
 | status pill `tone` as a rule | `status-pill` | `sh.rules@1` | the cases hold tones (`neutral`, `success`, `warning`, `error`); an unknown tone is `unknown_variant` at `/props/tone` |
 
 **Storage rule.** Areas are stored in the shipped shape (`tabs[i].children`) whenever they fit it; `blocks` is written only when they do not
@@ -1918,11 +1941,7 @@ one decimal place and the sensor's own unit, and whose `offFill` can follow a co
 source's members have no reading, Preview says how many for assistive
 technology, as the app does.
 
-**Room section conversion.** In a page or direct level, **Convert to Section and Tile Grid** replaces an ordinary or two-column Room Section with a plain Section and a Tile Grid. The Section keeps the heading, layout and visibility rule; the grid keeps child identity and order, 12 pt spacing, equal heights, shared short rows, Dynamic Type sizing and page fold behavior. It uses only existing generic capabilities. Lead rows and sections with provider-controlled visibility keep their legacy layout and are not offered the conversion.
-
-Preview shows the authored heading and scales tile tracks with the text size
-in legacy Room Sections too. Grill faces stay unfilled unless their reading is
-available, active and not disabled; an idle face can still open its detail.
+Preview shows the authored heading and scales tile tracks with the text size.
 
 **Pictures.** `GET /api/live/picture/:entityId` serves only `image.*` and `camera.*` entities the draft names, with the server's token, no redirects, an 8 second
 timeout, a byte cap, a magic-byte type check, at most 8 in flight and `no-store`. Pictures come only from Home Assistant entities.

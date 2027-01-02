@@ -12,6 +12,7 @@
 import { readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { decodeCompositionPublication } from '../server/composition';
+import { migrateW12Corpus } from './corpus-lights-source';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { COMPONENT_ENTRY_LIMITS } from '../src/shared/composition/schema';
 import { CompositionValidationError } from '../src/shared/composition/json';
@@ -436,7 +437,7 @@ reject('source-unknown-field', 'A private source takes the fields of an entity s
   library: [lampRow({ sources: [{ ...haSource('state', 'light.demo_lamp'), name: 'Lamp' }] })],
 });
 reject('source-not-an-entity-source', 'A private source is an entity source: a model source stays in the document.', {
-  library: [lampRow({ sources: [{ id: 'state', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo')] }, labels: { idle: 'Idle', active: 'Active', countSuffix: '', loading: 'Loading', unavailable: 'Unavailable', empty: 'Empty', hidden: 'Hidden' } }] })],
+  library: [lampRow({ sources: [{ id: 'state', kind: 'model', model: 'pipeline@1', inputs: { title: 'State', parameters: [], request: { type: 'none', value: lit('on') }, steps: [], output: { kind: 'scalar' }, schema: { kind: 'string' } } }] })],
 });
 reject('source-entity-not-literal', 'A private source\'s entity is a literal: it reads nothing.', {
   library: [lampRow({ sources: [{ id: 'state', kind: 'ha-entity', entityId: { type: 'read', from: { type: 'source', sourceId: 'source-entity', path: ['state'] }, as: 'entity-id', missing: 'unavailable' } }] })],
@@ -740,6 +741,7 @@ const shipped = shippedCapabilities(root);
 const problems: string[] = [];
 for (const item of cases) {
   const draft = envelope(item);
+  migrateW12Corpus(draft);
   let issue: J | undefined;
   if (item.outcome === 'accept') {
     try { draft.capabilities = compileCompositionDocument(draft.document).capabilities; }

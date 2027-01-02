@@ -30,8 +30,26 @@ export interface NavState {
   /** A sheet with nothing that presents it is drawn over a dimmed empty page. */
   emptyBase?: boolean;
 }
+
+/** A page newly created at the top of its stack, never an uncovered page or a reused stack entry. */
+export function openedPage(document: CompositionDocument, before: NavState, after: NavState): string | undefined {
+  const surface = currentSurface(document, after);
+  if (surface.kind !== 'page' || !hasPage(document, surface.id)) return undefined;
+  const sheet = after.sheets.at(-1), oldSheet = before.sheets.at(-1);
+  if (sheet) {
+    if (sheet.id !== undefined && sheet.id === oldSheet?.id && oldSheet.pages.includes(surface.id)) return undefined;
+    if (sheet.id === undefined && oldSheet?.modalId === sheet.modalId && oldSheet.pages.includes(surface.id)) return undefined;
+    if (sheet.pages.at(-1) !== surface.id) return undefined;
+  } else {
+    if (before.tabId === after.tabId && tabStack(document, before).includes(surface.id)) return undefined;
+    if (before.tabId !== after.tabId && before.stacks[rootKey(after.tabId)]?.includes(surface.id)) return undefined;
+    if (tabStack(document, after).at(-1) !== surface.id) return undefined;
+  }
+  return surface.id;
+}
 /** The six navigation actions the reducer reads; every other action is not navigation. */
-export type NavAction = Extract<CompositionAction, { type: 'push' | 'select-tab' | 'dismiss-then-push' | 'back' | 'dismiss' }> | (Extract<CompositionAction,{type:'present'}> & { frozen?: Readonly<Record<string,Json>> });
+type Push = Extract<CompositionAction, { type: 'push' }> & { pageId: string };
+export type NavAction = Exclude<Extract<CompositionAction, { type: 'push' | 'select-tab' | 'dismiss-then-push' | 'back' | 'dismiss' }>, { type: 'push' | 'dismiss-then-push' }> | Push | { type: 'dismiss-then-push'; destination: Push } | (Extract<CompositionAction,{type:'present'}> & { frozen?: Readonly<Record<string,Json>> });
 const navTypes = new Set(['push', 'select-tab', 'present', 'dismiss-then-push', 'back', 'dismiss']);
 /** Whether an action is navigation. */
 export const isNavAction = (action: { type: string }): action is NavAction => navTypes.has(action.type);

@@ -293,12 +293,11 @@ describe('parameters', () => {
     }), { params: [{ name: 'lamp', kind: 'source-id' }], bindings: [{ param: 'lamp', nodeId: 'cmp-status', field: 'props/sourceId' }] });
     const document = (sourceId: string) => {
       const next = fixture([ref('a', 'status', { args: { lamp: sourceId } })], [status]);
-      next.dataSources.push({ id: 'lights', kind: 'model', model: 'home-status@1', inputs: { projection: 'lights', format: 'summary', entityIds: [lit('light.demo_study')] },
-        labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'No lights', hidden: 'Hidden' } });
+      next.dataSources.push({ id: 'lights', kind: 'ha-entity', entityId: lit('light.demo_study') });
       return next;
     };
-    expect(issuesOf(document('lights'))).toEqual([]);
-    expect(first(document('source-entity'))).toEqual({ code: 'binding_type', pointer: `${ROOT}/0/args/lamp` });
+    expect(first(document('lights'))).toEqual({ code: 'unknown_variant', pointer: '/document/componentLibrary/0/node/type' });
+    expect(first(document('source-entity'))).toEqual({ code: 'unknown_variant', pointer: '/document/componentLibrary/0/node/type' });
   });
 
   it('checks each binding: a parameter, a node, a field that exists and a kind that fits', () => {

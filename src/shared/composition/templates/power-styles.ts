@@ -15,6 +15,11 @@ const style = (id: string, domain: string): StateStyleDefinition => ({
 export const lightPower = style('light-power', 'light');
 export const switchPower = style('switch-power', 'switch');
 export const booleanPower = style('boolean-power', 'input_boolean');
+export const sensorReading: StateStyleDefinition = {
+  id: 'sensor-reading', name: 'Sensor Reading', domain: 'sensor',
+  rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false, text: 'Unavailable' }],
+  fallback: { class: 'resting', active: false, text: 'Reading' },
+};
 
 export function isStyleCompatible(existing: StateStyleDefinition, required: StateStyleDefinition): boolean {
   if (existing.domain !== required.domain) return false;

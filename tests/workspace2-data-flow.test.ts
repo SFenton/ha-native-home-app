@@ -8,7 +8,8 @@ import {
   stepId, stepNames, stepSummary, stepsThatFit, updateFlow, usedBy, usedCount, freshNames, type RequestKind,
 } from '../src/workspace2/data/flow';
 
-const base = (JSON.parse(readFileSync(new URL('../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: CompositionDocument }).document;
+const fixture = (JSON.parse(readFileSync(new URL('../src/preview2/fixtures/home-domains.json', import.meta.url), 'utf8')) as { document: CompositionDocument }).document;
+const base = fixture;
 const clock = { now: '2026-11-12T09:41:00', utcOffsetMinutes: 0, timeZone: 'UTC'};
 
 describe('newFlow', () => {
@@ -28,13 +29,13 @@ describe('newFlow', () => {
   });
   it('names each new flow apart from the others', () => {
     const one = newFlow(base, 'none'), two = newFlow(one.document, 'none');
-    expect(flowSources(two.document).map(flow => flow.inputs.title)).toEqual(['Data Flow', 'Data Flow 2']);
-    expect(new Set(flowSources(two.document).map(flow => flow.id)).size).toBe(2);
+    expect(flowSources(two.document).filter(flow => flow.inputs.title.startsWith('Data Flow')).map(flow => flow.inputs.title)).toEqual(['Data Flow', 'Data Flow 2']);
+    expect(new Set(flowSources(two.document).map(flow => flow.id)).size).toBe(flowSources(two.document).length);
     expect(freshNames(two.document).id).toBe('flow-3');
   });
   it('refuses a 129th flow with the limit in words', () => {
     let document = base;
-    for (let at = 0; at < flowLimits.flows.max; at += 1) document = newFlow(document, 'none').document;
+    for (let at = flowSources(document).length; at < flowLimits.flows.max; at += 1) document = newFlow(document, 'none').document;
     expect(canAddFlow(document)).toBe(false);
     expect(() => newFlow(document, 'none')).toThrow('128 data flows at most.');
   });

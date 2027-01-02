@@ -134,7 +134,7 @@ const appHouse = () => {
 function draft(): CompositionDocument {
   const document = createCompositionDocument('house-import');
   document.dataSources.push({
-    id: 'source-rooms', kind: 'model', model: 'room-navigation@1', ranking: 'configured', items: [],
+    id: 'source-rooms', kind: 'model', model: 'pipeline@1', inputs: { title: 'Rooms', parameters: [], request: { type: 'none', value: { type: 'literal', value: [{ id: 'seed', pageId: 'page-home', title: 'Seed', icon: 'house', fill: '#0D8457' }] } }, steps: [], output: { kind: 'records', max: 100 }, schema: { kind: 'array', of: { kind: 'object', fields: { id: { shape: { kind: 'string' } }, pageId: { shape: { kind: 'string' } }, title: { shape: { kind: 'string' } }, icon: { shape: { kind: 'string' } }, fill: { shape: { kind: 'string' } } } } } },
   } as unknown as CompositionDocument['dataSources'][number]);
   return document;
 }
@@ -178,10 +178,10 @@ describe('importing house-config layout into the draft', () => {
     expect(result.added).toContain('room-den');
     const page = result.document.pages.find(item => item.id === 'room-den');
     expect(page?.title).toBe('Den');
-    expect(JSON.stringify(page)).toContain('room-card');
+    expect(JSON.stringify(page)).toContain('state-tile');
     const navigation = result.document.dataSources.find(source => source.id === 'source-rooms') as any;
-    expect(navigation.items[0]).toMatchObject({ id: 'den', fill: { red: 51, green: 102, blue: 153 } });
-    expect(navigation.items[0].visitKey).toBeUndefined();
+    expect(navigation.inputs.request.value.value[0]).toMatchObject({ id: 'den', fill: '#0D8457' });
+    expect(navigation.inputs.request.value.value[0].visitKey).toBeUndefined();
     expect(result.dropped.map(note => note.path)).toContain('rooms.items[0].accessKey');
   });
 
@@ -190,7 +190,7 @@ describe('importing house-config layout into the draft', () => {
     expect(result.added).toEqual(expect.arrayContaining(['room-den', 'lights-den']));
     const room = result.document.pages.find(page => page.id === 'room-den') as any;
     const card = room.components[0].children[0];
-    expect(card.props.action).toEqual({
+    expect(card.action).toEqual({
       type: 'present', modalId: 'lights-den', arguments: {}, ifPresented: 'reject',
     });
     const modal = result.document.modals.find(item => item.id === 'lights-den') as any;
@@ -275,7 +275,7 @@ describe('importing house-config layout into the draft', () => {
     expect(result.document.modals).toEqual(authored.modals);
     expect(result.added).toEqual(['room-den']);
     expect(result.document.pages.find(page => page.id === 'room-den')).toMatchObject({
-      components: [{ children: [{ props: { kind: 'light' } }] }],
+      components: [{ children: [{ type: 'state-tile' }] }],
     });
     expect(JSON.stringify(result.document.pages.find(page => page.id === 'room-den'))).not.toContain('"action"');
     expect(result.dropped).toContainEqual({
@@ -594,7 +594,7 @@ describe('importing house-config layout into the draft', () => {
     const result = importHouseLayout(authored, house());
     const room = result.document.pages.find(page => page.id === 'room-den') as any;
     expect(room.layout.padding.bottom).toEqual({ type: 'token', name: 'l' });
-    expect(room.components[0].type).toBe('room-section');
+    expect(room.components[0].type).toBe('section');
   });
 
   it('keeps a hidden app-launch section off the newly imported room page', () => {
@@ -621,7 +621,7 @@ describe('importing house-config layout into the draft', () => {
       overviewCards: [{ kind: 'light', entityId: 'light.demo_hall', title: 'Lamp', icon: 'mdi:demo-unmapped', showState: true, activeStates: [], disabledStates: [], stateLabels: {}, subtitleEntityIds: [] }], sections: [] }] } });
     const den = JSON.stringify(result.document.pages.find(page => page.id === 'room-den'));
     expect(den).toContain('"name":"tv"');
-    expect(den).toContain('"stateColors":[{"state":"on","fill":{"type":"solid-rgb","red":255,"green":128,"blue":0}}]');
+    expect(den).toContain('"offFill":{"type":"solid-rgb","red":255,"green":128,"blue":0}');
     expect(result.dropped.map(note => note.path)).toEqual(['rooms.pages[1].overviewCards[0].icon']);
   });
 

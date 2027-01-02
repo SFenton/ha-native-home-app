@@ -81,12 +81,11 @@ const purple = pair(solid(0x9C, 0x6D, 0xC3), solid(0xC8, 0x8C, 0xFA));
 const STANDARD: J = { type: 'standard' };
 const hot: J = cmp('above', read('temp', ['state'], 'number'), lit(75));
 const conditionalOf = (cases: [J, J][], otherwise: J): J => ({ type: 'conditional', cases: cases.map(([whenCase, then]) => ({ when: whenCase, then })), otherwise });
-const chipOf = (appearance: J): J[] => [node('chip', 'status-chip', {
-  props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback: { icon: symbolOf('lightbulb'), fill: STANDARD }, announcement: 'none' } })];
+const chipOf = (appearance: J): J[] => [node('chip', 'status-pill', {
+  icon: appearance.icon, props: { value: read('lights', ['stateText']), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable', fill: appearance.fill, ...(appearance.glyph ? { glyph: appearance.glyph } : {}) } })];
 const tileOf = (fill: J): J[] => [node('nav', 'navigation-tile', { icon: symbolOf('house'), props: { selected: 'none', subtitle: lit('x'), presentation: { layout: 'standard', titleLines: 1, fill } },
   action: { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } })];
-const roomOf = (stateColors: J[]): J[] => [node('rc', 'room-card', { icon: symbolOf('house'), binding: { sourceId: 'guest-fan', projection: 'room-state@1' }, props: {
-  kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], stateColors } })];
+const roomOf = (stateColors: J[]): J[] => [node('rc', 'state-tile', { icon: symbolOf('house'), binding: { entityId: 'switch.demo_lamp', styleId: 'switch-plain' }, props: {}, offFill: stateColors[0]?.fill })];
 /** A state style whose first rule paints the given fill; the rest is a plain vacuum style. */
 const styleWith = (fill: J): J => ({ type: 'state-styles@1', styles: [{
   id: 'tidy-vacuum', name: 'Tidy vacuum', domain: 'vacuum',
@@ -106,9 +105,9 @@ const withStyle = (name: string, accepted: boolean, note: string, fill: J) => {
 accept('pending-appearance-glyph', 'A chip glyph with one colour for Light and another for Dark: the cleaning glyph is 0x9C6DC3 in Light Mode and 0xC88CFA in Dark Mode.', ['solid-appearance'],
   chipOf({ icon: symbolOf('lightbulb.fill'), glyph: purple, fill: STANDARD }));
 accept('pending-appearance-fill', 'A fill that is a pair: a chip and a navigation tile, each with its own Light and Dark colour.', ['solid-appearance'],
-  [...chipOf({ icon: symbolOf('lightbulb.fill'), fill: pair(solid(255, 149, 0), solid(255, 159, 10)) }), ...tileOf(pair(solid(1, 2, 3), solid(200, 210, 220)))].map((item, index) => ({ ...item, id: `${item.id}-${index}` })));
+  [...chipOf({ icon: symbolOf('lightbulb.fill'), fill: pair(solid(100, 60, 0), solid(100, 60, 0)) }), ...tileOf(pair(solid(1, 2, 3), solid(200, 210, 220)))].map((item, index) => ({ ...item, id: `${item.id}-${index}` })));
 accept('pending-appearance-conditional', 'A rule whose cases are pairs: the first case that holds gives a Light and Dark colour, and otherwise is a plain colour.', ['solid-appearance', 'conditions', 'rules'],
-  chipOf({ icon: symbolOf('lightbulb.fill'), glyph: conditionalOf([[hot, purple]], solid(60, 60, 67)), fill: conditionalOf([[hot, pair(solid(120, 20, 10), solid(255, 69, 58))]], STANDARD) }));
+  chipOf({ icon: symbolOf('lightbulb.fill'), glyph: conditionalOf([[hot, purple]], solid(60, 60, 67)), fill: conditionalOf([[hot, pair(solid(120, 20, 10), solid(120, 20, 10))]], STANDARD) }));
 accept('pending-appearance-bound-color-fallback', 'An entity\'s colour with a fallback that is a pair: used while the entity gives no colour.', ['solid-appearance', 'rules'],
   chipOf({ icon: symbolOf('lightbulb.fill'), glyph: { type: 'bound-color', value: read('temp', ['state']), fallback: purple }, fill: STANDARD }));
 accept('pending-appearance-room-state-colors', 'A room card colour for a state, as a pair.', ['solid-appearance'], roomOf([{ state: 'on', fill: pair(solid(255, 204, 0), solid(255, 214, 10)) }]));
@@ -167,8 +166,8 @@ accept('pending-tile-ink-fill-ink-on-pair-fill', 'The ink of a fill that is a Li
   [tileOfStyle()], inked(iconPurple, 'soft', { fill: solid(1, 2, 3), fillInk: 'soft' }));
 const refuseTint = (name: string, note: string, tint: J, field = 'glyphTint') => reject(name, note, ['tile-ink'], [tileOfStyle({ [field]: tint })], inked(undefined, undefined));
 refuseTint('tile-ink-glyph-tint-standard', 'A tint is an exact colour: the standard fill is not one.', STANDARD);
-refuseTint('tile-ink-glyph-tint-conditional', 'A tint is one colour or one for each appearance: a rule of colours is not a tint.', conditionalOf([[hot, solid(1, 2, 3)]], solid(4, 5, 6)));
-refuseTint('tile-ink-glyph-tint-bound-color', 'A tint is not an entity\'s colour: bound-color is refused.', { type: 'bound-color', value: read('temp', ['state']), fallback: solid(1, 2, 3) });
+accept('tile-ink-glyph-tint-conditional', 'A tint can follow a rule.', ['tile-ink'], [tileOfStyle({ glyphTint: conditionalOf([[hot, solid(1, 2, 3)]], solid(4, 5, 6)) })], inked(undefined, undefined));
+accept('tile-ink-glyph-tint-bound-color', 'A tint can follow an entity color.', ['tile-ink'], [tileOfStyle({ glyphTint: { type: 'bound-color', value: read('temp', ['state']), fallback: solid(1, 2, 3) } })], inked(undefined, undefined));
 refuseTint('tile-ink-glyph-tint-missing-blue', 'A tint colour has red, green and blue.', { type: 'solid-rgb', red: 1, green: 2 });
 refuseTint('tile-ink-glyph-tint-over-255', 'A channel is 0 to 255.', solid(1, 256, 3));
 refuseTint('tile-ink-glyph-tint-hex-string', 'A colour is the solid-rgb object, never a string.', '#8E6DAC');

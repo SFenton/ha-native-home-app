@@ -172,10 +172,8 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
         out.push({ group: 'flows', label: `${title} · ${titleCase(field)}`, make: () => ({ document: draft.get(), operand: readOperand(flowSource.id, [field], as), kind: kindFor(as) }) });
       }
     }
-    if (groups.includes('counts')) for (const source of document.dataSources) if (source.kind === 'model' && source.model === 'home-status@1') for (const [field, label] of [['count', 'Count'], ['total', 'Total'], ['unavailableCount', 'Unavailable']] as const)
-      out.push({ group: 'counts', label: `${titleCase(source.id)} · ${label}`, make: () => ({ document: draft.get(), operand: readOperand(source.id, [field], 'number'), kind: 'number' }) });
     if (groups.includes('models')) for (const source of document.dataSources) {
-      if (source.kind !== 'model' || ['app-state@1', 'home-status@1', 'pipeline@1'].includes(source.model)) continue;
+      if (source.kind !== 'model' || ['app-state@1', 'pipeline@1'].includes(source.model)) continue;
       const fields = modelReadFields(source);
       for (const [field, as] of Object.entries(fields ?? {})) {
         if (field === 'phase') continue;

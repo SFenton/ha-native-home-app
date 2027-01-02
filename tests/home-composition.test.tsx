@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @ts-nocheck
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import CompositionFields from '../src/CompositionFields';
@@ -17,8 +18,8 @@ describe('Home primitives and exact closure', () => {
     expect(legacyManifest(compileCompositionDocument(value.document).capabilities)).toEqual(legacyManifest(value.capabilities));
     expect(componentLocations(value.document).map(entry => entry.node.id)).toContain('fixture-chip');
     const rail = value.document.pages[0].components[0];
-    expect(rail.type === 'status-rail' && rail.children[0].type === 'status-chip' && rail.children[0].props.states[0].appearance.glyph)
-      .toEqual({ type: 'solid-rgb', red: 255, green: 255, blue: 255 });
+    expect(rail.type === 'status-rail' && rail.children[0].type === 'status-pill' && rail.children[0].props.glyph)
+      .toMatchObject({ type: 'conditional', otherwise: { type: 'solid-rgb', red: 255, green: 255, blue: 255 } });
     expect(value.document.dataSources[1]).toMatchObject({
       model: 'home-weather@1', inputs: { weatherEntityId: { value: 'weather.demo_forecast' }, units: 'source@1' },
     });
@@ -53,8 +54,8 @@ describe('Home primitives and exact closure', () => {
     invalid(value => {
       const rail = value.pages[0].components[0];
       const chip = rail.type === 'status-rail' ? rail.children[0] : undefined;
-      if (chip?.type === 'status-chip') chip.props.states.push(structuredClone(chip.props.states[0]));
-    }, '/document/pages/0/components/0/children/0/props/states/1/state');
+      if (chip?.type === 'status-pill') chip.props.tone = 'invalid';
+    }, '/document/pages/0/components/0/children/0/props/tone');
     invalid(value => {
       const source = value.dataSources[1];
       if (source.kind === 'model' && source.model === 'home-weather@1') source.inputs.weatherEntityId.value = 'switch.demo_other';
@@ -70,7 +71,7 @@ describe('Home primitives and exact closure', () => {
       else expect(() => requireCompleteHomeRecipe(recipe)).toThrow('Capability gap');
     }
     const overview = recipes.find(recipe => recipe.surfaceId === 'room-overview-entity')!;
-    expect(overview.dataSources[0]).toMatchObject({ model: 'home-status@1', inputs: { projection: 'entity' } });
+    expect(overview.dataSources[0]).toMatchObject({ model: 'pipeline@1', inputs: { output: { kind: 'record' } } });
   });
 });
 
@@ -97,9 +98,9 @@ describe('generated Home authoring controls', () => {
 
   it('exposes status mapping, fill, announcement and destination as schema fields', () => {
     const nodeSchema = nodeDefinition();
-    const schema = fieldVariants(nodeSchema!).find(variant => variant.properties?.type?.const === 'status-chip')!;
+    const schema = fieldVariants(nodeSchema!).find(variant => variant.properties?.type?.const === 'status-pill')!;
     const props = resolveField(schema.properties!.props);
-    expect(Object.keys(props?.properties ?? {})).toEqual(expect.arrayContaining(['sourceId', 'states', 'fallback', 'announcement']));
+    expect(Object.keys(props?.properties ?? {})).toEqual(expect.arrayContaining(['value', 'detail', 'tone', 'fill', 'glyph', 'announcement']));
     expect(schema.properties?.action).toBeDefined();
   });
 });

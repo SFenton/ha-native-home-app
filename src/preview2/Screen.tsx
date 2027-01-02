@@ -108,7 +108,7 @@ export function Screen({ document, nav, window: win }: ScreenProps) {
   const leadingSender = hostPage?.id;
   const leadingCtx = useMemo(() => leadingSender ? { ...ctx, run: (...args: Parameters<typeof ctx.run>) => ctx.run(args[0], args[1], args[2], args[3], leadingSender) } : ctx, [ctx, leadingSender]);
   // The row of the leading pane that opened the trailing one stays selected, in the cascade too (HIG, Split views).
-  const openedIds = useMemo(() => hostPage && openedPage ? openedNodes(hostPage, openedPage.id) : [], [hostPage, openedPage]);
+  const openedIds = useMemo(() => hostPage && openedPage ? openedNodes(hostPage, openedPage.id, document) : [], [hostPage, openedPage, document]);
   const adaptiveId = adaptive?.modalId;
   const adaptiveTop = adaptive?.pages.at(-1);
   const adaptivePage = adaptiveTop ? document.levels?.find(item => item.id === adaptiveTop) ?? document.modals.find(item => item.id === adaptiveTop) ?? document.pages.find(item => item.id === adaptiveTop) : undefined;

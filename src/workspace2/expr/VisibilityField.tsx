@@ -23,7 +23,7 @@ import { removeRuleAt } from './removal';
 import { useNameContext } from './useExpr';
 import { words } from './words';
 
-type StateRule = NonNullable<Extract<CompositionNode, { type: 'room-section' }>['props']['visibility']>;
+type StateRule = { sourceId: string; states: string[] };
 const ruleAt = (document: CompositionDocument, path: EditorPath) => valueAt(document, [...path, 'props', 'visibility']) as StateRule | undefined;
 // A phone's pushed source picker unmounts the editor while the new rule still has no states.
 const pendingSources = new WeakMap<Draft, Map<string, string>>();
@@ -34,7 +34,7 @@ function sourcesAt(document: CompositionDocument, path: EditorPath): Source[] {
   return [...new Map([...document.dataSources, ...(entry ? ownedSources(entry) : [])].map(source => [source.id, source])).values()];
 }
 
-const acceptsStateSource = (source: Source) => source.kind === 'ha-entity' || source.kind === 'model' && source.model === 'home-status@1';
+const acceptsStateSource = (source: Source) => source.kind === 'ha-entity';
 
 export function allowsStateVisibility(document: CompositionDocument, path: EditorPath): boolean {
   const props = [...path, 'props'];
@@ -127,7 +127,7 @@ function StateRuleEditor({ draft, path }: { draft: Draft; path: EditorPath }) {
   };
   const states = rule?.states ?? [];
   const known = found?.entityId === entityId ? found : undefined;
-  const suggested = source?.kind === 'model' && source.model === 'home-status@1' ? groupStates : [];
+  const suggested: string[] = [];
   const options = [...new Set([...(known?.states.map(item => item.state) ?? []), ...(known?.history ?? []), ...suggested, ...states])];
   const choose = (state: string) => {
     if (!sourceId) { setProblem('Choose a source first.'); return false; }

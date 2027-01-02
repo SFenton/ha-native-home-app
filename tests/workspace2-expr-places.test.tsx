@@ -29,7 +29,7 @@ describe('where the condition and value fields are wired', () => {
   });
 
   it('a node with no enabledWhen in the contract does not draw the row', () => {
-    panel(home, entries(home, 'status-chip')[0]);
+    panel(home, entries(home, 'status-pill')[0]);
     expect(screen.queryByRole('button', { name: /^Only enabled when/ })).toBeNull();
   });
 });
@@ -52,7 +52,7 @@ describe('a tab container', () => {
 
 describe('badges', () => {
   it('a status chip has a Badge row that says None until one is set', () => {
-    panel(home, entries(home, 'status-chip')[0]);
+    panel(home, entries(home, 'status-pill')[0]);
     expect(screen.getByRole('button', { name: /^Badge/ }).textContent).toContain('None');
   });
 });

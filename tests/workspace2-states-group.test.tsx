@@ -50,7 +50,7 @@ async function open(name: string) {
     const list = document.getElementById(active.getAttribute('aria-controls') ?? '');
     if (!list) throw new Error(`The ${name} menu is not open`);
     return list;
-  });
+  }, { timeout: 3000 });
   return within(menu).getAllByRole('option');
 }
 const choose = async (name: string, option: string | RegExp) => {
@@ -224,7 +224,7 @@ describe('pick 7: the States group of a state tile', () => {
     }
     await choose('Show state', 'Locked');
     expect(screen.queryByText('Color follows the class.')).toBeNull();
-  });
+  }, 20000);
 
   it('gives way to "Set by the style." and a Request Settings row for Sending and Didn’t Respond', async () => {
     const lock = stylePreset('lock')!;

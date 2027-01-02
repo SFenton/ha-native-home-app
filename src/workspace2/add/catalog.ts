@@ -5,7 +5,6 @@ import { newStateTile } from '../../shared/composition/state-style-library';
 import { newRepeat } from './repeat';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
 import { templates, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
-import { authoredOverviewTile, overviewTileSources } from '../../shared/composition/overview-tile';
 import { authoredCameraTile, cameraTileTargets } from '../../shared/composition/camera-tile-edit';
 import { cameraStreamSources } from '../../shared/composition/video-edit';
 import { CAMERA_LIVE_PROJECTION } from '../../shared/composition/camera';
@@ -96,13 +95,6 @@ const entries: readonly Entry[] = [
     return { node: node as CompositionNode, sources: [], stateStyles: preset && !document.stateStyles?.styles.some(style => style.id === preset.id) ? [preset] : [] };
   } },
   ...templates.map(template => ({ type: 'component-ref' as const, key: template.id, name: template.name, glyph: template.glyph, description: template.description, domains: template.accepts, template: true, templateDefinition: template, make: (context: MakeContext) => makeTemplate(template, context) })),
-  { type: 'room-overview-tile', key: 'overview-state-tile', name: 'Status overview', glyph: 'activity', asks: 'status', make({ document, sourceId, name }) {
-    const source = overviewTileSources(document).find(item => item.id === sourceId);
-    if (!source) throw new Error('Choose a Home Status source.');
-    return { node: authoredOverviewTile({ ...base('tile', name ?? 'Status Overview'), type: 'room-overview-tile',
-      props: { sourceId: source.id, states: [], fallback: { icon: symbol('circle'), fill: { type: 'standard' } },
-        announcement: 'none' } }), sources: [] };
-  } },
   { type: 'camera-tile', key: 'camera-preview-tile', name: 'Camera preview', glyph: 'activity', asks: 'camera-preview', make({ document, cameraTargetKey }) {
     const target = cameraTileTargets(document).find(item => item.key === cameraTargetKey);
     if (!target) throw new Error('Choose a camera and its viewer.');
@@ -152,12 +144,7 @@ const entries: readonly Entry[] = [
     curve: { from: [8, 40], control: [50, 4], to: [92, 40] }, box: [100, 48], maxWidth: 200, ink: { type: 'rgba', red: 142, green: 142, blue: 147, alpha: 0.8 }, width: 2, dash: [3, 4],
     progress: { type: 'literal', value: 0.5 }, marker: { size: 10, ink: { type: 'solid-rgb', red: 255, green: 204, blue: 0 } } }, a11y: { element: 'hidden' } } }) },
   { type: 'status-rail', name: 'Status rail', glyph: 'gallery-horizontal', make: () => ({ sources: [], node: { ...base('rail', 'New rail'), type: 'status-rail', props: {}, children: [] } }) },
-  { type: 'status-chip', name: 'Status chip', glyph: 'tag', asks: 'status', make({ document, sourceId, name }) {
-    const source = overviewTileSources(document).find(item => item.id === sourceId);
-    if (!source) throw new Error('Choose a Home Status source.');
-    return { sources: [], node: { ...base('chip', name ?? 'Status'), type: 'status-chip',
-      props: { sourceId: source.id, states: [], fallback: { icon: symbol('circle'), fill: { type: 'standard' } }, announcement: 'none' } } };
-  } },
+  { type: 'status-pill', name: 'Status pill', glyph: 'tag', make: () => ({ sources: [], node: { ...base('pill', 'Status'), type: 'status-pill', icon: symbol('circle'), props: { value: literal(''), unavailableText: 'Unavailable' } } }) },
   { type: 'row', name: 'Row', glyph: 'list', make({ document, entityId, name }) {
     // With an entity the row shows its state; the data source is reused when the document already reads that entity.
     const { source, created } = entityId ? sourceFor(document, id => ({ id, kind: 'ha-entity', entityId: literal(entityId) }), item => holdsEntity(item, undefined, entityId), entityId) : { source: undefined, created: [] as Source[] };
@@ -241,11 +228,10 @@ export function robotsOf(document: CompositionDocument): { sourceId: string; tit
  * What a tile can do, asked when one is added ("What should this tile do?"). An action tile is one action, switching its entity on
  * or off; a toggle drawn as a tile runs one service on and another off; a navigation tile opens a page.
  */
-export const tileChoices: readonly { type: 'bound-control' | 'navigation-tile' | 'state-tile' | 'overview-state-tile' | 'camera-preview-tile'; name: string; detail: string }[] = [
+export const tileChoices: readonly { type: 'bound-control' | 'navigation-tile' | 'state-tile' | 'camera-preview-tile'; name: string; detail: string }[] = [
   { type: 'bound-control', name: 'Run On and Off Services', detail: 'Calls one service when it turns on and another when it turns off.' },
   { type: 'navigation-tile', name: 'Open a Page', detail: 'Goes to another page.' },
   { type: 'state-tile', name: 'Show a Device’s State', detail: 'Follows a door, lock, sensor or robot through its states. Can have buttons.' },
-  { type: 'overview-state-tile', name: 'Show a Status Overview', detail: 'Shows combined state, with optional navigation.' },
   { type: 'camera-preview-tile', name: 'Show a Camera Preview', detail: 'Shows a camera and opens its existing viewer.' },
 ];
 /** The catalog types the one "Tile" entry of the Add picker stands for. */

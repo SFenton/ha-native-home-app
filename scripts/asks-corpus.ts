@@ -45,8 +45,8 @@ const row = (id: string, rest: J = {}): J => node(id, 'row', {
 });
 const button = (id: string, rest: J = {}): J => node(id, 'primary-button', { props: {}, action: push(), ...rest });
 const stateTile = (id: string, rest: J = {}): J => node(id, 'state-tile', { icon: symbol('lock'), binding: { entityId: 'lock.demo_door', styleId: 'lock' }, props: {}, ...rest });
-const chip = (appearance: J, rest: J = {}): J => node('chip', 'status-chip', {
-  props: { sourceId: 'lights', states: [{ state: 'active', appearance }], fallback: { icon: symbol('lightbulb'), fill: STANDARD }, announcement: 'none' }, ...rest,
+const chip = (appearance: J, rest: J = {}): J => node('chip', 'status-pill', {
+  icon: appearance.icon, props: { value: read('lights', ['stateText']), detail: lit(''), tone: 'neutral', unavailableText: 'Unavailable', fill: appearance.fill, ...(appearance.glyph ? { glyph: appearance.glyph } : {}) }, ...rest,
 });
 const navTile = (id: string, presentation: J | undefined, rest: J = {}): J => node(id, 'navigation-tile', {
   icon: symbol('house'), props: { selected: 'none', subtitle: lit('x'), ...(presentation ? { presentation } : {}) }, action: push(), ...rest,
@@ -102,10 +102,7 @@ accept('pending-bound-color-navigation-tile', 'A navigation tile fill from an en
 accept('pending-bound-color-navigation-tile-conditional', 'A navigation tile fill that follows a rule: a case is an exact color.', ['rules', 'conditions'],
   [navTile('n', { layout: 'standard', titleLines: 1, fill: conditional([[hot, rgb(120, 20, 10)]], STANDARD) })]);
 accept('pending-bound-color-room-card-state-colors', 'A room card color for one state, from an entity color.', ['rules'], [
-  node('rc', 'room-card', { icon: symbol('house'), binding: { sourceId: 'guest-fan', projection: 'room-state@1' }, props: {
-    kind: 'light', showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [],
-    stateColors: [{ state: 'on', fill: { type: 'bound-color', value: read('temp', ['state']), fallback: tealFallback } }, { state: 'off', fill: conditional([[hot, rgb(1, 2, 3)]], rgb(4, 5, 6)) }],
-  } })]);
+  node('rc', 'state-tile', { icon: symbol('house'), binding: { entityId: 'switch.demo_lamp', styleId: 'switch-plain' }, props: {}, offFill: { type: 'bound-color', value: read('temp', ['state']), fallback: tealFallback } })]);
 reject('bound-color-no-fallback', 'A bound color always has a fallback: never an implicit look.', ['rules'],
   [chip({ icon: symbol('lightbulb.fill'), fill: { type: 'bound-color', value: read('temp', ['state']) } })]);
 reject('bound-color-number-value', 'A color is text: a number read is refused.', ['rules'],
