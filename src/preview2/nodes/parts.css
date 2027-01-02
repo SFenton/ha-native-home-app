@@ -32,7 +32,7 @@
   .sh-stack-body[data-axis=vertical] { flex-direction: column; }
   .sh-stack-body > .sh-node { min-width: 0; }
   .sh-stack-body[data-axis=vertical] > .sh-node[data-type=stack] { width: 100%; align-self: stretch; }
-  .sh-stack-body[data-axis=horizontal][data-distribution=spread] > .sh-node[data-type=symbol] + .sh-node[data-type=stack] { margin-inline-start: 52px; margin-inline-end: auto; }
+  .sh-stack-body[data-axis=horizontal][data-distribution=spread] > .sh-node[data-type=symbol] + .sh-node[data-type=stack] { margin-inline-end: auto; }
   .sh-stack-group { display: flex; min-width: 0; }
   .sh-stack-body[data-axis=horizontal] > .sh-stack-group[data-grow] { flex: 1 1 0; }
   .sh-stack-body[data-axis=vertical] > .sh-stack-group:is([data-grow], [data-spread]) { align-self: stretch; }
