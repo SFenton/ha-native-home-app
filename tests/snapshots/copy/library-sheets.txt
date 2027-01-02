@@ -15,7 +15,7 @@ Contact Sensors
 Energy
 1
 Weather
-5
+0
 Demo Camera
 1
 Advanced Controls

@@ -22,11 +22,7 @@ import { callServiceSchema, checkCallService, checkOperand, checkPredicate, oper
 import { checkStateStyleLibrary, checkStateTileBinding, isStateTileFaceBinding, isStateTileWakeFaceBinding, usesFillInk, usesGlyphTint, usesStateFills } from './state-styles';
 import { identifierSchema } from '../validation';
 import { APP_STATE_CAPABILITY, APP_STATE_V2_CAPABILITY } from './app-state';
-import {
-  checkModelRead, isWeatherSource, modelReadFields, readsWeatherForecast, weatherForecastReadScope, weatherRecordSets,
-  WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
-  WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
-} from './model-reads';
+import { checkModelRead, modelReadFields } from './model-reads';
 import { pendingCompositionCapabilities } from './pending';
 import { streamIssues, type PlayerAction } from './stream';
 
@@ -56,7 +52,7 @@ import { vacuumCapabilities, vacuumPrimitiveCapabilities, validateVacuumControl,
 import { CompositionReferences, type CompositionDependencies } from './dependencies';
 import { emitSchemaAccounting, expandSchemaIssues, isAccountingObserverFailure, observeSchemaRefusal, rethrowAccountingObserverFailure, withSchemaAccounting } from './studio-logic/accounting';
 import { readStudioCanvas, type DraftCanvasLayout } from './studio-logic/layout';
-import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
+import { scenePresets } from './scene';
 import { SHEET_REVEAL_CAPABILITY, supportsSheetReveal } from './sheet-reveal';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
 import { checkFormFlow, FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, FORM_FLOW_FIELDS_CAPABILITY, FORM_ATTACHMENTS_CAPABILITY, formFlowCapabilities } from './form-flow';
@@ -171,7 +167,6 @@ export const supportedCompositionCapabilities: readonly string[] = [
   'sh.schedule-date-fields@1', SCHEDULE_EDITOR_CAPABILITY,
   'sh.presentation-providers@1', 'sh.pinned-form-actions@1', 'sh.section-grid@1', 'sh.full-screen-modal@1', 'sh.module-settings-rows@1',
   'sh.status-rail@1',
-  'sh.home-weather@1', 'sh.weather-panel@1',
   'sh.bathroom-fan@1', 'sh.grill@1',
   ...remoteCapabilities,
   ...deviceProviderCapabilities,
@@ -205,8 +200,7 @@ export const supportedCompositionCapabilities: readonly string[] = [
   `sh.${REPEAT_PRESENTATION}@1`,
   'sh.sheet-levels@1', SHEET_REVEAL_CAPABILITY, SHEET_SUBTITLE_CAPABILITY,
   'sh.ink-rules@1', 'sh.symbol-disc@1', 'sh.stack-background-action@1', 'sh.text-ticker-wrap@1',
-  WEATHER_BRIEFING_READS_CAPABILITY, WEATHER_CURRENT_READS_CAPABILITY, WEATHER_FORECAST_READS_CAPABILITY,
-  WEATHER_HOURLY_RECORDS_CAPABILITY, WEATHER_SUMMARY_READS_CAPABILITY,
+  'sh.surface-ground@1', 'sh.dial-text-place@1', 'sh.gauge-domain@1', 'sh.chart-scale@1', 'sh.arc-waveform@1', 'sh.dial-marks@1', 'sh.dial-pointer@1',
   FORM_CAMERA_CAPABILITY, FORM_FLOW_CAPABILITY, HTTP_REQUEST_CAPABILITY, REMOTE_IMAGE_CAPABILITY,
   FORM_FLOW_FIELDS_CAPABILITY, FORM_ATTACHMENTS_CAPABILITY, SCHEDULE_MODES_CAPABILITY, BOUND_INPUT_CAPABILITY,
   CONTINUOUS_COMMIT_CAPABILITY, CONTINUOUS_FOLLOW_CAPABILITY,
@@ -600,7 +594,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   document.modals.forEach((modal, index) => {
     if (modal.parameters && Object.keys(modal.parameters).length) require('route-arguments');
     if (modal.parameters) for (const issue of parameterProblems(modal.parameters, `/document/modals/${index}/parameters`)) add(issue.code,issue.pointer);
-    if (modal.presentation.weatherModeScope !== undefined) capabilities.add(WEATHER_MODE_SCOPE_CAPABILITY);
     if (modal.presentation.reveal !== undefined) {
       capabilities.add(SHEET_REVEAL_CAPABILITY);
       if (!supportsSheetReveal(modal.presentation)) add('invalid_combination', `/document/modals/${index}/presentation/reveal`);
@@ -709,7 +702,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   /** The references that give arguments to bound fields, checked once the whole document is walked (see `checkArgUses`). */
   const argUses: { ref: ComponentRefNode; entry: ComponentEntry; path: string }[] = [];
   const powerRefs: { id: string; path: string; code: CompositionIssue['code']; discPower: boolean }[] = [];
-  const homeRefs: { id: string; model: string; path: string }[] = [];
   const referencedAssets = new Set<string>();
   const climateRefs: { props: ClimateProps; path: string; sourceAt?: string; menusAt?: string }[] = [];
   const roomRefs: { id: string; path: string; navigation: boolean }[] = [];
@@ -1389,12 +1381,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const source = collected.source(item.props.providerId, `${p}/props/providerId`);
     let shape: Shape | undefined;
     if (!source) add('invalid_reference', `${p}/props/providerId`);
-    else if (item.props.recordSet && isWeatherSource(source)) {
-      const records = weatherRecordSets[item.props.recordSet];
-      requireModelRead(records.capability, `${p}/props/recordSet`);
-      shape = records.item;
-    }
-    else if (item.props.recordSet || source.kind !== 'model' || source.model !== 'pipeline@1') add('binding_type', `${p}/props/providerId`);
+    else if (source.kind !== 'model' || source.model !== 'pipeline@1') add('binding_type', `${p}/props/providerId`);
     else {
       const provided = checkRepeatProvider(source.inputs, `${p}/props`, Boolean(item.props.loadMore));
       issues.push(...provided.issues);
@@ -1478,6 +1465,12 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     const kind = operandKind(operand);
     if (kind !== undefined && kind !== 'number') add('binding_type', path);
   }
+  function valueDomain(domain: { min: Operand; max: Operand } | undefined, scale: unknown, path: string) {
+    if (!domain) return;
+    if (scale !== undefined) add('invalid_combination', `${path}/scale`);
+    numberOperand(domain.min, `${path}/domain/min`); numberOperand(domain.max, `${path}/domain/max`);
+    if (domain.min.type === 'literal' && domain.max.type === 'literal' && typeof domain.min.value === 'number' && typeof domain.max.value === 'number' && domain.min.value >= domain.max.value) add('invalid_value', `${path}/domain/max`);
+  }
   /**
    * A chart's `source` series (`sh.chart@1` reading a records flow, `chart-source.ts`): the flow it names (or the repeat it sits in) must give records, and
    * `x.label` and `y` are walked with one record's shape in scope, so an `item` path the flow does not give is `invalid_reference` and one of the wrong kind
@@ -1504,12 +1497,24 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   function chart(item: Extract<CompositionNode, { type: 'chart' }>, p: string) {
     require('chart');
     const { mark, series, domain, axis, bar, line } = item.props;
+    if (domain.type === 'auto' || line?.interpolation !== undefined || item.props.zeroLine !== undefined || item.props.thresholds !== undefined || item.props.readout !== undefined || axis?.side !== undefined) require('chart-scale');
     if (bar !== undefined && mark !== 'bar') add('invalid_combination', `${p}/props/bar`);
     if (line !== undefined && mark === 'bar') add('invalid_combination', `${p}/props/line`);
+    if (item.props.zeroLine && (domain.type === 'ceiling' || domain.type === 'two-step')) add('invalid_combination', `${p}/props/zeroLine`);
+    item.props.thresholds?.forEach((entry, index) => { numberOperand(entry.value, `${p}/props/thresholds/${index}/value`); if (entry.label) binding(entry.label, 'string', `${p}/props/thresholds/${index}/label`); });
+    if (item.props.readout) {
+      const pattern = item.props.readout.pattern, rest = pattern.replace('{value}', '');
+      if (rest.length === pattern.length || rest.includes('{') || rest.includes('}')) add('invalid_value', `${p}/props/readout/pattern`);
+    }
     if (domain.type === 'ceiling') {
       if (domain.min > domain.max) add('invalid_value', `${p}/props/domain/max`);
     } else if (domain.type === 'fixed') {
       if (domain.min >= domain.max) add('invalid_value', `${p}/props/domain/max`);
+    } else if (domain.type === 'auto') {
+      if (domain.min) numberOperand(domain.min, `${p}/props/domain/min`);
+      if (domain.max) numberOperand(domain.max, `${p}/props/domain/max`);
+      if (domain.min?.type === 'literal' && domain.max?.type === 'literal' && typeof domain.min.value === 'number' && typeof domain.max.value === 'number' && domain.min.value >= domain.max.value) add('invalid_value', `${p}/props/domain/max`);
+      if (domain.min && domain.max) for (const field of ['padding', 'step', 'includeZero'] as const) if (domain[field] !== undefined) add('invalid_combination', `${p}/props/domain/${field}`);
     } else {
       numberOperand(domain.minimumStep, `${p}/props/domain/minimumStep`);
       if (domain.minimumStep.type === 'literal' && typeof domain.minimumStep.value === 'number' && domain.minimumStep.value <= 0) add('invalid_value', `${p}/props/domain/minimumStep`);
@@ -1531,6 +1536,9 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   function linearGauge(item: Extract<CompositionNode, { type: 'linear-gauge' }>, p: string) {
     require('linear-gauge');
     const { value, span, fill, stops, marker } = item.props;
+    if (item.props.domain || item.props.gradient) require('gauge-domain');
+    valueDomain(item.props.domain, item.props.scale, `${p}/props`);
+    if (item.props.gradient && fill !== 'span') add('invalid_combination', `${p}/props/gradient`);
     if (fill === 'span' && !span) add('missing_required', `${p}/props/span`);
     if (fill === 'scale' && span) add('invalid_combination', `${p}/props/span`);
     if (marker && !value) add('missing_required', `${p}/props/value`);
@@ -1580,6 +1588,12 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
   function dial(item: Extract<CompositionNode, { type: 'dial' }>, p: string) {
     require('dial');
     const { sweep, scale, ticks, pointer, labels, size, center } = item.props;
+    if (item.props.domain || item.props.marks) require('dial-marks');
+    valueDomain(item.props.domain, scale, `${p}/props`);
+    item.props.marks?.forEach((mark, index) => {
+      numberOperand(mark.value, `${p}/props/marks/${index}/value`);
+      if (mark.outer <= mark.inner) add('invalid_value', `${p}/props/marks/${index}/outer`);
+    });
     if (scale === 'degrees' && sweep.length !== 360) add('invalid_combination', `${p}/props/scale`);
     if (size?.maxPoints !== undefined && size.maxPoints < size.points) add('invalid_value', `${p}/props/size/maxPoints`);
     if (ticks) {
@@ -1589,6 +1603,7 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     }
     if (pointer) {
       dialNumber(pointer.value, `${p}/props/pointer/value`);
+      if (pointer.kind !== 'tick') require('dial-pointer');
       if (pointer.kind === 'tick' && pointer.outer <= pointer.inner) add('invalid_value', `${p}/props/pointer/outer`);
     }
     if (item.props.textAt) {
@@ -1700,11 +1715,26 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
    */
   function arcTrack(item: Extract<CompositionNode, { type: 'arc-track' }>, p: string) {
     require('arc-track');
-    const { curve, box, horizon, progress, marker } = item.props;
+    const { curve, waveform, box, horizon, progress, marker } = item.props;
     const inside = ([x, y]: number[]) => x <= box[0] && y <= box[1];
-    (['from', 'control', 'to'] as const).forEach(key => { if (!inside(curve[key])) add('invalid_value', `${p}/props/curve/${key}`); });
+    if (!curve && !waveform) add('missing_required', `${p}/props/curve`);
+    if (curve && waveform) add('invalid_combination', `${p}/props/waveform`);
+    if (curve) {
+      (['from', 'control', 'to'] as const).forEach(key => { if (!inside(curve[key])) add('invalid_value', `${p}/props/curve/${key}`); });
+      if (!item.props.ink) add('missing_required', `${p}/props/ink`);
+      if (item.props.labels) add('invalid_combination', `${p}/props/labels`);
+    }
+    if (waveform) {
+      require('arc-waveform');
+      for (const field of ['progress', 'scale', 'ink', 'dash'] as const) if (item.props[field] !== undefined) add('invalid_combination', `${p}/props/${field}`);
+      if (!horizon) add('missing_required', `${p}/props/horizon`);
+      else if (horizon.from[1] !== horizon.to[1]) add('invalid_value', `${p}/props/horizon/to`);
+      for (const field of ['up', 'down'] as const) { useOperand(waveform.crossings[field], `${p}/props/waveform/crossings/${field}`); const kind = operandKind(waveform.crossings[field]); if (kind !== undefined && kind !== 'string') add('binding_type', `${p}/props/waveform/crossings/${field}`); }
+    }
+    if (marker?.glow || item.props.labels) require('arc-waveform');
+    if (item.props.labels) for (const field of ['up', 'down'] as const) binding(item.props.labels[field], 'string', `${p}/props/labels/${field}`);
     if (horizon) (['from', 'to'] as const).forEach(key => { if (!inside(horizon[key])) add('invalid_value', `${p}/props/horizon/${key}`); });
-    if (marker && !progress) add('missing_required', `${p}/props/progress`);
+    if (marker && !progress && !waveform) add('missing_required', `${p}/props/progress`);
     if (progress && !marker) add('invalid_combination', `${p}/props/progress`);
     if (progress) dialNumber(progress, `${p}/props/progress`);
     if (item.a11y.element === 'value') {
@@ -2231,15 +2261,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
             else require('status-pill-parts');
           });
           components(item.children, `${p}/children`, depth + 1, false); forbidRules(item.children, `${p}/children`); break;
-        case 'weather-panel':
-          require('weather-panel'); require('home-weather'); require('bindings');
-          homeRefs.push({ id: item.props.sourceId, model: 'home-weather@1', path: `${p}/props/sourceId` });
-          if (new Set(item.props.modes).size !== item.props.modes.length) add('invalid_combination', `${p}/props/modes`);
-          if (!item.props.modes.includes(item.props.initialMode)) add('invalid_combination', `${p}/props/initialMode`);
-          if (new Set(item.props.highlights).size !== item.props.highlights.length) add('invalid_combination', `${p}/props/highlights`);
-          if (item.action) add('invalid_combination', `${p}/action`);
-          if (item.action) action(item.action, `${p}/action`);
-          break;
         case 'climate-control':
           require('bindings'); require('climate-source'); capabilities.add(climateCapability(item.props.kind));
           if (['link', 'room-tile'].includes(item.props.kind) !== Boolean(item.action)) add('invalid_combination', `${p}/action`);
@@ -2557,7 +2578,16 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
           const at = `${p}/layout/ground`;
           if (modal.presentation.appearance !== 'dark' || modal.presentation.adaptive === true || modal.presentation.fullScreen === true)
             add('invalid_combination', at);
-          homeRefs.push({ id: modal.layout.ground.sourceId, model: 'home-weather@1', path: `${at}/sourceId` });
+          const preset = modal.layout.ground.preset;
+          useOperand(preset, `${at}/preset`);
+          const kind = operandKind(preset);
+          if (kind !== undefined && kind !== 'string') add('binding_type', `${at}/preset`);
+          const literals = (value: Operand, path: string): void => {
+            if (value.type === 'literal') { if (typeof value.value === 'string' && !(scenePresets as readonly string[]).includes(value.value)) add('invalid_value', `${path}/value`); }
+            if (value.type === 'choose') { value.cases.forEach((item, index) => literals(item.then, `${path}/cases/${index}/then`)); literals(value.otherwise, `${path}/otherwise`); }
+            if (value.type === 'map') { value.cases.forEach((item, index) => literals(item.then, `${path}/cases/${index}/then`)); literals(value.otherwise, `${path}/otherwise`); }
+          };
+          literals(preset, `${at}/preset`);
         }
       }
       onPage = kind === 'page';
@@ -2726,19 +2756,6 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
       return;
     }
     collected.define(source, p);
-    if (source.kind === 'model' && source.model === 'home-weather@1') {
-      require(source.model.slice(0, -2));
-      const entity = (value: string, path: string, domains: string[] = []) => {
-        if (!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value)) add('invalid_value', `${path}/value`);
-        else if (domains.length && !domains.includes(value.split('.')[0])) add('invalid_combination', `${path}/value`);
-      };
-      if (source.model === 'home-weather@1') {
-        entity(source.inputs.weatherEntityId.value, `${p}/inputs/weatherEntityId`, ['weather']);
-        if (source.inputs.sunEntityId) entity(source.inputs.sunEntityId.value, `${p}/inputs/sunEntityId`, ['sun']);
-        if (source.inputs.airQualityEntityId) entity(source.inputs.airQualityEntityId.value, `${p}/inputs/airQualityEntityId`, ['sensor']);
-      }
-      return;
-    }
     if (source.kind === 'model' && source.model === 'app-state@1') { capabilities.add(APP_STATE_CAPABILITY); if (source.inputs.topic === 'page-visits') capabilities.add(APP_STATE_V2_CAPABILITY); return; }
     if (source.kind === 'model' && source.model === 'climate@1') {
       require('climate-source'); validateClimateInputs(source.inputs, `${p}/inputs`, add); return;
@@ -2914,14 +2931,8 @@ function compilePlain(input: unknown, options: CompileOptions, bounded = false, 
     if (!source) add('invalid_reference', ref.path);
     else if (source.kind !== 'model' || source.model !== 'stream@1') add('binding_type', ref.path);
   }
-  for (const ref of homeRefs) {
-    const source = collected.source(ref.id, ref.path);
-    if (!source) add('invalid_reference', ref.path);
-    else if (source.kind !== 'model' || source.model !== ref.model) add('binding_type', ref.path);
-  }
   function requireModelRead(capability: string, at: string, path?: readonly string[]) {
     capabilities.add(capability);
-    if (readsWeatherForecast(capability, path) && !weatherForecastReadScope(at)) add('invalid_combination', at);
   }
   for (const ref of expressionRefs) {
     if (ref.key) {

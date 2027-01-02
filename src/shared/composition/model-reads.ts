@@ -1,8 +1,7 @@
 import type { CompositionIssue } from './json';
-import type { CompositionDocument, RepeatProps } from './schema';
+import type { CompositionDocument } from './schema';
 import { appStateFields } from './app-state';
 import { checkPipelineRead } from './pipeline/compile';
-import { objectOf, STRING } from './pipeline/shape';
 import { DIAL_TEMPERATURE_COMMAND_CAPABILITY } from './dial-control';
 
 /**
@@ -16,41 +15,6 @@ type Kind = 'string' | 'number' | 'boolean';
 export const HOME_STATUS_COUNTS_CAPABILITY = 'sh.home-status-counts@1';
 /** The count fields of `home-status@1`, which need `sh.home-status-counts@1`. */
 export const homeStatusCountFields = ['count', 'total', 'unavailableCount'] as const;
-export const WEATHER_CURRENT_READS_CAPABILITY = 'sh.weather-current-reads@1';
-export const WEATHER_FORECAST_READS_CAPABILITY = 'sh.weather-forecast-reads@1';
-export const WEATHER_BRIEFING_READS_CAPABILITY = 'sh.weather-briefing-reads@1';
-export const WEATHER_HOURLY_RECORDS_CAPABILITY = 'sh.weather-hourly-records@1';
-export const WEATHER_SUMMARY_READS_CAPABILITY = 'sh.weather-summary-reads@1';
-const weatherForecastFields = {
-  todayHigh: 'number', todayLow: 'number', todayRangeText: 'string', forecastStatus: 'string',
-} satisfies Record<string, Kind>;
-export const weatherBriefingFields = {
-  briefingHeadline: 'string', briefingSymbol: 'string', briefingSymbolRole: 'string',
-} satisfies Record<string, Kind>;
-const weatherSummaryForecastFields = { summaryTodayRange: 'string', summaryTodaySpoken: 'string', summaryBriefingLine: 'string' } satisfies Record<string, Kind>;
-export const weatherSummaryFields = {
-  summaryCurrentSymbol: 'string', summaryTemperatureText: 'string', ...weatherSummaryForecastFields,
-} satisfies Record<string, Kind>;
-export const weatherRecordSets = {
-  'weather-briefing': { label: 'Weather Briefing', capability: WEATHER_BRIEFING_READS_CAPABILITY, item: objectOf({ text: STRING }) },
-  'weather-hourly': { label: 'Hourly Weather', capability: WEATHER_HOURLY_RECORDS_CAPABILITY,
-    item: objectOf({ time: STRING, symbol: STRING, temperature: STRING, spoken: STRING }) },
-} satisfies Record<NonNullable<RepeatProps['recordSet']>, { label: string; capability: string; item: ReturnType<typeof objectOf> }>;
-
-/** The existing model that owns the forecast store and briefing. */
-export function isWeatherSource(source: Source | undefined): source is Extract<Source, { model: 'home-weather@1' }> {
-  return source?.kind === 'model' && source.model === 'home-weather@1';
-}
-
-/** Forecast reads acquire demand on a page or sheet, including placed saved components. */
-export function weatherForecastReadScope(pointer: string): boolean {
-  return /^\/document\/(?:(?:pages|modals|levels)\/\d+|componentLibrary)\//.test(pointer);
-}
-/** An icon or current temperature is not a forecast consumer. */
-export function readsWeatherForecast(capability: string, path?: readonly string[]): boolean {
-  return capability === WEATHER_FORECAST_READS_CAPABILITY || Object.values(weatherRecordSets).some(record => record.capability === capability)
-    || (capability === WEATHER_SUMMARY_READS_CAPABILITY && !!path && Object.hasOwn(weatherSummaryForecastFields, path[0]));
-}
 const climateDialFields = {
   dialSetpoint: 'number', dialHigh: 'number', dialReading: 'number', dialAction: 'string',
   dialThermal: 'string', dialDimmed: 'boolean', dialRange: 'boolean',
@@ -63,7 +27,6 @@ export function modelReadFields(source: Source): Record<string, Kind> | undefine
     case 'bathroom-fan@1': case 'grill@1':
       return { stateText: 'string', phase: 'string' };
     case 'inventory-summary@1': case 'todo-counts@1': return { stateText: 'string', phase: 'string' };
-    case 'home-weather@1': return { conditionText: 'string', degreeText: 'string', temperature: 'number', phase: 'string', ...weatherForecastFields, ...weatherBriefingFields, ...weatherSummaryFields };
     case 'climate@1': return {
       phase: 'string',
       ...(source.inputs.tracking ? {
@@ -101,11 +64,6 @@ export function checkModelRead(source: Source, path: readonly string[], kind: 's
   if (kind !== undefined && fields[path[0]] !== kind) return { code: 'binding_type', suffix: '/as' };
   if (source.kind === 'model' && source.model === 'climate@1' && Object.hasOwn(climateDialFields, path[0])) {
     return { capability: DIAL_TEMPERATURE_COMMAND_CAPABILITY };
-  }
-  if (source.kind === 'model' && source.model === 'home-weather@1') {
-    if (Object.hasOwn(weatherSummaryFields, path[0])) return { capability: WEATHER_SUMMARY_READS_CAPABILITY };
-    if (Object.hasOwn(weatherBriefingFields, path[0])) return { capability: WEATHER_BRIEFING_READS_CAPABILITY };
-    return { capability: Object.hasOwn(weatherForecastFields, path[0]) ? WEATHER_FORECAST_READS_CAPABILITY : WEATHER_CURRENT_READS_CAPABILITY };
   }
   return undefined;
 }

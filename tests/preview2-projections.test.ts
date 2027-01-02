@@ -124,10 +124,8 @@ describe('raw light entity', () => {
 
 describe('models phase 1 does not resolve', () => {
   it('are unavailable once the house is read, loading before', () => {
-    expect(project('home-weather', house())).toMatchObject({ phase: 'unavailable', fields: {} });
-    expect(project('home-weather', {})).toMatchObject({ phase: 'loading' });
-    expect(createEnvironment(document, house()).read('home-weather', ['stateText'])).toEqual(unavailable);
-    expect(createEnvironment(document, {}).read('home-weather', ['stateText'])).toEqual(loading);
+    expect(createEnvironment(document, house()).read('missing', ['stateText'])).toEqual(unavailable);
+    expect(createEnvironment(document, {}).read('missing', ['stateText'])).toEqual(unavailable);
   });
 });
 

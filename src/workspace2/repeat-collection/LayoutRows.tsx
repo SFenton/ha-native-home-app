@@ -11,7 +11,7 @@ export function LayoutRows({ path }: { path: EditorPath }) {
   const { document, onChange } = useRows(), node = valueAt(document, path) as RepeatNode;
   if (node?.type !== 'repeat') return null;
   return <><SelectField label="Layout" value={node.props.layout ?? ''} options={[{ value: '', label: 'Stack' }, { value: 'list', label: 'List' }, { value: 'grid', label: 'Grid' }, { value: 'horizontal-carousel', label: 'Carousel' }]} onChange={value => {
-    const { layout: _layout, list: _list, grid: _grid, carousel: _carousel, recordSet: _record, ...rest } = node.props;
+    const { layout: _layout, list: _list, grid: _grid, carousel: _carousel, ...rest } = node.props;
     const layout = value === 'list' || value === 'grid' || value === 'horizontal-carousel' ? value : undefined;
     const shape = flowById(document, node.props.providerId)?.inputs.schema, item = shape ? elementOf(shape) : undefined;
     const guessed = item?.kind === 'object' ? ['id', 'key', 'entityId'].find(name => item.fields[name] && ['string', 'number', 'boolean'].includes(item.fields[name].shape.kind)) : undefined;

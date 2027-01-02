@@ -17,8 +17,6 @@ import { ChevronRight, EyeOff, Link2, MoreHorizontal, Plus, Search, X } from 'lu
 import type { ComponentEntry, CompositionDocument, CompositionNode } from '../shared/composition/schema';
 import { replaceAt, valueAt, type EditorPath } from '../composition-editor';
 
-import { authoredWeatherHero } from '../shared/composition/weather-hero-edit';
-import { authoredWeatherBriefing } from '../shared/composition/weather-briefing-edit';
 import { CarouselRows } from './carousel/CarouselRows';
 import { createId } from '../shared/ids';
 import { SelectField } from '../ui';
@@ -131,7 +129,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   // A bound control hides the fields its kind does not use: the compiler rejects them.
   const nodeType = String((node as { type?: string }).type);
   const tileGrid = nodeType === 'tile-grid' ? node as Extract<CompositionNode, { type: 'tile-grid' }> : undefined;
-  const weather = !template && nodeType === 'weather-panel' ? node as Extract<CompositionNode, { type: 'weather-panel' }> : undefined;
   const stateTile = nodeType === 'state-tile' ? node as Extract<CompositionNode, { type: 'state-tile' }> : undefined;
   const climate = nodeType === 'climate-control' ? node as Extract<CompositionNode, { type: 'climate-control' }> : undefined;
   const toggle = nodeType === 'bound-control' && (node as { props?: { kind?: string } }).props?.kind === 'toggle'
@@ -163,7 +160,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
   const hidden = (at: EditorPath) => notChildren(at) || drawn(at) || dialDrawn(at) || dialRel(at) === 'props.visibility' || !boundControlShows(document, path, at) || (at.at(-1) === 'whenUnknown' && !('visibleWhen' in node && node.visibleWhen))
     || (tileGrid && /^binding(\.|$)/.test(dialRel(at)))
 
-    || (nodeType === 'repeat' && dialRel(at) === 'props.recordSet')
     || (nodeType === 'carousel' && /^props\./.test(dialRel(at)))
     || (nodeType === 'state-tile' && !wakeFace && /^props\.providerFeedback(\.|$)/.test(dialRel(at)))
     || (projectedFace && /^props\.(glyphPlacement|personalization)(\.|$)/.test(dialRel(at)))
@@ -196,18 +192,6 @@ function NodeBody({ path, placePath, template }: { path: EditorPath; /** For the
       </button>
     </section>}
 
-    {weather && !weather.action && weather.props.panel === 'hero' && <section className="w2-group" aria-label="Weather Hero">
-      <button type="button" className="add-button" onClick={() => {
-        const converted = authoredWeatherHero(weather, part => createId(`weather-${part}`));
-        if (converted) onChange(replaceAt(document, path, converted));
-      }}>Convert to Section, Stack and Text</button>
-    </section>}
-    {weather && !weather.action && weather.props.panel === 'briefing' && <section className="w2-group" aria-label="Weather Briefing">
-      <button type="button" className="add-button" onClick={() => {
-        const converted = authoredWeatherBriefing(weather, part => createId(`briefing-${part}`));
-        if (converted) onChange(replaceAt(document, path, converted));
-      }}>Convert to Stack, Symbol, Text and Repeat</button>
-    </section>}
     {nodeType === 'carousel' && <CarouselRows path={path}/>}
     {isDialControl && <DialControlInspector path={path} own={template ? own : undefined}/>}
     {nodeType === 'bound-control' && (node as { binding?: unknown; props?: { kind?: string; range?: { min: number; max: number; step: number } } }).binding === undefined && (node as { props?: { kind?: string } }).props?.kind === 'slider' && <CommitPolicyRows path={path} site="slider" range={(node as { props?: { range?: { min: number; max: number; step: number } } }).props?.range ?? { min: 0, max: 100, step: 5 }}/>}

@@ -4,6 +4,7 @@ import { bodyNodes, COMPONENT_LIMITS, mapChildren } from '../components';
 import { defaultArgs, numberedSuffix } from './parts';
 import { resolveRequiredStyle } from './power-styles';
 import { matchesTemplateEntry, templateById } from './registry';
+import { compositionChildren } from '../schema';
 import type { InstalledTemplate, MakerTemplate, TemplateEntity } from './types';
 import type { Json } from '../../types';
 
@@ -68,6 +69,8 @@ export function installTemplate(document: CompositionDocument, template: MakerTe
   const existing = reused ?? (canonical ? entries.find(entry => numberedSuffix(entry.id, template.id) && matchesTemplateEntry(entry, template)) : undefined);
   const entry = saved ?? reused ?? existing;
   if (entry) {
+    document = installLocalState(document, template, entry);
+    const updated = document.componentLibrary?.find(item => item.id === entry.id) ?? entry;
     const question = template.questions.find(item => item.role === 'style');
     if (question && entry.params?.some(param => param.name === question.param && param.kind === 'value')) {
       const required = styleFor(template, entity);
@@ -75,10 +78,10 @@ export function installTemplate(document: CompositionDocument, template: MakerTe
         const resolved = resolveRequiredStyle(styles, required);
         if (resolved.add && styles.length >= 32) throw new Error('The document can hold at most 32 state styles.');
         return { document: resolved.add ? { ...document, stateStyles: { type: 'state-styles@1', styles: [...styles, resolved.add] } } : document,
-          installed: { entry, params: entry.params ?? [], styleIds: { [required.id]: resolved.id } } };
+          installed: { entry: updated, params: updated.params ?? [], styleIds: { [required.id]: resolved.id } } };
       }
     }
-    return { document, installed: { entry, params: entry.params ?? [], styleIds: {} } };
+    return { document, installed: { entry: updated, params: updated.params ?? [], styleIds: {} } };
   }
   if (entries.length >= COMPONENT_LIMITS.entries) throw new Error('The document can hold at most 100 component library entries.');
   const required = new Set<StateStyleDefinition>();
@@ -103,8 +106,36 @@ export function installTemplate(document: CompositionDocument, template: MakerTe
   };
   const body = rewrite(node);
   const built = fallbackBody(document, { ...template.entry, id, node: body });
-  return { document: { ...document, ...(next.length !== styles.length ? { stateStyles: { type: 'state-styles@1', styles: next } } : {}), componentLibrary: [...entries, built] },
-    installed: { entry: built, params: built.params ?? [], styleIds } };
+  const withEntry: CompositionDocument = { ...document, ...(next.length !== styles.length ? { stateStyles: { type: 'state-styles@1', styles: next } } : {}), componentLibrary: [...entries, built] };
+  const final = installLocalState(withEntry, template, built);
+  const installed = final.componentLibrary?.find(item => item.id === built.id) ?? built;
+  return { document: final, installed: { entry: installed, params: installed.params ?? [], styleIds } };
+}
+
+function installLocalState(document: CompositionDocument, template: MakerTemplate, entry: ComponentEntry): CompositionDocument {
+  if (!template.localState?.length) return document;
+  const fields = [...(document.localState ?? [])], names = new Map<string, string>();
+  for (const field of template.localState) {
+    const same = fields.find(item => JSON.stringify(item) === JSON.stringify(field));
+    if (same) { names.set(field.id, same.id); continue; }
+    if (fields.length >= 100) throw new Error('The document can hold at most 100 local state fields.');
+    const id = freeId(field.id, new Set(fields.map(item => item.id))); names.set(field.id, id); fields.push({ ...field, id });
+  }
+  let node = entry.node;
+  const walk = (item: CompositionNode): CompositionNode => {
+    const rewrite = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(rewrite);
+      if (!value || typeof value !== 'object') return value;
+      if ('type' in value && value.type === 'local-state' && 'stateId' in value && typeof value.stateId === 'string' && names.has(value.stateId)) return { ...value, stateId: names.get(value.stateId) };
+      return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, rewrite(child)]));
+    };
+    const next = rewrite(item) as CompositionNode;
+    if (next.type === 'local-tabs' && names.has(next.props.stateId)) return { ...next, props: { ...next.props, stateId: names.get(next.props.stateId)! }, tabs: next.tabs.map(tab => ({ ...tab, children: tab.children.map(walk) })), ...(next.blocks ? { blocks: next.blocks.map(block => ({ ...block, children: block.children.map(walk) })) } : {}) };
+    if (compositionChildren(next).length) return mapChildren(next, walk);
+    return next;
+  };
+  node = walk(node);
+  return { ...document, localState: fields, ...(node !== entry.node ? { componentLibrary: document.componentLibrary?.map(item => item.id === entry.id ? { ...item, node } : item) } : {}) };
 }
 
 export function withTemplates(document: CompositionDocument, needs: readonly TemplateNeed[] | Readonly<Record<string, string>>): { document: CompositionDocument; installed: ReadonlyMap<string, InstalledTemplate> } {
@@ -130,7 +161,7 @@ export function templateRef(template: MakerTemplate, id: string, installed: Inst
   for (const question of template.questions) {
     const param = params.find(item => item.name === question.param);
     if (!param) continue;
-    if (question.role === 'entity' && param.kind === 'entity-id') args[param.name] = options.entities?.[question.param] ?? (question === first ? options.entityId ?? template.sample.entityId : undefined) ?? question.initial?.(entity) ?? template.sample.entities?.[question.param]?.entityId ?? args[param.name];
+    if (question.role === 'entity' && param.kind === 'entity-id') args[param.name] = options.entities?.[question.param] ?? (question === first ? options.entityId ?? template.sample.entityId : undefined) ?? (question.optional ? 'sensor.placeholder_unconfigured' : question.initial?.(entity) ?? template.sample.entities?.[question.param]?.entityId ?? args[param.name]);
     if (question.role === 'title' && param.kind !== 'value') args[param.name] = options.name?.trim() || options.title?.trim() || (typeof args[param.name] === 'string' && args[param.name] ? args[param.name] : question.initial?.(entity) || template.name);
     if (question.role === 'icon' && param.kind !== 'value') args[param.name] = options.icon ?? question.initial?.(entity) ?? args[param.name] ?? '';
     if (question.role === 'style' && param.kind === 'value') {

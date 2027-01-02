@@ -1,6 +1,5 @@
 import { COLLECTION_LIST_APPEARANCE_CAPABILITY } from './collection-list-appearance';
 import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
-import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
 
 /**
  * Capabilities the Studio compiler knows but the Studio publisher has not enabled. They are Studio-owned:
@@ -13,7 +12,7 @@ import { WEATHER_MODE_SCOPE_CAPABILITY } from './weather-mode-scope';
  */
 export const pendingCompositionCapabilities: readonly string[] = [
   'sh.avatar@1', COLLECTION_LIST_APPEARANCE_CAPABILITY,
-  'sh.dial-text-place@1', FORM_PRESENTATION_CAPABILITY,
+  FORM_PRESENTATION_CAPABILITY,
   'sh.page-chrome-hide@1', 'sh.page-wide-open@1', 'sh.pinned-create-actions@1', 'sh.room-device-expressions@1',
-  'sh.surface-ground@1', 'sh.tabs-visibility@1', 'sh.wake-tile-face@1', WEATHER_MODE_SCOPE_CAPABILITY,
+  'sh.tabs-visibility@1', 'sh.wake-tile-face@1',
 ];

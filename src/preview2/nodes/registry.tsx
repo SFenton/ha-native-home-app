@@ -19,7 +19,7 @@ import { VideoNode } from './video';
 import { AvatarNode } from './avatar';
 import { StateTileNode, NavigationTileNode } from './tiles';
 import { InlineAlertNode } from './inline-alert';
-import { BedroomControlNode, BootstrapMessageNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RowCollectionNode, WeatherPanelNode } from './panels';
+import { BedroomControlNode, BootstrapMessageNode, CollectionNode, FormNode, PinnedActionsNode, RecipePartNode, RoomDeviceControlNode, RowCollectionNode } from './panels';
 
 import { ScheduleEditorNode } from './schedule-editor';
 import { RemoteImageNode } from './remote-image';
@@ -42,7 +42,7 @@ export const registry: Registry = {
   'settings-control': SettingsControlNode, 'vacuum-control': VacuumControlNode,
   'climate-control': ClimateControlNode, 'sprinkler-control': SprinklerControlNode, 'remote-control': RemoteControlNode,
   // Panels, rooms, cameras and records (lane nodesb); the notification banner is the app's own and stays hidden (`hiddenNodeTypes`).
-  'weather-panel': WeatherPanelNode, 'room-device-control': RoomDeviceControlNode,
+'room-device-control': RoomDeviceControlNode,
   'bedroom-control': BedroomControlNode, video: VideoNode, 'row-collection': RowCollectionNode,
 
   stack: StackNode, shape: ShapeNode, symbol: SymbolPartNode, repeat: RepeatNode,

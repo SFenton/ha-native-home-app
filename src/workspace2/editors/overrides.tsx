@@ -28,7 +28,7 @@ import ScheduleEditorFields from './ScheduleEditorFields';
 import BoundInputFields from './BoundInputFields';
 
 /** The domains an entity field offers for a node type (spec 8.1: pre-set to the domains a field accepts). */
-const domainsFor: Record<string, readonly string[]> = { 'weather-panel': ['weather'] };
+const domainsFor: Record<string, readonly string[]> = {};
 
 /**
  * The deep editors for the rows every node and page shares (spec section 8): the icon picker, the entity picker for a node's

@@ -30,7 +30,6 @@ export function checkRepeat(node: RepeatNode, at: string): { issues: Composition
   const fields = ['key', 'list', 'grid', 'carousel', 'where', 'order', 'sections', 'search', 'filters', 'sort', 'noMatchText', 'resetLabel', 'swipeActions', 'checkable', 'pullToRefresh'] as const;
   if (!layout) for (const field of fields) if (node.props[field] !== undefined) add('invalid_combination', `${at}/props/${field}`);
   if (layout) {
-    if (node.props.recordSet) add('invalid_combination', `${at}/props/recordSet`);
     if (node.props.axis !== (layout === 'horizontal-carousel' ? 'horizontal' : 'vertical')) add('invalid_combination', `${at}/props/axis`);
     for (const field of ['list', 'grid', 'carousel'] as const) if (node.props[field] && field !== (layout === 'horizontal-carousel' ? 'carousel' : layout)) add('invalid_combination', `${at}/props/${field}`);
     if (layout === 'grid' && !node.props.grid) add('missing_required', `${at}/props/grid`);

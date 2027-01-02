@@ -225,8 +225,6 @@ const pendingPublicationCases = [
   ['sh.collection-list-appearance@1', 'collection-list-appearance-inset-grouped'],
   ['sh.form-presentation@1', 'form-presentation-all'],
   ['sh.pinned-create-actions@1', 'pinned-create-actions-only'],
-  ['sh.surface-ground@1', 'surface-ground-weather-atmosphere'],
-  ['sh.weather-mode-scope@1', 'weather-mode-scope-presentation'],
 ] as const;
 
 describe('publication compatibility', () => {

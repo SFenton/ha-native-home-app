@@ -13,7 +13,7 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   const rail = root.components.find(node => node.type === 'status-rail');
   if (!rail || rail.type !== 'status-rail') throw new Error('Home fixture requires its typed status rail');
   const summary = root.components.find(node => node.id === 'fixture-summary');
-  const panels = weather.components.filter(node => node.type === 'weather-panel');
+  const panels = weather.components;
   const grid = overview.components.find(node => node.type === 'tile-grid');
   if (!grid || grid.type !== 'tile-grid' || !summary || summary.type !== 'primary-button') throw new Error('Home fixture is missing domain primitives');
   const status = document.dataSources.find(source => source.kind === 'model' && source.model === 'pipeline@1' && source.id === 'fixture-status');
@@ -39,14 +39,7 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
       ...(projection === 'lights' ? ['lights: canonical RoomLightsPowerActions disc attachment; no generic toggle substitution'] : []),
     ], [source]);
   }
-  const panelProps = panels[0]?.props;
-  if (!panelProps) throw new Error('Home fixture requires weather panels');
-  const header = (id: string, panel: 'hero' | 'briefing', title: string): CompositionNode => ({
-    id, title, type: 'weather-panel', layout: { span: 1 }, props: { ...clone(panelProps), panel },
-  });
-  add('weather-sheet', [header('fixture-hero', 'hero', 'Weather'), header('fixture-briefing', 'briefing', 'Today'), ...panels], [
-    'shell: condition-gradient modal backdrop, shared motion/scroll behavior and expand/collapse attachment',
-  ]);
+  add('weather-sheet', panels);
   add('light-tile', detail.components);
   add('room-overview-tile', grid.children, [
     'lights: room-group power disc attachment for lights overview cards',
@@ -57,8 +50,8 @@ export function homeRecipes(document: CompositionDocument): HomeRecipe[] {
   add('status-rail', [rail]);
   add('chip-rail', [rail]);
   add('weather-summary-card', [summary]);
-  add('weather-hourly-panel', panels.filter(node => node.props.panel === 'hourly'));
-  add('weather-highlights-tiles', panels.filter(node => node.props.panel === 'highlights'));
+  add('weather-hourly-panel', panels.filter(node => node.id.includes('hourly')));
+  add('weather-highlights-tiles', panels.filter(node => node.id.includes('highlights')));
   return result;
 }
 

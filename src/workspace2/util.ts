@@ -38,7 +38,7 @@ export function cloneNode(node: CompositionNode): CompositionNode {
 export const typeNames: Record<string, string> = {
   'navigation-tile': 'Navigation tile', 'status-pill': 'Status pill', 'status-rail': 'Status rail', section: 'Section',
   'tile-grid': 'Tile grid', row: 'Row', 'primary-button': 'Button', text: 'Text', 'camera-tile': 'Camera tile', 'climate-control': 'Climate',
-  'weather-panel': 'Weather', stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'settings-link': 'Settings link', 'account-header': 'Account header', 'local-tabs': 'Tabs', overlay: 'Overlay',
+  stack: 'Stack', repeat: 'Repeat', shape: 'Shape', symbol: 'Symbol', chart: 'Chart', 'linear-gauge': 'Gauge', 'settings-link': 'Settings link', 'account-header': 'Account header', 'local-tabs': 'Tabs', overlay: 'Overlay',
 
   dial: 'Dial', 'arc-track': 'Arc', 'dial-control': 'Dial Control', 'inline-alert': 'Inline Alert', 'schedule-editor': 'Schedule editor',
 };

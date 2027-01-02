@@ -76,10 +76,25 @@ export function layoutArc(input: ArcInput): ArcLayout {
     const [x, y] = place(curvePoint(curve, t));
     marker = { x, y, t: round6(t) };
   }
+
   return {
     width: round4(drawWidth), height: round4(box[1] * scale),
     curve: { from: place(curve.from), control: place(curve.control), to: place(curve.to) },
     horizon: input.horizon ? { from: place(input.horizon.from), to: place(input.horizon.to) } : null,
     marker,
   };
+}
+
+export interface WaveformInput { box: [number, number]; horizon: number; up?: string | null; down?: string | null; now: number; periodMinutes?: number }
+const mod = (value: number, period: number) => ((value % period) + period) % period;
+const timestamp = (value?: string | null) => { if (!value) return null; const parsed = Date.parse(value); return Number.isFinite(parsed) ? parsed / 1000 : null; };
+export function waveform(input: WaveformInput): { points: [number, number][]; marker: { x: number; y: number } | null; day: number; phase: number | null } {
+  const period = (input.periodMinutes ?? 1440) * 60, up = timestamp(input.up), down = timestamp(input.down), duration = up !== null && down !== null ? mod(down - up, period) : 0;
+  const day = duration > 0 && duration < period ? Math.min(.98, Math.max(.02, duration / period)) : .5, night = 1 - day;
+  const phase = up !== null && down !== null && duration > 0 && duration < period ? (() => { const t = mod(input.now - up, period); return t <= duration ? t / duration : 1 + (t - duration) / (period - duration); })() : null;
+  const h = input.horizon, pad = .1 * input.box[1], upper = Math.max(0, Math.min(h, h - pad)), lower = Math.max(0, Math.min(input.box[1] - h, input.box[1] - h - pad));
+  const slope = Math.min(upper / day, lower / night), a = slope * day, b = slope * night;
+  const at = (phase: number): [number, number] => phase <= 1 ? [night / 2 + phase * day, h - a * Math.sin(Math.PI * phase)] : phase <= 1.5 ? [night / 2 + day + (phase - 1) * night, h + b * Math.sin(Math.PI * (phase - 1))] : [(phase - 1.5) * night, h + b * Math.sin(Math.PI * (phase - 1))];
+  const points = Array.from({ length: 64 }, (_, index) => at(index / 63 * 2));
+  return { points, marker: phase === null ? null : (() => { const [x, y] = at(phase); return { x, y }; })(), day, phase };
 }

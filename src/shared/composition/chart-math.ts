@@ -94,7 +94,7 @@ export function labelCadence(count: number, plotWidth: number, widestLabelWidth:
 
 /** A number with up to `digits` fraction digits and `en-US` grouping, ties rounding up (`WeatherFormat.number`). */
 export function axisNumber(value: number, digits: number): string {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(value);
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(Object.is(value, -0) || value === 0 ? 0 : value);
 }
 /** An axis label or a spoken value: `pattern` with `{value}` replaced by the number. */
 export function axisText(pattern: string, value: number, digits: number): string {
@@ -103,6 +103,38 @@ export function axisText(pattern: string, value: number, digits: number): string
 /** The label of each axis level from the top down: `levels` of them, evenly from the top of the axis to its base (3 levels of a 100 axis: 100, 50, 0). */
 export function axisLevels(levels: number, top: number, base = 0): number[] {
   return Array.from({ length: levels }, (_, index) => roundedAxisValue(top - (top - base) * index / (levels - 1)));
+}
+export function autoDomain(values: readonly (number | null)[], options: { min?: number | null; max?: number | null; padding?: number; step?: number; includeZero?: boolean }): { base: number; top: number } | null {
+  const known = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  if (options.includeZero) known.push(0);
+  if (!known.length && (options.min == null || options.max == null)) return null;
+  let lo = known.length ? Math.min(...known) : options.min!, hi = known.length ? Math.max(...known) : options.max!;
+  if (lo === hi) { const step = options.step ?? 1; lo -= step; hi += step; }
+  const pad = (hi - lo) * (options.padding ?? .1); lo -= pad; hi += pad;
+  if (options.step) { lo = Math.floor(lo / options.step) * options.step; hi = Math.ceil(hi / options.step) * options.step; }
+  if (options.min != null && Number.isFinite(options.min)) lo = options.min;
+  if (options.max != null && Number.isFinite(options.max)) hi = options.max;
+  return lo < hi ? { base: lo, top: hi } : null;
+}
+export function baselineY(base: number, top: number, height: number): number { if (base >= 0) return height; if (top <= 0) return 0; return height * top / (top - base); }
+export function monotonePath(points: readonly { x: number; y: number }[]): string {
+  if (!points.length) return '';
+  let path = `M${points[0].x} ${points[0].y}`;
+  if (points.length < 3) return points.slice(1).reduce((out, point) => `${out} L${point.x} ${point.y}`, path);
+  const slopes = points.slice(1).map((point, index) => (point.y - points[index].y) / (point.x - points[index].x));
+  const tangents = points.map((_, index) => {
+    if (index === 0) return slopes[0]; if (index === points.length - 1) return slopes.at(-1)!;
+    const a = slopes[index - 1], b = slopes[index]; if (a * b <= 0) return 0;
+    const h0 = points[index].x - points[index - 1].x, h1 = points[index + 1].x - points[index].x, w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+    return (w1 + w2) / (w1 / a + w2 / b);
+  });
+  for (let index = 0; index < slopes.length; index++) {
+    if (slopes[index] === 0) { tangents[index] = 0; tangents[index + 1] = 0; continue; }
+    const a = tangents[index] / slopes[index], b = tangents[index + 1] / slopes[index], norm = a * a + b * b;
+    if (norm > 9) { const factor = 3 / Math.sqrt(norm); tangents[index] = factor * a * slopes[index]; tangents[index + 1] = factor * b * slopes[index]; }
+  }
+  points.slice(1).forEach((point, index) => { const previous = points[index], dx = (point.x - previous.x) / 3; path += ` C${previous.x + dx} ${previous.y + tangents[index] * dx} ${point.x - dx} ${point.y - tangents[index + 1] * dx} ${point.x} ${point.y}`; });
+  return path;
 }
 
 /** One mark as drawn: its slot, and for a bar its height in points. A value that is unknown is a short stub (`unknown`), never a bar of zero. */
@@ -118,7 +150,8 @@ export function barMarks(values: readonly (number | null)[], top: number, base: 
   return values.map((value, index) => {
     const unknown = value === null || !Number.isFinite(value);
     const percent = scaledPercent(value, top, base);
-    return { index, x: index * (column + gap), width: column, height: unknown ? minimum : Math.max(percent > 0 ? minimum : 0, height * percent / 100), unknown };
+    const baseline = scaledPercent(0, top, base), distance = Math.abs(percent - baseline);
+    return { index, x: index * (column + gap), width: column, height: unknown ? minimum : Math.max(distance > 0 ? minimum : 0, height * distance / 100), unknown };
   });
 }
 /** One point of a line or an area: the middle of its slot and its height above the base, or `null` where the value is unknown (the line breaks there). */

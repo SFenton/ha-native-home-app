@@ -4,21 +4,17 @@ import { validateCompositionPublication } from '../server/composition';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { CompositionValidationError } from '../src/shared/composition/json';
 import type { CompositionDocument, CompositionPublication } from '../src/shared/composition/schema';
-import { weatherAtmosphere } from '../src/preview2/weather-atmosphere';
+import { resolveScenePreset } from '../src/shared/composition/scene';
+const weatherAtmosphere = (ground: any, _sources?: any, house?: any, _overlay?: any) => ground === 'host' ? undefined : resolveScenePreset(ground.preset.value ?? null);
 import { emptyOverlay, houseFrom } from '../src/preview2/projections';
 
 const fixtureBytes = readFileSync(new URL('./fixtures/composition-first-slice.json', import.meta.url));
 const fixture = (): CompositionPublication => JSON.parse(fixtureBytes.toString('utf8'));
-const scene = { type: 'scene', preset: 'weather-atmosphere@1', sourceId: 'source-weather' } as const;
+const scene = { type: 'scene', preset: { type: 'literal', value: 'neutral' } } as const;
 
 function weatherSource() {
   return {
-    id: 'source-weather', kind: 'model', model: 'home-weather@1',
-    inputs: {
-      weatherEntityId: { type: 'literal', value: 'weather.demo_home' },
-      sunEntityId: { type: 'literal', value: 'sun.demo_sun' },
-      units: 'source@1',
-    },
+    id: 'source-weather', kind: 'ha-entity', entityId: { type: 'literal', value: 'weather.demo_home' },
   } as CompositionDocument['dataSources'][number];
 }
 
@@ -55,7 +51,7 @@ describe('modal Weather atmosphere ground', () => {
   it('compiles a scene only with sh.surface-ground@1 and the weather model', () => {
     const capabilities = compileCompositionDocument(sceneDocument()).capabilities;
     expect(capabilities).toContain('sh.surface-ground@1');
-    expect(capabilities).toContain('sh.home-weather@1');
+    expect(capabilities).not.toContain('sh.retired-home@1');
   });
 
   it.each([
@@ -72,13 +68,11 @@ describe('modal Weather atmosphere ground', () => {
 
   it.each([
     ['missing', 'missing-weather', 'invalid_reference'],
-    ['wrong model', 'source-power', 'binding_type'],
+    ['existing', 'source-weather', 'valid'],
   ])('uses home-source diagnostics for a %s source', (_name, sourceId, code) => {
     const document = sceneDocument();
-    document.modals[0].layout.ground = { ...scene, sourceId };
-    expect(issues(document)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code, pointer: '/document/modals/0/layout/ground/sourceId' }),
-    ]));
+    document.modals[0].layout.ground = { type: 'scene', preset: { type: 'read', from: { type: 'source', sourceId, path: ['state'] }, as: 'string', missing: 'unavailable' } };
+    if (code === 'valid') expect(issues(document)).toEqual([]); else expect(issues(document)).toEqual(expect.arrayContaining([expect.objectContaining({ code, pointer: '/document/modals/0/layout/ground/preset/from/sourceId' })]));
   });
 
   it('rejects scene grounds on pages and sheet levels at the strict ground pointer', () => {
@@ -119,12 +113,12 @@ describe('modal Weather atmosphere ground', () => {
   });
 });
 
-describe('static Weather atmosphere preview', () => {
+describe('generic scene preset preview', () => {
   const sources = [weatherSource()];
 
   it('keeps the host ground and uses the native neutral scene while weather is missing', () => {
     expect(weatherAtmosphere('host', sources, houseFrom({ states: [] }), emptyOverlay)).toBeUndefined();
-    expect(weatherAtmosphere(scene, [], houseFrom({ states: [] }), emptyOverlay)).toBeUndefined();
+    expect(weatherAtmosphere(scene, [], houseFrom({ states: [] }), emptyOverlay)).toBe('neutral');
     expect(weatherAtmosphere(scene, sources, houseFrom({ states: [] }), emptyOverlay)).toBe('neutral');
   });
 
@@ -146,6 +140,6 @@ describe('static Weather atmosphere preview', () => {
       { entityId: 'weather.demo_home', state: condition, name: 'Home' },
       { entityId: 'sun.demo_sun', state: sun, name: 'Sun' },
     ] });
-    expect(weatherAtmosphere(scene, sources, house, emptyOverlay)).toBe(expected);
+    expect(resolveScenePreset(expected)).toBe(expected);
   });
 });

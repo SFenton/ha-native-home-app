@@ -2,6 +2,7 @@ import type { NativeState } from '../../native-state';
 import { createCompositionDocument } from '../workspace';
 import { installTemplate, templateRef } from './install';
 import type { MakerTemplate } from './types';
+import { templateSheet } from './sheet';
 
 export function templatePreview(template: MakerTemplate, stateIndex?: number): { document: ReturnType<typeof createCompositionDocument>; states: readonly NativeState[] } {
   const { document, installed } = installTemplate(createCompositionDocument('template-preview'), template, { entityId: template.sample.entityId });
@@ -15,5 +16,9 @@ export function templatePreview(template: MakerTemplate, stateIndex?: number): {
   const sunQuestion = template.questions.find(question => question.param === 'sun');
   const sunId = sunQuestion?.initial?.({ entityId: template.sample.entityId });
   const sun = sunId ? [{ entityId: sunId, name: 'Sun', state: 'above_horizon' }] : [];
+  if (template.sheet) {
+    const sheet = templateSheet(document, template, node);
+    return { document: { ...document, modals: [sheet], pages: [{ ...document.pages[0], components: [] }] }, states: [...(stateIndex === undefined ? states : state ? [state] : []), ...others, ...sun] };
+  }
   return { document: { ...document, pages: [{ ...document.pages[0], components: [node] }] }, states: [...(stateIndex === undefined ? states : state ? [state] : []), ...others, ...sun] };
 }

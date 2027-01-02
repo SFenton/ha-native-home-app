@@ -1,11 +1,9 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { PipelineInputs } from '../../shared/composition/pipeline';
-import { isWeatherSource } from '../../shared/composition/model-reads';
 import { spacePoints } from '../../shared/composition/stack-layout';
 import type { Json } from '../../shared/types';
 import { CopyContext, ListContext, type RecordsAnswer } from '../flow-records';
-import { projectWeatherRecords } from '../projections-panels';
 import { RenderCtx, useRender } from '../render-context';
 import { Children } from './Children';
 import type { NodeOf } from './shared';
@@ -112,13 +110,7 @@ function Fed({ node, sourceId, inputs, use }: { node: NodeOf<'repeat'>; sourceId
  * inert and carry no `data-sel`. While the flow has not answered the second child is drawn `placeholder.count` times, with `index` and no record.
  */
 export function RepeatNode({ node }: { node: NodeOf<'repeat'> }) {
-  const { house, overlay, records, sources } = useRender();
-  if (node.props.recordSet) {
-    const source = sources?.find(entry => entry.id === node.props.providerId);
-    const answer = isWeatherSource(source) ? projectWeatherRecords(source, node.props.recordSet, house, overlay, node.props.limit ?? 100)
-      : { state: 'unavailable' as const, records: [] };
-    return <RepeatBody node={node} answer={answer}/>;
-  }
+  const { records } = useRender();
   const source = records?.sources.find((entry: CompositionDocument['dataSources'][number]) => entry.id === node.props.providerId);
   const inputs = source && source.kind === 'model' && source.model === 'pipeline@1' ? source.inputs as PipelineInputs : undefined;
   if (records && inputs) return <Fed node={node} sourceId={node.props.providerId} inputs={inputs} use={records.use}/>;

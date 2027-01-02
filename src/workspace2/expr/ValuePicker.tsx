@@ -177,15 +177,7 @@ export default function ValuePicker({ draft, groups: asked, onPick, conditions, 
       const fields = modelReadFields(source);
       for (const [field, as] of Object.entries(fields ?? {})) {
         if (field === 'phase') continue;
-        const weatherLabels: Readonly<Record<string, string>> = {
-          degreeText: 'Temperature with Degree Sign', todayHigh: 'Today’s High', todayLow: 'Today’s Low',
-          todayRangeText: 'Today’s High and Low', forecastStatus: 'Forecast Status',
-          briefingHeadline: 'Briefing Headline', briefingSymbol: 'Briefing Symbol', briefingSymbolRole: 'Briefing Symbol Role',
-          summaryCurrentSymbol: 'Current Condition Symbol', summaryTemperatureText: 'Temperature with Unit',
-          summaryTodayRange: 'Today’s Compact High and Low', summaryTodaySpoken: 'Today’s Spoken Forecast',
-          summaryBriefingLine: 'First Briefing Sentence',
-        };
-        const label = (source.model === 'home-weather@1' ? weatherLabels[field] : undefined) ?? titleCase(field);
+        const label = titleCase(field);
         out.push({ group: 'models', label: `${titleCase(source.id)} · ${label}`, make: () => ({ document: draft.get(), operand: readOperand(source.id, [field], as), kind: kindFor(as) }) });
       }
     }

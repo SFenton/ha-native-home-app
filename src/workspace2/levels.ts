@@ -241,7 +241,7 @@ export const typeGlyphs: Readonly<Record<string, string>> = {
   section: 'Rows3', stack: 'LayoutList', repeat: 'Repeat', shape: 'Circle', symbol: 'Sparkles', chart: 'ChartColumn', 'linear-gauge': 'Gauge', 'tile-grid': 'LayoutGrid', 'status-rail': 'GalleryHorizontal', 'status-pill': 'Tag', 'local-tabs': 'PanelsTopLeft', 'local-tab': 'SquareDashed',
   row: 'List', 'row-collection': 'ListTree', collection: 'ListTree', carousel: 'ListTree', text: 'Type', 'info-box': 'Info', 'primary-button': 'RectangleHorizontal',
   'navigation-tile': 'CircleArrowRight', 'state-tile': 'Activity', 'bound-control': 'ToggleRight', 'local-control': 'ToggleRight', 'settings-link': 'Settings', 'settings-control': 'Settings2', 'schedule-editor': 'Calendar',
-  'climate-control': 'Thermometer', 'weather-panel': 'CloudSun', 'camera-tile': 'Cctv', 'camera-viewer': 'Cctv',
+  'climate-control': 'Thermometer', 'camera-tile': 'Cctv', 'camera-viewer': 'Cctv',
   'camera-video': 'Video', 'camera-controls': 'Video', video: 'Video', 'remote-control': 'Gamepad2', 'bedroom-control': 'BedDouble', 'account-header': 'CircleUser', form: 'ClipboardList',
 
   'pinned-actions': 'Pin', 'recipe-part': 'Puzzle', 'bootstrap-message': 'MessageSquare', 'notification-permission-banner': 'BellRing',

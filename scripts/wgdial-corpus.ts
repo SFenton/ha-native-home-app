@@ -20,7 +20,7 @@ export interface WgDialEvaluation { name: string; note: string; subject: J; env:
 /** The families this module owns: `reject/pending-<family>-*` and `reject/<family>-*`. */
 export const wgDialFamilies = ['dial', 'arc-track'];
 /** Capability ids by the short names the cases use. */
-export const wgDialNeeds: Record<string, string> = { dial: 'sh.dial@1', 'arc-track': 'sh.arc-track@1', 'text-style': 'sh.text-style@1', 'solid-appearance': 'sh.solid-appearance@1', rules: 'sh.rules@1', bindings: 'sh.bindings@1' };
+export const wgDialNeeds: Record<string, string> = { dial: 'sh.dial@1', 'dial-pointer': 'sh.dial-pointer@1', 'arc-track': 'sh.arc-track@1', 'text-style': 'sh.text-style@1', 'solid-appearance': 'sh.solid-appearance@1', rules: 'sh.rules@1', bindings: 'sh.bindings@1' };
 
 // MARK: Builders
 const lit = (value: unknown): J => ({ type: 'literal', value });
@@ -40,7 +40,7 @@ const dialOf = (props: J = {}, rest: J = {}, id = 'd'): J => plain(node(id, 'dia
 /** A full-turn dial with the closed needle at a bearing in degrees, four letters and a flag. */
 const needleOf = (props: J = {}, rest: J = {}): J => dialOf({
   sweep: { start: -90, length: 360 }, scale: 'degrees', ticks: { count: 48, inner: 0.8, outer: 0.92, width: 1.2, alternate: { inner: 0.85 }, skip: [0], ink: white },
-  pointer: { kind: 'needle', value: lit(200), ink: amber, tailInk: rgba(255, 255, 255, 0.55), dotInk: solid(255, 255, 255) },
+  pointer: { kind: 'needle', direction: 'toward', value: lit(200), ink: amber, tailInk: rgba(255, 255, 255, 0.55), dotInk: solid(255, 255, 255) },
   labels: { ink: solid(255, 255, 255), items: [{ at: 0, text: 'N' }, { at: 0.25, text: 'E', needsValue: true }, { at: 0.5, text: 'S' }, { at: 0.75, text: 'W', needsValue: true }] },
   flag: { at: 0, ink: solid(255, 255, 255) }, ...props,
 }, rest);
@@ -53,7 +53,7 @@ const arcOf = (props: J = {}, rest: J = {}, id = 'a'): J => plain(node(id, 'arc-
 const noAppState: WgDialCase['tweak'] = envelope => { envelope.document.dataSources = envelope.document.dataSources.filter((entry: J) => entry.model !== 'app-state@1'); };
 
 export const wgDialCases: WgDialCase[] = [];
-const accept = (name: string, note: string, needs: string[], components: J[]) => wgDialCases.push({ name, note, needs, components, tweak: noAppState, reject: false });
+const accept = (name: string, note: string, needs: string[], components: J[]) => wgDialCases.push({ name, note, needs: components.some(item => JSON.stringify(item).includes('"kind":"needle"')) ? [...needs, 'dial-pointer'] : needs, components, tweak: noAppState, reject: false });
 const reject = (name: string, note: string, needs: string[], components: J[], expect: WgDialCase['expect']) =>
   wgDialCases.push({ name, note, needs, components, tweak: noAppState, reject: true, expect });
 const at = (index: number, rest: string) => `/document/pages/2/components/${index}${rest}`;
@@ -70,10 +70,10 @@ accept('pending-dial-center-text', 'Two lines of text in the middle: a value and
 accept('pending-dial-pointer-bound', 'The pointer follows an entity: a number read from its state.', ['dial', 'bindings'], [dialOf({ pointer: { kind: 'tick', value: read('temp', ['state'], 'number'), inner: 0.7, outer: 0.98, width: 3, ink: amber } })]);
 accept('pending-dial-ink-pair', 'A pointer that follows light and dark: the pair id is declared too.', ['dial', 'solid-appearance'], [dialOf({ pointer: { kind: 'tick', value: lit(0.5), inner: 0.7, outer: 0.98, width: 3, ink: pair(solid(200, 100, 0), amber) } })]);
 accept('pending-dial-mirrors', 'A dial that flips in a right-to-left layout.', ['dial'], [dialOf({ mirrors: true })]);
-accept('pending-dial-needle-still', 'A needle that does not turn when its value changes.', ['dial'], [needleOf({ pointer: { kind: 'needle', value: lit(200), ink: amber, tailInk: white, dotInk: solid(255, 255, 255), animates: false } })]);
+accept('pending-dial-needle-still', 'A needle that does not turn when its value changes.', ['dial'], [needleOf({ pointer: { kind: 'needle', direction: 'toward', value: lit(200), ink: amber, tailInk: white, dotInk: solid(255, 255, 255), animates: false } })]);
 accept('pending-dial-a11y-value', 'Read as a meter: a name and a spoken value.', ['dial'], [dialOf({}, { a11y: { element: 'value', label: lit('Level'), value: lit('Steady') } })]);
 accept('pending-dial-a11y-bound-label', 'The spoken name may come from an entity.', ['dial', 'bindings'], [dialOf({}, { a11y: { element: 'value', label: read('temp', ['attributes', 'friendly_name']) } })]);
-accept('pending-dial-full-turn-wraps', 'A full turn in unit scale.', ['dial'], [dialOf({ sweep: { start: -90, length: 360 }, pointer: { kind: 'needle', value: lit(0.25), ink: amber, tailInk: white, dotInk: white } })]);
+accept('pending-dial-full-turn-wraps', 'A full turn in unit scale.', ['dial'], [dialOf({ sweep: { start: -90, length: 360 }, pointer: { kind: 'needle', direction: 'toward', value: lit(0.25), ink: amber, tailInk: white, dotInk: white } })]);
 accept('pending-dial-in-a-grid', 'A dial takes a width in a grid like any node.', ['dial'], [node('grid', 'tile-grid', {
   props: { minimum: 'tile@1', maxColumns: 2, spacing: { type: 'token', name: 'm' }, equalRowHeights: true, shortRow: 'share', fold: 'page' }, children: [dialOf({}, { layout: { span: 2 } })] })]);
 
@@ -102,9 +102,9 @@ bad('dial-pointer-value-missing', 'A pointer says its value.', { pointer: { kind
 bad('dial-pointer-value-text', 'A pointer\'s value is a number.', { pointer: { kind: 'tick', value: read('temp', ['state'], 'string'), inner: 0.7, outer: 0.98, width: 3, ink: amber } }, { code: 'binding_type', pointer: at(0, '/props/pointer/value') }, {}, ['dial', 'bindings']);
 bad('dial-pointer-tick-outer-below-inner', 'A lit tick runs outward.', { pointer: { kind: 'tick', value: lit(0.5), inner: 0.9, outer: 0.7, width: 3, ink: amber } }, { code: 'invalid_value', pointer: at(0, '/props/pointer/outer') });
 bad('dial-pointer-tick-ink-missing', 'A lit tick says its colour.', { pointer: { kind: 'tick', value: lit(0.5), inner: 0.7, outer: 0.98, width: 3 } }, { code: 'missing_required', pointer: at(0, '/props/pointer/ink') });
-bad('dial-pointer-needle-tail-ink-missing', 'The needle says the colour of each part: its tail too.', { pointer: { kind: 'needle', value: lit(0.5), ink: amber, dotInk: white } }, { code: 'missing_required', pointer: at(0, '/props/pointer/tailInk') });
-bad('dial-pointer-needle-dot-ink-missing', 'And its dot.', { pointer: { kind: 'needle', value: lit(0.5), ink: amber, tailInk: white } }, { code: 'missing_required', pointer: at(0, '/props/pointer/dotInk') });
-bad('dial-pointer-needle-has-no-width', 'The needle is one closed style: it takes no width, inner or outer end.', { pointer: { kind: 'needle', value: lit(0.5), ink: amber, tailInk: white, dotInk: white, width: 3 } }, { code: 'unknown_field', pointer: at(0, '/props/pointer/width') });
+bad('dial-pointer-needle-tail-ink-missing', 'The needle says the colour of each part: its tail too.', { pointer: { kind: 'needle', direction: 'toward', value: lit(0.5), ink: amber, dotInk: white } }, { code: 'missing_required', pointer: at(0, '/props/pointer/tailInk') });
+bad('dial-pointer-needle-dot-ink-missing', 'And its dot.', { pointer: { kind: 'needle', direction: 'toward', value: lit(0.5), ink: amber, tailInk: white } }, { code: 'missing_required', pointer: at(0, '/props/pointer/dotInk') });
+bad('dial-pointer-needle-has-no-width', 'The needle is one closed style: it takes no width, inner or outer end.', { pointer: { kind: 'needle', direction: 'toward', value: lit(0.5), ink: amber, tailInk: white, dotInk: white, width: 3 } }, { code: 'unknown_field', pointer: at(0, '/props/pointer/width') });
 bad('dial-pointer-animates-on-a-tick', 'Only the needle turns.', { pointer: { kind: 'tick', value: lit(0.5), inner: 0.7, outer: 0.98, width: 3, ink: amber, animates: true } }, { code: 'unknown_field', pointer: at(0, '/props/pointer/animates') });
 bad('dial-labels-items-empty', 'Letters, when there are some, are at least one.', { labels: { ink: white, items: [] } }, { code: 'limit_exceeded', pointer: at(0, '/props/labels/items') });
 bad('dial-labels-over-12', 'At most twelve letters.', { labels: { ink: white, items: Array.from({ length: 13 }, (_, index) => ({ at: index / 13, text: 'x' })) } }, { code: 'limit_exceeded', pointer: at(0, '/props/labels/items') });
@@ -233,7 +233,7 @@ needle('dial-needle-over-a-turn-wraps', 'A bearing of 360 is north again (normal
 needle('dial-needle-negative-wraps', 'A bearing of -10 is 350 (WeatherPresentationTests.swift:86).', -10, 350);
 needle('dial-needle-no-value-hides-it', 'With no bearing there is no needle (`needle.isHidden = sourceDegrees == nil`, :352).', null, null);
 dialCase('dial-needle-unit-scale-quarter', 'A full turn read as a share: 0.25 is 90 degrees.', { op: 'layout', input: compass(0.25, { scale: 'unit' }), pick: ['needle'] }, { needle: { rotation: 90, angle: 0 } });
-dialCase('dial-needle-on-a-partial-sweep', 'On a sweep short of a turn the needle follows the sweep and is held at its ends: a share of 1.5 on 145 to 395 points at 395 degrees, turned 485.', { op: 'layout', input: { width: 100, sweep: { start: 145, length: 250 }, pointer: { kind: 'needle', value: 1.5 } }, pick: ['needle'] }, { needle: { rotation: 485, angle: 395 } });
+dialCase('dial-needle-on-a-partial-sweep', 'On a sweep short of a turn the needle follows the sweep and is held at its ends: a share of 1.5 on 145 to 395 points at 395 degrees, turned 485.', { op: 'layout', input: { width: 100, sweep: { start: 145, length: 250 }, pointer: { kind: 'needle', direction: 'toward', value: 1.5 } }, pick: ['needle'] }, { needle: { rotation: 485, angle: 395 } });
 dialCase('dial-needle-right-to-left-is-not-mirrored', 'A compass keeps its places: bearing 90 is east in either direction.', { op: 'layout', input: compass(90, { rtl: true }), pick: ['needle'] }, { needle: { rotation: 90, angle: 0 } });
 dialCase('dial-needle-mirrored', 'Mirrored (a dial that says so), bearing 90 sits at 180 - 0 = 180 degrees, turned 270.', { op: 'layout', input: compass(90, { rtl: true, mirrors: true }), pick: ['needle'] }, { needle: { rotation: 270, angle: 180 } });
 dialCase('dial-share-degrees-full-turn', 'Degrees on a full turn: 90 is a quarter.', { op: 'share', value: 90, scale: 'degrees', sweep: { start: -90, length: 360 } }, { share: 0.25 });

@@ -58,6 +58,8 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
   const entityQuestion = activeTemplate?.questions.find(question => question.role === 'entity');
   const title = ownerTitle(document, destination.owner) || 'this page';
   const searchWords = 'Search tiles, templates and entities';
+  const target = document.modals.some(modal => destination.owner === `modal:${modal.id}`) ? 'modal' as const : document.pages.some(page => destination.owner === `page:${page.id}`) ? 'page' as const : 'level' as const;
+  const targetEmpty = document.modals.find(modal => destination.owner === `modal:${modal.id}`)?.components.length === 0;
   const submit = (type: string, make: () => Made, recent = type) => {
     try {
       const made = make();
@@ -68,7 +70,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
   const choose = (type: TileType) => {
     if (type.asks) { setModelAsk(type); return; }
     if (type.domains) { setWanted(type); setSegment(type.template ? 'templates' : 'entities'); return; }
-    submit(type.key, () => type.make({ document }));
+    submit(type.key, () => type.make({ document, targetSurfaceKind: target, targetEmpty }));
   };
   const makeStyle = async (row: EntityRow) => {
     setStyling({ row, busy: true });
@@ -100,7 +102,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
           const name = entities.find(row => row.entityId === entityId)?.name ?? entityId;
           return <button key={source.id} type="button" className="w2-add-tile w2-add-choice" onClick={() => {
             remember('tiles', modelAsk.key);
-            onChoose({ type: modelAsk.key, made: modelAsk.make({ document, sourceId: source.id, name }) });
+            onChoose({ type: modelAsk.key, made: modelAsk.make({ document, targetSurfaceKind: target, targetEmpty, sourceId: source.id, name }) });
           }}><span className="w2-add-choice-name">{name}</span><span className="w2-add-choice-detail">{source.id}</span></button>;
         })}
       </div> : <p className="w2-caption">Add a stream in Data first.</p>}
@@ -135,7 +137,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
         if (type?.key === 'state-tile' && !newStateTile(row.entityId, row.name, row.deviceClass, document.stateStyles)) { setStyling({ row, busy: false }); return; }
         const holds = (type: string) => canHold(document, destination.owner, type);
       const name = row.name !== row.entityId ? row.name : undefined;
-      submit(type?.key ?? 'entity', () => type ? type.make({ document, entityId: row.entityId, name, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, name, holds, row.deviceClass), type?.key ?? typeForEntity(row.entityId, holds, row.deviceClass).key); }}/></>}
+      submit(type?.key ?? 'entity', () => type ? type.make({ document, targetSurfaceKind: target, targetEmpty, entityId: row.entityId, name, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, name, holds, row.deviceClass), type?.key ?? typeForEntity(row.entityId, holds, row.deviceClass).key); }}/></>}
     {wanted && segment !== 'tiles' && <p className="w2-caption">Choose an entity for the {wanted.name}.</p>}
   </div>;
 }

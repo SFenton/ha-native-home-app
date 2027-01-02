@@ -14,7 +14,6 @@ import { deviceStates } from './device-house';
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const space = (name: string) => ({ type: 'token', name });
 const solid = (red: number, green: number, blue: number) => ({ type: 'solid-rgb', red, green, blue });
-const literal = (value: string) => ({ type: 'literal', value });
 
 const sheet = (id: string, title: string, components: unknown[], appearance: 'system' | 'dark' = 'system') => ({
   id, title, icon: symbol('slider.horizontal.3'), parameters: {}, toolbar: { type: 'replace', groups: [] },
@@ -32,12 +31,6 @@ const page = (id: string, title: string, components: unknown[]) => ({
 const settingsRow = (id: string, title: string, icon: string, item: string, span?: number) => ({
   id, title, type: 'settings-control', layout: span === undefined ? {} : { span }, icon: symbol(icon),
   props: { sourceId: 'demo-settings-household', kind: 'household-read-only', item, subtitle: '' },
-});
-const weatherPanel = (panel: 'hourly' | 'daily', title: string) => ({
-  id: `fid-weather-${panel}`, title, type: 'weather-panel', layout: { span: 1 },
-  props: { sourceId: 'fid-weather-source', panel, modes: ['condition'], initialMode: 'condition', highlights: [],
-    compactHours: 6, regularHours: 8,
-    labels: { loading: 'Loading forecast', empty: 'No forecast', stale: 'Forecast may be out of date', error: 'Forecast unavailable', open: 'Open forecast' } },
 });
 const forecastEntries = (count: number, step: number) => Array.from({ length: count }, (_, index) => ({
   datetime: new Date(Date.UTC(2026, 10, 24, 12) + step * index).toISOString(),
@@ -66,7 +59,6 @@ export function fidpanelsStory(): { document: CompositionDocument; house: House 
   document.modals = [...document.modals,
     sheet('modal-fid-thermostat', 'Thermostat', [hero, range, hub]),
     sheet('modal-fid-dark', 'Dark Sheet', [structuredClone(hub)], 'dark'),
-    sheet('modal-fid-weather', 'Forecast', [weatherPanel('hourly', 'Next 24 Hours'), weatherPanel('daily', 'Next Seven Days')], 'dark'),
   ] as CompositionDocument['modals'];
   document.pages = [...document.pages,
     page('page-fid-car', 'Car', [{ id: 'fid-car-grid', title: 'Charge Status', type: 'tile-grid', layout: { span: 1 }, props: { minimum: 'tile-dynamic-type@1', maxColumns: 2, spacing: space('m'), equalRowHeights: false, shortRow: 'share', fold: 'page' },
@@ -76,7 +68,6 @@ export function fidpanelsStory(): { document: CompositionDocument; house: House 
   ] as CompositionDocument['pages'];
   document.dataSources = [...document.dataSources,
     { id: 'fid-climate-single', kind: 'model', model: 'climate@1', inputs: { entityId: 'climate.demo_single', rangeCommitEntityIds: [], sensorEntityId: 'sensor.demo_single_temp', occupancyEntityId: 'binary_sensor.demo_single_occ' } },
-    { id: 'fid-weather-source', kind: 'model', model: 'home-weather@1', inputs: { weatherEntityId: literal('weather.demo_forecast'), units: 'source@1' } },
   ] as CompositionDocument['dataSources'];
   return { document, house: houseFrom({ timeZone: 'UTC', states: [...deviceStates, ...fidpanelsStates] }) };
 }

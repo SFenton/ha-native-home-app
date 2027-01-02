@@ -96,6 +96,10 @@ export function insertMade(document: CompositionDocument, destination: Destinati
   if ((document.stateStyles?.styles.length ?? 0) + (made.stateStyles?.length ?? 0) > 32) throw new Error('The document can hold at most 32 state styles.');
   if ((document.componentLibrary?.length ?? 0) + (made.components?.length ?? 0) > COMPONENT_LIMITS.entries) throw new Error('The document can hold at most 100 component library entries.');
   if (made.modals?.length) result = { ...result, modals: [...result.modals, ...made.modals] };
+  if (made.sheetPatch && destination.owner.startsWith('modal:')) {
+    const id = destination.owner.slice(6);
+    result = { ...result, modals: result.modals.map(modal => modal.id !== id ? modal : { ...modal, layout: { ...modal.layout, ...(made.sheetPatch?.ground ? { ground: made.sheetPatch.ground } : {}) }, presentation: { ...modal.presentation, appearance: 'dark', adaptive: undefined, fullScreen: undefined } }) };
+  }
   if (made.sources.length) result = { ...result, dataSources: [...result.dataSources, ...made.sources] };
   if (made.localState?.length) result = { ...result, localState: [...(result.localState ?? []), ...made.localState] };
   if (made.stateStyles?.length) result = { ...result, stateStyles: { type: 'state-styles@1', styles: [...(result.stateStyles?.styles ?? []), ...made.stateStyles] } };
@@ -107,7 +111,9 @@ export function insertMade(document: CompositionDocument, destination: Destinati
 export function insertType(document: CompositionDocument, destination: Destination, type: string, entity?: { entityId: string; name?: string; deviceClass?: string }): { document: CompositionDocument; key: SelectionKey } {
   const kind = tileType(type, document);
   if (!kind) throw new Error('Unknown tile type');
-  return insertMade(document, destination, kind.make({ document, entityId: entity?.entityId, name: entity?.name, deviceClass: entity?.deviceClass }));
+  const target = buildDocumentIndex(document).get(destination.owner);
+  const targetEmpty = target && (target.kind === 'modal' || target.kind === 'page' || target.kind === 'level') ? (valueAt(document, [...target.path, 'components']) as unknown[]).length === 0 : false;
+  return insertMade(document, destination, kind.make({ document, entityId: entity?.entityId, name: entity?.name, deviceClass: entity?.deviceClass, targetSurfaceKind: target?.kind === 'modal' || target?.kind === 'page' || target?.kind === 'level' ? target.kind : undefined, targetEmpty }));
 }
 
 /** Adds the bound tile that fits an entity's domain. */

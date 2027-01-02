@@ -1,7 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import type { Shape } from '../../shared/composition/pipeline';
-import { isWeatherSource, weatherRecordSets } from '../../shared/composition/model-reads';
 import type { DocumentIndex, SelectionKey } from '../../preview2/model';
 import { flowById } from './flow';
 import { repeatChildRole } from '../../shared/composition/repeat-collection';
@@ -36,10 +35,7 @@ export function repeatScopeOf(document: CompositionDocument, index: DocumentInde
     const role = repeatChildRole(entry.node.props, child);
     if (role === 'header') return { section: true };
     if (role !== 'cell') return {};
-    const { providerId, recordSet } = entry.node.props;
-    if (recordSet) {
-      return { item: isWeatherSource(document.dataSources.find(source => source.id === providerId)) ? weatherRecordSets[recordSet].item : undefined };
-    }
+    const { providerId } = entry.node.props;
     const flow = flowById(document, providerId);
     const schema = flow?.inputs.schema;
     return { item: schema && schema.kind === 'array' ? schema.of : undefined };

@@ -88,7 +88,7 @@ export default function AddHost({ ws, narrow, stage, onError, children }: { ws: 
     const destination = canHold(document, start.owner, kind.type) ? start : page && canHold(document, page.owner, kind.type) ? page : undefined;
     if (!destination) { onError(`${kind.name} cannot go there`); return; }
     try {
-      const result = insertMade(document, destination, kind.make({ document }));
+      const result = insertMade(document, destination, kind.make({ document, targetSurfaceKind: destination.owner.startsWith('modal:') ? 'modal' : destination.owner.startsWith('page:') ? 'page' : 'level', targetEmpty: document.modals.find(modal => destination.owner === `modal:${modal.id}`)?.components.length === 0 }));
       studio.apply(result.document);
       select(result.key);
     } catch (error) { onError(error instanceof Error ? error.message : String(error)); }

@@ -3,7 +3,7 @@ import {
   adjustStopper, dialControlState, moveStopper, nearestStopper, ringAngle, snapToStep, stopBounds, tickValues,
   type DialControlInput, type DialControlRange, type SnapMode,
 } from '../src/shared/composition/dial-control-math';
-import { arcProgress, curvePoint, layoutArc, type ArcInput } from '../src/shared/composition/arc-track-math';
+import { arcProgress, curvePoint, layoutArc, waveform, type ArcInput } from '../src/shared/composition/arc-track-math';
 
 /**
  * The answers the shared dial and arc arithmetic gives for an evaluation case's `dial` and `arc` subjects (`contract/corpus/evaluation/dial-*.json`,
@@ -34,6 +34,7 @@ export function answerDial(subject: Subject): Record<string, unknown> {
 
 export function answerArc(subject: Subject): Record<string, unknown> {
   switch (subject.op) {
+    case 'waveform': { const wave = waveform(subject.input); return { day: wave.day, samples: wave.points.length, marker: wave.marker !== null }; }
     case 'layout': return picked(layoutArc(subject.input as ArcInput), subject.pick);
     case 'progress': return { t: arcProgress(subject.value, subject.scale) };
     case 'point': { const [x, y] = curvePoint(subject.curve, subject.t); return { x: Math.round(x * 1e4) / 1e4 + 0, y: Math.round(y * 1e4) / 1e4 + 0 }; }

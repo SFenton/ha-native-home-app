@@ -1,17 +1,17 @@
 From Home Assistant · read only
 In Use ·
-40
+37
 Everything ·
-40
+37
 No Area
 ·
 Demo entity 125, Demo entity 76…
-40
+37
 Listed while a tile or flow reads it. Nothing to add or clean up.
 Models
 ·
-Weather, Stream…
-21
+Stream, Climate…
+20
 Source
 
 [names]
@@ -19,6 +19,6 @@ Home Assistant entities
 Find an entity, device or area
 Find an entity or area
 From Home Assistant
-No Area, 40
+No Area, 37
 App and model sources
-Models, 21
+Models, 20

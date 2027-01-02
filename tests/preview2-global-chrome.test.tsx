@@ -69,20 +69,19 @@ describe('a push from a sheet in the preview', () => {
   it('shows the Weather sky only on the root and restores it when popping a level', () => {
     const document = demoDocument();
     const modal = document.modals.find(item => item.id === 'demo_sheet')!;
-    modal.layout.ground = { type: 'scene', preset: 'weather-atmosphere@1', sourceId: 'weather-sky' };
+    modal.layout.ground = { type: 'scene', preset: { type: 'literal', value: 'sunny' } };
     modal.presentation = { ...modal.presentation, appearance: 'dark', adaptive: false, fullScreen: false };
     document.dataSources.push({
-      id: 'weather-sky', kind: 'model', model: 'home-weather@1',
-      inputs: { weatherEntityId: { type: 'literal', value: 'weather.demo_home' }, units: 'source@1' },
+      id: 'weather-sky', kind: 'ha-entity', entityId: { type: 'literal', value: 'weather.demo_home' },
     });
     const house = houseFrom({ states: [{ entityId: 'weather.demo_home', state: 'sunny', name: 'Home' }] });
     const { container, getByRole } = render(<Shell document={document} house={house}/>);
     tapIn(container, 'sheet');
-    expect(getByRole('dialog', { name: 'Demo Sheet' }).getAttribute('data-atmosphere')).toBe('sunny');
+    expect(getByRole('dialog', { name: 'Demo Sheet' }).getAttribute('data-ground')).toBe('scene');
     tapIn(getByRole('dialog'), 'demo_level_a');
-    expect(getByRole('dialog', { name: 'Demo Level A' }).hasAttribute('data-atmosphere')).toBe(false);
+    expect(getByRole('dialog', { name: 'Demo Level A' }).hasAttribute('data-ground')).toBe(false);
     fireEvent.click(getByRole('button', { name: 'Back' }));
-    expect(getByRole('dialog', { name: 'Demo Sheet' }).getAttribute('data-atmosphere')).toBe('sunny');
+    expect(getByRole('dialog', { name: 'Demo Sheet' }).getAttribute('data-ground')).toBe('scene');
   });
 });
 

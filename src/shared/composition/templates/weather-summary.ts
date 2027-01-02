@@ -4,25 +4,9 @@ import type { PipelineInputs, PipelineStep } from '../pipeline';
 import { arrayOf, objectOf, STRING, NUMBER, orNull } from '../pipeline/shape';
 import { typeSteps, newFacts, requestShape } from '../pipeline';
 import { defineTemplate, literal, symbol, token, points, insets, rgba } from './parts';
+import { conditions, item, read, map, format, digits, exists, text, glyph, state, night, condition, conditionText, nightCases, headerSymbol } from './weather-parts';
 
 const layout = { span: 1 }, entity = 'weather.example', sun = 'sun.demo_sun';
-const conditions = {
-  sunny: 'sun.max.fill', 'clear-night': 'moon.stars.fill', partlycloudy: 'cloud.sun.fill', cloudy: 'cloud.fill', rainy: 'cloud.rain.fill', pouring: 'cloud.heavyrain.fill', snowy: 'cloud.snow.fill', 'snowy-rainy': 'cloud.sleet.fill', lightning: 'cloud.bolt.fill', 'lightning-rainy': 'cloud.bolt.rain.fill', fog: 'cloud.fog.fill', hail: 'cloud.hail.fill', windy: 'wind', 'windy-variant': 'wind', exceptional: 'exclamationmark.triangle.fill',
-};
-const item = (...path: string[]): Operand => ({ type: 'item', path });
-const read = (sourceId: string, path: string[], as: 'string' | 'number' = 'string'): Operand => ({ type: 'read', from: { type: 'source', sourceId, path }, as, missing: 'unavailable' });
-const map = (of: Operand, cases: Record<string, string>, otherwise = 'cloud.fill'): Operand => ({ type: 'map', of, cases: Object.entries(cases).map(([equals, then]) => ({ equals, then: literal(then) })), otherwise: literal(otherwise) });
-const format = (pattern: string, args: Record<string, Operand>, formats?: Extract<Operand, { type: 'format' }>['formats']): Operand => ({ type: 'format', pattern, args, ...(formats ? { formats } : {}) });
-const digits = { number: { maximumFractionDigits: 0 } };
-const exists = (value: Operand): Predicate => ({ type: 'exists', value });
-const text = (id: string, title: string, value: Operand, style: 'headline' | 'title3' | 'footnote' | 'caption1' | 'subheadline' | 'large-title' = 'footnote', unavailableText = '--', extra: Partial<Extract<CompositionNode, { type: 'text' }>['props']> = {}): Extract<CompositionNode, { type: 'text' }> => ({ id, title, type: 'text', layout, props: { value: { type: 'expr', value, fallback: unavailableText }, style, unavailableText, ...extra } });
-const glyph = (id: string, title: string, name: Extract<CompositionNode, { type: 'symbol' }>['props']['name'], size: number, trim?: 'leading'): CompositionNode => ({ id, title, type: 'symbol', layout, props: { name, size: { points: size }, rendering: 'multicolor', ...(trim ? { trim } : {}) }, a11y: { element: 'hidden' } });
-const state = (id: string, in_: string[]): Predicate => ({ type: 'state', sourceId: id, path: ['state'], in: in_ });
-const night: Predicate = { type: 'compare', op: 'above', left: { type: 'count', of: [{ test: state('src-sun', ['below_horizon']) }, { test: { type: 'compare', op: 'eq', left: literal(1), right: literal(1) } }] }, right: literal(1) };
-const condition = read('src-entity', ['state']);
-const conditionText = { type: 'choose' as const, cases: [{ when: state('src-entity', ['unavailable', 'unknown']), then: literal('Weather Unavailable') }], otherwise: { type: 'map' as const, of: condition, cases: Object.entries({ sunny: 'Sunny', 'clear-night': 'Clear', partlycloudy: 'Partly Cloudy', cloudy: 'Cloudy', rainy: 'Rain', pouring: 'Heavy Rain', snowy: 'Snow', 'snowy-rainy': 'Sleet', lightning: 'Thunderstorm', 'lightning-rainy': 'Thunderstorm', fog: 'Foggy', hail: 'Hail', windy: 'Windy', 'windy-variant': 'Windy', exceptional: 'Weather Alert' }).map(([equals, then]) => ({ equals, then: literal(then) })), otherwise: format('{state}', { state: condition }, { state: { text: { case: 'words' } } }) } };
-const nightCases = [{ when: { type: 'all' as const, of: [night, state('src-entity', ['sunny'])] }, then: symbol('moon.stars.fill') }, { when: { type: 'all' as const, of: [night, state('src-entity', ['partlycloudy'])] }, then: symbol('cloud.moon.fill') }, { when: { type: 'all' as const, of: [night, state('src-entity', ['rainy'])] }, then: symbol('cloud.moon.rain.fill') }];
-const headerSymbol = { type: 'bound-symbol' as const, value: { type: 'choose' as const, cases: nightCases.map(entry => ({ when: entry.when, then: literal(entry.then.name) })), otherwise: map(condition, conditions) }, fallback: symbol('cloud.fill') };
 const today = read('today', ['rangeText']), high = item('temperature'), low = item('templow');
 const todayInputs: PipelineInputs = { title: 'Today', parameters: [], request: { type: 'ha-subscription', kind: 'weather-forecast', entityId: literal(entity), forecastType: 'daily' }, steps: [
   { id: 'forecast', op: 'get', path: ['forecast'] }, { id: 'today', op: 'first' },

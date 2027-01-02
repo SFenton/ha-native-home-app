@@ -8,7 +8,7 @@ import { useIsSelected } from './selection-store';
 import type { SheetFrame } from './sheet-frame';
 import { sheetAppearance } from './sheet-appearance';
 import { sheetReachesBottom } from './tab-dock';
-import { weatherAtmosphere } from './weather-atmosphere';
+import { SceneGround } from './SceneGround';
 import { useOperand } from './nodes/shared';
 import type { Json } from '../shared/types';
 import { createEnvironment } from './projections';
@@ -80,7 +80,7 @@ export function SheetView({ modal, frame, arguments: args, presentationId, frame
     previousIdentity.current = subtitleIdentity;
   }
   const subtitle = useOperand(ownSubtitle, '', `subtitle:${surface.id}`, subtitleMemory, sheetContext.env).text;
-  const atmosphere = page ? undefined : weatherAtmosphere(modal.layout.ground, ctx.sources, ctx.house, ctx.overlay);
+  const ground = surface.layout.ground;
   const backTitle = backTo ? `Back to ${backTo}` : 'Back';
   return <div className="sh-sheet-layer" data-top={top ? '' : undefined} inert={!top || undefined} data-placement={frame.placement}
     style={{ '--sheet-w': frame.width === undefined ? undefined : `${frame.width}px`, '--sheet-h': frame.height === undefined ? undefined : `${frame.height}px`,
@@ -88,7 +88,8 @@ export function SheetView({ modal, frame, arguments: args, presentationId, frame
       '--sheet-safe': sheetReachesBottom(frame) ? 'var(--sh-safe-bottom)' : '0px' } as React.CSSProperties}>
     <div className="sh-dim"/>
     <section className="sh-sheet" role="dialog" aria-label={surface.title} data-sel={ownKey} data-selected={selected && ctx.mode === 'edit' ? '' : undefined}
-      data-height={presentation.height.type} data-full-screen={presentation.fullScreen ? '' : undefined} data-fills-height={frame.fillsHeight ? '' : undefined} data-appearance={sheetAppearance(presentation.appearance, ctx.appearance)} data-atmosphere={atmosphere} data-rail-side={rail?.side} data-animate={animate ? '' : undefined}>
+      data-height={presentation.height.type} data-full-screen={presentation.fullScreen ? '' : undefined} data-fills-height={frame.fillsHeight ? '' : undefined} data-appearance={sheetAppearance(presentation.appearance, ctx.appearance)} data-ground={typeof ground === 'object' ? 'scene' : undefined} data-rail-side={rail?.side} data-animate={animate ? '' : undefined}>
+      {typeof ground === 'object' && <SceneGround preset={ground.preset} top={top}/>}
       <div className="sh-grabber" aria-hidden="true"/>
       <div className="sh-sheet-bar">
         <div className="sh-bar-side">{flowChrome

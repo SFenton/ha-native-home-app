@@ -1,6 +1,5 @@
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
 import { initialLocalValue, type LocalValue } from '../shared/composition/shell';
-import { isWeatherSource, weatherBriefingFields, weatherSummaryFields } from '../shared/composition/model-reads';
 import { heldEntity, type NativeCurrentUser, type NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
 import { evaluatePipeline, heldResponse, resolveRequest, type PipelineInputs } from '../shared/composition/pipeline';
@@ -9,7 +8,6 @@ import { wallClock } from './clock';
 import { isDateTimeText } from '../shared/composition/pipeline/dates';
 import type { Json } from '../shared/types';
 import { projectDevice } from './device-state';
-import { projectPanelSource, projectWeatherBriefing, projectWeatherSummary } from './projections-panels';
 import { evaluateOperand, finiteNumber, loading, scalarText, unavailable, value, type Environment, type ReadResult, type Viewer } from './evaluate';
 import { revertMs } from '../shared/composition/action-schema';
 import type { GenericOptimisticStore } from '../shared/composition/optimistic-store';
@@ -194,7 +192,7 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
   switch (source.model) {
     case 'stream@1': { const state = overlay.streams?.[source.id]; return result(source.model, 'ready', { phase: state?.phase ?? (house.states ? 'snapshot' : 'loading'), transport: 'none', delayed: false, muted: state?.muted ?? true, pipActive: state?.pipActive ?? false, pipAvailable: state?.pipAvailable ?? false, snapshotState: state?.snapshotState ?? 'idle' }); }
 
-    default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? projectPanelSource(source, house, overlay) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});
+    default: return projectDevice(source, sources, id => entity(id), !!house.states) ?? result(source.model, house.states ? 'unavailable' : 'loading', {});
   }
 }
 
@@ -265,14 +263,6 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
         return answer === undefined ? unavailable : value(answer);
       }
       if (source.kind === 'model' && source.model === 'pipeline@1') return readFlow(source.id, source.inputs, path);
-      if (isWeatherSource(source) && path.length === 1) {
-        const project = Object.hasOwn(weatherBriefingFields, path[0]) ? projectWeatherBriefing
-          : Object.hasOwn(weatherSummaryFields, path[0]) ? projectWeatherSummary : undefined;
-        if (project) {
-          const field = project(source, house, overlay, path[0]);
-          return field === undefined ? unavailable : value(field);
-        }
-      }
       const projection = projectSource(source, house, overlay, entityId => {
         if (!entityId || typeof entityId !== 'object') return undefined;
         const operand = entityId as { type: string; value?: unknown };
@@ -285,8 +275,7 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
         } finally { resolving.delete(sourceId); }
       }, sources);
       if (source.kind === 'ha-entity') return readEntity(house, overlay, projection, path);
-      if (projection.phase === 'loading' && path[0] !== 'phase'
-        && !(source.model === 'home-weather@1' && ['forecastStatus', 'todayRangeText'].includes(path[0]))) return loading;
+      if (projection.phase === 'loading' && path[0] !== 'phase') return loading;
       const field = path.length === 1 ? projection.fields[path[0]] : undefined;
       return field === undefined ? projection.phase === 'loading' ? loading : unavailable : value(field);
     },

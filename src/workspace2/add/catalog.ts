@@ -6,6 +6,7 @@ import { newRepeat } from './repeat';
 import { newCarousel } from './carousel';
 import { newDialControl } from '../../shared/composition/dial-control-edit';
 import { templates, templateById, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
+import { templateSheet } from '../../shared/composition/templates/sheet';
 
 
 /** An SF Symbol reference as the document stores it. */
@@ -15,9 +16,9 @@ const literal = (value: string) => ({ type: 'literal' as const, value });
 const spacing = { type: 'token' as const, name: 'm' as const };
 
 /** What a factory is given: the document it adds to and, for entity-bound types, the entity and its friendly name. */
-export interface MakeContext { document: CompositionDocument; entityId?: string; sourceId?: string; name?: string; appKey?: string; /** Home Assistant's device class for the entity, which picks a state tile's style. */ deviceClass?: string }
+export interface MakeContext { document: CompositionDocument; entityId?: string; sourceId?: string; name?: string; appKey?: string; targetSurfaceKind?: 'page' | 'modal' | 'level'; targetEmpty?: boolean; /** Home Assistant's device class for the entity, which picks a state tile's style. */ deviceClass?: string }
 /** A node and the data sources it needs (added to the document in the same undo step). */
-export interface Made { node: CompositionNode; sources: Source[]; /** Saved styles the node needs, added to the document's library in the same undo step. */ stateStyles?: StateStyleDefinition[]; components?: NonNullable<CompositionDocument['componentLibrary']>; /** Choice fields of the document's local state the node needs (a tab container's selected tab), added in the same undo step. */ modals?: CompositionDocument['modals']; localState?: NonNullable<CompositionDocument['localState']> }
+export interface Made { node: CompositionNode; sources: Source[]; /** Saved styles the node needs, added to the document's library in the same undo step. */ stateStyles?: StateStyleDefinition[]; components?: NonNullable<CompositionDocument['componentLibrary']>; /** Choice fields of the document's local state the node needs (a tab container's selected tab), added in the same undo step. */ modals?: CompositionDocument['modals']; localState?: NonNullable<CompositionDocument['localState']>; sheetPatch?: { ground?: CompositionDocument['modals'][number]['layout']['ground']; appearance: 'dark'; clearAdaptive: true; clearFullScreen: true } }
 
 /** One kind of thing the Add picker offers. */
 export interface TileType {
@@ -42,11 +43,23 @@ export interface TileType {
 
 const shortId = (entityId: string) => entityId.replace(/[^A-Za-z0-9_-]/g, '-');
 const nodeId = (prefix: string) => `${prefix}-${uid('n').replace(/^n-?/, '').slice(0, 8)}`;
-const makeTemplate = (template: MakerTemplate, { document, entityId = template.sample.entityId, deviceClass, name }: MakeContext, saved?: ComponentEntry): Made => {
+const makeTemplate = (template: MakerTemplate, { document, entityId = template.sample.entityId, deviceClass, name, targetSurfaceKind, targetEmpty }: MakeContext, saved?: ComponentEntry): Made => {
   const result = installTemplate(document, template, { entityId, deviceClass }, saved);
   const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
   const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
   const ref = templateRef(template, nodeId('tile'), result.installed, { entityId, deviceClass, name });
+  if (template.sheet && template.id !== 'camera-viewer') {
+    const localState = (result.document.localState ?? []).filter(field => !document.localState?.some(old => old.id === field.id));
+    if (targetSurfaceKind === 'modal' && targetEmpty) {
+      const copy = { ...result.document, dataSources: [...result.document.dataSources] };
+      const sheet = templateSheet(copy, template, ref);
+      return { node: ref, sources: copy.dataSources.filter(source => !result.document.dataSources.some(old => old.id === source.id)), components, stateStyles, localState, sheetPatch: { ground: sheet.layout.ground, appearance: 'dark', clearAdaptive: true, clearFullScreen: true } };
+    }
+    if (targetSurfaceKind === 'modal') return { node: ref, sources: [], components, stateStyles, localState };
+    const copy = { ...result.document, dataSources: [...result.document.dataSources] };
+    const sheet = templateSheet(copy, template, ref);
+    return { node: { ...base('weather', template.name), type: 'navigation-tile', icon: symbol(template.glyph), props: { selected: 'navigation-path', subtitle: literal('') }, action: { type: 'present', modalId: sheet.id, arguments: {}, ifPresented: 'reject' } }, sources: copy.dataSources.filter(source => !result.document.dataSources.some(old => old.id === source.id)), components, stateStyles, localState, modals: [sheet] };
+  }
   if (template.companion) { const companion = templateById(template.companion.templateId); if (companion) { const modalId = `viewer-${ref.id}`; const installed = installTemplate(result.document, companion, entityId); const entry = installed.installed.entry; const baseModal = document.modals[0]; const sheet = { ...document.pages[0], toolbar: { type: 'replace' as const, groups: [] }, id: modalId, title: name ?? 'Camera', icon: symbol('video'), navigation: undefined, presentation: { type: 'sheet' as const, width: 'page' as const, height: { type: 'full' as const }, appearance: 'dark' as const, placement: 'canonical-sheet@1' as const, grabber: 'canonical' as const, navigation: 'local-stack@1' as const, close: { type: 'close' as const, visibility: 'root-only' as const, placement: 'trailing' as const, rail: 'keep-horizontal-when-allowed' as const, guard: { type: 'none' as const } } }, components: [templateRef(companion, `viewer-${ref.id}`, installed.installed, { entityId, name })] }; const { navigation: _navigation, ...modal } = sheet; const own = (ref as any).args ?? {}; const linked = components.map(item => item.id === template.id ? { ...item, node: { ...item.node, action: { type: 'present' as const, modalId, arguments: {}, ifPresented: 'reject' as const } } as CompositionNode } : item); return { node: { ...ref, args: { ...own } }, sources: [], components: [...linked, ...((installed.document.componentLibrary ?? []).filter(item => !result.document.componentLibrary?.some(old => old.id === item.id)))], stateStyles, modals: [modal as any] }; } }
   return { node: ref, sources: [], components, stateStyles };
 };

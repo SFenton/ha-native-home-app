@@ -3,6 +3,8 @@
   .sh-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   .sh-chart { display: block; width: 100%; min-width: 0; color: var(--chart-label, var(--ink-3)); }
   .sh-chart-visual { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 4px; row-gap: 4px; align-items: start; }
+  .sh-chart[data-axis-side=trailing] .sh-chart-visual { grid-template-columns: minmax(0, 1fr) max-content; }
+  .sh-chart[data-axis-side=trailing] .sh-chart-plot { grid-column: 1; grid-row: 1; } .sh-chart[data-axis-side=trailing] .sh-chart-axis { grid-column: 2; grid-row: 1; } .sh-chart[data-axis-side=trailing] .sh-chart-xlabels { grid-column: 1; }
   .sh-chart-axis { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: calc(12px * var(--sh-text-scale, 1)); line-height: 1.2; font-variant-numeric: tabular-nums; }
   .sh-chart-ylabel { white-space: nowrap; }
   .sh-chart-plot { position: relative; min-width: 0; }

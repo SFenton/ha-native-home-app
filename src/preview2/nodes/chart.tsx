@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  axisLevels, axisText, barMarks, ceilingDomain, labelCadence, labelIndices, peakOf, pointMarks, seriesText, twoStepDomain,
+  autoDomain, axisLevels, axisText, barMarks, baselineY, ceilingDomain, labelCadence, labelIndices, monotonePath, peakOf, pointMarks, seriesText, twoStepDomain,
 } from '../../shared/composition/chart-math';
 import { inkColor } from '../../shared/composition/ink-css';
 import { sourcePoints, type ChartPoint } from '../../shared/composition/chart-source';
@@ -65,6 +65,7 @@ function ChartDrawing({ node, points }: { node: NodeOf<'chart'>; points: Point[]
   const values = points.map(point => point.value);
   const label = useOperand(node.a11y.label, '', `${node.id}/label`);
   const minimumStep = useNumber(domainProps.type === 'two-step' ? domainProps.minimumStep : undefined);
+  const domainMin = useNumber(domainProps.type === 'auto' ? domainProps.min : undefined), domainMax = useNumber(domainProps.type === 'auto' ? domainProps.max : undefined);
   const peak = peakOf(values);
   const known = peak !== undefined;
 
@@ -72,7 +73,10 @@ function ChartDrawing({ node, points }: { node: NodeOf<'chart'>; points: Point[]
   let top = 0, base = 0, computedDigits = 0;
   if (domainProps.type === 'ceiling') top = ceilingDomain(peak, domainProps.step, domainProps.min, domainProps.max);
   else if (domainProps.type === 'fixed') { top = domainProps.max; base = domainProps.min; }
-  else {
+  else if (domainProps.type === 'auto') {
+    const domain = autoDomain(values, { min: domainMin, max: domainMax, padding: domainProps.padding, step: domainProps.step, includeZero: domainProps.includeZero });
+    if (domain) { base = domain.base; top = domain.top; } else { base = 0; top = 0; }
+  } else {
     const axis = twoStepDomain(peak, minimumStep ?? 0.01, domainProps.maximumFractionDigits ?? 3, domainProps.factors);
     top = axis.domain; computedDigits = axis.digits;
   }
@@ -80,7 +84,7 @@ function ChartDrawing({ node, points }: { node: NodeOf<'chart'>; points: Point[]
   const pattern = axisProps?.label?.pattern ?? '{value}';
   const digits = axisProps?.label?.digits ?? computedDigits;
   const levels = axisProps ? axisLevels(axisProps.levels, top, base) : [];
-  const spoken = seriesText(points, pattern, digits, props.emptyText);
+  const spoken = seriesText(points, props.readout?.pattern ?? pattern, props.readout?.digits ?? digits, props.emptyText);
 
   const height = props.height ?? 76;
   const [plot, width] = useWidth<HTMLDivElement>(300);
@@ -106,7 +110,7 @@ function ChartDrawing({ node, points }: { node: NodeOf<'chart'>; points: Point[]
 
   const tint = inkColor(props.tint);
   const style = { '--chart-height': `${height}px`, '--chart-tint': tint, '--chart-grid': inkColor(axisProps?.gridInk), '--chart-label': inkColor(axisProps?.labelInk), '--chart-unknown': inkColor(props.bar?.unknownInk) } as CSSProperties;
-  if (!points.length || !known) {
+  if (!points.length || !known || top <= base) {
     return <div className="sh-chart sh-chart-empty" data-mark={mark} data-series={props.series.type} role="group" aria-label={label.text} style={style}>
       <p className="sh-chart-empty-text" data-state="unavailable">{props.emptyText}</p>
     </div>;
@@ -119,16 +123,19 @@ function ChartDrawing({ node, points }: { node: NodeOf<'chart'>; points: Point[]
     else { if (!runs.length) runs.push([]); runs[runs.length - 1].push({ x: point.x, y: point.y }); }
   }
   const drawn = runs.filter(run => run.length > 0);
-  const line = (run: { x: number; y: number }[]) => run.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ');
-  const area = (run: { x: number; y: number }[]) => `${line(run)} L${run[run.length - 1].x.toFixed(2)} ${height} L${run[0].x.toFixed(2)} ${height} Z`;
-  return <div className="sh-chart" data-mark={mark} data-series={props.series.type} data-cadence={cadence} role="group" aria-label={label.text} style={style}>
+  const line = (run: { x: number; y: number }[]) => props.line?.interpolation === 'monotone' ? monotonePath(run) : run.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ');
+  const baseline = baselineY(base, top, height);
+  const area = (run: { x: number; y: number }[]) => `${line(run)} L${run[run.length - 1].x.toFixed(2)} ${baseline} L${run[0].x.toFixed(2)} ${baseline} Z`;
+  return <div className="sh-chart" data-axis-side={axisProps?.side} data-mark={mark} data-series={props.series.type} data-cadence={cadence} role="group" aria-label={label.text} style={style}>
     <div className="sh-chart-visual" aria-hidden="true">
-      <div className="sh-chart-axis" style={{ height }}>{levels.map((value, index) => <span key={index} className="sh-chart-ylabel">{axisProps?.label ? axisText(pattern, value, digits) : ''}</span>)}</div>
+      <div className="sh-chart-axis" style={{ height, ...(axisProps?.side === 'trailing' ? { order: 2 } : {}) }}>{levels.map((value, index) => <span key={index} className="sh-chart-ylabel">{axisProps?.label ? axisText(pattern, value, digits) : ''}</span>)}</div>
       <div className="sh-chart-plot" ref={plot} style={{ height }}>
         <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} focusable="false">
-          {axisProps && Array.from({ length: axisProps.levels }, (_, index) => <rect key={index} className="sh-chart-grid" x={0} y={height * index / axisProps.levels} width={width} height={1}/>)}
+          {axisProps && Array.from({ length: axisProps.levels }, (_, index) => <rect key={index} className="sh-chart-grid" x={0} y={height * index / (axisProps.levels - 1)} width={width} height={1}/>)}
           {mark === 'bar' && bars.map(bar => <rect key={bar.index} className={bar.unknown ? 'sh-chart-bar sh-chart-bar-unknown' : 'sh-chart-bar'} data-index={bar.index}
-            x={bar.x} y={height - bar.height} width={bar.width} height={bar.height} rx={Math.min(radius, bar.width / 2, bar.height / 2)}/>)}
+            x={bar.x} y={bar.unknown ? height - bar.height : (values[bar.index] ?? 0) < 0 ? baseline : baseline - bar.height} width={bar.width} height={bar.height} rx={Math.min(radius, bar.width / 2, bar.height / 2)}/>)}
+          {props.zeroLine && base <= 0 && top >= 0 && <line x1={0} x2={width} y1={baseline} y2={baseline} stroke={inkColor(props.zeroLine.ink)} strokeWidth={props.zeroLine.width ?? 1} strokeDasharray={props.zeroLine.dash?.join(' ')}/>}
+          {props.thresholds?.map((threshold, index) => <Threshold key={index} threshold={threshold} base={base} top={top} width={width} height={height} side={axisProps?.side}/>)}
           {mark === 'area' && drawn.map((run, index) => <path key={`a${index}`} className="sh-chart-area" d={area(run)}/>)}
           {mark !== 'bar' && drawn.map((run, index) => <path key={`l${index}`} className="sh-chart-line" d={line(run)} strokeWidth={strokeWidth}/>)}
           {mark !== 'bar' && props.line?.dots && dots.filter(point => point.y !== null).map(point => <circle key={point.index} className="sh-chart-dot" cx={point.x} cy={point.y!} r={Math.max(2, strokeWidth * 1.25)}/>)}
@@ -141,4 +148,11 @@ function ChartDrawing({ node, points }: { node: NodeOf<'chart'>; points: Point[]
     </div>
     <span className="sh-chart-series sh-visually-hidden">{spoken}</span>
   </div>;
+}
+
+function Threshold({ threshold, base, top, width, height, side }: { threshold: NonNullable<NodeOf<'chart'>['props']['thresholds']>[number]; base: number; top: number; width: number; height: number; side?: 'leading' | 'trailing' }) {
+  const value = useNumber(threshold.value), label = useOperand(threshold.label, '', 'threshold');
+  if (value === null || value < base || value > top) return null;
+  const y = height - height * (value - base) / (top - base);
+  return <g><line x1={0} x2={width} y1={y} y2={y} stroke={inkColor(threshold.ink)} strokeWidth={threshold.width ?? 1} strokeDasharray={threshold.dash?.join(' ')}/>{label.text && <text x={side === 'trailing' ? 2 : width - 2} y={y < 14 ? y + 14 : y - 4} textAnchor={side === 'trailing' ? 'start' : 'end'} fill={inkColor(threshold.ink)} fontSize={10}>{label.text}</text>}</g>;
 }

@@ -29,14 +29,6 @@ export type NativeForecast = {
   windSpeed?: number;
 };
 
-/** A passive, resolved briefing snapshot from the host, never derived from a forecast in Preview. */
-export type NativeWeatherBriefing = {
-  headline: string;
-  symbol: string;
-  symbolRole: 'condition' | 'calm' | 'notable' | 'caution' | 'alert';
-  sentences: string[];
-};
-
 export type NativeTodoItem = {
   uid: string;
   summary: string;
@@ -127,16 +119,15 @@ export type NativeState = {
   pressure?: number;
   pressureUnit?: string;
   windSpeed?: number;
+  cloudCoverage?: number;
   windGustSpeed?: number;
   windBearing?: number | string;
   windSpeedUnit?: string;
   precipitationUnit?: string;
   visibility?: number;
   visibilityUnit?: string;
-  cloudCoverage?: number;
   uvIndex?: number;
   dailyForecast?: NativeForecast[];
-  weatherBriefing?: NativeWeatherBriefing;
   hourlyForecast?: NativeForecast[];
   todoList?: NativeTodoRead;
 };

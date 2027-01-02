@@ -674,18 +674,6 @@ const pinnedActions = object({
     items: z.array(object({ id, title: label, icon: symbol, prominent: z.boolean(), showsTitle: z.boolean(),
       action: compositionActionSchema, role: z.enum(['sort', 'filter', 'create']).optional(), stateProviderId: id.optional() })).max(4) }),
 });
-const weatherMode = z.enum(['condition', 'precipitation', 'wind']);
-const weatherPanel = object({
-  ...node, type: z.literal('weather-panel'),
-  props: object({
-    sourceId: id, panel: z.enum(['hero', 'briefing', 'hourly', 'daily', 'highlights']),
-    modes: z.array(weatherMode).min(1).max(3), initialMode: weatherMode,
-    highlights: z.array(z.enum(['aqi', 'precipitation', 'accumulation', 'humidity', 'cloud',
-      'feels', 'uv', 'wind', 'sun', 'visibility', 'pressure'])).max(11),
-    compactHours: integer(1, 12), regularHours: integer(1, 12),
-    labels: object({ loading: title, empty: title, stale: title, error: title, open: title }),
-  }), action: homeNavigationAction.optional(),
-});
 const remoteNode = object({
   ...node, type: z.literal('remote-control'), binding: object({ sourceId: id }), props: remoteControlSchema,
   feedback: remoteFeedbackSchema,
@@ -789,11 +777,9 @@ export type ShapeNode = z.infer<typeof shapeNode>;
  * times while the flow has not answered; it has no record, so only `index` is allowed in it. The five words say what shows with no list: loading, nothing in
  * it, no data, a failed first load, and a kept list that is out of date.
  */
-export const weatherRecordSetKinds = ['weather-briefing', 'weather-hourly'] as const;
 const repeatProps = object({
   ...repeatCollectionProps,
   providerId: id, axis: z.enum(['horizontal', 'vertical']), spacing: space, limit: integer(1, 500).optional(),
-  recordSet: z.enum(weatherRecordSetKinds).optional(),
   loadMore: object({ label:z.string().max(240).optional(),loadingLabel:z.string().max(240).optional(),retryLabel:z.string().max(240).optional(),trigger:z.enum(['button','near-end']) }).optional(), truncatedText:z.string().max(240).optional(), placeholder: object({ count: integer(1, 24), presentation: z.enum(['decorative']).optional() }).optional(),
   cellMinHeight: integer(1, 320).optional(), messageMinHeight: integer(1, 320).optional(),
   messageStyle: z.enum(['leading-footnote']).optional(), stalePresentation: z.enum(['hidden']).optional(),
@@ -825,18 +811,22 @@ const chartDomain = z.discriminatedUnion('type', [
   object({ type: z.literal('ceiling'), step: z.number().min(0.000001).max(1e9), min: z.number().min(0).max(1e9), max: z.number().min(0).max(1e9) }),
   object({ type: z.literal('fixed'), min: z.number().min(-1e9).max(1e9), max: z.number().min(-1e9).max(1e9) }),
   object({ type: z.literal('two-step'), minimumStep: operandBase, maximumFractionDigits: integer(0, 6).optional(), factors: z.array(z.number().min(0.000001).max(10)).min(2).max(16).optional() }),
+  object({ type: z.literal('auto'), min: operandBase.optional(), max: operandBase.optional(), padding: z.number().min(0).max(1).optional(), step: z.number().min(1e-6).max(1e9).optional(), includeZero: z.boolean().optional() }),
 ]);
 /** The labels beside the plot and the lines across it: `levels` of each, evenly from the top of the axis to its base. */
 const chartAxis = object({
   levels: integer(2, 6), label: object({ pattern: text(40), digits: integer(0, 6).optional() }).optional(),
-  gridInk: inkSchema.optional(), labelInk: inkSchema.optional(),
+  gridInk: inkSchema.optional(), labelInk: inkSchema.optional(), side: z.enum(['leading', 'trailing']).optional(),
 });
 /** What a bar looks like: the space between bars, the corner radius, the least height of a bar above zero and of an unknown one, and the ink of an unknown one. */
 const chartBar = object({
   gap: z.number().min(0).max(16).optional(), radius: z.number().min(0).max(16).optional(), minimum: z.number().min(0).max(8).optional(), unknownInk: inkSchema.optional(),
 });
 /** What a line, or the edge of an area, looks like: its width in points and whether each known value gets a dot. */
-const chartLine = object({ width: z.number().min(0.5).max(8).optional(), dots: z.boolean().optional() });
+const chartLine = object({ width: z.number().min(0.5).max(8).optional(), dots: z.boolean().optional(), interpolation: z.enum(['linear', 'monotone']).optional() });
+const chartDash = z.tuple([z.number().min(.5).max(32), z.number().min(.5).max(32)]);
+const valueDomain = object({ min: operandBase, max: operandBase });
+export type ValueDomain = z.infer<typeof valueDomain>;
 /**
  * A chart of one series (`sh.chart@1`): bars, a line, or a line over a filled area, in one `tint`, on an axis with thinned labels. It is one accessibility
  * element named by `a11y.label` whose value is the series read out ("Now 94%, 7 PM 40%"); the axis, the marks and the labels are not read separately.
@@ -846,6 +836,9 @@ const chartNode = object({
   props: object({
     mark: z.enum(['bar', 'line', 'area']), series: chartSeries, domain: chartDomain, tint: inkSchema,
     axis: chartAxis.optional(), bar: chartBar.optional(), line: chartLine.optional(),
+    zeroLine: object({ ink: inkSchema, width: z.number().min(.5).max(4).optional(), dash: chartDash.optional() }).optional(),
+    thresholds: z.array(object({ value: operandBase, ink: inkSchema, width: z.number().min(.5).max(4).optional(), dash: chartDash.optional(), label: textValue(40, true).optional() })).min(1).max(4).optional(),
+    readout: object({ pattern: text(40), digits: integer(0, 6).optional() }).optional(),
     /** The plot's height in points. Absent: 76. */
     height: integer(40, 320).optional(),
     /** Which labels under the plot show: `fit` thins them to the width, `all` shows every one, `none` shows none. Absent: `fit`. */
@@ -865,6 +858,7 @@ const gaugeNode = object({
   ...node, type: z.literal('linear-gauge'),
   props: object({
     value: operandBase.optional(), scale: z.enum(['unit', 'percent']).optional(),
+    domain: valueDomain.optional(), gradient: z.enum(['span', 'track']).optional(),
     span: object({ start: operandBase, size: operandBase }).optional(),
     fill: z.enum(['scale', 'span']), stops: z.array(gaugeStop).max(8), track: inkSchema,
     marker: object({ size: z.number().min(6).max(32), ink: inkSchema, border: object({ ink: inkSchema, width: z.number().min(0.5).max(4) }).optional() }).optional(),
@@ -921,7 +915,8 @@ const dialTicks = object({
  */
 const dialPointer = z.discriminatedUnion('kind', [
   object({ kind: z.literal('tick'), value: operandBase, inner: dialShare, outer: dialShare, width: z.number().min(0.5).max(8), ink: inkSchema }),
-  object({ kind: z.literal('needle'), value: operandBase, ink: inkSchema, tailInk: inkSchema, dotInk: inkSchema, animates: z.boolean().optional() }),
+  object({ kind: z.literal('needle'), value: operandBase, direction: z.enum(['toward', 'from']), ink: inkSchema, tailInk: inkSchema, dotInk: inkSchema, animates: z.boolean().optional() }),
+  object({ kind: z.literal('arrow'), value: operandBase, direction: z.enum(['toward', 'from']), ink: inkSchema, animates: z.boolean().optional() }),
 ]);
 /**
  * A circular gauge (`sh.dial@1`): ticks along a sweep, letters round the rim, a flag, a pointer at a value, and up to three lines of text in the middle. The
@@ -933,6 +928,8 @@ const dialNode = object({
   props: object({
     sweep: object({ start: z.number().min(-360).max(360), length: z.number().min(1).max(360) }),
     scale: dialScale.optional(),
+    domain: valueDomain.optional(),
+    marks: z.array(object({ value: operandBase, inner: dialShare, outer: dialShare, width: z.number().min(.5).max(8), ink: inkSchema })).min(1).max(8).optional(),
     aspect: z.number().min(0.5).max(2).optional(), centerY: z.number().min(0).max(1).optional(),
     size: object({ points: z.number().min(16).max(512), relativeTo: z.enum(textSizeStyles).optional(), maxPoints: z.number().min(16).max(1024).optional() }).optional(),
     maxWidth: z.number().min(16).max(1024).optional(),
@@ -1060,13 +1057,15 @@ const arcPoint = z.tuple([z.number().min(0).max(1000), z.number().min(0).max(100
 const arcTrackNode = object({
   ...node, type: z.literal('arc-track'),
   props: object({
-    curve: object({ from: arcPoint, control: arcPoint, to: arcPoint }),
+    curve: object({ from: arcPoint, control: arcPoint, to: arcPoint }).optional(),
+    waveform: object({ crossings: object({ up: operandBase, down: operandBase, periodMinutes: integer(1, 10080).optional() }), above: object({ ink: inkSchema, fill: inkSchema.optional() }), below: object({ ink: inkSchema, fill: inkSchema.optional() }) }).optional(),
     box: z.tuple([z.number().min(1).max(1000), z.number().min(1).max(1000)]),
     maxWidth: z.number().min(16).max(1024).optional(),
-    ink: inkSchema, width: z.number().min(0.5).max(8), dash: z.tuple([z.number().min(0.5).max(32), z.number().min(0.5).max(32)]).optional(),
+    ink: inkSchema.optional(), width: z.number().min(0.5).max(8), dash: z.tuple([z.number().min(0.5).max(32), z.number().min(0.5).max(32)]).optional(),
     horizon: object({ from: arcPoint, to: arcPoint, ink: inkSchema, width: z.number().min(0.5).max(8) }).optional(),
     progress: operandBase.optional(), scale: z.enum(['unit', 'percent']).optional(),
-    marker: object({ size: z.number().min(6).max(32), ink: inkSchema }).optional(),
+    marker: object({ size: z.number().min(6).max(32), ink: inkSchema, glow: object({ ink: inkSchema, radius: z.number().min(1).max(32), pulses: z.boolean().optional() }).optional() }).optional(),
+    labels: object({ up: textValue(40, true), down: textValue(40, true), ink: inkSchema.optional() }).optional(),
     /** Whether a right-to-left layout mirrors the arc, so progress still runs from the reading start. Absent: it does. */
     mirrors: z.boolean().optional(),
   }),
@@ -1083,7 +1082,7 @@ export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' 
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
 export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | RemoteImageNode | z.infer<typeof settingsControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
 
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: z.infer<typeof gridProps>; children: CompositionNode[];
@@ -1114,7 +1113,7 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   sprinklerControl, videoNode,
-  textNode, navigationTile, stateTile, weatherPanel, settingsLink, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema,
+  textNode, navigationTile, stateTile, settingsLink, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema,
   object({ ...node, type: z.literal('tile-grid'), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
 
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
@@ -1199,9 +1198,10 @@ const surface = {
 const surfaceGround = z.union([
   z.literal('host'),
   object({
-    type: z.literal('scene'), preset: z.literal('weather-atmosphere@1'), sourceId: id,
+    type: z.literal('scene'), preset: operandSchema,
   }),
 ]);
+export type SurfaceGround = z.infer<typeof surfaceGround>;
 /** A page's column, with the switch that lays its sections out in two sides while the Duo is partly folded (`sh.fold-sides@1`). A sheet has no such switch. */
 const pageLayout = object({
   type: z.literal('column'), padding: insets, spacing: space, maxWidth: width,
@@ -1237,8 +1237,6 @@ const modal = object({
     fullScreen: z.boolean().optional(),
     /** Fade the root content as one group after the system sheet presentation. */
     reveal: z.literal('grouped').optional(),
-    /** Start Weather panels at their authored modes for a fresh presentation, then share one mode per source across its sheet levels. */
-    weatherModeScope: z.literal('presentation').optional(),
     /** Text in the system navigation subtitle on the modal root; pushed levels do not inherit it. */
     subtitle: textValue(240, true).optional(),
     height: z.discriminatedUnion('type', [
@@ -1284,15 +1282,6 @@ const source = z.discriminatedUnion('kind', [
   z.discriminatedUnion('model', [
     object({ id, kind: z.literal('model'), model: z.literal('settings-provider@1'),
       inputs: object({ providerId: id, domain: z.enum(['household', 'away', 'preferences', 'feedback', 'profile', 'performance']) }) }),
-    object({
-      id, kind: z.literal('model'), model: z.literal('home-weather@1'),
-      inputs: object({
-        weatherEntityId: object({ type: z.literal('literal'), value: text(160) }),
-        sunEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        airQualityEntityId: object({ type: z.literal('literal'), value: text(160) }).optional(),
-        units: z.literal('source@1'),
-      }),
-    }),
     ...roomDeviceSourceSchema.options,
     ...deviceProviderSchemas,
     bedroomSourceSchema,

@@ -8,7 +8,7 @@ const bool = (path: string) => ({ type: 'read' as const, from: { type: 'source' 
 const player = (command: string) => ({ type: 'player' as const, sourceId: source, command });
 const control = (id: string, title: string, icon: string, command: string, subtitle?: object) => node(id, 'bound-control', { kind: 'button', surface: 'tile', unavailableText: 'Unavailable', ...(subtitle ? { subtitle } : {}) }, { title, icon: symbol(icon), action: player(command) });
 export const cameraViewer = defineTemplate({
-  id: 'camera-viewer', category: 'cameras', name: 'Camera Viewer', description: 'A responsive generic video viewer with player controls.', glyph: 'video', accepts: ['camera'], quickAdd: [], styles: [],
+  id: 'camera-viewer', category: 'cameras', name: 'Camera Viewer', description: 'A responsive generic video viewer with player controls.', glyph: 'video', accepts: ['camera'], quickAdd: [], styles: [], sheet: { title: 'Camera', icon: 'video', width: 'page' },
   sample: { entityId: 'camera.example_feed', name: 'Camera', states: ['idle', 'streaming', 'unavailable'] },
   questions: [
     { param: 'camera', kind: 'entity-id', label: 'Camera', role: 'entity', fields: [{ source, field: 'inputs/entityId/value' }] },

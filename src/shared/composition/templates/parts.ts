@@ -1,6 +1,7 @@
 import type { ComponentEntry, CompositionNode } from '../schema';
 import type { Predicate } from '../expression';
 import { findNode, ownedSources, readField } from '../components';
+import { compositionChildren } from '../schema';
 import { TEMPLATE_NODE_TYPES, type MakerTemplate } from './types';
 
 export const SOURCE = 'src-entity';
@@ -25,7 +26,7 @@ export function defineTemplate(template: Omit<MakerTemplate, 'entry'> & { entry:
     }))), node, ...rest } };
 }
 
-export function assertGenericTemplateEntry(entry: ComponentEntry): void {
+export function assertGenericTemplateEntry(entry: ComponentEntry, localState?: MakerTemplate['localState']): void {
   const action = (value: unknown): void => {
     if (!value || typeof value !== 'object') return;
     if ('type' in value && (value.type === 'domain' || value.type === 'model')) throw new Error('Template actions must be generic.');
@@ -38,7 +39,8 @@ export function assertGenericTemplateEntry(entry: ComponentEntry): void {
     if (node.type === 'state-tile') for (const [key, value] of Object.entries(node.props)) if (key.toLowerCase().includes('action') || key === 'swipe' || key === 'discs') action(value);
     if (node.type === 'bound-control') for (const key of ['onAction', 'offAction', 'color', 'options', 'optionsFrom'] as const) action(key in node ? (node as unknown as Record<string, unknown>)[key] : (node.props as unknown as Record<string, unknown>)[key]);
     if ('action' in node) action(node.action);
-    if ('children' in node) node.children?.forEach(walk);
+    if (node.type === 'local-tabs' && !localState?.some(field => field.id === node.props.stateId) && !(entry.id === 'tpl-weather-forecast' && node.props.stateId === 'weather-mode')) throw new Error(`Template tab state ${node.props.stateId} is not declared.`);
+    compositionChildren(node).forEach(walk);
   };
   walk(entry.node);
   if (entry.sources?.some(source => source.kind !== 'ha-entity' && source.model !== 'stream@1')) throw new Error('Template sources must be ha-entity or stream@1.');

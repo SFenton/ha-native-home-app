@@ -17,7 +17,7 @@ it('installs two numbered copies and removes the standalone status node without 
   expect(ref.args).toEqual({ entity: 'weather.example', sun: 'sun.demo_sun' });
   const entry = two.installed.entry;
   expect(entry.flows).toHaveLength(2);
-  expect(bodyNodes(entry.node).some(node => node.type === 'weather-panel')).toBe(false);
+  expect(bodyNodes(entry.node).some(node => node.type === 'stack')).toBe(true);
   const path = ['componentLibrary', 0, 'node', 'children', 1] as const;
   const changed = deleteNode({ ...two.document, pages: [{ ...two.document.pages[0], components: [ref] }] }, [...path]);
   expect(compileCompositionDocument(changed).capabilities).toContain('sh.carousel@1');

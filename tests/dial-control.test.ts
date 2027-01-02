@@ -120,14 +120,14 @@ describe('the two dial ids', () => {
       issues: [expect.objectContaining({ code: 'capability_manifest_mismatch', pointer: '/capabilities' })],
     }));
   });
-  it('ships the parity dial controls without enabling dial text placement', () => {
+  it('ships the parity dial controls independently of dial text placement', () => {
     const shipped = JSON.parse(readFileSync(path.join(corpus, 'capabilities.json'), 'utf8'));
     expect(shipped).toEqual(expect.arrayContaining([
       'sh.dial-bed-side-target@1', 'sh.dial-caption-context@1', 'sh.dial-control@1',
       'sh.dial-system-ink@1', 'sh.dial-temperature-command@1',
     ]));
-    expect(shipped).not.toContain('sh.dial-text-place@1');
-    expect(pendingCompositionCapabilities.filter(id => id.startsWith('sh.dial-'))).toEqual(['sh.dial-text-place@1']);
+    expect(shipped).toContain('sh.dial-text-place@1');
+    expect(pendingCompositionCapabilities.filter(id => id.startsWith('sh.dial-'))).toEqual([]);
   });
   it('are declared by what uses them and only then', () => {
     const wanted = (list: string[]) => list.filter(id => ids.includes(id));

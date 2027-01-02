@@ -11,6 +11,9 @@
   .sh-dial-center > * { margin: 0; }
   .sh-arc { position: relative; width: 100%; min-width: 0; aspect-ratio: var(--arc-aspect); }
   .sh-arc svg { display: block; overflow: visible; }
+  .sh-arc-glow[data-pulses] { animation: sh-arc-pulse 2s ease-in-out infinite; }
+  @keyframes sh-arc-pulse { 50% { opacity: .12; } }
+  .sh-sheet-layer:not([data-top]) .sh-arc-glow { animation-play-state: paused; }
   .sh-arc-curve, .sh-arc-horizon { fill: none; stroke-linecap: round; }
-  @media (prefers-reduced-motion: reduce) { .sh-dial .sh-dial-needle { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .sh-arc-glow { animation: none; } .sh-dial .sh-dial-needle { transition: none !important; } }
 }

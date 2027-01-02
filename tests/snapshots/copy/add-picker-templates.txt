@@ -29,6 +29,8 @@ Room Overview
 A generic overview of two lights and a sensor.
 Weather Summary
 An editable weather card with a current condition and hourly forecast.
+Weather Forecast Sheet
+An editable forecast sheet with hourly and daily conditions and highlights.
 Saved
 Lamp Row
 2
