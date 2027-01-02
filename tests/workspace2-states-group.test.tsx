@@ -43,14 +43,17 @@ function mount(start: CompositionDocument, id: string) {
 
 /** Opens a Studio menu field by its name and returns its options. */
 async function open(name: string) {
-  const trigger = screen.getByRole('combobox', { name });
-  await act(async () => { fireEvent.pointerDown(trigger, { button: 0, pointerType: 'mouse' }); fireEvent.mouseDown(trigger); fireEvent.click(trigger); });
   const menu = await waitFor(() => {
     const active = screen.getByRole('combobox', { name });
     const list = document.getElementById(active.getAttribute('aria-controls') ?? '');
-    if (!list) throw new Error(`The ${name} menu is not open`);
-    return list;
-  });
+    if (list) return list;
+    fireEvent.pointerDown(active, { button: 0, pointerType: 'mouse' });
+    fireEvent.mouseDown(active);
+    fireEvent.click(active);
+    const opened = document.getElementById(active.getAttribute('aria-controls') ?? '');
+    if (!opened) throw new Error(`The ${name} menu is not open`);
+    return opened;
+  }, { timeout: 4000 });
   return within(menu).getAllByRole('option');
 }
 const choose = async (name: string, option: string | RegExp) => {

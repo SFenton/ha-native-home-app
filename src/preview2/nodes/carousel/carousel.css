@@ -1,12 +1,12 @@
-.sh-carousel { position: relative; min-width: 0; width: 100%; max-width: 100%; color: inherit; }
+.sh-preview2 div.sh-carousel { position: relative; display: block; min-width: 0; width: 100%; max-width: 100%; color: inherit; }
 .sh-carousel-track { display: grid; grid-auto-flow: row; overflow-x: auto; overflow-y: hidden; gap: var(--carousel-gap, 0px); width: calc(100% - 2 * var(--carousel-edge, 0px)); margin-inline: var(--carousel-edge, 0px); scrollbar-width: none; overscroll-behavior-x: contain; min-width: 0; }
 .sh-carousel-track::-webkit-scrollbar { display: none; }
 .sh-carousel-cell { min-width: 0; min-height: var(--carousel-height, 0px); }
 .sh-carousel-cell[data-snap] { scroll-snap-align: start; scroll-snap-stop: always; }
-.sh-carousel-footer { display: flex; align-items: center; justify-content: center; min-height: 44px; gap: 8px; }
-.sh-carousel-indicator { display: flex; align-items: center; justify-content: center; min-height: 44px; color: inherit; font-size: 13px; }
-.sh-carousel-indicator > button { display: grid; place-items: center; width: 30px; height: 44px; padding: 0; color: inherit; background: transparent; border: 0; }
-.sh-carousel-indicator i { width: 7px; height: 7px; border-radius: 8px; background: currentColor; opacity: .35; }
+.sh-preview2 div.sh-carousel-footer { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; gap: 8px; }
+.sh-preview2 .sh-carousel-indicator { display: flex; align-items: center; justify-content: center; min-height: 44px; color: inherit; font-size: 13px; }
+.sh-preview2 .sh-carousel-indicator > button { display: grid; place-items: center; width: 30px; height: 44px; min-width: 30px; min-height: 44px; padding: 0; color: inherit; background: transparent; border: 0; }
+.sh-preview2 .sh-carousel-indicator i { display: block; width: 7px; height: 7px; border-radius: 8px; background: currentColor; opacity: .35; }
 .sh-carousel-indicator [data-current] i { opacity: 1; }
 .sh-carousel-indicator[data-pill] [data-current] i { width: 18px; }
 .sh-preview2 .sh-carousel-button { display: grid; place-items: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: 50%; background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; cursor: pointer; }

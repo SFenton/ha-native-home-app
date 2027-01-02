@@ -64,7 +64,10 @@ export function CarouselTrack({ presentation, gap, label, children, ids, decorat
     if (!el) return;
     const measure = () => {
       const cells = Array.from(el.children) as HTMLElement[];
-      const heights = cells.slice(0, 100).map(child => child.getBoundingClientRect().height / scale(el) || child.offsetHeight);
+      const heights = cells.slice(0, 100).map(child => {
+        const measured = staticPages ? child.firstElementChild as HTMLElement | null ?? child : child;
+        return measured.getBoundingClientRect().height / scale(el) || measured.offsetHeight;
+      });
       if (heights.length) setHeight(old => Math.max(minHeight, ...heights, staticPages ? 0 : old));
       else setHeight(0);
     };

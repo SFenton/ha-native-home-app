@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react';
 
 type SymbolArt = { leadingInset: number; inheritsInk?: boolean; art: ReactNode };
 const el = (tag: string, props: Record<string, unknown> = {}, ...children: ReactNode[]) => createElement(tag, props, ...children);
-const cloud = (x = 0, y = 0, color = '#e5edf7') => el('g', { transform: `translate(${x} ${y})` }, el('path', { d: 'M13 43h34c8 0 12-5 12-11 0-7-5-11-11-11-2-9-8-14-17-14-10 0-17 7-18 16C5 23 1 28 1 34c0 5 5 9 12 9Z', fill: color, stroke: '#fff', strokeOpacity: .35, strokeWidth: 1 }));
+const cloud = (x = 0, y = 0, color = '#e5edf7') => el('g', { transform: `translate(${x} ${y})` }, el('path', { d: 'M13 43h34c8 0 12-5 12-11 0-7-5-11-11-11-2-9-8-14-17-14-10 0-17 7-18 16C5 23 1 28 1 34c0 5 5 9 12 9Z', fill: color, stroke: '#8fa7c3', strokeOpacity: .8, strokeWidth: 1.5, strokeLinejoin: 'round' }));
 const sun = (x = 0, y = 0, r = 11) => el('g', { transform: `translate(${x} ${y})` }, el('g', { stroke: '#ffb627', strokeWidth: 3, strokeLinecap: 'round' }, ...Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return el('path', { key: i, d: `M${Math.cos(a) * (r + 4)} ${Math.sin(a) * (r + 4)}L${Math.cos(a) * (r + 8)} ${Math.sin(a) * (r + 8)}` }); })), el('circle', { r, fill: '#ffcc37', stroke: '#ffdf75', strokeWidth: 1.5 }));
 const moon = (x = 0, y = 0) => el('g', { transform: `translate(${x} ${y})` }, el('path', { d: 'M11-16C0-17-9-8-8 3-7 15 7 19 16 10 3 10-3 0 11-16Z', fill: '#ffe28b' }));
 const star = (x: number, y: number, size = 4) => el('path', { d: `M${x} ${y-size}l${size*.3} ${size*.7} ${size*.7} ${size*.3}-${size*.7} ${size*.3}-${size*.3} ${size*.7}-${size*.3}-${size*.7}-${size*.7}-${size*.3} ${size*.7}-${size*.3}Z`, fill: '#ffe28b' });

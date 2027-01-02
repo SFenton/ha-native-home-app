@@ -6,6 +6,7 @@ import { compileCompositionDocument } from '../src/shared/composition/compiler';
 import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { deleteNode } from '../src/workspace2/nodeActions';
 import { bodyNodes } from '../src/shared/composition/components';
+import { readFileSync } from 'node:fs';
 
 it('installs two numbered copies and removes the standalone status node without warnings or gaps', () => {
   const initial = createCompositionDocument('weather');
@@ -13,7 +14,7 @@ it('installs two numbered copies and removes the standalone status node without 
   const two = installTemplate(one.document, weatherSummary);
   expect(two.installed.entry.id).toBe('tpl-weather-summary');
   const ref = templateRef(weatherSummary, 'weather-ref', two.installed, { entityId: 'weather.example' });
-  expect(ref.args).toEqual({ entity: 'weather.example', sun: 'sun.sun' });
+  expect(ref.args).toEqual({ entity: 'weather.example', sun: 'sun.demo_sun' });
   const entry = two.installed.entry;
   expect(entry.flows).toHaveLength(2);
   expect(bodyNodes(entry.node).some(node => node.type === 'weather-panel')).toBe(false);
@@ -26,4 +27,5 @@ it('installs two numbered copies and removes the standalone status node without 
   expect(numbered.installed.entry.id).toBe('tpl-weather-summary-2');
   const second = installTemplate({ ...initial, componentLibrary: [collision, { ...collision, id: 'tpl-weather-summary-2' }] }, weatherSummary);
   expect(second.installed.entry.id).toBe('tpl-weather-summary-3');
+  expect(readFileSync('src/preview2/nodes/parts.css', 'utf8')).toContain('[data-distribution=spread] > .sh-node[data-type=symbol] + .sh-node[data-type=stack] { margin-inline-end: auto; }');
 });

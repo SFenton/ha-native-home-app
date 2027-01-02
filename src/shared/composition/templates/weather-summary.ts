@@ -5,7 +5,7 @@ import { arrayOf, objectOf, STRING, NUMBER, orNull } from '../pipeline/shape';
 import { typeSteps, newFacts, requestShape } from '../pipeline';
 import { defineTemplate, literal, symbol, token, points, insets, rgba } from './parts';
 
-const layout = { span: 1 }, entity = 'weather.example', sun = 'sun.sun';
+const layout = { span: 1 }, entity = 'weather.example', sun = 'sun.demo_sun';
 const conditions = {
   sunny: 'sun.max.fill', 'clear-night': 'moon.stars.fill', partlycloudy: 'cloud.sun.fill', cloudy: 'cloud.fill', rainy: 'cloud.rain.fill', pouring: 'cloud.heavyrain.fill', snowy: 'cloud.snow.fill', 'snowy-rainy': 'cloud.sleet.fill', lightning: 'cloud.bolt.fill', 'lightning-rainy': 'cloud.bolt.rain.fill', fog: 'cloud.fog.fill', hail: 'cloud.hail.fill', windy: 'wind', 'windy-variant': 'wind', exceptional: 'exclamationmark.triangle.fill',
 };
@@ -56,7 +56,7 @@ export const weatherSummary = defineTemplate({
   sample: { entityId: 'weather.demo', name: 'Weather', states: ['sunny', 'partlycloudy', 'rainy', 'unavailable'], attributes: { temperature: 76, apparent_temperature: 75, humidity: 60 } },
   questions: [
     { param: 'entity', kind: 'entity-id', label: 'Weather', role: 'entity', fields: [{ source: 'src-entity', field: 'entityId/value' }, { source: 'today', field: 'inputs/request/entityId/value' }, { source: 'hours', field: 'inputs/request/entityId/value' }] },
-    { param: 'sun', kind: 'entity-id', label: 'Sun', role: 'entity', initial: () => 'sun.sun', fields: [{ source: 'src-sun', field: 'entityId/value' }] },
+    { param: 'sun', kind: 'entity-id', label: 'Sun', role: 'entity', initial: () => 'sun.demo_sun', fields: [{ source: 'src-sun', field: 'entityId/value' }] },
   ],
   entry: { id: 'tpl-weather-summary', name: 'Weather Summary', sources: [{ id: 'src-entity', kind: 'ha-entity', entityId: literal(entity) }, { id: 'src-sun', kind: 'ha-entity', entityId: literal(sun) }], flows: [flow('today', todayInputs), flow('hours', hourlyInputs)], node: root },
 });

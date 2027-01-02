@@ -43,4 +43,6 @@ it('uses round 44-point edge buttons, keyboard navigation and an isolated indica
   fireEvent.keyDown(track, { key: 'ArrowLeft' });
   expect(view.getByRole('slider').getAttribute('aria-valuenow')).toBe('2');
   expect(readFileSync('src/preview2/nodes/carousel/carousel.css', 'utf8')).toMatch(/width: 44px; height: 44px;[\s\S]*border-radius: 50%/);
+  expect(readFileSync('src/preview2/nodes/carousel/carousel.css', 'utf8')).toMatch(/div\.sh-carousel \{[^}]*display: block/);
+  expect(readFileSync('src/preview2/nodes/carousel/carousel.css', 'utf8')).toMatch(/div\.sh-carousel-footer \{[^}]*width: 100%/);
 });
