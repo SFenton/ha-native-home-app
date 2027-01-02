@@ -23,7 +23,7 @@ const read = (sourceId: string, path: string[], as: 'string' | 'number' = 'strin
 const tile = (id: string, title: string, entityId: string, styleId: string, icon: string): CompositionNode => ({ id, title, type: 'state-tile', layout: { span: 1 }, icon: symbol(icon), binding: { entityId, styleId }, props: {} });
 export const roomOverview = defineTemplate({
   id: 'tpl-room-overview', category: 'layout', name: 'Room Overview', description: 'A generic overview of two lights and a sensor.', glyph: 'layout-grid', accepts: ['light'], quickAdd: [], styles: [lightPower, sensorReading],
-  sample: { entityId: 'light.demo_lamp', name: 'Room', states: ['on', 'off', 'unavailable'], entities: { second: { entityId: 'light.demo_second', name: 'Second Light', states: ['off', 'on', 'unavailable'] }, sensor: { entityId: 'sensor.demo_temperature', name: 'Temperature', states: ['21', '22', 'unavailable'] } } },
+  sample: { entityId: 'light.demo_lamp', name: 'Room', states: ['on', 'off', 'unavailable'], entities: { second: { entityId: 'light.demo_second', name: 'Second Light', states: ['off', 'on', 'unavailable'] }, sensor: { entityId: 'sensor.demo_temperature', name: 'Temperature', states: ['21.5', '22', 'unavailable'] } } },
   questions: [
     { param: 'title', kind: 'text', label: 'Name', role: 'title', fields: [{ node: 'room', field: 'props/header' }, { node: 'room', field: 'title' }] },
     { param: 'first', kind: 'entity-id', label: 'First Light', role: 'entity', fields: [{ source: 'flow-lights', field: 'inputs/request/entityIds/0/value' }, { node: 'first-tile', field: 'binding/entityId' }] },
@@ -32,13 +32,13 @@ export const roomOverview = defineTemplate({
   ],
   entry: { id: 'tpl-room-overview', name: 'Room Overview',
     sources: [{ id: 'src-sensor', kind: 'ha-entity', entityId: literal('sensor.example') }],
-    flows: [{ id: 'flow-lights', kind: 'model', model: 'pipeline@1', inputs: { title: 'Lights', parameters: [], request: { type: 'entities', entityIds: [literal('light.example'), literal('light.second')], attributes: [] }, steps, output: { kind: 'record' }, schema: { kind: 'object', fields: { lit: { shape: { kind: 'union', of: [{ kind: 'number' }, { kind: 'null' }] } }, text: { shape: { kind: 'union', of: [{ kind: 'string' }, { kind: 'null' }] } } } } } }],
+    flows: [{ id: 'flow-lights', kind: 'model', model: 'pipeline@1', inputs: { title: 'Lights', parameters: [], request: { type: 'entities', entityIds: [literal('light.example'), literal('light.demo_second')], attributes: [] }, steps, output: { kind: 'record' }, schema: { kind: 'object', fields: { lit: { shape: { kind: 'union', of: [{ kind: 'number' }, { kind: 'null' }] } }, text: { shape: { kind: 'union', of: [{ kind: 'string' }, { kind: 'null' }] } } } } } }],
     node: { id: 'room', title: 'Room', type: 'section', layout: { span: 1 }, props: { header: 'Room', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: token('m') }, children: [
       { id: 'rail', title: 'Status', type: 'status-rail', layout: { span: 1 }, props: {}, children: [
         { id: 'lights', title: 'Lights', type: 'status-pill', layout: { span: 1 }, icon: symbol('lightbulb'), props: { value: { type: 'expr', value: read('flow-lights', ['text']), fallback: 'Unavailable' }, unavailableText: 'Unavailable', fill: { type: 'conditional', cases: [{ when: { type: 'compare', op: 'above', left: read('flow-lights', ['lit'], 'number'), right: number(0) }, then: rgb(122, 74, 0) }], otherwise: { type: 'standard' } } } },
         { id: 'temperature', title: 'Temperature', type: 'status-pill', layout: { span: 1 }, icon: symbol('thermometer'), props: { value: read('src-sensor', ['state']), unavailableText: 'Unavailable' } },
       ] },
-      { id: 'tiles', title: 'Devices', type: 'tile-grid', layout: { span: 1 }, props: { minimum: 'tile-dynamic-type@1', maxColumns: 4, spacing: token('m'), equalRowHeights: true, shortRow: 'share', fold: 'page' }, children: [tile('first-tile', 'First Light', 'light.example', 'light-power', 'lightbulb'), tile('second-tile', 'Second Light', 'light.second', 'light-power', 'lightbulb'), tile('sensor-tile', 'Temperature', 'sensor.example', 'sensor-reading', 'thermometer')] },
+      { id: 'tiles', title: 'Devices', type: 'tile-grid', layout: { span: 1 }, props: { minimum: 'tile-dynamic-type@1', maxColumns: 4, spacing: token('m'), equalRowHeights: true, shortRow: 'share', fold: 'page' }, children: [tile('first-tile', 'First Light', 'light.example', 'light-power', 'lightbulb'), tile('second-tile', 'Second Light', 'light.demo_second', 'light-power', 'lightbulb'), tile('sensor-tile', 'Temperature', 'sensor.example', 'sensor-reading', 'thermometer')] },
     ] },
   },
 });

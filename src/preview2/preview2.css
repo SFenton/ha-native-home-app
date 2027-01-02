@@ -638,6 +638,7 @@
 .sh-preview2 .sh-tile, .sh-preview2 .sh-circle, .sh-preview2 .sh-tab-glyph { position: relative; }
 .sh-preview2 .sh-tab-glyph { display: inline-flex; }
 .sh-preview2 .sh-chip .sh-badge { position: static; margin-inline-start: 2px; flex: none; }
+.sh-preview2 .sh-pill > .sh-badge { position: static; inset: auto; margin-inline-start: 2px; flex: none; color: #fff; font-size: 12px; }
 .sh-preview2 .sh-circle .sh-badge { top: -2px; inset-inline-end: -4px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; }
 /* sh.badge-nodes@1: a settings row's capsule sits before the chevron, centred on the row; a light tile's sits in its corner */
 .sh-preview2 .sh-settings-link .sh-badge { position: static; margin-inline-start: auto; flex: none; }

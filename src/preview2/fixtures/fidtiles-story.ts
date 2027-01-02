@@ -4,7 +4,7 @@ import { withTemplates, lightTile as lightTemplate, powerTile } from '../../shar
 import { houseFrom, type House } from '../projections';
 import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
-import { migrateW12Corpus } from '../../../scripts/corpus-lights-source';
+import { lightSummary, read } from './w12-primitives';
 
 /**
  * The story of the tile-fidelity fixes (lane `fidtiles`, task `sim-fidelity`): a made-up house where some rooms have lights on, and six pages
@@ -15,7 +15,6 @@ import { migrateW12Corpus } from '../../../scripts/corpus-lights-source';
 const symbol = (name: string) => ({ type: 'sf-symbol', name, rendering: 'canonical', unavailable: 'fallback' });
 const space = (name: string) => ({ type: 'token', name });
 const literal = (value: string) => ({ type: 'literal', value });
-const standard = { type: 'standard' };
 const basePage = (id: string, title: string, components: unknown[]) => ({
   id, title, icon: symbol('house'), parameters: {}, navigation: { type: 'stack' }, toolbar: { type: 'inherit' },
   layout: { type: 'column', padding: { top: space('m'), leading: space('m'), bottom: space('m'), trailing: space('m') }, spacing: space('m'), maxWidth: { type: 'unbounded' }, scroll: 'content-fit@1', chrome: 'canonical-page@1', ground: 'host' },
@@ -25,16 +24,12 @@ const grid = (id: string, title: string, children: unknown[], minimum = 'tile@1'
   id, title, layout: { span: 1 }, type: 'tile-grid', children,
   props: { minimum, maxColumns, spacing: space('m'), equalRowHeights: false, shortRow: 'share', fold: 'page' },
 });
-const labels = { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' };
-const homeStatus = (id: string, inputs: Record<string, unknown>) => ({
-  id, kind: 'model', model: 'home-status@1', labels,
-  inputs: { format: 'room', ...inputs, entityIds: (inputs.entityIds as string[]).map(literal) },
-});
 const entitySource = (id: string, entityId: string) => ({ id, kind: 'ha-entity', entityId: literal(entityId) });
-const appearance = (icon: string) => ({ icon: symbol(icon), fill: standard });
+const overviewEntities: Record<string, string[]> = { 'fid-st-living': ['light.demo_fid_living_a', 'light.demo_fid_living_b'], 'fid-st-bed': ['light.demo_fid_bed_a', 'light.demo_fid_bed_b'], 'fid-st-kitchen': ['light.demo_fid_kitchen'], 'fid-st-office': ['light.demo_fid_office', 'light.demo_fid_office_group'], 'fid-st-hall': ['light.demo_fid_hall'], 'fid-st-partial': ['light.demo_fid_kitchen', 'light.demo_fid_hall'], 'fid-st-range': ['input_text.demo_fid_range'], 'fid-st-missing': ['input_text.demo_fid_range_gone'] };
 const overview = (id: string, title: string, sourceId: string, icon: string) => ({
-  id, title, type: 'room-overview-tile', layout: { span: 1 },
-  props: { sourceId, states: [], fallback: appearance(icon), announcement: 'none' },
+  id, title, type: 'state-tile', layout: { span: 1 }, icon: symbol(icon),
+  binding: { entityId: overviewEntities[sourceId][0], styleId: sourceId === 'fid-st-range' || sourceId === 'fid-st-missing' ? 'fid-range' : 'light-power' },
+  props: { subtitle: read(sourceId, sourceId === 'fid-st-range' || sourceId === 'fid-st-missing' ? 'state' : 'text') },
   action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 });
 /** The Lights overview's grid: one tile per room, with the rooms' ids prefixed so the page and the sheet can both hold one. */
@@ -61,8 +56,9 @@ const quietTile = (id: string, title: string, sourceId: string, entityId: string
   props: { glyphPlacement: 'leading', subtitle: { type: 'expr', value: { type: 'map', of: { type: 'raw-state', sourceId }, cases: [{ equals: 'on', then: literal('') }, { equals: 'off', then: literal('') }], otherwise: literal('Unavailable') } } },
 });
 const roomCard = (id: string, title: string, sourceId: string, kind: string, icon: string, props: Record<string, unknown> = {}) => ({
-  id, title, type: 'room-card', layout: { span: 1 }, icon: symbol(icon), binding: { sourceId, projection: 'room-state@1' },
-  props: { kind, showState: true, subtitleSourceIds: [], activeStates: [], disabledStates: [], stateLabels: [], ...props },
+  id, title, type: 'state-tile', layout: { span: 1 }, icon: symbol(icon),
+  binding: { entityId: sourceId === 'fid-vent-open-source' ? 'cover.demo_fid_vent_open' : sourceId === 'fid-vent-closed-source' ? 'cover.demo_fid_vent_closed' : 'light.demo_fid_dimmer', styleId: kind === 'vent' ? 'fid-vent' : 'light-power' },
+  props: { ...(props.showState === false ? { subtitle: Array.isArray(props.subtitleSourceIds) && props.subtitleSourceIds.length ? read(sourceId) : literal('') } : {}) },
 });
 /** The light tiles leave `layout.span` unset, so the grid gives each the tracks its content needs. */
 const fidLightEntity = (sourceId: string) => {
@@ -92,7 +88,7 @@ const brightness = (id: string, title: string, entityId: string, withAction: boo
 });
 const plainTile = {
   id: 'fid-quick-chores', title: 'Chores', type: 'navigation-tile', layout: { span: 1 }, icon: symbol('checklist'),
-  props: { family: 'neutral', selected: 'none', subtitle: literal('') }, action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
+  props: { selected: 'none', subtitle: literal('') }, action: { type: 'push', pageId: 'page-fid-room', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
 };
 
 /** The entities the added pages read. Lights on in the Living Room (one of two), the Bedroom (both) and the Kitchen (its one); the Office and the Hall are off or gone. */
@@ -156,9 +152,6 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
   // The Lights chip's sheet: the same grid in a sheet that follows the device's appearance (`presentation.appearance: system`).
   const sheet = structuredClone(document.modals.find(item => item.id === 'modal-demo')!) as unknown as Record<string, unknown>;
   document.modals = [...document.modals, { ...sheet, id: 'modal-fid-lights', title: 'Lights', components: [lightRooms('fid-sheet')] }] as CompositionDocument['modals'];
-  const room = (id: string, entityIds: string[], range?: string) => homeStatus(id, {
-    projection: 'lights', entityIds, ...(range ? { rangeEntityId: literal(range) } : {}),
-  });
   Object.assign(document, withTemplates(document, [lightTemplate, powerTile]).document);
   document.stateStyles = {
     type: 'state-styles@1',
@@ -174,13 +167,13 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
         fallback: { class: 'unknown', active: false, text: 'Unavailable', icon: 'window.vertical.closed' } },
       { id: 'sensor-reading', name: 'Sensor Reading', domain: 'sensor', rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false, icon: 'thermometer.medium' }],
         fallback: { class: 'resting', active: false, icon: 'thermometer.medium' } },
+      { id: 'fid-range', name: 'Range', domain: 'input_text', rules: [{ states: ['unavailable', 'unknown'], class: 'unknown', active: false, text: 'Unavailable' }], fallback: { class: 'resting', active: false } },
+      { id: 'fid-vent', name: 'Vent', domain: 'cover', rules: [{ states: ['open'], class: 'resting', active: true, text: 'Open' }, { states: ['closed'], class: 'resting', active: false, text: 'Closed' }], fallback: { class: 'unknown', active: false, text: 'Unavailable' } },
     ],
   } as CompositionDocument['stateStyles'];
   document.dataSources = [...document.dataSources,
-    room('fid-st-living', ['light.demo_fid_living_a', 'light.demo_fid_living_b']), room('fid-st-bed', ['light.demo_fid_bed_a', 'light.demo_fid_bed_b']),
-    room('fid-st-kitchen', ['light.demo_fid_kitchen']), room('fid-st-office', ['light.demo_fid_office'], 'light.demo_fid_office_group'), room('fid-st-hall', ['light.demo_fid_hall']),
-    room('fid-st-partial', ['light.demo_fid_kitchen', 'light.demo_fid_hall']),
-    homeStatus('fid-st-range', { projection: 'entity', entityIds: ['input_text.demo_fid_range'] }), homeStatus('fid-st-missing', { projection: 'entity', entityIds: ['input_text.demo_fid_range_gone'] }),
+    ...Object.entries(overviewEntities).filter(([id]) => id !== 'fid-st-range' && id !== 'fid-st-missing').map(([id, entities]) => lightSummary(id, entities)),
+    entitySource('fid-st-range', 'input_text.demo_fid_range'), entitySource('fid-st-missing', 'input_text.demo_fid_range_gone'),
     entitySource('fid-temp-a', 'sensor.demo_fid_temp_a'), entitySource('fid-temp-gone', 'sensor.demo_fid_temp_gone'),
     entitySource('fid-light-dim', 'light.demo_fid_dimmer'), entitySource('fid-light-plain', 'light.demo_fid_plain'), entitySource('fid-light-off', 'light.demo_fid_office'), entitySource('fid-light-dead', 'light.demo_fid_dead'),
     entitySource('fid-vent-open-source', 'cover.demo_fid_vent_open'), entitySource('fid-vent-closed-source', 'cover.demo_fid_vent_closed'),
@@ -191,5 +184,5 @@ export function fidtilesStory(): { document: CompositionDocument; house: House }
       customMode: 'Custom', fallbackModes: ['Warm White', 'Custom'], palettes: [], resetKelvin: 2700, resetBrightness: 255, resetTransition: 1,
       lights: [['Living Room Lamp', 'light.demo_fid_dimmer'], ['Bedroom Reading Light', 'light.demo_fid_bed_a'], ['Office Lamp', 'light.demo_fid_office'], ['Hall Sconce', 'light.demo_fid_dead']].map(([title, entityId]) => ({ title, entityId })) } },
   ] as CompositionDocument['dataSources'];
-  return { document: migrateW12Corpus({ document }).document, house: houseFrom({ states: [...deviceStates, ...fidtilesStates] }) };
+  return { document, house: houseFrom({ states: [...deviceStates, ...fidtilesStates] }) };
 }

@@ -93,6 +93,17 @@ describe('a badge on each kind that carries one since sh.badge-nodes@1', () => {
   ];
   it.each(kinds)('draws the count on a %s', (_name, item) => { expect(badgeOf(draw([item]))?.textContent).toBe('3'); });
   it.each(kinds)('draws nothing on a %s for 0', (_name, item) => { expect(badgeOf(draw([item], { sensor: '0' }))).toBeNull(); });
+  it('keeps a pill badge in the trailing inline flow instead of over its label', () => {
+    const style = document.createElement('style');
+    const previewCss = readFileSync('src/preview2/preview2.css', 'utf8');
+    style.textContent = previewCss.match(/\.sh-preview2 \.sh-pill > \.sh-badge \{[^}]+\}/)?.[0] ?? '';
+    document.head.append(style);
+    try {
+      const badge = badgeOf(draw([kinds.find(item => item[0] === 'status-pill')![1]])) as HTMLElement;
+      expect(getComputedStyle(badge).position).toBe('static');
+      expect(getComputedStyle(badge).marginInlineStart).toBe('2px');
+    } finally { style.remove(); }
+  });
   it('puts a settings row\'s capsule before its chevron', () => {
     const row = el(draw([kinds.find(item => item[0] === 'settings-link')![1]]), 'k');
     const order = [...(row.matches('button') ? row : row.querySelector('button')!).children];

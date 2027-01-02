@@ -3,7 +3,8 @@ import type { NativeState } from '../../shared/native-state';
 import { houseFrom, type House } from '../projections';
 import deviceControls from './device-controls.json';
 import { deviceStates } from './device-house';
-import { migrateW12Corpus } from '../../../scripts/corpus-lights-source';
+import { lightSummary, read } from './w12-primitives';
+import { lightPower } from '../../shared/composition/templates/power-styles';
 
 /**
  * The story of the simulator-fidelity fixes (lane `lsimfix`): a made-up house and four pages added to the device-controls fixture
@@ -30,19 +31,19 @@ const primitive = (id: string, title: string, body: Record<string, unknown>) => 
 const map = (id: string, overlay: 'rooms' | 'autoClean') => primitive(id, 'Map', { kind: 'map', overlay, height: 260, runtimeHeight: 320, label: 'Main Floor map', loadingText: 'Loading map', unavailableText: 'Map unavailable', locate: true });
 const autoCleanRoom = (id: string, title: string, entityId: string) => primitive(id, title, { kind: 'choice', selection: 'autoClean', entityId });
 const entitySource = (id: string, entityId: string) => ({ id, kind: 'ha-entity', entityId: { type: 'literal', value: entityId } });
+const entities: Record<string, string> = { 'sim-vent-open-source': 'cover.demo_vent_open', 'sim-vent-closed-source': 'cover.demo_vent_closed', 'sim-lamp-a-source': 'light.demo_sim_a', 'sim-lamp-c-source': 'light.demo_sim_c', 'sim-guest-source': 'binary_sensor.demo_guest_mode', 'sim-party-source': 'binary_sensor.demo_party_mode', 'sim-grill-idle-source': 'sensor.demo_grill_idle', 'sim-cooking-preheating-source': 'sensor.demo_grill_preheating' };
+const state = (sourceId: string, states: string[]) => ({ type: 'state', sourceId, path: ['state'], in: states });
 const card = (id: string, title: string, sourceId: string, kind: string, icon: string, props: Record<string, unknown> = {}) => ({
-  id, title, type: 'room-card', layout: { span: 1 }, icon: symbol(icon), binding: { sourceId, projection: 'room-state@1' },
-  props: { kind, showState: true, subtitleSourceIds: [sourceId], activeStates: [], disabledStates: [], stateLabels: [], ...props },
+  id, title, type: 'state-tile', layout: { span: 1 }, icon: symbol(icon),
+  binding: { entityId: entities[sourceId], styleId: kind === 'vent' ? 'sim-vent' : kind === 'light' ? 'light-power' : kind === 'grill' || kind === 'sensor' ? (id === 'sim-grill-disabled' ? 'sim-cooking-plain' : 'sim-cooking') : 'sim-binary' },
+  props: { ...(props.showState === false ? { subtitle: Array.isArray(props.subtitleSourceIds) && props.subtitleSourceIds.length ? read(sourceId) : { type: 'literal', value: '' } } : {}) },
+  ...(props.action ? { action: props.action } : {}),
+  ...(props.visibility ? { visibleWhen: state(sourceId, (props.visibility as { states: string[] }).states), whenUnknown: 'hide' } : {}),
+  ...(Array.isArray(props.disabledStates) && props.disabledStates.length ? { enabledWhen: { condition: { type: 'not', of: state(sourceId, props.disabledStates) }, whenUnknown: 'disabled' } } : {}),
 });
 const chip = (id: string, title: string, sourceId: string, icon: string, fill?: { red: number; green: number; blue: number }) => ({
-  id, title, type: 'status-chip', layout: { span: 1 },
-  props: { sourceId, states: [{ state: 'active', appearance: { icon: symbol(icon), ...(fill ? { fill: { type: 'solid-rgb', ...fill } } : { fill: { type: 'standard' } }) } }],
-    fallback: { icon: symbol(icon), fill: { type: 'standard' } }, announcement: 'none' },
-});
-const homeStatus = (id: string, projection: string, entityIds: string[]) => ({
-  id, kind: 'model', model: 'home-status@1',
-  inputs: { projection, format: 'summary', entityIds: entityIds.map(value => ({ type: 'literal', value })) },
-  labels: { idle: 'All Off', active: 'On', countSuffix: ' On', loading: 'Loading', unavailable: 'Unavailable', empty: 'None', hidden: 'Hidden' },
+  id, title, type: 'status-pill', layout: { span: 1 }, icon: symbol(icon),
+  props: { value: read(sourceId, 'text'), detail: { type: 'literal', value: '' }, tone: 'neutral', unavailableText: 'Unavailable', ...(fill ? { fill: { type: 'conditional', cases: [{ when: { type: 'compare', op: 'eq', left: read(sourceId, 'state'), right: { type: 'literal', value: 'active' } }, then: { type: 'solid-rgb', ...fill } }], otherwise: { type: 'standard' } } } : {}), announcement: 'none' },
 });
 
 /** The entities the added pages read, over the device-controls house. */
@@ -50,7 +51,7 @@ export const simfixStates: NativeState[] = [
   { entityId: 'light.demo_sim_a', state: 'on', name: 'Lamp A' }, { entityId: 'light.demo_sim_b', state: 'on', name: 'Lamp B' }, { entityId: 'light.demo_sim_c', state: 'off', name: 'Lamp C' },
   { entityId: 'cover.demo_vent_open', state: 'open', name: 'Vent open' }, { entityId: 'cover.demo_vent_closed', state: 'closed', name: 'Vent closed' },
   { entityId: 'binary_sensor.demo_guest_mode', state: 'on', name: 'Guest mode' }, { entityId: 'binary_sensor.demo_party_mode', state: 'off', name: 'Party mode' },
-  { entityId: 'sensor.demo_grill_idle', state: 'idle', name: 'Grill' },
+  { entityId: 'sensor.demo_grill_idle', state: 'idle', name: 'Cooker' },
   { entityId: 'sensor.demo_grill_preheating', state: 'preheating', name: 'Second grill' },
 ];
 
@@ -83,24 +84,30 @@ export function simfixStory(): { document: CompositionDocument; house: House } {
         card('sim-guest', 'Guest Room', 'sim-guest-source', 'appliance', 'bed.double', { visibility: { sourceId: 'sim-guest-source', states: ['on'] } }),
         card('sim-party', 'Party Room', 'sim-party-source', 'appliance', 'party.popper', { visibility: { sourceId: 'sim-party-source', states: ['on'] } }),
       ], 'tile@1'),
-      { id: 'sim-cooking', title: 'Cooking', type: 'room-section', layout: { span: 1 }, props: { arrangement: 'two-column-fill', leadJoinsAtRegularWidth: false },
+      { id: 'sim-cooking', title: 'Cooking', type: 'section', layout: { span: 1 }, props: { header: 'Cooking', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: space('m') },
         children: [
           card('sim-grill-idle', 'Grill', 'sim-grill-idle-source', 'grill', 'flame', { action: { type: 'present', modalId: 'modal-demo', arguments: {}, ifPresented: 'reject' } }),
-          card('sim-grill-warming', 'Second Grill', 'sim-grill-preheating-source', 'grill', 'flame', { activeStates: ['preheating'] }),
-          card('sim-grill-disabled', 'Disabled Grill', 'sim-grill-preheating-source', 'grill', 'flame', { activeStates: ['preheating'], disabledStates: ['preheating'] }),
+          card('sim-grill-warming', 'Second Grill', 'sim-cooking-preheating-source', 'sensor', 'flame', { activeStates: ['preheating'] }),
+          card('sim-grill-disabled', 'Disabled Grill', 'sim-cooking-preheating-source', 'sensor', 'flame', { activeStates: ['preheating'], disabledStates: ['preheating'] }),
         ] },
-      { id: 'sim-section-hidden', title: 'Party section', type: 'room-section', layout: { span: 1 }, props: { arrangement: 'grid', leadJoinsAtRegularWidth: false, visibility: { sourceId: 'sim-party-source', states: ['on'] } },
+      { id: 'sim-section-hidden', title: 'Party section', type: 'section', layout: { span: 1 }, props: { header: 'Party section', footer: '', style: 'plain', density: 'thin', hasGlyphs: false, spacing: space('m') }, visibleWhen: state('sim-party-source', ['on']), whenUnknown: 'hide',
         children: [card('sim-party-inner', 'Party Lamp', 'sim-lamp-a-source', 'light', 'lightbulb')] },
     ]),
   ];
   document.pages = [...document.pages, ...pages] as CompositionDocument['pages'];
   document.dataSources = [...document.dataSources,
-    homeStatus('sim-status-lights', 'lights', ['light.demo_sim_a', 'light.demo_sim_b', 'light.demo_sim_c']), homeStatus('sim-status-vents', 'lights', ['light.demo_sim_c']),
+    lightSummary('sim-status-lights', ['light.demo_sim_a', 'light.demo_sim_b', 'light.demo_sim_c']), lightSummary('sim-status-vents', ['light.demo_sim_c']),
     entitySource('sim-vent-open-source', 'cover.demo_vent_open'), entitySource('sim-vent-closed-source', 'cover.demo_vent_closed'),
     entitySource('sim-lamp-a-source', 'light.demo_sim_a'), entitySource('sim-lamp-c-source', 'light.demo_sim_c'),
     entitySource('sim-guest-source', 'binary_sensor.demo_guest_mode'), entitySource('sim-party-source', 'binary_sensor.demo_party_mode'),
-    entitySource('sim-grill-idle-source', 'sensor.demo_grill_idle'), entitySource('sim-grill-preheating-source', 'sensor.demo_grill_preheating'),
+    entitySource('sim-grill-idle-source', 'sensor.demo_grill_idle'), entitySource('sim-cooking-preheating-source', 'sensor.demo_grill_preheating'),
   ] as CompositionDocument['dataSources'];
+  document.stateStyles = { type: 'state-styles@1', styles: [lightPower,
+    { id: 'sim-vent', name: 'Vent', domain: 'cover', rules: [{ states: ['open'], class: 'resting', active: true, text: 'Open', fill: { type: 'solid-rgb', red: 59, green: 88, blue: 184 } }, { states: ['closed'], class: 'resting', active: false, text: 'Closed' }], fallback: { class: 'unknown', active: false, text: 'Unavailable' } },
+    { id: 'sim-binary', name: 'Binary', domain: 'binary_sensor', rules: [{ states: ['on'], class: 'resting', active: true, text: 'On' }, { states: ['off'], class: 'resting', active: false, text: 'Off' }], fallback: { class: 'unknown', active: false, text: 'Unavailable' } },
+    { id: 'sim-cooking', name: 'Cooking', domain: 'sensor', rules: [{ states: ['idle'], class: 'resting', active: false, text: 'Idle' }, { states: ['preheating'], class: 'resting', active: true, text: 'Preheating', fill: { type: 'solid-rgb', red: 168, green: 66, blue: 14 } }], fallback: { class: 'unknown', active: false, text: 'Unavailable' } },
+    { id: 'sim-cooking-plain', name: 'Cooking without fill', domain: 'sensor', rules: [{ states: ['idle'], class: 'resting', active: false, text: 'Idle' }, { states: ['preheating'], class: 'resting', active: true, text: 'Preheating' }], fallback: { class: 'unknown', active: false, text: 'Unavailable' } },
+  ] };
   document.localState = [...(document.localState ?? []), { id: 'sim-tab', type: 'choice', initial: 'controls', options: [{ id: 'controls', label: 'Controls' }, { id: 'rooms', label: 'Rooms' }, { id: 'to-clean', label: 'To Clean' }] }] as CompositionDocument['localState'];
-  return { document: migrateW12Corpus({ document }).document, house: houseFrom({ states: [...deviceStates, ...simfixStates] }) };
+  return { document, house: houseFrom({ states: [...deviceStates, ...simfixStates] }) };
 }
