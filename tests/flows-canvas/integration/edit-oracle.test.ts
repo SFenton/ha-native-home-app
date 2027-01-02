@@ -126,8 +126,8 @@ function tabbedComponentDraft(through: 'tile' | 'tabs', node?: unknown): Doc {
   const choice = [{ id: 'first', label: 'First' }, { id: 'second', label: 'Second' }];
   const body = node ?? { id: 'tab-container', title: 'Tabs', type: 'local-tabs', layout: { span: 1 }, props: { stateId: 'selected-tab', transition: 'canonical-swap@1' },
     tabs: [{ ...choice[0], children: [entry.node] }, { ...choice[1], children: [] }] };
-  const binding = through === 'tile' ? { param: 'source', nodeId: 'inner-tile', field: 'props/titleProviderId' }
-    : { param: 'source', nodeId: 'tab-container', field: 'tabs/0/children/0/props/titleProviderId' };
+  const binding = through === 'tile' ? { param: 'source', nodeId: 'inner-tile', field: 'props/title/from/sourceId' }
+    : { param: 'source', nodeId: 'tab-container', field: 'tabs/0/children/0/props/title/from/sourceId' };
   const document = { ...raw, logicUseBindings: [], localState: [{ id: 'selected-tab', type: 'choice', initial: 'first', options: choice }],
     componentLibrary: [{ ...entry, node: body, bindings: [binding] }] } as unknown as Doc;
   if (!compiles(document)) throw new Error('The tabbed component draft no longer compiles.');
@@ -165,7 +165,7 @@ const fixtures: Record<string, () => Doc> = {
   'source parameter': () => {
     const document = compileCompositionDocument(componentDocument()).document;
     return { ...document, logicUseBindings: [], componentLibrary: document.componentLibrary!.map(entry => ({
-      ...entry, bindings: [{ param: 'source', nodeId: 'inner-tile', field: 'props/titleProviderId' }] })) };
+      ...entry, bindings: [{ param: 'source', nodeId: 'inner-tile', field: 'props/title/from/sourceId' }] })) };
   },
   'private component': () => {
     const raw = componentDocument();
@@ -291,7 +291,7 @@ const edits: Record<string, { weight: number; apply(document: Doc, rng: Rng, his
       const key = keys.length ? pick(rng, keys) : 'type' in value && (value.type === 'expr' || value.type === 'read') ? 'fallback' : undefined;
       if (!key) continue;
       const old = Reflect.get(value, key);
-      const next = key === 'titleProviderId' || key === 'sourceId' ? (old === 'source-a' ? 'source-b' : 'source-a') : `${typeof old === 'string' ? old : ''}~${counter++}`;
+      const next = key === 'sourceId' || key === 'sourceId' ? (old === 'source-a' ? 'source-b' : 'source-a') : `${typeof old === 'string' ? old : ''}~${counter++}`;
       return { document: replaceAt(document, [...path, key], next), references: {}, label: `type ${fieldPointer([...path, key])}` };
     }
     return undefined;
@@ -984,7 +984,7 @@ describe('edit oracle regressions', () => {
     // Each on its own copy, so neither sees what the other built.
     const oracle = oracleEdit(before, edit), own = untabbedBindings(), scoped = documentEdit(own, rename(own));
     expect(oracle).not.toBe(before);
-    expect(oracle.componentLibrary![0].bindings).toEqual([{ param: 'source', nodeId: 'tabs-1', field: 'children/0/props/titleProviderId' }]);
+    expect(oracle.componentLibrary![0].bindings).toEqual([{ param: 'source', nodeId: 'tabs-1', field: 'children/0/props/title/from/sourceId' }]);
     expect(scoped).toEqual(oracle);
   });
 
@@ -1002,7 +1002,7 @@ describe('edit oracle regressions', () => {
     expect(documentEdit(settled, rename(settled)).componentLibrary![0].bindings).toEqual(settled.componentLibrary![0].bindings);
     const before = tabbedComponentDraft('tabs', body), own = tabbedComponentDraft('tabs', body);
     const oracle = oracleEdit(before, rename(before));
-    expect(oracle.componentLibrary![0].bindings).toEqual([{ param: 'source', nodeId: 'inner-tile', field: 'props/titleProviderId' }]);
+    expect(oracle.componentLibrary![0].bindings).toEqual([{ param: 'source', nodeId: 'inner-tile', field: 'props/title/from/sourceId' }]);
     expect(documentEdit(own, rename(own))).toEqual(oracle);
   });
 

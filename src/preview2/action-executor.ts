@@ -29,13 +29,14 @@ export function createPreviewActionEngine(options: { mode?: ActionOutcomeMode | 
       const mode = typeof options.mode === 'function' ? options.mode() : options.mode ?? 'auto';
       if (mode === 'reject') throw new ActionError('rejected');
       if (mode === 'timeout') return new Promise(() => {});
-      if (mode === 'silent' || mode === 'auto' && !known.has(call.service.split('.')[1])) return new Promise(() => {});
+      if (mode === 'silent') return new Promise(() => {});
       if (options.delayMs) await new Promise(resolve => setTimeout(resolve, options.delayMs));
       const [domain, service] = call.service.split('.'), target = call.target && typeof call.target === 'object' && !Array.isArray(call.target) ? call.target.entity_id : undefined;
       const ids = (Array.isArray(target) ? target : [target]).filter((id): id is string => typeof id === 'string');
       const data = call.data && typeof call.data === 'object' && !Array.isArray(call.data) ? call.data : {};
       options.onCall?.({ domain, service, entityIds: ids, data }, call.id);
-      return {};
+      const sample = call.response ? localSample(call.service) : undefined;
+      return call.response ? sample === undefined ? {} : sample : {};
     },
   }, store);
   return { engine, store };

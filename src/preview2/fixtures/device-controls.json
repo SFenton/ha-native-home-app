@@ -942,26 +942,6 @@
                 }
               },
               {
-                "id": "set-profile-people",
-                "title": "People at Home",
-                "type": "settings-control",
-                "layout": {
-                  "span": 1
-                },
-                "props": {
-                  "sourceId": "demo-settings-profile",
-                  "kind": "profile-people",
-                  "item": "",
-                  "subtitle": ""
-                },
-                "icon": {
-                  "type": "sf-symbol",
-                  "name": "gearshape",
-                  "rendering": "canonical",
-                  "unavailable": "reject"
-                }
-              },
-              {
                 "id": "set-location-account",
                 "title": "Location",
                 "type": "settings-control",
@@ -1300,7 +1280,7 @@
                 "minimum": 45,
                 "maximum": 95,
                 "step": 0.5,
-                "unit": "°F",
+                "unit": "\u00b0F",
                 "size": "page"
               }
             }
@@ -1324,7 +1304,7 @@
                 "minimum": 45,
                 "maximum": 95,
                 "step": 0.5,
-                "unit": "°F",
+                "unit": "\u00b0F",
                 "size": "modal"
               }
             }
@@ -1585,7 +1565,7 @@
                   "kind": "explicit-switch",
                   "status": {
                     "projection": "state",
-                    "unit": "°F",
+                    "unit": "\u00b0F",
                     "states": [
                       {
                         "state": "on",
@@ -1670,7 +1650,7 @@
                   "kind": "status",
                   "status": {
                     "projection": "state",
-                    "unit": "°F",
+                    "unit": "\u00b0F",
                     "states": [],
                     "fallbackText": "Unknown"
                   }
@@ -1693,7 +1673,7 @@
                   "kind": "status",
                   "status": {
                     "projection": "indoor",
-                    "unit": "°F",
+                    "unit": "\u00b0F",
                     "states": [],
                     "fallbackText": "Unknown"
                   },
@@ -1717,7 +1697,7 @@
                   "kind": "status",
                   "status": {
                     "projection": "recommendation",
-                    "unit": "°F",
+                    "unit": "\u00b0F",
                     "states": [],
                     "fallbackText": "Hold current settings"
                   },
@@ -1741,7 +1721,7 @@
                   "kind": "link",
                   "status": {
                     "projection": "state",
-                    "unit": "°F",
+                    "unit": "\u00b0F",
                     "states": [
                       {
                         "state": "Do Not Track Critical",

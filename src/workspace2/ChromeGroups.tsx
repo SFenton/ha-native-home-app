@@ -9,7 +9,7 @@ interface Group { id: string; placement: 'leading' | 'trailing'; items: Item[] }
 
 const sides = [['leading', 'Leading'], ['trailing', 'Trailing']] as const;
 /** What a header item is called in its row: the menu, the quick links and profile pair, or the button's own label. */
-const itemName = (item: Item) => item.type === 'shell-menu' ? 'Menu' : item.type === 'shell-header' ? 'Quick Links and Profile' : item.label || 'Button';
+const itemName = (item: Item) => item.type === 'shell-menu' ? 'Menu' : item.type === 'shell-header' ? 'Header Actions' : item.label || 'Button';
 
 /** One header item's rows, with its Remove row. */
 function ItemRows({ path, onRemove, showElsewhere }: { path: EditorPath; onRemove: () => void; showElsewhere?: boolean }) {

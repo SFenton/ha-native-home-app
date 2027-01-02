@@ -304,7 +304,7 @@ const authored: Record<string, FieldLabel> = {
   'chrome-group.horizontal': advanced('Side by side', { options: { 'separate-circles@1': 'Separate circles', 'shared@1': 'One capsule' } }),
   'chrome-group.vertical': advanced('Stacked', { options: { 'shared@1': 'One capsule', 'separate@1': 'Separate circles' } }),
   'chrome-item.priority': advanced('Priority', { options: { required: 'Required', normal: 'Normal', low: 'Low' } }),
-  'chrome-item.quickLinksAction': behaviour('Quick Links', 1), 'chrome-item.profileAction': behaviour('Profile', 2),
+  'chrome-item.leading': entry('Leading', { group: 'look', order: 1 }), 'chrome-item.profile': entry('Profile', { group: 'look', order: 2 }), 'chrome-item.trailing': entry('Trailing', { group: 'look', order: 3 }),
   // A state tile (`sh.state-style@1`): its style and its per-state overrides are the States group, not generated rows.
   'state-tile.binding.sourceId': entry('Face from', { order: 1 }), 'state-tile.binding.projection': entry('Projection', { hidden: true }),
   'state-tile.binding.styleId': entry('Saved style', { hidden: true }),
@@ -349,7 +349,7 @@ const byKey: Record<string, readonly [string, FieldGroup?]> = {
   showsChevron: ['Show chevron', 'look'], showsIndicator: ['Show page dots', 'look'], showsSelector: ['Show selector', 'look'], sincePrefix: ['Since prefix'],
   sourceId: ['Entity', 'what'], stale: ['Stale text'], staleText: ['Stale text'], stateColors: ['Colors by state', 'look'], stateId: ['State', 'advanced'], stateLabels: ['Words by state', 'look'],
   states: ['By state', 'look'], step: ['Step'], style: ['Style', 'look'], subtitleSourceIds: ['Subtitle from', 'advanced'], success: ['After saving', 'behaviour'], surface: ['Shown as', 'look'],
-  template: ['Layout', 'look'], text: ['Text'], titleLines: ['Title lines', 'look'], titleProviderId: ['Title from', 'advanced'], toolbar: ['Header buttons', 'look'],
+  template: ['Layout', 'look'], text: ['Text'], titleLines: ['Title lines', 'look'], toolbar: ['Header buttons', 'look'],
   tone: ['Tone', 'look'], top: ['Top', 'advanced'], trailing: ['Trailing', 'advanced'], unavailable: ['Unavailable text'], unavailableText: ['Unavailable text'], unlock: ['Unlock text'],
   value: ['Value'],
 };

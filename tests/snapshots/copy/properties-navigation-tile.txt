@@ -67,8 +67,6 @@ Only show when
 Always
 Advanced
 ID
-Title from
-None
 Presentation
 None
 Set by the app: how it is drawn, the unavailable look.
@@ -82,5 +80,4 @@ Icon value: Fixed
 Only show when: Always.
 hc-home-guest-0
 Copy ID
-Add Title from
 Add Presentation

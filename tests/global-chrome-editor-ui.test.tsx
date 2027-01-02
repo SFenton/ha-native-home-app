@@ -17,14 +17,14 @@ beforeEach(resetAdvancedFold);
 
 // MARK: - Fixture
 
-/** The first-slice document with Quick Links and Profile alone in the one trailing group; buttons `chrome-inspect` (first page only) and `chrome-palette`. */
+/** The first-slice document with Header Actions alone in the one trailing group; buttons `chrome-inspect` (first page only) and `chrome-palette`. */
 function fixture(): CompositionDocument {
   const document = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
   const groups = document.navigation.chrome.groups;
   groups[0].items.push(...groups[1].items);
   groups[1].items = [{
     id: 'demo_quick', type: 'shell-header', visibility: 'always',
-    quickLinksAction: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' }, profileAction: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' },
+    leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' } }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' } },
   }];
   return document;
 }
@@ -51,10 +51,10 @@ const group = () => screen.queryByRole('region', { name: 'Hide on this page' });
 // MARK: - Hide on this page
 
 describe('Hide on this page', () => {
-  it('Same as app: a switch for Tabs, each header button and Quick Links and Profile, under Header buttons, with its footer', () => {
+  it('Same as app: a switch for Tabs, each header button and Header Actions, under Header buttons, with its footer', () => {
     render(<Surface kind="page" id="page-echo" seen={() => {}} initial={fixture()}/>);
     const box = within(group()!);
-    expect(box.getAllByRole('switch').map(item => item.closest('label')?.textContent)).toEqual(['Tabs', 'Quick Links and Profile', 'Inspect (button)', 'Palette (button)']);
+    expect(box.getAllByRole('switch').map(item => item.closest('label')?.textContent)).toEqual(['Tabs', 'Header Actions', 'Inspect (button)', 'Palette (button)']);
     expect(box.getByText('Hidden on this page only. Other pages follow the app.')).toBeTruthy();
     expect(box.getByText('Needs a newer app. Publishing it waits for an app update.')).toBeTruthy();
     const header = screen.getByRole('group', { name: 'Header buttons' });
@@ -65,11 +65,11 @@ describe('Hide on this page', () => {
     let last = fixture();
     render(<Surface kind="page" id="page-echo" seen={next => { last = next; }} initial={fixture()}/>);
     fireEvent.click(within(group()!).getByRole('switch', { name: 'Tabs' }));
-    fireEvent.click(within(group()!).getByRole('switch', { name: 'Quick Links and Profile' }));
+    fireEvent.click(within(group()!).getByRole('switch', { name: 'Header Actions' }));
     expect(last.pages[2].hides).toEqual({ tabs: true, items: ['demo_quick'] });
     expect(compilerIssues(last)).toEqual([]);
     fireEvent.click(within(group()!).getByRole('switch', { name: 'Tabs' }));
-    fireEvent.click(within(group()!).getByRole('switch', { name: 'Quick Links and Profile' }));
+    fireEvent.click(within(group()!).getByRole('switch', { name: 'Header Actions' }));
     expect('hides' in last.pages[2]).toBe(false);
   });
 
@@ -142,10 +142,10 @@ describe('In a wide window', () => {
 // MARK: - The app panel
 
 describe('Tabs and header buttons', () => {
-  it('Show on pages: Every page or First page only for Tabs, each button and Quick Links and Profile; footer and result line', () => {
+  it('Show on pages: Every page or First page only for Tabs, each button and Header Actions; footer and result line', () => {
     render(<Panel seen={() => {}} initial={fixture()}/>);
     const box = within(screen.getByRole('region', { name: 'Show on pages' }));
-    for (const name of ['Tabs', 'Quick Links and Profile', 'Inspect (button)', 'Palette (button)']) expect(box.getByText(name)).toBeTruthy();
+    for (const name of ['Tabs', 'Header Actions', 'Inspect (button)', 'Palette (button)']) expect(box.getByText(name)).toBeTruthy();
     expect(box.getByText('Every page: a page shows this however it is opened, at any depth. Sheets and modals never show it. A page can hide it for itself.')).toBeTruthy();
     expect(document.querySelector('[data-result-line]')?.textContent).toBe('3 shown on every page · 1 on the first page only');
     expect(screen.queryByRole('button', { name: /^Hidden on/ })).toBeNull();
@@ -160,10 +160,10 @@ describe('Tabs and header buttons', () => {
     expect('tabsVisibility' in last.navigation).toBe(false);
   });
 
-  it('writes a button\'s Show, and Quick Links and Profile\'s', () => {
+  it('writes a button\'s Show, and Header Actions\'s', () => {
     let last = fixture();
     render(<Panel seen={next => { last = next; }} initial={fixture()}/>);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Quick Links and Profile' }), { target: { value: 'first' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Header Actions' }), { target: { value: 'first' } });
     expect(last.navigation.chrome.groups[1].items[0]).toMatchObject({ id: 'demo_quick', visibility: 'root-only' });
     fireEvent.change(screen.getByRole('combobox', { name: 'Inspect (button)' }), { target: { value: 'every' } });
     expect(last.navigation.chrome.groups[0].items.find(item => item.id === 'chrome-inspect')).toMatchObject({ visibility: 'always' });

@@ -63,8 +63,3 @@ export function PrimaryButtonNode({ node }: { node: NodeOf<'primary-button'> }) 
   const enabled = useEnabled(node.enabledWhen, `${node.id}/enabled`);
   return <Pressable action={node.action} enabled={enabled} className="sh-primary-button">{node.icon && <Glyph symbol={node.icon} size={18}/>}<span>{node.title}</span></Pressable>;
 }
-/** `account-header`: an avatar and the name; the profile source is not read in the preview, so the fallback name shows. */
-export function AccountHeaderNode({ node }: { node: NodeOf<'account-header'> }) {
-  const name = node.props.fallbackName;
-  return <div className="sh-account"><span className="sh-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span><strong>{name}</strong></div>;
-}

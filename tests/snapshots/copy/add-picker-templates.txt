@@ -39,6 +39,8 @@ Vacuum / Robot Card
 A generic robot state tile and companion sheet.
 Robot Sheet
 Generic robot controls and a removable picture surface.
+To-Do / Checklist
+A checklist with quick add, completion and undo.
 Saved
 Lamp Row
 2

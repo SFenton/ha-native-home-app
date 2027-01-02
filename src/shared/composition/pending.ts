@@ -11,8 +11,8 @@ import { FORM_PRESENTATION_CAPABILITY } from './form-presentation';
  * An id is mutable until a publication that uses it has been served: changes fold into `@1`. Afterwards a change of meaning is `@2`.
  */
 export const pendingCompositionCapabilities: readonly string[] = [
-  'sh.avatar@1', COLLECTION_LIST_APPEARANCE_CAPABILITY,
+  COLLECTION_LIST_APPEARANCE_CAPABILITY,
   FORM_PRESENTATION_CAPABILITY,
-  'sh.page-chrome-hide@1', 'sh.page-wide-open@1', 'sh.pinned-create-actions@1', 'sh.room-device-expressions@1',
+  'sh.page-chrome-hide@1', 'sh.page-wide-open@1', 'sh.room-device-expressions@1',
   'sh.tabs-visibility@1', 'sh.wake-tile-face@1',
 ];

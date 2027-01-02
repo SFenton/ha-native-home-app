@@ -25,7 +25,7 @@ const button = (id: string, rail: 'eligible' | 'horizontal-only') => ({ id, type
 /** The fixture's leading menu, then the owner's trailing Quick Links and Profile, a rail-eligible button and a button that stays horizontal. */
 const withChrome = (extra: unknown[] = []): CompositionDocument => ({ ...base, navigation: { ...base.navigation, chrome: { groups: [
   ...base.navigation.chrome.groups,
-  { id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', quickLinksAction: present, profileAction: present }] },
+  { id: 'demo_utilities', placement: 'trailing', horizontal: 'separate-circles@1', vertical: 'shared@1', items: [{ id: 'demo_header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: present }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: present }}] },
   ...extra,
 ] } } }) as unknown as CompositionDocument;
 
@@ -114,7 +114,7 @@ describe('the Duo rail', () => {
 
   it('draws the initials disc in the rail as in the header, with or without a profile block; only look symbol draws the symbol', () => {
     const profileIn = (document: CompositionDocument, window: Preview2Props['window'], where: string) => mount(document, window, { house: houseFrom({ states: [{ entityId: 'person.demo_alex', name: 'Alex Demo', state: 'home' }] as never, currentUser: { id: 'u1', name: 'Alex', isOwner: false, isAdmin: false, personEntityId: 'person.demo_alex' } }) }).container.querySelector(`${where} button[aria-label=Profile]`)!;
-    const withProfile = (look: string) => withChrome().navigation.chrome.groups.map(group => ({ ...group, items: group.items.map(item => item.type === 'shell-header' ? { ...item, profile: { look } } : item) }));
+    const withProfile = (look: string) => withChrome().navigation.chrome.groups.map(group => ({ ...group, items: group.items.map(item => item.type === 'shell-header' ? { ...item, profile: { ...item.profile, look } } : item) }));
     const withLook = (look: string) => ({ ...withChrome(), navigation: { ...withChrome().navigation, chrome: { groups: withProfile(look) } } }) as unknown as CompositionDocument;
     const rail = profileIn(withChrome(), duoFolded, '.sh-rail-group');
     // No block, or `photo`: native shows the photo first, so the sim draws the fixed grey stand-in (never a real picture, initials or a name).

@@ -224,7 +224,6 @@ async function expectNothingRecorded(f: Awaited<ReturnType<typeof lab>>, saved: 
 const pendingPublicationCases = [
   ['sh.collection-list-appearance@1', 'collection-list-appearance-inset-grouped'],
   ['sh.form-presentation@1', 'form-presentation-all'],
-  ['sh.pinned-create-actions@1', 'pinned-create-actions-only'],
 ] as const;
 
 describe('publication compatibility', () => {

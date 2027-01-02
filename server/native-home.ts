@@ -1,7 +1,6 @@
 import { z } from 'zod/v4';
 import { assertJsonBounds, DocumentValidationError, entityIdSchema, jsonSchema } from '../src/shared/validation';
 import { nativeClimateRoomEntities } from '../src/shared/native-entities';
-import { nativeTodoItemSchema, nativeTodoReadSchema, choreRecord, choreRecords } from '../src/shared/native-chores';
 import type { NativeCurrentUser, NativeForecast, NativeSnapshot, NativeState } from '../src/shared/native-state';
 import { isNativeTimeZone } from '../src/shared/native-state';
 import type { Json } from '../src/shared/types';
@@ -117,7 +116,6 @@ const stateSchema = z.object({
   uvIndex: nonnegative.optional(),
   dailyForecast: z.array(forecastSchema).max(32).optional(),
   hourlyForecast: z.array(forecastSchema).max(192).optional(),
-  todoList: nativeTodoReadSchema.optional(),
 }).strict();
 
 export type NativeHouseConfig = z.infer<typeof envelopeSchema>;
@@ -153,7 +151,6 @@ function parseHouseConfig(input: unknown): NativeHouseConfig {
 
 type ReadCommand =
   | { type: 'fenton_home/house_config' | 'auth/current_user' }
-  | { type: 'todo/item/list'; entity_id: string }
   | { type: 'weather/subscribe_forecast'; entity_id: string; forecast_type: 'daily' | 'hourly' }
   | { type: 'unsubscribe_events'; subscription: number };
 type PendingRead = {
@@ -173,7 +170,6 @@ class NativeReadSession {
   private bytes = 0;
   private readonly pending = new Map<number, PendingRead>();
   private readonly retiredSubscriptions = new Set<number>();
-  private readonly retiredTodoReads = new Set<number>();
   private readonly activeSubscriptions = new Set<number>();
   private readonly ready: Promise<void>;
   private resolveReady!: () => void;
@@ -214,7 +210,6 @@ class NativeReadSession {
     clearTimeout(pending.timer);
     this.pending.delete(id);
     if (pending.command.type === 'weather/subscribe_forecast') this.retiredSubscriptions.add(id);
-    if (error && pending.command.type === 'todo/item/list') this.retiredTodoReads.add(id);
     if (error) pending.reject(error);
     else pending.resolve(value);
   }
@@ -241,7 +236,6 @@ class NativeReadSession {
     } else if (this.phase === 'ready' && typeof payload.id === 'number') {
       const pending = this.pending.get(payload.id);
       if (!pending) {
-        if (payload.type === 'result' && this.retiredTodoReads.delete(payload.id)) return;
         // Initial forecast reads can race a further update while unsubscribing.
         if (payload.type === 'event' && this.retiredSubscriptions.has(payload.id)) return;
         this.close(new HttpError(502, 'Unexpected Home Assistant WebSocket message')); return;
@@ -282,7 +276,6 @@ class NativeReadSession {
   }
   async houseConfig() { return parseHouseConfig(await this.request({ type: 'fenton_home/house_config' })); }
   currentUser() { return this.request({ type: 'auth/current_user' }, true); }
-  todoItems(entityId: string) { return this.request({ type: 'todo/item/list', entity_id: entityId }, true); }
   forecast(entityId: string, kind: 'daily' | 'hourly') {
     return this.request({ type: 'weather/subscribe_forecast', entity_id: entityId, forecast_type: kind }, true);
   }
@@ -467,23 +460,6 @@ export function projectNativeAttributes(attributes: Readonly<Record<string, unkn
   return extra.length ? Object.fromEntries(extra) : undefined;
 }
 
-/**
- * The todo list ids a draft names: every `lists[].entityId` of its `todo-collection@1` sources. The Studio reads these lists as well as the ones
- * house configuration's chores pages name, so the sim draws the draft's own sections. Ids that are not `todo.` entities are left out.
- */
-export function draftTodoIds(document: unknown): Set<string> {
-  const ids = new Set<string>();
-  const sources = isRecord(document) && Array.isArray(document.dataSources) ? document.dataSources : [];
-  for (const source of sources) {
-    if (!isRecord(source) || source.model !== 'todo-collection@1' || !isRecord(source.inputs) || !Array.isArray(source.inputs.lists)) continue;
-    for (const list of source.inputs.lists) {
-      const id = isRecord(list) && isRecord(list.entityId) ? list.entityId.value : undefined;
-      if (typeof id === 'string' && id.startsWith('todo.') && entityIdSchema.safeParse(id).success) ids.add(id);
-    }
-  }
-  return ids;
-}
-
 /** `extraReferences` are entity ids the draft names beyond house configuration's (its todo lists), so their states are carried too. */
 export function nativeHomeSnapshot(houseConfig: NativeHouseConfig, rawStates: unknown, credentials: string[], extraReferences: ReadonlySet<string> = new Set()): NativeHomeSnapshot {
   const references = houseConfigReferences(houseConfig);
@@ -573,30 +549,10 @@ function forecast(raw: unknown, kind: 'daily' | 'hourly', credentials: string[])
   return entries;
 }
 
-function todoItems(raw: unknown, credentials: string[]) {
-  if (!isRecord(raw) || !Array.isArray(raw.items) || raw.items.length > 1000) throw new HttpError(502, 'Invalid or oversized native todo collection');
-  const items = raw.items.map((item: unknown) => {
-    if (!isRecord(item)) throw new HttpError(502, 'Invalid native todo item');
-    const due = item.due_datetime ?? item.due ?? item.due_date;
-    const parsed = nativeTodoItemSchema.safeParse({
-      uid: item.uid ?? item.summary, summary: item.summary ?? '', status: item.status,
-      ...(item.description != null ? { description: item.description } : {}),
-      ...(due != null ? { due } : {}),
-    });
-    if (!parsed.success) throw new HttpError(502, 'Invalid native todo item');
-    return parsed.data;
-  });
-  if (new Set(items.map(item => item.uid)).size !== items.length) throw new HttpError(502, 'Duplicate native todo identity');
-  inspectConfig(items, new Set());
-  if (containsCredential(items, credentials)) throw new HttpError(502, 'Native todo collection contains server credentials');
-  return items;
-}
-
 export async function readNativeSnapshot(
   url: string, token: string, signal: AbortSignal, credentials: string[],
   readStates: () => Promise<unknown>,
-  /** Todo lists the draft names (`draftTodoIds`), read in addition to the chores pages' lists; the cap of 64 covers both. */
-  extraTodoIds: ReadonlySet<string> = new Set(),
+  extraReferences: ReadonlySet<string> = new Set(),
   readTimeZone?: () => Promise<string | undefined>,
 ): Promise<NativeSnapshot> {
   if (signal.aborted) throw nativeHomeAbortError(signal);
@@ -618,29 +574,12 @@ export async function readNativeSnapshot(
       optional(async () => ({ value: await session.currentUser() }), 'Current user read unavailable'),
       readTimeZone ? optional(readTimeZone, 'House time zone read unavailable; times use the browser time zone') : undefined,
     ]);
-    const snapshot = nativeHomeSnapshot(houseConfig, rawStates, credentials, extraTodoIds);
+    const snapshot = nativeHomeSnapshot(houseConfig, rawStates, credentials, extraReferences);
     if (isNativeTimeZone(timeZone)) snapshot.timeZone = timeZone;
     if (rawUser !== undefined) {
       snapshot.currentUser = await optional(async () => currentUser(rawUser.value, rawStates, credentials), 'Current user response was invalid or unsafe');
       if (!snapshot.currentUser) delete snapshot.currentUser;
     }
-    const chores = choreRecord(houseConfig.config.chores);
-    const todoIds = [...new Set([
-      ...extraTodoIds,
-      ...choreRecords(chores.pages).flatMap(page => choreRecords(page.lists).map(list => list.entityId)),
-      ...choreRecords(chores.people).flatMap(person => Object.values(choreRecord(person.summaryLists))),
-    ].filter((id): id is string => typeof id === 'string' && id.startsWith('todo.') && entityIdSchema.safeParse(id).success))];
-    if (todoIds.length > 64) {
-      warnings.push('Chores collection limit exceeded; no todo collections were read');
-    } else await Promise.all(todoIds.map(async id => {
-      const state = snapshot.states.find(state => state.entityId === id);
-      if (!state) { warnings.push(`Chores entity state unavailable for ${id}`); return; }
-      const items = await optional(async () => todoItems(await session.todoItems(id), credentials),
-        `Chores read unavailable, invalid, or oversized for ${id}`);
-      state.todoList = items === undefined
-        ? { status: 'error', message: 'Chores could not be loaded. Refresh live preview data to retry.' }
-        : { status: 'ready', items };
-    }));
     const weather = snapshot.states.filter(state => state.entityId.startsWith('weather.'));
     if (weather.length > 8) warnings.push('Weather forecast entity limit exceeded; only the first 8 referenced weather entities were read');
     await Promise.all(weather.slice(0, 8).flatMap(state => (['daily', 'hourly'] as const).map(async kind => {

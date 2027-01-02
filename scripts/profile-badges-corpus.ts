@@ -63,11 +63,11 @@ const stateChip = (rest: J = {}): J => node('status', 'status-pill', { icon: sym
 
 // MARK: Chrome
 const HEADER: J = { id: 'native-header', type: 'shell-header', visibility: 'always',
-  quickLinksAction: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' }, profileAction: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' } };
+  leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: symbol('square.grid.2x2'), action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' } }], trailing: [] };
 /** The header item, in the trailing group alone (the only place the app takes it), with a `profile` block when `profile` is given. */
 const withHeader = (profile?: J) => (envelope: J) => {
   const groups = envelope.document.navigation.chrome.groups;
-  groups.find((group: J) => group.id === 'chrome-utilities').items = [{ ...HEADER, ...(profile ? { profile } : {}) }];
+  groups.find((group: J) => group.id === 'chrome-utilities').items = [{ ...HEADER, ...(profile ? { profile: { label: 'Profile', menuLabel: 'Your Summary', action: { type: 'present', modalId: 'modal-swatch', arguments: {}, ifPresented: 'reject' }, ...profile } } : {}) }];
 };
 const chromeButton = (badge: J): ((envelope: J) => void) => envelope => {
   envelope.document.navigation.chrome.groups[0].items.find((item: J) => item.id === 'chrome-inspect').badge = badge;

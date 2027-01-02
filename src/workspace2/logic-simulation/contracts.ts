@@ -61,7 +61,7 @@ export const caseSchema = object({
     flowResponses: z.array(object({ sourceId: id, requestFingerprint: z.string().min(1), response: z.json(), at: z.iso.datetime({ offset: true }), trimmed: z.boolean() })).max(128),
     clock: clockSchema,
     previousText: z.array(object({ output: anchorSchema, text: z.string().max(16384) })).max(128),
-    viewer: object({ userId: id.optional(), isAdmin: z.boolean().optional(), personEntityId: id.optional() }).optional(),
+    viewer: object({ userId: id.optional(), isAdmin: z.boolean().optional(), personEntityId: id.optional(), name: z.string().optional() }).optional(),
     viewerPerson: answer.optional(),
   }),
   pins: z.array(pinSchema).max(512),

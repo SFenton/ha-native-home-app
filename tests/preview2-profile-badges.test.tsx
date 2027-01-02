@@ -17,7 +17,7 @@ const push = (pageId: string): J => ({ type: 'push', pageId, arguments: {}, orig
 const value = (operand: J, spoken?: J): J => ({ type: 'value', value: operand, ...(spoken ? { spoken } : {}) });
 const spokenWords: J = { type: 'format', pattern: '{count} overdue', args: { count } };
 const shownCount: J = { type: 'choose', cases: [{ when: { type: 'compare', op: 'above', left: count, right: lit(9) }, then: lit('9+') }], otherwise: { type: 'format', pattern: '{count}', args: { count } } };
-const headerItem = (profile?: J): J => ({ id: 'native-header', type: 'shell-header', visibility: 'always', quickLinksAction: { type: 'present', modalId: 'm', arguments: {}, ifPresented: 'reject' }, profileAction: { type: 'present', modalId: 'm', arguments: {}, ifPresented: 'reject' }, ...(profile ? { profile } : {}) });
+const headerItem = (profile?: J): J => ({ id: 'native-header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: { type: 'sf-symbol', name: 'square.grid.2x2', rendering: 'canonical', unavailable: 'fallback' }, action: { type: 'present', modalId: 'm', arguments: {}, ifPresented: 'reject' } }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action: { type: 'present', modalId: 'm', arguments: {}, ifPresented: 'reject' } }, ...(profile ? { profile: { label: 'Profile', menuLabel: 'Your Summary', action: { type: 'present', modalId: 'm', arguments: {}, ifPresented: 'reject' }, ...profile } } : {}) });
 
 interface Setup { sensor?: string; chrome?: J[]; tabs?: J[]; person?: string; viewer?: boolean }
 /** Draws a one-page document with extra sources the cases read. */
@@ -29,7 +29,7 @@ function draw(components: J[], setup: Setup = {}) {
     { id: 'room-state', kind: 'ha-entity', entityId: lit('switch.demo_room') }],
   navigation: { ...home.navigation, tabs, chrome: { groups }, initialPageId: base.id, initialTabId: null }, pages: [{ ...base, toolbar: { type: 'inherit' }, components }], modals: [] } as unknown as CompositionDocument;
   const states = [{ entityId: 'sensor.demo_temp', name: 'Temp', state: sensor }, { entityId: 'person.demo_alex', name: person, state: 'home' }, { entityId: 'person.demo_blair', name: 'Blair', state: 'home' }, { entityId: 'switch.demo_room', name: 'Room', state: 'on' }];
-  const house = houseFrom({ states: states as never, currentUser: viewer ? { id: 'u1', name: 'Alex', isOwner: false, isAdmin: false, personEntityId: 'person.demo_alex' } : undefined });
+  const house = houseFrom({ states: states as never, currentUser: viewer ? { id: 'u1', name: 'Alex Demo', isOwner: false, isAdmin: false, personEntityId: 'person.demo_alex' } : undefined });
   return render(<Preview2 document={document} mode="use" surface={{ kind: 'page', id: base.id }} onSurfaceChange={vi.fn()} onSelect={vi.fn()}
     window={previewWindows[0]} bezel={false} house={house} overlay={emptyOverlay} onOverlayChange={vi.fn()}/>).container;
 }

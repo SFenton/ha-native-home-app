@@ -46,31 +46,6 @@ describe('configured live adapters', () => {
     expect(legacyManifest(compileCompositionDocument(fixture().document).capabilities)).toEqual(firstSliceCapabilities);
   });
 
-  it('authors todo count sources with exact capability and strict list targets', () => {
-    const publication = fixture();
-    publication.document.dataSources.push({
-      id: 'source-chores', kind: 'model', model: 'todo-counts@1',
-      inputs: { lists: [{ entityId: { type: 'literal', value: 'todo.demo_unit' }, overdue: true }] },
-      labels: { openSuffix: 'open', overdueSuffix: 'late', separator: ' / ', zeroText: 'All clear',
-        loadingText: 'Loading', unavailableText: 'Unavailable' },
-    });
-    const text = publication.document.pages[2].components[0];
-    if (text.type !== 'text') throw Error('Fixture shape changed');
-    text.props.value = { type: 'read', from: { type: 'source', sourceId: 'source-chores', path: ['stateText'] }, as: 'string', missing: 'unavailable' };
-    issue(() => validateCompositionPublication(publication), 'capability_manifest_mismatch');
-    publication.capabilities = compileCompositionDocument(publication.document).capabilities;
-    expect(legacyManifest(publication.capabilities)).toEqual([...firstSliceCapabilities, 'sh.todo-counts@1'].sort());
-    expect(validateCompositionPublication(publication).document).toEqual(publication.document);
-    const schema = JSON.stringify(z.toJSONSchema(compositionDocumentSchema, { target: 'draft-7' }));
-    for (const field of ['todo-counts@1', 'overdueSuffix', 'zeroText', 'overdue']) expect(schema).toContain(`"${field}"`);
-    const source = publication.document.dataSources.at(-1)!;
-    if (source.kind !== 'model' || source.model !== 'todo-counts@1') throw Error('Expected todo counts');
-    source.inputs.lists.push(structuredClone(source.inputs.lists[0]));
-    issue(() => compileCompositionDocument(publication.document), 'invalid_combination', '/document/dataSources/2/inputs/lists/1/entityId/value');
-    source.inputs.lists.pop();
-    source.inputs.lists[0].entityId.value = 'sensor.demo_unit';
-    issue(() => compileCompositionDocument(publication.document), 'invalid_combination', '/document/dataSources/2/inputs/lists/0/entityId/value');
-  });
   it('authors a strictly configured sprinkler state source with exact capability and typed reads', () => {
     const publication = fixture();
     const literal = (value: string) => ({ type: 'literal' as const, value });
@@ -143,33 +118,6 @@ describe('configured live adapters', () => {
     if (text.props.value.type !== 'read') throw Error('Expected read');
     text.props.value.from.path = ['traveler'];
     issue(() => compileCompositionDocument(document), 'invalid_reference', '/document/pages/2/components/0/props/value/from/path');
-  });
-  it('negotiates a private account header without accepting personal snapshots or scalar reads', () => {
-    const publication = fixture(), document = publication.document;
-    document.dataSources.push({ id: 'private-account', kind: 'model', model: 'profile-account@1' });
-    document.pages[2].components.push({
-      id: 'account-card', title: 'Account', type: 'account-header', layout: { span: 1 },
-      binding: { sourceId: 'private-account', projection: 'profile-account@1' },
-      props: { fallbackName: 'Signed In', loadingText: 'Loading account', unavailableText: 'Account unavailable' },
-    });
-    issue(() => validateCompositionPublication(publication), 'capability_manifest_mismatch');
-    publication.capabilities = compileCompositionDocument(document).capabilities;
-    expect(legacyManifest(publication.capabilities)).toEqual([...firstSliceCapabilities, 'sh.profile-account@1'].sort());
-    expect(validateCompositionPublication(publication).document).toEqual(document);
-    const input = JSON.parse(JSON.stringify(document));
-    input.dataSources[2].token = 'not-a-token';
-    issue(() => compileCompositionDocument(input), 'unknown_field', '/document/dataSources/2/token');
-    delete input.dataSources[2].token;
-    input.dataSources[2].name = 'Synthetic';
-    issue(() => compileCompositionDocument(input), 'unknown_field', '/document/dataSources/2/name');
-    delete input.dataSources[2].name;
-    input.pages[2].components[1].binding.sourceId = 'source-power';
-    issue(() => compileCompositionDocument(input), 'binding_type', '/document/pages/2/components/1/binding/sourceId');
-    input.pages[2].components[1].binding.sourceId = 'missing';
-    issue(() => compileCompositionDocument(input), 'invalid_reference', '/document/pages/2/components/1/binding/sourceId');
-    input.pages[2].components[1].binding.sourceId = 'private-account';
-    input.pages[2].components[0].props.value.from.sourceId = 'private-account';
-    issue(() => compileCompositionDocument(input), 'invalid_reference', '/document/pages/2/components/0/props/value/from/path');
   });
   it('negotiates delivered activity presentation without granting engine actions', () => {
     const activity = {

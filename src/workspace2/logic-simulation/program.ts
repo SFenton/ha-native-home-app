@@ -30,7 +30,7 @@ export interface SimulationProgram {
   readonly roots: readonly SimulationRoot[];
   readonly flows: ReadonlyMap<string, PipelineInputs>;
   readonly reads: readonly Omit<ReadCapture, 'answer'>[];
-  readonly viewerFields: ReadonlySet<'userId' | 'isAdmin' | 'personEntityId'>;
+  readonly viewerFields: ReadonlySet<'userId' | 'isAdmin' | 'personEntityId' | 'name'>;
   readonly viewerPerson: boolean;
   readonly sourceEntities: Readonly<Record<string, string>>;
 }
@@ -81,7 +81,7 @@ export function createSimulationProgram(graphs: readonly LogicGraph[], options: 
     });
   }
   const reads = new Map<string, Omit<ReadCapture, 'answer'>>();
-  const viewerFields = new Set<'userId' | 'isAdmin' | 'personEntityId'>();
+  const viewerFields = new Set<'userId' | 'isAdmin' | 'personEntityId' | 'name'>();
   let viewerPerson = false;
   const scan = (node: Record<string, unknown>) => {
     const sourceId = typeof node.sourceId === 'string' ? node.sourceId : undefined;
@@ -95,7 +95,7 @@ export function createSimulationProgram(graphs: readonly LogicGraph[], options: 
       const capture = { sourceId: from.sourceId, path: from.path }; reads.set(readKey(capture), capture);
     }
     if (node.type === 'viewer') {
-      if (node.field === 'userId' || node.field === 'isAdmin' || node.field === 'personEntityId') viewerFields.add(node.field);
+      if (node.field === 'userId' || node.field === 'isAdmin' || node.field === 'personEntityId' || node.field === 'name') viewerFields.add(node.field);
       if (node.isAdmin !== undefined) viewerFields.add('isAdmin');
       if (node.userIds !== undefined) viewerFields.add('userId');
     }

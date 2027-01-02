@@ -119,7 +119,7 @@ describe('Preview2 node registry', () => {
     expect(css).not.toContain('.sh-stack-body[data-axis=horizontal] > .sh-node:is([data-type=row], [data-type=bound-control])');
   });
   it('draws every phase-1 node type from a fixture node, and no placeholder for it', () => {
-    expect([...drawnTypes]).toEqual(expect.arrayContaining([...phaseOne, 'account-header', ...deviceTypes]));
+    expect([...drawnTypes]).toEqual(expect.arrayContaining([...phaseOne,  ...deviceTypes]));
     for (const type of phaseOne) {
       const hit = find(type);
       expect(hit, `a fixture node of type ${type}`).toBeDefined();
@@ -132,10 +132,9 @@ describe('Preview2 node registry', () => {
     }
   });
 
-  it('draws the account header with its fallback name', () => {
+  it('draws an avatar with its title', () => {
     const base = find('text')!.document;
-    const node = { id: 'who', title: 'Who', type: 'account-header', layout: { span: 1 }, binding: { sourceId: 'x', projection: 'profile-account@1' },
-      props: { fallbackName: 'Sam', loadingText: 'Loading', unavailableText: 'Unavailable' } } as CompositionNode;
+    const node = { id: 'who', title: 'Sam', type: 'avatar', layout: { span: 1 }, props: { person: { type: 'viewer' }, size: 'large' } } as CompositionNode;
     mount(pageOf(base, [node]));
     expect(screen.getByText('Sam')).toBeTruthy();
   });

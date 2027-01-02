@@ -8,6 +8,7 @@ import { newDialControl } from '../../shared/composition/dial-control-edit';
 import { templates, templateById, quickAddTemplate, installTemplate, registeredTemplate, templateRef, type MakerTemplate } from '../../shared/composition/templates';
 import { templateSheet } from '../../shared/composition/templates/sheet';
 
+export const templateCategoryLabels = { lighting: 'Lighting', power: 'Power', security: 'Security', sensors: 'Sensors', openings: 'Openings', cleaning: 'Cleaning', cameras: 'Cameras', layout: 'Layout', weather: 'Weather', lists: 'Lists' } as const;
 
 /** An SF Symbol reference as the document stores it. */
 export const symbol = (name: string) => ({ type: 'sf-symbol' as const, name, rendering: 'canonical' as const, unavailable: 'fallback' as const });

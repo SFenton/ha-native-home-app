@@ -3,7 +3,7 @@ import { ChevronsUpDown } from 'lucide-react';
 import type { TabBar as TabBarSetting } from '../../shared/composition/schema';
 import { tabBarOf } from '../../shared/composition/layout-blocks';
 import { useRender } from '../render-context';
-import { Glyph } from './shared';
+import { Badge, Glyph, useBadge } from './shared';
 import type { NodeOf } from './shared';
 
 type Tab = NodeOf<'local-tabs'>['tabs'][number];
@@ -24,11 +24,18 @@ export function tabForm(setting: TabBarSetting, tabs: readonly Pick<Tab, 'icon'>
 
 /** One segment: its title, its icon and its badge, by the form. An icon-only segment keeps the title as its accessible name. */
 function Segment({ tab, form, selected, onChoose, areaKey }: { tab: Tab; form: TabForm; selected: boolean; onChoose(): void; areaKey?: string }) {
-  return <button type="button" role="tab" aria-selected={selected} aria-label={form === 'icons' ? tab.label : undefined} data-form={form} data-sel={areaKey}
+  const badge = useBadge(tab.badge, areaKey ? `${areaKey}/badge` : tab.id);
+  return <button type="button" role="tab" aria-selected={selected} aria-label={form === 'icons' ? [tab.label, badge.spoken].filter(Boolean).join(', ') : badge.spoken ? `${tab.label}, ${badge.spoken}` : undefined} data-form={form} data-sel={areaKey}
     onClick={onChoose}>
     {form !== 'titles' && tab.icon && <Glyph symbol={tab.icon} size={form === 'icons-and-titles' ? 20 : 18}/>}
     {form !== 'icons' && <span className="sh-seg-title">{tab.label}</span>}
+    <Badge badge={badge}/>
   </button>;
+}
+
+function MenuTab({ tab, selected, onChoose }: { tab: Tab; selected: boolean; onChoose(): void }) {
+  const badge = useBadge(tab.badge, `menu-tab:${tab.id}`);
+  return <button type="button" role="menuitemradio" aria-checked={selected} aria-label={badge.spoken ? `${tab.label}, ${badge.spoken}` : undefined} onClick={onChoose}>{tab.label}<Badge badge={badge}/></button>;
 }
 
 /**
@@ -39,14 +46,15 @@ export function TabBar({ node, tabs, active, onChoose, selectable }: { node: Nod
   const ctx = useRender();
   const setting = tabBarOf(node.props);
   const regular = ctx.fold?.regular === true;
-  const form = tabForm(setting, tabs, { regular, largeText: ctx.largeText === true, badged: tabs.some(tab => (tab as { badge?: unknown }).badge !== undefined) });
+  const form = tabForm(setting, tabs, { regular, largeText: ctx.largeText === true, badged: tabs.some(tab => tab.badge !== undefined) });
   const menuId = useId();
   const [open, setOpen] = useState(false);
   const current = tabs.find(tab => tab.id === active) ?? tabs[0];
+  if (tabs.length <= 1) return null;
   if (form === 'menu') return <div className="sh-tab-bar sh-tab-menu" data-placement={setting.placement} data-form="menu">
     <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(value => !value)}><span>{current.label}</span><ChevronsUpDown size={14} aria-hidden="true"/></button>
-    {open && <div id={menuId} role="menu">{tabs.map(tab => <button key={tab.id} type="button" role="menuitemradio" aria-checked={tab.id === current.id}
-      onClick={() => { setOpen(false); onChoose(tab.id); }}>{tab.label}</button>)}</div>}
+    {open && <div id={menuId} role="menu">{tabs.map(tab => <MenuTab key={tab.id} tab={tab} selected={tab.id === current.id}
+      onChoose={() => { setOpen(false); onChoose(tab.id); }}/>)}</div>}
   </div>;
   return <div className="sh-segments sh-tab-bar" role="tablist" aria-label={node.title} data-placement={setting.placement} data-form={form}>
     {tabs.map(tab => <Segment key={tab.id} tab={tab} form={form} selected={tab.id === current.id} onChoose={() => onChoose(tab.id)}

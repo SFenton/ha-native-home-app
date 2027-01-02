@@ -242,7 +242,7 @@ export class HomeAssistantClient {
       throw error;
     }
   }
-  async nativeHome(callerSignal?: AbortSignal, draftTodoLists: ReadonlySet<string> = new Set()): Promise<NativeHomeSnapshot> {
+  async nativeHome(callerSignal?: AbortSignal, extraReferences: ReadonlySet<string> = new Set()): Promise<NativeHomeSnapshot> {
     if (!this.configured || !this.websocketUrl || !this.token) throw new HttpError(503, 'Home Assistant is not configured');
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(new DOMException('Native home snapshot timed out', 'TimeoutError')), 8000);
@@ -250,7 +250,7 @@ export class HomeAssistantClient {
     try {
       const snapshot = await readNativeSnapshot(
         this.websocketUrl, this.token, signal, [this.config.haToken ?? '', this.config.supervisorToken ?? '', this.config.authToken ?? ''],
-        () => this.request('/api/states', 'GET', undefined, signal, 4 * 1024 * 1024), draftTodoLists,
+        () => this.request('/api/states', 'GET', undefined, signal, 4 * 1024 * 1024), extraReferences,
         () => this.houseTimeZone(signal),
       );
       this.connected = true;

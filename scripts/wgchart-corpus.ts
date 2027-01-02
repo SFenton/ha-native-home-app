@@ -173,7 +173,7 @@ bad('chart-point-value-text', 'A point\'s value is a number or null.', { series:
 bad('chart-point-label-missing', 'A point has its label.', { series: { type: 'literal', points: [{ value: 5 }] } }, { code: 'missing_required', pointer: at(0, '/props/series/points/0/label') });
 bad('chart-point-extra-field', 'A point has a label and a value only.', { series: { type: 'literal', points: [{ label: 'a', value: 5, tone: 'x' }] } }, { code: 'unknown_field', pointer: at(0, '/props/series/points/0/tone') });
 bad('chart-domain-missing', 'A chart says its domain.', { domain: undefined }, { code: 'missing_required', pointer: at(0, '/props/domain') });
-bad('chart-domain-type-unknown', 'The domains are ceiling, fixed and two-step.', { domain: { type: 'auto' } }, { code: 'unknown_variant', pointer: at(0, '/props/domain/type') });
+bad('chart-domain-type-unknown', 'The domains are ceiling, fixed and two-step.', { domain: { type: 'unknown' } }, { code: 'unknown_variant', pointer: at(0, '/props/domain/type') });
 bad('chart-domain-ceiling-min-over-max', 'A ceiling cannot be asked to be at least more than it may be.', { domain: { type: 'ceiling', step: 10, min: 100, max: 10 } }, { code: 'invalid_value', pointer: at(0, '/props/domain/max') });
 bad('chart-domain-ceiling-step-zero', 'The step of a ceiling is above 0.', { domain: { type: 'ceiling', step: 0, min: 10, max: 100 } }, { code: 'limit_exceeded', pointer: at(0, '/props/domain/step') });
 bad('chart-domain-ceiling-step-missing', 'A ceiling has its step.', { domain: { type: 'ceiling', min: 10, max: 100 } }, { code: 'missing_required', pointer: at(0, '/props/domain/step') });

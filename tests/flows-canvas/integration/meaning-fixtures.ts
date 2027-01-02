@@ -81,7 +81,7 @@ export function valid(document: CompositionDocument) {
 export function meaningFixture(kind: string, policy: 'fallback' | 'keep' = 'fallback') {
   const { document: original, slot } = fixture(kind === 'private sources' ? 'component parameters' : kind === 'id and type arguments' ? 'nested operand' : kind);
   let document = replaceAt(original, kind.startsWith('component') || kind === 'private sources'
-    ? ['componentLibrary', 0, 'node', 'props', 'titleProviderId'] : ['pages', 0, 'components', 0, 'props', 'titleProviderId'], 'source-b');
+    ? ['componentLibrary', 0, 'node', 'props', 'title', 'from', 'sourceId'] : ['pages', 0, 'components', 0, 'props', 'title', 'from', 'sourceId'], 'source-b');
   if (kind === 'id and type arguments') {
     document = replaceAt(document, ['logicLibrary', 1, 'params'], [...document.logicLibrary![1].params, { name: 'id', kind: 'text' }, { name: 'type', kind: 'text' }]);
     document = replaceAt(document, [...slot, 'value', 'args'], { ...valueAt(document, [...slot, 'value', 'args']) as object, id: 'not-a-node', type: 'literal' });

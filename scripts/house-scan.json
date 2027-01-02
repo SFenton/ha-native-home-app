@@ -9,7 +9,7 @@
     "src/shared/native-entities.ts": 5,
     "tests/allowed-hosts.test.ts": 3,
     "tests/native-entities.test.ts": 4,
-    "tests/native-state.test.ts": 14,
+    "tests/native-state.test.ts": 12,
     "tests/preview2-projections.test.ts": 1,
     "tests/server.test.ts": 6
   },
@@ -38,8 +38,8 @@
           "src/": 18
         },
         "chore": {
-          "server/": 20,
-          "src/": 49
+          "server/": 2,
+          "src/": 26
         },
         "garage door": {
           "src/": 10
@@ -48,7 +48,7 @@
           "src/": 34
         },
         "grocery": {
-          "src/": 8
+          "src/": 2
         },
         "hot flash": {
           "src/": 21
@@ -74,7 +74,7 @@
         },
         "vacation": {
           "server/": 1,
-          "src/": 55
+          "src/": 51
         },
         "vacuum": {
           "server/": 2,

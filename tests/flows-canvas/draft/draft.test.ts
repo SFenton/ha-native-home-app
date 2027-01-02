@@ -91,7 +91,7 @@ describe('D-binding: each use resolves only its source-valued tile field', () =>
     const bound = bindLogicUse(document, selector);
     expect(get(bound, '/pages/0/components/1/props/subtitle/value/args/source')).toBe('source-b');
     expect(get(bound, '/logicUseBindings/0/logicId')).toBe('tile-label');
-    const moved = replacePointer(bound, '/pages/0/components/1/props/titleProviderId', 'source-a');
+    const moved = replacePointer(bound, '/pages/0/components/1/props/title/from/sourceId', 'source-a');
     const unbound = unbindLogicUse(moved, 0);
     expect(get(unbound, '/pages/0/components/1/props/subtitle/value/args/source')).toBe('source-a');
     expect(get(unbound, '/logicUseBindings')).toEqual([]);
@@ -119,7 +119,7 @@ describe('D-binding: each use resolves only its source-valued tile field', () =>
     ['/logicUseBindings/0/argument', 'missing', '/document/logicUseBindings/0/argument'],
     ['/logicLibrary/0/params/0/kind', 'text', '/document/logicUseBindings/0/argument'],
     ['/logicUseBindings/0/from/field', '/action/pageId', '/document/logicUseBindings/0/from/field'],
-    ['/pages/0/components/0/props/titleProviderId', 12, '/document/logicUseBindings/0/from/field'],
+    ['/pages/0/components/0/props/title/from/sourceId', 12, '/document/logicUseBindings/0/from/field'],
     ['/pages/0/components/0/props/subtitle/value', { type: 'literal', value: 'no longer a ref' }, '/document/logicUseBindings/0/use'],
     ['/pages/0/components/0/props/subtitle/value/logicId', 'removed', '/document/logicUseBindings/0/logicId'],
     ['/pages/0/components/0/props/subtitle/value/args/source', 7, '/document/pages/0/components/0/props/subtitle/value/args/source'],
@@ -131,7 +131,7 @@ describe('D-binding: each use resolves only its source-valued tile field', () =>
     const document = draftDocument();
     expect(failure({ ...document, logicUseBindings: [binding('tile-a'), binding('tile-a')] })).toContainEqual({ code: 'invalid_combination', pointer: '/document/logicUseBindings/1' });
     expect(failure({ ...document, logicUseBindings: [{ ...binding('tile-a'), unexpected: true }] })).toContainEqual({ code: 'unknown_field', pointer: '/document/logicUseBindings/0/unexpected' });
-    expect(failure({ ...document, logicUseBindings: [{ ...binding('tile-a'), from: { kind: 'ancestor', field: '/props/titleProviderId' } }] })[0].pointer).toBe('/document/logicUseBindings/0/from/kind');
+    expect(failure({ ...document, logicUseBindings: [{ ...binding('tile-a'), from: { kind: 'ancestor', field: '/props/title/from/sourceId' } }] })[0].pointer).toBe('/document/logicUseBindings/0/from/kind');
     expect(failure({ ...document, logicUseBindings: Array.from({ length: MAX_LOGIC_USE_BINDINGS + 1 }, () => binding('tile-a')) })).toContainEqual({ code: 'limit_exceeded', pointer: '/document/logicUseBindings' });
     const duplicate = { ...document, pages: [{ ...document.pages[0], components: [tile('tile-a', 'source-a'), tile('tile-a', 'source-b')] }] };
     expect(failure(duplicate)[0].pointer).toBe('/document/logicUseBindings/0/use');
@@ -146,7 +146,7 @@ describe('D-binding: each use resolves only its source-valued tile field', () =>
     expect(failure(fakeTile)[0].pointer).toBe('/document/logicUseBindings/0/from/field');
   });
 
-  it.each(['props/titleProviderId', 'props//titleProviderId', '/props/titleProviderId/', '//props///titleProviderId//'])('carries tile settings through component field %s and private-source remapping', field => {
+  it.each(['props/title/from/sourceId', 'props//title/from/sourceId', '/props/title/from/sourceId/', '//props///title/from/sourceId//'])('carries tile settings through component field %s and private-source remapping', field => {
     const document = draftDocument(), doc = componentDocument(document.id, field);
     const component = doc.componentLibrary[0], uses = doc.pages[0].components;
     const compiled = compileCompositionDocument(doc), drawn = expandDocument(compiled.expanded);
@@ -199,7 +199,7 @@ describe('D-strip and compiler provenance', () => {
     const root = '/pages/0/components/1/props/subtitle/value';
     expect(result.sourceMap).toContainEqual({
       pointer: `${root}/from/sourceId`, authoredPointer: `${root}/args/source`, usePointer: root,
-      bindingPointer: '/logicUseBindings/1', sourcePointer: '/pages/0/components/1/props/titleProviderId',
+      bindingPointer: '/logicUseBindings/1', sourcePointer: '/pages/0/components/1/props/title/from/sourceId',
     });
     expect(result.sourceMap).toContainEqual({ pointer: root, authoredPointer: '/logicLibrary/0/body', usePointer: root });
     const walk = (value: unknown, path: string) => {

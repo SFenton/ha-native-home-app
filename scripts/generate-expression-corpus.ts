@@ -161,7 +161,7 @@ const needsIds: Record<string, string> = {
 };
 const shipped = shippedCapabilities(root);
 // `tile-ink-default-` belongs to its own generator: the grammar2 family `tile-ink` must not claim it by prefix.
-const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-presentation|stack-background-action)-/.test(String(file));
+const own = (file: unknown) => new RegExp(`^(accept|reject)/(pending-)?(${FAMILIES.join('|')})-`).test(String(file)) && !/^(accept|reject)\/(pending-)?(tile-ink-default|repeat-presentation|repeat-collection|stack-background-action|stack-single-pane)(?:-|\.)/.test(String(file));
 const index = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { cases: J[] };
 const previous = index.cases;
 index.cases = [];
@@ -310,7 +310,7 @@ evaluations.push(...countEvaluations as Evaluation[]);
 evaluations.push(...foldSidesEvaluations as Evaluation[]);
 const evaluationRoot = path.join(root, 'evaluation');
 mkdirSync(evaluationRoot, { recursive: true });
-for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json') && !name.startsWith('form-flow-') && !name.startsWith('action-engine-') && !name.startsWith('repeat-collection-') && !name.startsWith('page-visits-')) unlinkSync(path.join(evaluationRoot, name));
+for (const name of readdirSync(evaluationRoot)) if (name.endsWith('.json') && !name.startsWith('form-flow-') && !name.startsWith('action-engine-') && !name.startsWith('repeat-collection-') && !name.startsWith('page-visits-') && !name.startsWith('w18-') && !name.startsWith('bound-v2-')) unlinkSync(path.join(evaluationRoot, name));
 const seen = new Set<string>();
 for (const entry of evaluations) {
   if (seen.has(entry.name)) throw new Error(`duplicate evaluation ${entry.name}`);

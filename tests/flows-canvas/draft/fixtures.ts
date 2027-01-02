@@ -17,14 +17,14 @@ export const privateSourceFixture = {
 export function tile(id: string, sourceId: string) {
   return {
     id, type: 'navigation-tile', title: id, icon: compositionSymbol(), layout: { span: 1 },
-    props: { selected: 'navigation-path', titleProviderId: sourceId, subtitle: { type: 'expr', value: use() } },
+    props: { selected: 'navigation-path', title: { type: 'read', from: { type: 'source', sourceId, path: ['state'] }, as: 'string', missing: 'unavailable' }, subtitle: { type: 'expr', value: use() } },
     action: { type: 'push', pageId: 'page-home', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
   };
 }
 export const binding = (nodeId: string): StoredLogicUseBinding => ({
   use: { kind: 'page', id: 'page-home', nodeId, field: useField },
   logicId: 'tile-label',
-  argument: 'source', from: { kind: 'use-tile', field: '/props/titleProviderId' },
+  argument: 'source', from: { kind: 'use-tile', field: '/props/title/from/sourceId' },
 });
 export function draftDocument(id = 'draft-fixture') {
   const base = createCompositionDocument(id);
@@ -39,7 +39,7 @@ export function draftDocument(id = 'draft-fixture') {
   };
 }
 
-export function componentDocument(id = 'draft-fixture', field = 'props/titleProviderId') {
+export function componentDocument(id = 'draft-fixture', field = 'props/title/from/sourceId') {
   const document = draftDocument(id);
   const component = {
     id: 'saved-tile', name: 'Saved tile', params: [{ name: 'source', kind: 'source-id', label: 'Entity' }],

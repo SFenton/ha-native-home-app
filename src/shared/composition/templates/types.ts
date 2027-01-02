@@ -3,9 +3,9 @@ import type { LocalField } from '../shell';
 import type { StateStyleDefinition } from '../state-styles';
 import type { Json } from '../../types';
 
-export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras' | 'layout' | 'weather' | 'media';
+export type TemplateCategory = 'lighting' | 'power' | 'security' | 'sensors' | 'openings' | 'cleaning' | 'cameras' | 'layout' | 'weather' | 'media' | 'lists';
 export interface TemplateEntity { entityId: string; deviceClass?: string }
-export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image', 'section', 'status-rail', 'carousel', 'repeat', 'linear-gauge', 'chart', 'dial', 'arc-track', 'local-tabs', 'picture-surface'] as const;
+export const TEMPLATE_NODE_TYPES = ['stack', 'symbol', 'text', 'shape', 'tile-grid', 'state-tile', 'overlay', 'video', 'bound-control', 'primary-button', 'status-pill', 'remote-image', 'section', 'row', 'status-rail', 'carousel', 'repeat', 'linear-gauge', 'chart', 'dial', 'arc-track', 'local-tabs', 'picture-surface'] as const;
 export type TemplateNode = Extract<CompositionNode, { type: typeof TEMPLATE_NODE_TYPES[number] }>;
 export interface TemplateQuestion {
   readonly param: string;

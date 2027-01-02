@@ -10,7 +10,7 @@ function fixture(): CompositionDocument {
   const document: CompositionDocument = JSON.parse(readFileSync('tests/fixtures/composition-first-slice.json', 'utf8')).document;
   document.pages[2].components = [
     { id: 'list', title: 'Tasks', type: 'collection', layout: { span: 1 },
-      props: { providerId: 'tasks', template: 'todo', loadingText: 'Loading', emptyText: 'No Tasks' },
+      props: { providerId: 'tasks', template: 'inventory', loadingText: 'Loading', emptyText: 'No Tasks' },
       selection: { type: 'push', pageId: document.pages[1].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' } },
     { id: 'editor', title: 'Edit Task', type: 'form', layout: { span: 1 },
       props: { providerId: 'task-edit', saveLabel: 'Save', selectionOnly: false,
@@ -120,7 +120,7 @@ describe('record composition contracts', () => {
         code: 'invalid_combination', pointer: '/document/pages/2/components/0/props/listAppearance',
       });
     }
-    collection.props.template = 'todo';
+    collection.props.template = 'inventory';
     (collection.props as Record<string, unknown>).listAppearance = 'plain';
     expect(compositionDocumentSchema.safeParse(document).success).toBe(false);
   });
@@ -192,20 +192,11 @@ describe('record composition contracts', () => {
     const document = fixture();
     const action = { type: 'present', modalId: document.modals[0].id, arguments: {}, ifPresented: 'reject' } as const;
     document.navigation.chrome.groups[1].items = [{
-      id: 'native-header', type: 'shell-header', visibility: 'always', quickLinksAction: action, profileAction: action,
+      id: 'native-header', type: 'shell-header', visibility: 'always', leading: [{ id: 'quickLinks.open', label: 'Quick Links', menuLabel: 'Quick Links', icon: document.pages[0].icon, action }], trailing: [], profile: { label: 'Profile', menuLabel: 'Your Summary', action },
     }];
-    expect(compileCompositionDocument(document).capabilities).toContain('sh.shell-header@1');
+    expect(compileCompositionDocument(document).capabilities).toContain('sh.shell-header@2');
     document.navigation.chrome.groups.push({ ...document.navigation.chrome.groups[1], id: 'extra', items: [] });
     expect(() => compileCompositionDocument(document)).toThrow();
-  });
-  it('negotiates provider-owned navigation titles and canonical chore families', () => {
-    const document = fixture();
-    document.pages[2].components = [{
-      id: 'list-link', title: 'Tasks', type: 'navigation-tile', icon: document.pages[0].icon, layout: { span: 1 },
-      props: { titleProviderId: 'demo-items', selected: 'navigation-path', subtitle: { type: 'literal', value: '' } },
-      action: { type: 'push', pageId: document.pages[0].id, arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' },
-    }];
-    expect(compileCompositionDocument(document).capabilities).toContain('sh.collection-navigation@1');
   });
   it('rejects unknown form controls, open properties, duplicate fields and unsafe success actions', () => {
     const document = fixture();

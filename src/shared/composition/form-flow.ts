@@ -260,6 +260,7 @@ export interface FormFlowCheckOptions {
   refreshSourceIds?: ReadonlySet<string>;
   providerIds?: ReadonlySet<string>;
   providerReference?(id: string, pointer: string): void;
+  recordsReference?(id: string, pointer: string): void;
   sourceReference?(id: string, pointer: string): void;
   sources?: ReadonlyMap<string, unknown>;
   expression?(facts: ExpressionFacts): void;
@@ -409,7 +410,7 @@ export function checkFormFlow(flow: FormFlow, pointer: string, issues: Compositi
   });
   flow.draft.forEach((draft, index) => {
     if (draft.optionsFrom?.from.type === 'source' && options.sources) checkStructuredRead(draft.optionsFrom.from, at(pointer, 'draft', index, 'optionsFrom', 'from'), options.sources, issues, options.sourceReference);
-    if (draft.optionsFrom?.from.type === 'records') options.providerReference?.(draft.optionsFrom.from.providerId, at(pointer, 'draft', index, 'optionsFrom', 'from', 'providerId'));
+    if (draft.optionsFrom?.from.type === 'records') options.recordsReference?.(draft.optionsFrom.from.providerId, at(pointer, 'draft', index, 'optionsFrom', 'from', 'providerId'));
     if (draft.fields && new Set(draft.fields.map(field => field.key)).size !== draft.fields.length) add('duplicate_id', at(pointer, 'draft', index, 'fields'));
   });
   if (flow.draft.reduce((total, draft) => total + (draft.kind === 'records' ? (draft.maxItems ?? 0) * (draft.fields?.length ?? 0) : 0), 0) > 400) add('limit_exceeded', at(pointer, 'draft'));

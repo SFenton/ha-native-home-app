@@ -93,11 +93,6 @@ export function SettingsControlNode({ node }: { node: NodeOf<'settings-control'>
     case 'feedback-media': return row(<><span className="sh-row-glyph"><Glyph symbol={{ name: 'paperclip' }} size={20}/></span>{copy()}<ChevronRight size={16} aria-hidden="true"/></>, { className: 'sh-pressable' });
     case 'location-account': return row(<>{glyph}{copy()}{value(undefined, true)}</>, { action: props.destination });
     case 'profile-person': return row(<>{glyph}<span className="sh-avatar sh-dv-avatar" aria-hidden="true">{node.title.charAt(0).toUpperCase()}</span>{copy()}</>);
-    case 'profile-people': {
-      const home = [...(house.states?.values() ?? [])].filter(state => state.entityId.startsWith('person.') && state.state === 'home');
-      return row(<>{copy()}<span className="sh-dv-people">{home.map(person => <span key={person.entityId} className="sh-avatar sh-dv-avatar" title={person.name}>{(person.name || person.entityId).charAt(0).toUpperCase()}</span>)}
-        {home.length === 0 && <span className="sh-row-value">Nobody</span>}</span></>);
-    }
     case 'ha-settings': case 'ha-web': return row(<>{glyph}{copy()}<ChevronRight size={16} aria-hidden="true"/></>, { className: 'sh-pressable' });
     case 'ha-value': return row(<>{copy()}{value(props.item === 'connection' && house.states ? 'Connected' : props.item === 'role' && house.viewer ? house.viewer.isAdmin ? 'Administrator' : 'Resident' : undefined)}</>);
     default: return row(<>{copy()}</>);

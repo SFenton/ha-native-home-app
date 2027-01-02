@@ -1,6 +1,6 @@
 import { type CompositionNode } from '../../shared/composition/schema';
 import { BoundControlNode, LocalControlNode } from './controls';
-import { AccountHeaderNode, InfoBoxNode, PrimaryButtonNode, RowNode, SettingsLinkNode, StatusPillNode, TextNode } from './content';
+import { InfoBoxNode, PrimaryButtonNode, RowNode, SettingsLinkNode, StatusPillNode, TextNode } from './content';
 import { OverlayNode } from './overlay';
 import { RepeatNode } from './repeat';
 import { ShapeNode, StackNode, SymbolPartNode } from './parts';
@@ -32,7 +32,7 @@ type Registry = { [T in CompositionNode['type']]?: Draw<T> };
 export const registry: Registry = {
   'remote-image': RemoteImageNode,
   'tile-grid': TileGridNode, section: SectionNode, 'status-rail': StatusRailNode, carousel: CarouselNode, 'local-tabs': LocalTabsNode, overlay: OverlayNode,
-  text: TextNode, 'info-box': InfoBoxNode, 'status-pill': StatusPillNode, row: RowNode, 'settings-link': SettingsLinkNode, 'primary-button': PrimaryButtonNode, 'account-header': AccountHeaderNode,
+  text: TextNode, 'info-box': InfoBoxNode, 'status-pill': StatusPillNode, row: RowNode, 'settings-link': SettingsLinkNode, 'primary-button': PrimaryButtonNode,
   'inline-alert': InlineAlertNode,
   'navigation-tile': NavigationTileNode, 'state-tile': StateTileNode,
 

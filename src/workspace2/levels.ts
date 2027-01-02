@@ -242,7 +242,7 @@ export const typeGlyphs: Readonly<Record<string, string>> = {
   row: 'List', 'row-collection': 'ListTree', collection: 'ListTree', carousel: 'ListTree', text: 'Type', 'info-box': 'Info', 'primary-button': 'RectangleHorizontal',
   'navigation-tile': 'CircleArrowRight', 'state-tile': 'Activity', 'bound-control': 'ToggleRight', 'local-control': 'ToggleRight', 'settings-link': 'Settings', 'settings-control': 'Settings2', 'schedule-editor': 'Calendar',
   'climate-control': 'Thermometer', 'camera-tile': 'Cctv', 'camera-viewer': 'Cctv',
-  'camera-video': 'Video', 'camera-controls': 'Video', video: 'Video', 'bedroom-control': 'BedDouble', 'account-header': 'CircleUser', form: 'ClipboardList',
+  'camera-video': 'Video', 'camera-controls': 'Video', video: 'Video', 'bedroom-control': 'BedDouble', form: 'ClipboardList',
 
   'pinned-actions': 'Pin', 'recipe-part': 'Puzzle', 'bootstrap-message': 'MessageSquare', 'notification-permission-banner': 'BellRing',
   dial: 'CircleGauge', 'dial-control': 'CircleGauge', 'arc-track': 'Spline',

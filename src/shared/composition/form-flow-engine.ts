@@ -139,6 +139,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   let lastDetectedAt = -Number.POSITIVE_INFINITY;
   const pending = new Set<string>(), assigned = new Set<string>(), invalid = new Set<string>(), rowNumbers = new Map<string, number>();
   const choices = new Map<string, { state: string; options: { value: string; label: string }[] }>();
+  const bufferedChoices = new Map<string, { value: Json; byUser: boolean }>();
   const attachments = new Map<string, Map<string, { payload: UploadPayload; response?: Json; failed?: boolean; running?: boolean }>>();
   const uploadResponses = new Map<string, Json>();
   const attachmentFields = flow.steps.flatMap(step => step.groups.flatMap(group => group.fields.filter(field => field.control === 'attachments')));
@@ -170,7 +171,15 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       if (options.length === 100) break;
     }
     choices.set(key, { state: options.length ? 'ready' : 'empty', options });
-    if (typeof draft[key] === 'string' && !options.some(option => option.value === draft[key])) {
+    const buffered = bufferedChoices.get(key);
+    if (buffered) {
+      bufferedChoices.delete(key);
+      if (options.some(option => option.value === String(buffered.value))) {
+        draft[key] = String(buffered.value);
+        invalid.delete(key);
+        if (!buffered.byUser) assigned.add(key);
+      } else invalid.add(key);
+    } else if (typeof draft[key] === 'string' && !options.some(option => option.value === draft[key])) {
       delete draft[key]; invalid.add(key);
       error = 'This choice is no longer available. Choose again.';
     }
@@ -201,7 +210,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       pending.delete(key); if (touched.has(key) || assigned.has(key)) continue;
       if (result.status === 'value') {
         if (result.value === null) delete draft[key];
-        else if (drafts.get(key) && coerceDraft(drafts.get(key)!, result.value) !== undefined) assignDraft(key, result.value, false);
+        else assignDraft(key, result.value, false);
       }
     }
     for (const definition of flow.draft) if (definition.optionsFrom) resolveChoices(definition.key);
@@ -261,7 +270,10 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     }
     if (definition.kind === 'date' && typeof value === 'string' && (/^\d{4}-\d{2}-\d{2}$/.test(value) || value === '')) return value;
     if (definition.kind === 'time' && typeof value === 'string') return value === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(value) ? value.slice(0, 5) : undefined;
-    if (definition.kind === 'choice' && typeof value === 'string' && (definition.optionsFrom ? choices.get(definition.key)?.options.some(option => option.value === value) : definition.options?.some(option => option.value === value))) return value;
+    if (definition.kind === 'choice' && (typeof value === 'string' || typeof value === 'number' && Number.isFinite(value))) {
+      const normalized = String(value);
+      if (definition.optionsFrom ? choices.get(definition.key)?.options.some(option => option.value === normalized) : definition.options?.some(option => option.value === normalized)) return normalized;
+    }
     if (definition.kind === 'string-list' && Array.isArray(value) && value.every(item => typeof item === 'string')) {
       const list = value.map(item => String(item).trim()).filter(Boolean);
       if (list.length > (definition.maxItems ?? 20) || list.length < (definition.minItems ?? 0) || list.some(item => item.length > (definition.itemMaxLength ?? 200))) return undefined;
@@ -290,8 +302,18 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
   const assignDraft = (key: string, value: Json, byUser: boolean) => {
     const definition = drafts.get(key);
+    if (definition?.kind === 'choice' && definition.optionsFrom && (typeof value === 'string' || typeof value === 'number' && Number.isFinite(value)) && !['ready', 'empty'].includes(choices.get(key)?.state ?? '')) {
+      bufferedChoices.set(key, { value, byUser });
+      if (byUser) { touched.add(key); invalid.delete(key); }
+      return true;
+    }
+    if (byUser) bufferedChoices.delete(key);
     const coerced = definition ? coerceDraft(definition, value) : undefined;
-    if (coerced === undefined) return false;
+    if (coerced === undefined) {
+      if (definition?.kind === 'choice' && definition.optionsFrom && (byUser || ['ready', 'empty'].includes(choices.get(key)?.state ?? ''))) invalid.add(key);
+      return false;
+    }
+    if (definition?.kind === 'choice' && definition.optionsFrom) bufferedChoices.delete(key);
     draft[key] = coerced;
     if (byUser) invalid.delete(key);
     if (!byUser) assigned.add(key);
@@ -299,6 +321,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     return true;
   };
   const clearDraft = (key: string, byUser: boolean) => {
+    bufferedChoices.delete(key);
     delete draft[key];
     if (byUser) touched.delete(key);
   };
@@ -431,6 +454,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
 
   const enterStep = async (index: number) => {
+    for (const definition of flow.draft) if (definition.optionsFrom) resolveChoices(definition.key);
     stepIndex = index;
     visitedSteps.add(index);
     status = null; error = null;
@@ -499,7 +523,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       typeof entry[1] !== 'string' || entry[1].trim().length > 0));
     return evaluatePredicate(flow.submit.requires, environment(undefined, undefined, values)) === 'yes';
   };
-  const submitReady = () => !blockingBusy() && !blockedOperation();
+  const submitReady = () => !blockingBusy() && !blockedOperation() && invalid.size === 0;
   const blockingFailureMessage = () => {
     const blocked = blockedOperation();
     return blocked ? failureMessage(blocked.id) ?? text(blocked.failureText) : null;
@@ -510,6 +534,12 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
   };
 
   const submit = async () => {
+    if (invalid.size) {
+      error = 'This choice is no longer available. Choose again.';
+      status = { text: error, severity: 'error' };
+      changed();
+      return;
+    }
     if (flow.submit.requires && !requiresSatisfied()) {
       error = flow.submit.requiresText ? text(flow.submit.requiresText) : '';
       status = error ? { text: error, severity: 'error' } : null;
@@ -581,21 +611,27 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     .flatMap(group => group.fields).find(field => (field.id ?? field.key) === id);
 
   flow.draft.forEach(definition => {
+    if (definition.optionsFrom) resolveChoices(definition.key);
     const authored = flow.initialValues?.[definition.key];
     if (authored?.type === 'source') {
       const found = readStructured(authored, typeof base === 'function' ? base() : base);
       if (found.status === 'loading') pending.add(definition.key);
       if (found.status === 'value') {
-        if (found.value !== null) assignDraft(definition.key, found.value, false);
+        if (found.value !== null) {
+          const assigned = assignDraft(definition.key, found.value, false);
+          if (definition.kind === 'choice' && definition.optionsFrom && (assigned || ['ready', 'empty'].includes(choices.get(definition.key)?.state ?? ''))) return;
+        }
         if (found.value === null || coerceDraft(definition, found.value) !== undefined) return;
       }
     } else if (authored) {
       const found = evaluate(authored);
-      if (found !== undefined && assignDraft(definition.key, found, false)) return;
+      if (found !== undefined) {
+        const assigned = assignDraft(definition.key, found, false);
+        if (assigned || definition.kind === 'choice' && definition.optionsFrom && ['ready', 'empty'].includes(choices.get(definition.key)?.state ?? '')) return;
+      }
     }
     if (definition.initial) { const initial = evaluate(definition.initial); if (initial !== undefined) assignDraft(definition.key, initial, false); }
     if (definition.kind === 'records' && definition.minItems) assignDraft(definition.key, [], false);
-    if (definition.optionsFrom) resolveChoices(definition.key);
   });
   void enterStep(0);
 
@@ -608,7 +644,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
       return {
         step: flow.steps[stepIndex].id, draft: { ...draft }, touched: [...touched].sort(),
         ...(structured ? { structured: { choices: Object.fromEntries([...choices].map(([key, choice]) => [key, choice.state])), rows: Object.fromEntries(flow.draft.filter(definition => definition.kind === 'records').map(definition => [definition.key, Array.isArray(draft[definition.key]) ? (draft[definition.key] as Json[]).flatMap(row => isRecord(row) && typeof row.id === 'string' ? [row.id] : []) : []])), attachments: Object.fromEntries([...attachments].map(([key, files]) => [key, { count: files.size, uploaded: [...files.values()].filter(file => file.response !== undefined).length }])), invalid: [...invalid] } } : {}),
-        ops: operationState(), calls, status, error, busy: blockingBusy(), canSubmit: !blockingBusy() && !hasUnrecoverableSubmitBlock(), blockingFailureMessage: blockingFailureMessage(), hasUnrecoverableSubmitBlock: hasUnrecoverableSubmitBlock(),
+        ops: operationState(), calls, status, error, busy: blockingBusy(), canSubmit: !blockingBusy() && !hasUnrecoverableSubmitBlock() && invalid.size === 0, blockingFailureMessage: blockingFailureMessage(), hasUnrecoverableSubmitBlock: hasUnrecoverableSubmitBlock(),
         visibleFields: visibleFields(), done,
       };
     },
@@ -619,6 +655,7 @@ export function createFlowSession(flow: FormFlow, base: Environment | (() => Env
     },
     clear(key) {
       if (closed) return;
+      bufferedChoices.delete(key);
       delete draft[key];
       touched.add(key);
       invalid.delete(key);

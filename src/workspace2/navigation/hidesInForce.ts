@@ -9,7 +9,7 @@ type Page = CompositionDocument['pages'][number];
 /** Where the app shows an item: on every page, or on a tab's first page only. */
 export type Where = 'every' | 'first';
 
-/** One app chrome item the app panel and a page's "Hide on this page" group list: the Quick Links and Profile pair, or a header button. The shell menu is not one: it cannot be hidden. */
+/** One app chrome item the app panel and a page's "Hide on this page" group list: the Header Actions pair, or a header button. The shell menu is not one: it cannot be hidden. */
 export interface ChromeItem { id: string; type: 'button' | 'shell-header'; name: string; /** Where the app shows it. */ shows: Where }
 
 /** The app's chrome items a page may hide: the `shell-header`, then each `button` in the order the header lists them. */
@@ -17,9 +17,9 @@ export function chromeItems(document: CompositionDocument): ChromeItem[] {
   const items: ChromeItem[] = [];
   for (const group of document.navigation.chrome.groups) for (const item of group.items) {
     if (item.type === 'shell-menu') continue;
-    items.push({ id: item.id, type: item.type, name: item.type === 'shell-header' ? 'Quick Links and Profile' : item.label || 'Button', shows: item.visibility === 'root-only' ? 'first' : 'every' });
+    items.push({ id: item.id, type: item.type, name: item.type === 'shell-header' ? 'Header Actions' : item.label || 'Button', shows: item.visibility === 'root-only' ? 'first' : 'every' });
   }
-  // Quick Links and Profile leads, the buttons follow in header order (proposal section 2: "Tabs · Quick Links and Profile · <button>").
+  // Header Actions leads, the buttons follow in header order (proposal section 2: "Tabs · Header Actions · <button>").
   return [...items.filter(item => item.type === 'shell-header'), ...items.filter(item => item.type === 'button')];
 }
 
@@ -40,7 +40,7 @@ export const isTabFirstPage = (document: CompositionDocument, page: Pick<Page, '
 
 /**
  * How many things a page hides that are in force: the tab bar, unless the app already hides it there (`First page only` on a page that is not a tab's first); and each header button
- * or Quick Links and Profile the app still has, unless the app already hides it there. A page with Custom header buttons has none of the app's items to hide, so its list counts nothing.
+ * or Header Actions the app still has, unless the app already hides it there. A page with Custom header buttons has none of the app's items to hide, so its list counts nothing.
  * An id the app no longer lists counts nothing (the compiler names it).
  */
 export function hidesInForce(document: CompositionDocument, page: Pick<Page, 'id' | 'hides' | 'toolbar'>): number {

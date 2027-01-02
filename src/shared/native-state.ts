@@ -29,18 +29,6 @@ export type NativeForecast = {
   windSpeed?: number;
 };
 
-export type NativeTodoItem = {
-  uid: string;
-  summary: string;
-  status: 'needs_action' | 'completed';
-  description?: string;
-  due?: string;
-};
-
-export type NativeTodoRead =
-  | { status: 'ready'; items: NativeTodoItem[] }
-  | { status: 'error' | 'unavailable'; message: string };
-
 export type NativeState = {
   entityId: string;
   state: string;
@@ -129,7 +117,6 @@ export type NativeState = {
   uvIndex?: number;
   dailyForecast?: NativeForecast[];
   hourlyForecast?: NativeForecast[];
-  todoList?: NativeTodoRead;
 };
 
 export type NativeSnapshot = {

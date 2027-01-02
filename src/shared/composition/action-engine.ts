@@ -375,7 +375,7 @@ export class ActionEngine {
         if ('rollback' in spec) this.store?.rollback({ visualSite, controlKey: key, generation });
         else {
           this.store?.beginUndo(owners);
-          const undo = await this.sequence({ type: 'sequence', steps: spec.action.steps }, { controlKey: `${key}#undo`, visualSite, results, states });
+          const undo = await this.sequence({ type: 'sequence', steps: spec.action.steps }, { controlKey: `${key}#undo`, visualSite, results, states, environment: captured, pipelineKeys });
           this.store?.endUndo(owners, undo.state === 'succeeded');
           if (undo.state === 'failed' || undo.state === 'cancelled') this.host.failure?.("Couldn't undo.");
         }

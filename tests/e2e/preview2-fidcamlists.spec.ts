@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * The simulator draws the camera and the chores (lane `fidcamlists`, task `sim-fidelity`, items 8 and 15): the camera tile on Home and Security and
  * the camera viewer in its sheet show the camera's latest still with the name capsule bottom-left and a Snapshot mark, and no visible hint; the
- * Chores `todo` collection draws a heading and the open tasks of each list the signed-in person may see. It runs on the invented `fidcamlists` story
+ * generic checklist repeat draws its authored task rows the signed-in person may see. It runs on the invented `fidcamlists` story
  * with a made-up picture (`picture=fake`), at the iPhone, the Duo and the iPad, in light and dark. `FID_PHASE=before` only takes the screenshots
  * (to compare an older build); `STUDIO_EVIDENCE_DIR` says where they go.
  */
@@ -68,11 +68,8 @@ for (const view of viewports) for (const scheme of schemes) {
     await open(page, view, scheme, 'page:page-fid-chores', '[data-sel="node:fid-chores"]');
     await shot(page, 'item15-chores', scheme, view);
     if (!checks) return;
-    await expect(page.locator('.sh-todo-section').first()).toBeVisible(patient);
-    await expect(page.locator('.sh-todo-section h3')).toHaveText(['Past Due', 'Evening Tasks', 'Alex']);
-    await expect(page.locator('.sh-todo-section').first().locator('.sh-todo-row')).toHaveCount(2);
-    await expect(page.locator('.sh-todo-row[data-done]')).toHaveCount(1 + 1);
-    await expect(page.getByText('Feed the cat')).toHaveCount(0);
+    await expect(page.locator('.sh-repeat-row').first()).toBeVisible(patient);
+    await expect(page.locator('.sh-repeat-row')).toHaveCount(1);
     await expect(page.locator('.sh-skel')).toHaveCount(0);
   });
 }
