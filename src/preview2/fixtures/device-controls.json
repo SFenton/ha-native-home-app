@@ -3079,74 +3079,95 @@
                     "label": "Apps",
                     "children": [
                       {
-                        "id": "demo-app-one",
-                        "title": "Movies",
-                        "type": "state-tile",
+                        "id": "demo-app-grid",
+                        "title": "Apps",
+                        "type": "tile-grid",
                         "layout": {
                           "span": 1
-                        },
-                        "icon": {
-                          "type": "sf-symbol",
-                          "name": "play.tv",
-                          "rendering": "canonical",
-                          "unavailable": "fallback"
-                        },
-                        "binding": {
-                          "entityId": "switch.demo_sync",
-                          "styleId": "demo-switch"
                         },
                         "props": {
-                          "artwork": {
-                            "type": "static-path",
-                            "path": "/local/images/demo-movies.png",
-                            "placement": "fill",
-                            "fit": "cover",
-                            "background": {
-                              "type": "solid-rgb",
-                              "red": 255,
-                              "green": 255,
-                              "blue": 255
+                          "minimum": "tile-dynamic-type@1",
+                          "maxColumns": 3,
+                          "spacing": {
+                            "type": "token",
+                            "name": "m"
+                          },
+                          "equalRowHeights": true,
+                          "shortRow": "leading",
+                          "fold": "page"
+                        },
+                        "children": [
+                          {
+                            "id": "demo-app-one",
+                            "title": "Movies",
+                            "type": "state-tile",
+                            "layout": {
+                              "span": 1
+                            },
+                            "icon": {
+                              "type": "sf-symbol",
+                              "name": "play.tv",
+                              "rendering": "canonical",
+                              "unavailable": "fallback"
+                            },
+                            "binding": {
+                              "entityId": "switch.demo_sync",
+                              "styleId": "demo-switch"
+                            },
+                            "props": {
+                              "artwork": {
+                                "type": "static-path",
+                                "path": "/local/images/demo-movies.png",
+                                "placement": "fill",
+                                "fit": "contain",
+                                "background": {
+                                  "type": "solid-rgb",
+                                  "red": 255,
+                                  "green": 255,
+                                  "blue": 255
+                                }
+                              },
+                              "bodyDiscId": "demo-app-launch",
+                              "discs": [
+                                {
+                                  "id": "demo-app-launch",
+                                  "icon": {
+                                    "type": "sf-symbol",
+                                    "name": "play.fill",
+                                    "rendering": "canonical",
+                                    "unavailable": "fallback"
+                                  },
+                                  "label": "Launch",
+                                  "namesTile": true,
+                                  "action": {
+                                    "type": "call-service",
+                                    "domain": "script",
+                                    "service": "demo_launch_app"
+                                  }
+                                }
+                              ]
                             }
                           },
-                          "bodyDiscId": "demo-app-launch",
-                          "discs": [
-                            {
-                              "id": "demo-app-launch",
-                              "icon": {
-                                "type": "sf-symbol",
-                                "name": "play.fill",
-                                "rendering": "canonical",
-                                "unavailable": "fallback"
-                              },
-                              "label": "Launch",
-                              "namesTile": true,
-                              "action": {
-                                "type": "call-service",
-                                "domain": "script",
-                                "service": "demo_launch_app"
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "id": "demo-app-two",
-                        "title": "Music",
-                        "type": "state-tile",
-                        "layout": {
-                          "span": 1
-                        },
-                        "icon": {
-                          "type": "sf-symbol",
-                          "name": "music.note",
-                          "rendering": "canonical",
-                          "unavailable": "fallback"
-                        },
-                        "binding": {
-                          "entityId": "switch.demo_sync",
-                          "styleId": "demo-switch"
-                        },
-                        "props": {}
+                          {
+                            "id": "demo-app-two",
+                            "title": "Music",
+                            "type": "state-tile",
+                            "layout": {
+                              "span": 1
+                            },
+                            "icon": {
+                              "type": "sf-symbol",
+                              "name": "music.note",
+                              "rendering": "canonical",
+                              "unavailable": "fallback"
+                            },
+                            "binding": {
+                              "entityId": "switch.demo_sync",
+                              "styleId": "demo-switch"
+                            },
+                            "props": {}
+                          }
+                        ]
                       }
                     ]
                   },
@@ -3242,7 +3263,7 @@
         ],
         "presentation": {
           "type": "sheet",
-          "width": "form",
+          "width": "page",
           "height": {
             "type": "full"
           },

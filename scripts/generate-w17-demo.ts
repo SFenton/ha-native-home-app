@@ -19,7 +19,7 @@ const tile = (id: string, title: string, icon: string): CompositionNode => ({ id
 const app = (): CompositionNode => {
   const node = tile('demo-app-one', 'Movies', 'play.tv') as Extract<CompositionNode, { type: 'state-tile' }>;
   return { ...node, props: {
-    artwork: { type: 'static-path', path: '/local/images/demo-movies.png', placement: 'fill', fit: 'cover', background: { type: 'solid-rgb', red: 255, green: 255, blue: 255 } },
+    artwork: { type: 'static-path', path: '/local/images/demo-movies.png', placement: 'fill', fit: 'contain', background: { type: 'solid-rgb', red: 255, green: 255, blue: 255 } },
     bodyDiscId: 'demo-app-launch', discs: [{ id: 'demo-app-launch', icon: symbol('play.fill'), label: 'Launch', namesTile: true, action: { type: 'call-service', domain: 'script', service: 'demo_launch_app' } }],
   } };
 };
@@ -28,14 +28,14 @@ const localId = 'demo-remote-tabs';
 const sheet = { id: 'demo-media-sheet', title: 'Media Remote', type: 'stack', layout: { span: 1 }, props: { axis: 'vertical', spacing: { type: 'token', name: 'm' } }, children: [
   { id: 'demo-remote-tabs', title: 'Media Remote', type: 'local-tabs', layout: { span: 1 }, props: { stateId: localId, transition: 'canonical-swap@1' }, tabs: [
     { id: 'controls', label: tabs[0], children: [ref(remoteDpad, 'demo-sheet-pad', installed.installed, 'remote.demo_unit', 'Example Remote')] },
-    { id: 'apps', label: tabs[1], children: [app(), tile('demo-app-two', 'Music', 'music.note')] },
+    { id: 'apps', label: tabs[1], children: [{ id: 'demo-app-grid', title: 'Apps', type: 'tile-grid', layout: { span: 1 }, props: { minimum: 'tile-dynamic-type@1', maxColumns: 3, spacing: { type: 'token', name: 'm' }, equalRowHeights: true, shortRow: 'leading', fold: 'page' }, children: [app(), tile('demo-app-two', 'Music', 'music.note')] }] },
     { id: 'devices', label: tabs[2], children: [tile('demo-device-one', 'Game Console', 'gamecontroller'), tile('demo-device-two', 'Computer', 'desktopcomputer')] },
     { id: 'sync', label: tabs[3], children: [tile('demo-sync', 'Sync', 'lightbulb'), text('demo-sync-note', 'Sync controls')] },
   ] },
 ] } as CompositionNode;
 page.components = [card, pad, { id: 'demo-open-sheet', title: 'Controls / Apps / Devices / Sync', type: 'primary-button', layout: { span: 1 }, props: {}, icon: symbol('gamecontroller'), action: { type: 'present', modalId: 'modal-media-demo', arguments: {}, ifPresented: 'reject' } }];
 const baseModal = doc.modals.find(modal => modal.id === 'modal-demo')!;
-doc.modals = [...doc.modals.filter(modal => modal.id !== 'modal-media-demo'), { ...baseModal, id: 'modal-media-demo', title: 'Media Remote', icon: symbol('gamecontroller'), components: [sheet] }];
+doc.modals = [...doc.modals.filter(modal => modal.id !== 'modal-media-demo'), { ...baseModal, id: 'modal-media-demo', title: 'Media Remote', icon: symbol('gamecontroller'), presentation: { ...baseModal.presentation, width: 'page' }, components: [sheet] }];
 doc.dataSources = doc.dataSources.filter(source => !['demo-provider', 'demo-remote'].includes(source.id));
 if (!doc.dataSources.some(source => source.id === 'demo-sync-source')) doc.dataSources.push({ id: 'demo-sync-source', kind: 'ha-entity', entityId: { type: 'literal', value: 'switch.demo_sync' } });
 doc.componentLibrary = installed.document.componentLibrary;

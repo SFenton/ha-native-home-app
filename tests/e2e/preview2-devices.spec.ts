@@ -31,6 +31,7 @@ for (const [name, page, title] of pages) {
 
 test('the generic remote spreads its keys across the card and gives text the full dark row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/?preview2=1&fixture=devices&panel=0&bezel=0&surface=page:page-remote&mode=use&picture=fake');
   const frame = (id: string) => page.locator(`[data-sel="node:${id}"]`);
   const spread = async (id: string, parent: string) => {
@@ -78,9 +79,18 @@ test('the generic remote spreads its keys across the card and gives text the ful
   expect((await input.boundingBox())!.width).toBeGreaterThan(200);
   await frame('demo-open-sheet').getByRole('button').click();
   const sheet = page.getByRole('dialog');
+  await expect(sheet).toHaveCSS('color-scheme', 'light');
+  const tabs = sheet.locator('[data-sel="node:demo-remote-tabs"]');
+  expect((await tabs.boundingBox())!.width).toBeGreaterThanOrEqual(330);
+  expect((await tabs.getByRole('tablist').boundingBox())!.width).toBeGreaterThanOrEqual(330);
   await sheet.getByRole('tab', { name: 'Apps' }).click();
+  const grid = sheet.locator('[data-sel="node:demo-app-grid"]');
+  expect((await grid.boundingBox())!.width).toBeGreaterThanOrEqual(330);
   const app = sheet.locator('[data-sel="node:demo-app-one"]');
   await expect(app.locator('.sh-tile-artwork-fill')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(app.locator('.sh-tile-artwork-image')).toBeVisible();
+  await expect(app.locator('.sh-tile-artwork-image')).toHaveCSS('object-fit', 'contain');
   await expect(app.getByRole('button', { name: 'Launch Movies' })).toBeVisible();
+  await expect(app.locator('.sh-tile-title')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(app.locator('.sh-tile-disc')).toHaveCSS('color', 'rgb(255, 255, 255)');
 });
