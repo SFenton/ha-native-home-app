@@ -49,6 +49,25 @@ describe('W19 generic fixes', () => {
     expect(session.snapshot().draft.choice).toBe('a');
     expect(session.snapshot().structured?.invalid).toEqual([]);
   });
+  it('buffers a dynamic-only source-backed initial choice despite static options being available while loading', () => {
+    let initial: 'loading' | 'd1' = 'loading', ready = false;
+    const definition = flow();
+    definition.draft[0].options = [{ value: 's1', label: 'S1' }];
+    definition.initialValues = { choice: { type: 'source', sourceId: 'initial', path: ['value'] } };
+    const session = createFlowSession(definition, { read: () => initial === 'loading' ? { status: 'loading' } : { status: 'value', value: initial } },
+      host(() => ({ state: ready ? 'ready' : 'loading', records: [{ id: 'd1' }] })));
+    expect(session.choiceOptions('choice')).toEqual([{ value: 's1', label: 'S1' }]);
+    expect(session.snapshot().structured?.choices.choice).toBe('loading');
+    initial = 'd1';
+    session.reconcile();
+    expect(session.snapshot().draft.choice).toBeUndefined();
+    expect(session.snapshot().structured?.invalid).toEqual([]);
+    ready = true;
+    session.reconcile();
+    expect(session.choiceOptions('choice')).toEqual([{ value: 'd1', label: 'd1' }]);
+    expect(session.snapshot().draft.choice).toBe('d1');
+    expect(session.snapshot().structured?.invalid).toEqual([]);
+  });
   it.each(['ready', 'loading'] as const)('records an unlisted non-user initial choice when options are %s', state => {
     let ready = state === 'ready';
     const definition = flow();
