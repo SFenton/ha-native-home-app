@@ -50,3 +50,18 @@ it('uses appearance-aware badge inks and the exact 22px label offset', () => {
   const view=render(<Preview2 document={story.document} house={story.house} overlay={overlay} onOverlayChange={()=>{}} mode="use" surface={{kind:'page',id:story.document.pages[0].id}} onSurfaceChange={()=>{}} onSelect={()=>{}} window={previewWindows[0]} bezel={false}/>);
   expect(view.container.querySelector('[data-badge="room-1"] .sh-surface-badge-disc')).not.toBeNull();expect(view.container.querySelector('[data-badge="room-1"] .sh-surface-badge-text')?.getAttribute('font-weight')).toBe('700');expect(view.container.querySelector('[data-label="room-1"]')?.getAttribute('y')).toBe('22');expect(view.container.querySelector('[data-label="room-0"]')?.getAttribute('y')).toBe('0');
 });
+
+it('shows unavailable when a sourceId entity is missing from the house', () => {
+  const story=pictureSurfaceStory(home.document as unknown as CompositionDocument);const node=story.document.pages[0].components[0];if(node.type!=='picture-surface')throw new Error('surface');expect(node.props.image?.type).toBe('entity-picture');
+  const states=new Map(story.house.states);states.delete('image.demo_floorplan');
+  const view=render(<Preview2 document={story.document} house={{...story.house,states}} overlay={emptyOverlay} onOverlayChange={()=>{}} mode="use" surface={{kind:'page',id:story.document.pages[0].id}} onSurfaceChange={()=>{}} onSelect={()=>{}} window={previewWindows[0]} bezel={false}/>);
+  expect(view.container.querySelector('.sh-surface')?.getAttribute('data-state')).toBe('unavailable');expect(view.container.querySelector('.sh-surface-note')?.textContent).toBe('Unavailable');
+});
+
+it('omits blank region labels and uses semibold selected black versus unselected appearance ink', () => {
+  const story=pictureSurfaceStory(home.document as unknown as CompositionDocument);const node=story.document.pages[0].components[0];if(node.type!=='picture-surface')throw new Error('surface');node.props.image=undefined;
+  const source=story.house.states?.get('sensor.demo_surface');const regions=source?.attributes?.regions;if(!Array.isArray(regions))throw new Error('regions');source!.attributes!.regions=regions.map((item,index)=>index===0?{...(item as Record<string, unknown>),label:'  '}:item);
+  const overlay={...emptyOverlay,local:{selected:{type:'list' as const,value:['room-1']}}};
+  const view=render(<Preview2 document={story.document} house={story.house} overlay={overlay} onOverlayChange={()=>{}} mode="use" surface={{kind:'page',id:story.document.pages[0].id}} onSurfaceChange={()=>{}} onSelect={()=>{}} window={previewWindows[0]} bezel={false}/>);
+  expect(view.container.querySelector('[data-label="room-0"]')).toBeNull();const selected=view.container.querySelector('[data-label="room-1"]');expect(selected?.getAttribute('fill')).toBe('#141414');expect(selected?.getAttribute('font-weight')).toBe('600');expect(selected?.getAttribute('data-selected')).toBe('true');expect(view.container.querySelector('[data-label="room-2"]')?.getAttribute('data-selected')).toBe('false');
+});
