@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { isPhone, openLibrary, openWorkspace, previewRoot, previewTile, seed, selectTile, snap } from './workspace2-helpers';
+import { isPhone, openLibrary, openWorkspace, previewOrder, previewRoot, previewTile, seed, selectTile, snap } from './workspace2-helpers';
 
 /**
  * The drag grips in Edit mode: the grip on the selected tile's handle and the grip on each row of the Pages tree both pick a
@@ -8,8 +8,7 @@ import { isPhone, openLibrary, openWorkspace, previewRoot, previewTile, seed, se
 test.skip(({ viewport }) => (viewport?.width ?? 1440) < 700, 'The grips are the wide layout; a phone drags by long press');
 test.beforeEach(async ({ request }) => { await seed(request); });
 
-const order = (page: Page) => page.locator('[data-preview-root] .sh-placeholder-title, [data-preview-root] .sh-tile-title, [data-preview-root] section.sh-wx[aria-label]')
-  .evaluateAll(nodes => nodes.map(node => (node.matches('section.sh-wx') ? node.getAttribute('aria-label') : node.textContent)?.trim() ?? ''));
+const order = previewOrder;
 /** The centre of a control once it has stopped moving: the preview reflows when the Properties card opens beside it. */
 const centre = async (locator: ReturnType<Page['locator']>) => {
   let last = '';

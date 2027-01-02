@@ -39,6 +39,10 @@ export const previewRoot = (page: Page) => page.locator('[data-preview-root]').f
  */
 export const previewTile = (page: Page, title: string) => previewRoot(page).getByText(title, { exact: true }).or(previewRoot(page).getByLabel(title, { exact: true })).first();
 
+/** The drawn titles in preview order, including primary buttons and weather panels whose visible copy is not their title. */
+export const previewOrder = (page: Page) => previewRoot(page).locator('.sh-placeholder-title, .sh-tile-title, section.sh-wx[aria-label], [data-type="primary-button"] > .sh-primary-button > span')
+  .evaluateAll(nodes => nodes.map(node => (node.matches('section.sh-wx') ? node.getAttribute('aria-label') : node.textContent)?.trim() ?? ''));
+
 export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 700;
 
 /** Every Studio control that is on screen, outside the preview. */
