@@ -114,12 +114,17 @@ export function ArcTrackNode({ node }: { node: NodeOf<'arc-track'> }) {
   const { from, control, to } = layout.curve;
   const style = { maxWidth: props.maxWidth, '--arc-aspect': `${props.box[0]} / ${props.box[1]}` } as CSSProperties;
   const path = wave ? wave.points.map(([x, y], index) => `${index ? 'L' : 'M'}${x * layout.width} ${y * layout.width / props.box[0]}`).join(' ') : '';
+  const horizonY = (props.horizon?.from[1] ?? 0) * layout.width / props.box[0];
+  const fill = `${path} L${layout.width} ${horizonY} L0 ${horizonY} Z`;
   const marker = wave?.marker ? { x: wave.marker.x * layout.width, y: wave.marker.y * layout.width / props.box[0] } : layout.marker;
   return <div className="sh-arc" ref={box} style={style} {...meter}>
     <svg width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} aria-hidden="true" focusable="false">
       {layout.horizon && props.horizon && <path className="sh-arc-horizon" d={`M${layout.horizon.from[0]} ${layout.horizon.from[1]}L${layout.horizon.to[0]} ${layout.horizon.to[1]}`}
         style={{ stroke: inkColor(props.horizon.ink), strokeWidth: props.horizon.width }}/>}
-      {wave && props.waveform && <><defs><clipPath id={`${node.id}-above`}><rect width={layout.width} height={(props.horizon?.from[1] ?? 0) * layout.width / props.box[0]}/></clipPath><clipPath id={`${node.id}-below`}><rect y={(props.horizon?.from[1] ?? 0) * layout.width / props.box[0]} width={layout.width} height={layout.height}/></clipPath></defs><path d={path} fill="none" stroke={inkColor(props.waveform.above.ink)} strokeWidth={props.width} clipPath={`url(#${node.id}-above)`}/><path d={path} fill="none" stroke={inkColor(props.waveform.below.ink)} strokeWidth={props.width} clipPath={`url(#${node.id}-below)`}/></>}
+      {wave && props.waveform && <><defs><clipPath id={`${node.id}-above`}><rect width={layout.width} height={horizonY}/></clipPath><clipPath id={`${node.id}-below`}><rect y={horizonY} width={layout.width} height={layout.height - horizonY}/></clipPath></defs>
+        {props.waveform.above.fill && <path className="sh-arc-fill-above" d={fill} fill={inkColor(props.waveform.above.fill)} clipPath={`url(#${node.id}-above)`}/>}
+        {props.waveform.below.fill && <path className="sh-arc-fill-below" d={fill} fill={inkColor(props.waveform.below.fill)} clipPath={`url(#${node.id}-below)`}/>}
+        <path d={path} fill="none" stroke={inkColor(props.waveform.above.ink)} strokeWidth={props.width} clipPath={`url(#${node.id}-above)`}/><path d={path} fill="none" stroke={inkColor(props.waveform.below.ink)} strokeWidth={props.width} clipPath={`url(#${node.id}-below)`}/></>}
       {!wave && <path className="sh-arc-curve" d={`M${from[0]} ${from[1]}Q${control[0]} ${control[1]} ${to[0]} ${to[1]}`} style={{ stroke: inkColor(props.ink), strokeWidth: props.width, strokeDasharray: props.dash?.join(' ') }}/>}
       {marker && props.marker && <>{props.marker.glow && <circle className="sh-arc-glow" data-pulses={props.marker.glow.pulses !== false ? '' : undefined} cx={marker.x} cy={marker.y} r={props.marker.glow.radius} fill={inkColor(props.marker.glow.ink)} opacity={.25}/>}<circle className="sh-arc-marker" cx={marker.x} cy={marker.y} r={props.marker.size / 2} data-t={'t' in marker ? marker.t : undefined} style={{ fill: inkColor(props.marker.ink) }}/></>}
     </svg>

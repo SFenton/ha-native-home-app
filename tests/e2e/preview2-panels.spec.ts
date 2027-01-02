@@ -18,7 +18,7 @@ const pages: { name: string; query: string; types: string[] }[] = [
   { name: 'security', query: 'surface=page:page-security', types: ['stack', 'state-tile'] },
   { name: 'weather-sheet', query: 'surface=modal:hc-weather-sheet', types: ['stack'] },
   { name: 'home', query: 'surface=page:page-home', types: ['stack'] },
-  { name: 'rooms', query: 'fixture=family-room-chip', types: ['room-navigation-grid'] },
+  { name: 'rooms', query: 'fixture=family-room-chip', types: ['tile-grid', 'state-tile', 'status-pill'] },
   { name: 'room-device', query: 'fixture=family-bathroom-fan', types: ['room-device-control'] },
   { name: 'bedroom-tile', query: 'fixture=family-bed-tile', types: ['bedroom-control'] },
   { name: 'bedroom-weekdays', query: 'fixture=family-alarm-weekdays', types: ['bedroom-control'] },
@@ -34,3 +34,14 @@ for (const item of pages) {
     await shot(page, item.name);
   });
 }
+
+test('draws generic dial SVGs with intrinsic height', async ({ page }) => {
+  await page.goto(story('fixture=wgdial&surface=page:page-wd-needle&mode=use'));
+  const dial = page.locator('.sh-dial').first();
+  await expect(dial).toBeAttached();
+  const box = await dial.boundingBox();
+  expect(box?.height).toBeGreaterThan(0);
+  const svg = await dial.locator('svg').boundingBox();
+  expect(svg?.height).toBeGreaterThan(0);
+  expect(svg?.width).toBeGreaterThan(0);
+});

@@ -16,7 +16,7 @@ const literal = (value: string) => ({ type: 'literal' as const, value });
 const spacing = { type: 'token' as const, name: 'm' as const };
 
 /** What a factory is given: the document it adds to and, for entity-bound types, the entity and its friendly name. */
-export interface MakeContext { document: CompositionDocument; entityId?: string; sourceId?: string; name?: string; appKey?: string; targetSurfaceKind?: 'page' | 'modal' | 'level'; targetEmpty?: boolean; /** Home Assistant's device class for the entity, which picks a state tile's style. */ deviceClass?: string }
+export interface MakeContext { document: CompositionDocument; entityId?: string; entities?: Readonly<Record<string, string>>; sourceId?: string; name?: string; appKey?: string; targetSurfaceKind?: 'page' | 'modal' | 'level'; targetEmpty?: boolean; /** Home Assistant's device class for the entity, which picks a state tile's style. */ deviceClass?: string }
 /** A node and the data sources it needs (added to the document in the same undo step). */
 export interface Made { node: CompositionNode; sources: Source[]; /** Saved styles the node needs, added to the document's library in the same undo step. */ stateStyles?: StateStyleDefinition[]; components?: NonNullable<CompositionDocument['componentLibrary']>; /** Choice fields of the document's local state the node needs (a tab container's selected tab), added in the same undo step. */ modals?: CompositionDocument['modals']; localState?: NonNullable<CompositionDocument['localState']>; sheetPatch?: { ground?: CompositionDocument['modals'][number]['layout']['ground']; appearance: 'dark'; clearAdaptive: true; clearFullScreen: true } }
 
@@ -43,11 +43,11 @@ export interface TileType {
 
 const shortId = (entityId: string) => entityId.replace(/[^A-Za-z0-9_-]/g, '-');
 const nodeId = (prefix: string) => `${prefix}-${uid('n').replace(/^n-?/, '').slice(0, 8)}`;
-const makeTemplate = (template: MakerTemplate, { document, entityId = template.sample.entityId, deviceClass, name, targetSurfaceKind, targetEmpty }: MakeContext, saved?: ComponentEntry): Made => {
+const makeTemplate = (template: MakerTemplate, { document, entityId = template.sample.entityId, entities, deviceClass, name, targetSurfaceKind, targetEmpty }: MakeContext, saved?: ComponentEntry): Made => {
   const result = installTemplate(document, template, { entityId, deviceClass }, saved);
   const components = result.document.componentLibrary?.filter(entry => !document.componentLibrary?.some(old => old.id === entry.id)) ?? [];
   const stateStyles = result.document.stateStyles?.styles.filter(style => !document.stateStyles?.styles.some(old => old.id === style.id)) ?? [];
-  const ref = templateRef(template, nodeId('tile'), result.installed, { entityId, deviceClass, name });
+  const ref = templateRef(template, nodeId('tile'), result.installed, { entityId, entities, deviceClass, name });
   if (template.sheet && template.id !== 'camera-viewer') {
     const localState = (result.document.localState ?? []).filter(field => !document.localState?.some(old => old.id === field.id));
     if (targetSurfaceKind === 'modal' && targetEmpty) {

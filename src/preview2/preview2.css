@@ -473,7 +473,7 @@
   .sh-bed-scope [role=group] { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
   .sh-bed-scope button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--action); color: #fff; font: inherit; font-weight: 600; }
   .sh-bed-scope button:last-child { grid-column: 1 / -1; background: transparent; color: var(--ink-2); }
-  .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: grid; place-items: center; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sh-dial { position: relative; margin: 0 auto; color: var(--ink); display: block; } .sh-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .sh-dial-value { font: 200 44px/1 -apple-system, "SF Pro Display", system-ui, sans-serif; } .sh-dial-title { font-size: 13px; color: var(--ink-3); }
   .sh-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: rgba(118, 118, 128, .24); font-weight: 600; width: 100%; }
   .sh-primary-button.sh-destructive { background: #D93025; color: #fff; } .sh-field-box { display: block; min-height: 40px; border-radius: 10px; background: rgba(118, 118, 128, .24); } .sh-field-tall { min-height: 88px; } .sh-field-attach { min-height: 56px; border: 1.5px dashed var(--sep); background: none; }

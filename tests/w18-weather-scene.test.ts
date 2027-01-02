@@ -10,6 +10,7 @@ import { weatherForecast } from '../src/shared/composition/templates/weather-for
 import { createCompositionDocument } from '../src/shared/composition/workspace';
 import { installTemplate, templateRef } from '../src/shared/composition/templates/install';
 import { compileCompositionDocument } from '../src/shared/composition/compiler';
+import { bodyNodes } from '../src/shared/composition/components';
 
 describe('W18 generic scene and visualizations', () => {
   it('shares the exact shader and palette corpus and starts GLSL at byte zero', () => {
@@ -41,5 +42,34 @@ describe('W18 generic scene and visualizations', () => {
     const ref = templateRef(weatherForecast,'ref',result.installed);
     expect(ref.args).toMatchObject({air:'sensor.placeholder_unconfigured',outlook:'sensor.placeholder_unconfigured'});
     expect(compileCompositionDocument({...result.document,pages:[{...result.document.pages[0],components:[ref]}]}).capabilities).toContain('sh.arc-waveform@1');
+  });
+  it('canonicalizes optional empty and None answers without changing valid IDs', () => {
+    const installed = installTemplate(createCompositionDocument('w18'), weatherForecast).installed;
+    for (const input of ['', '   ', 'None', 'none', 'NONE']) {
+      const ref = templateRef(weatherForecast, 'ref', installed, { entities: { air: input, outlook: input } });
+      expect(ref.args).toMatchObject({ air: 'sensor.placeholder_unconfigured', outlook: 'sensor.placeholder_unconfigured' });
+    }
+    expect(templateRef(weatherForecast, 'ref', installed, { entities: { air: 'sensor.demo_air', outlook: 'sensor.demo_outlook' } }).args)
+      .toMatchObject({ air: 'sensor.demo_air', outlook: 'sensor.demo_outlook' });
+  });
+  it('orders waveform points by x and coalesces a fade without replacing its active target', () => {
+    const wave = waveform({ box:[100,48], horizon:24, up:'2026-11-12T06:00:00Z', down:'2026-11-12T18:00:00Z', now:1791784800 });
+    expect(wave.points[0][0]).toBe(0); expect(wave.points.at(-1)![0]).toBe(1);
+    expect(wave.points.every((point, index) => !index || point[0] > wave.points[index - 1][0])).toBe(true);
+    const clock = new SceneClock(); clock.show('sunny'); clock.show('rain'); clock.show('storm');
+    expect(clock.target).toBe('sunny'); expect(clock.queued).toBe('storm'); clock.tick(.1); expect(clock.target).toBe('sunny');
+  });
+  it('renders named forecast cards and generic unit-aware daily/hourly visualization', () => {
+    const nodes = bodyNodes(weatherForecast.entry.node);
+    for (const node of nodes.filter(item => item.type === 'stack' && item.props.surface?.type === 'module')) {
+      expect(node.type === 'stack' && node.children.some(child => child.type === 'text' && child.props.style === 'section-title')).toBe(true);
+    }
+    const daily = nodes.find(node => node.id === 'day-rail-condition');
+    expect(daily).toMatchObject({type:'linear-gauge',props:{fill:'span',gradient:'track',domain:{min:{type:'item',path:['weekLow']},max:{type:'item',path:['weekHigh']}},span:{start:{type:'item',path:['low']},size:{type:'item',path:['size']}}}});
+    const precipitation = nodes.find(node => node.id === 'day-precip-precipitation');
+    expect(precipitation).toMatchObject({type:'linear-gauge',props:{scale:'percent',span:{start:{type:'literal',value:0},size:{type:'item',path:['chance']}}}});
+    expect(nodes.find(node => node.id === 'hour-symbol-wind')).toMatchObject({type:'symbol',props:{rotate:{type:'math',op:'add',args:[{type:'item',path:['bearing']},{type:'literal',value:180}]}}});
+    expect(nodes.find(node => node.id === 'accum-chart')).toMatchObject({type:'chart',props:{domain:{type:'two-step',minimumStep:{type:'literal',value:.01}},series:{y:{type:'item',path:['total']}}}});
+    expect(weatherForecast.entry.flows?.find(flow => flow.id === 'hours')?.inputs.steps).toEqual(expect.arrayContaining([expect.objectContaining({op:'running-sum',into:'total'})]));
   });
 });

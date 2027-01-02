@@ -12,6 +12,7 @@ import { demoLive } from '../data/samples';
 import type { Json } from '../../shared/types';
 import type { RecordsAnswer } from '../../preview2/flow-records';
 import type { House } from '../../preview2/projections';
+import { SceneGround } from '../../preview2/SceneGround';
 
 /** The picker embeds the real node renderer, without the stage chrome or a second tile implementation. */
 export default function TemplatePreview({ template }: { template: MakerTemplate }) {
@@ -50,7 +51,12 @@ export default function TemplatePreview({ template }: { template: MakerTemplate 
   }, [card, preview]);
   return <div inert aria-hidden="true" data-preview-embed data-card={card ? '' : undefined} className="w2-template-preview sh-preview2" style={{ width: card ? 300 : 184, height: card ? height : 96 }}>
     <div ref={inner} className="w2-template-canvas" style={card ? { width: 480, transform: 'scale(.625)', transformOrigin: 'top left' } : undefined}>
-      <RenderCtx.Provider value={context}><ComponentLibraryContext.Provider value={libraryById(preview.document)}><Children nodes={preview.document.pages[0].components}/></ComponentLibraryContext.Provider></RenderCtx.Provider>
+      <RenderCtx.Provider value={context}><ComponentLibraryContext.Provider value={libraryById(preview.document)}>
+        {preview.document.modals[0] ? <section className="sh-sheet" data-appearance={preview.document.modals[0].presentation.appearance} data-ground={typeof preview.document.modals[0].layout.ground === 'object' ? 'scene' : undefined} style={{ minHeight: 180 }}>
+          {typeof preview.document.modals[0].layout.ground === 'object' && <SceneGround preset={preview.document.modals[0].layout.ground.preset} top/>}
+          <div className="sh-scroll"><Children nodes={preview.document.modals[0].components}/></div>
+        </section> : <Children nodes={preview.document.pages[0].components}/>}
+      </ComponentLibraryContext.Provider></RenderCtx.Provider>
     </div>
   </div>;
 }

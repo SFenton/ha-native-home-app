@@ -40,6 +40,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
   const [segment, setSegment] = useState<'tiles' | 'templates' | 'entities'>(initialType && !tileType(initialType, document)?.asks ? 'entities' : 'tiles');
   const [query, setQuery] = useState('');
   const [wanted, setWanted] = useState<TileType | undefined>(() => initialType && !tileType(initialType, document)?.asks ? tileType(initialType, document) : undefined);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   // A tile is not one thing: "Tile" asks what it should do before anything is added.
   const [asking, setAsking] = useState(false);
   const [modelAsk, setModelAsk] = useState(() => initialType ? (tileType(initialType, document)?.asks ? tileType(initialType, document) : undefined) : undefined);
@@ -56,6 +57,10 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
   const readyRows = (items: readonly TileType[]) => <div className="w2-add-choices" role="list" aria-label="Ready-Made">{items.map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile w2-add-choice" data-type={type.key} onClick={() => choose(type)}><span className="w2-add-choice-name"><Icon name={lucide[type.glyph] ?? 'grid'} size={18}/>{type.name}</span><span className="w2-add-choice-detail">{type.description}</span></button>)}</div>;
   const activeTemplate = wanted?.templateDefinition;
   const entityQuestion = activeTemplate?.questions.find(question => question.role === 'entity');
+  const entityQuestions = activeTemplate?.questions.filter(question => question.role === 'entity' && question.kind === 'entity-id') ?? [];
+  const currentQuestion = entityQuestions.find(question => answers[question.param] === undefined);
+  const questionDomains = currentQuestion?.param === 'sun' ? ['sun'] : currentQuestion?.param === 'air' || currentQuestion?.param === 'outlook' ? ['sensor'] : wanted?.domains;
+  const finishTemplate = (type: TileType, values: Record<string, string>) => submit(type.key, () => type.make({ document, targetSurfaceKind: target, targetEmpty, entityId: values[entityQuestion?.param ?? 'entity'], entities: values }));
   const title = ownerTitle(document, destination.owner) || 'this page';
   const searchWords = 'Search tiles, templates and entities';
   const target = document.modals.some(modal => destination.owner === `modal:${modal.id}`) ? 'modal' as const : document.pages.some(page => destination.owner === `page:${page.id}`) ? 'page' as const : 'level' as const;
@@ -69,7 +74,7 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
   };
   const choose = (type: TileType) => {
     if (type.asks) { setModelAsk(type); return; }
-    if (type.domains) { setWanted(type); setSegment(type.template ? 'templates' : 'entities'); return; }
+    if (type.domains) { setAnswers({}); setWanted(type); setSegment(type.template ? 'templates' : 'entities'); return; }
     submit(type.key, () => type.make({ document, targetSurfaceKind: target, targetEmpty }));
   };
   const makeStyle = async (row: EntityRow) => {
@@ -132,11 +137,19 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
       {shown.filter(type => !type.template || needle).map(type => <button key={type.key} type="button" role="listitem" className="w2-add-tile" data-type={type.key} onClick={() => choose(type)}>
         <span className="w2-entity-icon"><Icon name={lucide[type.glyph] ?? 'grid'} size={18}/></span><span>{type.name}</span></button>)}
     </div>{needle && ready.length > 0 && <>{readyRows(ready.filter(type => !shown.includes(type)))}</>}</>}
-    {(segment === 'entities' || (segment === 'templates' && activeTemplate)) && <>{activeTemplate && <><h3 className="w2-add-question">{segment === 'templates' ? wanted?.name : entityQuestion?.label ?? 'Entity'}</h3><TemplatePreview template={activeTemplate}/></>}{needle && ready.length > 0 && readyRows(ready)}<EntityList hideSearch query={query} kind="add" domains={wanted?.domains?.length ? wanted.domains : undefined} height={activeTemplate ? 240 : 320} autoFocus={false}
+    {(segment === 'entities' || (segment === 'templates' && activeTemplate)) && <>{activeTemplate && <><h3 className="w2-add-question">{entityQuestions.length > 1 ? currentQuestion?.label ?? wanted?.name : segment === 'templates' ? wanted?.name : entityQuestion?.label ?? 'Entity'}</h3><TemplatePreview template={activeTemplate}/></>}{currentQuestion?.optional && <button type="button" className="w2-add-tile" onClick={() => {
+      const next = { ...answers, [currentQuestion.param]: 'sensor.placeholder_unconfigured' }; setAnswers(next);
+      if (entityQuestions.every(question => next[question.param] !== undefined) && wanted) finishTemplate(wanted, next);
+    }}>None</button>}{needle && ready.length > 0 && readyRows(ready)}<EntityList hideSearch query={query} kind="add" domains={questionDomains?.length ? questionDomains : undefined} height={activeTemplate ? 240 : 320} autoFocus={false}
       onPick={row => { const type = wanted ?? undefined;
         if (type?.key === 'state-tile' && !newStateTile(row.entityId, row.name, row.deviceClass, document.stateStyles)) { setStyling({ row, busy: false }); return; }
         const holds = (type: string) => canHold(document, destination.owner, type);
       const name = row.name !== row.entityId ? row.name : undefined;
+      if (activeTemplate && currentQuestion && type) {
+        const next = { ...answers, [currentQuestion.param]: row.entityId }; setAnswers(next);
+        if (entityQuestions.every(question => next[question.param] !== undefined)) finishTemplate(type, next);
+        return;
+      }
       submit(type?.key ?? 'entity', () => type ? type.make({ document, targetSurfaceKind: target, targetEmpty, entityId: row.entityId, name, deviceClass: row.deviceClass }) : makeForEntity(document, row.entityId, name, holds, row.deviceClass), type?.key ?? typeForEntity(row.entityId, holds, row.deviceClass).key); }}/></>}
     {wanted && segment !== 'tiles' && <p className="w2-caption">Choose an entity for the {wanted.name}.</p>}
   </div>;

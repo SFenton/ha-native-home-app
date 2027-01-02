@@ -386,15 +386,7 @@ premeasurement. Fit-memory scope belongs to the native session and geometry, not
 an author-supplied global key. Grids can select `tile-dynamic-type@1`
 (`sh.grid-dynamic-type@1`) for the production subheadline-scaled minimum.
 Preview scales that grid minimum with its simulated text size; `tile@1` stays fixed.
-The required `layout.ground` stays `"host"` unless a root in `modals[]` opts
-into `{ "type": "scene", "preset": "weather-atmosphere@1", "sourceId": ... }`.
-That scene negotiates `sh.surface-ground@1`, names an existing
-`home-weather@1` source, and requires a dark, non-adaptive, non-full-screen
-presentation. Pages and levels remain host-grounded, even when pushed inside
-the sheet. The Studio preview uses the native scene palette as a static
-gradient and uses its neutral scene for missing or unrecognized weather state;
-the native renderer owns the moving atmosphere layers. A target without the
-capability refuses the publication rather than drawing a substitute.
+The required `layout.ground` stays `"host"` unless a root in `modals[]` opts into `{ "type": "scene", "preset": Operand }`. The operand is generic: it may be a literal preset or follow any data source or expression. The closed presets are sunny, night, clouds, fog, rain, storm, snow, wind, exceptional and neutral. Scene sheets require dark, non-adaptive, non-full-screen presentation; pages and levels remain host-grounded. Studio Preview2 and Native share the animated shader and palettes. Loading retains the prior scene; unavailable or unknown values draw neutral. A target without `sh.surface-ground@1` refuses publication.
 Fixed native policy constants are visible but read-only.
 
 `modals[].presentation.subtitle` is an optional text slot for the sheet
@@ -417,82 +409,7 @@ records can show the centred loading arc. Unavailable data or retained records
 do not hold the reveal. An older reader refuses the new capability and keeps
 its last compatible publication.
 
-An optional `presentation.weatherModeScope: "presentation"` is authored only on
-`modals[]`. It declares the `sh.weather-mode-scope@1` capability.
-With it, a newly presented sheet starts each Weather panel from that panel's
-own `initialMode`, then keeps one mode selection per Weather source across the
-sheet root and every level that shares the source. Back, local adaptive
-movement and a canceled dismissal do not reset that selection. A completed
-dismissal ends the scope, and the next presentation starts it again from each
-panel's authored mode. Omission preserves
-the existing source-level selection and declares no new capability. The scope
-is valid for fitted and full sheets, with or without adaptive presentation;
-other values and locations are structural errors. Sheet settings expose it as
-**Reset forecast mode on each open** with the standard pending-app notice.
-Legacy Hourly and Daily panels in Studio Preview read the existing forecast
-snapshot and render up to 24 hours and seven days in each panel's authored
-initial mode. Pending data shows a skeleton; a missing or empty forecast
-shows the panel's corresponding notice. Preview does not fetch forecasts or
-model the native presentation's shared mode selection or adaptive movement.
-
-Text and rules can read a `home-weather@1` source directly under the
-`sh.weather-current-reads@1` capability. Reuse the page's Weather source or add
-one via **Data → + Source → Weather**. The shared value picker offers
-**Condition Text**, **Temperature with Degree Sign**, and numeric **Temperature**
-in the source's unit. The typed contract also exposes `phase` (`loading`,
-`ready`, or `unavailable`). Formatted temperature uses native weather
-rounding; absent temperature or unavailable current conditions use the
-component's fallback. These reads never start a forecast, and adding a Weather
-source alone does not request the new capability.
-
-Select a legacy Weather Hero and choose **Convert to Section, Stack and Text**
-to edit its layout, typography, values and forecast notice independently. The
-plain Section keeps the reading centered at the available width and the notice
-leading. This keeps the original Weather source and notice copy. The value picker
-offers **Today’s High**, **Today’s Low**, **Today’s High and Low** and **Forecast Status**
-under `sh.weather-forecast-reads@1`. The numeric values use the
-provider's unit; the formatted range is blank if neither value exists.
-Status is `loading`, `empty`, `error`, `stale` or `ready`, with error taking
-precedence over stale and neither clearing cached values. Only reads on a
-page or sheet, including its placed components, acquire forecast demand.
-They share one reader with legacy panels and stop demanding forecasts when
-the surface leaves the screen. Preview uses its existing snapshot's daily and
-hourly forecasts without requesting data from the component; it has no
-native cache-age or reconnect status.
-
-Select a passive **Weather Briefing** and choose **Convert to Stack, Symbol,
-Text and Repeat** to edit the card, heading, hazard appearance, sentence
-template and notice independently. **Repeat over → Weather Briefing** binds
-any Repeat to an existing Weather source's ordered frozen sentences. In the
-cell, **Current item → text** reads one sentence. The value picker also offers
-**Briefing Headline**, **Briefing Symbol** (an SF Symbol name), and **Briefing
-Symbol Role** (`condition`, `calm`, `notable`, `caution`, `alert`). These reads
-and the record set require `sh.weather-briefing-reads@1`. They share
-the page's existing forecast demand. Neither the document nor Preview
-generates a briefing. If the Preview host does not supply a resolved
-`weatherBriefing` snapshot, Preview shows the current condition and the
-unavailable sentence, even if it has hourly or daily forecasts.
-
-To compose condition hours, choose **Repeat over → Hourly Weather** on a
-Repeat and select an existing Weather source. Its template can use the item
-fields `time` (starting with `Now`), `symbol` (an SF Symbol name),
-`temperature` (with the degree sign), and `spoken` (the hour, condition and
-unit-bearing temperature). Bind the Symbol's text source to `symbol` and the
-cell Stack's accessibility label to `spoken` to read each hour once. Use
-Repeat's own placeholder and state copy. This requires
-`sh.weather-hourly-records@1` and shares the page's forecast demand. Preview
-uses the existing hourly snapshot and its time zone; it cannot tell when
-Native is showing a retained stale feed. The source does not provide wind or
-precipitation records.
-
-The `sh.weather-summary-reads@1` fields on an existing Weather source
-are `summaryCurrentSymbol` (the current condition with the source's sun input)
-and `summaryTemperatureText` (the unit-bearing reading). Neither requests
-forecasts. `summaryTodayRange` is the compact high/low display and
-`summaryTodaySpoken` includes the day's condition. `summaryBriefingLine`
-returns the first frozen sentence, not the no-forecast placeholder. Those
-forecast fields share one request lifetime per visible surface with Repeat.
-Preview only uses the corresponding snapshot values.
+Use generic `local-tabs` for forecast modes. Its `props.stateId` names a document `localState` choice; `resetOnPresentation: true` starts a fresh presentation at the authored initial choice. Back and size changes keep the choice. The same tab container can own both hourly and daily repeats; `blocks` can share content across tabs. Forecasts are read-only generic `pipeline@1` subscriptions, never model-specific presentation state. Optional outlook and air cards hide while their entity is unavailable.
 
 The Inbox **Weather Summary** template is entirely generic: a Stack, Symbol, Text and a Repeat over read-only `pipeline@1` flows. It owns two entity sources (Weather and Sun), a daily record and a 24-hour records flow. The optional status line is a standalone text node and can be deleted without leaving a gap or orphaned source. The header condition supports 15 states and a guarded Sun night swap; missing or unavailable Sun stays in day mode. The gallery uses fixed, synthetic forecast data and never calls Home Assistant.
 

@@ -1,7 +1,7 @@
 /* The dial and the arc track (`sh.dial@1`, `sh.arc-track@1`). Under `.sh-preview2` like the rest. Colours come from the document's inks. */
 .sh-preview2 {
-  .sh-dial { position: relative; width: 100%; min-width: 0; }
-  .sh-dial svg { display: block; overflow: visible; }
+  .sh-dial { position: relative; width: 100%; min-width: 0; aspect-ratio: 1; }
+  .sh-dial svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .sh-dial-ticks, .sh-dial-lit { fill: none; }
   .sh-dial-lit { stroke-linecap: round; }
   .sh-dial-letter { text-anchor: middle; dominant-baseline: central; font-weight: 600; font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; }

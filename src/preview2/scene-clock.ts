@@ -12,7 +12,7 @@ export class SceneClock {
   readonly pauses = new Set<PauseReason>();
   constructor(private readonly duration = .8) {}
   show(preset: ScenePreset) {
-    if (preset === this.target) return;
+    if (preset === this.target) { this.queued = undefined; return; }
     if (this.pauses.size) { this.current = this.from = this.target = preset; this.fade = 1; return; } if (this.fade >= 1) { this.start(preset); return; }
     this.queued = preset;
   }
