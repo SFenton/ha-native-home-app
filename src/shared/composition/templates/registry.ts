@@ -13,8 +13,10 @@ import { assertGenericTemplateEntry, numberedSuffix } from './parts';
 import type { MakerTemplate } from './types';
 import { bodyNodes, findNode, readField } from '../components';
 import { roomOverview } from './room-overview';
+import { mediaPlayerCard } from './media-player-card';
+import { remoteDpad } from './remote-dpad';
 
-export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer, roomOverview];
+export const templates: readonly MakerTemplate[] = [lightTile, powerTile, securitySystem, binarySensorTile, lightDetail, lockTile, doorTile, coverTile, cameraTile, cameraViewer, roomOverview, mediaPlayerCard, remoteDpad];
 
 for (const template of templates) assertGenericTemplateEntry(template.entry);
 export const templateById = (id: string): MakerTemplate | undefined => templates.find(template => template.id === id);

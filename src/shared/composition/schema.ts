@@ -9,7 +9,6 @@ import { localFieldSchema, localValueSchema } from './shell';
 import { CLIMATE_MENUS_PROJECTION, CLIMATE_TOGGLE_PROJECTION, climateMenusSchema, climatePropsSchema, climateSourceSchema } from './climate';
 import { roomDeviceControlSchema, roomDeviceSourceSchema } from './room-devices';
 import { bedroomPropsSchema, bedroomSourceSchema, bedroomTileSchemas } from './bedroom';
-import { remoteControlSchema, remoteFeedbackSchema, remoteSourceSchema } from './remote';
 import { vacuumControlSchema, vacuumDescriptorSchema, type VacuumControl } from './vacuum';
 import { playerActionSchema, streamSourceSchema } from './stream';
 import { deviceProviderSchemas, deviceControlSchemas } from './device-providers';
@@ -88,12 +87,14 @@ const homeNavigationAction = z.discriminatedUnion('type', [
   presentActionSchema({allowReplace:false}),
   object({ type: z.literal('dismiss-then-push'), destination: push }),
 ]);
+const setLocalActionSchema = object({ type: z.literal('set-local'), stateId: id, value: localValueSchema });
 export const compositionActionSchema = z.union([
   navigationAction, domainAction, callServiceSchema, sequenceActionSchema, httpRequestAction, playerActionSchema,
   object({ type: z.literal('back') }),
   object({ type: z.literal('dismiss'), scope: z.literal('current-modal') }),
-  object({ type: z.literal('set-local'), stateId: id, value: localValueSchema }),
+  setLocalActionSchema,
 ]);
+const controlAction = z.union([callServiceSchema, playerActionSchema, setLocalActionSchema]);
 export type CompositionAction = z.infer<typeof compositionActionSchema>;
 /**
  * An action chosen by rule (`sh.action-rules@1`): the first case whose condition holds runs its action, else `otherwise` (an action or `none`).
@@ -293,11 +294,13 @@ const tileDisc = object({
   enabledWhen: enabledWhenSchema.optional(),
 });
 const artworkPlacement = { placement: z.enum(['icon', 'fill']).optional(), fit: z.enum(['contain', 'cover']).optional(), background: solidLook.optional(), refreshSeconds: z.number().int().min(2).max(3600).optional() };
+const staticArtworkPlacement = { placement: artworkPlacement.placement, fit: artworkPlacement.fit, background: artworkPlacement.background };
 
 export const tileArtworkSchema = z.discriminatedUnion('type', [
   object({ type: z.literal('asset'), assetId: id, ...artworkPlacement }),
   object({ type: z.literal('entity-picture'), sourceId: id.optional(), entity: operandSchema.optional(), ...artworkPlacement }),
   httpRequestRef.extend(artworkPlacement),
+  object({ type: z.literal('static-path'), path: z.string().max(512), ...staticArtworkPlacement }),
 ]);
 export type TileArtwork = z.infer<typeof tileArtworkSchema>;
 /**
@@ -400,7 +403,8 @@ const localControl = object({
 const button = object({ ...node, type: z.literal('primary-button'), props: empty, icon: symbol.optional(), action: ruledAction, enabledWhen: enabledWhenSchema.optional() });
 const boundControlOption = object({ id, label, selectedWhen: predicateSchema, action: callServiceSchema });
 const boundControlPropsSchema = object({
-  kind: z.enum(['toggle', 'stepper', 'slider', 'choice', 'button', 'color-picker', 'text-submit', 'time-picker', 'date-picker']), surface: z.enum(['row', 'tile']).optional(),
+  kind: z.enum(['toggle', 'stepper', 'slider', 'choice', 'button', 'color-picker', 'text-submit', 'time-picker', 'date-picker']), surface: z.enum(['row', 'tile', 'key']).optional(),
+  key: object({ size: z.enum(['compact', 'regular']).optional(), activeIcon: symbol.optional(), activeLabel: label.optional(), activeFill: solidLook.optional() }).optional(),
   isOn: predicateSchema.optional(), value: operandSchema.optional(),
   range: object({ min: z.number().finite().min(-1_000_000).max(1_000_000), max: z.number().finite().min(-1_000_000).max(1_000_000), step: z.number().finite().min(1e-6).max(1_000_000) }).optional(),
   ticks: object({ interval: z.number().finite().positive(), labels: z.array(object({ value: z.number().finite(), label: text(40) })).min(1).max(11).optional() }).optional(),
@@ -435,7 +439,7 @@ const boundControlPropsSchema = object({
 const boundControl = object({
   ...node, type: z.literal('bound-control'), icon: symbol.optional(),
   props: boundControlPropsSchema,
-  onAction: z.union([callServiceSchema, playerActionSchema]).optional(), offAction: z.union([callServiceSchema, playerActionSchema]).optional(), action: z.union([callServiceSchema, playerActionSchema]).optional(),
+  onAction: controlAction.optional(), offAction: controlAction.optional(), action: controlAction.optional(),
   onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
 });
@@ -483,7 +487,7 @@ const boundControlNode = object({
   ...node, type: z.literal('bound-control'), icon: symbol.optional(),
   binding: mixedBoundControlBinding.optional(),
   props: mixedBoundControlProps,
-  onAction: z.union([callServiceSchema, playerActionSchema]).optional(), offAction: z.union([callServiceSchema, playerActionSchema]).optional(), action: z.union([callServiceSchema, playerActionSchema]).optional(),
+  onAction: controlAction.optional(), offAction: controlAction.optional(), action: controlAction.optional(),
   onDragChange: continuousActionSlotSchema.optional(), onRelease: continuousActionSlotSchema.optional(),
   enabledWhen: enabledWhenSchema.optional(),
 }).superRefine((control, context) => {
@@ -684,10 +688,6 @@ const weatherPanel = object({
     compactHours: integer(1, 12), regularHours: integer(1, 12),
     labels: object({ loading: title, empty: title, stale: title, error: title, open: title }),
   }), action: homeNavigationAction.optional(),
-});
-const remoteNode = object({
-  ...node, type: z.literal('remote-control'), binding: object({ sourceId: id }), props: remoteControlSchema,
-  feedback: remoteFeedbackSchema,
 });
 const videoNode = object({
   ...node, type: z.literal('video'),
@@ -1095,7 +1095,7 @@ export type TabBar = { placement: 'bottom' | 'top'; labels: 'by-size' | 'icons' 
 export type TabBlock = { id: string; tabs: 'all' | string[]; visibleWhen?: Predicate; whenUnknown?: WhenUnknown; children: CompositionNode[] };
 export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode | RemoteImageNode | z.infer<typeof settingsControl> | z.infer<typeof sprinklerControl>
  | z.infer<typeof infoBox> | InlineAlertNode | StatusPillNode | z.infer<typeof textNode> | z.infer<typeof collection> | z.infer<typeof recordForm>
- | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | z.infer<typeof remoteNode> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
+ | z.infer<typeof recipePart> | (z.infer<typeof pinnedActions> & { children?: CompositionNode[] }) | z.infer<typeof navigationTile> | z.infer<typeof stateTile> | z.infer<typeof row> | z.infer<typeof localControl> | BoundControlNode | z.infer<typeof button> | z.infer<typeof rowCollection> | z.infer<typeof weatherPanel> | z.infer<typeof climateNode> | z.infer<typeof settingsLink> | z.infer<typeof roomDeviceControlSchema> | z.infer<typeof bedroomControl> | VacuumControl | z.infer<typeof accountHeader> | z.infer<typeof bootstrapMessage> | z.infer<typeof notificationBanner> | {
 
   id: string; title: string; type: 'tile-grid'; layout: { span?: number; foldSide?: FoldSide }; visibleWhen?: Predicate; whenUnknown?: WhenUnknown;
   props: z.infer<typeof gridProps>; children: CompositionNode[];
@@ -1126,7 +1126,7 @@ export type CompositionNode = ComponentRefNode | VideoNode | ScheduleEditorNode 
  | z.infer<typeof dialNode> | z.infer<typeof arcTrackNode> | z.infer<typeof avatarNode> | DialControlNode;
 export const compositionNodeSchema = z.lazy(() => z.discriminatedUnion('type', [
   sprinklerControl, videoNode,
-  textNode, navigationTile, stateTile, weatherPanel, settingsLink, roomDeviceControlSchema, bedroomControl, remoteNode, vacuumControlSchema,
+  textNode, navigationTile, stateTile, weatherPanel, settingsLink, roomDeviceControlSchema, bedroomControl, vacuumControlSchema,
   object({ ...node, type: z.literal('tile-grid'), props: gridProps, children: z.array(compositionNodeSchema).max(100) }),
 
   row, localControl, boundControlNode, button, rowCollection, collection, recordForm, recipePart,
@@ -1308,7 +1308,6 @@ const source = z.discriminatedUnion('kind', [
     ...roomDeviceSourceSchema.options,
     ...deviceProviderSchemas,
     bedroomSourceSchema,
-    remoteSourceSchema,
     object({ id, kind: z.literal('model'), model: z.literal('vacuum@1'), inputs: vacuumDescriptorSchema }),
     object({ id, kind: z.literal('model'), model: z.literal('profile-account@1') }),
     streamSourceSchema,

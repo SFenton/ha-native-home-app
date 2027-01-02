@@ -240,13 +240,23 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
       return found ? value(found.state) : unavailable;
     },
     // The state as Home Assistant reports it, `unknown` and `unavailable` included; only a source with no entity at all is unavailable.
-    readRaw(sourceId) { return sources.get(sourceId)?.kind === 'ha-entity' ? env.read(sourceId, ['state']) : unavailable; },
+    readRaw(sourceId) {
+      const source = sources.get(sourceId);
+      if (source?.kind !== 'ha-entity') return unavailable;
+      if (!house.states) return loading;
+      const resolved = source.entityId.type === 'literal' ? source.entityId.value : evaluateOperand(source.entityId, env);
+      const id = typeof resolved === 'string' ? resolved : resolved.status === 'value' ? resolved.value : undefined;
+      const found = typeof id === 'string' ? house.states.get(id) : undefined;
+      return found ? value(found.state) : unavailable;
+    },
     // When the state last changed (`last-changed`, `sh.entity-time@1`): the entity's own time, which only a live or sampled house carries.
     readChanged(sourceId) {
       if (sources.get(sourceId)?.kind !== 'ha-entity') return unavailable;
       if (!house.states) return loading;
-      const id = env.read(sourceId, ['entityId']);
-      const found = id.status === 'value' && typeof id.value === 'string' ? shownEntity(house, overlay, id.value) : undefined;
+      const source = sources.get(sourceId);
+      const resolved = source?.kind === 'ha-entity' ? source.entityId.type === 'literal' ? source.entityId.value : evaluateOperand(source.entityId, env) : undefined;
+      const id = typeof resolved === 'string' ? resolved : resolved?.status === 'value' ? resolved.value : undefined;
+      const found = typeof id === 'string' ? house.states.get(id) : undefined;
       return found?.lastChanged ? value(found.lastChanged) : unavailable;
     },
     read(sourceId, path) {

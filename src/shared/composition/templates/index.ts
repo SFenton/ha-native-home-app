@@ -14,3 +14,5 @@ export { lockTile } from './lock-tile';
 export { doorTile } from './door-tile';
 export { coverTile } from './cover-tile';
 export { roomOverview } from './room-overview';
+export { mediaPlayerCard, mediaPlayerStyle } from './media-player-card';
+export { remoteDpad } from './remote-dpad';

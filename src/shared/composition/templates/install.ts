@@ -6,6 +6,7 @@ import { resolveRequiredStyle } from './power-styles';
 import { matchesTemplateEntry, templateById } from './registry';
 import type { InstalledTemplate, MakerTemplate, TemplateEntity } from './types';
 import type { Json } from '../../types';
+import type { LocalField } from '../shell';
 
 export type TemplateNeed = MakerTemplate | string | readonly [MakerTemplate | string, string] | { template: MakerTemplate | string; entityId?: string } | { id: string; entityId?: string } | { templateId: string; entityId?: string };
 type Result = { document: CompositionDocument; installed: InstalledTemplate };
@@ -24,6 +25,27 @@ const styleFor = (template: MakerTemplate, entity: TemplateEntity): StateStyleDe
   const id = question?.initial?.(entity);
   return template.styles.find(style => style.id === id);
 };
+function stateFields(document: CompositionDocument, template: MakerTemplate): { fields: LocalField[]; names: Map<string, string> } {
+  const fields = [...document.localState ?? []], names = new Map<string, string>();
+  const taken = new Set(fields.map(field => field.id));
+  for (const field of template.localState ?? []) {
+    const existing = fields.find(item => item.id === field.id);
+    if (existing?.type === field.type) continue;
+    const id = existing ? freeId(field.id, taken) : field.id;
+    if (id !== field.id) names.set(field.id, id);
+    fields.push({ ...field, id }); taken.add(id);
+  }
+  return { fields, names };
+}
+function stateBody(node: CompositionNode, names: ReadonlyMap<string, string>): CompositionNode {
+  if (!names.size) return node;
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === 'stateId' && typeof item === 'string' ? names.get(item) ?? item : walk(item)]));
+  };
+  return walk(node) as CompositionNode;
+}
 
 /** Library bodies and authored surfaces share the compiler's node ID catalog. Keep free IDs, and reserve every original ID before allocating a suffix. */
 function fallbackBody(document: CompositionDocument, entry: ComponentEntry): ComponentEntry {
@@ -67,18 +89,25 @@ export function installTemplate(document: CompositionDocument, template: MakerTe
   const reused = canonical?.params?.some(param => param.kind === 'entity-id') ? canonical : undefined;
   const existing = reused ?? (canonical ? entries.find(entry => numberedSuffix(entry.id, template.id) && matchesTemplateEntry(entry, template)) : undefined);
   const entry = saved ?? reused ?? existing;
+  const states = stateFields(document, template);
+  const withStates = (next: CompositionDocument): CompositionDocument => states.fields.length === (document.localState?.length ?? 0) ? next : { ...next, localState: states.fields };
   if (entry) {
+    if (states.names.size) {
+      const rewritten = { ...entry, node: stateBody(entry.node, states.names) };
+      const next = { ...document, localState: states.fields, componentLibrary: entries.map(item => item.id === entry.id ? rewritten : item) };
+      return { document: next, installed: { entry: rewritten, params: rewritten.params ?? [], styleIds: {} } };
+    }
     const question = template.questions.find(item => item.role === 'style');
     if (question && entry.params?.some(param => param.name === question.param && param.kind === 'value')) {
       const required = styleFor(template, entity);
       if (required) {
         const resolved = resolveRequiredStyle(styles, required);
         if (resolved.add && styles.length >= 32) throw new Error('The document can hold at most 32 state styles.');
-        return { document: resolved.add ? { ...document, stateStyles: { type: 'state-styles@1', styles: [...styles, resolved.add] } } : document,
+        return { document: withStates(resolved.add ? { ...document, stateStyles: { type: 'state-styles@1', styles: [...styles, resolved.add] } } : document),
           installed: { entry, params: entry.params ?? [], styleIds: { [required.id]: resolved.id } } };
       }
     }
-    return { document, installed: { entry, params: entry.params ?? [], styleIds: {} } };
+    return { document: withStates(document), installed: { entry, params: entry.params ?? [], styleIds: {} } };
   }
   if (entries.length >= COMPONENT_LIMITS.entries) throw new Error('The document can hold at most 100 component library entries.');
   const required = new Set<StateStyleDefinition>();
@@ -96,14 +125,14 @@ export function installTemplate(document: CompositionDocument, template: MakerTe
     styleIds[style.id] = resolved.id;
   }
   const id = freeId(template.id, new Set(entries.map(item => item.id)));
-  const node = template.entry.node;
+  const node = stateBody(template.entry.node, states.names);
   const rewrite = (node: CompositionNode): CompositionNode => {
     const next = mapChildren(node, rewrite);
     return next.type === 'state-tile' && next.binding.styleId && styleIds[next.binding.styleId] ? { ...next, binding: { ...next.binding, styleId: styleIds[next.binding.styleId] } } : next;
   };
   const body = rewrite(node);
   const built = fallbackBody(document, { ...template.entry, id, node: body });
-  return { document: { ...document, ...(next.length !== styles.length ? { stateStyles: { type: 'state-styles@1', styles: next } } : {}), componentLibrary: [...entries, built] },
+  return { document: { ...withStates(document), ...(next.length !== styles.length ? { stateStyles: { type: 'state-styles@1', styles: next } } : {}), componentLibrary: [...entries, built] },
     installed: { entry: built, params: built.params ?? [], styleIds } };
 }
 
@@ -138,6 +167,7 @@ export function templateRef(template: MakerTemplate, id: string, installed: Inst
       if (style && (options.styleId || installed.styleIds[style])) values[param.name] = options.styleId ?? installed.styleIds[style];
     }
     if (question.role === 'option' && param.kind === 'value' && question.initial) values[param.name] = question.initial(entity);
+    if (question.role === 'state' && param.kind === 'state-id' && options.values?.[param.name] !== undefined) args[param.name] = String(options.values[param.name]);
   }
   if (!template.questions.some(question => question.role === 'entity' && params.some(param => param.name === question.param && param.kind === 'entity-id'))) {
     const entities = params.filter(param => param.kind === 'entity-id');

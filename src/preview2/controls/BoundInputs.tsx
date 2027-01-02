@@ -6,9 +6,10 @@ import { useHoldRepeat } from './useHoldRepeat';
 import { useSettledCommit } from './useSettledCommit';
 import './controls.css';
 
-export function HoldButton({ label, config, disabled, fire }: { label: string; config: { initialDelayMs: number; repeatIntervalMs: number } | undefined; disabled: boolean; fire(): void | boolean | Promise<unknown> }) {
-  const hold = useHoldRepeat(config, fire, disabled);
-  return <button type="button" disabled={disabled} onPointerDown={hold.start} onPointerUp={hold.release} onPointerCancel={hold.stop} onPointerLeave={hold.stop} onBlur={hold.stop} onClick={event => { if (event.detail === 0) fire(); }}>{label}</button>;
+export function HoldButton({ label, config, disabled, fire, handlers }: { label: string; config?: { initialDelayMs: number; repeatIntervalMs: number }; disabled: boolean; fire(): void | boolean | Promise<unknown>; handlers?: Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onPointerLeave' | 'onBlur'> }) {
+  const own = useHoldRepeat(config, fire, disabled);
+  const hold = handlers ?? { onPointerDown: own.start, onPointerUp: own.release, onPointerCancel: own.stop, onPointerLeave: own.stop, onBlur: own.stop };
+  return <button type="button" className="sh-hold-button" disabled={disabled} {...hold} onClick={event => { if (event.detail === 0) fire(); }}>{label}</button>;
 }
 export function TextSubmit({ config, value, disabled, send }: { config: NonNullable<LegacyBoundControlNode['props']['input']>; value?: Json; disabled: boolean; send(value: string): void | boolean | Promise<unknown> }) {
   const [draft, setDraft] = useState(typeof value === 'string' ? value : '');
@@ -16,7 +17,7 @@ export function TextSubmit({ config, value, disabled, send }: { config: NonNulla
   const focused = useRef(false), dirty = useRef(false);
   useEffect(() => { if (!focused.current && !dirty.current && typeof value === 'string') setDraft(value); }, [value]);
   const submit = async () => { const next = config.trim === false ? draft : draft.trim(); if (!next || composing) return; try { const result = await send(next); if (result !== false) { dirty.current = false; if (config.clearOnSubmit !== false) setDraft(''); setEditing(false); } } catch { /* Keep the draft for retry. */ } };
-  return <div><input aria-label={config.placeholder ?? 'Text'} placeholder={config.placeholder} maxLength={config.maxLength} autoCorrect={config.autocorrect ? 'on' : 'off'} disabled={disabled} value={draft} onFocus={() => { focused.current = true; if (!dirty.current && typeof value === 'string') setDraft(value); setEditing(true); }} onBlur={() => { focused.current = false; if (!dirty.current && typeof value === 'string') setDraft(value); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onChange={event => { dirty.current = true; setEditing(true); setDraft(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter' && !composing && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); } }}/><button type="button" disabled={disabled || !(config.trim === false ? draft : draft.trim())} onClick={() => void submit()}>{config.submitLabel}</button></div>;
+  return <div className="sh-text-submit"><input aria-label={config.placeholder ?? 'Text'} placeholder={config.placeholder} maxLength={config.maxLength} autoCorrect={config.autocorrect ? 'on' : 'off'} disabled={disabled} value={draft} onFocus={() => { focused.current = true; if (!dirty.current && typeof value === 'string') setDraft(value); setEditing(true); }} onBlur={() => { focused.current = false; if (!dirty.current && typeof value === 'string') setDraft(value); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onChange={event => { dirty.current = true; setEditing(true); setDraft(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter' && !composing && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); } }}/><button type="button" disabled={disabled || !(config.trim === false ? draft : draft.trim())} onClick={() => void submit()}>{config.submitLabel}</button></div>;
 }
 export function ClockInput({ kind, value, disabled, send, min, max, quietMs = 600 }: { kind: 'time' | 'date'; value?: Json; disabled: boolean; send(value: string): unknown; min?: string; max?: string; quietMs?: number }) {
   const pending = useRef(false), [draft, setDraft] = useState<string>();

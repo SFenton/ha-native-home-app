@@ -1,4 +1,24 @@
 .sh-preview2 {
+.sh-control-key{display:grid;place-items:center;box-sizing:border-box;flex:none;width:56px;height:56px;min-width:56px;min-height:56px;border-radius:50%;border:0;background:rgba(118,118,128,.12);color:var(--ink);padding:0;transition:transform .12s,opacity .12s}
+.sh-control-key[data-size=compact]{width:44px;height:44px;min-width:44px;min-height:44px}
+.sh-control-key[data-kind=toggle]:not([data-on]){box-shadow:inset 0 0 0 2px var(--sep)}
+.sh-control-key[data-on]{background:var(--key-fill,var(--action));color:var(--key-ink,#fff)}
+.sh-control-key:disabled{opacity:.38}
+.sh-control-key:active:not(:disabled){transform:scale(.94);opacity:.7}
+.sh-control-key[data-failed]{box-shadow:inset 0 0 0 2px var(--danger)}
+.sh-hold-button{width:100%;min-height:50px;border-radius:25px;border:0;background:var(--action);color:#fff;font-weight:600}
+.sh-text-submit{display:flex;gap:8px;align-items:center;min-width:0;flex:1}
+.sh-text-submit input{flex:1;min-width:0;min-height:44px;color:var(--ink);background:transparent;border:0;border-radius:8px;padding:0 8px}
+.sh-text-submit input::placeholder{color:var(--ink-3)}
+.sh-text-submit input:focus-visible{outline:2px solid var(--action)}
+.sh-text-submit button{min-height:44px;min-width:44px;border:0;border-radius:8px;color:var(--action);background:transparent}
+.sh-text-submit button:disabled{opacity:.38}
+ .sh-control-key{--key-ground:rgba(118,118,128,.24);background:var(--key-ground)}
+ .sh-sheet .sh-control-key{--key-ground:rgba(118,118,128,.12)}
+ .sh-sheet[data-appearance=dark] .sh-control-key{--key-ground:rgba(118,118,128,.24)}
+ @media(prefers-color-scheme:dark){.sh-sheet:not([data-appearance=light]) .sh-control-key{--key-ground:rgba(118,118,128,.24)}}
+ .sh-control-key[data-on]{background:var(--key-fill,var(--action))}
+@media(prefers-reduced-motion:reduce){.sh-control-key{transition:none}.sh-control-key:active:not(:disabled){transform:none}}
 .sh-control[data-kind=color-picker]{flex-direction:column;align-items:stretch;gap:8px;width:100%;box-sizing:border-box}
 .sh-control[data-kind=color-picker]>.sh-row-primary,.sh-control[data-kind=color-picker]>.sh-row-copy{flex:none;width:100%}
 .sh-control[data-kind=color-picker]>.sh-row-glyph{align-self:flex-start}

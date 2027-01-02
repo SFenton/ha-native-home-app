@@ -693,10 +693,10 @@ Rules the corpus pins down:
   Away notices are authored on a generic `inline-alert`: use Studio logic and an explicit state condition
   (`visibleWhen`) for the Away rule, choose severity, and author title/message independently. The removed
   Climate notice projection and command-free legacy notice wire are not accepted.
-- **Remote commands** (`media-remote-config@1`) may call any domain, service or script. Only the shape is checked
-  (`src/shared/composition/service-vocabulary.ts`, mirroring the app's `ServerUIServiceVocabulary.allows`): a target must
-  start with the called domain and a `script` call has no target. The per-slot service tables and the publish-time
-  house-script check are gone; Home Assistant enforces what each person may call.
+- **Media controls** use generic `bound-control`, `state-tile` and `stack`. The Inbox templates
+  `tpl-media-player-card` and `tpl-remote-dpad` are configurable for `media_player` and `remote`.
+  `sh.control-key@1` adds circular button/toggle keys (56 pt regular / 44 pt compact); `holdRepeat`
+  is a call-service-only press behavior. `set-local` is accepted on a key and requires `sh.local-state@1`.
 - **Logic library** (Studio only, `src/shared/composition/logic-library.ts`). A draft may hold `logicLibrary`, up to 100 entries
   `{id, name, kind: 'operand' | 'condition', params[], body}` (up to 8 parameters of kind `source-id`, `text`, `number`,
   `operand` or `condition`, each with an optional `label`, `sample` and, for a number the editor draws as a time of day, `display: 'time'`, and for a text that holds a person's entity id, `display: 'person'`; both are editor hints only and change nothing a use or an expansion does), and uses `{type: 'logic-ref', logicId, args}` wherever an operand or a condition stands. The body
@@ -750,10 +750,10 @@ Rules the corpus pins down:
 
 ## Additional capability notes
 
-Schema-2 configured remotes accept the native `speakerdevice` argument as an
-array of at most 16 entity IDs. Its use, including in a conditional command,
-requires `sh.remote-speaker-targets@1`. Existing `sonosdevice` calls retain their
-original capability requirements; unknown argument fields are still rejected.
+Static tile artwork (`sh.static-artwork@1` plus `sh.tile-artwork@1`) uses a
+same-origin `/local/` path, never a bearer token. The Studio add-on resolves
+Core's origin through Supervisor and falls back to `http://homeassistant:8123`.
+TLS failures from self-signed internal HTTPS fall back to the tile symbol.
 The read-only `wake-summary` bedroom atom exposes canonical modal status copy,
 typography and alerts through `sh.wake-summary@1`; it requires a wake-light provider.
 `wake-hold.showsExplanation` opts into the integration-aware hold footnote through

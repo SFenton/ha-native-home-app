@@ -96,6 +96,7 @@ export interface RenderContext {
    */
   mapPicture?(cameraEntityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
   entityPicture?(entityId: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
+  staticPicture?(path: string, signal: AbortSignal): Promise<ArrayBuffer | undefined>;
   httpConnected?: boolean;
   streamPhase?: string;
   /** Explicit live schedule WebSocket callback. Absent in preview/mock mode; never a service call. */

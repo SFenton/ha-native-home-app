@@ -21,7 +21,7 @@ for (const [name, page, title] of pages) {
     await browser.goto(`/?preview2=1&fixture=devices&panel=0&bezel=0&surface=page:${page}`);
     await expect(browser.locator('.sh-page[data-current] .sh-large-title')).toHaveText(title, patient);
     await expect(browser.locator('.sh-placeholder')).toHaveCount(0, patient);
-    const first = browser.locator(`.sh-page[data-current] [data-type=${name}-control]`).first();
+    const first = browser.locator(name === 'remote' ? '.sh-page[data-current] [data-sel="node:demo-open-sheet"]' : `.sh-page[data-current] [data-type=${name}-control]`).first();
     await first.click();
     await expect(first).toHaveAttribute('data-selected', '', patient);
     await browser.waitForTimeout(400);

@@ -27,6 +27,10 @@ Camera Viewer
 A responsive generic video viewer with player controls.
 Room Overview
 A generic overview of two lights and a sensor.
+Media Player Card
+Now playing, transport, volume and source for a media player.
+Remote D-Pad
+A cross-shaped remote with power, navigation and optional text entry.
 Saved
 Lamp Row
 2

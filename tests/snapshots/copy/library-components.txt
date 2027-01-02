@@ -30,7 +30,7 @@ Dial
 Dial Control
 Arc
 Ready-Made
-11
+13
 Light Tile
 Switch / Power Tile
 Security System
@@ -42,6 +42,8 @@ Blind / Cover Tile
 Camera Tile
 Camera Viewer
 Room Overview
+Media Player Card
+Remote D-Pad
 Drag onto the page, or click to add after the selection.
 
 [names]

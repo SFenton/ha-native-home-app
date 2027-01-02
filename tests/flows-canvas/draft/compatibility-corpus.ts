@@ -203,8 +203,6 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/countdown-until-attribute.json": "867d110914fee5f913962c2370e053d533825ebf75c2630a60941bb452025496",
   "contract/corpus/accept/date-format-all-styles.json": "0d9680cf057e8d8ee820abdc5837b8d6ae9f346f248bc265b963b8c65edfea6c",
   "contract/corpus/accept/device-bedroom-config.json": "10280334d0aceb6b946f88abdc06f798b08ac3a78cc591fe07d68ea8b9cd66a0",
-  "contract/corpus/accept/device-media-remote-config.json": "48efad59e2d32adb979401c818ddd2b01dfabc4c692ff10919b099eb7dd7d434",
-  "contract/corpus/accept/device-remote-house-script.json": "68e98cbed5abda9a71d62a871df6ab22082714902dd1778e9e8c5b7be579ec9b",
   "contract/corpus/accept/dial-a11y-bound-label.json": "3d764e186ddb5ee2bfb2d793d7389f777e826a9529a17137830c273a8d2db9fe",
   "contract/corpus/accept/dial-a11y-value.json": "aefd4dc22882b3e149b2f87327fc727dbfffd331c8d99552ab98582c2bff1644",
   "contract/corpus/accept/dial-aspect-and-centre.json": "292c4fb56ca142b3af4789a27cd2054154a9bfa962e974b93aad88603342ee45",
@@ -309,7 +307,6 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/fixture-device-providers.json": "50a31fb48cbc1c747cecd9ae76f09ae73710f8881fab992abc1a5f01a43d7b50",
   "contract/corpus/accept/fixture-home-domains.json": "d4ab61116fb5c7dea8f1d96a5e4e5336c29eb63e2d2d31a4fa07e2062fda2810",
   "contract/corpus/accept/fixture-home-primitives.json": "a43047c073c19ec783b0e0feff0bd84100b7b17853da9cd37d4809e302de6ec9",
-  "contract/corpus/accept/fixture-remote-composition.json": "9eecb433fe3a86649a70421db0643660484bffdfea3456ab419f9311b6646d2b",
   "contract/corpus/accept/flow-average-numbers.json": "a845df9eed379f90742a989dc0c12291e56c79764395e8e1c9daa27287432444",
   "contract/corpus/accept/flow-extras-annotate.json": "4e5f2c511abadf0b877a2a84ae6bd17bc4b7581e36b5e1cdc91d014efd68ac1b",
   "contract/corpus/accept/flow-extras-date-hour.json": "12a5278fcc31a82136fe9f8be350a9b23f94315da109b7ab3836fe1659ea9c36",
@@ -466,14 +463,6 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/accept/records-index-in-a-step.json": "b54a08ab966f55e17dce59bb2bcf0a73c61a40062d35cace59fc4761d4388411",
   "contract/corpus/accept/records-max-hundred.json": "ce965ab9dbcbcdce3fc85d551e34b3e6357b9942b03e8241be5311eecf90f301",
   "contract/corpus/accept/records-of-whole-entries.json": "4f5c1daf3c9f061763e0a742c4fb74064bd653e6139a1e175e5f0f256f2a758b",
-  "contract/corpus/accept/remote-app-switch-domain.json": "14ef12894a7fc8c27a621eac121ff7fc1d65c5a6273cfa41cc5337567785ce5e",
-  "contract/corpus/accept/remote-app-volume-service.json": "e4af13bacb5fdd25afa9826b96c2a051f4a0f1b4f9895b754d59af39b883d28d",
-  "contract/corpus/accept/remote-button-service-outside-slot.json": "f5bc5f7da2ace7678c54daf0657f8aeca19d755609b1fa127246902359a6e9a0",
-  "contract/corpus/accept/remote-button-switch-select.json": "29c8a19cf27c0689a973583f01f9d8991421990371811324483fecb1eba78af7",
-  "contract/corpus/accept/remote-card-out-of-vocabulary.json": "87e8341322b0c79745008b9e8569bfbfa52a040c216a3ab3334f66f5b5da05a8",
-  "contract/corpus/accept/remote-device-play-media.json": "410f9af5cae7197336657b93b21d80bfc4a90708ef3dcfbf4d1aabf310b5f18e",
-  "contract/corpus/accept/remote-script-not-in-house.json": "661532916dd430f1c7e863f5600b3d3376d4a5ad344a59dd5b203b6d268bdf6e",
-  "contract/corpus/accept/remote-state-action-case-out-of-vocabulary.json": "6fae92d3f73e97d10cf4d60d30fcad8c4ea56477bef2c15528198c4c6c75a7bf",
   "contract/corpus/accept/repeat-body-a-single-text.json": "c92074bedafd184cceec42c5075f7cb04191bd98028285c5ca6494ca4f8f6def",
   "contract/corpus/accept/repeat-horizontal.json": "75fc3d243f441ef24654bb113bd7caae8619ad3d40e908315e41e9971428a7bf",
   "contract/corpus/accept/repeat-in-a-stack.json": "d6cac53ce93fbeb7e2af75877d0ba8f5d5283d091b9a85859a6bc3e2cd8d6b04",
@@ -2130,13 +2119,12 @@ export const updatedCompatibilityCases: Readonly<Record<string, string>> = {
   "contract/corpus/reject/weather-mode-scope-other-value.json": "4c971cfecdce1db11705ae396895fdecfb0bd890871bd6f0fec14de59de02b59",
   "contract/corpus/reject/weather-summary-undeclared.json": "66d7922e4cfe552293e668225a7b6a0c88194ae9dbc00918fce87aca7e276590",
   "contract/corpus/reject/weather-summary-unknown-field.json": "19fdc1468c48f23c54b6f074f4b7df330271c268a43976f4c71de43000af5930",
-  "src/preview2/fixtures/device-controls.json": "3a93a4634a6ddea42cc7c06d58a8f6742ff032008d067382c4742b86aac86017",
+  "src/preview2/fixtures/device-controls.json": "713351be22168bec39fc742c8067c7b3f738c37bebde605ccc127817ad7241dd",
   "src/preview2/fixtures/home-domains.json": "58918f337279ea79450733bc2bbe394eb1aa693923682b5a44e60bbbcdd44786",
   "src/preview2/fixtures/logic-gallery.json": "244a72a5ca6f5dd9538a23f13f5b2bf401199108be04fc73e098ae9cdc5b5a4b",
   "tests/fixtures/composition-first-slice.json": "73ec87e496436963e47f52ba3174b519046ff4c35e002e6ac0e1e587db86a901",
   "tests/fixtures/device-providers.json": "190b6e9aaf5d6dc83adfb1e8d4c06cbcbafe5d5242dcb0fe9e1892aaa126d960",
   "tests/fixtures/home-primitives.json": "574ea249c435f86955690ea9390b84697a2711cfca4e980d27d8a572f36d0ae1",
-  "tests/fixtures/remote-composition.json": "239659e17b33726287ff6e2955fc468dcf7d2bcd0742716065931b54ed857da4",
   "tests/fixtures/templates-lamps-set.json": "abc63e9ff54c3984df876faadf5b968f902206332aa42352b9cf73b635f86154",
   "tests/fixtures/templates-lamps.json": "5df691c154cf77de8775f28649579875fa8a8bd564481c6552e75521f8d7fb1a",
   "tests/fixtures/templates-light-tile.json": "454a78b9126ee2a380820c63a3b32528990baa53511cece86e8e8ca5531224cd",
@@ -2532,6 +2520,9 @@ const retiredCompatibilityFiles = [
   "contract/corpus/reject/repeat-presentation-undeclared.json"
 ];
 
+const w17NewFiles = ["accept/bound-control-key-surface.json", "accept/tile-artwork-static-path.json", "reject/deleted-remote-control.json", "reject/deleted-media-remote-source.json", "reject/key-invalid-kind.json", "reject/key-missing-icon.json", "reject/key-on-row.json", "reject/key-button-active.json", "reject/key-button-active-icon.json", "reject/key-button-active-fill.json", "reject/key-module-list.json", "reject/static-path-refresh.json", "reject/key-local-on-row.json", "reject/key-local-missing.json", "reject/key-local-wrong.json", "reject/key-hold-player.json", "reject/key-row-parts.json", "reject/static-path-dotdot.json", "reject/static-path-empty.json", "reject/static-path-host.json", "reject/static-path-newline.json", "reject/optimistic-revert-low.json", "reject/optimistic-revert-high.json", "reject/optimistic-revert-fraction.json"].map(corpus);
+const w17GenericFiles = ["reject/capability-manifest-mismatch.json", "reject/capability-unknown.json", "reject/document-schema-1.json", "reject/duplicate-key-exact.json", "reject/duplicate-key-nfc-composed-then-decomposed.json", "reject/duplicate-key-nfc-decomposed-then-composed.json", "reject/duplicate-key-nfc-hangul.json", "reject/envelope-version-1.json", "reject/reserved-key-proto.json", "reject/unknown-field-not-a-duplicate.json"].map(corpus);
+
 export const activeCompatibilityAdditions = [
   'accept/form-flow-v2-fields.json', 'accept/form-flow-v2-attachments.json', 'accept/schedule-editor-v2-json.json',
   'accept/bound-v2-rgb-list.json', 'accept/bound-v2-rgb-fill.json', 'accept/bound-v2-button.json', 'accept/bound-v2-color-picker.json', 'accept/bound-v2-date-picker.json', 'accept/bound-v2-inputs.json', 'accept/bound-v2-slider.json', 'accept/bound-v2-text-submit.json', 'accept/bound-v2-time-picker.json', 'reject/form-flow-v2-data-exclusive.json',
@@ -2561,22 +2552,26 @@ export const activeCompatibilityAdditions = [
   'reject/schedule-editor-reserved-key.json', 'reject/schedule-editor-unknown-when-field.json',
   ...migratedCompatibilityCases.map(item => item.after),
   ...newCompatibilityFiles,
+  ...w17NewFiles,
   ...['accept/stream-basic.json','accept/stream-transports.json','accept/video.json','accept/player.json','accept/overlay.json','accept/overlay-component.json','accept/stack-single-pane.json','accept/bound-control-tile.json','accept/tile-artwork-http.json','accept/tile-artwork-operand.json','accept/component-stream-owned.json','reject/stream-empty.json','reject/stream-url-0.json','reject/stream-url-1.json','reject/stream-url-2.json','reject/stream-url-3.json','reject/stream-url-4.json','reject/stream-url-5.json','reject/stream-command.json','reject/stream-duplicate.json','reject/video-bad-source.json','reject/player-bad-source.json','reject/component-stream-owned-invalid.json'].map(corpus),
 ].map(file => file.startsWith('contract/') || file.startsWith('tests/') || file.startsWith('src/') ? file : corpus(file)).filter(file => ![...retiredCompatibilityFiles].includes(file) && existsSync(file)).sort();
 
 
+
+
 const reviewedChangeFiles = new Set([
   ...activeCompatibilityAdditions,
+  ...w17GenericFiles,
   ...Object.keys(updatedCompatibilityCases),
   ...['accept/fixture-home-domains.json','reject/component-source-not-an-entity-source.json','reject/component-source-entity-not-literal.json','reject/grammar-bound-button-with-surface.json'].map(corpus),
 ]);
 
 export const compatibilityHashes = {
-  "frozenCount": 26,
-  "activeCount": w12.activeCount,
+  "frozenCount": 14,
+  "activeCount": 2193,
 
-  "frozenIdentity": "4167634a3432031aed4734d8742402586da59944b46615d404846cca8093b513",
-  "frozenResult": "9c6f838306cb26ac1b3e37e0907e678a68db571da5eff87f9fa8aedc630f400a"
+  "frozenIdentity": "bec89dc19461d62a606b1c879ceed31821b9daaf7ca48ffa4e416a35ac7a1f00",
+  "frozenResult": "53a9120433840d355ec664d00d80f416c421f397294fb530c18834e1b1a80a1e"
 };
 
 export function frozenCompatibilityCases<T extends { file: string }>(cases: readonly T[]): T[] {

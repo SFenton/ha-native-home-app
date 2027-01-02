@@ -3,7 +3,7 @@ import { createCompositionPage } from '../src/shared/composition/workspace';
 import { installTemplate, roomOverview, templateRef } from '../src/shared/composition/templates';
 import type { CompositionDocument } from '../src/shared/composition/schema';
 
-const file = new URL('../tests/fixtures/w12-evidence.json', import.meta.url);
+const file = new URL('../src/preview2/fixtures/w12-evidence.json', import.meta.url);
 const document = JSON.parse(readFileSync(file, 'utf8')) as CompositionDocument;
 const page = (id: string, title: string) => ({ ...createCompositionPage(id), title });
 const push = (pageId: string) => ({ type: 'push' as const, pageId, arguments: {}, origin: 'sender' as const, duplicate: 'reuse-nearest' as const });

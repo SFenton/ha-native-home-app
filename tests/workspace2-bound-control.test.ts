@@ -42,7 +42,7 @@ describe('a bound control only offers the fields its kind uses', () => {
       const changed = withBoundControlKind(withToggle, path, kind);
       const node = valueAt(changed, path) as { props: Record<string, unknown> } & Record<string, unknown>;
       expect(node.props.kind).toBe(kind);
-      expect('onAction' in node || 'offAction' in node || 'isOn' in node.props || 'surface' in node.props, kind).toBe(false);
+      expect('onAction' in node || 'offAction' in node || 'isOn' in node.props || (kind !== 'button' && 'surface' in node.props), kind).toBe(false);
       // Only what the new kind still needs is missing; nothing is an invalid combination.
       const problems = runChecks(changed).problems.map(problem => problem.sentence);
       expect(problems.some(sentence => /does not work with this kind/.test(sentence)), `${kind}: ${problems.join('; ')}`).toBe(false);
