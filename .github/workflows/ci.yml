@@ -40,6 +40,7 @@ jobs:
       run_e2e_changed: ${{ steps.plan.outputs.run_e2e_changed }}
       run_e2e_full: ${{ steps.plan.outputs.run_e2e_full }}
       run_container: ${{ steps.plan.outputs.run_container }}
+      run_storybook: ${{ steps.plan.outputs.run_storybook }}
       vitest_related: ${{ steps.plan.outputs.vitest_related }}
       e2e_specs: ${{ steps.plan.outputs.e2e_specs }}
     steps:
@@ -200,6 +201,34 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # Builds the Storybook and plays every story to its end.
+  storybook:
+    name: storybook
+    needs: plan
+    if: needs.plan.outputs.run_storybook == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: playwright
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:storybook
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: storybook-test-results
+          path: test-results/storybook/
+          retention-days: 7
+
   container:
     name: container
     needs: plan
@@ -219,7 +248,7 @@ jobs:
   # The one required check keeps its old name. It passes only when author and plan succeeded and no selected check failed.
   studio:
     name: studio
-    needs: [author, plan, house-scan, checks, e2e-changed, e2e, container]
+    needs: [author, plan, house-scan, checks, e2e-changed, e2e, container, storybook]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -228,7 +257,7 @@ jobs:
           AUTHOR: ${{ needs.author.result }}
           PLAN: ${{ needs.plan.result }}
           HOUSE_SCAN: ${{ needs.house-scan.result }}
-          OPTIONAL: ${{ format('{0} {1} {2} {3}', needs.checks.result, needs.e2e-changed.result, needs.e2e.result, needs.container.result) }}
+          OPTIONAL: ${{ format('{0} {1} {2} {3} {4}', needs.checks.result, needs.e2e-changed.result, needs.e2e.result, needs.container.result, needs.storybook.result) }}
         run: |
           echo "author=$AUTHOR plan=$PLAN house-scan=$HOUSE_SCAN optional=($OPTIONAL)"
           [ "$AUTHOR" = success ] || exit 1

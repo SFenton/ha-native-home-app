@@ -1,6 +1,6 @@
 {
   "name": "native-home-studio",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "private": true,
   "type": "module",
   "description": "A Home Assistant app for designing and publishing native server-driven experiences.",
@@ -11,6 +11,9 @@
     "start": "NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "storybook": "storybook dev --host 0.0.0.0 --port 6006 --no-open",
+    "build:storybook": "storybook build --output-dir storybook-static --quiet",
+    "test:storybook": "npm run build:storybook && playwright test --config playwright.storybook.config.ts",
     "ci:local": "node scripts/pr-checks.mjs local",
     "typecheck": "tsc --noEmit",
     "scan:house": "tsx scripts/house-scan.ts",
@@ -30,6 +33,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
+    "@storybook/addon-docs": "^11.1.2",
+    "@storybook/react-vite": "^11.1.2",
     "@testing-library/react": "^16.3.0",
     "@types/express": "^5.0.0",
     "@types/node": "^22.15.0",
@@ -38,6 +43,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^26.1.0",
+    "storybook": "^11.1.2",
     "typescript": "^5.8.0",
     "vite": "^6.3.0",
     "vitest": "^5.1.0"

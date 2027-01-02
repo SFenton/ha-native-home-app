@@ -1,0 +1,2 @@
+/* The Studio fills its window, so the story root does too. */
+html, body, #storybook-root { height: 100%; margin: 0; }

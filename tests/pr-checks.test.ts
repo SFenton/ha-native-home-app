@@ -43,9 +43,20 @@ describe('PR check planner', () => {
       runE2eChanged: false,
       runE2eFull: false,
       runContainer: false,
+      runStorybook: false,
       vitestRelated: [],
       e2eSpecs: [],
     });
+  });
+
+  it('plays the Storybook and checks its coverage when a story changes, and plays it when the Studio does', () => {
+    const options = { existsSync: alwaysExists, listE2eSpecs: () => [] };
+    const story = planPrChecks(['stories/studio/Workspace.stories.tsx'], options);
+    expect(story).toMatchObject({ runStorybook: true, runTypecheck: true, runBuild: false, vitestRelated: ['tests/storybook-coverage.test.ts'] });
+    const spec = planPrChecks(['tests/storybook/stories.spec.ts'], options);
+    expect(spec).toMatchObject({ runStorybook: true, vitestRelated: [] });
+    expect(planPrChecks(['src/workspace2/TopBar.tsx'], options).runStorybook).toBe(true);
+    expect(planPrChecks(['server/app.ts'], options).runStorybook).toBe(false);
   });
 
   it('runs only related unit tests and typecheck for isolated server changes', () => {
@@ -120,6 +131,7 @@ describe('PR check planner', () => {
       runE2eChanged: false,
       runE2eFull: true,
       runContainer: true,
+      runStorybook: true,
     });
   });
 
@@ -176,11 +188,13 @@ describe('PR check planner', () => {
       expect(plan.commands.map((item) => item.cmd.join(' '))).toEqual([
         'npm run scan:house -- --base origin/main', 'npm run check:release', 'npm test',
         'npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts',
-        'npm run build', 'npx playwright test tests/e2e/example.spec.ts',
+        'npm run build', 'npx playwright test tests/e2e/example.spec.ts', 'npm run test:storybook',
       ]);
       expect(commands).not.toContain('npm run scan:house');
       for (const command of ['npm run check:release', 'npm test', 'npm run build',
         'npx vitest run tests/flows-canvas/integration/edit-boundary-cost.test.ts']) expect(commands).toContain(command);
+      expect((workflow.jobs.storybook.steps as Array<{ run?: string }>).map((step) => step.run)).toContain('npm run test:storybook');
+      expect(workflow.jobs.studio.needs).toContain('storybook');
       expect(commands).toContain('node scripts/pr-checks.mjs run-vitest');
       expect(e2eCommands).toContain('node scripts/pr-checks.mjs run-e2e');
       expect(commands).toContain('npm run typecheck');
