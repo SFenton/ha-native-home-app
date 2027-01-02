@@ -3095,7 +3095,39 @@
                           "entityId": "switch.demo_sync",
                           "styleId": "demo-switch"
                         },
-                        "props": {}
+                        "props": {
+                          "artwork": {
+                            "type": "static-path",
+                            "path": "/local/images/demo-movies.png",
+                            "placement": "fill",
+                            "fit": "cover",
+                            "background": {
+                              "type": "solid-rgb",
+                              "red": 255,
+                              "green": 255,
+                              "blue": 255
+                            }
+                          },
+                          "bodyDiscId": "demo-app-launch",
+                          "discs": [
+                            {
+                              "id": "demo-app-launch",
+                              "icon": {
+                                "type": "sf-symbol",
+                                "name": "play.fill",
+                                "rendering": "canonical",
+                                "unavailable": "fallback"
+                              },
+                              "label": "Launch",
+                              "namesTile": true,
+                              "action": {
+                                "type": "call-service",
+                                "domain": "script",
+                                "service": "demo_launch_app"
+                              }
+                            }
+                          ]
+                        }
                       },
                       {
                         "id": "demo-app-two",

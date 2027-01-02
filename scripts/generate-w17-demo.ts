@@ -16,12 +16,19 @@ const card = ref(mediaPlayerCard, 'demo-media-card', installed.installed, 'media
 const pad = ref(remoteDpad, 'demo-remote-pad', installed.installed, 'remote.demo_unit', 'Example Remote');
 const text = (id: string, title: string): CompositionNode => ({ id, title, type: 'text', layout: { span: 1 }, props: { value: { type: 'literal', value: title }, style: 'body', unavailableText: 'Unavailable' } });
 const tile = (id: string, title: string, icon: string): CompositionNode => ({ id, title, type: 'state-tile', layout: { span: 1 }, icon: symbol(icon), binding: { entityId: 'switch.demo_sync', styleId: 'demo-switch' }, props: {} });
+const app = (): CompositionNode => {
+  const node = tile('demo-app-one', 'Movies', 'play.tv') as Extract<CompositionNode, { type: 'state-tile' }>;
+  return { ...node, props: {
+    artwork: { type: 'static-path', path: '/local/images/demo-movies.png', placement: 'fill', fit: 'cover', background: { type: 'solid-rgb', red: 255, green: 255, blue: 255 } },
+    bodyDiscId: 'demo-app-launch', discs: [{ id: 'demo-app-launch', icon: symbol('play.fill'), label: 'Launch', namesTile: true, action: { type: 'call-service', domain: 'script', service: 'demo_launch_app' } }],
+  } };
+};
 const tabs = ['Controls', 'Apps', 'Devices', 'Sync'];
 const localId = 'demo-remote-tabs';
 const sheet = { id: 'demo-media-sheet', title: 'Media Remote', type: 'stack', layout: { span: 1 }, props: { axis: 'vertical', spacing: { type: 'token', name: 'm' } }, children: [
   { id: 'demo-remote-tabs', title: 'Media Remote', type: 'local-tabs', layout: { span: 1 }, props: { stateId: localId, transition: 'canonical-swap@1' }, tabs: [
     { id: 'controls', label: tabs[0], children: [ref(remoteDpad, 'demo-sheet-pad', installed.installed, 'remote.demo_unit', 'Example Remote')] },
-    { id: 'apps', label: tabs[1], children: [tile('demo-app-one', 'Movies', 'play.tv'), tile('demo-app-two', 'Music', 'music.note')] },
+    { id: 'apps', label: tabs[1], children: [app(), tile('demo-app-two', 'Music', 'music.note')] },
     { id: 'devices', label: tabs[2], children: [tile('demo-device-one', 'Game Console', 'gamecontroller'), tile('demo-device-two', 'Computer', 'desktopcomputer')] },
     { id: 'sync', label: tabs[3], children: [tile('demo-sync', 'Sync', 'lightbulb'), text('demo-sync-note', 'Sync controls')] },
   ] },

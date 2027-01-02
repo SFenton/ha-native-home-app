@@ -31,7 +31,7 @@ for (const [name, page, title] of pages) {
 
 test('the generic remote spreads its keys across the card and gives text the full dark row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?preview2=1&fixture=devices&panel=0&bezel=0&surface=page:page-remote&mode=use');
+  await page.goto('/?preview2=1&fixture=devices&panel=0&bezel=0&surface=page:page-remote&mode=use&picture=fake');
   const frame = (id: string) => page.locator(`[data-sel="node:${id}"]`);
   const spread = async (id: string, parent: string) => {
     const row = frame(id).locator(':scope > .sh-stack > .sh-stack-body');
@@ -47,6 +47,21 @@ test('the generic remote spreads its keys across the card and gives text the ful
   await spread('demo-media-card~media-keys', 'demo-media-card');
   await spread('demo-remote-pad~remote-head', 'demo-remote-pad');
   await spread('demo-remote-pad~remote-nav', 'demo-remote-pad');
+  const keyShape = async (id: string, diameter: number, glyph: number) => {
+    const key = frame(id).locator('.sh-control-key');
+    await expect(key).toHaveCSS('padding', '0px');
+    await expect(key).toHaveCSS('width', `${diameter}px`);
+    await expect(key).toHaveCSS('height', `${diameter}px`);
+    const radius = await key.evaluate(node => parseFloat(getComputedStyle(node).borderRadius));
+    expect(radius).toBeGreaterThanOrEqual(diameter / 2);
+    const svg = key.locator('svg');
+    await expect(svg).toHaveCSS('flex-shrink', '0');
+    const size = await svg.evaluate(node => { const css = getComputedStyle(node); return [parseFloat(css.width), parseFloat(css.height)]; });
+    expect(size[0]).toBeGreaterThanOrEqual(glyph);
+    expect(size[1]).toBeGreaterThanOrEqual(glyph);
+  };
+  await keyShape('demo-media-card~media-play', 44, 18);
+  await keyShape('demo-remote-pad~remote-up', 56, 24);
   const keyboard = frame('demo-remote-pad~remote-keyboard').getByRole('switch');
   await expect(keyboard).toBeEnabled();
   await expect(keyboard).toHaveAttribute('aria-checked', 'false');
@@ -61,4 +76,11 @@ test('the generic remote spreads its keys across the card and gives text the ful
   await expect(input).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(input).toHaveCSS('color', 'rgb(255, 255, 255)');
   expect((await input.boundingBox())!.width).toBeGreaterThan(200);
+  await frame('demo-open-sheet').getByRole('button').click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('tab', { name: 'Apps' }).click();
+  const app = sheet.locator('[data-sel="node:demo-app-one"]');
+  await expect(app.locator('.sh-tile-artwork-fill')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(app.locator('.sh-tile-artwork-image')).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Launch Movies' })).toBeVisible();
 });
