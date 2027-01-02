@@ -180,7 +180,7 @@ const unitFor: Record<string, string> = { states: 'state', stateLabels: 'word', 
 export function fieldOptions(owner: string, base: EditorPath, skip?: (path: EditorPath) => boolean): FieldOptions {
   /** An icon name at any depth (`props.fallback.icon.name`) is picked, not typed. */
   const control: FieldOptions['control'] = (path, value, label, set) =>
-    path.at(-1) === 'name' && (path.at(-2) === 'icon' || path.at(-2) === 'symbol' || path.at(-2) === 'fallback' || (path.at(-2) === 'name' && path.at(-3) === 'props')) ? <IconField label={label} symbol={value} path={path.join('/')} onPick={set}/> : undefined;
+    (owner === 'activity' && path.at(-1) === 'symbol') || (path.at(-1) === 'name' && (path.at(-2) === 'icon' || path.at(-2) === 'symbol' || path.at(-2) === 'fallback' || (path.at(-2) === 'name' && path.at(-3) === 'props'))) ? <IconField label={label} symbol={value} path={path.join('/')} onPick={set}/> : undefined;
   const below = (path: EditorPath) => path.slice(base.length);
   return {
     rows: true, fieldPath: true, skip, control, slot: slotControl,

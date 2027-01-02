@@ -175,19 +175,52 @@ describe('App Launch', () => {
 });
 
 describe('Live Activities', () => {
-  it('lists jobs and camera notifications; Add Activity and Add Camera open the new row\'s fields', () => {
+  it('lists jobs and media notifications; Add Activity and Add Media open the new row\'s fields', () => {
     let last = base;
     render(<Dialog dialog="live" seen={next => { last = next; }}/>);
     expect(screen.getByText('No Live Activities.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add Activity' }));
     expect(last.liveActivities).toHaveLength(1);
+    expect(last.liveActivities[0]).toMatchObject({ symbol: 'circle.dashed', tint: 'neutral' });
     expect(screen.getByLabelText('Job ID')).toBeTruthy();
-    expect(screen.getByText('Matches the job’s tag without “job.”.')).toBeTruthy();
+    expect(screen.getByText("Matches the activity's ID in Home Assistant.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Symbol' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tint'), { target: { value: 'custom' } });
+    fireEvent.change(screen.getByLabelText('Custom color'), { target: { value: '#A1b2C3' } });
+    expect(last.liveActivities[0].tint).toBe('#A1b2C3');
     fireEvent.click(screen.getByRole('button', { name: 'Remove Activity' }));
     expect(last.liveActivities).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Add Camera' }));
-    expect(last.extensions?.cameras).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Media' }));
+    expect(last.extensions?.media).toEqual([{ entityId: 'camera.demo_entry', title: 'Entry', liveLabel: 'Live', unavailableLabel: 'Unavailable' }]);
     expect(screen.getByLabelText('Live label')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Media' }));
+    expect(last.extensions?.media).toEqual([]);
+  });
+  it('picks an activity symbol from the existing icon picker', () => {
+    let last = base;
+    render(<Dialog dialog="live" seen={next => { last = next; }}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Activity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Symbol' }));
+    fireEvent.click(screen.getByRole('button', { name: /Washer/ }));
+    expect(last.liveActivities[0].symbol).toBe('washer');
+  });
+});
+
+describe('Link prefixes', () => {
+  it('always starts from an empty project and only saves valid, unique prefixes', () => {
+    let last = { ...base, extensions: undefined } as CompositionDocument;
+    render(<Dialog dialog="links" document={last} seen={next => { last = next; }}/>);
+    const field = screen.getByLabelText('Link prefixes');
+    fireEvent.change(field, { target: { value: 'demo, home' } });
+    expect(last.extensions).toEqual({ type: 'native-extensions@1', watch: 'stub@1', routes: [], media: [], linkPrefixes: ['demo', 'home'] });
+    for (const invalid of ['Demo', 'demo, demo', 'a,b,c,d,e,f,g,h,i']) {
+      fireEvent.change(field, { target: { value: invalid } });
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(last.extensions?.linkPrefixes).toEqual(['demo', 'home']);
+    }
+    fireEvent.change(field, { target: { value: '' } });
+    expect(last.extensions).not.toHaveProperty('linkPrefixes');
+    expect(field.getAttribute('aria-invalid')).toBe('false');
   });
 });
 

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { compositionSourceText } from '../composition-editor';
 import { importCompositionText } from './editors/importDocument';
 import { CompositionValidationError } from '../shared/composition/json';
@@ -19,6 +19,7 @@ import { DialogFrame, useProjectRows } from './dialogs/parts';
 import { LinksList } from './navigation/Links';
 import { LinkPrefixes } from './navigation/LinkPrefixes';
 import { useRows } from './rows';
+import { Rows } from './rowsContext';
 import { replaceDocument } from './editors/provenance';
 import type { Workspace2 } from './useWorkspace2';
 import ConnectionsDialog from './connections/ConnectionsDialog';
@@ -66,7 +67,9 @@ function JsonEditor({ close }: { close: () => void }) {
 
 /** The body of one Project dialog. `close` closes the dialog (on narrow: pops the pushed page). */
 export function DialogBody({ dialog, ws, close, onError }: { dialog: DialogKey; ws: Workspace2; close: () => void; onError: (message: string) => void }): ReactNode {
-  const context = useProjectRows(ws, onError);
+  const outer = useContext(Rows);
+  const own = useProjectRows(ws, onError);
+  const context = outer ?? own;
   if (!context) return null;
   const body = {
     rename: <Rename/>, data: <Data ws={ws}/>, flows: <PhoneFlows ws={ws}/>, connections: <ConnectionsDialog/>, 'local-state': <LocalState/>, links: <Links/>, launch: <Launch/>, live: <Live/>, history: <History ws={ws}/>,

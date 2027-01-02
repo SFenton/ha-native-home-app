@@ -109,9 +109,9 @@ it('finds named transitive readers, not service intent names or literal words th
 
 it('does not turn unused literal entity definitions in an extension catalog into readers', () => {
   const edited = withLevel();
-  edited.extensions = { type: 'native-extensions@1', watch: 'stub@1', routes: [], cameras: [{ entityId: 'camera.demo_unused', title: 'Unused camera', liveLabel: 'Live', unavailableLabel: 'Unavailable' }] };
+  edited.extensions = { type: 'native-extensions@1', watch: 'stub@1', routes: [], media: [{ entityId: 'sensor.demo_unused', title: 'Unused media', liveLabel: 'Live', unavailableLabel: 'Unavailable' }] };
   compileCompositionDocument(edited);
-  expect(entityReaders(edited).has('camera.demo_unused')).toBe(false);
+  expect(entityReaders(edited).has('sensor.demo_unused')).toBe(false);
 });
 
 it.each([false, true])('resolves placed private sources with entity overrides, including logic arguments (logic: %s)', throughLogic => {

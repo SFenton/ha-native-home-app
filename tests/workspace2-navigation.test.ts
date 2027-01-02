@@ -184,7 +184,7 @@ describe('navigation lints', () => {
 
   it('names two links that use one path, and the row goes to the page', () => {
     const route = (id: string, pageId: string) => ({ id, path: 'garage', pageId, title: 'Garage', summary: 'Garage', icon: 'house' });
-    const next = { ...base, extensions: { type: 'native-extensions@1', watch: 'stub@1', routes: [route('r1', 'page-home'), route('r2', 'page-climate')], cameras: [] } } as CompositionDocument;
+    const next = { ...base, extensions: { type: 'native-extensions@1', watch: 'stub@1', routes: [route('r1', 'page-home'), route('r2', 'page-climate')], media: [] } } as CompositionDocument;
     const rows = suggestions(next).filter(item => item.sentence === 'Two links use the path garage.');
     expect(rows).toHaveLength(1);
     expect(rows[0].select).toBe('page:page-climate');

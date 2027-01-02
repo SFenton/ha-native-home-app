@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CompositionDocument } from '../../shared/composition/schema';
 import { replaceAt } from '../../composition-editor';
 import { createId as uid } from '../../shared/ids';
-import { updateRoute, usedPaths, words, type AuthoredRoute } from '../../routes-editor';
+import { emptyExtensions, updateRoute, usedPaths, words, type AuthoredRoute } from '../../routes-editor';
 import { Field, PlainSelect, TextField } from '../../ui';
 import { Disclosure, useRows } from '../rows';
 
@@ -27,7 +27,7 @@ export function newRoute(document: CompositionDocument, pageId: string): Authore
 
 /** The document with `route` added (and the extensions block created when there was none). */
 export function withRoute(document: CompositionDocument, route: AuthoredRoute): CompositionDocument {
-  const extensions: NonNullable<CompositionDocument['extensions']> = document.extensions ?? { type: 'native-extensions@1', watch: 'stub@1', routes: [], cameras: [] };
+  const extensions = document.extensions ?? emptyExtensions();
   return { ...document, extensions: { ...extensions, routes: [...extensions.routes, route] } };
 }
 
