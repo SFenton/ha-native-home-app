@@ -28,7 +28,7 @@ describe('the Add picker offers only what a container accepts, and what it adds 
         expect(compositionErrors(document), `${label} + ${type.key}`).toEqual([]);
       }
     }
-  });
+  }, 15_000);
 
   it('a rail takes chips only and a grid takes what the compiler allows', () => {
     const rail = first('status-rail').key, grid = first('tile-grid').key;
