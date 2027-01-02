@@ -57,9 +57,8 @@ test('add a button, set it to call a service on an entity, without typing an id'
   console.log(`STEPS ${isPhone(page) ? 'phone' : 'desktop'}: ${steps}`);
 });
 
-/** The titles of the tiles the preview draws, in reading order. */
-const order = (page: Page) => page.locator('[data-preview-root] .sh-placeholder-title, [data-preview-root] .sh-tile-title, [data-preview-root] section.sh-wx[aria-label]')
-  // A weather panel draws the forecast and keeps its title as its accessible name, so that is where its title is read.
+/** The titles the preview draws in reading order, including primary buttons and weather panels whose visible copy is not their title. */
+const order = (page: Page) => page.locator('[data-preview-root] .sh-placeholder-title, [data-preview-root] .sh-tile-title, [data-preview-root] section.sh-wx[aria-label], [data-preview-root] [data-type="primary-button"] > .sh-primary-button > span')
   .evaluateAll(nodes => nodes.map(node => (node.matches('section.sh-wx') ? node.getAttribute('aria-label') : node.textContent)?.trim() ?? ''));
 const centre = async (locator: ReturnType<Page['locator']>) => { const box = (await locator.boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2, box }; };
 /** A control's box once two reads a frame apart agree. */
@@ -79,6 +78,8 @@ test('a mouse drag moves a tile into a grid with the cue at the pointer, selects
   test.skip(isPhone(page), 'The mouse route is wide');
   await openWorkspace(page);
   const before = await order(page);
+  expect(before).toContain('Weather');
+  expect(before.indexOf('Weather')).toBeLessThan(before.indexOf('Demo Guests 1'));
   const from = await centre(previewTile(page, 'Weather')), to = await centre(previewTile(page, 'Demo Guests 2'));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -571,8 +572,8 @@ test('the Add picker has Tiles, Templates and Entities at every width', async ({
   await expect(picker.getByRole('searchbox', { name: 'Search tiles, templates and entities' })).toBeVisible();
   await picker.getByRole('button', { name: 'Templates' }).click();
   const ready = picker.getByRole('list', { name: 'Ready-Made' });
-  await expect(ready.getByRole('listitem')).toHaveCount(11);
-  await expect(ready.locator('.w2-add-choice-name')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview']);
+  await expect(ready.getByRole('listitem')).toHaveCount(14);
+  await expect(ready.locator('.w2-add-choice-name')).toHaveText(['Light Tile', 'Switch / Power Tile', 'Security System', 'Binary Sensor Tile', 'Light Detail Sheet', 'Lock Tile', 'Garage Door Tile', 'Blind / Cover Tile', 'Camera Tile', 'Camera Viewer', 'Room Overview', 'Weather Summary', 'Vacuum / Robot Card', 'Robot Sheet']);
 
   await expect(picker.getByTestId('saved-empty')).toHaveText('No templates yet. Choose Save as Template from a component’s More menu.');
 });

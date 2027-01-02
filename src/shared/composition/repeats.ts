@@ -81,8 +81,8 @@ interface Visit {
 }
 
 const text = (node: CompositionNode, field: string): string => { const value = readField(node, field); return typeof value === 'string' ? value : ''; };
-/** `type:kind:control:family` of one node. A vacuum control keeps its kind under `props/primitive`. */
-const skeleton = (node: CompositionNode): string => `${node.type}:${text(node, 'props/kind') || text(node, 'props/primitive/kind')}:${text(node, 'props/control')}:${text(node, 'props/family')}`;
+/** `type:kind:control:family` of one node.  */
+const skeleton = (node: CompositionNode): string => `${node.type}:${text(node, 'props/kind')}:${text(node, 'props/control')}:${text(node, 'props/family')}`;
 
 /** The tab label a local tab container gives one of its areas: the tab's own, else the one named by the area. */
 function areaTab(node: CompositionNode, list: number): RepeatTab | undefined {

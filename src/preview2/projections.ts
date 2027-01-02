@@ -1,5 +1,5 @@
 import type { CompositionDocument, CallService } from '../shared/composition/schema';
-import { initialLocalValue, type LocalValue } from '../shared/composition/shell';
+import { initialLocalValue, runtimeLocalValue, type RuntimeLocalValue } from '../shared/composition/shell';
 import { heldEntity, type NativeCurrentUser, type NativeState } from '../shared/native-state';
 import type { Clock } from '../shared/composition/pipeline/dates';
 import { evaluatePipeline, heldResponse, resolveRequest, type PipelineInputs } from '../shared/composition/pipeline';
@@ -38,7 +38,7 @@ export interface Overlay {
   /** Entity fields that replace what the house says, by entity id. */
   entities: Readonly<Record<string, Partial<NativeState>>>;
   /** Scene values written by `set-local`, by local state id. */
-  local: Readonly<Record<string, LocalValue>>;
+  local: Readonly<Record<string, RuntimeLocalValue>>;
   optimistic?: GenericOptimisticStore;
   streams?: Readonly<Record<string, { phase?: string; muted?: boolean; pipActive?: boolean; pipAvailable?: boolean; snapshotState?: string }>>;
   visits?: PageVisits;
@@ -203,7 +203,7 @@ export function projectSource(source: Source, house: House, overlay: Overlay, en
  * the state text, `['attributes', name]` an attribute; a model read gives the field it names (`stateText`, `isOn`, `phase`,
  * `isActive` and so on), and a Data Flow of one record or value the field of its answer. A source of a model phase 1 does not resolve reads as unavailable, or loading before the first read.
  */
-export function createEnvironment(document: Pick<CompositionDocument, 'dataSources'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>, window?: PreviewWindow): Environment {
+export function createEnvironment(document: Pick<CompositionDocument, 'dataSources' | 'localState'>, house: House, overlay: Overlay = emptyOverlay, control?: Json, clock?: Clock, presentArgs?: Readonly<Record<string, Json>>, window?: PreviewWindow): Environment {
   const sources = sourcesById(document.dataSources);
   const resolving = new Set<string>();
   /** The field of a flow's answer (a single value is read at `value`), from the house or a saved HTTP preview sample. */
@@ -226,7 +226,9 @@ export function createEnvironment(document: Pick<CompositionDocument, 'dataSourc
     const found = flowPath(inputs.output.kind === 'scalar' ? { value: run.output } : run.output, path);
     return found === undefined || found === null ? unavailable : value(found);
   };
-  const localState = Object.fromEntries(Object.entries(overlay['local']).map(([id, field]) => [id, field.value]));
+  const localState: Record<string, Json> = {};
+  for (const field of document.localState ?? []) localState[field.id] = initialLocalValue(field).value;
+  for (const [id, field] of Object.entries(overlay['local'])) localState[id] = field.value;
   const env: Environment = {
     viewer: house.viewer,
     controlValue: control,
@@ -295,10 +297,10 @@ function readEntity(house: House, overlay: Overlay, projection: Projection, path
   return attribute === undefined || attribute === null ? unavailable : value(attribute);
 }
 /** The current value of a local state field: the overlay's write, else its initial value. */
-export function localValue(document: Pick<CompositionDocument, 'localState'>, overlay: Overlay, stateId: string): LocalValue | undefined {
+export function localValue(document: Pick<CompositionDocument, 'localState'>, overlay: Overlay, stateId: string): RuntimeLocalValue | undefined {
   const field = document.localState?.find(item => item.id === stateId);
   const layer = overlay.optimistic?.read({ type: 'local', id: stateId });
-  if (typeof layer === 'string' || typeof layer === 'number' || typeof layer === 'boolean') return { type: typeof layer, value: layer } as LocalValue;
+  if (layer !== undefined) return runtimeLocalValue(layer);
   return overlay.local[stateId] ?? (field ? initialLocalValue(field) : undefined);
 }
 
@@ -440,7 +442,7 @@ export function viewerResident(house: House): string | undefined {
   return typeof person?.key === 'string' ? person.key : undefined;
 }
 /** Writes a `set-local` value into the overlay. */
-export const applyLocal = (overlay: Overlay, stateId: string, next: LocalValue): Overlay =>
+export const applyLocal = (overlay: Overlay, stateId: string, next: RuntimeLocalValue): Overlay =>
   ({ ...overlay, local: { ...overlay.local, [stateId]: next } });
 /** The text a read gave, for tests and labels. */
 export const readText = (read: ReadResult) => read.status === 'value' ? scalarText(read.value) : undefined;

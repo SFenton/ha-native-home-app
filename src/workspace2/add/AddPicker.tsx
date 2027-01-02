@@ -13,7 +13,6 @@ import { useWorkspaceData } from '../pickers/WorkspaceData';
 import type { EntityRow } from '../pickers/entities';
 import { canHold, ownerTitle, type Destination } from './insert';
 import { makeForEntity } from './catalog';
-import RobotAsk from './RobotAsk';
 import { sourceEntity } from './sources';
 import { sourceName } from '../dialogs/sources';
 import './add.css';
@@ -95,7 +94,6 @@ export default function AddPicker({ document, destination, onChoose, onClose, on
     <button type="button" className="w2-add-tile" disabled={!connected || styling.busy} onClick={() => void makeStyle(styling.row)}>New Style From This Entity…</button>
     <button type="button" className="w2-add-back" onClick={() => setStyling(undefined)}>Back</button>
   </div>;
-  if (modelAsk?.asks === 'robot') return <RobotAsk document={document} title={title} onClose={onClose} onBack={() => setModelAsk(undefined)} onChoose={(made, sources) => onChoose({ type: 'map', made: { ...made, sources } })}/>;
   if (modelAsk?.asks === 'video') {
     const sources = document.dataSources.filter(source => source.kind === 'model' && source.model === 'stream@1');
     return <div className="w2-add" data-testid="add-picker">

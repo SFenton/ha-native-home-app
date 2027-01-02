@@ -12,6 +12,7 @@ Choice
 On-off
 Number
 Text
+List
 Options
 Option 1
 Remove

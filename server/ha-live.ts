@@ -498,8 +498,8 @@ export function wantedAttributes(draft: () => { revision: number; document: Comp
 }
 
 /**
- * Whether the draft may have this entity's picture served: its id is named in the draft or the house configuration, or it is a vacuum's map camera
- * (`camera.<map id>_map_data`) for a `mapId` the draft's vacuum sources carry (the map is drawn from a name, not from the camera's id).
+ * Whether the draft may have this entity's picture served: its id is named in the draft or the house configuration, or it is a robot's map camera
+ * (`camera.<map id>_map_data`) for a `mapId` the draft's robot sources carry (the map is drawn from a name, not from the camera's id).
  */
 export function pictureWanted(entityId: string, wanted: ReadonlySet<string>, document: unknown, live: Pick<EntityCache, 'get'> | undefined): boolean {
   if (wanted.has(entityId)) return true;
@@ -507,10 +507,9 @@ export function pictureWanted(entityId: string, wanted: ReadonlySet<string>, doc
     if (!value || typeof value !== 'object') return false;
     if (Array.isArray(value)) return value.some(item => walk(item, field));
     const item = value as Record<string, unknown>;
-    if (field === 'artwork' && item.type === 'entity-picture' && item.entity !== undefined) return true;
+    if ((field === 'artwork' || field === 'image') && item.type === 'entity-picture' && item.entity !== undefined) return true;
     return Object.entries(item).some(([key, child]) => walk(child, key));
   };
   if (live?.get(entityId) && walk(document)) return true;
-  const match = /^camera\.([a-z0-9_]+)_map_data$/.exec(entityId);
-  return Boolean(match && JSON.stringify(document ?? null).includes(`"${match[1]}"`));
+  return false;
 }

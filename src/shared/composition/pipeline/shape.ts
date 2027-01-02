@@ -266,3 +266,18 @@ export function withField(shape: Shape, path: readonly string[], leaf: Shape): S
 }
 /** Whether the shape is made only of scalar kinds (and `null`), so it can be compared, sorted or printed. */
 export const isScalar = (shape: Shape): boolean => members(shape).every(member => member.kind === 'any' || ['null', 'boolean', 'number', 'string'].includes(member.kind));
+
+/** Strict runtime value matching: object keys not in the authored shape are rejected. */
+export function matchesShape(value: unknown, shape: Shape): boolean {
+  if (shape.kind === 'any') return true;
+  if (shape.kind === 'never') return false;
+  if (shape.kind === 'union') return shape.of.some(member => matchesShape(value, member));
+  if (shape.kind === 'null') return value === null;
+  if (shape.kind === 'boolean') return typeof value === 'boolean';
+  if (shape.kind === 'number') return typeof value === 'number' && Number.isFinite(value) && (!shape.integer || Number.isInteger(value));
+  if (shape.kind === 'string') return typeof value === 'string' && (!shape.enum || shape.enum.includes(value));
+  if (shape.kind === 'array') return Array.isArray(value) && value.every(item => matchesShape(item, shape.of));
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return Object.keys(record).every(key => Object.hasOwn(shape.fields, key)) && Object.entries(shape.fields).every(([key, field]) => Object.hasOwn(record, key) ? matchesShape(record[key], field.shape) : Boolean(field.optional));
+}

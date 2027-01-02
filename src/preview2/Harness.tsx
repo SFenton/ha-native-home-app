@@ -9,7 +9,7 @@ import { fidtilesStory } from './fixtures/fidtiles-story';
 import { fidpanelsStory } from './fixtures/fidpanels-story';
 import { tilecontractStory } from './fixtures/tilecontract-story';
 import { simfixStory } from './fixtures/simfix-story';
-import { mapctlStory, mapctlScenarios, type MapctlScenario } from './fixtures/mapctl-story';
+import { pictureSurfaceStory, mapctlStory, mapctlScenarios, floorplanImage, type MapctlScenario } from './fixtures/picture-surface-story';
 import { wgchartStory } from './fixtures/wgchart-story';
 import { wgstyleStory } from './fixtures/wgstyle-story';
 import { wgflowRecords, wgflowStory } from './fixtures/wgflow-story';
@@ -24,12 +24,11 @@ import { w26Story } from './fixtures/w26-story';
 import type { SelectionKey } from './model';
 import Preview2, { previewWindows, type PreviewSurface } from './Preview2';
 import { useAppearance } from '../workspace2/appearance';
-import { emptyOverlay, type Overlay } from './projections';
+import { emptyOverlay, houseFrom, type Overlay } from './projections';
 import { WorkspaceDataProvider } from '../workspace2/pickers/WorkspaceData';
 import { createCompositionDocument } from '../shared/composition/workspace';
 import { cameraViewer } from '../shared/composition/templates/camera-viewer';
 import { cameraTile } from '../shared/composition/templates/camera-tile';
-import { houseFrom } from './projections';
 import type { UseRecords } from './flow-records';
 
 const w12Records: UseRecords = (_id, inputs) => {
@@ -37,6 +36,8 @@ const w12Records: UseRecords = (_id, inputs) => {
   return { state: 'ready', records: request.type === 'none' && request.value.type === 'literal' && Array.isArray(request.value.value) ? request.value.value : [] };
 };
 
+import { robotCard, robotSheet } from '../shared/composition/templates';
+import { installTemplate, templateRef } from '../shared/composition/templates/install';
 
 /**
  * A story page for the 2.0 preview, mounted only in development at `/?preview2=1` until the workspace shell hosts it. It
@@ -44,6 +45,8 @@ const w12Records: UseRecords = (_id, inputs) => {
  * document of the contract corpus, for the node types the home fixture lacks) and offers the mode, the surface and the bezel as query parameters:
  * `?preview2=1&mode=use&surface=page:page-home&bezel=0&select=node:hc-chip-0`; `window=<name>` picks a device window by its name (`Duo open, sideways`). `ink=muted` draws the grey tile ink of an app that predates `sh.tile-ink-default@1` and `ink=primary` the primary ink; absent, the shipped default in `tile-ink-gate.ts` draws primary ink.
  */
+const floorplanPicture = async (id: string) => (id === 'image.demo_floorplan' || id === 'image.example_robot') ? Uint8Array.from(atob(floorplanImage.split(',')[1]), char => char.charCodeAt(0)).buffer : undefined;
+
 export default function Harness() {
   const query = useMemo(() => new URLSearchParams(location.search), []);
   const studioAppearance = useAppearance();
@@ -60,8 +63,8 @@ export default function Harness() {
   const simfix = useMemo(() => query.get('fixture') === 'simfix' ? simfixStory() : undefined, [query]);
   const fidtiles = useMemo(() => query.get('fixture') === 'fidtiles' ? fidtilesStory() : query.get('fixture') === 'tilecontract' ? tilecontractStory() : undefined, [query]);
   const [mapctlBase, setMapctlBase] = useState<CompositionDocument>();
-  useEffect(() => { if (query.get('fixture') === 'mapctl' || query.get('fixture') === 'fidcamlists') void import('./fixtures/home-domains.json').then(module => setMapctlBase(module.default.document as unknown as CompositionDocument)); }, [query]);
-  const mapctl = useMemo(() => mapctlBase && query.get('fixture') === 'mapctl' ? mapctlStory(mapctlBase, mapctlScenarios.find(item => item === query.get('scenario')) as MapctlScenario | undefined) : undefined, [query, mapctlBase]);
+  useEffect(() => { if (['mapctl', 'picture-surface'].includes(query.get('fixture') ?? '') || query.get('fixture') === 'fidcamlists') void import('./fixtures/home-domains.json').then(module => setMapctlBase(module.default.document as unknown as CompositionDocument)); }, [query]);
+  const mapctl = useMemo(() => mapctlBase && ['mapctl', 'picture-surface'].includes(query.get('fixture') ?? '') ? (query.get('fixture') === 'mapctl' ? mapctlStory : pictureSurfaceStory)(mapctlBase, mapctlScenarios.find(item => item === query.get('scenario')) as MapctlScenario | undefined) : undefined, [query, mapctlBase]);
   const fidcamlists = useMemo(() => query.get('fixture') === 'fidcamlists' && mapctlBase ? fidcamlistsStory(mapctlBase) : undefined, [query, mapctlBase]);
   const fidpanels = useMemo(() => query.get('fixture') === 'fidpanels' ? fidpanelsStory() : undefined, [query]);
   const wgstyle = useMemo(() => query.get('fixture') === 'wgstyle' ? wgstyleStory() : undefined, [query]);
@@ -90,6 +93,15 @@ export default function Harness() {
       return;
     }
     if (w08) { setDocument(w08.document); return; }
+    if (query.get('fixture') === 'robot-template') {
+      const initial = createCompositionDocument('robot-template');
+      const installed = installTemplate(initial, robotCard, robotCard.sample.entityId);
+      const sheet = installTemplate(installed.document, robotSheet, robotCard.sample.entityId);
+      const ref = templateRef(robotCard, 'robot-card', installed.installed, { entityId: robotCard.sample.entityId, name: 'Robot' });
+      const modal = { ...initial.pages[0], id: 'robot-sheet', title: 'Robot', toolbar: { type: 'replace' as const, groups: [] }, presentation: { type: 'sheet' as const, width: 'page' as const, height: { type: 'full' as const }, appearance: 'dark' as const, placement: 'canonical-sheet@1' as const, grabber: 'canonical' as const, navigation: 'local-stack@1' as const, close: { type: 'close' as const, visibility: 'root-only' as const, placement: 'trailing' as const, rail: 'keep-horizontal-when-allowed' as const, guard: { type: 'none' as const } } }, components: [templateRef(robotSheet, 'sheet', sheet.installed, { entityId: robotCard.sample.entityId, name: 'Robot' })] };
+      const { navigation: _navigation, ...sheetModal } = modal;
+      setDocument({ ...sheet.document, pages: [{ ...initial.pages[0], components: [ref] }], modals: [sheetModal as never] }); return;
+    }
     if (query.get('fixture') === 'camera-viewer') {
       const next = createCompositionDocument('camera-viewer');
       next.componentLibrary = [cameraViewer.entry];
@@ -107,7 +119,7 @@ export default function Harness() {
     if (asks) { setDocument(asks.document); return; }
     if (simfix) { setDocument(simfix.document); return; }
     if (fidtiles) { setDocument(fidtiles.document); return; }
-    if (mapctl) { setDocument(mapctl.document); return; }
+    if (mapctl) { setDocument(mapctl.document); setOverlay({ ...emptyOverlay, local: { selected: { type: 'list', value: ['room-1', 'room-2', 'room-3'] }, zones: { type: 'list', value: [{ rect: [.34, .59, .56, .78], frameId: '' }] } } }); return; }
     if (query.get('fixture') === 'fidcamlists') { if (fidcamlists) setDocument(fidcamlists.document); return; }
     if (wgstyle) { setDocument(wgstyle.document); return; }
     if (wgdial) { setDocument(wgdial.document); return; }
@@ -142,6 +154,7 @@ export default function Harness() {
         { entityId: 'sensor.demo_temperature', name: 'Temperature', state: unavailable ? 'unavailable' : '21.5', attributes: { unit_of_measurement: '°C' } },
       ], currentUser: { id: 'viewer', name: 'Demo Viewer', isOwner: false, isAdmin: false } });
     }
+    if (query.get('fixture') === 'robot-template') return houseFrom({ states: [{ entityId: robotCard.sample.entityId, name: 'Robot', state: 'docked', attributes: { fan_speed_list: ['quiet', 'max'], fan_speed: 'max' } }, { entityId: 'image.example_robot', name: 'Floorplan', state: 'ready' }] });
     const base = document ? w26 ? w26.house : w08 ? w08.house : w04 ? w04.house : follow ? follow.house : formflow ? formflow.house : wgdial ? wgdial.house : wgchartflow ? wgchartflow.house : wgchart ? wgchart.house : wgflow ? wgflow.house : fidcamlists ? fidcamlists.house : wgstyle ? wgstyle.house : fidpanels ? fidpanels.house : mapctl ? mapctl.house : simfix ? simfix.house : fidtiles ? fidtiles.house : asks ? asks.house : devices ? deviceHouse() : demoHouse(document) : undefined;
     if (!base || !document || query.get('schedule') !== 'grouped') return base;
     const node = document.pages[2]?.components.find(node => node.type === 'schedule-editor');
@@ -157,7 +170,7 @@ export default function Harness() {
   const bezel = query.get('bezel') !== '0';
   return <div style={{ display: 'grid', gridTemplateColumns: query.get('panel') === '0' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 280px', height: '100vh', background: '#e9eaee', font: '13px system-ui' }}>
     <div style={{ minWidth: 0, minHeight: 0, ['--studio-selection' as string]: '#03a9f4' }} data-testid="preview2-host" data-capture={query.get('capture') === '1' ? '' : undefined}><WorkspaceDataProvider document={document} house={house} flowRequest={w04Request} flowServices={w04 ? w04Services : undefined}><Preview2 document={document} mode={mode} surface={shown} onSurfaceChange={setSurface}
-      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} textScale={query.has('scale') ? Number(query.get('scale')) : undefined} appearance={query.get('appearance') === 'light' ? 'light' : studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined} entityPicture={query.get('picture') === 'fake' ? fakePicture : undefined} streamPhase={query.get('phase') ?? undefined}
+      selection={selection} onSelect={setSelection} window={previewWindows.find(item => item.name === query.get('window')) ?? previewWindows[0]} bezel={bezel} textScale={query.has('scale') ? Number(query.get('scale')) : undefined} appearance={query.get('appearance') === 'light' ? 'light' : studioAppearance === 'follow' ? undefined : studioAppearance} ink={query.get('ink') === 'primary' ? 'primary' : query.get('ink') === 'muted' ? 'muted' : undefined} house={house} overlay={overlay} onOverlayChange={setOverlay} formFlowSamples={formflow ? formflowStorySamples : undefined} mapPicture={query.get('picture') === 'fake' ? fakePicture : undefined} entityPicture={mapctl || query.get('fixture') === 'robot-template' ? floorplanPicture : query.get('picture') === 'fake' ? fakePicture : undefined} streamPhase={query.get('phase') ?? undefined}
       formFlowHttp={query.get('upload') === 'fail-once' ? async op => { const name = op.upload?.filename ?? ''; const count = (uploads.current.get(name) ?? 0) + 1; uploads.current.set(name, count); if (name === 'mock.png' && count === 1) throw new Error('simulated upload failure'); return { id: name }; } : undefined}
       deviceDelay={Number(query.get('delay') ?? 0)} deviceEcho={query.has('echo') ? { mode: query.get('echoMode') === 'ramp' ? 'ramp' : 'delay', delayMs: Number(query.get('echo')) } : undefined} onSimulatedCall={summary => setLog(old => [...old, summary])} records={w12 ? w12Records : w26?.records ? w26.records : w08 ? w08Records : w04 ? w04Records : wgflow || wgchartflow ? wgflowRecords : undefined}/></WorkspaceDataProvider></div>
     {query.get('panel') !== '0' && <aside style={{ padding: 12, overflow: 'auto' }}>

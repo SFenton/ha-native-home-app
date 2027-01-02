@@ -13,11 +13,11 @@ type J = Record<string, any>;
 export interface Grammar2Case { name: string; note: string; components: J[]; tweak?: (envelope: J) => void; needs: string[]; reject: boolean }
 export interface Grammar2Evaluation { name: string; note: string; subject: J; env: J; expected: J }
 /** The families this module owns: `reject/pending-<family>-*` and `reject/<family>-*`. */
-export const grammar2Families = ['number-format', 'text-format', 'list-read', 'raw-state', 'appearance', 'tile-ink', 'surface-orientation', 'surface-controls'];
+export const grammar2Families = ['number-format', 'text-format', 'list-read', 'raw-state', 'appearance', 'tile-ink'];
 /** Capability ids by the short names the cases use. */
 export const grammar2Needs: Record<string, string> = {
   'list-read': 'sh.list-read@1', 'raw-state': 'sh.raw-state@1', 'text-case-words': 'sh.text-case-words@1', 'solid-appearance': 'sh.solid-appearance@1',
-  'tile-ink': 'sh.tile-ink@1', 'surface-orientation': 'sh.surface-orientation@1', 'surface-controls': 'sh.surface-controls@1',
+  'tile-ink': 'sh.tile-ink@1',
 };
 
 // MARK: Builders
@@ -186,77 +186,6 @@ reject('tile-ink-fill-ink-unknown-value', 'The ink is white or soft: another wor
 reject('tile-ink-fill-ink-percent-spelling', 'The ink is a word, never a percentage.', ['tile-ink'], [tileOfStyle()], inked(solid(120, 90, 160), 'white-92'));
 reject('tile-ink-fill-ink-without-fill', 'The ink belongs to a fill: a state with no fill refuses it.', ['tile-ink'], [tileOfStyle()], inked(undefined, 'soft'));
 reject('tile-ink-fill-ink-fallback-without-fill', 'The fallback is a state too: an ink without its fill is refused there.', ['tile-ink'], [tileOfStyle()], inked(solid(1, 2, 3), 'soft', { fillInk: 'soft' }));
-
-// MARK: Surface orientation and controls (vacuum-map-ctl): `sh.surface-orientation@1`, `sh.surface-controls@1`.
-/** A vacuum source with everything its descriptor requires, and an area-cleaning script so `cleanArea` has somewhere to go. */
-const robotSource = (extra: J = {}): J => ({ id: 'robot-src', kind: 'model', model: 'vacuum@1', inputs: {
-  title: 'Demo Robot', entityId: 'vacuum.demo_robot', batteryEntityId: 'sensor.demo_battery', cleanScript: 'script.demo_clean', errorEntityId: 'sensor.demo_error',
-  passesEntityId: 'input_select.demo_passes', statusEntityId: 'sensor.demo_status', statusFlagEntityId: 'input_text.demo_flag', vacuumMapId: 'demo_robot', mapRoomSelection: true,
-  mapRotationDegrees: 0, mapScale: 1, areaCleaning: { minimumSizeCm: 50, script: 'script.demo_area' }, consumables: [], autoCleanDisabledRooms: [], outcomeRoomNames: [],
-  outcomeReconciliations: [], zoneDescription: [], zones: [], ...extra } });
-const mapOf = (controls?: J[], locate = false, extra: J = {}): J[] => [node('map', 'vacuum-control', { props: { sourceId: 'robot-src', primitive: {
-  kind: 'map', overlay: 'rooms', height: 300, runtimeHeight: 400, label: 'Demo map', loadingText: 'Loading', unavailableText: 'Unavailable', locate, ...(controls ? { controls } : {}), ...extra } } })];
-const withRobot = (extra: J = {}) => (envelope: J) => { envelope.document.dataSources.push(robotSource(extra)); };
-const button = (id: string, name: string, action: J, rest: J = {}): J => ({ id, icon: symbolOf('star'), label: name, action, ...rest });
-const locateAction: J = { type: 'map', command: 'locate' };
-const locateBtn: J = button('locate', 'Locate', locateAction, { icon: symbolOf('scope'), hint: 'Asks the robot to play a sound.' });
-const toggleAction: J = { type: 'call-service', domain: 'light', service: 'toggle', target: { entity_id: lit('light.demo_kitchen') } };
-const dockAction: J = { type: 'source-command', command: 'dock' };
-const pushAction: J = { type: 'push', pageId: 'page-lattice', arguments: {}, origin: 'sender', duplicate: 'reuse-nearest' };
-const group = (corner: string, axis: string, buttons: J[]): J => ({ corner, axis, buttons });
-const flipped = (flipHorizontal: boolean, flipVertical: boolean) => withRobot({ orientation: { flipHorizontal, flipVertical } });
-accept('pending-surface-orientation-flip-horizontal', 'A vacuum map mirrored left to right.', ['surface-orientation'], mapOf(undefined, true), flipped(true, false));
-accept('pending-surface-orientation-flip-vertical', 'A vacuum map mirrored top to bottom.', ['surface-orientation'], mapOf(undefined, true), flipped(false, true));
-accept('pending-surface-orientation-both', 'Both flips: the owner\'s "invert".', ['surface-orientation'], mapOf(undefined, true), flipped(true, true));
-accept('pending-surface-orientation-both-off', 'An orientation object with both flips off still declares the id: it is authored.', ['surface-orientation'], mapOf(undefined, true), flipped(false, false));
-accept('pending-surface-orientation-with-rotation', 'A flip beside a rotation: the flip mirrors the rotated picture on screen.', ['surface-orientation'], mapOf(undefined, true), withRobot({ mapRotationDegrees: 90, orientation: { flipHorizontal: true, flipVertical: false } }));
-reject('surface-orientation-missing-vertical', 'Both flips are written.', ['surface-orientation'], mapOf(undefined, true), withRobot({ orientation: { flipHorizontal: true } }));
-reject('surface-orientation-not-boolean', 'A flip is true or false, never text.', ['surface-orientation'], mapOf(undefined, true), withRobot({ orientation: { flipHorizontal: 'yes', flipVertical: false } }));
-reject('surface-orientation-extra-field', 'The orientation has two flips: a rotation belongs to the source\'s own mapRotationDegrees.', ['surface-orientation'], mapOf(undefined, true), withRobot({ orientation: { flipHorizontal: false, flipVertical: false, rotation: 90 } }));
-accept('pending-surface-controls-locate-explicit', 'Locate authored in its own corner: `locate` is true because a Locate button exists.', ['surface-controls'], mapOf([group('top-leading', 'column', [locateBtn])], true), withRobot());
-accept('pending-surface-controls-row-of-three-top-trailing', 'A row of three at top trailing: Locate, a light and a page.', ['surface-controls'],
-  mapOf([group('top-trailing', 'row', [locateBtn, button('lights', 'Kitchen Lights', toggleAction), button('plan', 'Floor Plan', pushAction)])], true), withRobot());
-accept('pending-surface-controls-column-of-two-bottom-leading', 'A column of two at bottom leading, and no Locate: `locate` is false.', ['surface-controls'],
-  mapOf([group('bottom-leading', 'column', [button('dock', 'Dock', dockAction, { icon: symbolOf('house') }), button('lights', 'Kitchen Lights', toggleAction)])], false), withRobot());
-accept('pending-surface-controls-each-corner', 'One group in each of the four corners, rows and columns.', ['surface-controls'],
-  mapOf([group('top-leading', 'column', [locateBtn]), group('top-trailing', 'row', [button('a', 'A', toggleAction), button('b', 'B', toggleAction)]),
-    group('bottom-leading', 'column', [button('c', 'C', toggleAction), button('d', 'D', toggleAction)]), group('bottom-trailing', 'row', [button('e', 'E', pushAction)])], true), withRobot());
-accept('pending-surface-controls-mixed-actions', 'A map action, a source command, a service call and a page in one corner: the source command also needs the vacuum controls id.', ['surface-controls'],
-  mapOf([group('top-trailing', 'row', [locateBtn, button('dock', 'Dock', dockAction), button('pause', 'Pause', { type: 'source-command', command: 'pause' }), button('lights', 'Kitchen Lights', toggleAction), button('plan', 'Floor Plan', pushAction)])], true), withRobot());
-accept('pending-surface-controls-more-sized', 'Eight buttons in one row, the most a group holds: the app puts what does not fit behind More.', ['surface-controls'],
-  mapOf([group('top-trailing', 'row', Array.from({ length: 8 }, (_, index) => button(`b${index}`, `Button ${index + 1}`, toggleAction)))], false), withRobot());
-accept('pending-surface-controls-rules', 'A service button whose symbol and label follow a rule, shown and enabled by a condition (`sh.tile-disc-rules@1`, `sh.visible-when@1`, `sh.enabled-when@1`).', ['surface-controls', 'conditions', 'rules'],
-  mapOf([group('bottom-trailing', 'row', [button('lights', { type: 'expr', value: choose([[hot, lit('Cool Down')]], lit('Warm Up')) }, toggleAction, {
-    icon: conditionalOf([[hot, symbolOf('snowflake')]], symbolOf('flame')), visibleWhen: hot, whenUnknown: 'hide', enabledWhen: { condition: hot, whenUnknown: 'disabled' } })])], false), withRobot());
-const refuse = (name: string, note: string, controls: J[], locate = false, extra: J = {}) => reject(`surface-controls-${name}`, note, ['surface-controls'], mapOf(controls, locate, extra), withRobot());
-refuse('two-groups-one-corner', 'One group for each corner.', [group('top-leading', 'row', [button('a', 'A', toggleAction)]), group('top-leading', 'column', [button('b', 'B', toggleAction)])]);
-refuse('empty-group', 'A group holds at least one button.', [group('top-leading', 'row', [])]);
-refuse('nine-buttons', 'A group holds at most eight buttons.', [group('top-leading', 'row', Array.from({ length: 9 }, (_, index) => button(`b${index}`, `B${index}`, toggleAction)))]);
-refuse('five-groups', 'There are four corners: more than four groups is refused.', [...['top-leading', 'top-trailing', 'bottom-leading', 'bottom-trailing', 'top-leading'].map((corner, index) => group(corner, 'row', [button(`b${index}`, 'B', toggleAction)]))]);
-refuse('duplicate-id', 'Ids are unique across the whole surface, not only in one group.', [group('top-leading', 'row', [button('a', 'A', toggleAction)]), group('top-trailing', 'row', [button('a', 'B', toggleAction)])]);
-refuse('missing-label', 'A button has a label: VoiceOver and Voice Control read it.', [group('top-leading', 'row', [{ id: 'a', icon: symbolOf('star'), action: toggleAction }])]);
-refuse('blank-label', 'A blank label is no label.', [group('top-leading', 'row', [button('a', '   ', toggleAction)])]);
-refuse('missing-icon', 'A button has a symbol.', [group('top-leading', 'row', [{ id: 'a', label: 'A', action: toggleAction }])]);
-refuse('unknown-corner', 'The corners are the four named ones: there is no centre.', [group('center', 'row', [button('a', 'A', toggleAction)])]);
-refuse('unknown-axis', 'A group is a row or a column.', [group('top-leading', 'grid', [button('a', 'A', toggleAction)])]);
-refuse('extra-button-field', 'A button has no tint: it is the primary ink on glass.', [group('top-leading', 'row', [button('a', 'A', toggleAction, { tint: 'red' })])]);
-refuse('locate-twice', 'Locate is on the map once.', [group('top-leading', 'row', [locateBtn, button('again', 'Locate Again', locateAction)])], true);
-refuse('locate-flag-false-with-locate-button', '`locate` states whether a Locate button is authored: false beside one is refused.', [group('top-leading', 'row', [locateBtn])], false);
-refuse('locate-flag-true-without-locate-button', '`locate` true with controls that hold no Locate button is refused.', [group('top-leading', 'row', [button('a', 'A', toggleAction)])], true);
-refuse('unknown-map-command', 'A map action is one the surface supports: Locate.', [group('top-leading', 'row', [button('a', 'A', { type: 'map', command: 'fit' })])]);
-refuse('unknown-source-command', 'A source command is one of the vacuum\'s commands.', [group('top-leading', 'row', [button('a', 'A', { type: 'source-command', command: 'selfDestruct' })])]);
-reject('surface-controls-clean-area-without-area-cleaning', 'Clean Area needs the vacuum\'s area cleaning script.', ['surface-controls'],
-  mapOf([group('top-leading', 'row', [button('a', 'Clean Area', { type: 'source-command', command: 'cleanArea' })])], false), withRobot({ areaCleaning: undefined }));
-refuse('source-command-visible-when', 'A source command is shown by the vacuum\'s own state rules: `visibleWhen` is refused.', [group('top-leading', 'row', [button('a', 'Dock', dockAction, { visibleWhen: hot })])]);
-refuse('source-command-enabled-when', 'A source command is enabled by the vacuum\'s own state rules: `enabledWhen` is refused.', [group('top-leading', 'row', [button('a', 'Dock', dockAction, { enabledWhen: { condition: hot, whenUnknown: 'disabled' } })])]);
-refuse('locate-visible-when', 'Locate hides while the robot is unavailable, by itself: `visibleWhen` is refused.', [group('top-leading', 'row', [{ ...locateBtn, visibleWhen: hot }])], true);
-refuse('when-unknown-without-visible-when', 'A policy for an unknown condition means nothing without the condition.', [group('top-leading', 'row', [button('a', 'A', toggleAction, { whenUnknown: 'hide' })])]);
-refuse('present-replace', 'A presented sheet is rejected when already shown, never replaced.', [group('top-leading', 'row', [button('a', 'A', { type: 'present', modalId: 'modal-lattice', arguments: {}, ifPresented: 'replace' })])]);
-refuse('power-toggle-action', 'A button takes a map action, a source command, a service call or navigation: not a power toggle.', [group('top-leading', 'row', [button('a', 'A', { type: 'domain', sourceId: 'lights', intent: 'power.toggle', feedback: 'policy', confirmation: { type: 'policy' } })])]);
-refuse('set-local-action', 'A button does not set local state.', [group('top-leading', 'row', [button('a', 'A', { type: 'set-local', stateId: 'x', value: { type: 'boolean', value: true } })])]);
-refuse('unknown-page', 'A page a button opens exists.', [group('top-leading', 'row', [button('a', 'A', { ...pushAction, pageId: 'page-missing' })])]);
-reject('surface-controls-locate-on-a-non-vacuum-source', 'A map action needs a vacuum source: a map over any other source is refused.', ['surface-controls'], mapOf([group('top-leading', 'row', [locateBtn])], true),
-  envelope => { envelope.document.dataSources.push({ id: 'robot-src', kind: 'ha-entity', entityId: lit('fan.demo_bath_fan') }); });
 
 // MARK: List read (A1)
 accept('pending-list-read-count', 'A node shown only when an entity offers more than one preset: the count of an attribute list.', ['list-read', 'conditions'],
